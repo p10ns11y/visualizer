@@ -1,11 +1,5 @@
 import type { FlowMode } from "@visualizer/core";
-import {
-  Dialog,
-  DialogBackdrop,
-  DialogClose,
-  DialogContent,
-  DialogTitle,
-} from "@ui-sdk/react/dialog";
+import { SettingsSheet } from "./ui/settings-sheet.js";
 
 export default function SettingsDialog({
   open,
@@ -19,15 +13,6 @@ export default function SettingsDialog({
   onToggleMode: () => void;
 }) {
   return (
-    <Dialog open={open} onOpenChange={(next) => onOpenChange(next)}>
-      <DialogBackdrop className="settings-backdrop" />
-      <DialogContent className="settings-panel">
-        <DialogTitle>Settings</DialogTitle>
-        <button type="button" aria-pressed={mode === "advanced"} onClick={onToggleMode}>
-          {mode === "simple" ? "Advanced" : "Simple"}
-        </button>
-        <DialogClose>Close</DialogClose>
-      </DialogContent>
-    </Dialog>
+    <SettingsSheet open={open} mode={mode} onOpenChange={onOpenChange} onToggleMode={onToggleMode} />
   );
 }

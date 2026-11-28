@@ -2,6 +2,14 @@
 
 One screen. The flow graph owns the stage and the mode. Done hands the answers, the design, and the tool choices over to copy or download.
 
+![Fallback tiers](docs/diagrams/fallback-tiers.svg)
+
+Tier 1 is the [liturgy crate](packages/liturgy).
+
+![Flow from asking to the handoff](docs/diagrams/pilot-flow.svg)
+
+![One shared state](docs/diagrams/architecture-cockpit.svg)
+
 ```mermaid
 flowchart LR
   asking -->|Start| editing
@@ -16,7 +24,7 @@ flowchart LR
   advancedMode -->|Toggle| simpleMode
 ```
 
-The 626 kB main chunk is accepted for v0 and needs no further split.
+The main script is 621 kB. Six Latin font files, 139 kB, load beside it.
 
 ## Run
 
@@ -33,6 +41,7 @@ The dev server listens on `127.0.0.1:5173`.
 - [Critical flows](docs/CRITICAL-FLOWS.md)
 - [Test suite](docs/TEST-SUITE.md)
 - [Tech choices](docs/TECH-CHOICES.md)
+- [Liturgy](packages/liturgy/README.md)
 
 ## References
 

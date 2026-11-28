@@ -17,6 +17,14 @@ export function elementLabel(node: FrameNode): string {
     case "button":
     case "meter":
       return node.label;
+    case "search":
+      return node.action;
+    case "heading":
+      return node.text;
+    case "prose":
+      return node.text;
+    case "row":
+      return node.title;
     case "separator":
       return "Divider";
     default: {

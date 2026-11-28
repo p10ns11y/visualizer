@@ -89,6 +89,11 @@ describe("design edits", () => {
     expect(rememberPlaces(emptyDesign, full, homes).places).toEqual({ "website-0": { x: 40, y: home.y } });
     expect(rememberPlaces(placed, homes, homes).places).toEqual({});
     expect(selectElement(placed, "website-0")).toBe(placed);
-    expect(wireElements("website").map((element) => element.label)).toEqual(["Site", "Divider", "Read"]);
+    expect(wireElements("website").map((element) => element.label)).toEqual([
+      "Site",
+      "Notes from the studio",
+      "Read",
+      "A short journal for Harbour Studio, set on a warm paper page.",
+    ]);
   });
 });

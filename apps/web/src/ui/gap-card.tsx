@@ -1,6 +1,6 @@
 import { definePrimitive } from "@ui-sdk/core";
 import { createParts } from "@ui-sdk/react/primitive";
-import type { DecisionId } from "@visualizer/core";
+import { gapReason, type Answers, type DecisionId } from "@visualizer/core";
 
 type GapCardOptions = {
   decision?: string;
@@ -38,16 +38,20 @@ export const GapCard = gapCardParts.Root;
 
 export function GapCards({
   gaps,
+  answers,
   onSettle,
 }: {
   gaps: readonly { id: DecisionId; label: string }[];
+  answers: Answers;
   onSettle: (id: DecisionId) => void;
 }) {
   return (
     <ul className="gaps" data-gaps="true" aria-label="Open gaps">
       {gaps.map((gap) => (
         <GapCard key={gap.id} decision={gap.id} label={gap.label} onSettle={() => onSettle(gap.id)}>
-          {gap.label}
+          <span className="gap-kicker"><span className="gap-pip" aria-hidden="true" />Open</span>
+          <span className="gap-title">{gap.label}</span>
+          <span className="gap-reason">{gapReason(gap.id, answers)}</span>
           <button type="button" onClick={() => onSettle(gap.id)}>
             Decided
           </button>

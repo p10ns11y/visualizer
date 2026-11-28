@@ -20,7 +20,7 @@ import {
 import { AskMark } from "./ask-mark.js";
 import { QuestionColumn } from "./ask-view.js";
 import { BoardMark } from "./board-mark.js";
-import { GapCards } from "./gap-card.js";
+import { GapCards } from "./ui/gap-card.js";
 import { WireBoard, WireNode } from "./wire-board.js";
 
 export default function EditView({
@@ -79,7 +79,7 @@ export default function EditView({
             ))}
           </WireBoard>
         )}
-        <GapCards gaps={gaps} onSettle={(id) => onDesign((current) => settleDecision(current, id))} />
+        <GapCards gaps={gaps} answers={answers} onSettle={(id) => onDesign((current) => settleDecision(current, id))} />
       </div>
     </div>
   );

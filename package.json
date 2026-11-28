@@ -10,6 +10,7 @@
     "test:mbt": "tsx scripts/test-mbt.ts",
     "verify:formal": "tsx scripts/verify-formal.ts",
     "docs:mermaid": "tsx scripts/verify-mermaid.ts",
+    "tokens:write": "tsx scripts/write-tokens.ts",
     "build": "pnpm --filter @visualizer/web build",
     "dev": "pnpm --filter @visualizer/web dev"
   },

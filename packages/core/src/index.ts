@@ -19,6 +19,7 @@ export {
   decisionLabel,
   emptyDesign,
   encodeGaps,
+  gapReason,
   gapRules,
   openGaps,
   settleDecision,
@@ -40,6 +41,8 @@ export type { WireElement } from "./edit/elements.js";
 export { choicesFrom, emptyTools, encodeTools, toggleTool, toolPresets } from "./tools/presets.js";
 export type { ToolChoices, ToolId } from "./tools/presets.js";
 export { flowGraphPairs, missingViewCoverage, viewFor, viewMap } from "./view/map.js";
+export { burstTokens, cssTokenNames, cssTokens, gemGroups, gemIds, gems, tokenCss } from "./view/tokens.js";
+export type { Gem, GemId } from "./view/tokens.js";
 export type { ViewNode, ViewSpec } from "./view/map.js";
 export { handoffJson, unsetModelTag } from "./handoff/export.js";
 export type { Handoff } from "./handoff/export.js";
