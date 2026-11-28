@@ -67,6 +67,7 @@ export {
   stageLine,
 } from "./flow/schema.js";
 export type {
+  FlowActor,
   FlowEvent,
   FlowLogEntry,
   FlowMode,
@@ -74,3 +75,7 @@ export type {
   FlowStage,
   FlowState,
 } from "./flow/schema.js";
+export { screenSnapshot, screenSnapshotKeys } from "./view/snapshot.js";
+export type { ScreenLogLine, ScreenSnapshot } from "./view/snapshot.js";
+export { stageNodeId, modeNodeId, transitionFor, transitionForFlow } from "./view/transition-for.js";
+export type { NamedTransition, TransitionDirection, TransitionName } from "./view/transition-for.js";

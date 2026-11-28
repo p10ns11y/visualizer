@@ -5,6 +5,7 @@ import { App } from "./App.js";
 import "./fonts.css";
 import "./tokens.css";
 import "./styles.css";
+import "./motion.css";
 
 const root = document.getElementById("root");
 if (!root) throw new Error("Missing root");

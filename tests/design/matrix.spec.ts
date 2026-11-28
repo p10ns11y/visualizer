@@ -61,6 +61,7 @@ test("start, stop, and reset move the stage and the focus", async ({ page }) => 
   await open(page);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expectStage(page, "done", "simple");
+  await expect(page.locator("#stage-line")).toHaveRole("heading");
   await expect(page.locator("#stage-line")).toBeFocused();
   await page.getByRole("button", { name: "Reset", exact: true }).click();
   await expectStage(page, "asking", "simple");
@@ -108,10 +109,13 @@ test("an edit move changes the element place", async ({ page }) => {
 
 test("no running motion and no sparkle glyphs", async ({ page }) => {
   await open(page);
+  await expect(page.locator("[data-slot='gem-layer'] > span")).toHaveCount(0);
   await page.getByRole("radio", { name: "Website", exact: true }).click();
-  const running = await page.evaluate(() => document.getAnimations().filter((item) => item.playState === "running").length);
-  expect(running).toBe(0);
-  const text = await page.locator("body").innerText();
+  await expect.poll(async () =>
+    page.evaluate(() => document.getAnimations().filter((item) => item.playState === "running").length),
+  ).toBe(0);
+  await expect(page.locator("[data-slot='gem-layer'] > span")).toHaveCount(0);
+  const text = await page.locator("body").innerHTML();
   for (const glyph of ["\u2605", "\u2606", "\u2726", "\u2727", "\u2B50", "\u2728"]) {
     expect(text.includes(glyph)).toBe(false);
   }

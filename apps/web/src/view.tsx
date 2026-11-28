@@ -15,6 +15,7 @@ import {
 } from "@visualizer/core";
 import { lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
+import { FrameChrome, StageBody } from "./motion/chrome.js";
 import { AskView } from "./ask-view.js";
 import { HandoffView } from "./handoff-view.js";
 import { StageMark } from "./stage-mark.js";
@@ -41,10 +42,16 @@ function ViewNodeView({
   modelId,
   onModel,
   pipSlot,
+  chips,
+  loading,
+  moment,
 }: {
   node: ViewNode;
   stage: FlowState["stage"];
   answers: Answers;
+  chips: Answers;
+  loading: boolean;
+  moment: string;
   design: Design;
   tools: ToolChoices;
   modelId: string;
@@ -61,9 +68,12 @@ function ViewNodeView({
       return (
         <AskView
           answers={answers}
+          chips={chips}
           gaps={openGaps(answers, design)}
           onAnswer={onAnswer}
           onSettle={(id) => onDesign((current) => settleDecision(current, id))}
+          loading={loading}
+          moment={moment}
         />
       );
     case "edit":
@@ -75,6 +85,8 @@ function ViewNodeView({
             tools={tools}
             onAnswer={onAnswer}
             onDesign={onDesign}
+            chips={chips}
+            moment={moment}
           />
         </Suspense>
       );
@@ -99,10 +111,15 @@ function ViewNodeView({
           tools={tools}
           modelId={modelId}
           onModel={onModel}
+          moment={moment}
         />
       );
     case "button":
-      return <Button onClick={() => undefined}>{node.label}</Button>;
+      return (
+        <FrameChrome>
+          <Button onClick={() => undefined}>{node.label}</Button>
+        </FrameChrome>
+      );
     case "collapsible":
       return (
         <Collapsible className="later" defaultOpen>
@@ -128,9 +145,15 @@ export function StageView({
   modelId = "",
   onModel = () => undefined,
   pipSlot = null,
+  chips = answers,
+  loading = false,
+  moment = "",
 }: {
   flow: FlowState;
   answers: Answers;
+  chips?: Answers;
+  loading?: boolean;
+  moment?: string;
   design?: Design;
   tools?: ToolChoices;
   modelId?: string;
@@ -143,28 +166,33 @@ export function StageView({
   const spec = viewFor(flow.mode, flow.stage);
   const later = spec.nodes.some((node) => node.kind === "collapsible");
   return (
-    <section
-      className="view"
-      data-view={spec.stage}
-      data-mode={spec.mode}
-      data-panel={later ? "later" : undefined}
-    >
-      {spec.nodes.map((node) => (
-        <ViewNodeView
-          key={node.kind}
-          node={node}
-          stage={spec.stage}
-          answers={answers}
-          design={design}
-          tools={tools}
-          onAnswer={onAnswer}
-          onDesign={onDesign}
-          onTools={onTools}
-          modelId={modelId}
-          onModel={onModel}
-          pipSlot={pipSlot}
-        />
-      ))}
-    </section>
+    <StageBody stage={spec.stage}>
+      <section
+        className="view"
+        data-view={spec.stage}
+        data-mode={spec.mode}
+        data-panel={later ? "later" : undefined}
+      >
+        {spec.nodes.map((node) => (
+          <ViewNodeView
+            key={node.kind}
+            node={node}
+            stage={spec.stage}
+            answers={answers}
+            chips={chips}
+            loading={loading}
+            moment={moment}
+            design={design}
+            tools={tools}
+            onAnswer={onAnswer}
+            onDesign={onDesign}
+            onTools={onTools}
+            modelId={modelId}
+            onModel={onModel}
+            pipSlot={pipSlot}
+          />
+        ))}
+      </section>
+    </StageBody>
   );
 }

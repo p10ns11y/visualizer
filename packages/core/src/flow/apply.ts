@@ -3,6 +3,7 @@ import { flowMachine } from "./machine.js";
 import {
   eventLogLimit,
   FlowStateSchema,
+  type FlowActor,
   type FlowEvent,
   type FlowLogEntry,
   type FlowMotion,
@@ -127,6 +128,7 @@ export function applyFlowEvent(
   state: FlowState,
   expectedVersion: number,
   event: FlowEvent,
+  actor: FlowActor = "human",
 ): FlowResult {
   if (expectedVersion !== state.stateVersion) return conflict(state, expectedVersion);
   const snapshot = snapshotOf(state);
@@ -146,6 +148,7 @@ export function applyFlowEvent(
     toMotion: read.motion,
     fromMode: state.mode,
     toMode: read.mode,
+    actor,
   };
   return {
     ok: true,

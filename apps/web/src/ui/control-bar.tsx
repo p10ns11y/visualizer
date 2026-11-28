@@ -1,4 +1,6 @@
-import { flowCan, type FlowEvent, type FlowState } from "@visualizer/core";
+import { Button } from "@ui-sdk/react/button";
+import { flowCan, type FlowActor, type FlowEvent, type FlowState } from "@visualizer/core";
+import { readActor } from "../motion/agent-watch.js";
 
 const controls: ReadonlyArray<{ type: FlowEvent["type"]; label: string }> = [
   { type: "START", label: "Start" },
@@ -12,27 +14,38 @@ export function ControlBar({
   onOpenSettings,
 }: {
   flow: FlowState;
-  onEvent: (event: FlowEvent) => void;
+  onEvent: (event: FlowEvent, actor?: FlowActor) => void;
   onOpenSettings: () => void;
 }) {
   return (
     <div data-slot="control-bar" className="controls" role="toolbar" aria-label="Flow controls">
       {controls.map((control) => (
-        <button
+        <Button
           key={control.type}
           type="button"
           disabled={!flowCan(flow, { type: control.type })}
-          data-action={control.type === "START" ? "start" : undefined}
+          data-action={control.type === "START" ? "start" : control.type === "STOP" ? "stop" : "pause"}
           data-current={control.type === "PAUSE" && flow.motion === "paused" ? "true" : undefined}
-          onClick={() => onEvent({ type: control.type })}
+          onClick={(_event, details) =>
+            onEvent(
+              { type: control.type },
+              details.source === "agent" || readActor() === "agent" ? "agent" : "human",
+            )
+          }
         >
           {control.label}
-        </button>
+        </Button>
       ))}
       {flow.stage === "done" ? (
-        <button type="button" data-action="reset" onClick={() => onEvent({ type: "RESET" })}>
+        <Button
+          type="button"
+          data-action="reset"
+          onClick={(_event, details) =>
+            onEvent({ type: "RESET" }, details.source === "agent" || readActor() === "agent" ? "agent" : "human")
+          }
+        >
           Reset
-        </button>
+        </Button>
       ) : null}
       <button type="button" data-action="settings" onClick={onOpenSettings}>
         Settings

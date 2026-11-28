@@ -1,6 +1,9 @@
 import { definePrimitive } from "@ui-sdk/core";
 import { createParts } from "@ui-sdk/react/primitive";
 import { gapReason, type Answers, type DecisionId } from "@visualizer/core";
+import { useState } from "react";
+import { GapMotion } from "../motion/chrome.js";
+import { rememberGapRect } from "../motion/gap-rect.js";
 
 type GapCardOptions = {
   decision?: string;
@@ -45,6 +48,7 @@ export function GapCards({
   answers: Answers;
   onSettle: (id: DecisionId) => void;
 }) {
+  const [resolving, setResolving] = useState("");
   return (
     <div className="gap-block">
       <div className="gap-head" hidden={gaps.length === 0}>
@@ -53,14 +57,24 @@ export function GapCards({
       </div>
       <ul className="gaps" data-gaps="true" aria-label="Open gaps">
       {gaps.map((gap) => (
-        <GapCard key={gap.id} decision={gap.id} label={gap.label} onSettle={() => onSettle(gap.id)}>
-          <span className="gap-kicker"><span className="gap-pip" aria-hidden="true" />Open</span>
-          <span className="gap-title">{gap.label}</span>
-          <span className="gap-reason">{gapReason(gap.id, answers)}</span>
-          <button type="button" onClick={() => onSettle(gap.id)}>
-            Decided
-          </button>
-        </GapCard>
+        <GapMotion key={gap.id}>
+          <GapCard decision={gap.id} label={gap.label} onSettle={() => onSettle(gap.id)} data-resolving={resolving === gap.id ? "true" : undefined}>
+            <span className="gap-kicker"><span className="gap-pip" aria-hidden="true" />Open</span>
+            <span className="gap-title">{gap.label}</span>
+            <span className="gap-reason">{gapReason(gap.id, answers)}</span>
+            <button
+              type="button"
+              onPointerDown={(event) => {
+                const card = event.currentTarget.closest("[data-gap]");
+                if (card instanceof HTMLElement) rememberGapRect(card);
+                setResolving(gap.id);
+              }}
+              onClick={() => onSettle(gap.id)}
+            >
+              Decided
+            </button>
+          </GapCard>
+        </GapMotion>
       ))}
       </ul>
     </div>

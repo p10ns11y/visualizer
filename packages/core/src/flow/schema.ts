@@ -22,6 +22,10 @@ export const FlowEventSchema = z.discriminatedUnion("type", [
 ]);
 export type FlowEvent = z.infer<typeof FlowEventSchema>;
 
+export const flowActors = ["human", "agent"] as const;
+export const FlowActorSchema = z.enum(flowActors);
+export type FlowActor = z.infer<typeof FlowActorSchema>;
+
 export const FlowLogEntrySchema = z.object({
   id: z.string().min(1),
   stateVersion: z.number().int().nonnegative(),
@@ -32,6 +36,7 @@ export const FlowLogEntrySchema = z.object({
   toMotion: FlowMotionSchema,
   fromMode: FlowModeSchema,
   toMode: FlowModeSchema,
+  actor: FlowActorSchema.optional(),
 });
 export type FlowLogEntry = z.infer<typeof FlowLogEntrySchema>;
 

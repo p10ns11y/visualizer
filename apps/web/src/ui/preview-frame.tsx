@@ -86,17 +86,28 @@ export function PreviewFrame({
   url,
   wire,
   sprites,
+  loading = false,
+  moment = "",
   children,
 }: {
   chrome: "browser" | "phone" | "field" | "scene" | "empty";
   url: string;
   wire: string;
   sprites?: boolean;
+  loading?: boolean;
+  moment?: string;
   children: ReactNode;
 }) {
   const showBar = chrome === "browser" || chrome === "scene" || chrome === "empty";
   return (
-    <div className="wire" data-slot="preview-frame" data-chrome={chrome} data-wire={wire}>
+    <div
+      className="wire"
+      data-slot="preview-frame"
+      data-chrome={chrome}
+      data-wire={wire}
+      data-loading={loading ? "true" : "false"}
+      data-moment={moment === "" ? undefined : moment}
+    >
       {showBar ? (
         <div className="chrome-bar">
           <span className="chrome-dots" aria-hidden="true" />
@@ -111,7 +122,7 @@ export function PreviewFrame({
           <span />
         </div>
       ) : null}
-      <div className="frame-body">
+      <div className="frame-body" key={wire}>
         {sprites ? (
           <div className="sprites" aria-hidden="true">
             <span />

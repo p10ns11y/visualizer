@@ -1,3 +1,4 @@
+import { screenSnapshotKeys } from "@visualizer/core";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -219,5 +220,36 @@ describe("bridge", () => {
     expect(liveBoard(agent.snapshot())?.tools).toBe("typescript");
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("choosingTools");
     expect(document.querySelectorAll("[data-log] li")).toHaveLength(2);
+  });
+
+  it("stamps the screen snapshot, the log actor, and the agent chip", async () => {
+    const animations: Animation[] = [];
+    HTMLElement.prototype.animate = function animate() {
+      const animation = {
+        finished: new Promise<Animation>(() => undefined),
+        cancel() {
+          return undefined;
+        },
+      } as Animation;
+      animations.push(animation);
+      return animation;
+    };
+    render();
+    const raw = document.querySelector("[data-screen-snapshot]")?.getAttribute("data-screen-snapshot") ?? "";
+    const snap = JSON.parse(raw) as Record<string, unknown>;
+    expect(Object.keys(snap).sort()).toEqual([...screenSnapshotKeys].sort());
+    expect(snap.lastChange).toEqual({ source: "human" });
+    await act(async () => {
+      await agent.act({ steps: [{ ref: "Start", action: "press" }] });
+    });
+    expect(document.querySelector("[data-agent-touch='true']")).not.toBeNull();
+    expect(document.querySelector("[data-gem-chip='aquamarine']")).not.toBeNull();
+    expect(document.querySelector("[data-log] li")?.getAttribute("data-actor")).toBe("agent");
+    const next = JSON.parse(
+      document.querySelector("[data-screen-snapshot]")?.getAttribute("data-screen-snapshot") ?? "{}",
+    ) as { lastChange?: { source?: string }; log?: { actor?: string }[] };
+    expect(next.lastChange?.source).toBe("agent");
+    expect(next.log?.[0]?.actor).toBe("agent");
+    expect(animations.length).toBeGreaterThan(0);
   });
 });

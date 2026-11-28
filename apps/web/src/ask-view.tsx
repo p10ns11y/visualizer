@@ -9,6 +9,7 @@ import {
   type QuestionId,
   type WhatKind,
 } from "@visualizer/core";
+import { FrameChrome } from "./motion/chrome.js";
 import { AskMark } from "./ask-mark.js";
 import { GapCards } from "./ui/gap-card.js";
 import { FrameNodeView, PreviewFrame } from "./ui/preview-frame.js";
@@ -69,10 +70,14 @@ export function PreviewColumn({
   answers,
   gaps,
   onSettle,
+  loading = false,
+  moment = "",
 }: {
   answers: Answers;
   gaps: readonly Gap[];
   onSettle: (id: DecisionId) => void;
+  loading?: boolean;
+  moment?: string;
 }) {
   const known = answers.what !== undefined;
   const template = known ? templateFor(answers.what as WhatKind) : undefined;
@@ -81,11 +86,14 @@ export function PreviewColumn({
   return (
     <>
       <p className="micro">{label === "" ? "Live mockup" : `Live mockup · ${label}`}</p>
+      <FrameChrome>
       <PreviewFrame
         chrome={template?.chrome ?? "empty"}
         url={template?.url ?? ""}
         wire={answers.what ?? "empty"}
         sprites={answers.what === "game"}
+        loading={loading}
+        moment={moment}
       >
         <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
           {title}
@@ -94,6 +102,7 @@ export function PreviewColumn({
           <FrameNodeView key={`${node.kind}-${index}`} node={node} />
         ))}
       </PreviewFrame>
+      </FrameChrome>
       <GapCards gaps={gaps} answers={answers} onSettle={onSettle} />
     </>
   );
@@ -101,23 +110,29 @@ export function PreviewColumn({
 
 export function AskView({
   answers,
+  chips = answers,
   gaps,
   onAnswer,
   onSettle,
+  loading = false,
+  moment = "",
 }: {
   answers: Answers;
+  chips?: Answers;
   gaps: readonly Gap[];
   onAnswer: (id: QuestionId, value: string) => void;
   onSettle: (id: DecisionId) => void;
+  loading?: boolean;
+  moment?: string;
 }) {
   return (
     <div className="ask" data-ask="true">
       <div className="questions" data-questions="true">
         <p className="micro">Questions · {questions.length}</p>
-        <QuestionStepper answers={answers} onAnswer={onAnswer} />
+        <QuestionStepper answers={chips} onAnswer={onAnswer} />
       </div>
       <div className="preview" data-preview={answers.what ?? "empty"}>
-        <PreviewColumn answers={answers} gaps={gaps} onSettle={onSettle} />
+        <PreviewColumn answers={answers} gaps={gaps} onSettle={onSettle} loading={loading} moment={moment} />
       </div>
     </div>
   );

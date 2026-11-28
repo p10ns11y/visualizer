@@ -12,6 +12,7 @@ test("arrows, home, end, and enter move a question", async ({ page }) => {
   await page.keyboard.press("End");
   await expect(page.getByRole("radio", { name: "Mobile", exact: true })).toBeChecked();
   await page.keyboard.press("Home");
+  await page.waitForTimeout(400);
   await expect(website).toBeChecked();
   await page.keyboard.press(" ");
   await expect(website).toBeChecked();

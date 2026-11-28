@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { reach, stages } from "./support.js";
 
@@ -21,10 +21,16 @@ test("one clip per stage", async ({ browser }) => {
         recordVideo: { dir, size: { width: viewport.width, height: viewport.height } },
       });
       const page = await context.newPage();
-      await reach(page, stage);
+      const index = stages.indexOf(stage);
+      const previous = stage === "asking" ? "done" : stages[index - 1];
+      if (previous === undefined) throw new Error("Missing stage");
+      await reach(page, previous);
+      if (stage === "asking") await page.getByRole("button", { name: "Reset", exact: true }).click();
+      else await page.getByRole("button", { name: "Start", exact: true }).click();
+      await expect(page.locator("[data-view]")).toHaveAttribute("data-view", stage);
       await page.locator("#stage-line").evaluate(
         () => new Promise((resolve) => {
-          window.setTimeout(resolve, 400);
+          window.setTimeout(resolve, 500);
         }),
       );
       const video = page.video();

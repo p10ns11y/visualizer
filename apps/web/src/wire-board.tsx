@@ -11,6 +11,7 @@ import {
 } from "@ui-sdk/core";
 import { createParts } from "@ui-sdk/react/primitive";
 import { placeStep } from "@visualizer/core";
+import { cancelSettle } from "./motion/settle.js";
 
 type BoardState = {
   positions: Record<string, MovePoint>;
@@ -80,6 +81,7 @@ const wireBoard = definePrimitive({
         context.options().onOpen?.(id, title);
       },
       pointerDown(event: PointerEvent, key: string, el: HTMLElement) {
+        cancelSettle(el);
         down = { key, x: event.clientX, y: event.clientY };
         change("selected", key, { reason: "select" });
         move.pointerdown(event, key, el);
