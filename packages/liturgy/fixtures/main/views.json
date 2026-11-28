@@ -1,0 +1,16 @@
+{
+  "advanced": {
+    "asking": true,
+    "building": true,
+    "choosingTools": true,
+    "done": true,
+    "editing": true
+  },
+  "simple": {
+    "asking": true,
+    "building": true,
+    "choosingTools": true,
+    "done": true,
+    "editing": true
+  }
+}
