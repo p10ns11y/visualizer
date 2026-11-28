@@ -43,7 +43,8 @@ function choose(name: string) {
   const label = [...document.querySelectorAll("[data-choice]")].find(
     (item) => item.textContent?.trim() === name,
   );
-  const target = label?.querySelector("[role='radio'], button");
+  const nested = label?.querySelector("[role='radio'], button");
+  const target = label?.getAttribute("role") === "radio" ? label : nested;
   if (!(target instanceof HTMLElement)) throw new Error(`Missing ${name}`);
   target.click();
 }

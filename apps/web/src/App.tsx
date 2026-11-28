@@ -14,11 +14,12 @@ import {
   type QuestionId,
   type ToolChoices,
 } from "@visualizer/core";
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { connectModelContext } from "./agent.js";
 import { StageView } from "./view.js";
 import { ControlBar } from "./ui/control-bar.js";
 import { LogStrip } from "./ui/log-strip.js";
+import { QuestionStepBar, QuestionStepProvider } from "./ui/question-stepper.js";
 
 const SettingsDialog = lazy(() => import("./settings-dialog.js"));
 const GemSwatch = import.meta.env.DEV
@@ -37,7 +38,11 @@ export function App() {
       </Suspense>
     );
   }
-  return <FlowScreen />;
+  return (
+    <QuestionStepProvider>
+      <FlowScreen />
+    </QuestionStepProvider>
+  );
 }
 
 function FlowScreen() {
@@ -48,6 +53,8 @@ function FlowScreen() {
   const [modelId, setModelId] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [pipSlot, setPipSlot] = useState<HTMLElement | null>(null);
+  const stageRef = useRef<HTMLParagraphElement>(null);
+  const stageFocus = useRef(false);
 
   function onDesign(update: (current: Design) => Design) {
     setDesign((current) => update(current));
@@ -63,9 +70,16 @@ function FlowScreen() {
 
   useEffect(() => connectModelContext(document), []);
 
+  useEffect(() => {
+    if (!stageFocus.current) return;
+    stageFocus.current = false;
+    stageRef.current?.focus({ preventScroll: true });
+  }, [flow.stage]);
+
   function send(event: FlowEvent) {
     const result = applyFlowEvent(flow, flow.stateVersion, event);
     if (!result.ok) return;
+    if (result.state.stage !== flow.stage) stageFocus.current = true;
     setFlow(result.state);
     if (event.type === "RESET") {
       setDesign(emptyDesign);
@@ -79,7 +93,15 @@ function FlowScreen() {
       <header className="topbar">
         <h1>Visualizer</h1>
         <span className="pip-slot" ref={setPipSlot} />
-        <p className="stage" data-stage={flow.stage} data-motion={flow.motion} data-mode={flow.mode}>
+        <p
+          className="stage"
+          id="stage-line"
+          tabIndex={-1}
+          ref={stageRef}
+          data-stage={flow.stage}
+          data-motion={flow.motion}
+          data-mode={flow.mode}
+        >
           {stageLine(flow)}
         </p>
         <ControlBar flow={flow} onEvent={send} onOpenSettings={() => setSettingsOpen(true)} />
@@ -107,6 +129,7 @@ function FlowScreen() {
         pipSlot={pipSlot}
       />
       <LogStrip entries={recentLog(flow.eventLog)} />
+      {flow.stage === "asking" ? <QuestionStepBar /> : null}
     </main>
   );
 }

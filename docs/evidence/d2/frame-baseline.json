@@ -1,0 +1,371 @@
+{
+  "motion": "none",
+  "summary": {
+    "maxAckMsAt1": 33.9,
+    "maxAckMsAt6": 37.7,
+    "maxFrameMsAt1": 30.9,
+    "maxFrameMsAt6": 29.8
+  },
+  "samples": [
+    {
+      "viewport": "wide",
+      "rate": 1,
+      "action": "answer",
+      "ackMs": 28.3,
+      "frames": 2,
+      "maxFrameMs": 16.8,
+      "traceBytes": 120384
+    },
+    {
+      "viewport": "wide",
+      "rate": 1,
+      "action": "start",
+      "ackMs": 33.6,
+      "frames": 2,
+      "maxFrameMs": 24.9,
+      "traceBytes": 208924
+    },
+    {
+      "viewport": "wide",
+      "rate": 1,
+      "action": "stop",
+      "ackMs": 33.3,
+      "frames": 2,
+      "maxFrameMs": 30.4,
+      "traceBytes": 158804
+    },
+    {
+      "viewport": "wide",
+      "rate": 1,
+      "action": "reset",
+      "ackMs": 33.5,
+      "frames": 2,
+      "maxFrameMs": 29.2,
+      "traceBytes": 177055
+    },
+    {
+      "viewport": "wide",
+      "rate": 1,
+      "action": "toggle",
+      "ackMs": 33.6,
+      "frames": 2,
+      "maxFrameMs": 27.8,
+      "traceBytes": 138126
+    },
+    {
+      "viewport": "wide",
+      "rate": 1,
+      "action": "settings-open",
+      "ackMs": 33.6,
+      "frames": 2,
+      "maxFrameMs": 29,
+      "traceBytes": 118544
+    },
+    {
+      "viewport": "wide",
+      "rate": 1,
+      "action": "settings-close",
+      "ackMs": 17.8,
+      "frames": 2,
+      "maxFrameMs": 16.8,
+      "traceBytes": 132313
+    },
+    {
+      "viewport": "wide",
+      "rate": 1,
+      "action": "gap",
+      "ackMs": 33.7,
+      "frames": 2,
+      "maxFrameMs": 21.7,
+      "traceBytes": 128187
+    },
+    {
+      "viewport": "wide",
+      "rate": 1,
+      "action": "edit",
+      "ackMs": 29.7,
+      "frames": 2,
+      "maxFrameMs": 16.7,
+      "traceBytes": 113181
+    },
+    {
+      "viewport": "wide",
+      "rate": 1,
+      "action": "what-switch",
+      "ackMs": 33.5,
+      "frames": 2,
+      "maxFrameMs": 28.8,
+      "traceBytes": 145685
+    },
+    {
+      "viewport": "wide",
+      "rate": 6,
+      "action": "answer",
+      "ackMs": 35.4,
+      "frames": 2,
+      "maxFrameMs": 18.4,
+      "traceBytes": 123445
+    },
+    {
+      "viewport": "wide",
+      "rate": 6,
+      "action": "start",
+      "ackMs": 33.2,
+      "frames": 2,
+      "maxFrameMs": 29,
+      "traceBytes": 201176
+    },
+    {
+      "viewport": "wide",
+      "rate": 6,
+      "action": "stop",
+      "ackMs": 34.9,
+      "frames": 2,
+      "maxFrameMs": 25.4,
+      "traceBytes": 158396
+    },
+    {
+      "viewport": "wide",
+      "rate": 6,
+      "action": "reset",
+      "ackMs": 33.8,
+      "frames": 2,
+      "maxFrameMs": 28.6,
+      "traceBytes": 174254
+    },
+    {
+      "viewport": "wide",
+      "rate": 6,
+      "action": "toggle",
+      "ackMs": 28.4,
+      "frames": 2,
+      "maxFrameMs": 16.7,
+      "traceBytes": 119118
+    },
+    {
+      "viewport": "wide",
+      "rate": 6,
+      "action": "settings-open",
+      "ackMs": 23.3,
+      "frames": 2,
+      "maxFrameMs": 16.6,
+      "traceBytes": 123245
+    },
+    {
+      "viewport": "wide",
+      "rate": 6,
+      "action": "settings-close",
+      "ackMs": 28.8,
+      "frames": 2,
+      "maxFrameMs": 16.6,
+      "traceBytes": 128557
+    },
+    {
+      "viewport": "wide",
+      "rate": 6,
+      "action": "gap",
+      "ackMs": 32.8,
+      "frames": 2,
+      "maxFrameMs": 17.2,
+      "traceBytes": 155190
+    },
+    {
+      "viewport": "wide",
+      "rate": 6,
+      "action": "edit",
+      "ackMs": 23.8,
+      "frames": 2,
+      "maxFrameMs": 16.8,
+      "traceBytes": 110883
+    },
+    {
+      "viewport": "wide",
+      "rate": 6,
+      "action": "what-switch",
+      "ackMs": 35.6,
+      "frames": 2,
+      "maxFrameMs": 19.6,
+      "traceBytes": 167248
+    },
+    {
+      "viewport": "narrow",
+      "rate": 1,
+      "action": "answer",
+      "ackMs": 33.8,
+      "frames": 2,
+      "maxFrameMs": 17,
+      "traceBytes": 116462
+    },
+    {
+      "viewport": "narrow",
+      "rate": 1,
+      "action": "start",
+      "ackMs": 33.6,
+      "frames": 2,
+      "maxFrameMs": 20.4,
+      "traceBytes": 183732
+    },
+    {
+      "viewport": "narrow",
+      "rate": 1,
+      "action": "stop",
+      "ackMs": 33.8,
+      "frames": 2,
+      "maxFrameMs": 19.9,
+      "traceBytes": 136298
+    },
+    {
+      "viewport": "narrow",
+      "rate": 1,
+      "action": "reset",
+      "ackMs": 33.3,
+      "frames": 2,
+      "maxFrameMs": 20.4,
+      "traceBytes": 136773
+    },
+    {
+      "viewport": "narrow",
+      "rate": 1,
+      "action": "toggle",
+      "ackMs": 24.4,
+      "frames": 2,
+      "maxFrameMs": 16.7,
+      "traceBytes": 119018
+    },
+    {
+      "viewport": "narrow",
+      "rate": 1,
+      "action": "settings-open",
+      "ackMs": 32.7,
+      "frames": 2,
+      "maxFrameMs": 16.7,
+      "traceBytes": 120552
+    },
+    {
+      "viewport": "narrow",
+      "rate": 1,
+      "action": "settings-close",
+      "ackMs": 33.9,
+      "frames": 2,
+      "maxFrameMs": 17,
+      "traceBytes": 134738
+    },
+    {
+      "viewport": "narrow",
+      "rate": 1,
+      "action": "gap",
+      "ackMs": 33.6,
+      "frames": 2,
+      "maxFrameMs": 30.9,
+      "traceBytes": 162476
+    },
+    {
+      "viewport": "narrow",
+      "rate": 1,
+      "action": "edit",
+      "ackMs": 29.2,
+      "frames": 2,
+      "maxFrameMs": 16.7,
+      "traceBytes": 114029
+    },
+    {
+      "viewport": "narrow",
+      "rate": 1,
+      "action": "what-switch",
+      "ackMs": 33.4,
+      "frames": 2,
+      "maxFrameMs": 16.7,
+      "traceBytes": 167607
+    },
+    {
+      "viewport": "narrow",
+      "rate": 6,
+      "action": "answer",
+      "ackMs": 37.7,
+      "frames": 2,
+      "maxFrameMs": 20.2,
+      "traceBytes": 118927
+    },
+    {
+      "viewport": "narrow",
+      "rate": 6,
+      "action": "start",
+      "ackMs": 32.4,
+      "frames": 2,
+      "maxFrameMs": 25.6,
+      "traceBytes": 197383
+    },
+    {
+      "viewport": "narrow",
+      "rate": 6,
+      "action": "stop",
+      "ackMs": 33.1,
+      "frames": 2,
+      "maxFrameMs": 25.4,
+      "traceBytes": 138007
+    },
+    {
+      "viewport": "narrow",
+      "rate": 6,
+      "action": "reset",
+      "ackMs": 33.4,
+      "frames": 2,
+      "maxFrameMs": 29.8,
+      "traceBytes": 148921
+    },
+    {
+      "viewport": "narrow",
+      "rate": 6,
+      "action": "toggle",
+      "ackMs": 32.3,
+      "frames": 2,
+      "maxFrameMs": 16.6,
+      "traceBytes": 118666
+    },
+    {
+      "viewport": "narrow",
+      "rate": 6,
+      "action": "settings-open",
+      "ackMs": 17.2,
+      "frames": 2,
+      "maxFrameMs": 16.6,
+      "traceBytes": 119734
+    },
+    {
+      "viewport": "narrow",
+      "rate": 6,
+      "action": "settings-close",
+      "ackMs": 29.2,
+      "frames": 2,
+      "maxFrameMs": 16.7,
+      "traceBytes": 132988
+    },
+    {
+      "viewport": "narrow",
+      "rate": 6,
+      "action": "gap",
+      "ackMs": 33.8,
+      "frames": 2,
+      "maxFrameMs": 17.8,
+      "traceBytes": 164264
+    },
+    {
+      "viewport": "narrow",
+      "rate": 6,
+      "action": "edit",
+      "ackMs": 24.8,
+      "frames": 2,
+      "maxFrameMs": 16.6,
+      "traceBytes": 113983
+    },
+    {
+      "viewport": "narrow",
+      "rate": 6,
+      "action": "what-switch",
+      "ackMs": 32.3,
+      "frames": 2,
+      "maxFrameMs": 20.9,
+      "traceBytes": 179625
+    }
+  ]
+}

@@ -519,3 +519,35 @@ Checked off after the rebase onto `9ffd45d` and the bridge alignment.
 
 The three README diagrams are hand-written SVG in the paper, tint, and gem colours. No diagram package was added. The previous copies were read from git at `58ad12d^`. They had no host name, username, filesystem path, or personal data. Opportunity Finder wording, speak, sketch, Greenhouse, and Ashby do not describe this screen, so they are not in the redraw. After `origin/main` moved to `a86b576`, the Tier 1 label links to `packages/liturgy`, and the README docs list links to `packages/liturgy/README.md`. No new package. The design reference line now names the Framer site generator and links to `https://www.framer.com/`. The preview frame fills its column. Editing and choosing tools use the same two-column grid as asking. `pnpm tokens:write` copies `tokenCss()` into `apps/web/src/tokens.css`. No new package.
 
+## D2 narrow stepper and Chromium checks
+
+- **Chosen:** `@playwright/test` `1.65.1` with Chromium only, and `@axe-core/playwright` `4.14.1`. CPU throttle stays on CDP `Emulation.setCPUThrottlingRate`. The new jobs install Chromium with `pnpm exec playwright install --with-deps chromium`. Artifact upload uses `actions/upload-artifact@v7.0.2`. The existing `verify` job is unchanged. No motion package.
+- **Why:** The approved check list names Playwright Chromium, `emulateMedia`, axe A/AA, and CDP throttle at 1× and 6×. The app already has Vitest and jsdom. Those stay for the unit and critical-flow runs. Puppeteer stays on the screen-driving script. The frame job records a no-motion baseline and reruns once.
+- **Basis:** Lookup on 2026-11-28, before the packages were added. `npm view @playwright/test dist-tags` returned `latest` `1.65.1` and `next` `1.66.0-alpha-2026-11-28`. `npm view @axe-core/playwright version` returned `4.14.1`, published 2026-11-24, with peer `playwright-core >= 1.0.0`. [Playwright browsers](https://playwright.dev/docs/browsers) says each release needs `playwright install`, and `--with-deps` installs system libraries. [Playwright CI](https://playwright.dev/docs/ci) says to install browsers in the job, set workers to 1, and skip a browser cache because the restore is about as slow as the download. [CDPSession](https://playwright.dev/docs/api/class-cdpsession) is the raw protocol session. [Emulation.setCPUThrottlingRate](https://chromedevtools.github.io/devtools-protocol/tot/Emulation/#method-setCPUThrottlingRate) is the throttle call. `actions/upload-artifact` `v7.0.2` was the current release on 2026-11-28.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before install. Compared Playwright `1.65.1` with the `1.66.0` alpha from the same day, with the Vitest browser mode, and with the Puppeteer copy already in this repo. The stable Playwright line matches the check list. The alpha does not. Vitest stays on the jsdom runs. Compared `@axe-core/playwright` `4.14.1` with the `4.14.2` pre-release. The published `4.14.1` is the one that installed. Compared `actions/upload-artifact` `v4` with `v7.0.2`. The new upload steps use `v7.0.2`. Checkout, pnpm, and Node stay on the `v4` pins already in `verify`.
+
+### Head Plan
+
+- [x] Narrow stepper, bottom row, Chromium matrix, and the no-motion frame baseline.
+
+### Tail Plan
+
+- [x] Screenshots under `docs/evidence/d2/`. The wide frame matches the previous step. Forty samples, two frames each. Max ack 33.9 ms at 1× and 37.7 ms at 6×. Max frame 30.9 ms at 1× and 29.8 ms at 6×. Axe A/AA is empty.
+- [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
+
+## D2 narrow column
+
+- **Chosen:** The screen stays on the CSS already in `apps/web/src/styles.css`. On a narrow asking screen the frame is `flex: 1 1 auto` with `min-height: 0`, and the question and the gap row stay `flex: none`. The gap row is a sibling of the frame, so the column reads frame, question, gaps. The frame job reads the committed baseline and allows 40 ms on ack and on the longest frame. It writes the fresh samples only under the test output, and it does not replace the committed file. No layout package.
+- **Why:** A filled preview was pushing the current question below the 844 px window, and the empty frame left a tall empty band above the bar. `flex-grow` assigns the free space to the frame. The 8000 ms ack bound was far above the recorded samples. The committed file is the comparison, and a 40 ms allowance covers the spread already seen on the design-motion job (the largest ack delta there was 26.4 ms).
+- **Basis:** Lookup on 2026-11-28, before the column change. [flex-grow](https://developer.mozilla.org/en-US/docs/Web/CSS/flex-grow) (fetched that day, HTTP 200) says the property assigns positive free space in the flex container, and it points at CSS Flexible Box Layout Module Level 1. The timing spread is the design-motion artifact from pull request run `46199173979`: committed max ack 37.7 ms, that job's max ack 54.8 ms. On pull request run `46201724425` verify took 44 s (23:27:59Z–23:28:43Z) and the workflow took 112 s (23:27:58Z–23:29:50Z), so the design jobs add 68 s past verify. design took 109 s and design-motion took 61 s.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the edit. Compared a layout package with the flex already on the frame. Flex stays. Playwright stays on `1.65.1`. No new package was added.
+
+### Head Plan
+
+- [x] The frame takes the leftover height. The question stays in the window on every narrow step, empty and filled. Focus returns to Next or the current question.
+
+### Tail Plan
+
+- [x] The design checks assert the question box. The frame job diffs the committed baseline. Clips wait on the stage line. The measured design-job cost is 68 s past verify.
+- [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
+
