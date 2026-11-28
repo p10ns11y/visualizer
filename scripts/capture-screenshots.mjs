@@ -70,6 +70,20 @@ try {
         panel: document.querySelector("[data-panel]")?.getAttribute("data-panel") ?? "",
         exportText: exported,
         buttons,
+        logRows: (() => {
+          const log = document.querySelector(".log");
+          if (!(log instanceof HTMLElement)) return [];
+          const box = log.getBoundingClientRect();
+          return [...log.querySelectorAll("li")].map((item) => {
+            const row = item.getBoundingClientRect();
+            const visible = row.bottom > box.top + 0.5 && row.top < box.bottom - 0.5;
+            return {
+              text: item.textContent ?? "",
+              visible,
+              cut: visible && (row.top < box.top - 0.5 || row.bottom > box.bottom + 0.5),
+            };
+          });
+        })(),
         pageOverflow: document.documentElement.scrollHeight > document.documentElement.clientHeight + 1,
         mainOverflow: main !== null && main.scrollHeight > main.clientHeight + 1,
         text: document.body.innerText.trim(),
@@ -84,7 +98,9 @@ try {
       ready.view !== "done" ||
       ready.views !== 1 ||
       ready.panel !== "" ||
-      !ready.exportText.includes("model: unset") ||
+      !ready.exportText.includes('"model": "unset"') ||
+      ready.logRows.filter((row) => row.visible).length !== 4 ||
+      ready.logRows.some((row) => row.cut) ||
       !ready.exportText.includes("website") ||
       !ready.buttons.includes("Copy") ||
       !ready.buttons.includes("Download") ||

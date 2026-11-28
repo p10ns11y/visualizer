@@ -4,7 +4,7 @@ Export handoff, a view-coverage check, and the front page. Visual design stays o
 
 ## Head plan
 
-- [x] At the done stage, produce one JSON with the answers, the design, and the tool choices. Tag it with the chosen model id, or `model: unset` when none is chosen.
+- [x] At the done stage, produce one JSON with the answers, the design, and the tool choices. The model field is `"unset"` when none is chosen, and the chosen id when one is set. Reset clears that id.
 - [x] Copy and download that JSON only. The export makes no model call and no network call. A test fails if fetch, XHR, or WebSocket runs during export.
 - [x] A test that CI runs fails when any (mode, stage) pair from the flow graph has no view in the stage-to-view map.
 - [x] The WebMCP allow list permits `settle` beside `nudge`. Name both in the pull request body.

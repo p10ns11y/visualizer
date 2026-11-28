@@ -127,7 +127,7 @@ describe("flow screen", () => {
     await click("Stop");
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("done");
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("done");
-    expect(document.querySelector("[data-export]")?.getAttribute("data-export")).toContain("model: unset");
+    expect(document.querySelector("[data-export]")?.getAttribute("data-export")).toContain('"model": "unset"');
     expect(document.querySelector("[data-view]")?.textContent).toContain("Copy");
     expect(button("Start").disabled).toBe(true);
     expect(button("Pause").disabled).toBe(true);
@@ -370,6 +370,36 @@ describe("flow screen", () => {
     expect(document.querySelector("[data-tools]")?.getAttribute("data-tools")).toBe("");
   });
 
+  it("clears the model id on reset", async () => {
+    render();
+    choose("Website");
+    await click("Start");
+    await click("Start");
+    await click("Start");
+    await click("Start");
+    const field = document.querySelector("[aria-label='Model']");
+    if (!(field instanceof HTMLInputElement)) throw new Error("Missing Model");
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(field, "local");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(JSON.parse(document.querySelector("[data-export]")?.getAttribute("data-export") ?? "{}").model).toBe(
+      "local",
+    );
+    await click("Reset");
+    await click("Start");
+    await click("Start");
+    await click("Start");
+    await click("Start");
+    const again = document.querySelector("[aria-label='Model']");
+    if (!(again instanceof HTMLInputElement)) throw new Error("Missing Model");
+    expect(again.value).toBe("");
+    expect(JSON.parse(document.querySelector("[data-export]")?.getAttribute("data-export") ?? "{}").model).toBe(
+      "unset",
+    );
+  });
+
   it("CF-04 reaches done and exports without a network call", async () => {
     const calls: string[] = [];
     const fetchSpy = vi.fn(() => {
@@ -389,6 +419,12 @@ describe("flow screen", () => {
         }
       },
     );
+    const beacon = vi.fn(() => {
+      calls.push("beacon");
+      return true;
+    });
+    const previousBeacon = Object.getOwnPropertyDescriptor(navigator, "sendBeacon");
+    Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: beacon });
     const copied: string[] = [];
     Object.defineProperty(navigator, "clipboard", {
       configurable: true,
@@ -432,7 +468,7 @@ describe("flow screen", () => {
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("done");
     const raw = document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
     const doc = JSON.parse(raw);
-    expect(doc.model).toBe("model: unset");
+    expect(doc.model).toBe("unset");
     expect(doc.answers.what).toBe("website");
     expect(doc.design.places["website-2"]).toBeDefined();
     expect(doc.tools).toEqual(["typescript"]);
@@ -449,6 +485,7 @@ describe("flow screen", () => {
     expect(sockets).toEqual([]);
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(open).not.toHaveBeenCalled();
+    expect(beacon).not.toHaveBeenCalled();
     const field = document.querySelector("[aria-label='Model']");
     if (!(field instanceof HTMLInputElement)) throw new Error("Missing Model");
     await act(async () => {
@@ -457,16 +494,16 @@ describe("flow screen", () => {
       field.dispatchEvent(new Event("input", { bubbles: true }));
     });
     const tagged = JSON.parse(document.querySelector("[data-export]")?.getAttribute("data-export") ?? "{}");
-    expect(tagged.model).toBe("model: local");
+    expect(tagged.model).toBe("local");
     expect(tagged.tools).toEqual(["typescript"]);
     const listed = agent.snapshot();
     const mark = listed.find((item) => item.component === handoffMarkName && item.offPage !== true);
-    expect(String(mark?.handoff)).toContain("model: local");
+    expect(String(mark?.handoff)).toContain('"model": "local"');
     const found = await agent.query({ kind: handoffMarkName });
     expect(Array.isArray(found)).toBe(true);
     if (!Array.isArray(found)) return;
     const live = found.find((item) => item.offPage !== true);
-    expect(String(live?.handoff)).toContain("model: local");
+    expect(String(live?.handoff)).toContain('"model": "local"');
     const refused = await agent.act({
       steps: [{ ref: String(mark?.ref), action: "press" }],
     });
@@ -474,6 +511,7 @@ describe("flow screen", () => {
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("done");
     clickAnchor.mockRestore();
     open.mockRestore();
+    if (previousBeacon) Object.defineProperty(navigator, "sendBeacon", previousBeacon);
     vi.unstubAllGlobals();
   });
 });

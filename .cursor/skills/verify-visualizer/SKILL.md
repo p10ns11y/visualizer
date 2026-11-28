@@ -42,7 +42,7 @@ Do not call React state setters or a test-only route. Press the buttons the page
 
 ## Evidence
 
-Proof is the text dump and the screenshot under `/opt/cursor/artifacts/verify-visualizer/`. After `drive flow`, the page has returned to asking. Before that return, done shows the export with `model: unset`, Copy, and Download. The text shows Workspace, the five log lines, and the last line starts with `RESET`. Capture the open page, not a second view.
+Proof is the text dump and the screenshot under `/opt/cursor/artifacts/verify-visualizer/`. After `drive flow`, the page has returned to asking. Before that return, done shows the export with `"model": "unset"`, Copy, and Download. The text shows Workspace, the five log lines, and the last line starts with `RESET`. Capture the open page, not a second view.
 
 `pnpm test:mbt` regenerates flow paths and is not a browser session. Do not treat a green model-based run as proof that the screen was opened.
 

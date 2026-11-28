@@ -57,6 +57,7 @@ export function App() {
     if (event.type === "RESET") {
       setDesign(emptyDesign);
       setTools(emptyTools);
+      setModelId("");
     }
   }
 

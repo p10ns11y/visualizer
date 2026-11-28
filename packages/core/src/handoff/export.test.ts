@@ -14,7 +14,7 @@ describe("handoff", () => {
     };
     const unset = JSON.parse(handoffJson(plain));
     expect(unset.model).toBe(unsetModelTag);
-    expect(unset.model).toBe("model: unset");
+    expect(unset.model).toBe("unset");
     expect(unset.answers).toEqual({ what: "website", who: "users" });
     expect(unset.design).toEqual({
       settled: [],
@@ -38,14 +38,14 @@ describe("handoff", () => {
         modelId: "local",
       }),
     );
-    expect(chosen.model).toBe("model: local");
+    expect(chosen.model).toBe("local");
     expect(chosen.answers).toEqual({ what: "website" });
     expect(chosen.design.selected).toBe("website-2");
     expect(chosen.design.places["website-2"]).toEqual({ x: home.x + placeStep, y: home.y });
     expect(chosen.design.pages).toEqual([{ id: "website-2", title: "Read" }]);
     expect(chosen.design.reading).toBe("website-2");
     expect(chosen.tools).toEqual(["typescript"]);
-    expect(JSON.parse(handoffJson({ ...plain, modelId: "  " })).model).toBe("model: unset");
+    expect(JSON.parse(handoffJson({ ...plain, modelId: "  " })).model).toBe("unset");
   });
 
   it("does not use fetch, XHR, or WebSocket", () => {
@@ -78,7 +78,7 @@ describe("handoff", () => {
       design: emptyDesign,
       tools: emptyTools,
     });
-    expect(JSON.parse(text).model).toBe("model: unset");
+    expect(JSON.parse(text).model).toBe("unset");
     expect(calls).toEqual([]);
     vi.unstubAllGlobals();
   });

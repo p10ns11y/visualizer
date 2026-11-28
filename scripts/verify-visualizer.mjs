@@ -315,7 +315,7 @@ async function drive(feature) {
       ready.views !== 1 ||
       ready.panel !== "later" ||
       !ready.text.includes("later") ||
-      !ready.text.includes("model: unset") ||
+      !ready.text.includes('"model": "unset"') ||
       !ready.text.includes("Copy") ||
       !ready.text.includes("Download") ||
       ready.log.length !== 4 ||

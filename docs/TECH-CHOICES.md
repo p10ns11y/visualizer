@@ -442,7 +442,7 @@ Checked off after the rebase onto `9ffd45d` and the bridge alignment.
 
 ### Head Plan
 
-- [x] One JSON at done, tagged with the model id or `model: unset`, copied or downloaded with no network call.
+- [x] One JSON at done. The model field is `"unset"` or the chosen id. Copy and download make no network call.
 - [x] Every flow-graph mode and stage has a view, or the test fails.
 - [x] `settled` clears when what changes. Snapshot and query read the export.
 

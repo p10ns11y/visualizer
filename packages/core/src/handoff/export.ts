@@ -3,7 +3,7 @@ import { questionIds, type Answers, type QuestionId } from "../ask/questions.js"
 import { designForTemplate } from "../edit/design.js";
 import { choicesFrom, type ToolChoices, type ToolId } from "../tools/presets.js";
 
-export const unsetModelTag = "model: unset";
+export const unsetModelTag = "unset";
 
 export type Handoff = {
   model: string;
@@ -21,7 +21,7 @@ export type Handoff = {
 function modelTag(modelId: string | undefined): string {
   const id = modelId?.trim() ?? "";
   if (id === "") return unsetModelTag;
-  return `model: ${id}`;
+  return id;
 }
 
 function answersFor(answers: Answers): Answers {

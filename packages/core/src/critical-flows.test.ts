@@ -98,7 +98,7 @@ describe("flow screen", () => {
         tools: emptyTools,
       }),
     );
-    expect(unset.model).toBe("model: unset");
+    expect(unset.model).toBe("unset");
     expect(unset.answers.what).toBe("website");
     expect(unset.design.places["website-2"]).toBeDefined();
     expect(unset.tools).toEqual([]);
@@ -110,7 +110,7 @@ describe("flow screen", () => {
         modelId: "local",
       }),
     );
-    expect(chosen.model).toBe("model: local");
+    expect(chosen.model).toBe("local");
     expect(chosen.tools).toEqual(["react"]);
     expect(done.state.eventLog.map((entry) => entry.type)).toEqual(["START", "START", "START", "START"]);
   });
