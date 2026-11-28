@@ -1,13 +1,12 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { QuestionColumn } from "../ask-view.js";
-import { QuestionStepBar, QuestionStepProvider } from "./question-stepper.js";
+import { QuestionStepBar, QuestionStepProvider, QuestionStepper } from "./question-stepper.js";
 
 function Harness() {
   return (
     <QuestionStepProvider>
-      <QuestionColumn answers={{}} onAnswer={() => undefined} />
+      <QuestionStepper answers={{}} onAnswer={() => undefined} />
       <QuestionStepBar />
     </QuestionStepProvider>
   );

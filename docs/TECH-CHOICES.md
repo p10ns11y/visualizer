@@ -532,6 +532,6 @@ The three README diagrams are hand-written SVG in the paper, tint, and gem colou
 
 ### Tail Plan
 
-- [x] Screenshots under `docs/evidence/d2/`. The wide frame matches the previous step. Forty samples, two frames each. Max ack 33.8 ms at 1× and 58.3 ms at 6×. Max frame 31.4 ms at 1× and 43.4 ms at 6×. Axe A/AA is empty.
+- [x] Screenshots under `docs/evidence/d2/`. The wide frame matches the previous step. Forty samples, two frames each. Max ack 33.7 ms at 1× and 42.1 ms at 6×. Max frame 31.9 ms at 1× and 33.3 ms at 6×. Axe A/AA is empty.
 - [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
 

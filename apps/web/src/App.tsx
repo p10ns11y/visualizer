@@ -123,7 +123,7 @@ function FlowScreen() {
         pipSlot={pipSlot}
       />
       <LogStrip entries={recentLog(flow.eventLog)} />
-      <QuestionStepBar />
+      {flow.stage === "asking" ? <QuestionStepBar /> : null}
       <div hidden>
         <AgentTouchIndicator />
         <GemLayer />
