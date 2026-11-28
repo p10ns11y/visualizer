@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" width="100%" role="img" aria-labelledby="archTitle archDesc">
+  <title id="archTitle">One shared state</title>
+  <desc id="archDesc">Mode and stage views share one typed state. The state holds ui-sdk primitives, typed contracts, the stateVersion guard, and the Stop banner. One screen shows the current view. WebMCP reads and acts through an allow list. Done writes the handoff.v1 export.</desc>
+  <defs>
+    <style type="text/css"><![CDATA[
+      .sans { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+    ]]></style>
+    <marker id="archArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1.2 L 9 5 L 0 8.8 Z" fill="#5E574C"/>
+    </marker>
+  </defs>
+  <rect x="1" y="1" width="1198" height="818" rx="24" fill="#F3EDE4" stroke="#E3D9C9" stroke-width="2"/>
+  <text class="sans" x="36" y="46" font-size="15" font-weight="600" fill="#5E574C" letter-spacing="1.6">ARCHITECTURE</text>
+  <text class="sans" x="36" y="82" font-size="28" font-weight="600" fill="#1F1B16">One shared state</text>
+  <text class="sans" x="36" y="112" font-size="16" fill="#5E574C">Mode and stage views read and write the same typed state.</text>
+
+  <rect x="28" y="140" width="560" height="280" rx="16" fill="#FFF9F0" stroke="#E3D9C9" stroke-width="1.5"/>
+  <text class="sans" x="48" y="176" font-size="20" font-weight="600" fill="#1F1B16">Stage views</text>
+  <text class="sans" x="48" y="202" font-size="15" fill="#5E574C">One view for the current stage</text>
+  <rect x="48" y="220" width="520" height="32" rx="8" fill="#CAD4E2"/>
+  <rect x="58" y="229" width="14" height="14" rx="3" fill="#3A5680"/>
+  <text class="sans" x="82" y="242" font-size="15" font-weight="600" fill="#1F1B16">Asking</text>
+  <rect x="48" y="258" width="520" height="32" rx="8" fill="#C9E3D3"/>
+  <rect x="58" y="267" width="14" height="14" rx="3" fill="#2A6840"/>
+  <text class="sans" x="82" y="280" font-size="15" font-weight="600" fill="#1F1B16">Editing</text>
+  <rect x="48" y="296" width="520" height="32" rx="8" fill="#DACDDF"/>
+  <rect x="58" y="305" width="14" height="14" rx="3" fill="#6A4A78"/>
+  <text class="sans" x="82" y="318" font-size="15" font-weight="600" fill="#1F1B16">Choosing tools</text>
+  <rect x="48" y="334" width="252" height="32" rx="8" fill="#E7D7C6"/>
+  <rect x="58" y="343" width="14" height="14" rx="3" fill="#8F5A22"/>
+  <text class="sans" x="82" y="356" font-size="15" font-weight="600" fill="#1F1B16">Building</text>
+  <rect x="308" y="334" width="260" height="32" rx="8" fill="#E4DCCF"/>
+  <rect x="318" y="343" width="14" height="14" rx="3" fill="#7E756A"/>
+  <text class="sans" x="342" y="356" font-size="15" font-weight="600" fill="#1F1B16">Done</text>
+
+  <rect x="612" y="140" width="560" height="280" rx="16" fill="#FFF9F0" stroke="#E3D9C9" stroke-width="1.5"/>
+  <text class="sans" x="632" y="176" font-size="20" font-weight="600" fill="#1F1B16">Mode</text>
+  <text class="sans" x="632" y="202" font-size="15" fill="#5E574C">The toggle does not change the stage</text>
+  <rect x="632" y="228" width="520" height="72" rx="12" fill="#E2EEE7" stroke="#0F5C50" stroke-width="1.75"/>
+  <text class="sans" x="652" y="270" font-size="18" font-weight="600" fill="#1F1B16">Simple</text>
+  <rect x="632" y="316" width="520" height="72" rx="12" fill="#FFF9F0" stroke="#E3D9C9"/>
+  <text class="sans" x="652" y="358" font-size="18" font-weight="600" fill="#1F1B16">Advanced</text>
+
+  <line x1="308" y1="420" x2="308" y2="456" stroke="#5E574C" stroke-width="1.6" marker-end="url(#archArrow)"/>
+  <line x1="892" y1="420" x2="892" y2="456" stroke="#5E574C" stroke-width="1.6" marker-end="url(#archArrow)"/>
+
+  <rect x="28" y="468" width="1144" height="176" rx="16" fill="#FFF9F0" stroke="#0F5C50" stroke-width="2"/>
+  <text class="sans" x="48" y="504" font-size="20" font-weight="600" fill="#1F1B16">One shared typed state</text>
+  <rect x="48" y="524" width="250" height="96" rx="12" fill="#E2EEE7" stroke="#A4C3C0"/>
+  <text class="sans" x="68" y="562" font-size="16" font-weight="600" fill="#1F1B16">@ui-sdk/react</text>
+  <text class="sans" x="68" y="588" font-size="15" fill="#5E574C">Primitives on the screen</text>
+  <rect x="314" y="524" width="250" height="96" rx="12" fill="#C6E3E6" stroke="#1E6A72"/>
+  <text class="sans" x="334" y="562" font-size="16" font-weight="600" fill="#1F1B16">adaptate and Zod</text>
+  <text class="sans" x="334" y="588" font-size="15" fill="#5E574C">Typed contracts</text>
+  <rect x="580" y="524" width="270" height="96" rx="12" fill="#D6D3CE" stroke="#3A3530"/>
+  <text class="sans" x="600" y="562" font-size="16" font-weight="600" fill="#1F1B16">stateVersion guard</text>
+  <text class="sans" x="600" y="588" font-size="15" fill="#5E574C">Stale writes do not land</text>
+  <rect x="866" y="524" width="282" height="96" rx="12" fill="#1F1B16"/>
+  <text class="sans" x="886" y="568" font-size="18" font-weight="600" fill="#FFF9F0">Stop</text>
+  <text class="sans" x="886" y="594" font-size="15" fill="#E4DCCF">Banner on the shared state</text>
+
+  <line x1="600" y1="644" x2="600" y2="680" stroke="#5E574C" stroke-width="1.6" marker-end="url(#archArrow)"/>
+
+  <rect x="28" y="692" width="560" height="96" rx="16" fill="#FFF9F0" stroke="#E3D9C9"/>
+  <text class="sans" x="48" y="730" font-size="18" font-weight="600" fill="#1F1B16">One screen</text>
+  <text class="sans" x="48" y="758" font-size="16" fill="#5E574C">Shows the view for the mode and the stage.</text>
+
+  <rect x="612" y="692" width="560" height="96" rx="16" fill="#FFF9F0" stroke="#E3D9C9"/>
+  <text class="sans" x="632" y="730" font-size="18" font-weight="600" fill="#1F1B16">WebMCP and the export</text>
+  <text class="sans" x="632" y="758" font-size="16" fill="#5E574C">snapshot, act, query. Done writes handoff.v1.</text>
+</svg>

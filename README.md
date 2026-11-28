@@ -2,6 +2,12 @@
 
 One screen. The flow graph owns the stage and the mode. Done hands the answers, the design, and the tool choices over to copy or download.
 
+![Fallback tiers](docs/diagrams/fallback-tiers.svg)
+
+![Flow from asking to the handoff](docs/diagrams/pilot-flow.svg)
+
+![One shared state](docs/diagrams/architecture-cockpit.svg)
+
 ```mermaid
 flowchart LR
   asking -->|Start| editing
