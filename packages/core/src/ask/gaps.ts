@@ -1,3 +1,4 @@
+import { designForTemplate } from "../edit/design.js";
 import {
   questions,
   type Answers,
@@ -104,6 +105,15 @@ function decisionsFor(answers: Answers, id: QuestionId): readonly DecisionId[] {
   }
 }
 
+function isDecisionId(id: string): id is DecisionId {
+  return (decisionIds as readonly string[]).includes(id);
+}
+
+export function settleDecision(design: Design, id: string): Design {
+  if (!isDecisionId(id) || design.settled.includes(id)) return design;
+  return { ...design, settled: [...design.settled, id] };
+}
+
 function designDecisions(design: Design): readonly DecisionId[] {
   const extra: DecisionId[] = [];
   if (design.places !== undefined && Object.keys(design.places).length > 0) extra.push("layout");
@@ -112,11 +122,12 @@ function designDecisions(design: Design): readonly DecisionId[] {
 }
 
 export function openGaps(answers: Answers, design: Design): Gap[] {
+  const current = designForTemplate(design, answers.what);
   const required = new Set<DecisionId>();
   for (const question of questions) {
     for (const decision of decisionsFor(answers, question.id)) required.add(decision);
   }
-  for (const decision of designDecisions(design)) required.add(decision);
+  for (const decision of designDecisions(current)) required.add(decision);
   const settled = new Set(design.settled);
   return decisionIds
     .filter((id) => required.has(id) && !settled.has(id))

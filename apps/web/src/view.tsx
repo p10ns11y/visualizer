@@ -4,6 +4,7 @@ import {
   emptyDesign,
   emptyTools,
   openGaps,
+  settleDecision,
   viewFor,
   type Answers,
   type Design,
@@ -42,7 +43,14 @@ function ViewNodeView({
     case "stage-mark":
       return <StageMark stage={stage} />;
     case "ask":
-      return <AskView answers={answers} gaps={openGaps(answers, design)} onAnswer={onAnswer} />;
+      return (
+        <AskView
+          answers={answers}
+          gaps={openGaps(answers, design)}
+          onAnswer={onAnswer}
+          onSettle={(id) => onDesign((current) => settleDecision(current, id))}
+        />
+      );
     case "edit":
       return (
         <Suspense fallback={null}>
@@ -63,6 +71,7 @@ function ViewNodeView({
             design={design}
             tools={tools}
             onAnswer={onAnswer}
+            onDesign={onDesign}
             onTools={onTools}
           />
         </Suspense>

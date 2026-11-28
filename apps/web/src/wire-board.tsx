@@ -107,8 +107,8 @@ const wireBoard = definePrimitive({
         const at = state.positions[part.key] ?? { x: 0, y: 0 };
         return {
           tabindex: "0",
-          role: "option",
-          "aria-selected": state.selected === part.key ? "true" : "false",
+          role: "button",
+          "aria-pressed": state.selected === part.key ? "true" : "false",
           "data-element": part.key,
           "data-selected": state.selected === part.key ? "true" : "false",
           "data-x": String(at.x),
@@ -126,7 +126,15 @@ const wireBoard = definePrimitive({
         style: part.api.move.style(state, part.key),
       })),
       on: {
-        keydown: (event, part) => part.api.move.keydown(event, part.key),
+        keydown: (event, part) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            part.api.select(part.key);
+            part.api.open(part.key);
+            return;
+          }
+          if (part.api.move.keydown(event, part.key)) part.api.select(part.key);
+        },
         pointerdown: (event, part) => {
           if (!part.el) return;
           part.api.pointerDown(event, part.key, part.el);

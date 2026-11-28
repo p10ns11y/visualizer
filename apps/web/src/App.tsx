@@ -2,6 +2,7 @@ import {
   answerQuestion,
   applyFlowEvent,
   createFlow,
+  designForTemplate,
   emptyDesign,
   emptyTools,
   flowCan,
@@ -39,14 +40,23 @@ export function App() {
   }
 
   function onAnswer(id: QuestionId, value: string) {
-    setAnswers((current) => answerQuestion(current, id, value));
+    const next = answerQuestion(answers, id, value);
+    setAnswers(next);
+    if (id === "what" && next.what !== answers.what) {
+      setDesign((current) => designForTemplate(current, next.what));
+    }
   }
 
   useEffect(() => connectModelContext(document), []);
 
   function send(event: FlowEvent) {
     const result = applyFlowEvent(flow, flow.stateVersion, event);
-    if (result.ok) setFlow(result.state);
+    if (!result.ok) return;
+    setFlow(result.state);
+    if (event.type === "RESET") {
+      setDesign(emptyDesign);
+      setTools(emptyTools);
+    }
   }
 
   return (

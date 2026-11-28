@@ -4,6 +4,7 @@ import {
   encodeDesign,
   encodeTools,
   openGaps,
+  settleDecision,
   toolPresets,
   type Answers,
   type Design,
@@ -18,12 +19,14 @@ export default function ToolsView({
   design,
   tools,
   onAnswer,
+  onDesign,
   onTools,
 }: {
   answers: Answers;
   design: Design;
   tools: ToolChoices;
   onAnswer: (id: QuestionId, value: string) => void;
+  onDesign: (update: (current: Design) => Design) => void;
   onTools: (next: ToolChoices) => void;
 }) {
   return (
@@ -48,8 +51,12 @@ export default function ToolsView({
         </div>
       </div>
       <div className="preview" data-preview={answers.what ?? "empty"}>
-        <BoardMark design={encodeDesign(design)} tools={encodeTools(tools)} />
-        <PreviewColumn answers={answers} gaps={openGaps(answers, design)} />
+        <BoardMark design={encodeDesign(design, answers.what)} tools={encodeTools(tools)} />
+        <PreviewColumn
+          answers={answers}
+          gaps={openGaps(answers, design)}
+          onSettle={(id) => onDesign((current) => settleDecision(current, id))}
+        />
       </div>
     </div>
   );

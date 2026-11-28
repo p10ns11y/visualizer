@@ -12,11 +12,13 @@ import {
   questions,
   templateFor,
   type Answers,
+  type DecisionId,
   type FrameNode,
   type Gap,
   type QuestionId,
 } from "@visualizer/core";
 import { AskMark } from "./ask-mark.js";
+import { GapCards } from "./gap-card.js";
 
 function FrameNodeView({ node }: { node: FrameNode }) {
   switch (node.kind) {
@@ -126,9 +128,11 @@ export function QuestionColumn({
 export function PreviewColumn({
   answers,
   gaps,
+  onSettle,
 }: {
   answers: Answers;
   gaps: readonly Gap[];
+  onSettle: (id: DecisionId) => void;
 }) {
   const template = answers.what === undefined ? undefined : templateFor(answers.what);
   const title = template?.title ?? "Pick what you are making.";
@@ -142,13 +146,7 @@ export function PreviewColumn({
           <FrameNodeView key={`${node.kind}-${index}`} node={node} />
         ))}
       </div>
-      <ul className="gaps" data-gaps="true" aria-label="Open gaps">
-        {gaps.map((gap) => (
-          <li key={gap.id} data-gap={gap.id}>
-            {gap.label}
-          </li>
-        ))}
-      </ul>
+      <GapCards gaps={gaps} onSettle={onSettle} />
     </>
   );
 }
@@ -157,10 +155,12 @@ export function AskView({
   answers,
   gaps,
   onAnswer,
+  onSettle,
 }: {
   answers: Answers;
   gaps: readonly Gap[];
   onAnswer: (id: QuestionId, value: string) => void;
+  onSettle: (id: DecisionId) => void;
 }) {
   return (
     <div className="ask" data-ask="true">
@@ -168,7 +168,7 @@ export function AskView({
         <QuestionColumn answers={answers} onAnswer={onAnswer} />
       </div>
       <div className="preview" data-preview={answers.what ?? "empty"}>
-        <PreviewColumn answers={answers} gaps={gaps} />
+        <PreviewColumn answers={answers} gaps={gaps} onSettle={onSettle} />
       </div>
     </div>
   );

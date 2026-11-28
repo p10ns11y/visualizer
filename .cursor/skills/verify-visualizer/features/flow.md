@@ -14,7 +14,7 @@ The page is one screen. Asking fills the height: questions on the left, a previe
 - Open `http://127.0.0.1:4183/`.
 - The heading reads Visualizer. The stage line reads `asking · simple`. The view asks `What are you making?`. The event log has no rows.
 - Choose SaaS, then Users. The preview reads Workspace and the cards include Auth and Hosting. The log stays empty.
-- Start moves the stage and the view to editing, and the wireframe can be moved. Another Start reaches choosing tools, which can be left with no pick and still reaches building. Pause holds the current stage. Settings opens the mode toggle. Advanced toggles the mode and shows the later panel. Stop reaches done. Reset returns to the start.
+- Start moves the stage and the view to editing, and the wireframe can be moved. Another Start reaches choosing tools, which can be left with no pick and still reaches building. Pause holds the current stage. Settings opens the mode toggle. Advanced toggles the mode and shows the later panel. Stop reaches done. Reset returns to the start and clears the design and the tool picks. The answers stay.
 
 ## Driving it with verify-visualizer
 

@@ -270,4 +270,94 @@ describe("flow screen", () => {
     const lines = [...document.querySelectorAll("[data-log] li")].map((item) => item.textContent);
     expect(lines).toEqual(["START asking to editing", "START editing to choosing tools", "START choosing tools to building"]);
   });
+
+  it("drops the previous template when what changes", async () => {
+    render();
+    choose("Website");
+    await click("Start");
+    const read = document.querySelector("[data-element='website-2']");
+    if (!(read instanceof HTMLElement)) throw new Error("Missing website-2");
+    expect(read.getAttribute("role")).toBe("button");
+    read.focus();
+    await act(async () => {
+      read.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, bubbles: true, cancelable: true }),
+      );
+    });
+    const moved = document.querySelector("[data-element='website-2']");
+    expect(moved?.getAttribute("data-x")).toBe("32");
+    expect(moved?.getAttribute("data-y")).toBe("96");
+    expect(moved?.getAttribute("data-selected")).toBe("true");
+    expect(moved?.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector("[data-design]")?.getAttribute("data-design")).toContain("website-2@32,96");
+    expect(gapIds()).toContain("layout");
+    await act(async () => {
+      moved?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
+    expect(document.querySelectorAll(".page-title")).toHaveLength(1);
+    await click("Back");
+    const again = document.querySelector("[data-element='website-2']");
+    if (!(again instanceof HTMLElement)) throw new Error("Missing website-2");
+    again.focus();
+    await act(async () => {
+      again.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));
+    });
+    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
+    choose("Game");
+    expect(gapIds()).toEqual(["hosting"]);
+    expect(document.querySelector("[data-design]")?.getAttribute("data-design")).toBe(
+      "selected=;places=;pages=;reading=",
+    );
+    expect(document.querySelector("[data-page]")).toBeNull();
+    expect(document.querySelector("[data-edit]")?.getAttribute("data-edit")).toBe("game");
+  });
+
+  it("settles the route gap from its card", async () => {
+    render();
+    choose("Website");
+    await click("Start");
+    const read = document.querySelector("[data-element='website-2']");
+    if (!(read instanceof HTMLElement)) throw new Error("Missing website-2");
+    read.focus();
+    await act(async () => {
+      read.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(gapIds()).toContain("route");
+    const decide = document.querySelector("[data-gap='route'] button");
+    if (!(decide instanceof HTMLButtonElement)) throw new Error("Missing Decided");
+    await act(async () => {
+      decide.click();
+    });
+    expect(gapIds()).toEqual(["hosting"]);
+  });
+
+  it("clears design and tools on reset and keeps the answers", async () => {
+    render();
+    choose("Website");
+    await click("Start");
+    const read = document.querySelector("[data-element='website-2']");
+    if (!(read instanceof HTMLElement)) throw new Error("Missing website-2");
+    read.focus();
+    await act(async () => {
+      read.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    await click("Back");
+    await click("Start");
+    await click("TypeScript");
+    await click("Start");
+    await click("Start");
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("done");
+    await click("Reset");
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("asking");
+    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=website");
+    expect(gapIds()).toEqual(["hosting"]);
+    await click("Start");
+    expect(document.querySelector("[data-page]")).toBeNull();
+    expect(document.querySelector("[data-design]")?.getAttribute("data-design")).toBe(
+      "selected=;places=;pages=;reading=",
+    );
+    await click("Start");
+    expect(document.querySelector("[data-tools]")?.getAttribute("data-tools")).toBe("");
+  });
 });

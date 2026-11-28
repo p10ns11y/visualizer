@@ -60,6 +60,8 @@ describe("component allow", () => {
     expect(allowComponentAction({ component: "wire-board", action: "open" })).toBe(true);
     expect(allowComponentAction({ component: "wire-board", action: "select" })).toBe(true);
     expect(allowComponentAction({ component: "toggle", action: "setPressed" })).toBe(true);
+    expect(allowComponentAction({ component: "gap-card", action: "settle" })).toBe(true);
+    expect(allowComponentAction({ component: boardMarkName, action: "settle" })).toBe(false);
     expect(allowComponentAction({ component: boardMarkName, action: "nudge" })).toBe(false);
     expect(allowComponentAction({ component: boardMarkName, action: "setPressed" })).toBe(false);
   });
@@ -131,6 +133,7 @@ describe("bridge", () => {
     act(() => {
       choose("Users");
     });
+    agent.snapshot();
     const listed = await tools.get("snapshot")?.execute({});
     expect(liveStage(listed as { component: string; stage?: unknown }[])?.stage).toBe("asking");
     expect(liveAsk(listed as { component: string; answers?: unknown; gaps?: unknown }[])?.answers).toBe(
@@ -179,6 +182,15 @@ describe("bridge", () => {
     expect(opened?.ok).toBe(true);
     expect(String(liveBoard(agent.snapshot())?.design)).toContain("pages=website-2");
     expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
+    expect(document.querySelector("[data-gap='route']")).not.toBeNull();
+    let settled: { ok: boolean } | undefined;
+    await act(async () => {
+      settled = await agent.act({
+        steps: [{ ref: "Route", action: "settle" }],
+      });
+    });
+    expect(settled?.ok).toBe(true);
+    expect(document.querySelector("[data-gap='route']")).toBeNull();
     const refused = await agent.act({
       steps: [{ ref: "editing", action: "setStage", args: ["done"] }],
     });

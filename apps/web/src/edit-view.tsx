@@ -9,30 +9,19 @@ import {
   openGaps,
   rememberPlaces,
   selectElement,
+  settleDecision,
   templateFor,
   wireElements,
   type Answers,
   type Design,
-  type Gap,
   type QuestionId,
   type ToolChoices,
 } from "@visualizer/core";
 import { AskMark } from "./ask-mark.js";
 import { QuestionColumn } from "./ask-view.js";
 import { BoardMark } from "./board-mark.js";
+import { GapCards } from "./gap-card.js";
 import { WireBoard, WireNode } from "./wire-board.js";
-
-function GapList({ gaps }: { gaps: readonly Gap[] }) {
-  return (
-    <ul className="gaps" data-gaps="true" aria-label="Open gaps">
-      {gaps.map((gap) => (
-        <li key={gap.id} data-gap={gap.id}>
-          {gap.label}
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 export default function EditView({
   answers,
@@ -65,11 +54,10 @@ export default function EditView({
         <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
           {what === undefined ? "Nothing to move yet." : templateFor(what).title}
         </AskMark>
-        <BoardMark design={encodeDesign(design)} tools={encodeTools(tools)} />
+        <BoardMark design={encodeDesign(design, what)} tools={encodeTools(tools)} />
         {what === undefined ? null : page ? (
           <article className="page-stub" data-page={page.id}>
             <p className="page-title">{page.title}</p>
-            <p>{page.title}</p>
             <button type="button" onClick={() => onDesign((current) => closeReading(current))}>
               Back
             </button>
@@ -91,7 +79,7 @@ export default function EditView({
             ))}
           </WireBoard>
         )}
-        <GapList gaps={gaps} />
+        <GapCards gaps={gaps} onSettle={(id) => onDesign((current) => settleDecision(current, id))} />
       </div>
     </div>
   );

@@ -1,4 +1,6 @@
 import type { Design, DesignPage, Place } from "../ask/gaps.js";
+import type { WhatKind } from "../ask/questions.js";
+import { wireElements } from "./elements.js";
 
 type FilledDesign = {
   readonly settled: Design["settled"];
@@ -15,6 +17,22 @@ function filled(design: Design): FilledDesign {
     places: design.places ?? {},
     pages: design.pages ?? [],
     reading: design.reading ?? "",
+  };
+}
+
+export function designForTemplate(design: Design, what: WhatKind | undefined): Design {
+  const ids = new Set(what === undefined ? [] : wireElements(what).map((element) => element.id));
+  const current = filled(design);
+  const places: Record<string, Place> = {};
+  for (const [id, place] of Object.entries(current.places)) {
+    if (ids.has(id)) places[id] = place;
+  }
+  return {
+    settled: current.settled,
+    selected: ids.has(current.selected) ? current.selected : "",
+    places,
+    pages: current.pages.filter((page) => ids.has(page.id)),
+    reading: ids.has(current.reading) ? current.reading : "",
   };
 }
 
@@ -77,8 +95,8 @@ export function closeReading(design: Design): Design {
   return { ...current, reading: "" };
 }
 
-export function encodeDesign(design: Design): string {
-  const current = filled(design);
+export function encodeDesign(design: Design, what?: WhatKind): string {
+  const current = filled(designForTemplate(design, what));
   const places = Object.keys(current.places)
     .sort()
     .flatMap((id) => {

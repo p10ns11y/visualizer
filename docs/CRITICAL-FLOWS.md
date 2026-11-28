@@ -24,7 +24,7 @@ Test: `CF-02` in `packages/core/src/critical-flows.test.ts` and `apps/web/src/cr
 
 ## CF-03 Edit, gap cards, and tools
 
-Editing selects a wireframe element in the preview, moves it with the pointer or the keyboard, and opens its page in the app. The move hint sits under the questions. Gap cards recompute from the answers and the design. Choosing tools records a preset in that same column and can be left with Start. A move or a page does not add a log line.
+Editing selects a wireframe element in the preview, moves it with the pointer or the keyboard, and opens its page in the app. Enter or Space opens the focused page. The move hint sits under the questions. Changing what drops the previous template. Gap cards recompute from the answers and the design, and Decided settles one. Choosing tools records a preset in that same column and can be left with Start. Reset keeps the answers and clears the design and the tool picks. A move or a page does not add a log line.
 
 Test: `CF-03` in `packages/core/src/critical-flows.test.ts` and `apps/web/src/critical-flow.dom.test.tsx`. Design edits are `packages/core/src/edit/design.test.ts`. Tool presets are `packages/core/src/tools/presets.test.ts`.
 

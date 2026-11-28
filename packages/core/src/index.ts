@@ -21,10 +21,12 @@ export {
   encodeGaps,
   gapRules,
   openGaps,
+  settleDecision,
 } from "./ask/gaps.js";
 export type { DecisionId, Design, DesignPage, Gap, Place } from "./ask/gaps.js";
 export {
   closeReading,
+  designForTemplate,
   encodeDesign,
   nudgeElement,
   openElementPage,

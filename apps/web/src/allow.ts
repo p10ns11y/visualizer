@@ -29,7 +29,7 @@ const componentActions = new Set<string>([
   "remove",
   "insert",
   "nudge",
-  "setPressed",
+  "settle",
 ]);
 
 export const stageMarkName = "stage-mark";
