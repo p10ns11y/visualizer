@@ -4,16 +4,9 @@ use std::process::ExitCode;
 fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
         Some("check") => {
-            if std::env::args().nth(2).is_some() {
-                usage();
-                return ExitCode::from(2);
-            }
-            let repo = match repo_root() {
-                Some(path) => path,
-                None => {
-                    eprintln!("liturgy: cannot find the repository root");
-                    return ExitCode::from(1);
-                }
+            let repo = match command_repo() {
+                Ok(path) => path,
+                Err(code) => return code,
             };
             match liturgy::check_main(&repo) {
                 Ok(report) => {
@@ -34,16 +27,9 @@ fn main() -> ExitCode {
             }
         }
         Some("index") => {
-            if std::env::args().nth(2).is_some() {
-                usage();
-                return ExitCode::from(2);
-            }
-            let repo = match repo_root() {
-                Some(path) => path,
-                None => {
-                    eprintln!("liturgy: cannot find the repository root");
-                    return ExitCode::from(1);
-                }
+            let repo = match command_repo() {
+                Ok(path) => path,
+                Err(code) => return code,
             };
             match liturgy::index_bytes(&repo) {
                 Ok(bytes) => {
@@ -68,6 +54,17 @@ fn main() -> ExitCode {
 
 fn usage() {
     eprintln!("usage: liturgy index | liturgy check");
+}
+
+fn command_repo() -> Result<std::path::PathBuf, ExitCode> {
+    if std::env::args().nth(2).is_some() {
+        usage();
+        return Err(ExitCode::from(2));
+    }
+    repo_root().ok_or_else(|| {
+        eprintln!("liturgy: cannot find the repository root");
+        ExitCode::from(1)
+    })
 }
 
 fn repo_root() -> Option<std::path::PathBuf> {

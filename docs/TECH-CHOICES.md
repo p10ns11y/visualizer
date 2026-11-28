@@ -486,3 +486,18 @@ Checked off after the rebase onto `9ffd45d` and the bridge alignment.
 - [x] Write `docs/evidence/liturgy-eval-1.md` with the table and one diagram. Note `J_liturgy_eval` in `docs/TEST-SUITE.md`.
 - [x] Leave the formal sync commit in place. This step does not change the covered transitions.
 
+## Rust toolchain file
+
+- **Chosen:** A repo-root `rust-toolchain.toml` with `channel = "1.100.0"` and components `rustfmt` and `clippy`. `J_liturgy` stays on `dtolnay/rust-toolchain@1.100.0`.
+- **Why:** The file is the pin rustup reads in the working tree. It matches the CI ref that already resolves.
+- **Basis:** Lookup on 2026-11-28, before the file was added. [The toolchain file](https://rust-lang.github.io/rustup/overrides.html#the-toolchain-file) (fetched that day, HTTP 200) shows `rust-toolchain.toml` with `[toolchain]`, `channel`, and `components`.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the file. Compared the rustup file with the existing action pin `@1.100.0`. Both name the same release. `@stable` still floats and was left unused.
+
+### Head Plan
+
+- [x] Add `rust-toolchain.toml` at `1.100.0` with `rustfmt` and `clippy`.
+
+### Tail Plan
+
+- [x] Record this lookup. Leave the formal sync commit in place.
+

@@ -9,6 +9,9 @@ on:
       - "packages/core/src/view/**"
       - "scripts/export-liturgy-flow.ts"
       - "docs/evidence/liturgy-eval-1.md"
+      - "pnpm-lock.yaml"
+      - "packages/core/package.json"
+      - "rust-toolchain.toml"
   pull_request:
     paths:
       - "packages/liturgy/**"
@@ -17,6 +20,9 @@ on:
       - "packages/core/src/view/**"
       - "scripts/export-liturgy-flow.ts"
       - "docs/evidence/liturgy-eval-1.md"
+      - "pnpm-lock.yaml"
+      - "packages/core/package.json"
+      - "rust-toolchain.toml"
 
 jobs:
   J_liturgy:
