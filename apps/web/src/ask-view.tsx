@@ -65,15 +65,7 @@ export function QuestionColumn({
   );
 }
 
-export function PreviewColumn({
-  answers,
-  gaps,
-  onSettle,
-}: {
-  answers: Answers;
-  gaps: readonly Gap[];
-  onSettle: (id: DecisionId) => void;
-}) {
+function LiveFrame({ answers, gaps }: { answers: Answers; gaps: readonly Gap[] }) {
   const known = answers.what !== undefined;
   const template = known ? templateFor(answers.what as WhatKind) : undefined;
   const title = template?.title ?? "Waiting for a first answer.";
@@ -94,6 +86,22 @@ export function PreviewColumn({
           <FrameNodeView key={`${node.kind}-${index}`} node={node} />
         ))}
       </PreviewFrame>
+    </>
+  );
+}
+
+export function PreviewColumn({
+  answers,
+  gaps,
+  onSettle,
+}: {
+  answers: Answers;
+  gaps: readonly Gap[];
+  onSettle: (id: DecisionId) => void;
+}) {
+  return (
+    <>
+      <LiveFrame answers={answers} gaps={gaps} />
       <GapCards gaps={gaps} answers={answers} onSettle={onSettle} />
     </>
   );
@@ -117,7 +125,10 @@ export function AskView({
         <QuestionStepper answers={answers} onAnswer={onAnswer} />
       </div>
       <div className="preview" data-preview={answers.what ?? "empty"}>
-        <PreviewColumn answers={answers} gaps={gaps} onSettle={onSettle} />
+        <LiveFrame answers={answers} gaps={gaps} />
+      </div>
+      <div className="ask-gaps">
+        <GapCards gaps={gaps} answers={answers} onSettle={onSettle} />
       </div>
     </div>
   );

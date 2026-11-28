@@ -535,3 +535,19 @@ The three README diagrams are hand-written SVG in the paper, tint, and gem colou
 - [x] Screenshots under `docs/evidence/d2/`. The wide frame matches the previous step. Forty samples, two frames each. Max ack 33.9 ms at 1× and 37.7 ms at 6×. Max frame 30.9 ms at 1× and 29.8 ms at 6×. Axe A/AA is empty.
 - [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
 
+## D2 narrow column
+
+- **Chosen:** The screen stays on the CSS already in `apps/web/src/styles.css`. On a narrow asking screen the frame is `flex: 1 1 auto` with `min-height: 0`, and the question and the gap row stay `flex: none`. The gap row is a sibling of the frame, so the column reads frame, question, gaps. The frame job reads the committed baseline and allows 40 ms on ack and on the longest frame. It writes the fresh samples only under the test output, and it does not replace the committed file. No layout package.
+- **Why:** A filled preview was pushing the current question below the 844 px window, and the empty frame left a tall empty band above the bar. `flex-grow` assigns the free space to the frame. The 8000 ms ack bound was far above the recorded samples. The committed file is the comparison, and a 40 ms allowance covers the spread already seen on the design-motion job (the largest ack delta there was 26.4 ms).
+- **Basis:** Lookup on 2026-11-28, before the column change. [flex-grow](https://developer.mozilla.org/en-US/docs/Web/CSS/flex-grow) (fetched that day, HTTP 200) says the property assigns positive free space in the flex container, and it points at CSS Flexible Box Layout Module Level 1. The timing spread is the design-motion artifact from pull request run `46199173979`: committed max ack 37.7 ms, that job's max ack 54.8 ms. On that same run verify took 48 s (22:57:06Z–22:57:54Z) and the workflow took 95 s (22:57:04Z–22:58:39Z), so the design jobs add 47 s past verify. design took 92 s and design-motion took 59 s.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the edit. Compared a layout package with the flex already on the frame. Flex stays. Playwright stays on `1.65.1`. No new package was added.
+
+### Head Plan
+
+- [x] The frame takes the leftover height. The question stays in the window on every narrow step, empty and filled. Focus returns to Next or the current question.
+
+### Tail Plan
+
+- [x] The design checks assert the question box. The frame job diffs the committed baseline. Clips wait on the stage line. The measured design-job cost is 47 s past verify.
+- [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
+

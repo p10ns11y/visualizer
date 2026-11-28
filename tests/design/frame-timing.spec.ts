@@ -1,6 +1,9 @@
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { open } from "./support.js";
+
+const baselineToleranceMs = 40;
+const committedBaseline = "docs/evidence/d2/frame-baseline.json";
 
 const rates = [1, 6] as const;
 const viewports = [
@@ -140,7 +143,6 @@ test("no-motion frame baseline at 1x and 6x", async ({ page }) => {
         await client.detach();
         expect(measured.frames).toBeGreaterThan(0);
         expect(measured.ackMs).toBeGreaterThan(0);
-        expect(measured.ackMs).toBeLessThan(8000);
         expect(traceBytes).toBeGreaterThan(0);
         samples.push({
           viewport: viewport.name,
@@ -162,6 +164,15 @@ test("no-motion frame baseline at 1x and 6x", async ({ page }) => {
   };
   const body = JSON.stringify({ motion: "none", summary, samples }, null, 2);
   await writeFile(`${dir}/frame-baseline.json`, `${body}\n`);
-  await mkdir("docs/evidence/d2", { recursive: true });
-  await writeFile("docs/evidence/d2/frame-baseline.json", `${body}\n`);
+  const committed = JSON.parse(await readFile(committedBaseline, "utf8")) as { samples: Sample[] };
+  const prior = new Map(committed.samples.map((item) => [`${item.viewport}:${item.rate}:${item.action}`, item]));
+  expect(samples).toHaveLength(committed.samples.length);
+  for (const sample of samples) {
+    const match = prior.get(`${sample.viewport}:${sample.rate}:${sample.action}`);
+    expect(match).toBeDefined();
+    if (match === undefined) continue;
+    expect(sample.frames).toBe(match.frames);
+    expect(sample.ackMs).toBeLessThanOrEqual(match.ackMs + baselineToleranceMs);
+    expect(sample.maxFrameMs).toBeLessThanOrEqual(match.maxFrameMs + baselineToleranceMs);
+  }
 });

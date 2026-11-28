@@ -1,4 +1,4 @@
-import { test } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
 import { reach, stages } from "./support.js";
 
@@ -22,10 +22,12 @@ test("one clip per stage", async ({ browser }) => {
       });
       const page = await context.newPage();
       await reach(page, stage);
-      await page.locator("#stage-line").evaluate(
-        () => new Promise((resolve) => {
-          window.setTimeout(resolve, 400);
-        }),
+      await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", stage);
+      await page.locator("[data-view]").evaluate(
+        () =>
+          new Promise((resolve) => {
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)));
+          }),
       );
       const video = page.video();
       await context.close();

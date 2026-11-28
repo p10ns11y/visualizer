@@ -180,6 +180,25 @@ input:focus-visible,
   overflow: hidden;
 }
 
+.ask {
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+
+.ask > .questions {
+  grid-row: 1 / -1;
+}
+
+.ask > .preview {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.ask > .ask-gaps {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+}
+
 .questions,
 .preview {
   min-height: 0;
@@ -546,6 +565,11 @@ input:focus-visible,
   margin: var(--space-3) 0 0;
   padding: 0;
   list-style: none;
+}
+
+.gaps:not(:has(li)) {
+  display: none;
+  margin: 0;
 }
 
 [data-slot="gap-card"] {
@@ -1105,7 +1129,40 @@ input:focus-visible,
     flex: 1 1 auto;
     min-height: 0;
     height: auto;
+    overflow: hidden;
+  }
+
+  .screen:has([data-slot="step-bar"]) .view > .ask {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .screen:has([data-slot="step-bar"]) .ask > .preview {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    overflow: hidden;
+    justify-content: flex-start;
+  }
+
+  .screen:has([data-slot="step-bar"]) .ask > .questions,
+  .screen:has([data-slot="step-bar"]) .ask > .ask-gaps {
+    flex: none;
+    min-height: 0;
+  }
+
+  .screen:has([data-slot="step-bar"]) .ask .wire {
+    flex: 1 1 auto;
+    min-height: 0;
     overflow: auto;
+  }
+
+  .screen:has([data-slot="step-bar"]) .ask .wire[data-chrome="phone"] {
+    width: 11rem;
+    max-width: 11rem;
+    align-self: center;
   }
 
   [data-slot="control-bar"] {

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { narrow, open } from "./support.js";
+import { expectCurrentQuestionHeld, narrow, open } from "./support.js";
 
 test("one line scrolls sideways, and the bar steps without covering the page", async ({ page }) => {
   test.skip(!narrow(page), "narrow viewport only");
@@ -60,6 +60,24 @@ test("one line scrolls sideways, and the bar steps without covering the page", a
   await expect(page.locator("[data-step-count]")).toHaveText("2/4");
   await page.getByRole("button", { name: "Prev", exact: true }).click();
   await expect(page.locator("[data-slot='question-stepper']")).toHaveAttribute("data-step", "0");
+});
+
+test("the current question stays above the bar on every narrow step", async ({ page }) => {
+  test.skip(!narrow(page), "narrow viewport only");
+  await open(page);
+  const steps = ["what", "who", "hold", "reach"] as const;
+  for (const [index, id] of steps.entries()) {
+    if (index > 0) await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.locator("[data-slot='question-stepper'] [data-current='true']")).toHaveAttribute("data-question", id);
+    await expectCurrentQuestionHeld(page);
+  }
+  await open(page);
+  await page.getByRole("radio", { name: "Web app", exact: true }).click();
+  for (const [index, id] of steps.entries()) {
+    if (index > 0) await page.getByRole("button", { name: "Next", exact: true }).click();
+    await expect(page.locator("[data-slot='question-stepper'] [data-current='true']")).toHaveAttribute("data-question", id);
+    await expectCurrentQuestionHeld(page);
+  }
 });
 
 test("a touch swipe moves to the next question and back", async ({ page }) => {
