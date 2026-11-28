@@ -408,10 +408,17 @@ Checked off after the rebase onto `9ffd45d` and the bridge alignment.
 - **Basis:** Lookup on 2026-11-28. `npm view vitest@3.2.7 dependencies.tinypool` returned `^1.1.1` (modified `2026-11-25T11:52:10.408Z`). `npm view puppeteer-core version` returned `25.19.0`. `npm view tinypool version` returned `2.2.0`. `npm view vitest version` returned `5.1.2`.
 - **Latest trends checked before choosing:** The pin lookup ran before install: `vitest@3.2.7` still depends on `tinypool` `^1.1.1`, `tinypool` current was `2.2.0`, and `puppeteer-core` current was `25.19.0`. `npm view vitest version` was read again on 2026-11-28 while writing this entry and returned `5.1.2`. That later read did not move the pin. The suite and the advisory floor are the 3.2 line. No new package was added. pnpm printed an upgrade notice to `12.23.0`. This step stays on the pinned `10.33.4`.
 
+## Stored snapshot
+
+- **Chosen:** Build the next snapshot with `flowMachine.resolveState`. The value is the stored stage, motion, and mode. The event log is not replayed.
+- **Why:** The stored log keeps 200 lines. Replaying that ring from the initial state drops the events that fell off, so the next transition disagrees with the stored mode.
+- **Basis:** Lookup on 2026-11-28, before the function was rewritten. `resolveState({ value })` is declared on `StateMachine` in the installed `xstate@6.0.0-beta.5` file `dist/declarations/src/StateMachine.d.ts`. `initialTransition` and `transition` stay the pure tuple API already used here.
+- **Latest trends checked before choosing:** No new package. The pin stays `xstate@6.0.0-beta.5`. A second state library was not compared for this fix.
+
 ## Edit layer and tool choices
 
 - **Chosen:** Stay on `@ui-sdk/react` and `@ui-sdk/core` `0.1.0-beta.19`. Free movement uses `createMove` from `@ui-sdk/core` inside one `wire-board` primitive: pointer drag and Alt with an arrow. Tool picks use `ToggleGroup` with `multiple` from `@ui-sdk/react/toggle`. The edit view and the tools view load with `React.lazy`. No new package.
-- **Why:** The pinned line already moves a free position with the pointer and the keyboard, and it already presses a set of toggles. A drop-target kit would sort items instead of placing them. The first screen is still asking, so the move behavior stays out of that chunk. Design edits and tool picks stay component actions on the same allow callback. The read-only marks stay refused.
+- **Why:** The pinned line already moves a free position with the pointer and the keyboard, and it already presses a set of toggles. A drop-target kit would sort items instead of placing them. The first screen is still asking, so the move behavior stays out of that chunk. The move hint and the tool picker sit under the questions, and the preview keeps the height. Design edits and tool picks stay component actions on the same allow callback. The read-only marks stay refused.
 - **Basis:** Lookup on 2026-11-28, before the edit layer was written. `npm view @ui-sdk/react dist-tags` and `npm view @ui-sdk/core dist-tags` both reported `latest` `0.1.0-beta.17` and `beta` `0.1.0-beta.19`. [Dragging and Resizing](https://ui-sdk.dev/docs/core/behaviors/direct-manipulation) documents `createMove`, pointer drag, and Alt with an arrow. The published `0.1.0-beta.19` type `createMove` matches that page, including `pointerdown` past a drag threshold and `keydown` for Alt with an arrow. `ToggleGroup` `multiple` is the published option on `@ui-sdk/react@0.1.0-beta.19` `dist/toggle.d.ts`. `npm view @dnd-kit/react version` returned `0.5.3`.
 - **Latest trends checked before choosing:** Yes, on 2026-11-28, before the code. Compared staying on ui-sdk `0.1.0-beta.19` with npm `latest` `0.1.0-beta.17`. Beta.19 is the newer published line and the pin already in the app. Compared `@dnd-kit/react` `0.5.3` (package page updated 2026-10-31), which places items on drop targets, with `createMove`, which places a free point. `createMove` is the fit, and it is already in the pin. No new package was added. pnpm printed an upgrade notice to `12.23.0`. This step stays on the pinned `10.33.4`.
 
@@ -424,5 +431,5 @@ Checked off after the rebase onto `9ffd45d` and the bridge alignment.
 ### Tail Plan
 
 - [x] Update the three short docs, the verification skill, this entry, and the screen shots.
-- [x] Leave the formal sync commit where it is.
+- [x] Leave the formal sync commit on the stored-snapshot record. This step does not move it again.
 

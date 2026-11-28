@@ -17,8 +17,8 @@ Checks: `pnpm docs:mermaid`, `pnpm typecheck`, `pnpm test`, `pnpm test:critical-
 ## Tail plan
 
 - [x] Update `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md`, `docs/TEST-SUITE.md`, `README.md`, `.cursor/skills/verify-visualizer/`, and `docs/TECH-CHOICES.md`.
-- [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
-- [x] Keep the edit and tools regions on the full-height stage: the board fills the view, and the event log stays a compact strip. Do not add a second stage label.
+- [x] Leave the formal sync commit on the stored-snapshot record. This step does not change the covered transitions.
+- [x] Keep the edit and tools regions on the full-height stage. The preview fills the height, the move hint and the tool picker sit under the questions, and the event log stays a compact strip. Do not add a second stage label.
 - [x] Save `step-5-wide` (1280×800) and `step-5-narrow` (390×844).
 - [x] Keep the [`adaptate`](https://github.com/p10ns11y/adaptate) credit. The screen schema still uses it.
 - [x] Rollback is reverting this pull request. The asking branch stays as it is.

@@ -4,7 +4,6 @@ import {
   emptyDesign,
   emptyTools,
   openGaps,
-  stageLabel,
   viewFor,
   type Answers,
   type Design,
@@ -41,19 +40,31 @@ function ViewNodeView({
 }) {
   switch (node.kind) {
     case "stage-mark":
-      return <StageMark stage={stage}>{stageLabel(stage)}</StageMark>;
+      return <StageMark stage={stage} />;
     case "ask":
       return <AskView answers={answers} gaps={openGaps(answers, design)} onAnswer={onAnswer} />;
     case "edit":
       return (
         <Suspense fallback={null}>
-          <EditView answers={answers} design={design} tools={tools} onDesign={onDesign} />
+          <EditView
+            answers={answers}
+            design={design}
+            tools={tools}
+            onAnswer={onAnswer}
+            onDesign={onDesign}
+          />
         </Suspense>
       );
     case "tools":
       return (
         <Suspense fallback={null}>
-          <ToolsView answers={answers} design={design} tools={tools} onTools={onTools} />
+          <ToolsView
+            answers={answers}
+            design={design}
+            tools={tools}
+            onAnswer={onAnswer}
+            onTools={onTools}
+          />
         </Suspense>
       );
     case "button":

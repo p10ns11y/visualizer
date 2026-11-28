@@ -59,7 +59,7 @@ function FrameNodeView({ node }: { node: FrameNode }) {
     case "meter":
       return (
         <Meter value={node.value}>
-          <MeterLabel>{node.label}</MeterLabel>
+          <MeterLabel>{node.label}</MeterLabel>{" "}
           <MeterValue />
           <MeterTrack>
             <MeterIndicator />
@@ -107,6 +107,52 @@ function QuestionField({
   );
 }
 
+export function QuestionColumn({
+  answers,
+  onAnswer,
+}: {
+  answers: Answers;
+  onAnswer: (id: QuestionId, value: string) => void;
+}) {
+  return (
+    <>
+      {questions.map((question) => (
+        <QuestionField key={question.id} question={question} answers={answers} onAnswer={onAnswer} />
+      ))}
+    </>
+  );
+}
+
+export function PreviewColumn({
+  answers,
+  gaps,
+}: {
+  answers: Answers;
+  gaps: readonly Gap[];
+}) {
+  const template = answers.what === undefined ? undefined : templateFor(answers.what);
+  const title = template?.title ?? "Pick what you are making.";
+  return (
+    <>
+      <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
+        {title}
+      </AskMark>
+      <div className="wire" data-wire={answers.what ?? "empty"}>
+        {template?.nodes.map((node, index) => (
+          <FrameNodeView key={`${node.kind}-${index}`} node={node} />
+        ))}
+      </div>
+      <ul className="gaps" data-gaps="true" aria-label="Open gaps">
+        {gaps.map((gap) => (
+          <li key={gap.id} data-gap={gap.id}>
+            {gap.label}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 export function AskView({
   answers,
   gaps,
@@ -116,31 +162,13 @@ export function AskView({
   gaps: readonly Gap[];
   onAnswer: (id: QuestionId, value: string) => void;
 }) {
-  const template = answers.what === undefined ? undefined : templateFor(answers.what);
-  const title = template?.title ?? "Pick what you are making.";
   return (
     <div className="ask" data-ask="true">
       <div className="questions" data-questions="true">
-        {questions.map((question) => (
-          <QuestionField key={question.id} question={question} answers={answers} onAnswer={onAnswer} />
-        ))}
+        <QuestionColumn answers={answers} onAnswer={onAnswer} />
       </div>
       <div className="preview" data-preview={answers.what ?? "empty"}>
-        <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
-          {title}
-        </AskMark>
-        <div className="wire" data-wire={answers.what ?? "empty"}>
-          {template?.nodes.map((node, index) => (
-            <FrameNodeView key={`${node.kind}-${index}`} node={node} />
-          ))}
-        </div>
-        <ul className="gaps" data-gaps="true" aria-label="Open gaps">
-          {gaps.map((gap) => (
-            <li key={gap.id} data-gap={gap.id}>
-              {gap.label}
-            </li>
-          ))}
-        </ul>
+        <PreviewColumn answers={answers} gaps={gaps} />
       </div>
     </div>
   );
