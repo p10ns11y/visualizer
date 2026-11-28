@@ -1,0 +1,139 @@
+import { designForTemplate } from "../edit/design.js";
+import {
+  questions,
+  type Answers,
+  type HoldKind,
+  type QuestionId,
+  type ReachKind,
+  type WhatKind,
+  type WhoKind,
+} from "./questions.js";
+
+export const decisionIds = [
+  "dataSource",
+  "auth",
+  "hosting",
+  "distribution",
+  "layout",
+  "route",
+] as const;
+export type DecisionId = (typeof decisionIds)[number];
+
+export const decisionLabel = {
+  dataSource: "Data source",
+  auth: "Auth",
+  hosting: "Hosting",
+  distribution: "Distribution",
+  layout: "Layout",
+  route: "Route",
+} as const satisfies Record<DecisionId, string>;
+
+export type Gap = {
+  id: DecisionId;
+  label: string;
+};
+
+export type Place = {
+  readonly x: number;
+  readonly y: number;
+};
+
+export type DesignPage = {
+  readonly id: string;
+  readonly title: string;
+};
+
+export type Design = {
+  readonly settled: readonly DecisionId[];
+  readonly selected?: string;
+  readonly places?: Readonly<Record<string, Place>>;
+  readonly pages?: readonly DesignPage[];
+  readonly reading?: string;
+};
+
+export const emptyDesign: Design = {
+  settled: [],
+  selected: "",
+  places: {},
+  pages: [],
+  reading: "",
+};
+
+export const gapRules = {
+  what: {
+    website: ["hosting"],
+    webApp: ["dataSource", "hosting"],
+    saas: ["dataSource", "auth", "hosting"],
+    game: ["hosting"],
+    three: ["hosting"],
+    mobile: ["distribution"],
+  },
+  who: {
+    justMe: [],
+    users: ["auth"],
+  },
+  hold: {
+    nothing: [],
+    files: ["dataSource"],
+    records: ["dataSource", "auth"],
+  },
+  reach: {
+    page: ["hosting"],
+    install: ["distribution"],
+  },
+} as const satisfies {
+  what: Record<WhatKind, readonly DecisionId[]>;
+  who: Record<WhoKind, readonly DecisionId[]>;
+  hold: Record<HoldKind, readonly DecisionId[]>;
+  reach: Record<ReachKind, readonly DecisionId[]>;
+};
+
+function decisionsFor(answers: Answers, id: QuestionId): readonly DecisionId[] {
+  switch (id) {
+    case "what":
+      return answers.what === undefined ? [] : gapRules.what[answers.what];
+    case "who":
+      return answers.who === undefined ? [] : gapRules.who[answers.who];
+    case "hold":
+      return answers.hold === undefined ? [] : gapRules.hold[answers.hold];
+    case "reach":
+      return answers.reach === undefined ? [] : gapRules.reach[answers.reach];
+    default: {
+      const unreachable: never = id;
+      return unreachable;
+    }
+  }
+}
+
+function isDecisionId(id: string): id is DecisionId {
+  return (decisionIds as readonly string[]).includes(id);
+}
+
+export function settleDecision(design: Design, id: string): Design {
+  if (!isDecisionId(id) || design.settled.includes(id)) return design;
+  return { ...design, settled: [...design.settled, id] };
+}
+
+function designDecisions(design: Design): readonly DecisionId[] {
+  const extra: DecisionId[] = [];
+  if (design.places !== undefined && Object.keys(design.places).length > 0) extra.push("layout");
+  if (design.pages !== undefined && design.pages.length > 0) extra.push("route");
+  return extra;
+}
+
+export function openGaps(answers: Answers, design: Design): Gap[] {
+  const current = designForTemplate(design, answers.what);
+  const required = new Set<DecisionId>();
+  for (const question of questions) {
+    for (const decision of decisionsFor(answers, question.id)) required.add(decision);
+  }
+  for (const decision of designDecisions(current)) required.add(decision);
+  const settled = new Set(design.settled);
+  return decisionIds
+    .filter((id) => required.has(id) && !settled.has(id))
+    .map((id) => ({ id, label: decisionLabel[id] }));
+}
+
+export function encodeGaps(gaps: readonly Gap[]): string {
+  return gaps.map((gap) => gap.id).join(",");
+}

@@ -1,418 +1,517 @@
-import {
-  BrainRouter,
-  createLocalModelContext,
-  createSampleWorkspace,
-  webMcpApprovalStorageKey,
-  webMcpToolNames,
-  workspaceStorageKey,
-} from "@visualizer/core";
-
-if (typeof PointerEvent === "undefined") {
-  class TestPointerEvent extends MouseEvent {
-    pointerId: number;
-    pointerType: string;
-    pressure: number;
-    constructor(type: string, init: MouseEventInit & { pointerId?: number; pointerType?: string; pressure?: number } = {}) {
-      super(type, init);
-      this.pointerId = init.pointerId ?? 1;
-      this.pointerType = init.pointerType ?? "mouse";
-      this.pressure = init.pressure ?? 0.5;
-    }
-  }
-  Object.defineProperty(globalThis, "PointerEvent", { value: TestPointerEvent });
-}
+import { logLine, shellScreen, stageLine } from "@visualizer/core";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { agent } from "./agent.js";
+import { handoffMarkName } from "./allow.js";
 import { App } from "./App.js";
-import { actOnUiControl } from "./ui/cockpit-agent.js";
-import { FleetMap } from "./ui/fleet-map.js";
-import { pendingTickStillApplies } from "./tick-guard.js";
 
-let root: Root | null = null;
-
-beforeEach(() => {
-  localStorage.clear();
-  window.location.hash = "";
-});
-
-afterEach(() => {
-  act(() => {
-    root?.unmount();
-  });
-  root = null;
-  document.body.innerHTML = "";
-  localStorage.clear();
-  window.location.hash = "";
-  Reflect.deleteProperty(document, "modelContext");
-});
-
-function mount(router?: BrainRouter) {
-  const host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-  act(() => {
-    root?.render(router ? <App router={router} /> : <App />);
-  });
+function button(name: string): HTMLButtonElement {
+  const found = [...document.querySelectorAll("button")].find(
+    (candidate) => candidate.textContent === name,
+  );
+  if (!(found instanceof HTMLButtonElement)) throw new Error(`Missing ${name}`);
+  return found;
 }
 
-function setText(selector: string, value: string) {
-  const field = document.querySelector(selector);
-  if (!(field instanceof HTMLTextAreaElement)) {
-    throw new Error(`Missing ${selector}`);
+describe("flow screen", () => {
+  let root: Root;
+  let host: HTMLDivElement;
+
+  beforeEach(() => {
+    Element.prototype.getAnimations = () => [];
+    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    if (typeof window.PointerEvent === "undefined") {
+      class PointerEvent extends MouseEvent {
+        pointerId: number;
+        pointerType: string;
+        isPrimary: boolean;
+        constructor(
+          type: string,
+          init: MouseEventInit & { pointerId?: number; pointerType?: string; isPrimary?: boolean } = {},
+        ) {
+          super(type, init);
+          this.pointerId = init.pointerId ?? 1;
+          this.pointerType = init.pointerType ?? "mouse";
+          this.isPrimary = init.isPrimary ?? true;
+        }
+      }
+      Object.defineProperty(window, "PointerEvent", { configurable: true, writable: true, value: PointerEvent });
+    }
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+  });
+
+  afterEach(() => {
+    act(() => {
+      root.unmount();
+    });
+    host.remove();
+  });
+
+  function render() {
+    act(() => {
+      root.render(<App />);
+    });
   }
-  const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
-  if (!setter) throw new Error("Missing textarea value setter");
-  setter.call(field, value);
-  act(() => {
-    field.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-}
 
-async function waitFor(read: () => boolean) {
-  const started = Date.now();
-  while (Date.now() - started < 5000) {
-    if (read()) return;
-    await new Promise((resolve) => setTimeout(resolve, 40));
+  async function click(name: string) {
+    await act(async () => {
+      button(name).click();
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
   }
-  throw new Error(document.body.textContent ?? "timed out");
-}
 
-describe("shared cockpit and code mode", () => {
-  it("keeps a cockpit edit and the same version after opening code mode", async () => {
-    mount();
-    expect(document.querySelector(".shell")?.getAttribute("data-mode")).toBe("cockpit");
-    expect(document.querySelector(".version")?.textContent).toBe("v0");
-    const statement = "Pinned from the visual cockpit.";
-    setText('textarea[aria-label="Statement for Freehand canvas sketching"]', statement);
-    expect(document.querySelector(".version")?.textContent).toBe("v1");
-    const toggle = document.querySelector('button[aria-label="Code Mode"]');
-    if (!(toggle instanceof HTMLButtonElement)) throw new Error("Missing Code Mode toggle");
-    act(() => {
-      toggle.click();
-    });
-    await waitFor(() => document.querySelector(".shell")?.getAttribute("data-mode") === "code");
-    const codeField = document.querySelector(
-      'textarea[aria-label="Statement for Freehand canvas sketching"]',
+  it("CF-01 renders the stage and the event log", async () => {
+    render();
+    const screens = document.querySelectorAll("main[data-screen]");
+    expect(screens).toHaveLength(1);
+    expect(screens[0]?.getAttribute("data-screen")).toBe(shellScreen.screens[0]);
+    expect(screens[0]?.getAttribute("data-scroll")).toBe("false");
+    expect(shellScreen.scroll).toBe(false);
+    expect(shellScreen.shows).toEqual(["stage", "view", "log"]);
+    expect(document.querySelector("h1")?.textContent).toBe("Visualizer");
+    expect(document.querySelector("[data-stage]")?.textContent).toBe(stageLine({
+      stage: "asking",
+      motion: "live",
+      mode: "simple",
+    }));
+    expect(document.querySelectorAll("[data-log]")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(0);
+    expect(document.querySelectorAll("main")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-view]")).toHaveLength(1);
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("asking");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-mode")).toBe("simple");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-panel")).toBeNull();
+    expect(document.querySelector("[data-stage-mark]")?.getAttribute("data-stage-mark")).toBe("asking");
+    expect(document.querySelector("[data-stage-mark]")?.textContent).toBe("");
+    expect(document.querySelector("[data-stage]")?.textContent).toBe("asking · simple");
+    expect(document.querySelector("[data-view]")?.textContent).not.toContain("asking");
+    expect(document.querySelector("[data-ask]")?.textContent).toContain("What are you making?");
+    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
+    expect(document.querySelectorAll("[data-gap]")).toHaveLength(0);
+    expect([...document.querySelectorAll("button")].some((item) => item.textContent === "Advanced")).toBe(
+      false,
     );
-    expect(codeField).toBeInstanceOf(HTMLTextAreaElement);
-    if (codeField instanceof HTMLTextAreaElement) expect(codeField.value).toBe(statement);
-    expect(document.querySelector(".version")?.textContent).toBe("v2");
-    expect(document.querySelector(".log-panel h2")?.textContent).toBe("stateVersion 2");
+    await click("Start");
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("editing");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("editing");
+    expect(document.querySelector("[data-edit]")?.getAttribute("data-edit")).toBe("empty");
+    expect(document.querySelector("[data-ask]")).toBeNull();
+    expect(document.querySelectorAll("[data-view]")).toHaveLength(1);
+    const lines = [...document.querySelectorAll("[data-log] li")].map((item) => item.textContent);
+    expect(lines).toEqual([logLine({
+      id: "log-1",
+      stateVersion: 1,
+      type: "START",
+      fromStage: "asking",
+      toStage: "editing",
+      fromMotion: "live",
+      toMotion: "live",
+      fromMode: "simple",
+      toMode: "simple",
+    })]);
+    await click("Pause");
+    expect(document.querySelector("[data-motion]")?.getAttribute("data-motion")).toBe("paused");
+    await click("Settings");
+    await click("Advanced");
+    await click("Close");
+    expect(document.querySelector("[data-mode]")?.getAttribute("data-mode")).toBe("advanced");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-panel")).toBe("later");
+    expect(document.querySelectorAll(".later")).toHaveLength(1);
+    expect(document.querySelector("[data-view]")?.textContent?.match(/later/g)).toEqual(["later"]);
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("editing");
+    await click("Stop");
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("done");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("done");
+    expect(document.querySelector("[data-export]")?.getAttribute("data-export")).toContain('"model": "unset"');
+    expect(document.querySelector("[data-view]")?.textContent).toContain("Copy");
+    expect(button("Start").disabled).toBe(true);
+    expect(button("Pause").disabled).toBe(true);
+    expect(button("Stop").disabled).toBe(true);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(4);
+    await click("Reset");
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("asking");
+    expect(document.querySelector("[data-motion]")?.getAttribute("data-motion")).toBe("live");
+    expect(document.querySelector("[data-mode]")?.getAttribute("data-mode")).toBe("simple");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("asking");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-panel")).toBeNull();
+    expect(document.querySelector("[data-ask]")?.textContent).toContain("What are you making?");
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(5);
+    expect(document.querySelectorAll("[data-log] li").item(4).textContent).toContain("RESET ");
   });
 
-  it("pauses Build when the statement changes and keeps that statement", async () => {
-    mount();
-    const build = [...document.querySelectorAll("button")].find(
-      (button) => button.textContent === "Build",
+  function choose(name: string) {
+    const label = [...document.querySelectorAll("[data-choice]")].find(
+      (item) => item.textContent?.trim() === name,
     );
-    if (!build) throw new Error("Missing Build");
+    const target = label?.querySelector("[role='radio'], button");
+    if (!(target instanceof HTMLElement)) throw new Error(`Missing ${name}`);
     act(() => {
-      build.click();
+      target.click();
     });
-    await waitFor(() => document.querySelector(".banner.working") !== null);
-    const statement = "Edited while the run was working.";
-    setText('textarea[aria-label="Statement for Freehand canvas sketching"]', statement);
-    expect(document.querySelector(".shell")?.getAttribute("data-phase")).toBe("paused_by_human");
-    expect(document.querySelector(".banner.paused")).not.toBeNull();
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    const field = document.querySelector(
-      'textarea[aria-label="Statement for Freehand canvas sketching"]',
+  }
+
+  function gapIds(): string[] {
+    return [...document.querySelectorAll("[data-gap]")].map(
+      (item) => item.getAttribute("data-gap") ?? "",
     );
-    if (!(field instanceof HTMLTextAreaElement)) throw new Error("Missing statement");
-    expect(field.value).toBe(statement);
-    expect(document.querySelector(".shell")?.getAttribute("data-phase")).toBe("paused_by_human");
+  }
+
+  it("CF-02 answers change the preview and the gap cards", () => {
+    render();
+    expect(document.querySelectorAll("main[data-screen]")).toHaveLength(1);
+    expect(document.querySelector("main")?.getAttribute("data-scroll")).toBe("false");
+    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
+    expect(gapIds()).toEqual([]);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(0);
+    choose("Website");
+    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("website");
+    expect(document.querySelector("[data-wire]")?.textContent).toContain("Read");
+    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=website");
+    expect(gapIds()).toEqual(["hosting"]);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(0);
+    choose("Users");
+    expect(gapIds()).toEqual(["auth", "hosting"]);
+    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe(
+      "what=website,who=users",
+    );
+    choose("SaaS");
+    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("saas");
+    expect(document.querySelector("[data-wire]")?.textContent).toContain("Invite");
+    expect(gapIds()).toEqual(["dataSource", "auth", "hosting"]);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(0);
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("asking");
+    choose("Game");
+    expect(document.querySelector("[data-wire]")?.textContent).toMatch(/Score\s+40/);
   });
 
-  it("draws a stroke, reloads it, and shows the pin in code mode", () => {
-    mount();
-    const surface = document.querySelector("svg.sketch-pad");
-    if (!(surface instanceof SVGSVGElement)) throw new Error("Missing sketch surface");
-    drawOn(surface);
-    expect(document.querySelector(".shell")?.getAttribute("data-stroke-count")).toBe("1");
-    expect(document.querySelector(".sketch-pad path")?.getAttribute("d")?.length).toBeGreaterThan(8);
-    expect(document.body.textContent).toContain("1 stroke pinned to Freehand canvas sketching");
-    const stored = localStorage.getItem(workspaceStorageKey);
-    act(() => {
-      root?.unmount();
+  function element(id: string): HTMLElement {
+    const found = document.querySelector(`[data-element="${id}"]`);
+    if (!(found instanceof HTMLElement)) throw new Error(`Missing ${id}`);
+    return found;
+  }
+
+  function pointer(type: string, x: number, y: number, buttons: number) {
+    const init = {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      buttons,
+      clientX: x,
+      clientY: y,
+      pointerId: 1,
+      pointerType: "mouse",
+      isPrimary: true,
+    };
+    if (typeof PointerEvent === "function") return new PointerEvent(type, init);
+    const event = new MouseEvent(type, init);
+    Object.assign(event, { pointerId: 1, pointerType: "mouse", isPrimary: true });
+    return event;
+  }
+
+  it("CF-03 moves one element, updates the gap cards, and reaches building with no tool choice", async () => {
+    render();
+    choose("Website");
+    expect(gapIds()).toEqual(["hosting"]);
+    await click("Start");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("editing");
+    expect(document.querySelector("[data-edit]")?.getAttribute("data-edit")).toBe("website");
+    const read = element("website-2");
+    expect(read.textContent).toBe("Read");
+    expect(read.getAttribute("data-x")).toBe("8");
+    read.focus();
+    await act(async () => {
+      read.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowRight",
+          altKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
     });
-    root = null;
-    document.body.innerHTML = "";
-    expect(stored).toBeTruthy();
-    mount();
-    expect(document.querySelector(".shell")?.getAttribute("data-stroke-count")).toBe("1");
-    expect(document.querySelector(".sketch-pad path")).not.toBeNull();
-    const toggle = document.querySelector('button[aria-label="Code Mode"]');
-    if (!(toggle instanceof HTMLButtonElement)) throw new Error("Missing Code Mode toggle");
-    act(() => {
-      toggle.click();
+    expect(element("website-2").getAttribute("data-x")).not.toBe("8");
+    expect(gapIds()).toEqual(["hosting", "layout"]);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(1);
+    const before = element("website-2").getAttribute("data-x");
+    await act(async () => {
+      const node = element("website-2");
+      node.dispatchEvent(pointer("pointerdown", 30, 40, 1));
+      document.dispatchEvent(pointer("pointermove", 80, 40, 1));
+      document.dispatchEvent(pointer("pointerup", 80, 40, 0));
     });
-    expect(document.querySelector(".shell")?.getAttribute("data-mode")).toBe("code");
-    expect(document.body.textContent).toContain("stroke-2");
-    expect(document.body.textContent).toContain("1 stroke pinned to Freehand canvas sketching");
-    const clear = [...document.querySelectorAll("button")].find(
-      (button) => button.textContent === "Clear strokes for Freehand canvas sketching",
-    );
-    if (!clear) throw new Error("Missing clear strokes");
-    act(() => {
-      clear.click();
+    expect(element("website-2").getAttribute("data-x")).not.toBe(before);
+    expect(gapIds()).toContain("layout");
+    await act(async () => {
+      const node = element("website-2");
+      node.dispatchEvent(pointer("pointerdown", 12, 12, 1));
+      node.dispatchEvent(pointer("pointerup", 12, 12, 0));
+      node.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 12, clientY: 12 }));
     });
-    expect(document.querySelector(".shell")?.getAttribute("data-stroke-count")).toBe("0");
-    expect(document.body.textContent).toContain("No strokes pinned yet.");
+    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
+    expect(document.querySelector(".page-title")?.textContent).toBe("Read");
+    expect(gapIds()).toEqual(["hosting", "layout", "route"]);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(1);
+    await click("Back");
+    expect(document.querySelector("[data-page]")).toBeNull();
+    expect(gapIds()).toEqual(["hosting", "layout", "route"]);
+    await click("Start");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("choosingTools");
+    expect(document.querySelector("[data-tools]")?.getAttribute("data-tools")).toBe("");
+    for (const name of ["TypeScript", "React", "Vite"]) {
+      const tool = [...document.querySelectorAll("button")].find((item) => item.textContent === name);
+      expect(tool, name).toBeInstanceOf(HTMLButtonElement);
+      expect(tool?.getAttribute("aria-pressed")).not.toBe("true");
+    }
+    await click("Start");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("building");
+    expect(document.querySelector("[data-view]")?.textContent).toContain("Build");
+    const lines = [...document.querySelectorAll("[data-log] li")].map((item) => item.textContent);
+    expect(lines).toEqual(["START asking to editing", "START editing to choosing tools", "START choosing tools to building"]);
   });
 
-  it("keeps a stroke that pauses a build during a slow judgement", async () => {
-    expect(pendingTickStillApplies(1, 1, 4, 4)).toBe(true);
-    expect(pendingTickStillApplies(2, 1, 4, 4)).toBe(false);
-    expect(pendingTickStillApplies(1, 1, 5, 4)).toBe(false);
-    let release: () => void = () => {};
-    let started: () => void = () => {};
-    const judging = new Promise<void>((resolve) => {
-      started = resolve;
+  it("drops the previous template when what changes", async () => {
+    render();
+    choose("Website");
+    await click("Start");
+    const read = document.querySelector("[data-element='website-2']");
+    if (!(read instanceof HTMLElement)) throw new Error("Missing website-2");
+    expect(read.getAttribute("role")).toBe("button");
+    read.focus();
+    await act(async () => {
+      read.dispatchEvent(
+        new KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, bubbles: true, cancelable: true }),
+      );
     });
-    const held = new Promise<void>((resolve) => {
-      release = resolve;
+    const moved = document.querySelector("[data-element='website-2']");
+    expect(moved?.getAttribute("data-x")).toBe("32");
+    expect(moved?.getAttribute("data-y")).toBe("96");
+    expect(moved?.getAttribute("data-selected")).toBe("true");
+    expect(moved?.getAttribute("aria-pressed")).toBe("true");
+    expect(document.querySelector("[data-design]")?.getAttribute("data-design")).toContain("website-2@32,96");
+    expect(gapIds()).toContain("layout");
+    const hosting = document.querySelector("[data-gap='hosting'] button");
+    if (!(hosting instanceof HTMLButtonElement)) throw new Error("Missing Decided");
+    await act(async () => {
+      hosting.click();
     });
-    const router = new BrainRouter({
-      prefer: 2,
-      tier2: {
-        complete: async () => {
-          started();
-          await held;
-          return JSON.stringify({
-            route: "freehand-canvas",
-            rank: 0.5,
-            drift: false,
-            reason: "Held for the stroke.",
-          });
+    expect(gapIds()).toEqual(["layout"]);
+    await act(async () => {
+      moved?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
+    expect(document.querySelectorAll(".page-title")).toHaveLength(1);
+    await click("Back");
+    const again = document.querySelector("[data-element='website-2']");
+    if (!(again instanceof HTMLElement)) throw new Error("Missing website-2");
+    again.focus();
+    await act(async () => {
+      again.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));
+    });
+    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
+    choose("Game");
+    expect(gapIds()).toEqual(["hosting"]);
+    expect(document.querySelector("[data-design]")?.getAttribute("data-design")).toBe(
+      "selected=;places=;pages=;reading=",
+    );
+    expect(document.querySelector("[data-page]")).toBeNull();
+    expect(document.querySelector("[data-edit]")?.getAttribute("data-edit")).toBe("game");
+  });
+
+  it("settles the route gap from its card", async () => {
+    render();
+    choose("Website");
+    await click("Start");
+    const read = document.querySelector("[data-element='website-2']");
+    if (!(read instanceof HTMLElement)) throw new Error("Missing website-2");
+    read.focus();
+    await act(async () => {
+      read.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(gapIds()).toContain("route");
+    const decide = document.querySelector("[data-gap='route'] button");
+    if (!(decide instanceof HTMLButtonElement)) throw new Error("Missing Decided");
+    await act(async () => {
+      decide.click();
+    });
+    expect(gapIds()).toEqual(["hosting"]);
+  });
+
+  it("clears design and tools on reset and keeps the answers", async () => {
+    render();
+    choose("Website");
+    await click("Start");
+    const read = document.querySelector("[data-element='website-2']");
+    if (!(read instanceof HTMLElement)) throw new Error("Missing website-2");
+    read.focus();
+    await act(async () => {
+      read.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    await click("Back");
+    await click("Start");
+    await click("TypeScript");
+    await click("Start");
+    await click("Start");
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("done");
+    await click("Reset");
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("asking");
+    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=website");
+    expect(gapIds()).toEqual(["hosting"]);
+    await click("Start");
+    expect(document.querySelector("[data-page]")).toBeNull();
+    expect(document.querySelector("[data-design]")?.getAttribute("data-design")).toBe(
+      "selected=;places=;pages=;reading=",
+    );
+    await click("Start");
+    expect(document.querySelector("[data-tools]")?.getAttribute("data-tools")).toBe("");
+  });
+
+  it("clears the model id on reset", async () => {
+    render();
+    choose("Website");
+    await click("Start");
+    await click("Start");
+    await click("Start");
+    await click("Start");
+    const field = document.querySelector("[aria-label='Model']");
+    if (!(field instanceof HTMLInputElement)) throw new Error("Missing Model");
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(field, "local");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(JSON.parse(document.querySelector("[data-export]")?.getAttribute("data-export") ?? "{}").model).toBe(
+      "local",
+    );
+    await click("Reset");
+    await click("Start");
+    await click("Start");
+    await click("Start");
+    await click("Start");
+    const again = document.querySelector("[aria-label='Model']");
+    if (!(again instanceof HTMLInputElement)) throw new Error("Missing Model");
+    expect(again.value).toBe("");
+    expect(JSON.parse(document.querySelector("[data-export]")?.getAttribute("data-export") ?? "{}").model).toBe(
+      "unset",
+    );
+  });
+
+  it("CF-04 reaches done and exports without a network call", async () => {
+    const calls: string[] = [];
+    const fetchSpy = vi.fn(() => {
+      calls.push("fetch");
+      return Promise.reject(new Error("fetch"));
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+    const open = vi.spyOn(XMLHttpRequest.prototype, "open").mockImplementation(() => {
+      calls.push("xhr");
+    });
+    const sockets: string[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        constructor() {
+          sockets.push("ws");
+        }
+      },
+    );
+    const beacon = vi.fn(() => {
+      calls.push("beacon");
+      return true;
+    });
+    const previousBeacon = Object.getOwnPropertyDescriptor(navigator, "sendBeacon");
+    Object.defineProperty(navigator, "sendBeacon", { configurable: true, value: beacon });
+    const copied: string[] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          copied.push(value);
         },
       },
     });
-    mount(router);
-    const build = [...document.querySelectorAll("button")].find(
-      (button) => button.textContent === "Build",
-    );
-    if (!build) throw new Error("Missing Build");
-    act(() => {
-      build.click();
+    const downloads: { href: string; download: string }[] = [];
+    URL.createObjectURL = (blob: Blob) => {
+      expect(blob.type).toBe("application/json");
+      return "blob:local/handoff";
+    };
+    URL.revokeObjectURL = () => undefined;
+    const clickAnchor = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function click(
+      this: HTMLAnchorElement,
+    ) {
+      downloads.push({ href: this.getAttribute("href") ?? this.href, download: this.download });
     });
-    await waitFor(() => document.querySelector(".shell")?.getAttribute("data-phase") === "planning");
-    await judging;
-    const surface = document.querySelector("svg.sketch-pad");
-    if (!(surface instanceof SVGSVGElement)) throw new Error("Missing sketch surface");
-    drawOn(surface);
-    expect(document.querySelector(".shell")?.getAttribute("data-phase")).toBe("paused_by_human");
-    expect(document.querySelector(".shell")?.getAttribute("data-stroke-count")).toBe("1");
-    release();
-    await new Promise((resolve) => setTimeout(resolve, 900));
-    expect(document.querySelector(".shell")?.getAttribute("data-phase")).toBe("paused_by_human");
-    expect(document.querySelector(".shell")?.getAttribute("data-stroke-count")).toBe("1");
-    expect(document.querySelector(".sketch-pad path")).not.toBeNull();
-  });
-
-  it("promotes a confirmed ledger record into both modes and reloads it", () => {
-    mount();
-    expect(document.querySelector(".shell")?.getAttribute("data-pulse-count")).toBe("1");
-    expect(document.body.textContent).toContain("A stale stateVersion never overwrites the workspace.");
-    expect(document.body.textContent).toContain("Outcome not confirmed");
-    const promote = [...document.querySelectorAll("button")].find(
-      (button) => button.textContent === "Promote ens-mistake-stale-tick",
-    );
-    if (!promote) throw new Error("Missing promote");
-    act(() => {
-      promote.click();
+    render();
+    choose("Website");
+    await click("Start");
+    const read = element("website-2");
+    read.focus();
+    await act(async () => {
+      read.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowRight",
+          altKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
     });
-    expect(document.querySelector(".shell")?.getAttribute("data-pulse-count")).toBe("2");
-    expect(document.querySelector(".shell")?.getAttribute("data-phase")).toBe("idle");
-    expect(document.querySelector(".version")?.textContent).toBe("v0");
-    expect(document.body.textContent).toContain(
-      "Applying a judge tick after a human edit restores the pre-edit workspace.",
-    );
-    const toggle = document.querySelector('button[aria-label="Code Mode"]');
-    if (!(toggle instanceof HTMLButtonElement)) throw new Error("Missing Code Mode toggle");
-    act(() => {
-      toggle.click();
+    await click("Start");
+    await click("TypeScript");
+    await click("Start");
+    await click("Start");
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("done");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("done");
+    const raw = document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
+    const doc = JSON.parse(raw);
+    expect(doc.model).toBe("unset");
+    expect(doc.answers.what).toBe("website");
+    expect(doc.design.places["website-2"]).toBeDefined();
+    expect(doc.tools).toEqual(["typescript"]);
+    await act(async () => {
+      button("Copy").click();
+      await Promise.resolve();
     });
-    expect(document.querySelector(".shell")?.getAttribute("data-mode")).toBe("code");
-    expect(document.querySelector(".shell")?.getAttribute("data-lesson-count")).toBe("1");
-    expect(document.body.textContent).toContain("Read the card statement before the bridge publish.");
-    const stored = localStorage.getItem(workspaceStorageKey);
-    act(() => {
-      root?.unmount();
+    expect(JSON.parse(copied[0] ?? "{}")).toEqual(doc);
+    await act(async () => {
+      button("Download").click();
     });
-    root = null;
-    document.body.innerHTML = "";
-    expect(stored).toBeTruthy();
-    mount();
-    expect(document.querySelector(".shell")?.getAttribute("data-pulse-count")).toBe("2");
-    expect(document.body.textContent).toContain(
-      "Applying a judge tick after a human edit restores the pre-edit workspace.",
-    );
-  });
-
-  it("hydrates a pre-memory workspace without inventing pulse records", () => {
-    const raw = localStorage.getItem(workspaceStorageKey);
-    expect(raw).toBeNull();
-    mount();
-    const stored = localStorage.getItem(workspaceStorageKey);
-    if (!stored) throw new Error("Missing stored workspace");
-    const legacy = JSON.parse(stored) as Record<string, unknown>;
-    delete legacy.ensemblyLedger;
-    delete legacy.pulseMemory;
-    delete legacy.workflowLessons;
-    legacy.stateVersion = 4;
-    const cards = legacy.problemCards as Array<{ id: string; statement: string }>;
-    const canvas = cards.find((card) => card.id === "card-canvas");
-    if (!canvas) throw new Error("Missing canvas card");
-    canvas.statement = "Kept from main.";
-    localStorage.setItem(workspaceStorageKey, JSON.stringify(legacy));
-    act(() => {
-      root?.unmount();
+    expect(downloads).toEqual([{ href: "blob:local/handoff", download: "handoff.json" }]);
+    expect(calls).toEqual([]);
+    expect(sockets).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    expect(beacon).not.toHaveBeenCalled();
+    const field = document.querySelector("[aria-label='Model']");
+    if (!(field instanceof HTMLInputElement)) throw new Error("Missing Model");
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(field, "local");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
     });
-    root = null;
-    document.body.innerHTML = "";
-    mount();
-    expect(document.querySelector(".shell")?.getAttribute("data-pulse-count")).toBe("0");
-    expect(document.querySelector(".shell")?.getAttribute("data-lesson-count")).toBe("0");
-    expect(document.querySelector(".version")?.textContent).toBe("v4");
-    const field = document.querySelector('textarea[aria-label="Statement for Freehand canvas sketching"]');
-    expect(field).toBeInstanceOf(HTMLTextAreaElement);
-    if (field instanceof HTMLTextAreaElement) expect(field.value).toBe("Kept from main.");
-    expect(document.body.textContent).toContain("No promoted records yet.");
-  });
-
-  it("shows the WebMCP strip with the sketch pad and the memory panel", async () => {
-    mount();
-    await waitFor(
-      () => document.querySelector("[data-webmcp-source]")?.getAttribute("data-webmcp-source") === "local",
-    );
-    expect(document.querySelector(".webmcp-mode")?.textContent).toBe("Local bridge");
-    expect(document.querySelector("[data-tool='list_cards']")).not.toBeNull();
-    expect(document.querySelector(".sketch-pad")).not.toBeNull();
-    expect(document.querySelector(".memory-panel")).not.toBeNull();
-    expect(document.body.textContent).toContain("Ensembly shared log");
-    expect(document.body.textContent).toContain("Pulse Memory");
-    expect(document.querySelector("[data-pulse-schema]")?.getAttribute("data-pulse-schema")).toBe(
-      "pulse-pack-v1",
-    );
-    expect(document.body.textContent).toContain("user-stated");
-    expect(document.querySelector("[data-tool='read_pulse_inject']")).not.toBeNull();
-  });
-
-  it("registers on document.modelContext and clears the tools on unmount", async () => {
-    const host = createLocalModelContext();
-    Object.defineProperty(document, "modelContext", { configurable: true, value: host });
-    mount();
-    await waitFor(() => host.listNames().length === webMcpToolNames.length);
-    expect(document.querySelector(".webmcp-mode")?.textContent).toBe("Native WebMCP");
-    act(() => {
-      root?.unmount();
+    const tagged = JSON.parse(document.querySelector("[data-export]")?.getAttribute("data-export") ?? "{}");
+    expect(tagged.model).toBe("local");
+    expect(tagged.tools).toEqual(["typescript"]);
+    const listed = agent.snapshot();
+    const mark = listed.find((item) => item.component === handoffMarkName && item.offPage !== true);
+    expect(String(mark?.handoff)).toContain('"model": "local"');
+    const found = await agent.query({ kind: handoffMarkName });
+    expect(Array.isArray(found)).toBe(true);
+    if (!Array.isArray(found)) return;
+    const live = found.find((item) => item.offPage !== true);
+    expect(String(live?.handoff)).toContain('"model": "local"');
+    const refused = await agent.act({
+      steps: [{ ref: String(mark?.ref), action: "press" }],
     });
-    root = null;
-    expect(host.listNames()).toHaveLength(0);
-  });
-
-  it("keeps local write approval across a reload and revokes it", async () => {
-    localStorage.setItem(webMcpApprovalStorageKey, "local");
-    mount();
-    await waitFor(
-      () => document.querySelector("[data-webmcp-approval]")?.getAttribute("data-webmcp-approval") === "local",
-    );
-    act(() => {
-      root?.unmount();
-    });
-    root = null;
-    document.body.innerHTML = "";
-    mount();
-    await waitFor(
-      () => document.querySelector("[data-webmcp-approval]")?.getAttribute("data-webmcp-approval") === "local",
-    );
-    const toggle = document.querySelector('button[aria-label="Allow local writes"]');
-    if (!(toggle instanceof HTMLButtonElement)) throw new Error("Missing approval toggle");
-    act(() => {
-      toggle.click();
-    });
-    expect(document.querySelector("[data-webmcp-approval]")?.getAttribute("data-webmcp-approval")).toBe(
-      "read-only",
-    );
-    expect(localStorage.getItem(webMcpApprovalStorageKey)).toBeNull();
-  });
-
-  it("shows the sample interconnection map and refuses a ui-sdk control act", async () => {
-    mount();
-    const map = document.querySelector("[aria-label='Interconnection map']");
-    expect(map?.textContent).toContain("Intake bot");
-    expect(map?.textContent).toContain("Cycle across");
-    const snapshot = Number(document.querySelector("[data-token='snapshot']")?.textContent);
-    const accessibility = Number(document.querySelector("[data-token='accessibility']")?.textContent);
-    const dom = Number(document.querySelector("[data-token='dom']")?.textContent);
-    expect(snapshot).toBeGreaterThan(0);
-    expect(snapshot).toBeLessThan(accessibility);
-    expect(snapshot).toBeLessThan(dom);
-    expect(document.body.innerHTML.includes("dangerouslySetInnerHTML")).toBe(false);
-    const acted = await actOnUiControl("Build", "press");
-    expect(acted.ok).toBe(false);
-  });
-
-  it("keeps the map mounted when the ledger holds more than 100 proposals", () => {
-    const state = createSampleWorkspace();
-    const proposals = Array.from({ length: 120 }, (_, index) => ({
-      id: `proposal-${index + 1}`,
-      actionId: `mark-dead:edge-${index}`,
-      kind: "mark_dead_edge" as const,
-      summary: index < 100 ? "Already decided row." : "Still waiting on a person.",
-      status: index < 100 ? ("rejected" as const) : ("pending" as const),
-      subjectIds: ["edge-stale"],
-      createdAt: "2026-11-27T23:00:00.000Z",
-    }));
-    const host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
-    expect(() => {
-      act(() => {
-        root?.render(<FleetMap state={{ ...state, fleetProposals: proposals }} onDecide={() => undefined} />);
-      });
-    }).not.toThrow();
-    const map = document.querySelector("[aria-label='Interconnection map']");
-    expect(map?.textContent).toContain("Intake bot");
-    expect(map?.textContent).toContain("Still waiting on a person.");
-    expect(map?.textContent).not.toContain("Already decided row.");
-    expect(map?.textContent).not.toContain("Catalog rejected");
+    expect(refused.ok).toBe(false);
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("done");
+    clickAnchor.mockRestore();
+    open.mockRestore();
+    if (previousBeacon) Object.defineProperty(navigator, "sendBeacon", previousBeacon);
+    vi.unstubAllGlobals();
   });
 });
-
-function drawOn(surface: SVGSVGElement) {
-  surface.getBoundingClientRect = () =>
-    ({
-      x: 0,
-      y: 0,
-      left: 0,
-      top: 0,
-      right: 200,
-      bottom: 128,
-      width: 200,
-      height: 128,
-      toJSON() {
-        return {};
-      },
-    }) as DOMRect;
-  const fire = (type: string, x: number, y: number) => {
-    surface.dispatchEvent(
-      new PointerEvent(type, {
-        bubbles: true,
-        cancelable: true,
-        clientX: x,
-        clientY: y,
-        pointerId: 1,
-        pointerType: "mouse",
-        buttons: type === "pointerup" ? 0 : 1,
-      }),
-    );
-  };
-  act(() => {
-    fire("pointerdown", 24, 36);
-    fire("pointermove", 90, 48);
-    fire("pointermove", 140, 88);
-    fire("pointerup", 160, 70);
-  });
-}

@@ -330,47 +330,124 @@ Checked off after the rebase onto `9ffd45d` and the bridge alignment.
 - [x] Append this entry.
 - [x] Run `pnpm docs:mermaid`, `pnpm typecheck`, `pnpm test`, `pnpm test:critical-flows`, `pnpm test:mbt`, `pnpm verify:formal`, and `pnpm build` on a tree whose `repos/` holds only `.gitkeep`. Each exited 0.
 
-## House source pins
+## Bare shell
 
-- **Chosen:** Commit three house trees under `packages/sources/` and refresh them with `scripts/sync-sources.sh`. `packages/sources/PINS.tsv` is `lib`, `url`, full `sha`, `subpath`. `skills` is `https://github.com/p10ns11y/skills` at `88142789e8abbb16a9587bcd3f8b4132cb78aa9a` (193 files, 10 symlinks, 686,423 bytes). `plugins` is `https://github.com/p10ns11y/plugins` at `9b226a7af0bbd30aeec0ae72fb6f147b191af1e2` (648 files, 1,645,192 bytes). `ensembly-marketplaces` is `https://github.com/thecuriousts/ensembly` at `8e63b674d1b03fc16468e3de6b35a8efc18acfe4`, subpath `marketplaces`, plus the repo `LICENSE.md` because that file sits above the subpath (259 files, 1,694,646 bytes). The script uses `git archive` of that commit, drops `.git`, `node_modules`, build directories, NUL-byte files, and secret-looking names, and rewrites a symlink so its target stays under `packages/sources/`. Nine skill links stay `../plugins/...`. `workflows/eva-emptiness.rhai` becomes `../../plugins/eva-emptiness/.grok/workflows/eva-emptiness.rhai`. No link was left outside the tree, so there is no `SYMLINKS.tsv`. A second run of all three libs matched the first byte for byte. `pnpm list -r --depth -1` shows the same four workspace projects. ShellCheck 0.11.0 exited 0.
-- **Why:** The index crate has to read these trees from the commit. `repos/` is a fetch-only cache for `xstate` and `adaptate`, and CI does not run `scripts/fetch-ref.sh`. A symlink that still points at a sibling `plugins` checkout resolves inside `packages/sources` after the rewrite.
-- **Basis:** Live lookup on 2026-11-28, before the script. The three full SHAs came from `GET /repos/{owner}/{repo}/commits/{short}` on those prefixes. [git-archive](https://git-scm.com/docs/git-archive) (manual last updated in 2.54.0; this machine's git is 2.43.0) writes the named tree. The archive has no `.git` directory. [pnpm-workspace.yaml](https://pnpm.io/10.x/pnpm-workspace_yaml) shows a `!` glob as the way to exclude a directory. [ShellCheck 0.11.0](https://github.com/koalaman/shellcheck/releases/tag/v0.11.0) (2025-08-03) is the current release. This change ran that binary.
-- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the copy. Compared a subtree, a `scripts/fetch-ref.sh` cache entry, and a committed pin. The pin fits because the index must not fetch. `repos/` stays the fetch-only cache from the local-library-refs entry. pnpm stayed on `10.33.4`. The installer printed an upgrade notice to `12.23.0` and this step did not take it.
-
-### Head Plan
-
-- [x] Pin skills `88142789e8abbb16a9587bcd3f8b4132cb78aa9a`, plugins `9b226a7af0bbd30aeec0ae72fb6f147b191af1e2`, and ensembly `8e63b674d1b03fc16468e3de6b35a8efc18acfe4` with subpath `marketplaces`.
-- [x] Add `scripts/sync-sources.sh`. Unknown lib and a missing argument exit 1. A second copy matches the first. Symlinks that point at plugins stay relative and inside `packages/sources`.
-- [x] Keep the trees out of the pnpm workspace, ESLint, the Vite file list, and editor search.
-
-### Tail Plan
-
-- [x] Point `AGENTS.md` at `packages/sources/` and leave `scripts/fetch-ref.sh` on `xstate` and `adaptate` only.
-- [x] Append this entry.
-- [x] Run `pnpm docs:mermaid`, `pnpm typecheck`, `pnpm test`, `pnpm test:critical-flows`, `pnpm test:mbt`, `pnpm verify:formal`, and `pnpm build`. Each exited 0. `pnpm list -r --depth -1` listed `@visualizer/core`, `@visualizer/web`, `@visualizer/mcp`, and the root.
-
-## Liturgy index crate
-
-- **Chosen:** Rust `1.100.1` (`rustc 1.100.1 (20ddd0171 2026-11-25)`), edition `2024`, std only, one package at `packages/liturgy/Cargo.toml`. No root `Cargo.toml`. SHA-256 is the std implementation in the crate. `J_liturgy` uses `actions/checkout@v4` and `dtolnay/rust-toolchain@1.100.1` with `rustfmt` and `clippy`. `CARGO_NET_OFFLINE=true` and `cargo test --locked`. The committed `index.tsv` has 209 data rows. External rows are 85: 22 pstack playbooks, 62 pstack skills, and the ub-mode skill.
-- **Why:** The index has to be the same bytes on every machine, and the job must not fetch. A second crate would be the reason to add a workspace. The JS workspace already has a test job, and this crate is not a package in it.
-- **Basis:** Live lookup on 2026-11-28, before the crate. [Announcing Rust 1.100.1](https://blog.rust-lang.org/2026/11/27/Rust-1.100.1/) (27 Nov 2026) is the current stable point release. `rustc --version` on this machine printed `1.100.1 (20ddd0171 2026-11-25)`. The [Cargo workspaces](https://doc.rust-lang.org/cargo/reference/workspaces.html) page says a workspace exists to share a lock file and an output directory across members, and its example uses `edition = "2024"`. With one package, the package manifest is enough. [dtolnay/rust-toolchain](https://github.com/dtolnay/rust-toolchain) says the `@rev` selects the toolchain, and the README example `dtolnay/rust-toolchain@1.89.0` is the form used here as `@1.100.1`. The `components` input installs `clippy` and `rustfmt`. crates.io listed `sha2` `0.11.2` (updated 2026-11-25). It was not added. `.github/workflows/ci.yml` already pins `actions/checkout@v4`.
-- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the crate. Compared std SHA-256 with `sha2` `0.11.2`. Std won because `J_liturgy` must not fetch a crate. Compared a root workspace with a single package manifest. The single manifest matches one crate. Compared `actions/checkout@v7` in the rust-toolchain README example with `actions/checkout@v4` already pinned by the JS job. `v4` stays so the two workflows match. pnpm stayed on `10.33.4`.
+- **Chosen:** Keep Vite `^7.1.3` with `@vitejs/plugin-react` `^5.0.2` and React `^19.1.1` for one empty screen. Do not move to Vite `8.4.0` in this step. Drop `@ui-sdk/react`, `@ui-sdk/core`, `perfect-freehand`, the font packages, and `neo4j-driver`. Keep `xstate@6.0.0-beta.5`, `@adaptate/core@3.0.0`, and `@adaptate/utils@3.0.0`. The screen schema is checked with `parse` from `@adaptate/core/result` and described with `zodToOpenAPISchema` from `@adaptate/utils`. Model-based paths still come from `getSimplePaths`.
+- **Why:** The page is one render. The railway checks already run on XState 6. A bundler major, and the UI SDK, belong to later steps. The removed packages belonged to the screen this step deletes.
+- **Basis:** Lookup on 2026-11-28, before the shell was written. `npm view vite version` returned `8.4.0`. `npm view react version` and `npm view react-dom version` returned `19.3.1`. [Vite 8.4](https://vite.dev/blog/announcing-vite8-4) (2026-11-26) and the [Getting Started](https://vite.dev/guide/) page still scaffold React with `pnpm create vite` and the `react-ts` template. The npm page listed `latest` as `8.4.0` and `previous` as `6.4.6`.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the shell was written. Compared staying on the installed Vite 7 line, moving to Vite 8.4 (Rolldown, published 2026-11-26), and adding a new renderer. Vite 8.4 is current. This step keeps Vite 7 because the screen does not need the Rolldown build or the experimental SSR mode in that release. React 19.3.1 is current. The existing `^19.1.1` range already accepts it, and this step does not bump that range. ui-sdk stays out until a later step wires views.
 
 ### Head Plan
 
-- [x] Add `packages/liturgy` with `sources.tsv`, `external.tsv`, `index.tsv`, and `liturgy index`.
-- [x] Keep external trees as records. pstack is `b7b93c36be9bcc36a74db438e0fd385d660bc559`. ub-mode is `https://github.com/unclebob/ub-mode` at `3da62bf3fcfd2034de41f30d920d2739e566171f`. No ub-mode repository was found under p10ns11y or poteto.
-- [x] Add `J_liturgy` on `packages/liturgy/**` and `packages/sources/**`. Leave the JS `verify` job as it is.
+- [x] Delete the old screen, the MCP app, memory, fleet, brain, and the Neo4j compose file.
+- [x] Retarget model-based paths and the lockstep onto the stand-in.
+- [x] Render one empty screen and replace both critical-flow tests.
 
 ### Tail Plan
 
-- [x] Credit the external sources in `packages/liturgy/NOTICE`. Note the crate in `docs/ARCHITECTURE-LAYERS.md`, `docs/TEST-SUITE.md`, and `AGENTS.md`. Leave `README.md`, critical flows, and the formal sync commit in place.
-- [x] Append this entry.
-- [x] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test --locked` each exited 0 with `CARGO_NET_OFFLINE=true`. `pnpm docs:mermaid`, `pnpm typecheck`, `pnpm test`, `pnpm test:critical-flows`, `pnpm test:mbt`, `pnpm verify:formal`, and `pnpm build` each exited 0. `pnpm list -r --depth -1` still listed the same four workspace projects.
+- [x] Rewrite the three short docs, the verification skills, and this entry.
+- [x] Run `pnpm docs:mermaid`, `pnpm typecheck`, `pnpm test`, `pnpm test:critical-flows`, `pnpm test:mbt`, `pnpm verify:formal`, and `pnpm build`.
 
-## Crate name
+## Flow graph
 
-- **Chosen:** The package, the binary, `LiturgyError`, and `J_liturgy` use the name liturgy. The index rows, ranks, pins, and the twelve axioms stay as written.
-- **Why:** The owner renamed the project on 28 Nov 2026. The rename is the name only.
-- **Basis:** That decision, recorded in this session. No new library.
-- **Latest trends checked before choosing:** No new tool. Rust `1.100.1`, edition `2024`, and the std hash stay.
+- **Chosen:** Stay on `xstate@6.0.0-beta.5`. One `setup().createMachine` owns stage and mode with object transitions. `pnpm test:mbt` still generates paths with `getSimplePaths` from `xstate/graph` and checks them against `applyFlowEvent`. `getAdjacencyMap` lists every transition. `pnpm verify:formal` still runs `xstate validate` and `xstate test`, then `checkFlowGraph`. The path runner stays in this repo. The pin stays at `6.0.0-beta.5`.
+- **Why:** The flow graph is a finite machine. The repo, `scripts/fetch-ref.sh`, and the formal command already run on beta.5. Beta.6 adds schema sampling, durable inspection, and rejection types this step does not use. `@xstate/test` walks paths with fast-check. This repo already executes the paths itself. Simple paths omit the two edges that return to the initial state. The adjacency map names those edges, and the test takes each one from a simple path that has reached its source.
+- **Basis:** Lookup on 2026-11-28, before the machine was written. `npm view xstate dist-tags` reported `latest` `5.33.4` and `beta` `6.0.0-beta.6`. The [beta.6 release](https://github.com/statelyai/xstate/releases/tag/xstate%406.0.0-beta.6) (2026-11-27) lists those three additions. [Model-based testing](https://stately.ai/docs/xstate/v6/model-based-testing) documents `getSimplePaths`, `getAdjacencyMap`, and `@xstate/test` `testPaths`. [The agent guide](https://stately.ai/docs/xstate/v6/agents) documents `xstate test` reachability on supplied events. `npm view @xstate/test dist-tags` reported `beta` `2.0.0-beta.3`. The installed beta.5 graph run listed 58 transitions and 1002 simple paths, with 2 edges absent from those paths.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the machine was written. Compared XState `5.33.4` (`latest`), `6.0.0-beta.6` (`beta`), and staying on `6.0.0-beta.5`. Compared `@xstate/test@2.0.0-beta.3` plus fast-check with the in-repo `getSimplePaths` runner. No second state-machine library was added. pnpm printed an upgrade notice to `12.23.0`. This step stays on the pinned `10.33.4`.
+
+### Head Plan
+
+- [x] One machine owns stage and mode, with Start, Pause, Stop, and the mode toggle.
+- [x] The event log starts empty and records only events the machine takes.
+- [x] Formal checks and model-based paths target this machine.
+
+### Tail Plan
+
+- [x] Update the three short docs, both verification skills, this entry, and the formal sync commit.
+- [x] Save `step-2-wide` and `step-2-narrow`.
+
+## View map on ui-sdk
+
+- **Chosen:** `@ui-sdk/react` and `@ui-sdk/core` pinned to `0.1.0-beta.19`, with a pnpm override so both resolve to that version. React stays on `^19.1.1`. `@types/react` is `19.3.3` and `@types/react-dom` is `19.3.0`. The view map lives in `@visualizer/core` and names `stage-mark`, `button`, and `collapsible`. The web app renders those with `Button` and `Collapsible` from `@ui-sdk/react`, plus one `definePrimitive` whose controlled key is `stage`. `createAgent({ allow })` runs before render. `registerTools` publishes `snapshot`, `act`, and `query` when `document.modelContext.registerTool` is a function. The same allow list is component actions only, and it refuses `stage-mark`. When `registerTool` is missing, the page calls the bridge methods. Starter CSS from `@ui-sdk/core/web.css` is not imported.
+- **Why:** The library renders component behavior. It does not map `(mode, stage)` to a layout, so that map stays here. Beta.19 is the version this step names, and it is the current `beta` dist-tag. The peer floor is React 19 and `@types/react` `>=19.2.10`. A page-sized primitive would hide the shipped components. `snapshot` reads keys listed in `controlled`, so `stage` is one of those keys and the primitive lists no actions. The later panel is a collapsible, present only for `advanced`. Leaving the starter stylesheet out keeps the screen's own overflow rules.
+- **Basis:** Lookup on 2026-11-28, before the packages were added. `npm view @ui-sdk/react dist-tags` reported `latest` `0.1.0-beta.17` and `beta` `0.1.0-beta.19` (published `2026-11-27T21:24:54.863Z`). The same tags and time held for `@ui-sdk/core`. `npm view @ui-sdk/react@0.1.0-beta.19 peerDependencies` reported `react` `>=19`, `react-dom` `>=19`, `@types/react` `>=19.2.10`, and `@ui-sdk/core` `^0.1.0-beta.19`. `npm view react version` and `npm view react-dom version` returned `19.3.1`. `npm view @types/react version` returned `19.3.3`. `npm view @types/react-dom version` returned `19.3.0`, and `@types/react-dom@19.3.0` peers `@types/react` `^19.3.0`. `@types/react@19.2.10` exists. `@types/react-dom@19.2.7` peers `@types/react` `^19.2.0`. [Define a Primitive](https://ui-sdk.dev/docs/core/kernel/define-a-primitive) documents `definePrimitive`, `controlled`, and `createParts`. [Agent reference](https://ui-sdk.dev/docs/agents/connect-an-agent/reference) documents `createAgent`, `snapshot`, `act`, `query`, and `registerTools`, and says custom snapshot keys come from `controlled`. [WebMCP](https://ui-sdk.dev/docs/agents/connect-an-agent/webmcp) says registration does nothing without `document.modelContext.registerTool`. The React component list at [ui-sdk for React](https://ui-sdk.dev/docs/react/llms.txt) names `Button` (`@ui-sdk/react/button`) and `Collapsible` (`@ui-sdk/react/collapsible`).
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the install. Compared the npm `latest` tag `0.1.0-beta.17` with the `beta` tag `0.1.0-beta.19`. Beta.19 is the newer published line and the pin this step requires. Compared `@types/react` `19.2.10` (the peer floor) with `19.3.3` (current) paired with `@types/react-dom` `19.3.0`. The current pair satisfies `>=19.2.10`. React `19.3.1` is current. The existing `^19.1.1` range already accepts it, and this step does not bump that range. No second component runtime was added. The installer printed an upgrade notice to pnpm `12.23.0`. This step stays on the pinned `10.33.4`.
+
+### Head Plan
+
+- [x] One typed spec for every mode and stage. Advanced adds a later panel.
+- [x] One `stage-mark` primitive exposes `stage` to `snapshot`.
+- [x] `createAgent` and `registerTools` expose `snapshot`, `act`, and `query`. Without `registerTool`, call the bridge.
+
+### Tail Plan
+
+- [x] Update the three short docs, the verification skill, this entry, and the screen shots.
+- [x] Leave the formal sync commit where it is.
+
+## Asking preview and gap cards
+
+- **Chosen:** Stay on `@ui-sdk/react` and `@ui-sdk/core` `0.1.0-beta.19`. Questions use `RadioGroup` from `@ui-sdk/react/radio` with `Field` from `@ui-sdk/react/field`. Each what answer has one wireframe in `packages/core/src/ask/templates.ts`, drawn with `Toolbar`, `Tabs`, `Input`, `Button`, `Separator`, and `Meter` from the same package. Gap rules live in `packages/core/src/ask/gaps.ts`. `openGaps(answers, design)` is a pure function. An ask mark exposes the encoded answers and open gaps on the existing `snapshot` and `query` bridge. No rules package and no form package were added.
+- **Why:** The pinned component line already covers a single choice and the wireframe parts. The gap list is a closed table, so a second rules runtime would only reinterpret it. Design is an argument now so a later edit can settle a decision without changing the function. Answers are not flow-graph events, so they do not write log lines.
+- **Basis:** Lookup on 2026-11-28, before the files were added. `npm view @ui-sdk/react dist-tags` reported `latest` `0.1.0-beta.17` and `beta` `0.1.0-beta.19` (published `2026-11-27T21:24:54.863Z`). [Radio](https://ui-sdk.dev/docs/react/components/radio) documents `RadioGroup`, `value`, and `onValueChange`. [Toolbar](https://ui-sdk.dev/docs/react/components/toolbar), [Tabs](https://ui-sdk.dev/docs/react/components/tabs), [Input](https://ui-sdk.dev/docs/react/components/input), [Separator](https://ui-sdk.dev/docs/react/components/separator), and [Meter](https://ui-sdk.dev/docs/react/components/meter) document the parts the templates render. [Agent reference](https://ui-sdk.dev/docs/agents/connect-an-agent/reference) says `snapshot` exposes keys named in `controlled`.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the code. Compared staying on ui-sdk `0.1.0-beta.19` with npm `latest` `0.1.0-beta.17`. Beta.19 is the newer published line and the pin already in the app. Compared `json-rules-engine` `7.3.1` and `react-hook-form` `7.92.0` with the in-repo table and the radio group already in the pinned package. No new package was added. pnpm printed an upgrade notice to `12.23.0`. This step stays on the pinned `10.33.4`.
+
+### Head Plan
+
+- [x] Four preset questions, one wireframe for each what answer, and gap cards from `openGaps`.
+- [x] Answers stay off the event log. Snapshot and query read the answers and the open gaps.
+
+### Tail Plan
+
+- [x] Update the three short docs, the verification skill, this entry, and the screen shots.
+- [x] Leave the formal sync commit where it is. The stored-log cap later moved that commit, recorded below.
+
+## Review fixes on the asking screen
+
+- **Chosen:** `vitest` `3.2.7` in `apps/web` and `@visualizer/core`. A pnpm override pins `tinypool` to `2.2.0`. `puppeteer-core` is `25.19.0`. The stored log keeps 200 lines. Settings is a `React.lazy` module and, under 720px, a bottom sheet. The library-checkout check is `isLibraryCheckoutPath`.
+- **Why:** `vitest` `3.2.7` still declares `tinypool` `^1.1.1`, so the override is what moves that package. `puppeteer-core` `25.19.0` drops the unpatched archive helper the screen capture still needs. The dialog is absent until it opens, so it leaves the first chunk. The asking preview stays in that chunk because it is the first screen.
+- **Basis:** Lookup on 2026-11-28. `npm view vitest@3.2.7 dependencies.tinypool` returned `^1.1.1` (modified `2026-11-25T11:52:10.408Z`). `npm view puppeteer-core version` returned `25.19.0`. `npm view tinypool version` returned `2.2.0`. `npm view vitest version` returned `5.1.2`.
+- **Latest trends checked before choosing:** The pin lookup ran before install: `vitest@3.2.7` still depends on `tinypool` `^1.1.1`, `tinypool` current was `2.2.0`, and `puppeteer-core` current was `25.19.0`. `npm view vitest version` was read again on 2026-11-28 while writing this entry and returned `5.1.2`. That later read did not move the pin. The suite and the advisory floor are the 3.2 line. No new package was added. pnpm printed an upgrade notice to `12.23.0`. This step stays on the pinned `10.33.4`.
+
+## Stored snapshot
+
+- **Chosen:** Build the next snapshot with `flowMachine.resolveState`. The value is the stored stage, motion, and mode. The event log is not replayed.
+- **Why:** The stored log keeps 200 lines. Replaying that ring from the initial state drops the events that fell off, so the next transition disagrees with the stored mode.
+- **Basis:** Lookup on 2026-11-28, before the function was rewritten. `resolveState({ value })` is declared on `StateMachine` in the installed `xstate@6.0.0-beta.5` file `dist/declarations/src/StateMachine.d.ts`. `initialTransition` and `transition` stay the pure tuple API already used here.
+- **Latest trends checked before choosing:** No new package. The pin stays `xstate@6.0.0-beta.5`. A second state library was not compared for this fix.
+
+## Edit layer and tool choices
+
+- **Chosen:** Stay on `@ui-sdk/react` and `@ui-sdk/core` `0.1.0-beta.19`. Free movement uses `createMove` from `@ui-sdk/core` inside one `wire-board` primitive: pointer drag and Alt with an arrow. Tool picks use `ToggleGroup` with `multiple` from `@ui-sdk/react/toggle`. The edit view and the tools view load with `React.lazy`. No new package.
+- **Why:** The pinned line already moves a free position with the pointer and the keyboard, and it already presses a set of toggles. A drop-target kit would sort items instead of placing them. The first screen is still asking, so the move behavior stays out of that chunk. The move hint and the tool picker sit under the questions, and the preview keeps the height. Design edits and tool picks stay component actions on the same allow callback. The read-only marks stay refused.
+- **Basis:** Lookup on 2026-11-28, before the edit layer was written. `npm view @ui-sdk/react dist-tags` and `npm view @ui-sdk/core dist-tags` both reported `latest` `0.1.0-beta.17` and `beta` `0.1.0-beta.19`. [Dragging and Resizing](https://ui-sdk.dev/docs/core/behaviors/direct-manipulation) documents `createMove`, pointer drag, and Alt with an arrow. The published `0.1.0-beta.19` type `createMove` matches that page, including `pointerdown` past a drag threshold and `keydown` for Alt with an arrow. `ToggleGroup` `multiple` is the published option on `@ui-sdk/react@0.1.0-beta.19` `dist/toggle.d.ts`. `npm view @dnd-kit/react version` returned `0.5.3`.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the code. Compared staying on ui-sdk `0.1.0-beta.19` with npm `latest` `0.1.0-beta.17`. Beta.19 is the newer published line and the pin already in the app. Compared `@dnd-kit/react` `0.5.3` (package page updated 2026-10-31), which places items on drop targets, with `createMove`, which places a free point. `createMove` is the fit, and it is already in the pin. No new package was added. pnpm printed an upgrade notice to `12.23.0`. This step stays on the pinned `10.33.4`.
+
+### Head Plan
+
+- [x] Select, move, and open a page. Gap cards follow the design.
+- [x] Tool presets are recorded and can be left unpicked.
+- [x] Snapshot and query read the design and the picks. Edits use the allow callback.
+
+### Tail Plan
+
+- [x] Update the three short docs, the verification skill, this entry, and the screen shots.
+- [x] Leave the formal sync commit on the stored-snapshot record. This step does not move it again.
+
+## Export handoff
+
+- **Chosen:** No new package. `handoffJson` builds one JSON object with `JSON.stringify`. Copy uses `navigator.clipboard.writeText`. Download uses a `Blob` and `URL.createObjectURL` when that function exists, otherwise a `data:` URL, then an anchor with the `download` attribute. The done view is a `handoff` node in the existing view map. The JSON is a controlled string on a read-only handoff mark, so `snapshot` and `query` read it and `act` does not gain a path. The coverage check walks `flowMachine.states` for stage and mode and fails when `viewMap` has no spec for a pair. `settled` is cleared in `designAfterWhat`, the same path that drops the previous template. `@ui-sdk/react` and `@ui-sdk/core` stay on `0.1.0-beta.19`. `xstate` stays on `6.0.0-beta.5`. Vitest stays on `3.2.7`.
+- **Why:** The handoff is the answers, the design, and the tool choices already on the page. A save-picker library and a model client would add a call this step must not make. The view check has to name pairs from the flow graph, which the machine already lists. The pinned component line has no copy or download part.
+- **Basis:** Lookup on 2026-11-28, before the handoff was written. `npm view @ui-sdk/react dist-tags` and `npm view @ui-sdk/core dist-tags` both reported `latest` `0.1.0-beta.17` and `beta` `0.1.0-beta.19` (react modified `2026-11-27T21:24:55.241Z`). The React component list at [ui-sdk for React](https://ui-sdk.dev/docs/react/llms.txt) has no copy or download component. [Clipboard.writeText](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText) writes a string in a secure context and has been widely available since March 2020. The [`download` attribute](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/a#download) treats a same-origin `blob:` or `data:` URL as a file save and has been widely available since July 2015. `npm view file-saver version` returned `2.0.5` (modified `2024-11-17`). `npm view browser-fs-access version` returned `0.39.0` (modified `2026-11-17`). `npm view xstate dist-tags` still reported `beta` `6.0.0-beta.6` and `latest` `5.33.4`. `npm view vitest version` returned `5.1.2`.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the code. Compared `file-saver` `2.0.5`, `browser-fs-access` `0.39.0`, and the native clipboard plus `download` attribute. The native pair copies and downloads without a network call, which is the constraint. The save-picker package is newer and was not added. Compared ui-sdk `latest` `0.1.0-beta.17` with `beta` `0.1.0-beta.19`. Beta.19 is the newer published line and the pin already in the app. XState `6.0.0-beta.6` and Vitest `5.1.2` were not adopted. The flow graph and the test runner stay on the pins from the earlier entries. pnpm printed an upgrade notice to `12.23.0`. This step stays on the pinned `10.33.4`.
+
+### Head Plan
+
+- [x] One JSON at done. The model field is `"unset"` or the chosen id. Copy and download make no network call.
+- [x] Every flow-graph mode and stage has a view, or the test fails.
+- [x] `settled` clears when what changes. Snapshot and query read the export.
+
+### Tail Plan
+
+- [x] Update the three short docs, the verification skill, this entry, and the screen shots.
+- [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
+

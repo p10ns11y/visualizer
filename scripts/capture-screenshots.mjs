@@ -1,124 +1,125 @@
-import { mkdir } from "node:fs/promises";
+#!/usr/bin/env node
+import { mkdir, copyFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import puppeteer from "puppeteer-core";
 
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const base = process.env.VISUALIZER_PREVIEW_URL ?? "http://127.0.0.1:4173";
 const outDir = "/opt/cursor/artifacts";
 await mkdir(outDir, { recursive: true });
 
+const shots = [
+  { name: "step-6-wide", width: 1280, height: 800, doc: "docs/evidence/step-6-wide.png" },
+  { name: "step-6-narrow", width: 390, height: 844, doc: "docs/evidence/step-6-narrow.png" },
+];
+
 const browser = await puppeteer.launch({
-  executablePath: "/usr/bin/google-chrome",
+  executablePath: process.env.CHROME_PATH ?? "/usr/bin/google-chrome",
   headless: true,
   args: ["--no-sandbox", "--disable-dev-shm-usage"],
 });
 
-const shots = [
-  { name: "cockpit-desktop", hash: "#cockpit", width: 1280, height: 800 },
-  { name: "cockpit-mobile", hash: "#cockpit", width: 390, height: 844 },
-  { name: "code-desktop", hash: "#code", width: 1280, height: 800 },
-  { name: "code-mobile", hash: "#code", width: 390, height: 844 },
-];
+async function choose(page, label) {
+  const ok = await page.evaluate((name) => {
+    const found = [...document.querySelectorAll("[data-choice]")].find(
+      (item) => item.textContent?.trim() === name,
+    );
+    const target = found?.querySelector("[role='radio'], button") ?? found;
+    if (!(target instanceof HTMLElement)) return false;
+    target.click();
+    return true;
+  }, label);
+  if (!ok) throw new Error(`Could not choose ${label}`);
+}
+
+async function press(page, label) {
+  const ok = await page.evaluate((name) => {
+    const found = [...document.querySelectorAll("button")].find((item) => item.textContent === name);
+    if (!(found instanceof HTMLButtonElement) || found.disabled) return false;
+    found.click();
+    return true;
+  }, label);
+  if (!ok) throw new Error(`Could not press ${label}`);
+}
 
 try {
   const page = await browser.newPage();
   for (const shot of shots) {
     await page.setViewport({ width: shot.width, height: shot.height, deviceScaleFactor: 1 });
-    await page.goto(`${base}/${shot.hash}`, { waitUntil: "networkidle0" });
-    await page.waitForSelector(".shell");
-    const mode = await page.$eval(".shell", (node) => node.getAttribute("data-mode"));
-    const expected = shot.hash === "#code" ? "code" : "cockpit";
-    if (mode !== expected) {
-      throw new Error(`Expected ${expected} on ${shot.name}, saw ${mode}`);
+    await page.goto(base, { waitUntil: "networkidle0" });
+    await choose(page, "Website");
+    for (const stage of ["editing", "choosingTools", "building", "done"]) {
+      await press(page, "Start");
+      await page.waitForSelector(`[data-view="${stage}"]`);
     }
+    await page.waitForSelector("[data-export]");
+    const ready = await page.evaluate(() => {
+      const main = document.querySelector("main");
+      const stage = document.querySelector("[data-stage]");
+      const exported = document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
+      const buttons = [...document.querySelectorAll("button")].map((item) => item.textContent);
+      return {
+        title: document.querySelector("h1")?.textContent ?? "",
+        screen: main?.getAttribute("data-screen") ?? "",
+        scroll: main?.getAttribute("data-scroll") ?? "",
+        stage: stage?.getAttribute("data-stage") ?? "",
+        mode: stage?.getAttribute("data-mode") ?? "",
+        view: document.querySelector("[data-view]")?.getAttribute("data-view") ?? "",
+        views: document.querySelectorAll("[data-view]").length,
+        panel: document.querySelector("[data-panel]")?.getAttribute("data-panel") ?? "",
+        exportText: exported,
+        buttons,
+        logRows: (() => {
+          const log = document.querySelector(".log");
+          if (!(log instanceof HTMLElement)) return [];
+          const box = log.getBoundingClientRect();
+          return [...log.querySelectorAll("li")].map((item) => {
+            const row = item.getBoundingClientRect();
+            const visible = row.bottom > box.top + 0.5 && row.top < box.bottom - 0.5;
+            return {
+              text: item.textContent ?? "",
+              visible,
+              cut: visible && (row.top < box.top - 0.5 || row.bottom > box.bottom + 0.5),
+            };
+          });
+        })(),
+        pageOverflow: document.documentElement.scrollHeight > document.documentElement.clientHeight + 1,
+        mainOverflow: main !== null && main.scrollHeight > main.clientHeight + 1,
+        text: document.body.innerText.trim(),
+      };
+    });
+    if (
+      ready.title !== "Visualizer" ||
+      ready.screen !== "flow" ||
+      ready.scroll !== "false" ||
+      ready.stage !== "done" ||
+      ready.mode !== "simple" ||
+      ready.view !== "done" ||
+      ready.views !== 1 ||
+      ready.panel !== "" ||
+      !ready.exportText.includes('"model": "unset"') ||
+      ready.logRows.filter((row) => row.visible).length !== 4 ||
+      ready.logRows.some((row) => row.cut) ||
+      !ready.exportText.includes("website") ||
+      !ready.buttons.includes("Copy") ||
+      !ready.buttons.includes("Download") ||
+      ready.pageOverflow ||
+      ready.mainOverflow ||
+      !ready.text.includes("Event log") ||
+      !ready.text.includes("done · simple") ||
+      !ready.text.includes("Copy") ||
+      !ready.text.includes("Download")
+    ) {
+      throw new Error(`${shot.name} is not the done export: ${JSON.stringify(ready)}`);
+    }
+    const artifact = path.join(outDir, `${shot.name}.png`);
     await page.screenshot({
-      path: `${outDir}/${shot.name}.png`,
+      path: artifact,
       clip: { x: 0, y: 0, width: shot.width, height: shot.height },
     });
+    await copyFile(artifact, path.join(root, shot.doc));
   }
-
-  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
-  await page.goto(`${base}/#cockpit`, { waitUntil: "networkidle0" });
-  await page.click("button.build, .build");
-  await page.waitForSelector(".banner.working", { timeout: 2000 });
-  await page.click("button.stop, .stop");
-  await page.waitForSelector(".banner.paused");
-  await page.click("button.resume, .resume");
-  await page.waitForFunction(
-    () => document.querySelector(".shell")?.getAttribute("data-phase") === "completed",
-    { timeout: 8000 },
-  );
-  const title = await page.$eval(".brief h2", (node) => node.textContent);
-  if (title !== "Visualizer Step 2") {
-    throw new Error(`Unexpected brief title: ${title}`);
-  }
-  await page.screenshot({
-    path: `${outDir}/brief-desktop.png`,
-    clip: { x: 0, y: 0, width: 1280, height: 800 },
-  });
-  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
-  await page.screenshot({
-    path: `${outDir}/brief-mobile.png`,
-    clip: { x: 0, y: 0, width: 390, height: 844 },
-  });
-
-  await page.evaluate(() => localStorage.clear());
-  await page.reload({ waitUntil: "networkidle0" });
-  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
-  await page.goto(`${base}/?sketch=1#cockpit`, { waitUntil: "networkidle0" });
-  const pad = await page.$('svg[data-sketch="card-canvas"]');
-  if (!pad) throw new Error("Missing sketch surface");
-  const box = await pad.boundingBox();
-  if (!box) throw new Error("Sketch surface has no box");
-  const marks = [
-    [0.1, 0.58],
-    [0.22, 0.34],
-    [0.36, 0.26],
-    [0.5, 0.4],
-    [0.62, 0.62],
-    [0.74, 0.36],
-    [0.88, 0.3],
-  ];
-  const start = marks[0];
-  if (!start) throw new Error("Missing stroke sample");
-  await page.mouse.move(box.x + box.width * start[0], box.y + box.height * start[1]);
-  await page.mouse.down();
-  for (const mark of marks.slice(1)) {
-    await page.mouse.move(box.x + box.width * mark[0], box.y + box.height * mark[1], { steps: 10 });
-  }
-  await page.mouse.up();
-  await page.waitForFunction(
-    () => document.querySelector(".shell")?.getAttribute("data-stroke-count") === "1",
-  );
-  await page.screenshot({
-    path: `${outDir}/sketch-cockpit-desktop.png`,
-    clip: { x: 0, y: 0, width: 1280, height: 800 },
-  });
-  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
-  await page.$eval('svg[data-sketch="card-canvas"]', (node) => {
-    node.scrollIntoView({ block: "center", inline: "nearest" });
-  });
-  await page.screenshot({
-    path: `${outDir}/sketch-cockpit-mobile.png`,
-    captureBeyondViewport: false,
-  });
-  await page.click('button[aria-label="Code Mode"]');
-  await page.waitForFunction(
-    () => document.querySelector(".shell")?.getAttribute("data-mode") === "code",
-  );
-  await page.$eval(".sketch-list", (node) => {
-    node.scrollIntoView({ block: "start", inline: "nearest" });
-  });
-  await page.screenshot({
-    path: `${outDir}/sketch-code-mobile.png`,
-    captureBeyondViewport: false,
-  });
-  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
-  await page.$eval(".sketch-list", (node) => {
-    node.scrollIntoView({ block: "start", inline: "nearest" });
-  });
-  await page.screenshot({
-    path: `${outDir}/sketch-code-desktop.png`,
-    captureBeyondViewport: false,
-  });
 } finally {
   await browser.close();
 }

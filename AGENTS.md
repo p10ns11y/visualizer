@@ -5,7 +5,7 @@
 Every change starts with two plans, and both are checked off before the change is called done.
 
 - **Head Plan:** the implementation itself. Name the files, the commands, and the behavior that must pass.
-- **Tail Plan:** the end-stage chores and the friction those chores usually cause. Update `README.md`, `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md` when the core, bridge, or UI boundary changes, `docs/TEST-SUITE.md` when a test command changes, this file, and the References credit for [`adaptate`](https://github.com/p10ns11y/adaptate) when the change touches them. Append a provenance entry to `docs/TECH-CHOICES.md` for every step: tools chosen, why they fit, the cited lookup, and the trend check from stage 2 of the one-step loop. Update `.cursor/skills/verify-visualizer/` when a person can drive a changed flow, and `.cursor/skills/formal-verify-visualizer/` when `stateVersion`, human pause, or the pilot railway changes. Keep the pull request body at or under 120 words, write SI, and do not use the words demo or gate.
+- **Tail Plan:** the end-stage chores and the friction those chores usually cause. Update `README.md`, `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md` when the core, bridge, or UI boundary changes, `docs/TEST-SUITE.md` when a test command changes, this file, and the References credit for [`adaptate`](https://github.com/p10ns11y/adaptate) when the change touches them. Append a provenance entry to `docs/TECH-CHOICES.md` for every step: tools chosen, why they fit, the cited lookup, and the trend check from stage 2 of the one-step loop. Update `.cursor/skills/verify-visualizer/` when a person can drive a changed flow, and `.cursor/skills/formal-verify-visualizer/` when `stateVersion`, human pause, or the flow graph changes. Keep the pull request body at or under 120 words and follow the house wording list (write SI; the two banned words live in the operator scan rules).
 
 Reduce the usual friction: regenerate model-based paths from `getSimplePaths` instead of freezing a path list; do not move the formal sync commit unless the covered transition functions changed; record the lookup that actually happened instead of marking trends as checked after the fact; run `pnpm typecheck`, `pnpm test`, `pnpm test:critical-flows`, `pnpm test:mbt`, `pnpm verify:formal`, and `pnpm build` before pushing.
 
@@ -32,12 +32,14 @@ Entries already in `docs/TECH-CHOICES.md` stay as written, including the ones wh
 
 ## Critical flows
 
+The page a person opens shows one view for the current mode and stage, the stage line, and the event log. The flow graph is the only state machine. It owns the stage and the mode.
+
 A pull request that adds or changes a user-facing flow must update all of the following in the same change:
 
 - `docs/CRITICAL-FLOWS.md`
 - the tests executed by `pnpm test:critical-flows`
 - `.cursor/skills/verify-visualizer/` when a person can drive the flow
-- `.cursor/skills/formal-verify-visualizer/` when the flow touches `stateVersion`, human pause, or the pilot railway
+- `.cursor/skills/formal-verify-visualizer/` when the flow touches `stateVersion`, human pause, or the flow graph
 
 Run `pnpm test:critical-flows` and `pnpm verify:formal` before pushing that pull request. `verify` on CI runs both, and a red result blocks the merge.
 
@@ -48,7 +50,3 @@ Use `/maintain-verification-skill` when the verification map drifts from the scr
 Read `agent-patterns/<lib>.md` first. Only if that note does not answer, run `scripts/fetch-ref.sh <lib>`. Never edit files under `repos/`. Never import from `repos/`. Application code keeps importing `xstate`, `@adaptate/core`, and `@adaptate/utils`.
 
 `scripts/fetch-ref.sh` pins `xstate` to tag `xstate@6.0.0-beta.5` and `adaptate` to branch `main`. The clones live under `${XDG_CACHE_HOME:-$HOME/.cache}/visualizer-refs/` and are linked from `repos/<lib>`. Upstream XState `main` is XState 5. A newer v6 tag is a pin change in that script. CI does not run the script and does not need `repos/`.
-
-## House source pins
-
-`packages/sources/` holds the pinned house trees that liturgy reads. `packages/sources/PINS.tsv` lists each lib, URL, full commit, and subpath. `scripts/sync-sources.sh <lib>` copies that pin again. These trees are not workspace packages. Do not put them under `repos/`. `scripts/fetch-ref.sh` stays limited to `xstate` and `adaptate`. `packages/liturgy` indexes those pins. The `J_liturgy` workflow checks that crate and does not fetch.

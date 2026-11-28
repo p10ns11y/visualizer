@@ -2,7 +2,7 @@
 
 Read this note first (`@adaptate/core` and `@adaptate/utils` `3.0.0`, tree `repos/adaptate` at `main`). Only if this note does not answer, run `scripts/fetch-ref.sh adaptate`. Do not run a broad search in `repos/`. Import the packages. Never edit files under `repos/`. Never import from `repos/adaptate`.
 
-The call sites in this repo are `packages/core/src/brain/stream.ts` and `packages/core/src/tools/adapt-call.ts`. The implementations are `repos/adaptate/packages/core/src/result.ts`, `repos/adaptate/packages/core/src/index.ts`, `repos/adaptate/packages/core/src/stream.ts`, `repos/adaptate/packages/core/src/verify.ts`, and `repos/adaptate/packages/utils/src/openapi.ts`. Tests are `repos/adaptate/packages/core/src/__tests__/result.test.ts` and `verify.test.ts`.
+The call site in this repo is `packages/core/src/shell.ts`. The implementations are `repos/adaptate/packages/core/src/result.ts`, `repos/adaptate/packages/core/src/index.ts`, `repos/adaptate/packages/core/src/stream.ts`, `repos/adaptate/packages/core/src/verify.ts`, and `repos/adaptate/packages/utils/src/openapi.ts`. Tests are `repos/adaptate/packages/core/src/__tests__/result.test.ts` and `verify.test.ts`.
 
 ## `parse` and `parseAsync`
 
@@ -21,7 +21,7 @@ if (!checked.ok) {
 
 `map` and `flatMap` skip the error track. `recover` and `match` see both tracks (`result.test.ts`). If `schema["~standard"].validate` returns a promise, `parse` returns an error whose message says to use `parseAsync`. Use `parseAsync` for an async schema.
 
-Zod objects in this repo are passed through a local cast to `StandardSchemaV1` before `parse` or `parseStream`. Keep that cast next to the call, as `asStandard` does in `adapt-call.ts`.
+Zod objects in this repo are passed through a local cast to `StandardSchemaV1` before `parse` or `parseStream`. Keep that cast next to the call, as `asStandard` does in `packages/core/src/shell.ts`.
 
 ## `parseStream`
 
@@ -39,7 +39,7 @@ Zod objects in this repo are passed through a local cast to `StandardSchemaV1` b
 
 `createStreamValidator(schema, configs)` from `@adaptate/core/stream` returns `partial` and `final`. Each config name comes back as `{ valid, errors }`. `final` uses `safeParse` on the transformed schema. The connector call uses a `ready` config that marks `connectorId`, `workspaceVersion`, and `summary` required.
 
-`zodToOpenAPISchema` from `@adaptate/utils` walks a Zod schema into an OpenAPI object, including `required`. A schema cycle throws `RangeError`. WebMCP tool inputs use this converter. Do not hand-write a second JSON Schema for the same Zod object.
+`zodToOpenAPISchema` from `@adaptate/utils` walks a Zod schema into an OpenAPI object, including `required`. A schema cycle throws `RangeError`. The screen schema in `packages/core/src/shell.ts` uses this converter. Do not hand-write a second JSON Schema for the same Zod object.
 
 `verifyStream` from `@adaptate/core/verify` concatenates `Uint8Array` chunks and returns `{ ok: true, value }` or `{ ok: false }`. The test "concatenates chunks in memory and verifies before any disk write" is the contract: it does not write a file. Pass `size` and a hash when the manifest has them. A short stream fails closed.
 
