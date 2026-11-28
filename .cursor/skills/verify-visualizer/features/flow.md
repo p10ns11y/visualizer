@@ -1,6 +1,6 @@
 # Flow screen
 
-The page is one screen. Asking fills the height: questions on the left, a preview that grows on the right, and a short event log. Editing moves that preview and opens a page in the app. The move hint and the tool picker sit under the questions. Choosing tools records a preset and can be left with Start. Done shows the export: one JSON to copy or download. The model field is `"unset"` until a model id is chosen. It does not scroll. The log starts empty. The stage line is the one place the stage is written. Settings holds the mode toggle and sits along the bottom on a narrow screen. Advanced mode adds one later panel.
+The page is one screen. Asking fills the height: questions on the left, a preview that grows on the right, and a short event log. Editing moves that preview and opens a page in the app. The move hint and the tool picker sit under the questions. Choosing tools records a preset and can be left with Start. Done shows the export: one JSON to copy or download. The model field is `"unset"` until a model id is chosen. It does not scroll. The log starts empty. The stage line is the one place the stage is written, and it shows ASKING · SIMPLE. A gem pip sits beside the title. Settings holds the mode toggle and sits along the bottom on a narrow screen. Advanced mode adds one later panel.
 
 ## Sub-features
 
@@ -12,7 +12,7 @@ The page is one screen. Asking fills the height: questions on the left, a previe
 
 - From the repo root, run `pnpm --filter @visualizer/web build`, then `pnpm --filter @visualizer/web exec vite preview --host 127.0.0.1 --port 4183 --strictPort`.
 - Open `http://127.0.0.1:4183/`.
-- The heading reads Visualizer. The stage line reads `asking · simple`. The view asks `What are you making?`. The event log has no rows.
+- The heading reads Visualizer. The stage line shows ASKING · SIMPLE. The view asks `What are you making?`. The event log has no rows.
 - Choose SaaS, then Users. The preview reads Workspace and the cards include Auth and Hosting. The log stays empty.
 - Start moves the stage and the view to editing, and the wireframe can be moved. Another Start reaches choosing tools, which can be left with no pick and still reaches building. One more Start reaches done, where Copy and Download hand off the JSON. Pause holds the current stage. Settings opens the mode toggle. Advanced toggles the mode and shows the later panel. Stop reaches done. Reset returns to the start and clears the design, the tool picks, and the model id. The answers stay.
 

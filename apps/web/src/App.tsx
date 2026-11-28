@@ -5,8 +5,6 @@ import {
   designAfterWhat,
   emptyDesign,
   emptyTools,
-  flowCan,
-  logLine,
   recentLog,
   stageLine,
   type Answers,
@@ -19,22 +17,32 @@ import {
 import { lazy, Suspense, useEffect, useState } from "react";
 import { connectModelContext } from "./agent.js";
 import { StageView } from "./view.js";
+import { AgentTouchIndicator } from "./ui/agent-touch-indicator.js";
+import { ControlBar } from "./ui/control-bar.js";
+import { GemLayer } from "./ui/gem-layer.js";
+import { GemSwatch } from "./ui/gem-swatch.js";
+import { LogStrip } from "./ui/log-strip.js";
+import { QuestionStepper } from "./ui/question-stepper.js";
 
 const SettingsDialog = lazy(() => import("./settings-dialog.js"));
 
-const controls: ReadonlyArray<{ type: FlowEvent["type"]; label: string }> = [
-  { type: "START", label: "Start" },
-  { type: "PAUSE", label: "Pause" },
-  { type: "STOP", label: "Stop" },
-];
+function gemSwatchRequested(): boolean {
+  return new URLSearchParams(window.location.search).get("swatch") === "gems";
+}
 
 export function App() {
+  if (gemSwatchRequested()) return <GemSwatch />;
+  return <FlowScreen />;
+}
+
+function FlowScreen() {
   const [flow, setFlow] = useState<FlowState>(() => createFlow());
   const [answers, setAnswers] = useState<Answers>({});
   const [design, setDesign] = useState<Design>(() => emptyDesign);
   const [tools, setTools] = useState<ToolChoices>(() => emptyTools);
   const [modelId, setModelId] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [pipSlot, setPipSlot] = useState<HTMLElement | null>(null);
 
   function onDesign(update: (current: Design) => Design) {
     setDesign((current) => update(current));
@@ -63,31 +71,13 @@ export function App() {
 
   return (
     <main className="screen" data-screen="flow" data-scroll="false">
-      <div className="readout">
+      <header className="topbar">
         <h1>Visualizer</h1>
+        <span className="pip-slot" ref={setPipSlot} />
         <p className="stage" data-stage={flow.stage} data-motion={flow.motion} data-mode={flow.mode}>
           {stageLine(flow)}
         </p>
-      </div>
-      <div className="controls">
-        {controls.map((control) => (
-          <button
-            key={control.type}
-            type="button"
-            disabled={!flowCan(flow, { type: control.type })}
-            onClick={() => send({ type: control.type })}
-          >
-            {control.label}
-          </button>
-        ))}
-        {flow.stage === "done" ? (
-          <button type="button" onClick={() => send({ type: "RESET" })}>
-            Reset
-          </button>
-        ) : null}
-        <button type="button" onClick={() => setSettingsOpen(true)}>
-          Settings
-        </button>
+        <ControlBar flow={flow} onEvent={send} onOpenSettings={() => setSettingsOpen(true)} />
         {settingsOpen ? (
           <Suspense fallback={null}>
             <SettingsDialog
@@ -98,7 +88,7 @@ export function App() {
             />
           </Suspense>
         ) : null}
-      </div>
+      </header>
       <StageView
         flow={flow}
         answers={answers}
@@ -109,15 +99,14 @@ export function App() {
         onTools={setTools}
         modelId={modelId}
         onModel={setModelId}
+        pipSlot={pipSlot}
       />
-      <h2 id="event-log-heading">Event log</h2>
-      <ol className="log" data-log="true" aria-labelledby="event-log-heading">
-        {recentLog(flow.eventLog).map((entry) => (
-          <li key={entry.id} data-event={entry.type}>
-            {logLine(entry)}
-          </li>
-        ))}
-      </ol>
+      <LogStrip entries={recentLog(flow.eventLog)} />
+      <div hidden>
+        <QuestionStepper />
+        <AgentTouchIndicator />
+        <GemLayer />
+      </div>
     </main>
   );
 }

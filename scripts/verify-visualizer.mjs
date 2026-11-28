@@ -105,7 +105,7 @@ function assertInitial(ready) {
     ready.views !== 1 ||
     ready.panel !== "" ||
     ready.log.length !== 0 ||
-    !ready.text.includes("asking · simple") ||
+    !ready.text.toLowerCase().includes("asking · simple") ||
     !ready.text.includes("What are you making?")
   ) {
     throw new Error(`Preview is not the opening stage: ${JSON.stringify(ready)}`);

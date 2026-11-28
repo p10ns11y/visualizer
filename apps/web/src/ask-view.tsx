@@ -1,11 +1,3 @@
-import { Field, FieldLabel } from "@ui-sdk/react/field";
-import { Input } from "@ui-sdk/react/input";
-import { Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue } from "@ui-sdk/react/meter";
-import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio";
-import { Separator } from "@ui-sdk/react/separator";
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
-import { Toolbar, ToolbarButton } from "@ui-sdk/react/toolbar";
-import { Button } from "@ui-sdk/react/button";
 import {
   encodeAnswers,
   encodeGaps,
@@ -13,100 +5,24 @@ import {
   templateFor,
   type Answers,
   type DecisionId,
-  type FrameNode,
   type Gap,
   type QuestionId,
+  type WhatKind,
 } from "@visualizer/core";
 import { AskMark } from "./ask-mark.js";
-import { GapCards } from "./gap-card.js";
+import { GapCards } from "./ui/gap-card.js";
+import { FrameNodeView, PreviewFrame } from "./ui/preview-frame.js";
+import { QuestionChip, QuestionChipGroup } from "./ui/question-chip.js";
 
-function FrameNodeView({ node }: { node: FrameNode }) {
-  switch (node.kind) {
-    case "toolbar":
-      return (
-        <Toolbar aria-label={node.label}>
-          {node.items.map((item) => (
-            <ToolbarButton key={item} onClick={() => undefined}>
-              {item}
-            </ToolbarButton>
-          ))}
-        </Toolbar>
-      );
-    case "tabs": {
-      const first = node.tabs[0];
-      if (!first) return null;
-      return (
-        <Tabs defaultValue={first.value}>
-          <TabsList aria-label={node.label}>
-            {node.tabs.map((tab) => (
-              <TabsTab key={tab.value} value={tab.value}>
-                {tab.label}
-              </TabsTab>
-            ))}
-          </TabsList>
-          {node.tabs.map((tab) => (
-            <TabsPanel key={tab.value} value={tab.value}>
-              {tab.panel}
-            </TabsPanel>
-          ))}
-        </Tabs>
-      );
-    }
-    case "input":
-      return <Input readOnly aria-label={node.label} placeholder={node.label} value="" />;
-    case "button":
-      return <Button onClick={() => undefined}>{node.label}</Button>;
-    case "separator":
-      return <Separator />;
-    case "meter":
-      return (
-        <Meter value={node.value}>
-          <MeterLabel>{node.label}</MeterLabel>{" "}
-          <MeterValue />
-          <MeterTrack>
-            <MeterIndicator />
-          </MeterTrack>
-        </Meter>
-      );
-    default: {
-      const unreachable: never = node;
-      return unreachable;
+function whatLabel(value: string | undefined): string {
+  if (value === undefined) return "";
+  for (const question of questions) {
+    if (question.id !== "what") continue;
+    for (const option of question.options) {
+      if (option.value === value) return option.label;
     }
   }
-}
-
-function QuestionField({
-  question,
-  answers,
-  onAnswer,
-}: {
-  question: (typeof questions)[number];
-  answers: Answers;
-  onAnswer: (id: QuestionId, value: string) => void;
-}) {
-  return (
-    <Field>
-      <FieldLabel>{question.prompt}</FieldLabel>
-      <RadioGroup
-        aria-label={question.prompt}
-        name={question.id}
-        value={answers[question.id] ?? null}
-        onValueChange={(next) => {
-          if (typeof next !== "string") return;
-          onAnswer(question.id, next);
-        }}
-      >
-        {question.options.map((option) => (
-          <label key={option.value} data-choice={option.value}>
-            <Radio value={option.value}>
-              <RadioIndicator />
-            </Radio>
-            {option.label}
-          </label>
-        ))}
-      </RadioGroup>
-    </Field>
-  );
+  return "";
 }
 
 export function QuestionColumn({
@@ -118,9 +34,32 @@ export function QuestionColumn({
 }) {
   return (
     <>
-      {questions.map((question) => (
-        <QuestionField key={question.id} question={question} answers={answers} onAnswer={onAnswer} />
-      ))}
+      <p className="micro">Questions · {questions.length}</p>
+      {questions.map((question) => {
+        const current = answers[question.id];
+        return (
+        <div className="question" key={question.id}>
+          <p className="prompt" id={`${question.id}-prompt`}>
+            {question.prompt}
+          </p>
+          <QuestionChipGroup
+            aria-labelledby={`${question.id}-prompt`}
+            value={current === undefined ? [] : [current]}
+            onValueChange={(next) => {
+              const picked = next[0];
+              if (picked === undefined) return;
+              onAnswer(question.id, picked);
+            }}
+          >
+            {question.options.map((option) => (
+              <QuestionChip key={option.value} value={option.value}>
+                {option.label}
+              </QuestionChip>
+            ))}
+          </QuestionChipGroup>
+        </div>
+        );
+      })}
     </>
   );
 }
@@ -134,19 +73,27 @@ export function PreviewColumn({
   gaps: readonly Gap[];
   onSettle: (id: DecisionId) => void;
 }) {
-  const template = answers.what === undefined ? undefined : templateFor(answers.what);
-  const title = template?.title ?? "Pick what you are making.";
+  const known = answers.what !== undefined;
+  const template = known ? templateFor(answers.what as WhatKind) : undefined;
+  const title = template?.title ?? "Waiting for a first answer.";
+  const label = whatLabel(answers.what);
   return (
     <>
-      <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
-        {title}
-      </AskMark>
-      <div className="wire" data-wire={answers.what ?? "empty"}>
+      <p className="micro">{label === "" ? "Live mockup" : `Live mockup · ${label}`}</p>
+      <PreviewFrame
+        chrome={template?.chrome ?? "empty"}
+        url={template?.url ?? ""}
+        wire={answers.what ?? "empty"}
+        sprites={answers.what === "game"}
+      >
+        <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
+          {title}
+        </AskMark>
         {template?.nodes.map((node, index) => (
           <FrameNodeView key={`${node.kind}-${index}`} node={node} />
         ))}
-      </div>
-      <GapCards gaps={gaps} onSettle={onSettle} />
+      </PreviewFrame>
+      <GapCards gaps={gaps} answers={answers} onSettle={onSettle} />
     </>
   );
 }

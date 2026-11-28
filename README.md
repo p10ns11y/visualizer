@@ -16,7 +16,7 @@ flowchart LR
   advancedMode -->|Toggle| simpleMode
 ```
 
-The 626 kB main chunk is accepted for v0 and needs no further split.
+The main script is 623 kB. Six Latin font files, 139 kB, load beside it.
 
 ## Run
 

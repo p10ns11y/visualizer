@@ -134,6 +134,27 @@ export function openGaps(answers: Answers, design: Design): Gap[] {
     .map((id) => ({ id, label: decisionLabel[id] }));
 }
 
+export function gapReason(id: DecisionId, answers: Answers): string {
+  switch (id) {
+    case "dataSource":
+      return "Where the rows come from is still open.";
+    case "auth":
+      return answers.who === "users" ? "Users — sign-in is still open." : "Sign-in is still open.";
+    case "hosting":
+      return "Where this page is served is still open.";
+    case "distribution":
+      return "How people install it is still open.";
+    case "layout":
+      return "Where the pieces sit is still open.";
+    case "route":
+      return "Which page opens is still open.";
+    default: {
+      const unreachable: never = id;
+      return unreachable;
+    }
+  }
+}
+
 export function encodeGaps(gaps: readonly Gap[]): string {
   return gaps.map((gap) => gap.id).join(",");
 }

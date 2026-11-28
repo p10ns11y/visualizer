@@ -451,3 +451,19 @@ Checked off after the rebase onto `9ffd45d` and the bridge alignment.
 - [x] Update the three short docs, the verification skill, this entry, and the screen shots.
 - [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
 
+## D1 tokens, gems, and type
+
+- **Chosen:** Static `@fontsource/inter`, `@fontsource/newsreader`, and `@fontsource/jetbrains-mono` at `5.3.0`, Latin woff2 only, `font-display: swap`. Preload Inter 500 and Newsreader 500. Colour lives in `packages/core/src/view/tokens.ts` and is copied to `apps/web/src/tokens.css`. Contrast is computed in the token test. Question chips are one `definePrimitive` of `createRovingFocus` and `createSelection` on the pinned `@ui-sdk/core` `0.1.0-beta.19`. No motion package. Settings stays lazy.
+- **Why:** The approved type list is six static Latin files, about 160 kB, not a variable file. The published radio checks on Space and leaves Enter for the form, so the chip cannot be that radio. Teal is the only fill. Gems mark the stage, the actor, and an open decision. Burst values are tokens only.
+- **Basis:** Lookup on 2026-11-28, before the packages were added. `npm view @fontsource/inter version` returned `5.3.0`. `npm view @fontsource-variable/inter version` returned `5.3.0`. `npm view` license for Inter, Newsreader, and JetBrains Mono returned `OFL-1.1`. [Fontsource install](https://fontsource.org/docs/getting-started/install) prefers a variable file when many weights are used. [Subsets](https://fontsource.org/docs/getting-started/subsets) and [preload](https://fontsource.org/docs/getting-started/preload) describe Latin files and `font-display: swap`. `npm view @ui-sdk/react dist-tags` reported `latest` `0.1.0-beta.17` and `beta` `0.1.0-beta.19`. [Radio](https://ui-sdk.dev/docs/react/components/radio) says Space checks and Enter never checks. [Roving focus](https://ui-sdk.dev/docs/core/behaviors/focus) and [selection](https://ui-sdk.dev/docs/core/behaviors/selection) are the compose API already in that pin.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the font install. Compared `@fontsource-variable/inter` `5.3.0` with the six static Latin files named in the design system. The variable package is the current Fontsource recommendation for many weights. This step stays on the static files because the approved list and the weight budget name those six files. Compared ui-sdk `latest` `0.1.0-beta.17` with `beta` `0.1.0-beta.19`. Beta.19 is the newer published line and the pin already in the app. No animation library was added. pnpm printed an upgrade notice to `12.23.0`. This step stays on the pinned `10.33.4`.
+
+### Head Plan
+
+- [x] Tokens, contrast, self-hosted Latin fonts, shell primitives, and realistic template data.
+
+### Tail Plan
+
+- [x] Checks green. Main script 622860 bytes. Six font files 139012 bytes. Screenshots under `docs/evidence/d1/`.
+- [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
+

@@ -42,7 +42,7 @@ describe("flow screen", () => {
     const start = createFlow();
     expect(start.eventLog).toEqual([]);
     expect(viewFor("simple", "asking").nodes[1]).toEqual({ kind: "ask" });
-    expect(templateFor("website").title).toBe("Page");
+    expect(templateFor("website").title).toBe("Harbour notes");
     expect(openGaps({ what: "website" }, emptyDesign).map((gap) => gap.id)).toEqual(["hosting"]);
     const next = openGaps({ what: "website", who: "users" }, emptyDesign).map((gap) => gap.id);
     expect(next).toEqual(["auth", "hosting"]);

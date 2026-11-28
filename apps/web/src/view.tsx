@@ -14,12 +14,20 @@ import {
   type ViewNode,
 } from "@visualizer/core";
 import { lazy, Suspense } from "react";
+import { createPortal } from "react-dom";
 import { AskView } from "./ask-view.js";
 import { HandoffView } from "./handoff-view.js";
 import { StageMark } from "./stage-mark.js";
+import { GemMark } from "./ui/gem-mark.js";
 
 const EditView = lazy(() => import("./edit-view.js"));
 const ToolsView = lazy(() => import("./tools-view.js"));
+
+function StagePip({ stage, pipSlot }: { stage: FlowState["stage"]; pipSlot: HTMLElement | null }) {
+  const mark = <StageMark stage={stage}><GemMark size={10} /></StageMark>;
+  if (pipSlot === null) return mark;
+  return createPortal(mark, pipSlot);
+}
 
 function ViewNodeView({
   node,
@@ -32,6 +40,7 @@ function ViewNodeView({
   onTools,
   modelId,
   onModel,
+  pipSlot,
 }: {
   node: ViewNode;
   stage: FlowState["stage"];
@@ -43,10 +52,11 @@ function ViewNodeView({
   onAnswer: (id: QuestionId, value: string) => void;
   onDesign: (update: (current: Design) => Design) => void;
   onTools: (next: ToolChoices) => void;
+  pipSlot: HTMLElement | null;
 }) {
   switch (node.kind) {
     case "stage-mark":
-      return <StageMark stage={stage} />;
+      return <StagePip stage={stage} pipSlot={pipSlot} />;
     case "ask":
       return (
         <AskView
@@ -117,6 +127,7 @@ export function StageView({
   onTools = () => undefined,
   modelId = "",
   onModel = () => undefined,
+  pipSlot = null,
 }: {
   flow: FlowState;
   answers: Answers;
@@ -127,6 +138,7 @@ export function StageView({
   onAnswer: (id: QuestionId, value: string) => void;
   onDesign?: (update: (current: Design) => Design) => void;
   onTools?: (next: ToolChoices) => void;
+  pipSlot?: HTMLElement | null;
 }) {
   const spec = viewFor(flow.mode, flow.stage);
   const later = spec.nodes.some((node) => node.kind === "collapsible");
@@ -150,6 +162,7 @@ export function StageView({
           onTools={onTools}
           modelId={modelId}
           onModel={onModel}
+          pipSlot={pipSlot}
         />
       ))}
     </section>
