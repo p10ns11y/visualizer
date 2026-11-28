@@ -76,7 +76,7 @@ export default function EditView({
           </article>
         ) : (
           <WireBoard
-            className="board"
+            className="wire board"
             positions={{ ...homes, ...design.places }}
             selected={design.selected ?? ""}
             titles={Object.fromEntries(elements.map((element) => [element.id, element.label]))}
