@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 780" width="100%" role="img" aria-labelledby="fbTitle fbDesc">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1120 780" width="100%" role="img" aria-labelledby="fbTitle fbDesc">
   <title id="fbTitle">Fallback tiers</title>
   <desc id="fbDesc">Three tiers. The bottom tier is the liturgy deterministic layer: the flow graph, schema checks, and the view map, with no model call. The shell keeps the stateVersion guard, the Stop banner, and the typed contracts.</desc>
   <defs>
@@ -43,8 +43,10 @@
   <rect x="40" y="552" width="520" height="188" rx="16" fill="#E2EEE7" stroke="#0F5C50" stroke-width="1.75"/>
   <rect x="40" y="552" width="8" height="188" rx="4" fill="#0F5C50"/>
   <rect x="64" y="572" width="72" height="28" rx="8" fill="#FFF9F0"/>
-  <text class="sans" x="100" y="591" font-size="14" font-weight="600" fill="#1F1B16" text-anchor="middle">Tier 1</text>
-  <text class="sans" x="64" y="632" font-size="20" font-weight="600" fill="#1F1B16">Liturgy deterministic layer</text>
+  <a href="../../packages/liturgy" xlink:href="../../packages/liturgy">
+    <text class="sans" x="100" y="591" font-size="14" font-weight="600" fill="#1F1B16" text-anchor="middle">Tier 1</text>
+    <text class="sans" x="64" y="632" font-size="20" font-weight="600" fill="#0F5C50" text-decoration="underline">Liturgy deterministic layer</text>
+  </a>
   <text class="sans" x="64" y="658" font-size="16" fill="#5E574C">Always on. No model call.</text>
   <rect x="64" y="676" width="148" height="44" rx="10" fill="#FFF9F0" stroke="#A4C3C0"/>
   <text class="sans" x="138" y="704" font-size="15" font-weight="600" fill="#1F1B16" text-anchor="middle">Flow graph</text>

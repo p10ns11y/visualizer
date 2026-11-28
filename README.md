@@ -39,6 +39,7 @@ The dev server listens on `127.0.0.1:5173`.
 - [Critical flows](docs/CRITICAL-FLOWS.md)
 - [Test suite](docs/TEST-SUITE.md)
 - [Tech choices](docs/TECH-CHOICES.md)
+- [Liturgy](packages/liturgy/README.md)
 
 ## References
 
