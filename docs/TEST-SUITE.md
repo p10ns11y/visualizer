@@ -19,3 +19,5 @@ flowchart LR
 | `pnpm docs:mermaid` | `scripts/verify-mermaid.ts`. Parses every Mermaid fence in `README.md` and `docs/**`. |
 
 `pnpm typecheck` and `pnpm build` bookend those commands. CI does not run `scripts/fetch-ref.sh`. Provenance is in [TECH-CHOICES.md](TECH-CHOICES.md).
+
+`J_liturgy` runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test --locked` in `packages/liturgy` when that crate or its workflow changes. The job reads the committed files.

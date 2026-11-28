@@ -1,10 +1,6 @@
-Liturgy reads committed house trees and a table of external records. It does not fetch those records.
+Liturgy reads the committed external records in this package.
 
-House trees live under packages/sources. Each tree keeps its LICENSE and NOTICE.
-
-Source rank r, highest first: plugins 3, skills 2, ensembly-marketplaces 1, external 0.
-
-External trees are not copied into this repository.
+Source rank r, highest first: plugins 3, skills 2, ensembly-marketplaces 1, external 0. This commit lists the external records. Their trees stay outside the repository.
 
 pstack
 id: pstack

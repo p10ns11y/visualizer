@@ -4,11 +4,11 @@ on:
   push:
     paths:
       - "packages/liturgy/**"
-      - "packages/sources/**"
+      - ".github/workflows/liturgy.yml"
   pull_request:
     paths:
       - "packages/liturgy/**"
-      - "packages/sources/**"
+      - ".github/workflows/liturgy.yml"
 
 jobs:
   J_liturgy:
@@ -18,7 +18,7 @@ jobs:
         working-directory: packages/liturgy
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@1.100.1
+      - uses: dtolnay/rust-toolchain@1.100.0
         with:
           components: rustfmt, clippy
       - run: cargo fmt --check

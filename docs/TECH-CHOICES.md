@@ -451,3 +451,21 @@ Checked off after the rebase onto `9ffd45d` and the bridge alignment.
 - [x] Update the three short docs, the verification skill, this entry, and the screen shots.
 - [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
 
+## Liturgy toolchain
+
+- **Chosen:** `dtolnay/rust-toolchain@1.100.0` with `rustfmt` and `clippy` for `J_liturgy`. Edition stays `2024`. The crate stays std-only. `sources.tsv` lists the external records. The index golden is those records.
+- **Why:** The action ref `1.100.1` is not a branch in that repository, so the job cannot start. `1.100.0` is a real ref. `@stable` also resolves and would move under the job.
+- **Basis:** Live lookup on 2026-11-28, before the pin change. `git ls-remote --heads https://github.com/dtolnay/rust-toolchain.git` listed `refs/heads/1.100.0` (`d5e4d57b030548f435d0befec15ff413a2c60eff`) and `refs/heads/stable` (`39008827e6b4319a349e9a42dfc90579dd25f1ca`). It listed no `refs/heads/1.100.1`. The [action README](https://github.com/dtolnay/rust-toolchain) says the `@rev` selects the toolchain, and the example `dtolnay/rust-toolchain@1.89.0` is the same form as `@1.100.0`.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the workflow edit. Compared `@1.100.1` (no ref), `@1.100.0` (ref exists), and `@stable` (ref exists, floats). `@1.100.0` is the newest listed 1.100 ref that the action can check out.
+
+### Head Plan
+
+- [x] Merge `origin/main` (`c47f673`) into the liturgy branch with a merge commit. The diff against `main` is the crate, its workflow, and these docs.
+- [x] Pin `J_liturgy` to `dtolnay/rust-toolchain@1.100.0`.
+- [x] Place liturgy under `flowMachine` and the `(mode, stage)` view map in `docs/ARCHITECTURE-LAYERS.md`.
+
+### Tail Plan
+
+- [x] Record this lookup. Note `J_liturgy` in `docs/TEST-SUITE.md`.
+- [x] Keep the pull request body at or under 120 words. Leave the formal sync commit in place.
+
