@@ -4,19 +4,19 @@ Narrow stepper and the verification harness, on top of the D1 branch. Wide layou
 
 ## Head plan
 
-- [ ] `QuestionStepper`: one question per step. The label and the chips sit on one line, scroll sideways with `scroll-snap`, fade the cut edge with a mask, and do not wrap.
-- [ ] The preview frame sits directly under the control row. Gap cards sit in a horizontal row. The log is one line, and earlier lines are one tap away.
-- [ ] Sticky bottom bar: Prev, `n/N` plus pips, Next. Targets are 44 px. Arrow keys and swipe move the step. The bar is its own row, so it never covers content. The wide layout is unchanged. Next keeps the card fill, so teal stays on Start and the selected chip.
-- [ ] Playwright Chromium matrix from the design system verification table: stage, mode, and viewport (1280×800 and 390×844). Reduced-motion frames via `emulateMedia`. `@axe-core/playwright` with zero A and AA violations. Keyboard and touch flows.
-- [ ] Frame timing: `requestAnimationFrame` deltas plus a trace, CPU throttle through CDP `Emulation.setCPUThrottlingRate` at 1× and 6×. The `design-motion` job records this no-motion baseline. It reruns once, and a second miss stops the job.
-- [ ] `recordVideo` for each stage, wide and narrow, uploaded as CI artifacts.
-- [ ] Add the Chromium install step to CI. Leave the existing `verify` steps as they are.
+- [x] `QuestionStepper`: one question per step. The label and the chips sit on one line, scroll sideways with `scroll-snap`, fade the cut edge with a mask, and do not wrap.
+- [x] The preview frame sits directly under the control row. Gap cards sit in a horizontal row. The log is one line, and earlier lines are one tap away.
+- [x] Sticky bottom bar: Prev, `n/N` plus pips, Next. Targets are 44 px. Arrow keys and swipe move the step. The bar is its own row, so it never covers content. The wide layout is unchanged. Next keeps the card fill, so teal stays on Start and the selected chip.
+- [x] Playwright Chromium matrix from the design system verification table: stage, mode, and viewport (1280×800 and 390×844). Reduced-motion frames via `emulateMedia`. `@axe-core/playwright` with zero A and AA violations. Keyboard and touch flows.
+- [x] Frame timing: `requestAnimationFrame` deltas plus a trace, CPU throttle through CDP `Emulation.setCPUThrottlingRate` at 1× and 6×. The `design-motion` job records this no-motion baseline. It reruns once, and a second miss stops the job.
+- [x] `recordVideo` for each stage, wide and narrow, uploaded as CI artifacts.
+- [x] Add the Chromium install step to CI. Leave the existing `verify` steps as they are.
 
 ## Tail plan
 
-- [ ] Keyboard and touch checks green. Screenshots before this step and after, at 390×844 for every question step, plus wide 1280×800. Store them under `docs/evidence/d2/`.
-- [ ] Design review: chips do not wrap, and the bottom bar does not cover content. Record the CI time this step adds.
-- [ ] Update `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md`, `docs/TEST-SUITE.md`, `docs/TECH-CHOICES.md`, and the verification skill where this step changes them. Draft the pull request body in `docs/evidence/d2-pr-body.md`. Leave the formal sync commit where it is.
+- [x] Keyboard and touch checks green. Screenshots before this step and after, at 390×844 for every question step, plus wide 1280×800. Store them under `docs/evidence/d2/`.
+- [x] Design review: chips do not wrap, and the bottom bar does not cover content. Record the CI time this step adds.
+- [x] Update `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md`, `docs/TEST-SUITE.md`, `docs/TECH-CHOICES.md`, and the verification skill where this step changes them. Draft the pull request body in `docs/evidence/d2-pr-body.md`. Leave the formal sync commit where it is.
 
 ### Friction, and how it is reduced up front
 
@@ -27,4 +27,6 @@ Narrow stepper and the verification harness, on top of the D1 branch. Wide layou
 
 ### Local run
 
-Design matrix: 54 passed, 3 skipped, 45.7s. design-motion: 15.7s. Forty samples, two frames each. Max ack 33.8 ms at 1× and 58.3 ms at 6×. Max frame 31.4 ms at 1× and 43.4 ms at 6×. Axe A/AA is empty on the five states at both viewports. The wide screenshot matches the previous step byte for byte. CI time is filled after the green run.
+Design matrix: 54 passed, 3 skipped, 45.7s. design-motion: 15.7s. Forty samples, two frames each. Max ack 33.8 ms at 1× and 58.3 ms at 6×. Max frame 31.4 ms at 1× and 43.4 ms at 6×. Axe A/AA is empty on the five states at both viewports. The wide screenshot matches the previous step byte for byte.
+
+On commit `1ce86a4`, `verify` finished in 35s, `design-motion` in 59s, and `design` in 1m 43s. The jobs run together, so the wall clock grew from 35s to 1m 43s. This step adds 1m 8s of wall clock. Chromium install was 20s on `design` and 21s on `design-motion`. `test:design` was 1m 7s. The baseline step was 25s. Liturgy also ran, because the lockfile changed, and both of its jobs passed.
