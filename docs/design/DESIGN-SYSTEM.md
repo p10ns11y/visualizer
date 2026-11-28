@@ -1,6 +1,6 @@
 # Visualizer design system and interactive flow
 
-For Steward. 28 Nov 2026, 22:20 (Europe/Stockholm), against main `c47f673`. Taste and layouts: [TASTE-SPEC.md](TASTE-SPEC.md). PR order: [BUILD-PLAN.md](BUILD-PLAN.md). Sources: [refs/README.md](refs/README.md). Gem swatches: `mock-gems.png`.
+For the implementer. 28 Nov 2026, 22:20 (Europe/Stockholm), against main `a86b576`. Taste and layouts: [TASTE-SPEC.md](TASTE-SPEC.md). PR order: [BUILD-PLAN.md](BUILD-PLAN.md). Sources: [refs/README.md](refs/README.md). Gem swatches are the twelve token colours.
 
 Guidance used: the `modern-web-guidance` guides `motion`, `same-document-transitions`, `animate-element-entry-exit`, `animate-to-intrinsic-sizes`, `carousel`, `dialog`, `scrollability-affordance-hints` and `performance` ([package](https://www.npmjs.com/package/modern-web-guidance)), the [ui-sdk.dev](https://ui-sdk.dev/docs) docs, the [React 19.3 release](https://react.dev/blog/2026/09/09/react-19-3) and [Motion's docs](https://motion.dev/docs). Browser support notes come from those guides.
 
@@ -46,7 +46,7 @@ Rules: teal fills one control per screen (Start). Selected is tint fill + 1.5 px
 
 ## 1.3 Gem palette
 
-Twelve jewel tones, slightly muted so they sit on paper. Each gem has mid (sprite, pip, border, halo source), light (wash that may hold text) and glow (`rgba(mid, 0.32)`). Colour carries meaning; it is not decorative noise. See `mock-gems.png`.
+Twelve jewel tones, slightly muted so they sit on paper. Each gem has mid (sprite, pip, border, halo source), light (wash that may hold text) and glow (`rgba(mid, 0.32)`). Colour carries meaning; it is not decorative noise. The twelve colours are the gem tokens.
 
 | Gem | Mid | Light | Glow | Meaning | Where it shows |
 |-----|-----|-------|------|---------|----------------|
@@ -122,7 +122,7 @@ Fallbacks: `Georgia, serif`; `ui-sans-serif, system-ui, sans-serif`; `ui-monospa
 | `burst.count` | `firstAnswer` 3 (citrine), `lastGapClosed` 5 (peridot), `done` 4 (pearl), `agentTouch` 1 (aquamarine). Never above 5 |
 | `burst.size` px | `firstAnswer` 20/14/10; `lastGapClosed` 34/26/22/22/18; `done` 28/20/16/12; `agentTouch` 10 |
 | `burst.durationMs` | 600 (agent sprite 500); stagger 40 ms; easing `--ease-out` |
-| `burst.shape` | Hexagonal faceted chip (6 triangular facets). One inline SVG per sprite, colours from the gem tokens. See `mock-build.py` |
+| `burst.shape` | Hexagonal faceted chip (6 triangular facets). One inline SVG per sprite, colours from the gem tokens. |
 | `burst.reduced` | One static chip in the moment's gem, opacity only, 400 ms |
 | `burst.glow` | The moment's glow token, opacity 0 → 1 → 0 across 600 ms, on a pseudo-element. Never animate `box-shadow` |
 | Triggers | `previewFirstLife` (citrine), `gapClear` (peridot), done (pearl), `agentTouch` (aquamarine). Nothing else |
@@ -362,7 +362,7 @@ Use `@media (prefers-reduced-motion: no-preference)` for effects that do not exi
 | Keyboard flow | Playwright: arrows through a question, Home/End, Enter, step across questions, Esc closes Settings, focus ring visible | All pass |
 | Narrow stepper | Playwright touch: swipe next/prev, sideways scroll without wrap, sticky bar stays in view | Pass |
 | Agent path | `act` through the bridge | Same motion as a click, slightly slower; aquamarine touch mark visible; log entry `AGENT` with an aquamarine chip |
-| Screenshots | Wide and narrow per stage, plus empty, web app + users, game, and the gem swatch | Saved to `/workspace/ops/visualizer/prNN/` |
-| Watchable recordings | Playwright [`recordVideo`](https://playwright.dev/docs/videos) with action annotations, one short clip per stage (asking, editing, choosingTools, building, done), wide and narrow | `.webm` files in `prNN/video/` and as CI artifacts, so Peramanathan can watch each stage |
+| Screenshots | Wide and narrow per stage, plus empty, web app + users, game, and the gem swatch | Saved to `docs/evidence/dNN/` |
+| Watchable recordings | Playwright [`recordVideo`](https://playwright.dev/docs/videos) with action annotations, one short clip per stage (asking, editing, choosingTools, building, done), wide and narrow | `.webm` files in `docs/evidence/dNN/` and as CI artifacts, so a reviewer can watch each stage |
 | Glyph audit | Visual check of delight frames | No 4-point star glyphs; chips are hexagonal and in the named gem |
-| Design review | Checklist in TASTE-SPEC: Fleet may block a merge on any item | |
+| Design review | Checklist in TASTE-SPEC: a design review may block a merge on any item | |

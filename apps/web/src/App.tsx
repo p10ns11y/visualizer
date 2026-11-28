@@ -17,21 +17,26 @@ import {
 import { lazy, Suspense, useEffect, useState } from "react";
 import { connectModelContext } from "./agent.js";
 import { StageView } from "./view.js";
-import { AgentTouchIndicator } from "./ui/agent-touch-indicator.js";
 import { ControlBar } from "./ui/control-bar.js";
-import { GemLayer } from "./ui/gem-layer.js";
-import { GemSwatch } from "./ui/gem-swatch.js";
 import { LogStrip } from "./ui/log-strip.js";
-import { QuestionStepper } from "./ui/question-stepper.js";
 
 const SettingsDialog = lazy(() => import("./settings-dialog.js"));
+const GemSwatch = import.meta.env.DEV
+  ? lazy(() => import("./ui/gem-swatch.js").then((mod) => ({ default: mod.GemSwatch })))
+  : null;
 
 function gemSwatchRequested(): boolean {
-  return new URLSearchParams(window.location.search).get("swatch") === "gems";
+  return import.meta.env.DEV && new URLSearchParams(window.location.search).get("swatch") === "gems";
 }
 
 export function App() {
-  if (gemSwatchRequested()) return <GemSwatch />;
+  if (GemSwatch !== null && gemSwatchRequested()) {
+    return (
+      <Suspense fallback={null}>
+        <GemSwatch />
+      </Suspense>
+    );
+  }
   return <FlowScreen />;
 }
 
@@ -102,11 +107,6 @@ function FlowScreen() {
         pipSlot={pipSlot}
       />
       <LogStrip entries={recentLog(flow.eventLog)} />
-      <div hidden>
-        <QuestionStepper />
-        <AgentTouchIndicator />
-        <GemLayer />
-      </div>
     </main>
   );
 }

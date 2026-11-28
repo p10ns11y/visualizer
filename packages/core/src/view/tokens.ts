@@ -205,6 +205,8 @@ export const cssTokens = {
   "--muted": "#5E574C",
   "--disabled": "#8A8376",
   "--danger": "#A33A2E",
+  "--on-teal": "#FFF9F0",
+  "--scrim": "rgba(31, 27, 22, 0.18)",
   ...gemVars("sapphire"),
   ...gemVars("emerald"),
   ...gemVars("amethyst"),
