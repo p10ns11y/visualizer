@@ -1,11 +1,12 @@
 # Flow screen
 
-The page is one screen. Asking fills the height: questions on the left, a preview that grows on the right, and a short event log. Editing moves that preview and opens a page in the app. The move hint and the tool picker sit under the questions. Choosing tools records a preset and can be left with Start. Done shows the export: one JSON to copy or download. The model field is `"unset"` until a model id is chosen. It does not scroll. The log starts empty. The stage line is the one place the stage is written, and it shows ASKING · SIMPLE. A gem pip sits beside the title. Settings holds the mode toggle and sits along the bottom on a narrow screen. Advanced mode adds one later panel.
+The page is one screen. Asking fills the height: questions on the left, a preview that grows on the right, and a short event log. A 390×844 window shows one question, with Prev, the step count, and Next in a bottom row under the log. Editing moves that preview and opens a page in the app. The move hint and the tool picker sit under the questions. Choosing tools records a preset and can be left with Start. Done shows the export: one JSON to copy or download. The model field is `"unset"` until a model id is chosen. It does not scroll. The log starts empty. The stage line is the one place the stage is written, and it shows ASKING · SIMPLE. A gem pip sits beside the title. Settings holds the mode toggle and sits along the bottom on a narrow screen. Advanced mode adds one later panel.
 
 ## Sub-features
 
 - `open` shows the heading, `data-screen="flow"`, stage `asking`, view `asking`, mode `simple`, the question `What are you making?`, an empty preview, and an empty log.
 - `still` confirms the document and the screen do not overflow the viewport.
+- `steps` on a 390 px window shows one question. Next and Prev change the step. The bottom row stays under the log.
 - `drive` chooses SaaS and Users, then presses Start, Pause, Settings, Advanced, Close, and Stop. The preview and the gap cards change before Start, and that choice adds no log line. Start reaches editing, where the wireframe can be moved. The stage and the view reach `done`, the mode is `advanced`, the later panel is present, the export shows `"model": "unset"` with Copy and Download, and the log has those four events. Reset then returns to asking, live, and simple, and clears the model id.
 
 ## How to get to it (user POV)
@@ -27,3 +28,4 @@ The page is one screen. Asking fills the height: questions on the left, a previe
 - A second preview on port `4183` makes launch refuse. Run cleanup first.
 - `pnpm test:mbt` does not open this page.
 - An ignored click, such as Start after done, does not add a log line.
+- This drive uses a 1280×800 window, so every question stays in the rail. The one-question row is the 390 px window.

@@ -46,7 +46,12 @@ export function GapCards({
   onSettle: (id: DecisionId) => void;
 }) {
   return (
-    <ul className="gaps" data-gaps="true" aria-label="Open gaps">
+    <div className="gap-block">
+      <div className="gap-head" hidden={gaps.length === 0}>
+        <span>Open decisions</span>
+        <span>{gaps.length}</span>
+      </div>
+      <ul className="gaps" data-gaps="true" aria-label="Open gaps">
       {gaps.map((gap) => (
         <GapCard key={gap.id} decision={gap.id} label={gap.label} onSettle={() => onSettle(gap.id)}>
           <span className="gap-kicker"><span className="gap-pip" aria-hidden="true" />Open</span>
@@ -57,6 +62,7 @@ export function GapCards({
           </button>
         </GapCard>
       ))}
-    </ul>
+      </ul>
+    </div>
   );
 }

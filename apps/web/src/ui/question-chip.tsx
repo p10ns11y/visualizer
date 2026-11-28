@@ -90,10 +90,5 @@ const questionChipParts = createParts(questionChip, { root: "div", item: "label"
 export const QuestionChipGroup = questionChipParts.Root;
 
 export function QuestionChip({ value, children }: { value: string; children: ReactNode }) {
-  return (
-    <questionChipParts.Item value={value}>
-      <button type="button" tabIndex={-1} aria-hidden="true" />
-      {children}
-    </questionChipParts.Item>
-  );
+  return <questionChipParts.Item value={value}>{children}</questionChipParts.Item>;
 }

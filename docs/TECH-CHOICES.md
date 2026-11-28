@@ -519,3 +519,19 @@ Checked off after the rebase onto `9ffd45d` and the bridge alignment.
 
 The three README diagrams are hand-written SVG in the paper, tint, and gem colours. No diagram package was added. The previous copies were read from git at `58ad12d^`. They had no host name, username, filesystem path, or personal data. Opportunity Finder wording, speak, sketch, Greenhouse, and Ashby do not describe this screen, so they are not in the redraw. After `origin/main` moved to `a86b576`, the Tier 1 label links to `packages/liturgy`, and the README docs list links to `packages/liturgy/README.md`. No new package. The design reference line now names the Framer site generator and links to `https://www.framer.com/`.
 
+## D2 narrow stepper and Chromium checks
+
+- **Chosen:** `@playwright/test` `1.65.1` with Chromium only, and `@axe-core/playwright` `4.14.1`. CPU throttle stays on CDP `Emulation.setCPUThrottlingRate`. The new jobs install Chromium with `pnpm exec playwright install --with-deps chromium`. Artifact upload uses `actions/upload-artifact@v7.0.2`. The existing `verify` job is unchanged. No motion package.
+- **Why:** The approved check list names Playwright Chromium, `emulateMedia`, axe A/AA, and CDP throttle at 1× and 6×. The app already has Vitest and jsdom. Those stay for the unit and critical-flow runs. Puppeteer stays on the screen-driving script. The frame job records a no-motion baseline and reruns once.
+- **Basis:** Lookup on 2026-11-28, before the packages were added. `npm view @playwright/test dist-tags` returned `latest` `1.65.1` and `next` `1.66.0-alpha-2026-11-28`. `npm view @axe-core/playwright version` returned `4.14.1`, published 2026-11-24, with peer `playwright-core >= 1.0.0`. [Playwright browsers](https://playwright.dev/docs/browsers) says each release needs `playwright install`, and `--with-deps` installs system libraries. [Playwright CI](https://playwright.dev/docs/ci) says to install browsers in the job, set workers to 1, and skip a browser cache because the restore is about as slow as the download. [CDPSession](https://playwright.dev/docs/api/class-cdpsession) is the raw protocol session. [Emulation.setCPUThrottlingRate](https://chromedevtools.github.io/devtools-protocol/tot/Emulation/#method-setCPUThrottlingRate) is the throttle call. `actions/upload-artifact` `v7.0.2` was the current release on 2026-11-28.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before install. Compared Playwright `1.65.1` with the `1.66.0` alpha from the same day, with the Vitest browser mode, and with the Puppeteer copy already in this repo. The stable Playwright line matches the check list. The alpha does not. Vitest stays on the jsdom runs. Compared `@axe-core/playwright` `4.14.1` with the `4.14.2` pre-release. The published `4.14.1` is the one that installed. Compared `actions/upload-artifact` `v4` with `v7.0.2`. The new upload steps use `v7.0.2`. Checkout, pnpm, and Node stay on the `v4` pins already in `verify`.
+
+### Head Plan
+
+- [x] Narrow stepper, bottom row, Chromium matrix, and the no-motion frame baseline.
+
+### Tail Plan
+
+- [x] Screenshots under `docs/evidence/d2/`. The wide frame matches the previous step. Forty samples, two frames each. Max ack 33.8 ms at 1× and 58.3 ms at 6×. Max frame 31.4 ms at 1× and 43.4 ms at 6×. Axe A/AA is empty.
+- [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
+

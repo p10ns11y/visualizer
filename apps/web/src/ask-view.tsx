@@ -12,7 +12,7 @@ import {
 import { AskMark } from "./ask-mark.js";
 import { GapCards } from "./ui/gap-card.js";
 import { FrameNodeView, PreviewFrame } from "./ui/preview-frame.js";
-import { QuestionChip, QuestionChipGroup } from "./ui/question-chip.js";
+import { QuestionStepper } from "./ui/question-stepper.js";
 
 function whatLabel(value: string | undefined): string {
   if (value === undefined) return "";
@@ -35,31 +35,7 @@ export function QuestionColumn({
   return (
     <>
       <p className="micro">Questions · {questions.length}</p>
-      {questions.map((question) => {
-        const current = answers[question.id];
-        return (
-        <div className="question" key={question.id}>
-          <p className="prompt" id={`${question.id}-prompt`}>
-            {question.prompt}
-          </p>
-          <QuestionChipGroup
-            aria-labelledby={`${question.id}-prompt`}
-            value={current === undefined ? [] : [current]}
-            onValueChange={(next) => {
-              const picked = next[0];
-              if (picked === undefined) return;
-              onAnswer(question.id, picked);
-            }}
-          >
-            {question.options.map((option) => (
-              <QuestionChip key={option.value} value={option.value}>
-                {option.label}
-              </QuestionChip>
-            ))}
-          </QuestionChipGroup>
-        </div>
-        );
-      })}
+      <QuestionStepper answers={answers} onAnswer={onAnswer} />
     </>
   );
 }

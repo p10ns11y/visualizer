@@ -10,6 +10,12 @@ flowchart LR
   formal --> bundle[build]
 ```
 
+```mermaid
+flowchart LR
+  chromium[Chromium install] --> design["test:design"]
+  chromium --> motion["test:design-motion"]
+```
+
 | Command | What it runs |
 | :--- | :--- |
 | `pnpm test` | `@visualizer/core` Vitest files under `packages/core/src/**/*.test.ts` except `critical-flows.test.ts`, including `packages/core/src/view/map.test.ts` (every flow-graph mode and stage has a view), `packages/core/src/view/tokens.test.ts`, `packages/core/src/view/contrast.test.ts`, `packages/core/src/handoff/export.test.ts`, `packages/core/src/ask/templates.test.ts`, `packages/core/src/ask/gaps.test.ts`, `packages/core/src/edit/design.test.ts`, and `packages/core/src/tools/presets.test.ts`. |
@@ -17,6 +23,8 @@ flowchart LR
 | `pnpm test:mbt` | `scripts/test-mbt.ts`. Regenerates simple paths with `getSimplePaths` from `xstate/graph` and covers every flow transition. |
 | `pnpm verify:formal` | XState CLI checks plus `checkFlowGraph`. Bounds are in [formal-verify-visualizer](../.cursor/skills/formal-verify-visualizer/SKILL.md). |
 | `pnpm docs:mermaid` | `scripts/verify-mermaid.ts`. Parses every Mermaid fence in `README.md` and `docs/**`. |
+| `pnpm test:design` | Playwright Chromium matrix in `tests/design`: stage, mode, and viewport, reduced-motion frames, axe A/AA, keyboard, touch, and one clip per stage. |
+| `pnpm test:design-motion` | `tests/design/frame-timing.spec.ts`. rAF deltas and a trace at 1× and 6× CPU throttle. Records the no-motion baseline. |
 
 `pnpm typecheck` and `pnpm build` bookend those commands. CI does not run `scripts/fetch-ref.sh`. Provenance is in [TECH-CHOICES.md](TECH-CHOICES.md).
 
