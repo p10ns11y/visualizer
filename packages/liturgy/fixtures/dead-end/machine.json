@@ -1,0 +1,131 @@
+{
+  "id": "flow",
+  "type": "parallel",
+  "schemas": {
+    "events": {}
+  },
+  "states": {
+    "stage": {
+      "initial": "asking",
+      "states": {
+        "asking": {
+          "initial": "live",
+          "states": {
+            "live": {
+              "on": {
+                "START": {
+                  "target": "#flow.stage.editing"
+                },
+                "PAUSE": {
+                  "target": "paused"
+                },
+                "STOP": {
+                  "target": "#flow.stage.done"
+                }
+              }
+            },
+            "paused": {
+              "on": {
+                "START": {
+                  "target": "live"
+                },
+                "STOP": {
+                  "target": "#flow.stage.done"
+                }
+              }
+            }
+          }
+        },
+        "editing": {
+          "initial": "live",
+          "states": {
+            "live": {
+              "on": {
+                "START": {
+                  "target": "#flow.stage.choosingTools"
+                },
+                "PAUSE": {
+                  "target": "paused"
+                },
+                "STOP": {
+                  "target": "#flow.stage.done"
+                }
+              }
+            },
+            "paused": {
+              "on": {
+                "START": {
+                  "target": "live"
+                },
+                "STOP": {
+                  "target": "#flow.stage.done"
+                }
+              }
+            }
+          }
+        },
+        "choosingTools": {
+          "initial": "live",
+          "states": {
+            "live": {
+              "on": {
+                "START": {
+                  "target": "#flow.stage.building"
+                },
+                "PAUSE": {
+                  "target": "paused"
+                },
+                "STOP": {
+                  "target": "#flow.stage.done"
+                }
+              }
+            },
+            "paused": {
+              "on": {
+                "START": {
+                  "target": "live"
+                },
+                "STOP": {
+                  "target": "#flow.stage.done"
+                }
+              }
+            }
+          }
+        },
+        "building": {
+          "initial": "live",
+          "states": {
+            "live": {},
+            "paused": {}
+          }
+        },
+        "done": {
+          "on": {
+            "RESET": {
+              "target": "#flow"
+            }
+          }
+        }
+      }
+    },
+    "mode": {
+      "initial": "simple",
+      "states": {
+        "simple": {
+          "on": {
+            "TOGGLE_MODE": {
+              "target": "advanced"
+            }
+          }
+        },
+        "advanced": {
+          "on": {
+            "TOGGLE_MODE": {
+              "target": "simple"
+            }
+          }
+        }
+      }
+    }
+  }
+}

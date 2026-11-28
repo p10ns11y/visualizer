@@ -451,3 +451,53 @@ Checked off after the rebase onto `9ffd45d` and the bridge alignment.
 - [x] Update the three short docs, the verification skill, this entry, and the screen shots.
 - [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
 
+## Liturgy toolchain
+
+- **Chosen:** `dtolnay/rust-toolchain@1.100.0` with `rustfmt` and `clippy` for `J_liturgy`. Edition stays `2024`. The crate stays std-only. `sources.tsv` lists the external records. The index golden is those records.
+- **Why:** The action ref `1.100.1` is not a branch in that repository, so the job cannot start. `1.100.0` is a real ref. `@stable` also resolves and would move under the job.
+- **Basis:** Live lookup on 2026-11-28, before the pin change. `git ls-remote --heads https://github.com/dtolnay/rust-toolchain.git` listed `refs/heads/1.100.0` (`d5e4d57b030548f435d0befec15ff413a2c60eff`) and `refs/heads/stable` (`39008827e6b4319a349e9a42dfc90579dd25f1ca`). It listed no `refs/heads/1.100.1`. The [action README](https://github.com/dtolnay/rust-toolchain) says the `@rev` selects the toolchain, and the example `dtolnay/rust-toolchain@1.89.0` is the same form as `@1.100.0`.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the workflow edit. Compared `@1.100.1` (no ref), `@1.100.0` (ref exists), and `@stable` (ref exists, floats). `@1.100.0` is the newest listed 1.100 ref that the action can check out.
+
+### Head Plan
+
+- [x] Merge `origin/main` (`c47f673`) into the liturgy branch with a merge commit. The diff against `main` is the crate, its workflow, and these docs.
+- [x] Pin `J_liturgy` to `dtolnay/rust-toolchain@1.100.0`.
+- [x] Place liturgy under `flowMachine` and the `(mode, stage)` view map in `docs/ARCHITECTURE-LAYERS.md`.
+
+### Tail Plan
+
+- [x] Record this lookup. Note `J_liturgy` in `docs/TEST-SUITE.md`.
+- [x] Keep the pull request body at or under 120 words. Leave the formal sync commit in place.
+
+## Liturgy eval 1
+
+- **Chosen:** Liturgy parses `machineToJSON(flowMachine)` with a std JSON reader and walks the parallel stage and mode regions. The oracle is `getAdjacencyMap` on the same machine, written to `packages/liturgy/fixtures/main/oracle.tsv`. Six fault fixtures are generated from that JSON. `J_liturgy_eval` fails when a fresh export differs from those files. `serde_json` 1.0.154 was not added.
+- **Why:** The check has to read the machine that is already in the repo and still pass `cargo test --locked` with `CARGO_NET_OFFLINE=true`. The adjacency map is the XState graph the model-based run already counts.
+- **Basis:** Lookup on 2026-11-28, before the walker. The installed `xstate@6.0.0-beta.5` file `docs/serialization.md` says `machineToJSON(machine)` returns the JSON definition and does not throw. The same sentence is in the [v6 migration note](https://github.com/statelyai/xstate/blob/xstate@6.0.0-beta.5/docs/xstate-v5-to-v6.md) for that tag. [Model-based testing](https://stately.ai/docs/xstate/v6/model-based-testing) documents `getAdjacencyMap` (page fetched 2026-11-28, HTTP 200). `https://crates.io/api/v1/crates/serde_json` reported `max_stable_version` `1.0.154`, updated `2026-10-11`.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the parser. Compared `serde_json` `1.0.154` with a std reader. The crate is current and was left out so the offline job does not fetch it. The walker follows the serialized targets already produced by `machineToJSON` on `6.0.0-beta.5`.
+
+### Head Plan
+
+- [x] Walk `flowMachine` and compare states and transitions with the XState adjacency map.
+- [x] Require a view for every mode and stage. Flag the six fixtures. Keep ten runs byte-identical and under 1s on unmodified main.
+
+### Tail Plan
+
+- [x] Write `docs/evidence/liturgy-eval-1.md` with the table and one diagram. Note `J_liturgy_eval` in `docs/TEST-SUITE.md`.
+- [x] Leave the formal sync commit in place. This step does not change the covered transitions.
+
+## Rust toolchain file
+
+- **Chosen:** A repo-root `rust-toolchain.toml` with `channel = "1.100.0"` and components `rustfmt` and `clippy`. `J_liturgy` stays on `dtolnay/rust-toolchain@1.100.0`.
+- **Why:** The file is the pin rustup reads in the working tree. It matches the CI ref that already resolves.
+- **Basis:** Lookup on 2026-11-28, before the file was added. [The toolchain file](https://rust-lang.github.io/rustup/overrides.html#the-toolchain-file) (fetched that day, HTTP 200) shows `rust-toolchain.toml` with `[toolchain]`, `channel`, and `components`.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the file. Compared the rustup file with the existing action pin `@1.100.0`. Both name the same release. `@stable` still floats and was left unused.
+
+### Head Plan
+
+- [x] Add `rust-toolchain.toml` at `1.100.0` with `rustfmt` and `clippy`.
+
+### Tail Plan
+
+- [x] Record this lookup. Leave the formal sync commit in place.
+
