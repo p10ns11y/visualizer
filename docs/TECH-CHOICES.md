@@ -433,3 +433,21 @@ Checked off after the rebase onto `9ffd45d` and the bridge alignment.
 - [x] Update the three short docs, the verification skill, this entry, and the screen shots.
 - [x] Leave the formal sync commit on the stored-snapshot record. This step does not move it again.
 
+## Export handoff
+
+- **Chosen:** No new package. `handoffJson` builds one JSON object with `JSON.stringify`. Copy uses `navigator.clipboard.writeText`. Download uses a `Blob` and `URL.createObjectURL` when that function exists, otherwise a `data:` URL, then an anchor with the `download` attribute. The done view is a `handoff` node in the existing view map. The JSON is a controlled string on a read-only handoff mark, so `snapshot` and `query` read it and `act` does not gain a path. The coverage check walks `flowMachine.states` for stage and mode and fails when `viewMap` has no spec for a pair. `settled` is cleared in `designAfterWhat`, the same path that drops the previous template. `@ui-sdk/react` and `@ui-sdk/core` stay on `0.1.0-beta.19`. `xstate` stays on `6.0.0-beta.5`. Vitest stays on `3.2.7`.
+- **Why:** The handoff is the answers, the design, and the tool choices already on the page. A save-picker library and a model client would add a call this step must not make. The view check has to name pairs from the flow graph, which the machine already lists. The pinned component line has no copy or download part.
+- **Basis:** Lookup on 2026-11-28, before the handoff was written. `npm view @ui-sdk/react dist-tags` and `npm view @ui-sdk/core dist-tags` both reported `latest` `0.1.0-beta.17` and `beta` `0.1.0-beta.19` (react modified `2026-11-27T21:24:55.241Z`). The React component list at [ui-sdk for React](https://ui-sdk.dev/docs/react/llms.txt) has no copy or download component. [Clipboard.writeText](https://developer.mozilla.org/en-US/docs/Web/API/Clipboard/writeText) writes a string in a secure context and has been widely available since March 2020. The [`download` attribute](https://developer.mozilla.org/en-US/docs/Web/HTML/Reference/Elements/a#download) treats a same-origin `blob:` or `data:` URL as a file save and has been widely available since July 2015. `npm view file-saver version` returned `2.0.5` (modified `2024-11-17`). `npm view browser-fs-access version` returned `0.39.0` (modified `2026-11-17`). `npm view xstate dist-tags` still reported `beta` `6.0.0-beta.6` and `latest` `5.33.4`. `npm view vitest version` returned `5.1.2`.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the code. Compared `file-saver` `2.0.5`, `browser-fs-access` `0.39.0`, and the native clipboard plus `download` attribute. The native pair copies and downloads without a network call, which is the constraint. The save-picker package is newer and was not added. Compared ui-sdk `latest` `0.1.0-beta.17` with `beta` `0.1.0-beta.19`. Beta.19 is the newer published line and the pin already in the app. XState `6.0.0-beta.6` and Vitest `5.1.2` were not adopted. The flow graph and the test runner stay on the pins from the earlier entries. pnpm printed an upgrade notice to `12.23.0`. This step stays on the pinned `10.33.4`.
+
+### Head Plan
+
+- [x] One JSON at done, tagged with the model id or `model: unset`, copied or downloaded with no network call.
+- [x] Every flow-graph mode and stage has a view, or the test fails.
+- [x] `settled` clears when what changes. Snapshot and query read the export.
+
+### Tail Plan
+
+- [x] Update the three short docs, the verification skill, this entry, and the screen shots.
+- [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
+

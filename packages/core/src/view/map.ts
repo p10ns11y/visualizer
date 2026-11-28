@@ -1,3 +1,4 @@
+import { flowMachine } from "../flow/machine.js";
 import type { FlowMode, FlowStage } from "../flow/schema.js";
 
 export type ViewNode =
@@ -5,6 +6,7 @@ export type ViewNode =
   | { kind: "ask" }
   | { kind: "edit" }
   | { kind: "tools" }
+  | { kind: "handoff" }
   | { kind: "button"; label: string }
   | { kind: "collapsible"; label: "later" };
 
@@ -25,7 +27,7 @@ function body(stage: FlowStage): ViewNode {
     case "building":
       return { kind: "button", label: "Build" };
     case "done":
-      return { kind: "button", label: "Done" };
+      return { kind: "handoff" };
     default: {
       const unreachable: never = stage;
       return unreachable;
@@ -58,4 +60,25 @@ export const viewMap = {
 
 export function viewFor(mode: FlowMode, stage: FlowStage): ViewSpec {
   return viewMap[mode][stage];
+}
+
+export function flowGraphPairs(): { mode: string; stage: string }[] {
+  const stages = Object.keys(flowMachine.states.stage?.states ?? {});
+  const modes = Object.keys(flowMachine.states.mode?.states ?? {});
+  const pairs: { mode: string; stage: string }[] = [];
+  for (const mode of modes) {
+    for (const stage of stages) pairs.push({ mode, stage });
+  }
+  return pairs;
+}
+
+export function missingViewCoverage(
+  pairs: readonly { mode: string; stage: string }[],
+  map: Readonly<Record<string, Readonly<Record<string, unknown>> | undefined>>,
+): string[] {
+  const missing: string[] = [];
+  for (const pair of pairs) {
+    if (map[pair.mode]?.[pair.stage] === undefined) missing.push(`${pair.mode}/${pair.stage}`);
+  }
+  return missing;
 }

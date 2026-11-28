@@ -8,6 +8,7 @@ flowchart LR
   preview --> cards[Gap cards]
   preview --> edit[Edit]
   edit --> tools[Tools]
+  tools --> handoff[Export]
 ```
 
 ## CF-01 Stage view and event log
@@ -24,8 +25,14 @@ Test: `CF-02` in `packages/core/src/critical-flows.test.ts` and `apps/web/src/cr
 
 ## CF-03 Edit, gap cards, and tools
 
-Editing selects a wireframe element in the preview, moves it with the pointer or the keyboard, and opens its page in the app. Enter or Space opens the focused page. The move hint sits under the questions. Changing what drops the previous template. Gap cards recompute from the answers and the design, and Decided settles one. Choosing tools records a preset in that same column and can be left with Start. Reset keeps the answers and clears the design and the tool picks. A move or a page does not add a log line.
+Editing selects a wireframe element in the preview, moves it with the pointer or the keyboard, and opens its page in the app. Enter or Space opens the focused page. The move hint sits under the questions. Changing what drops the previous template and clears settled. Gap cards recompute from the answers and the design, and Decided settles one. Choosing tools records a preset in that same column and can be left with Start. Reset keeps the answers and clears the design and the tool picks. A move or a page does not add a log line.
 
 Test: `CF-03` in `packages/core/src/critical-flows.test.ts` and `apps/web/src/critical-flow.dom.test.tsx`. Design edits are `packages/core/src/edit/design.test.ts`. Tool presets are `packages/core/src/tools/presets.test.ts`.
+
+## CF-04 Export
+
+Done shows one JSON of the answers, the design, and the tool choices. The tag is the chosen model id, or `model: unset`. Copy and download stay on this page. The export makes no model call and no network call. Snapshot and query read that JSON. Changing what clears settled.
+
+Test: `CF-04` in `packages/core/src/critical-flows.test.ts` and `apps/web/src/critical-flow.dom.test.tsx`. The shape is `packages/core/src/handoff/export.test.ts`. The view coverage check is in `packages/core/src/view/map.test.ts`.
 
 `pnpm verify:formal` checks that every flow state is reachable and that no non-final state is a deadlock. `pnpm test:mbt` walks `getSimplePaths` and covers every transition. Commands are in [`TEST-SUITE.md`](TEST-SUITE.md).

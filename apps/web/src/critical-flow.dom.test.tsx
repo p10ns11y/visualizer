@@ -2,6 +2,8 @@ import { logLine, shellScreen, stageLine } from "@visualizer/core";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { agent } from "./agent.js";
+import { handoffMarkName } from "./allow.js";
 import { App } from "./App.js";
 
 function button(name: string): HTMLButtonElement {
@@ -125,7 +127,8 @@ describe("flow screen", () => {
     await click("Stop");
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("done");
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("done");
-    expect(document.querySelector("[data-view]")?.textContent).toContain("Done");
+    expect(document.querySelector("[data-export]")?.getAttribute("data-export")).toContain("model: unset");
+    expect(document.querySelector("[data-view]")?.textContent).toContain("Copy");
     expect(button("Start").disabled).toBe(true);
     expect(button("Pause").disabled).toBe(true);
     expect(button("Stop").disabled).toBe(true);
@@ -291,6 +294,12 @@ describe("flow screen", () => {
     expect(moved?.getAttribute("aria-pressed")).toBe("true");
     expect(document.querySelector("[data-design]")?.getAttribute("data-design")).toContain("website-2@32,96");
     expect(gapIds()).toContain("layout");
+    const hosting = document.querySelector("[data-gap='hosting'] button");
+    if (!(hosting instanceof HTMLButtonElement)) throw new Error("Missing Decided");
+    await act(async () => {
+      hosting.click();
+    });
+    expect(gapIds()).toEqual(["layout"]);
     await act(async () => {
       moved?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     });
@@ -359,5 +368,112 @@ describe("flow screen", () => {
     );
     await click("Start");
     expect(document.querySelector("[data-tools]")?.getAttribute("data-tools")).toBe("");
+  });
+
+  it("CF-04 reaches done and exports without a network call", async () => {
+    const calls: string[] = [];
+    const fetchSpy = vi.fn(() => {
+      calls.push("fetch");
+      return Promise.reject(new Error("fetch"));
+    });
+    vi.stubGlobal("fetch", fetchSpy);
+    const open = vi.spyOn(XMLHttpRequest.prototype, "open").mockImplementation(() => {
+      calls.push("xhr");
+    });
+    const sockets: string[] = [];
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        constructor() {
+          sockets.push("ws");
+        }
+      },
+    );
+    const copied: string[] = [];
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          copied.push(value);
+        },
+      },
+    });
+    const downloads: { href: string; download: string }[] = [];
+    URL.createObjectURL = (blob: Blob) => {
+      expect(blob.type).toBe("application/json");
+      return "blob:local/handoff";
+    };
+    URL.revokeObjectURL = () => undefined;
+    const clickAnchor = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function click(
+      this: HTMLAnchorElement,
+    ) {
+      downloads.push({ href: this.getAttribute("href") ?? this.href, download: this.download });
+    });
+    render();
+    choose("Website");
+    await click("Start");
+    const read = element("website-2");
+    read.focus();
+    await act(async () => {
+      read.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowRight",
+          altKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    await click("Start");
+    await click("TypeScript");
+    await click("Start");
+    await click("Start");
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("done");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("done");
+    const raw = document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
+    const doc = JSON.parse(raw);
+    expect(doc.model).toBe("model: unset");
+    expect(doc.answers.what).toBe("website");
+    expect(doc.design.places["website-2"]).toBeDefined();
+    expect(doc.tools).toEqual(["typescript"]);
+    await act(async () => {
+      button("Copy").click();
+      await Promise.resolve();
+    });
+    expect(JSON.parse(copied[0] ?? "{}")).toEqual(doc);
+    await act(async () => {
+      button("Download").click();
+    });
+    expect(downloads).toEqual([{ href: "blob:local/handoff", download: "handoff.json" }]);
+    expect(calls).toEqual([]);
+    expect(sockets).toEqual([]);
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    const field = document.querySelector("[aria-label='Model']");
+    if (!(field instanceof HTMLInputElement)) throw new Error("Missing Model");
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+      setter?.call(field, "local");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const tagged = JSON.parse(document.querySelector("[data-export]")?.getAttribute("data-export") ?? "{}");
+    expect(tagged.model).toBe("model: local");
+    expect(tagged.tools).toEqual(["typescript"]);
+    const listed = agent.snapshot();
+    const mark = listed.find((item) => item.component === handoffMarkName && item.offPage !== true);
+    expect(String(mark?.handoff)).toContain("model: local");
+    const found = await agent.query({ kind: handoffMarkName });
+    expect(Array.isArray(found)).toBe(true);
+    if (!Array.isArray(found)) return;
+    const live = found.find((item) => item.offPage !== true);
+    expect(String(live?.handoff)).toContain("model: local");
+    const refused = await agent.act({
+      steps: [{ ref: String(mark?.ref), action: "press" }],
+    });
+    expect(refused.ok).toBe(false);
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("done");
+    clickAnchor.mockRestore();
+    open.mockRestore();
+    vi.unstubAllGlobals();
   });
 });

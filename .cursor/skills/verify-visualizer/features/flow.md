@@ -1,12 +1,12 @@
 # Flow screen
 
-The page is one screen. Asking fills the height: questions on the left, a preview that grows on the right, and a short event log. Editing moves that preview and opens a page in the app. The move hint and the tool picker sit under the questions. Choosing tools records a preset and can be left with Start. It does not scroll. The log starts empty. The stage line is the one place the stage is written. Settings holds the mode toggle and sits along the bottom on a narrow screen. Advanced mode adds one later panel.
+The page is one screen. Asking fills the height: questions on the left, a preview that grows on the right, and a short event log. Editing moves that preview and opens a page in the app. The move hint and the tool picker sit under the questions. Choosing tools records a preset and can be left with Start. Done shows the export: one JSON to copy or download, tagged `model: unset` until a model id is chosen. It does not scroll. The log starts empty. The stage line is the one place the stage is written. Settings holds the mode toggle and sits along the bottom on a narrow screen. Advanced mode adds one later panel.
 
 ## Sub-features
 
 - `open` shows the heading, `data-screen="flow"`, stage `asking`, view `asking`, mode `simple`, the question `What are you making?`, an empty preview, and an empty log.
 - `still` confirms the document and the screen do not overflow the viewport.
-- `drive` chooses SaaS and Users, then presses Start, Pause, Settings, Advanced, Close, and Stop. The preview and the gap cards change before Start, and that choice adds no log line. Start reaches editing, where the wireframe can be moved. The stage and the view reach `done`, the mode is `advanced`, the later panel is present, and the log has those four events. Reset then returns to asking, live, and simple.
+- `drive` chooses SaaS and Users, then presses Start, Pause, Settings, Advanced, Close, and Stop. The preview and the gap cards change before Start, and that choice adds no log line. Start reaches editing, where the wireframe can be moved. The stage and the view reach `done`, the mode is `advanced`, the later panel is present, the export shows `model: unset` with Copy and Download, and the log has those four events. Reset then returns to asking, live, and simple.
 
 ## How to get to it (user POV)
 
@@ -14,7 +14,7 @@ The page is one screen. Asking fills the height: questions on the left, a previe
 - Open `http://127.0.0.1:4183/`.
 - The heading reads Visualizer. The stage line reads `asking · simple`. The view asks `What are you making?`. The event log has no rows.
 - Choose SaaS, then Users. The preview reads Workspace and the cards include Auth and Hosting. The log stays empty.
-- Start moves the stage and the view to editing, and the wireframe can be moved. Another Start reaches choosing tools, which can be left with no pick and still reaches building. Pause holds the current stage. Settings opens the mode toggle. Advanced toggles the mode and shows the later panel. Stop reaches done. Reset returns to the start and clears the design and the tool picks. The answers stay.
+- Start moves the stage and the view to editing, and the wireframe can be moved. Another Start reaches choosing tools, which can be left with no pick and still reaches building. One more Start reaches done, where Copy and Download hand off the JSON. Pause holds the current stage. Settings opens the mode toggle. Advanced toggles the mode and shows the later panel. Stop reaches done. Reset returns to the start and clears the design and the tool picks. The answers stay.
 
 ## Driving it with verify-visualizer
 

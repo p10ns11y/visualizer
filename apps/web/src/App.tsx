@@ -2,7 +2,7 @@ import {
   answerQuestion,
   applyFlowEvent,
   createFlow,
-  designForTemplate,
+  designAfterWhat,
   emptyDesign,
   emptyTools,
   flowCan,
@@ -33,6 +33,7 @@ export function App() {
   const [answers, setAnswers] = useState<Answers>({});
   const [design, setDesign] = useState<Design>(() => emptyDesign);
   const [tools, setTools] = useState<ToolChoices>(() => emptyTools);
+  const [modelId, setModelId] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   function onDesign(update: (current: Design) => Design) {
@@ -43,7 +44,7 @@ export function App() {
     const next = answerQuestion(answers, id, value);
     setAnswers(next);
     if (id === "what" && next.what !== answers.what) {
-      setDesign((current) => designForTemplate(current, next.what));
+      setDesign((current) => designAfterWhat(current, next.what));
     }
   }
 
@@ -105,6 +106,8 @@ export function App() {
         onAnswer={onAnswer}
         onDesign={onDesign}
         onTools={setTools}
+        modelId={modelId}
+        onModel={setModelId}
       />
       <h2 id="event-log-heading">Event log</h2>
       <ol className="log" data-log="true" aria-labelledby="event-log-heading">

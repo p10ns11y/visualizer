@@ -15,6 +15,7 @@ import {
 } from "@visualizer/core";
 import { lazy, Suspense } from "react";
 import { AskView } from "./ask-view.js";
+import { HandoffView } from "./handoff-view.js";
 import { StageMark } from "./stage-mark.js";
 
 const EditView = lazy(() => import("./edit-view.js"));
@@ -29,12 +30,16 @@ function ViewNodeView({
   onAnswer,
   onDesign,
   onTools,
+  modelId,
+  onModel,
 }: {
   node: ViewNode;
   stage: FlowState["stage"];
   answers: Answers;
   design: Design;
   tools: ToolChoices;
+  modelId: string;
+  onModel: (modelId: string) => void;
   onAnswer: (id: QuestionId, value: string) => void;
   onDesign: (update: (current: Design) => Design) => void;
   onTools: (next: ToolChoices) => void;
@@ -76,6 +81,16 @@ function ViewNodeView({
           />
         </Suspense>
       );
+    case "handoff":
+      return (
+        <HandoffView
+          answers={answers}
+          design={design}
+          tools={tools}
+          modelId={modelId}
+          onModel={onModel}
+        />
+      );
     case "button":
       return <Button onClick={() => undefined}>{node.label}</Button>;
     case "collapsible":
@@ -100,11 +115,15 @@ export function StageView({
   onAnswer,
   onDesign = () => undefined,
   onTools = () => undefined,
+  modelId = "",
+  onModel = () => undefined,
 }: {
   flow: FlowState;
   answers: Answers;
   design?: Design;
   tools?: ToolChoices;
+  modelId?: string;
+  onModel?: (modelId: string) => void;
   onAnswer: (id: QuestionId, value: string) => void;
   onDesign?: (update: (current: Design) => Design) => void;
   onTools?: (next: ToolChoices) => void;
@@ -129,6 +148,8 @@ export function StageView({
           onAnswer={onAnswer}
           onDesign={onDesign}
           onTools={onTools}
+          modelId={modelId}
+          onModel={onModel}
         />
       ))}
     </section>

@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { allowComponentAction, askMarkName, boardMarkName, stageMarkName } from "./allow.js";
+import { allowComponentAction, askMarkName, boardMarkName, handoffMarkName, stageMarkName } from "./allow.js";
 import { agent, connectModelContext } from "./agent.js";
 import { App } from "./App.js";
 
@@ -61,6 +61,9 @@ describe("component allow", () => {
     expect(allowComponentAction({ component: "wire-board", action: "select" })).toBe(true);
     expect(allowComponentAction({ component: "toggle", action: "setPressed" })).toBe(true);
     expect(allowComponentAction({ component: "gap-card", action: "settle" })).toBe(true);
+    expect(allowComponentAction({ component: handoffMarkName, action: "press" })).toBe(false);
+    expect(allowComponentAction({ component: handoffMarkName, action: "settle" })).toBe(false);
+    expect(allowComponentAction({ component: handoffMarkName, action: "nudge" })).toBe(false);
     expect(allowComponentAction({ component: boardMarkName, action: "settle" })).toBe(false);
     expect(allowComponentAction({ component: boardMarkName, action: "nudge" })).toBe(false);
     expect(allowComponentAction({ component: boardMarkName, action: "setPressed" })).toBe(false);

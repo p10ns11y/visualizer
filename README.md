@@ -1,8 +1,22 @@
 # Visualizer
 
-One screen. The preview can be moved, and the event log.
+One screen. The flow graph owns the stage and the mode. Done hands the answers, the design, and the tool choices over to copy or download.
 
-![Flow screen](docs/evidence/step-5-wide.png)
+```mermaid
+flowchart LR
+  asking -->|Start| editing
+  editing -->|Start| choosingTools[choosing tools]
+  choosingTools -->|Start| building
+  building -->|Start| doneStage[done]
+  doneStage -->|Reset| asking
+  asking -->|Pause| paused[Paused]
+  paused -->|Start| asking
+  asking -->|Stop| doneStage
+  simpleMode[Simple] -->|Toggle| advancedMode[Advanced]
+  advancedMode -->|Toggle| simpleMode
+```
+
+The 626 kB main chunk is accepted for v0 and needs no further split.
 
 ## Run
 

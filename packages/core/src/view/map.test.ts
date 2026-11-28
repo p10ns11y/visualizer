@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { flowModes, flowStages } from "../flow/schema.js";
-import { viewFor, viewMap } from "./map.js";
+import { flowGraphPairs, missingViewCoverage, viewFor, viewMap } from "./map.js";
 
 describe("view map", () => {
   it("has one spec for every mode and stage", () => {
@@ -20,7 +20,9 @@ describe("view map", () => {
               ? "edit"
               : stage === "choosingTools"
                 ? "tools"
-                : "button";
+                : stage === "building"
+                  ? "button"
+                  : "handoff";
         expect(spec.nodes[1]?.kind).toBe(body);
       }
     }
@@ -35,7 +37,8 @@ describe("view map", () => {
       return node?.kind === "button" ? [node.label] : [];
     });
     expect(new Set(labels).size).toBe(labels.length);
-    expect(labels).toEqual(["Build", "Done"]);
+    expect(labels).toEqual(["Build"]);
+    expect(viewFor("simple", "done").nodes[1]).toEqual({ kind: "handoff" });
     for (const stage of flowStages) {
       const simple = viewFor("simple", stage);
       const advanced = viewFor("advanced", stage);
@@ -43,5 +46,20 @@ describe("view map", () => {
       expect(advanced.nodes.slice(0, simple.nodes.length)).toEqual([...simple.nodes]);
       expect(advanced.nodes.at(-1)).toEqual({ kind: "collapsible", label: "later" });
     }
+  });
+
+  it("fails when a flow-graph pair has no view", () => {
+    const pairs = flowGraphPairs();
+    expect(pairs.map((pair) => `${pair.mode}/${pair.stage}`).sort()).toEqual(
+      flowModes.flatMap((mode) => flowStages.map((stage) => `${mode}/${stage}`)).sort(),
+    );
+    expect(missingViewCoverage(pairs, viewMap)).toEqual([]);
+    const simple = {
+      asking: viewMap.simple.asking,
+      editing: viewMap.simple.editing,
+      choosingTools: viewMap.simple.choosingTools,
+      building: viewMap.simple.building,
+    };
+    expect(missingViewCoverage(pairs, { ...viewMap, simple })).toEqual(["simple/done"]);
   });
 });

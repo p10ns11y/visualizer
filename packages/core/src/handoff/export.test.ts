@@ -1,0 +1,85 @@
+import { describe, expect, it, vi } from "vitest";
+import { emptyDesign } from "../ask/gaps.js";
+import { homePlace, placeStep } from "../edit/elements.js";
+import { nudgeElement, openElementPage } from "../edit/design.js";
+import { emptyTools, toggleTool } from "../tools/presets.js";
+import { handoffJson, unsetModelTag } from "./export.js";
+
+describe("handoff", () => {
+  it("tags an unset model and a chosen model", () => {
+    const plain = {
+      answers: { what: "website" as const, who: "users" as const },
+      design: emptyDesign,
+      tools: emptyTools,
+    };
+    const unset = JSON.parse(handoffJson(plain));
+    expect(unset.model).toBe(unsetModelTag);
+    expect(unset.model).toBe("model: unset");
+    expect(unset.answers).toEqual({ what: "website", who: "users" });
+    expect(unset.design).toEqual({
+      settled: [],
+      selected: "",
+      places: {},
+      pages: [],
+      reading: "",
+    });
+    expect(unset.tools).toEqual([]);
+    const home = homePlace(2);
+    const moved = openElementPage(
+      nudgeElement(emptyDesign, "website-2", placeStep, 0, home),
+      "website-2",
+      "Read",
+    );
+    const chosen = JSON.parse(
+      handoffJson({
+        answers: { what: "website" },
+        design: moved,
+        tools: toggleTool(emptyTools, "typescript"),
+        modelId: "local",
+      }),
+    );
+    expect(chosen.model).toBe("model: local");
+    expect(chosen.answers).toEqual({ what: "website" });
+    expect(chosen.design.selected).toBe("website-2");
+    expect(chosen.design.places["website-2"]).toEqual({ x: home.x + placeStep, y: home.y });
+    expect(chosen.design.pages).toEqual([{ id: "website-2", title: "Read" }]);
+    expect(chosen.design.reading).toBe("website-2");
+    expect(chosen.tools).toEqual(["typescript"]);
+    expect(JSON.parse(handoffJson({ ...plain, modelId: "  " })).model).toBe("model: unset");
+  });
+
+  it("does not use fetch, XHR, or WebSocket", () => {
+    const calls: string[] = [];
+    vi.stubGlobal("fetch", () => {
+      calls.push("fetch");
+      return Promise.resolve();
+    });
+    vi.stubGlobal(
+      "XMLHttpRequest",
+      class {
+        open() {
+          calls.push("xhr");
+        }
+        send() {
+          calls.push("xhr");
+        }
+      },
+    );
+    vi.stubGlobal(
+      "WebSocket",
+      class {
+        constructor() {
+          calls.push("ws");
+        }
+      },
+    );
+    const text = handoffJson({
+      answers: { what: "saas" },
+      design: emptyDesign,
+      tools: emptyTools,
+    });
+    expect(JSON.parse(text).model).toBe("model: unset");
+    expect(calls).toEqual([]);
+    vi.unstubAllGlobals();
+  });
+});

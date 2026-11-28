@@ -20,6 +20,10 @@ function filled(design: Design): FilledDesign {
   };
 }
 
+export function designAfterWhat(design: Design, what: WhatKind | undefined): Design {
+  return { ...designForTemplate(design, what), settled: [] };
+}
+
 export function designForTemplate(design: Design, what: WhatKind | undefined): Design {
   const ids = new Set(what === undefined ? [] : wireElements(what).map((element) => element.id));
   const current = filled(design);
