@@ -7,7 +7,7 @@ Refero and Mobbin both refused research at 19:41 (Refero `NO_SUBSCRIPTION`, Mobb
 | Slot | Source | What it owns |
 |------|--------|--------------|
 | Palette and type | Peramanathan's paper screenshot (21:37) | Warm paper canvas, `#fff9f0` cards, pale blue-green tint as the signature colour, deep teal for the primary action and selected state, serif display + clean sans + mono micro-labels, soft large corners |
-| Structure | [Framer AI](https://www.framer.com/ai) | Left rail + live viewport frame; agent activity beside the work |
+| Structure | [Framer site generator](https://www.framer.com/) | Left rail + live viewport frame; agent activity beside the work |
 | Questions and framed content | [v0](https://v0.dev) | Question-led start, starter chips, a real page inside a frame |
 | Micro-labels, hairlines, numbered callouts | [ui-sdk.dev](https://ui-sdk.dev) | Tracked mono labels (`OVERVIEW`, `ON THIS PAGE`), hairline borders, numbered callouts on diagrams |
 | Agent visibility | [kapishdima/uisdk-ideas](https://github.com/kapishdima/uisdk-ideas), [home-operate.tsx](https://github.com/vercel-labs/ui/blob/d55a1d82/apps/docs/components/home-operate.tsx) | Tint on every control the agent changed, "Changed by the agent", paced agent steps with an active ring |
@@ -19,7 +19,7 @@ Citrine is one of twelve named gems (DESIGN-SYSTEM §1.3, `mock-gems.png`). Gem 
 
 | Product | Source | File | Take from it |
 |---------|--------|------|--------------|
-| Framer AI | https://www.framer.com/ai | `framer-ai.png` | Rail + canvas + agent pane; one saturated action |
+| Framer site generator | https://www.framer.com/ | `framer-site.png` | Rail + canvas + agent pane; one saturated action |
 | v0 | https://v0.dev | `v0.png` | Question-led start; chips; real content in frames |
 | Linear | https://linear.app | `linear.png` | Density, scarce colour, rounded product frame |
 | Bolt | https://bolt.new | `bolt.png` | One accent on the primary action; kind chips |

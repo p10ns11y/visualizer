@@ -22,6 +22,7 @@ Tokens, gems, fonts, primitives, and realistic template data. Static look only. 
 - [x] Design review against the taste checks that apply at rest: paper shell, teal only on Start and the selected state, one focal preview, gem marks for the stage pip, the log, and the gap border. Rollback is reverting this pull request.
 - [x] Link the three diagrams from `README.md` and keep that page short. Read the restored text for host names, usernames, paths, and personal data before it lands. Render each SVG and check that labels stay inside their cards.
 - [x] Merge `origin/main` at `a86b576` with a merge commit. The Tier 1 label points at `packages/liturgy`. The README docs list includes `packages/liturgy/README.md`.
+- [x] Rename the Framer product line in the design references and point it at `https://www.framer.com/`. Move the screen shots out of the pull request body into a comment.
 
 Build on this base, before the restyle, reported the main script at 633.58 kB. The README on that base says 626 kB. After this step the main script is `index-YLH6PX2Z.js`, 622860 bytes (622.86 kB, gzip 201.48 kB). The six Latin woff2 files are 139012 bytes. Two of them are preloaded: Inter 500 and Newsreader 500.
 
