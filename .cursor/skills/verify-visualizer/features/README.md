@@ -30,4 +30,4 @@ Each feature file has an H1, one opening paragraph, and these H2 sections in ord
 
 ## Features
 
-- [Flow screen](./flow.md) opens the page, opens Settings for the mode toggle, presses Stop and Reset, and checks that the page does not scroll.
+- [Flow screen](./flow.md) opens the page, opens Settings for the mode toggle, reaches done and its export, presses Reset, and checks that the page does not scroll.

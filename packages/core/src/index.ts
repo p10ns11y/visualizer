@@ -26,6 +26,7 @@ export {
 export type { DecisionId, Design, DesignPage, Gap, Place } from "./ask/gaps.js";
 export {
   closeReading,
+  designAfterWhat,
   designForTemplate,
   encodeDesign,
   nudgeElement,
@@ -38,8 +39,10 @@ export { elementLabel, homePlace, homePlaces, placeStep, wireElements } from "./
 export type { WireElement } from "./edit/elements.js";
 export { choicesFrom, emptyTools, encodeTools, toggleTool, toolPresets } from "./tools/presets.js";
 export type { ToolChoices, ToolId } from "./tools/presets.js";
-export { viewFor, viewMap } from "./view/map.js";
+export { flowGraphPairs, missingViewCoverage, viewFor, viewMap } from "./view/map.js";
 export type { ViewNode, ViewSpec } from "./view/map.js";
+export { handoffJson, unsetModelTag } from "./handoff/export.js";
+export type { Handoff } from "./handoff/export.js";
 export { applyFlowEvent, createFlow, flowCan, flowValueKey, readFlowValue } from "./flow/apply.js";
 export type { FlowConflict, FlowResult } from "./flow/apply.js";
 export {

@@ -3,6 +3,7 @@ import { emptyDesign, encodeGaps, openGaps, settleDecision } from "../ask/gaps.j
 import { homePlace, homePlaces, placeStep, wireElements } from "./elements.js";
 import {
   closeReading,
+  designAfterWhat,
   encodeDesign,
   nudgeElement,
   openElementPage,
@@ -61,6 +62,20 @@ describe("design edits", () => {
     const settled = settleDecision(opened, "route");
     expect(openGaps({ what: "website" }, settled).map((gap) => gap.id)).toEqual(["hosting", "layout"]);
     expect(settleDecision(settled, "route")).toBe(settled);
+  });
+
+  it("clears settled when what changes", () => {
+    const home = homePlace(2);
+    const moved = nudgeElement(emptyDesign, "website-2", placeStep, 0, home);
+    const settled = settleDecision(settleDecision(moved, "hosting"), "layout");
+    expect(openGaps({ what: "website" }, settled).map((gap) => gap.id)).toEqual([]);
+    const next = designAfterWhat(settled, "game");
+    expect(next.settled).toEqual([]);
+    expect(next.places).toEqual({});
+    expect(next.selected).toBe("");
+    expect(next.pages).toEqual([]);
+    expect(openGaps({ what: "game" }, next).map((gap) => gap.id)).toEqual(["hosting"]);
+    expect(designForTemplate(settled, "website").settled).toEqual(["hosting", "layout"]);
   });
 
   it("keeps a move that differs from home and drops one that lands back", () => {

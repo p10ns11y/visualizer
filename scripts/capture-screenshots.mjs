@@ -10,8 +10,8 @@ const outDir = "/opt/cursor/artifacts";
 await mkdir(outDir, { recursive: true });
 
 const shots = [
-  { name: "step-4-wide", width: 1280, height: 800, doc: "docs/evidence/step-4-wide.png" },
-  { name: "step-4-narrow", width: 390, height: 844, doc: "docs/evidence/step-4-narrow.png" },
+  { name: "step-6-wide", width: 1280, height: 800, doc: "docs/evidence/step-6-wide.png" },
+  { name: "step-6-narrow", width: 390, height: 844, doc: "docs/evidence/step-6-narrow.png" },
 ];
 
 const browser = await puppeteer.launch({
@@ -33,44 +33,32 @@ async function choose(page, label) {
   if (!ok) throw new Error(`Could not choose ${label}`);
 }
 
+async function press(page, label) {
+  const ok = await page.evaluate((name) => {
+    const found = [...document.querySelectorAll("button")].find((item) => item.textContent === name);
+    if (!(found instanceof HTMLButtonElement) || found.disabled) return false;
+    found.click();
+    return true;
+  }, label);
+  if (!ok) throw new Error(`Could not press ${label}`);
+}
+
 try {
   const page = await browser.newPage();
   for (const shot of shots) {
     await page.setViewport({ width: shot.width, height: shot.height, deviceScaleFactor: 1 });
     await page.goto(base, { waitUntil: "networkidle0" });
-    await choose(page, "SaaS");
-    await choose(page, "Users");
-    await choose(page, "Records");
+    await choose(page, "Website");
+    for (const stage of ["editing", "choosingTools", "building", "done"]) {
+      await press(page, "Start");
+      await page.waitForSelector(`[data-view="${stage}"]`);
+    }
+    await page.waitForSelector("[data-export]");
     const ready = await page.evaluate(() => {
       const main = document.querySelector("main");
       const stage = document.querySelector("[data-stage]");
-      const viewBox = document.querySelector(".view")?.getBoundingClientRect();
-      const questions = document.querySelector(".questions")?.getBoundingClientRect();
-      const preview = document.querySelector(".preview")?.getBoundingClientRect();
-      const wire = document.querySelector(".wire")?.getBoundingClientRect();
-      const log = document.querySelector(".log")?.getBoundingClientRect();
-      const sideBySide = Boolean(
-        questions &&
-          preview &&
-          questions.x + 8 < preview.x &&
-          questions.bottom > preview.top &&
-          preview.bottom > questions.top,
-      );
-      const previewGrows = Boolean(
-        viewBox &&
-          preview &&
-          wire &&
-          log &&
-          preview.height > viewBox.height * 0.9 &&
-          wire.height > preview.height * 0.55 &&
-          log.top - preview.bottom < 48,
-      );
-      const logStrip = Boolean(log && log.height > 20 && log.height < 70);
-      const mark = document.querySelector("[data-stage-mark]");
-      const stageShown =
-        mark instanceof HTMLElement &&
-        mark.textContent === "" &&
-        mark.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true });
+      const exported = document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
+      const buttons = [...document.querySelectorAll("button")].map((item) => item.textContent);
       return {
         title: document.querySelector("h1")?.textContent ?? "",
         screen: main?.getAttribute("data-screen") ?? "",
@@ -80,17 +68,24 @@ try {
         view: document.querySelector("[data-view]")?.getAttribute("data-view") ?? "",
         views: document.querySelectorAll("[data-view]").length,
         panel: document.querySelector("[data-panel]")?.getAttribute("data-panel") ?? "",
-        preview: document.querySelector("[data-preview]")?.getAttribute("data-preview") ?? "",
-        gaps: [...document.querySelectorAll("[data-gap]")].map((item) => item.getAttribute("data-gap")),
-        log: document.querySelectorAll("[data-log] li").length,
-        advanced: [...document.querySelectorAll("button")].filter((item) => item.textContent === "Advanced")
-          .length,
+        exportText: exported,
+        buttons,
+        logRows: (() => {
+          const log = document.querySelector(".log");
+          if (!(log instanceof HTMLElement)) return [];
+          const box = log.getBoundingClientRect();
+          return [...log.querySelectorAll("li")].map((item) => {
+            const row = item.getBoundingClientRect();
+            const visible = row.bottom > box.top + 0.5 && row.top < box.bottom - 0.5;
+            return {
+              text: item.textContent ?? "",
+              visible,
+              cut: visible && (row.top < box.top - 0.5 || row.bottom > box.bottom + 0.5),
+            };
+          });
+        })(),
         pageOverflow: document.documentElement.scrollHeight > document.documentElement.clientHeight + 1,
         mainOverflow: main !== null && main.scrollHeight > main.clientHeight + 1,
-        sideBySide,
-        previewGrows,
-        logStrip,
-        stageShown,
         text: document.body.innerText.trim(),
       };
     });
@@ -98,28 +93,25 @@ try {
       ready.title !== "Visualizer" ||
       ready.screen !== "flow" ||
       ready.scroll !== "false" ||
-      ready.stage !== "asking" ||
+      ready.stage !== "done" ||
       ready.mode !== "simple" ||
-      ready.view !== "asking" ||
+      ready.view !== "done" ||
       ready.views !== 1 ||
       ready.panel !== "" ||
-      ready.preview !== "saas" ||
-      ready.gaps.join(",") !== "dataSource,auth,hosting" ||
-      ready.log !== 0 ||
+      !ready.exportText.includes('"model": "unset"') ||
+      ready.logRows.filter((row) => row.visible).length !== 4 ||
+      ready.logRows.some((row) => row.cut) ||
+      !ready.exportText.includes("website") ||
+      !ready.buttons.includes("Copy") ||
+      !ready.buttons.includes("Download") ||
       ready.pageOverflow ||
       ready.mainOverflow ||
-      !ready.sideBySide ||
-      !ready.previewGrows ||
-      !ready.logStrip ||
-      !ready.stageShown ||
       !ready.text.includes("Event log") ||
-      !ready.text.includes("asking · simple") ||
-      !ready.text.includes("What are you making?") ||
-      !ready.text.includes("Workspace") ||
-      !ready.text.includes("Settings") ||
-      ready.advanced !== 0
+      !ready.text.includes("done · simple") ||
+      !ready.text.includes("Copy") ||
+      !ready.text.includes("Download")
     ) {
-      throw new Error(`${shot.name} is not the asking screen: ${JSON.stringify(ready)}`);
+      throw new Error(`${shot.name} is not the done export: ${JSON.stringify(ready)}`);
     }
     const artifact = path.join(outDir, `${shot.name}.png`);
     await page.screenshot({

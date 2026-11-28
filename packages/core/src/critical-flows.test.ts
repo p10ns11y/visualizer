@@ -3,7 +3,8 @@ import { emptyDesign, openGaps } from "./ask/gaps.js";
 import { templateFor } from "./ask/templates.js";
 import { homePlace, placeStep } from "./edit/elements.js";
 import { nudgeElement } from "./edit/design.js";
-import { emptyTools } from "./tools/presets.js";
+import { handoffJson } from "./handoff/export.js";
+import { emptyTools, toggleTool } from "./tools/presets.js";
 import { applyFlowEvent, createFlow } from "./flow/apply.js";
 import { flowModes, flowStages, logLine } from "./flow/schema.js";
 import { shellScreen, shellScreenDocument } from "./shell.js";
@@ -70,5 +71,47 @@ describe("flow screen", () => {
     if (!building.ok) return;
     expect(building.state.stage).toBe("building");
     expect(building.state.eventLog.map((entry) => entry.type)).toEqual(["START", "START", "START"]);
+  });
+
+  it("CF-04 reaches done and exports the answers, the design, and the tools", () => {
+    expect(viewFor("simple", "done").nodes[1]).toEqual({ kind: "handoff" });
+    expect(viewFor("advanced", "done").nodes[1]).toEqual({ kind: "handoff" });
+    const start = createFlow();
+    const editing = applyFlowEvent(start, start.stateVersion, { type: "START" });
+    expect(editing.ok).toBe(true);
+    if (!editing.ok) return;
+    const choosing = applyFlowEvent(editing.state, editing.state.stateVersion, { type: "START" });
+    expect(choosing.ok).toBe(true);
+    if (!choosing.ok) return;
+    const building = applyFlowEvent(choosing.state, choosing.state.stateVersion, { type: "START" });
+    expect(building.ok).toBe(true);
+    if (!building.ok) return;
+    const done = applyFlowEvent(building.state, building.state.stateVersion, { type: "START" });
+    expect(done.ok).toBe(true);
+    if (!done.ok) return;
+    expect(done.state.stage).toBe("done");
+    const moved = nudgeElement(emptyDesign, "website-2", placeStep, 0, homePlace(2));
+    const unset = JSON.parse(
+      handoffJson({
+        answers: { what: "website" },
+        design: moved,
+        tools: emptyTools,
+      }),
+    );
+    expect(unset.model).toBe("unset");
+    expect(unset.answers.what).toBe("website");
+    expect(unset.design.places["website-2"]).toBeDefined();
+    expect(unset.tools).toEqual([]);
+    const chosen = JSON.parse(
+      handoffJson({
+        answers: { what: "website" },
+        design: moved,
+        tools: toggleTool(emptyTools, "react"),
+        modelId: "local",
+      }),
+    );
+    expect(chosen.model).toBe("local");
+    expect(chosen.tools).toEqual(["react"]);
+    expect(done.state.eventLog.map((entry) => entry.type)).toEqual(["START", "START", "START", "START"]);
   });
 });
