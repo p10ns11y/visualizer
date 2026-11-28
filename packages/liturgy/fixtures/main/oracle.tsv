@@ -1,0 +1,78 @@
+edge	asking|live|advanced	PAUSE	asking|paused|advanced
+edge	asking|live|advanced	START	editing|live|advanced
+edge	asking|live|advanced	STOP	done|live|advanced
+edge	asking|live|advanced	TOGGLE_MODE	asking|live|simple
+edge	asking|live|simple	PAUSE	asking|paused|simple
+edge	asking|live|simple	START	editing|live|simple
+edge	asking|live|simple	STOP	done|live|simple
+edge	asking|live|simple	TOGGLE_MODE	asking|live|advanced
+edge	asking|paused|advanced	START	asking|live|advanced
+edge	asking|paused|advanced	STOP	done|live|advanced
+edge	asking|paused|advanced	TOGGLE_MODE	asking|paused|simple
+edge	asking|paused|simple	START	asking|live|simple
+edge	asking|paused|simple	STOP	done|live|simple
+edge	asking|paused|simple	TOGGLE_MODE	asking|paused|advanced
+edge	building|live|advanced	PAUSE	building|paused|advanced
+edge	building|live|advanced	START	done|live|advanced
+edge	building|live|advanced	STOP	done|live|advanced
+edge	building|live|advanced	TOGGLE_MODE	building|live|simple
+edge	building|live|simple	PAUSE	building|paused|simple
+edge	building|live|simple	START	done|live|simple
+edge	building|live|simple	STOP	done|live|simple
+edge	building|live|simple	TOGGLE_MODE	building|live|advanced
+edge	building|paused|advanced	START	building|live|advanced
+edge	building|paused|advanced	STOP	done|live|advanced
+edge	building|paused|advanced	TOGGLE_MODE	building|paused|simple
+edge	building|paused|simple	START	building|live|simple
+edge	building|paused|simple	STOP	done|live|simple
+edge	building|paused|simple	TOGGLE_MODE	building|paused|advanced
+edge	choosingTools|live|advanced	PAUSE	choosingTools|paused|advanced
+edge	choosingTools|live|advanced	START	building|live|advanced
+edge	choosingTools|live|advanced	STOP	done|live|advanced
+edge	choosingTools|live|advanced	TOGGLE_MODE	choosingTools|live|simple
+edge	choosingTools|live|simple	PAUSE	choosingTools|paused|simple
+edge	choosingTools|live|simple	START	building|live|simple
+edge	choosingTools|live|simple	STOP	done|live|simple
+edge	choosingTools|live|simple	TOGGLE_MODE	choosingTools|live|advanced
+edge	choosingTools|paused|advanced	START	choosingTools|live|advanced
+edge	choosingTools|paused|advanced	STOP	done|live|advanced
+edge	choosingTools|paused|advanced	TOGGLE_MODE	choosingTools|paused|simple
+edge	choosingTools|paused|simple	START	choosingTools|live|simple
+edge	choosingTools|paused|simple	STOP	done|live|simple
+edge	choosingTools|paused|simple	TOGGLE_MODE	choosingTools|paused|advanced
+edge	done|live|advanced	RESET	asking|live|simple
+edge	done|live|advanced	TOGGLE_MODE	done|live|simple
+edge	done|live|simple	RESET	asking|live|simple
+edge	done|live|simple	TOGGLE_MODE	done|live|advanced
+edge	editing|live|advanced	PAUSE	editing|paused|advanced
+edge	editing|live|advanced	START	choosingTools|live|advanced
+edge	editing|live|advanced	STOP	done|live|advanced
+edge	editing|live|advanced	TOGGLE_MODE	editing|live|simple
+edge	editing|live|simple	PAUSE	editing|paused|simple
+edge	editing|live|simple	START	choosingTools|live|simple
+edge	editing|live|simple	STOP	done|live|simple
+edge	editing|live|simple	TOGGLE_MODE	editing|live|advanced
+edge	editing|paused|advanced	START	editing|live|advanced
+edge	editing|paused|advanced	STOP	done|live|advanced
+edge	editing|paused|advanced	TOGGLE_MODE	editing|paused|simple
+edge	editing|paused|simple	START	editing|live|simple
+edge	editing|paused|simple	STOP	done|live|simple
+edge	editing|paused|simple	TOGGLE_MODE	editing|paused|advanced
+state	asking|live|advanced
+state	asking|live|simple
+state	asking|paused|advanced
+state	asking|paused|simple
+state	building|live|advanced
+state	building|live|simple
+state	building|paused|advanced
+state	building|paused|simple
+state	choosingTools|live|advanced
+state	choosingTools|live|simple
+state	choosingTools|paused|advanced
+state	choosingTools|paused|simple
+state	done|live|advanced
+state	done|live|simple
+state	editing|live|advanced
+state	editing|live|simple
+state	editing|paused|advanced
+state	editing|paused|simple

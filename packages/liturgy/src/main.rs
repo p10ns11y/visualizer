@@ -3,6 +3,36 @@ use std::process::ExitCode;
 
 fn main() -> ExitCode {
     match std::env::args().nth(1).as_deref() {
+        Some("check") => {
+            if std::env::args().nth(2).is_some() {
+                usage();
+                return ExitCode::from(2);
+            }
+            let repo = match repo_root() {
+                Some(path) => path,
+                None => {
+                    eprintln!("liturgy: cannot find the repository root");
+                    return ExitCode::from(1);
+                }
+            };
+            match liturgy::check_main(&repo) {
+                Ok(report) => {
+                    let mut out = io::stdout().lock();
+                    if out.write_all(report.body.as_bytes()).is_err() {
+                        return ExitCode::from(1);
+                    }
+                    if report.diffs == 0 && report.findings.is_empty() {
+                        ExitCode::SUCCESS
+                    } else {
+                        ExitCode::from(1)
+                    }
+                }
+                Err(error) => {
+                    eprintln!("liturgy: {error}");
+                    ExitCode::from(1)
+                }
+            }
+        }
         Some("index") => {
             if std::env::args().nth(2).is_some() {
                 usage();
@@ -37,7 +67,7 @@ fn main() -> ExitCode {
 }
 
 fn usage() {
-    eprintln!("usage: liturgy index");
+    eprintln!("usage: liturgy index | liturgy check");
 }
 
 fn repo_root() -> Option<std::path::PathBuf> {

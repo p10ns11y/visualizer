@@ -469,3 +469,20 @@ Checked off after the rebase onto `9ffd45d` and the bridge alignment.
 - [x] Record this lookup. Note `J_liturgy` in `docs/TEST-SUITE.md`.
 - [x] Keep the pull request body at or under 120 words. Leave the formal sync commit in place.
 
+## Liturgy eval 1
+
+- **Chosen:** Liturgy parses `machineToJSON(flowMachine)` with a std JSON reader and walks the parallel stage and mode regions. The oracle is `getAdjacencyMap` on the same machine, written to `packages/liturgy/fixtures/main/oracle.tsv`. Six fault fixtures are generated from that JSON. `J_liturgy_eval` fails when a fresh export differs from those files. `serde_json` 1.0.154 was not added.
+- **Why:** The check has to read the machine that is already in the repo and still pass `cargo test --locked` with `CARGO_NET_OFFLINE=true`. The adjacency map is the XState graph the model-based run already counts.
+- **Basis:** Lookup on 2026-11-28, before the walker. The installed `xstate@6.0.0-beta.5` file `docs/serialization.md` says `machineToJSON(machine)` returns the JSON definition and does not throw. The same sentence is in the [v6 migration note](https://github.com/statelyai/xstate/blob/xstate@6.0.0-beta.5/docs/xstate-v5-to-v6.md) for that tag. [Model-based testing](https://stately.ai/docs/xstate/v6/model-based-testing) documents `getAdjacencyMap` (page fetched 2026-11-28, HTTP 200). `https://crates.io/api/v1/crates/serde_json` reported `max_stable_version` `1.0.154`, updated `2026-10-11`.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the parser. Compared `serde_json` `1.0.154` with a std reader. The crate is current and was left out so the offline job does not fetch it. The walker follows the serialized targets already produced by `machineToJSON` on `6.0.0-beta.5`.
+
+### Head Plan
+
+- [x] Walk `flowMachine` and compare states and transitions with the XState adjacency map.
+- [x] Require a view for every mode and stage. Flag the six fixtures. Keep ten runs byte-identical and under 1s on unmodified main.
+
+### Tail Plan
+
+- [x] Write `docs/evidence/liturgy-eval-1.md` with the table and one diagram. Note `J_liturgy_eval` in `docs/TEST-SUITE.md`.
+- [x] Leave the formal sync commit in place. This step does not change the covered transitions.
+

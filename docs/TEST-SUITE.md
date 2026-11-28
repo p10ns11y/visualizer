@@ -20,4 +20,4 @@ flowchart LR
 
 `pnpm typecheck` and `pnpm build` bookend those commands. CI does not run `scripts/fetch-ref.sh`. Provenance is in [TECH-CHOICES.md](TECH-CHOICES.md).
 
-`J_liturgy` runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test --locked` in `packages/liturgy` when that crate or its workflow changes. The job reads the committed files.
+`J_liturgy` runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test --locked` in `packages/liturgy` when that crate, the flow graph, the view map, or the workflow changes. `J_liturgy_eval` rebuilds the flow fixtures from `flowMachine` and runs the same tests. The jobs read the committed files.

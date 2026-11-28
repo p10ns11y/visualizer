@@ -5,10 +5,18 @@ on:
     paths:
       - "packages/liturgy/**"
       - ".github/workflows/liturgy.yml"
+      - "packages/core/src/flow/**"
+      - "packages/core/src/view/**"
+      - "scripts/export-liturgy-flow.ts"
+      - "docs/evidence/liturgy-eval-1.md"
   pull_request:
     paths:
       - "packages/liturgy/**"
       - ".github/workflows/liturgy.yml"
+      - "packages/core/src/flow/**"
+      - "packages/core/src/view/**"
+      - "scripts/export-liturgy-flow.ts"
+      - "docs/evidence/liturgy-eval-1.md"
 
 jobs:
   J_liturgy:
@@ -28,5 +36,25 @@ jobs:
         env:
           CARGO_NET_OFFLINE: "true"
       - run: cargo test --locked
+        env:
+          CARGO_NET_OFFLINE: "true"
+
+  J_liturgy_eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm exec tsx scripts/export-liturgy-flow.ts --check
+      - uses: dtolnay/rust-toolchain@1.100.0
+        with:
+          components: rustfmt, clippy
+      - run: cargo test --locked --manifest-path packages/liturgy/Cargo.toml
         env:
           CARGO_NET_OFFLINE: "true"

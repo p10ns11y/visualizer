@@ -3,6 +3,11 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod flow;
+mod json;
+
+pub use flow::{FlowReport, check_flow, check_main};
+
 #[derive(Debug)]
 pub struct LiturgyError {
     message: String,
