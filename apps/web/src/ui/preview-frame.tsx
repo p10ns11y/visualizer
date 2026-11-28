@@ -94,15 +94,23 @@ export function PreviewFrame({
   sprites?: boolean;
   children: ReactNode;
 }) {
+  const showBar = chrome === "browser" || chrome === "scene" || chrome === "empty";
   return (
     <div className="wire" data-slot="preview-frame" data-chrome={chrome} data-wire={wire}>
-      {chrome === "browser" || chrome === "scene" ? (
+      {showBar ? (
         <div className="chrome-bar">
           <span className="chrome-dots" aria-hidden="true" />
-          {url === "" ? null : <span className="url-pill">{url}</span>}
+          {url === "" ? <span className="url-pill" /> : <span className="url-pill">{url}</span>}
         </div>
       ) : null}
       {chrome === "field" ? <p className="field-label">Field</p> : null}
+      {chrome === "empty" ? (
+        <div className="ghosts" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+        </div>
+      ) : null}
       <div className="frame-body">
         {sprites ? (
           <div className="sprites" aria-hidden="true">

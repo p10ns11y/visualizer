@@ -1,6 +1,6 @@
 # Visualizer design and flow build plan
 
-For Steward. Implements [TASTE-SPEC.md](TASTE-SPEC.md) and [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) in three reviewable PRs (D1–D3) on top of main `c47f673` (v0 asking, edit and tools, handoff already merged). Fleet reviews each PR. 28 Nov 2026 (Europe/Stockholm). This replaces the earlier eight-PR split.
+For the implementer. Implements [TASTE-SPEC.md](TASTE-SPEC.md) and [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) in three reviewable PRs (D1–D3) on top of main `a86b576` (v0 asking, edit and tools, handoff, and liturgy already merged). A design review covers each PR. 28 Nov 2026 (Europe/Stockholm). This replaces the earlier eight-PR split.
 
 ## Direction in four lines
 
@@ -25,7 +25,7 @@ flowchart LR
 | D2 | Narrow stepper layout plus the verification harness | D1 | M |
 | D3 | Motion system: CSS, View Transitions, gem micro-interactions and agent pacing | D2 | L |
 
-Each PR ships before and after screenshots, wide 1280×800 and narrow 390×844. Do not start D1 until Fleet confirms main `c47f673` is the base.
+Each PR ships before and after screenshots, wide 1280×800 and narrow 390×844. Do not start D1 until a design review confirms main `a86b576` is the base.
 
 ## D1. Tokens, gems, fonts, primitives and data
 
@@ -45,7 +45,7 @@ Static look only. No motion yet, other than native focus rings.
 ### Tail
 
 - Typecheck, test, critical-flows, mbt, formal, build green. Report the main chunk (626 kB at base) and the font weight (about 160 kB).
-- Screenshots, wide and narrow, before (main) and after: empty asking, web app + users, game, Settings at 390 px, a focused chip, and the gem swatch (`mock-gems.png` as the reference).
+- Screenshots, wide and narrow, before (main) and after: empty asking, web app + users, game, Settings at 390 px, a focused chip, and the gem swatch (the twelve token colours).
 - Design review: TASTE-SPEC checks on colour, type, one focal point, gem meaning marks at rest (pip, log, gap border). Rollback: revert the squash commit.
 
 ## D2. Narrow stepper and verification harness
@@ -54,7 +54,7 @@ Static look only. No motion yet, other than native focus rings.
 
 - `QuestionStepper`: one question per step, label and chips on one line, sideways scroll with `scroll-snap`, edge fade by mask, no wrapping.
 - Preview frame directly under the control row; gap cards as a horizontal row; log one line.
-- Sticky Prev/Next bar: 44 px targets, `n/N` and pips, arrow keys, swipe. Wide layout unchanged. Match `mock-asking-narrow.png`.
+- Sticky Prev/Next bar: 44 px targets, `n/N` and pips, arrow keys, swipe. Wide layout unchanged. Match the narrow asking layout: one question at a time.
 - Add Playwright (Chromium) with the matrix in [§2.5](DESIGN-SYSTEM.md#25-verification): stage × mode × viewport, reduced-motion screenshots via `emulateMedia`, `@axe-core/playwright`, keyboard and touch flows.
 - Frame timing hooks: rAF deltas plus a trace, CPU throttle through CDP `Emulation.setCPUThrottlingRate`, a `design-motion` CI job (rerun once, fail on the second). The job records a no-motion baseline in this PR; D3 may not worsen it.
 - `recordVideo` per stage, saved to `prNN/video/` and as CI artifacts.
@@ -89,7 +89,7 @@ The whole motion system in one PR: CSS micro-interactions, View Transitions, gem
 - Animation-property audit (only `transform`, `opacity`, colour) and the frame budget pass at 1× and 6×. Acknowledgement ≤ 100 ms. If `previewMorph` or `editMove` stutters, record it; the first fallback is Motion's `useAnimate` mini (3.3 kB, WAAPI only), not the full library.
 - Matrix and clips for all stage changes; focus test on the heading; glyph audit (no star glyphs).
 - Burst never appears at rest or on ordinary clicks (test: no `gem-layer` children after a plain chip select). Agent tests: payload keys, actor marks, `data-agent-touch` present, aquamarine chip visible.
-- Screenshots, wide and narrow, before and after, plus reduced-motion frames and a still at the last-gap flourish matching `mock-delight-wide.png` in intent.
+- Screenshots, wide and narrow, before and after, plus reduced-motion frames and a still at the last-gap flourish.
 - Full TASTE-SPEC acceptance list; a design review may block on any miss. Then the existing next Head step (export hardening, README with hero screenshot) can follow.
 - Rollback: revert; D1 and D2 stand alone. Bundle change for the helper should be negligible; report the React 19.3 delta.
 
@@ -103,7 +103,7 @@ The whole motion system in one PR: CSS micro-interactions, View Transitions, gem
 | Reduced-motion screenshots | D2 (baseline), D3 (motion off) | Transform or layout still runs under reduced motion |
 | Frame budget at 1× and 6× | D3 | Over budget without a recorded reason |
 | Stage clips | D3 | Missing for a touched stage |
-| TASTE-SPEC acceptance list | Fleet review | Any numbered check that applies |
+| TASTE-SPEC acceptance list | design review | Any numbered check that applies |
 | `scan-diff` with `STRICT_WORDING=1`, SI units | Every PR | As in the existing review liturgy |
 | Install, typecheck, test, critical-flows, mbt, formal, build | Every PR | Any red check |
 

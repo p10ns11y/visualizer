@@ -51,33 +51,42 @@ export default function EditView({
         </div>
       </div>
       <div className="preview" data-preview={what ?? "empty"}>
-        <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
-          {what === undefined ? "Nothing to move yet." : templateFor(what).title}
-        </AskMark>
         <BoardMark design={encodeDesign(design, what)} tools={encodeTools(tools)} />
-        {what === undefined ? null : page ? (
+        {what === undefined ? (
+          <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
+            Nothing to move yet.
+          </AskMark>
+        ) : page ? (
           <article className="page-stub" data-page={page.id}>
+            <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
+              {templateFor(what).title}
+            </AskMark>
             <p className="page-title">{page.title}</p>
             <button type="button" onClick={() => onDesign((current) => closeReading(current))}>
               Back
             </button>
           </article>
         ) : (
-          <WireBoard
-            className="wire board"
-            positions={{ ...homes, ...design.places }}
-            selected={design.selected ?? ""}
-            titles={Object.fromEntries(elements.map((element) => [element.id, element.label]))}
-            onPositionsChange={(next) => onDesign((current) => rememberPlaces(current, next, homes))}
-            onSelectedChange={(id) => onDesign((current) => selectElement(current, id))}
-            onOpen={(id, title) => onDesign((current) => openElementPage(current, id, title))}
-          >
-            {elements.map((element) => (
-              <WireNode key={element.id} value={element.id}>
-                {element.label}
-              </WireNode>
-            ))}
-          </WireBoard>
+          <div className="board-card">
+            <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
+              {templateFor(what).title}
+            </AskMark>
+            <WireBoard
+              className="board"
+              positions={{ ...homes, ...design.places }}
+              selected={design.selected ?? ""}
+              titles={Object.fromEntries(elements.map((element) => [element.id, element.label]))}
+              onPositionsChange={(next) => onDesign((current) => rememberPlaces(current, next, homes))}
+              onSelectedChange={(id) => onDesign((current) => selectElement(current, id))}
+              onOpen={(id, title) => onDesign((current) => openElementPage(current, id, title))}
+            >
+              {elements.map((element) => (
+                <WireNode key={element.id} value={element.id}>
+                  {element.label}
+                </WireNode>
+              ))}
+            </WireBoard>
+          </div>
         )}
         <GapCards gaps={gaps} answers={answers} onSettle={(id) => onDesign((current) => settleDecision(current, id))} />
       </div>

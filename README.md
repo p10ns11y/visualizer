@@ -4,6 +4,8 @@ One screen. The flow graph owns the stage and the mode. Done hands the answers, 
 
 ![Fallback tiers](docs/diagrams/fallback-tiers.svg)
 
+Tier 1 is the [liturgy crate](packages/liturgy).
+
 ![Flow from asking to the handoff](docs/diagrams/pilot-flow.svg)
 
 ![One shared state](docs/diagrams/architecture-cockpit.svg)
@@ -22,7 +24,7 @@ flowchart LR
   advancedMode -->|Toggle| simpleMode
 ```
 
-The main script is 623 kB. Six Latin font files, 139 kB, load beside it.
+The main script is 625 kB. Six Latin font files, 139 kB, load beside it.
 
 ## Run
 

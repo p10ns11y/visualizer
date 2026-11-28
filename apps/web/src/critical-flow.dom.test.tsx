@@ -102,7 +102,7 @@ describe("flow screen", () => {
     expect(document.querySelector("[data-edit]")?.getAttribute("data-edit")).toBe("empty");
     expect(document.querySelector("[data-ask]")).toBeNull();
     expect(document.querySelectorAll("[data-view]")).toHaveLength(1);
-    const lines = [...document.querySelectorAll("[data-log] li")].map((item) => item.textContent);
+    const lines = [...document.querySelectorAll("[data-log] .log-text")].map((item) => item.textContent);
     expect(lines).toEqual([logLine({
       id: "log-1",
       stateVersion: 1,
@@ -141,7 +141,7 @@ describe("flow screen", () => {
     expect(document.querySelector("[data-view]")?.getAttribute("data-panel")).toBeNull();
     expect(document.querySelector("[data-ask]")?.textContent).toContain("What are you making?");
     expect(document.querySelectorAll("[data-log] li")).toHaveLength(5);
-    expect(document.querySelectorAll("[data-log] li").item(4).textContent).toContain("RESET ");
+    expect(document.querySelectorAll("[data-log] .log-text").item(4).textContent).toContain("RESET ");
   });
 
   function choose(name: string) {
@@ -271,7 +271,7 @@ describe("flow screen", () => {
     await click("Start");
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("building");
     expect(document.querySelector("[data-view]")?.textContent).toContain("Build");
-    const lines = [...document.querySelectorAll("[data-log] li")].map((item) => item.textContent);
+    const lines = [...document.querySelectorAll("[data-log] .log-text")].map((item) => item.textContent);
     expect(lines).toEqual(["START asking to editing", "START editing to choosing tools", "START choosing tools to building"]);
   });
 

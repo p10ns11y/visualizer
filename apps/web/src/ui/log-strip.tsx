@@ -20,7 +20,13 @@ export function LogStrip({ entries }: { entries: readonly FlowLogEntry[] }) {
           {entries.map((entry) => {
             const line = logLine(entry);
             return (
-              <li key={entry.id} data-event={entry.type} data-actor="you" aria-label={`YOU ${line}`}><span data-gem="garnet" aria-hidden="true"><GemMark size={8} /></span><span className="log-text">{line}</span></li>
+              <li key={entry.id} data-event={entry.type} data-actor="you">
+                <span data-gem="garnet" aria-hidden="true">
+                  <GemMark size={8} />
+                </span>
+                <span className="log-actor">YOU</span>
+                <span className="log-text">{line}</span>
+              </li>
             );
           })}
         </ol>

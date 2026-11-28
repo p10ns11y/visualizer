@@ -1,8 +1,8 @@
 # Visualizer v0 taste spec
 
-For Steward. Revised 28 Nov 2026, 22:20 (Europe/Stockholm): paper palette, twelve named gems, gem-tinted motion rather than star glyphs, one question at a time on narrow. Tokens, primitives and the transition choreography live in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md); the PR order is in [BUILD-PLAN.md](BUILD-PLAN.md); sources are in [refs/README.md](refs/README.md).
+For the implementer. Revised 28 Nov 2026, 22:20 (Europe/Stockholm): paper palette, twelve named gems, gem-tinted motion rather than star glyphs, one question at a time on narrow. Tokens, primitives and the transition choreography live in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md); the PR order is in [BUILD-PLAN.md](BUILD-PLAN.md); sources are in [refs/README.md](refs/README.md).
 
-Mocks: `mock-asking-wide.png`, `mock-asking-narrow.png` (390 px, one question at a time), `mock-delight-wide.png` (last gap closed, peridot chips and glow), `mock-gems.png` (swatch of all twelve). Earlier dark versions: `*.dark-v1.png`; the previous narrow layout: `mock-asking-narrow.v1.png`; the paper mocks before this gem pass: `*.v2.png`.
+The asking layout is wide and narrow (390 px, one question at a time). The last-gap picture is a peridot wash. The gem picture is a swatch of all twelve. Those pictures are not stored in this repo.
 
 ## Direction
 
@@ -13,7 +13,7 @@ A warm paper workbench. The live preview is the focal point; a pale blue-green t
 | Canvas | Paper `#F3EDE4`, cards `#FFF9F0`, inset panels `#F6F0E5`, 1 px warm border `#E3D9C9`, very soft shadow |
 | Signature colour | Tint `#E2EEE7`: quiet chips, tags, metric tiles |
 | Teal `#0F5C50` | Start, selected chip outline and text, focus ring. Never a fill on more than one control per screen |
-| Gems | Twelve named jewels (sapphire, emerald, amethyst, topaz, pearl, garnet, aquamarine, peridot, citrine, ruby, onyx, rose quartz). Mid, light and glow of each, and the meaning each one carries, are in DESIGN-SYSTEM §1.3 and `mock-gems.png`. Citrine is the former gold, now one gem among the others |
+| Gems | Twelve named jewels (sapphire, emerald, amethyst, topaz, pearl, garnet, aquamarine, peridot, citrine, ruby, onyx, rose quartz). Mid, light and glow of each, and the meaning each one carries, are in DESIGN-SYSTEM §1.3. Citrine is the former gold, now one gem among the others |
 | Type | Serif display (Newsreader) for the product name and question labels on narrow; sans (Inter) for UI; mono (JetBrains Mono) for ids, counts, tool names and tracked uppercase micro-labels |
 | Corners | Large and soft: chips pill, cards 16 px, frames 20 px |
 
@@ -107,7 +107,7 @@ Three moments and one agent chip. Motion, not glyphs: a gem-tinted glow, a short
 | Moment | Gem | What happens |
 |--------|-----|--------------|
 | First answer (`previewFirstLife`) | Citrine | The frame fills with content; a citrine glow; a burst of 3 chips at the frame's top edge |
-| Last gap closed (`gapClear`) | Peridot | The closing card settles in a peridot wash, a peridot hairline and glow on the frame, a burst of 5 chips rises from the card (see `mock-delight-wide.png`) |
+| Last gap closed (`gapClear`) | Peridot | The closing card settles in a peridot wash, a peridot hairline and glow on the frame, a burst of 5 chips rises from the card |
 | Done | Pearl | Start/Pause/Stop settle into Reset; a pearl glow and 4 chips at the finished frame; a teal tick in the chrome for 1 s |
 | Agent touch | Aquamarine | One 10 px faceted chip on the touched control's corner, plus the wash and ring |
 
@@ -136,7 +136,7 @@ Never at rest, never on every click, at most once per moment per run. Reduced mo
 | Log | `YOU` (garnet) vs `AGENT` (aquamarine) mark on every entry |
 | Pacing | Agent-made changes animate 25 % slower (capped at 320 ms) so a person can follow |
 
-## Before and after (apps/web/src at main `c47f673`)
+## Before and after (apps/web/src at main `a86b576`)
 
 | File | Before | After |
 |------|--------|-------|

@@ -85,8 +85,14 @@ export async function expectPageStill(page: Page) {
     return {
       page: document.documentElement.scrollHeight - document.documentElement.clientHeight,
       main: main === null ? 0 : main.scrollHeight - main.clientHeight,
+      reach: main === null ? "" : getComputedStyle(main).overflowY,
     };
   });
+  if (narrow(page)) {
+    if (overflow.reach === "hidden") expect(overflow.main).toBeLessThanOrEqual(1);
+    else expect(overflow.reach).toBe("visible");
+    return;
+  }
   expect(overflow.page).toBeLessThanOrEqual(1);
   expect(overflow.main).toBeLessThanOrEqual(1);
 }

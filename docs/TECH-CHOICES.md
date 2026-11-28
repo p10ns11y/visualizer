@@ -517,7 +517,7 @@ Checked off after the rebase onto `9ffd45d` and the bridge alignment.
 - [x] Checks green. Main script 622860 bytes. Six font files 139012 bytes. Screenshots under `docs/evidence/d1/`.
 - [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
 
-The three README diagrams are hand-written SVG in the paper, tint, and gem colours. No diagram package was added. The previous copies were read from git at `58ad12d^`. They had no host name, username, filesystem path, or personal data. Opportunity Finder wording, speak, sketch, Greenhouse, and Ashby do not describe this screen, so they are not in the redraw. After `origin/main` moved to `a86b576`, the Tier 1 label links to `packages/liturgy`, and the README docs list links to `packages/liturgy/README.md`. No new package. The design reference line now names the Framer site generator and links to `https://www.framer.com/`.
+The three README diagrams are hand-written SVG in the paper, tint, and gem colours. No diagram package was added. The previous copies were read from git at `58ad12d^`. They had no host name, username, filesystem path, or personal data. Opportunity Finder wording, speak, sketch, Greenhouse, and Ashby do not describe this screen, so they are not in the redraw. After `origin/main` moved to `a86b576`, the Tier 1 label links to `packages/liturgy`, and the README docs list links to `packages/liturgy/README.md`. No new package. The design reference line now names the Framer site generator and links to `https://www.framer.com/`. The preview frame fills its column. Editing and choosing tools use the same two-column grid as asking. `pnpm tokens:write` copies `tokenCss()` into `apps/web/src/tokens.css`. No new package.
 
 ## D2 narrow stepper and Chromium checks
 
@@ -532,6 +532,6 @@ The three README diagrams are hand-written SVG in the paper, tint, and gem colou
 
 ### Tail Plan
 
-- [x] Screenshots under `docs/evidence/d2/`. The wide frame matches the previous step. Forty samples, two frames each. Max ack 33.7 ms at 1× and 42.1 ms at 6×. Max frame 31.9 ms at 1× and 33.3 ms at 6×. Axe A/AA is empty.
+- [x] Screenshots under `docs/evidence/d2/`. The wide frame matches the previous step. Forty samples, two frames each. Max ack 33.9 ms at 1× and 37.7 ms at 6×. Max frame 30.9 ms at 1× and 29.8 ms at 6×. Axe A/AA is empty.
 - [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
 

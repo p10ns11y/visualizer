@@ -12,6 +12,7 @@
     "docs:mermaid": "tsx scripts/verify-mermaid.ts",
     "test:design": "playwright test --project=wide --project=narrow --project=clips",
     "test:design-motion": "playwright test --project=motion",
+    "tokens:write": "tsx scripts/write-tokens.ts",
     "build": "pnpm --filter @visualizer/web build",
     "dev": "pnpm --filter @visualizer/web dev"
   },

@@ -13,6 +13,8 @@
   --muted: #5E574C;
   --disabled: #8A8376;
   --danger: #A33A2E;
+  --on-teal: #FFF9F0;
+  --scrim: rgba(31, 27, 22, 0.18);
   --gem-sapphire: #3A5680;
   --gem-sapphire-light: #CAD4E2;
   --gem-sapphire-glow: rgba(58, 86, 128, 0.32);

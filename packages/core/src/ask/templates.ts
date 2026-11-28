@@ -59,7 +59,6 @@ export const templates = {
     chrome: "browser",
     url: "northwind.studio / workspace",
     nodes: [
-      { kind: "toolbar", label: "Workspace", items: ["Overview", "Billing", "Team"] },
       { kind: "meter", label: "Usage", value: 62 },
       {
         kind: "tabs",

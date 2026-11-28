@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 820" width="100%" role="img" aria-labelledby="archTitle archDesc">
   <title id="archTitle">One shared state</title>
-  <desc id="archDesc">Mode and stage views share one typed state. The state holds ui-sdk primitives, typed contracts, the stateVersion guard, and the Stop banner. One screen shows the current view. WebMCP reads and acts through an allow list. Done writes the handoff.v1 export.</desc>
+  <desc id="archDesc">Mode and stage views share one typed state. The state holds ui-sdk primitives, typed contracts, and the stateVersion guard. Stop reaches done from live or paused. One screen shows the current view. WebMCP reads and acts through an allow list. Done writes the handoff.v1 export.</desc>
   <defs>
     <style type="text/css"><![CDATA[
       .sans { font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
@@ -56,9 +56,9 @@
   <rect x="580" y="524" width="270" height="96" rx="12" fill="#D6D3CE" stroke="#3A3530"/>
   <text class="sans" x="600" y="562" font-size="16" font-weight="600" fill="#1F1B16">stateVersion guard</text>
   <text class="sans" x="600" y="588" font-size="15" fill="#5E574C">Stale writes do not land</text>
-  <rect x="866" y="524" width="282" height="96" rx="12" fill="#1F1B16"/>
-  <text class="sans" x="886" y="568" font-size="18" font-weight="600" fill="#FFF9F0">Stop</text>
-  <text class="sans" x="886" y="594" font-size="15" fill="#E4DCCF">Banner on the shared state</text>
+  <rect x="866" y="524" width="282" height="96" rx="12" fill="#E4C9CD" stroke="#9A3A48"/>
+  <text class="sans" x="886" y="562" font-size="16" font-weight="600" fill="#1F1B16">Stop reaches done</text>
+  <text class="sans" x="886" y="588" font-size="15" fill="#5E574C">From live or from paused</text>
 
   <line x1="600" y1="644" x2="600" y2="680" stroke="#5E574C" stroke-width="1.6" marker-end="url(#archArrow)"/>
 
