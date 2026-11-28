@@ -2,35 +2,80 @@ import { Button } from "@ui-sdk/react/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
 import {
   emptyDesign,
+  emptyTools,
   openGaps,
+  settleDecision,
   viewFor,
   type Answers,
   type Design,
   type FlowState,
   type QuestionId,
+  type ToolChoices,
   type ViewNode,
 } from "@visualizer/core";
+import { lazy, Suspense } from "react";
 import { AskView } from "./ask-view.js";
 import { StageMark } from "./stage-mark.js";
+
+const EditView = lazy(() => import("./edit-view.js"));
+const ToolsView = lazy(() => import("./tools-view.js"));
 
 function ViewNodeView({
   node,
   stage,
   answers,
   design,
+  tools,
   onAnswer,
+  onDesign,
+  onTools,
 }: {
   node: ViewNode;
   stage: FlowState["stage"];
   answers: Answers;
   design: Design;
+  tools: ToolChoices;
   onAnswer: (id: QuestionId, value: string) => void;
+  onDesign: (update: (current: Design) => Design) => void;
+  onTools: (next: ToolChoices) => void;
 }) {
   switch (node.kind) {
     case "stage-mark":
       return <StageMark stage={stage} />;
     case "ask":
-      return <AskView answers={answers} gaps={openGaps(answers, design)} onAnswer={onAnswer} />;
+      return (
+        <AskView
+          answers={answers}
+          gaps={openGaps(answers, design)}
+          onAnswer={onAnswer}
+          onSettle={(id) => onDesign((current) => settleDecision(current, id))}
+        />
+      );
+    case "edit":
+      return (
+        <Suspense fallback={null}>
+          <EditView
+            answers={answers}
+            design={design}
+            tools={tools}
+            onAnswer={onAnswer}
+            onDesign={onDesign}
+          />
+        </Suspense>
+      );
+    case "tools":
+      return (
+        <Suspense fallback={null}>
+          <ToolsView
+            answers={answers}
+            design={design}
+            tools={tools}
+            onAnswer={onAnswer}
+            onDesign={onDesign}
+            onTools={onTools}
+          />
+        </Suspense>
+      );
     case "button":
       return <Button onClick={() => undefined}>{node.label}</Button>;
     case "collapsible":
@@ -51,12 +96,18 @@ export function StageView({
   flow,
   answers,
   design = emptyDesign,
+  tools = emptyTools,
   onAnswer,
+  onDesign = () => undefined,
+  onTools = () => undefined,
 }: {
   flow: FlowState;
   answers: Answers;
   design?: Design;
+  tools?: ToolChoices;
   onAnswer: (id: QuestionId, value: string) => void;
+  onDesign?: (update: (current: Design) => Design) => void;
+  onTools?: (next: ToolChoices) => void;
 }) {
   const spec = viewFor(flow.mode, flow.stage);
   const later = spec.nodes.some((node) => node.kind === "collapsible");
@@ -74,7 +125,10 @@ export function StageView({
           stage={spec.stage}
           answers={answers}
           design={design}
+          tools={tools}
           onAnswer={onAnswer}
+          onDesign={onDesign}
+          onTools={onTools}
         />
       ))}
     </section>

@@ -2,15 +2,19 @@ import {
   answerQuestion,
   applyFlowEvent,
   createFlow,
+  designForTemplate,
   emptyDesign,
+  emptyTools,
   flowCan,
   logLine,
   recentLog,
   stageLine,
   type Answers,
+  type Design,
   type FlowEvent,
   type FlowState,
   type QuestionId,
+  type ToolChoices,
 } from "@visualizer/core";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { connectModelContext } from "./agent.js";
@@ -27,17 +31,32 @@ const controls: ReadonlyArray<{ type: FlowEvent["type"]; label: string }> = [
 export function App() {
   const [flow, setFlow] = useState<FlowState>(() => createFlow());
   const [answers, setAnswers] = useState<Answers>({});
+  const [design, setDesign] = useState<Design>(() => emptyDesign);
+  const [tools, setTools] = useState<ToolChoices>(() => emptyTools);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
+  function onDesign(update: (current: Design) => Design) {
+    setDesign((current) => update(current));
+  }
+
   function onAnswer(id: QuestionId, value: string) {
-    setAnswers((current) => answerQuestion(current, id, value));
+    const next = answerQuestion(answers, id, value);
+    setAnswers(next);
+    if (id === "what" && next.what !== answers.what) {
+      setDesign((current) => designForTemplate(current, next.what));
+    }
   }
 
   useEffect(() => connectModelContext(document), []);
 
   function send(event: FlowEvent) {
     const result = applyFlowEvent(flow, flow.stateVersion, event);
-    if (result.ok) setFlow(result.state);
+    if (!result.ok) return;
+    setFlow(result.state);
+    if (event.type === "RESET") {
+      setDesign(emptyDesign);
+      setTools(emptyTools);
+    }
   }
 
   return (
@@ -78,7 +97,15 @@ export function App() {
           </Suspense>
         ) : null}
       </div>
-      <StageView flow={flow} answers={answers} design={emptyDesign} onAnswer={onAnswer} />
+      <StageView
+        flow={flow}
+        answers={answers}
+        design={design}
+        tools={tools}
+        onAnswer={onAnswer}
+        onDesign={onDesign}
+        onTools={setTools}
+      />
       <h2 id="event-log-heading">Event log</h2>
       <ol className="log" data-log="true" aria-labelledby="event-log-heading">
         {recentLog(flow.eventLog).map((entry) => (

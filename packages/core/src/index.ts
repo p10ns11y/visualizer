@@ -21,8 +21,23 @@ export {
   encodeGaps,
   gapRules,
   openGaps,
+  settleDecision,
 } from "./ask/gaps.js";
-export type { DecisionId, Design, Gap } from "./ask/gaps.js";
+export type { DecisionId, Design, DesignPage, Gap, Place } from "./ask/gaps.js";
+export {
+  closeReading,
+  designForTemplate,
+  encodeDesign,
+  nudgeElement,
+  openElementPage,
+  placeElement,
+  rememberPlaces,
+  selectElement,
+} from "./edit/design.js";
+export { elementLabel, homePlace, homePlaces, placeStep, wireElements } from "./edit/elements.js";
+export type { WireElement } from "./edit/elements.js";
+export { choicesFrom, emptyTools, encodeTools, toggleTool, toolPresets } from "./tools/presets.js";
+export type { ToolChoices, ToolId } from "./tools/presets.js";
 export { viewFor, viewMap } from "./view/map.js";
 export type { ViewNode, ViewSpec } from "./view/map.js";
 export { applyFlowEvent, createFlow, flowCan, flowValueKey, readFlowValue } from "./flow/apply.js";

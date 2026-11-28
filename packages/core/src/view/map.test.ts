@@ -13,19 +13,29 @@ describe("view map", () => {
         expect(spec.mode).toBe(mode);
         expect(spec.stage).toBe(stage);
         expect(spec.nodes[0]).toEqual({ kind: "stage-mark" });
-        expect(spec.nodes[1]?.kind).toBe(stage === "asking" ? "ask" : "button");
+        const body =
+          stage === "asking"
+            ? "ask"
+            : stage === "editing"
+              ? "edit"
+              : stage === "choosingTools"
+                ? "tools"
+                : "button";
+        expect(spec.nodes[1]?.kind).toBe(body);
       }
     }
   });
 
-  it("gives asking an ask region and keeps a placeholder for the other stages", () => {
+  it("gives asking, editing, and tools their own regions", () => {
     expect(viewFor("simple", "asking").nodes[1]).toEqual({ kind: "ask" });
+    expect(viewFor("simple", "editing").nodes[1]).toEqual({ kind: "edit" });
+    expect(viewFor("simple", "choosingTools").nodes[1]).toEqual({ kind: "tools" });
     const labels = flowStages.flatMap((stage) => {
       const node = viewFor("simple", stage).nodes[1];
       return node?.kind === "button" ? [node.label] : [];
     });
     expect(new Set(labels).size).toBe(labels.length);
-    expect(labels).toEqual(["Preview", "Tools", "Build", "Done"]);
+    expect(labels).toEqual(["Build", "Done"]);
     for (const stage of flowStages) {
       const simple = viewFor("simple", stage);
       const advanced = viewFor("advanced", stage);

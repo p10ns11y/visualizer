@@ -3,6 +3,8 @@ import type { FlowMode, FlowStage } from "../flow/schema.js";
 export type ViewNode =
   | { kind: "stage-mark" }
   | { kind: "ask" }
+  | { kind: "edit" }
+  | { kind: "tools" }
   | { kind: "button"; label: string }
   | { kind: "collapsible"; label: "later" };
 
@@ -12,16 +14,18 @@ export type ViewSpec = {
   nodes: readonly ViewNode[];
 };
 
-function placeLabel(stage: Exclude<FlowStage, "asking">): string {
+function body(stage: FlowStage): ViewNode {
   switch (stage) {
+    case "asking":
+      return { kind: "ask" };
     case "editing":
-      return "Preview";
+      return { kind: "edit" };
     case "choosingTools":
-      return "Tools";
+      return { kind: "tools" };
     case "building":
-      return "Build";
+      return { kind: "button", label: "Build" };
     case "done":
-      return "Done";
+      return { kind: "button", label: "Done" };
     default: {
       const unreachable: never = stage;
       return unreachable;
@@ -30,9 +34,7 @@ function placeLabel(stage: Exclude<FlowStage, "asking">): string {
 }
 
 function spec(mode: FlowMode, stage: FlowStage): ViewSpec {
-  const nodes: ViewNode[] = [{ kind: "stage-mark" }];
-  if (stage === "asking") nodes.push({ kind: "ask" });
-  else nodes.push({ kind: "button", label: placeLabel(stage) });
+  const nodes: ViewNode[] = [{ kind: "stage-mark" }, body(stage)];
   if (mode === "advanced") nodes.push({ kind: "collapsible", label: "later" });
   return { mode, stage, nodes };
 }
