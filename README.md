@@ -1,8 +1,8 @@
 # Visualizer
 
-One screen. Asking shows questions beside a preview, and the event log.
+One screen. The preview can be moved, and the event log.
 
-![Flow screen](docs/evidence/step-4-wide.png)
+![Flow screen](docs/evidence/step-5-wide.png)
 
 ## Run
 

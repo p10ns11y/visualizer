@@ -19,6 +19,23 @@ describe("flow screen", () => {
   beforeEach(() => {
     Element.prototype.getAnimations = () => [];
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    if (typeof window.PointerEvent === "undefined") {
+      class PointerEvent extends MouseEvent {
+        pointerId: number;
+        pointerType: string;
+        isPrimary: boolean;
+        constructor(
+          type: string,
+          init: MouseEventInit & { pointerId?: number; pointerType?: string; isPrimary?: boolean } = {},
+        ) {
+          super(type, init);
+          this.pointerId = init.pointerId ?? 1;
+          this.pointerType = init.pointerType ?? "mouse";
+          this.isPrimary = init.isPrimary ?? true;
+        }
+      }
+      Object.defineProperty(window, "PointerEvent", { configurable: true, writable: true, value: PointerEvent });
+    }
     host = document.createElement("div");
     document.body.append(host);
     root = createRoot(host);
@@ -77,7 +94,7 @@ describe("flow screen", () => {
     await click("Start");
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("editing");
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("editing");
-    expect(document.querySelector("[data-view]")?.textContent).toContain("Preview");
+    expect(document.querySelector("[data-edit]")?.getAttribute("data-edit")).toBe("empty");
     expect(document.querySelector("[data-ask]")).toBeNull();
     expect(document.querySelectorAll("[data-view]")).toHaveLength(1);
     const lines = [...document.querySelectorAll("[data-log] li")].map((item) => item.textContent);
@@ -162,5 +179,90 @@ describe("flow screen", () => {
     expect(gapIds()).toEqual(["dataSource", "auth", "hosting"]);
     expect(document.querySelectorAll("[data-log] li")).toHaveLength(0);
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("asking");
+  });
+
+  function element(id: string): HTMLElement {
+    const found = document.querySelector(`[data-element="${id}"]`);
+    if (!(found instanceof HTMLElement)) throw new Error(`Missing ${id}`);
+    return found;
+  }
+
+  function pointer(type: string, x: number, y: number, buttons: number) {
+    const init = {
+      bubbles: true,
+      cancelable: true,
+      button: 0,
+      buttons,
+      clientX: x,
+      clientY: y,
+      pointerId: 1,
+      pointerType: "mouse",
+      isPrimary: true,
+    };
+    if (typeof PointerEvent === "function") return new PointerEvent(type, init);
+    const event = new MouseEvent(type, init);
+    Object.assign(event, { pointerId: 1, pointerType: "mouse", isPrimary: true });
+    return event;
+  }
+
+  it("CF-03 moves one element, updates the gap cards, and reaches building with no tool choice", async () => {
+    render();
+    choose("Website");
+    expect(gapIds()).toEqual(["hosting"]);
+    await click("Start");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("editing");
+    expect(document.querySelector("[data-edit]")?.getAttribute("data-edit")).toBe("website");
+    const read = element("website-2");
+    expect(read.textContent).toBe("Read");
+    expect(read.getAttribute("data-x")).toBe("8");
+    read.focus();
+    await act(async () => {
+      read.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "ArrowRight",
+          altKey: true,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    expect(element("website-2").getAttribute("data-x")).not.toBe("8");
+    expect(gapIds()).toEqual(["hosting", "layout"]);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(1);
+    const before = element("website-2").getAttribute("data-x");
+    await act(async () => {
+      const node = element("website-2");
+      node.dispatchEvent(pointer("pointerdown", 30, 40, 1));
+      document.dispatchEvent(pointer("pointermove", 80, 40, 1));
+      document.dispatchEvent(pointer("pointerup", 80, 40, 0));
+    });
+    expect(element("website-2").getAttribute("data-x")).not.toBe(before);
+    expect(gapIds()).toContain("layout");
+    await act(async () => {
+      const node = element("website-2");
+      node.dispatchEvent(pointer("pointerdown", 12, 12, 1));
+      node.dispatchEvent(pointer("pointerup", 12, 12, 0));
+      node.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 12, clientY: 12 }));
+    });
+    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
+    expect(document.querySelector(".page-title")?.textContent).toBe("Read");
+    expect(gapIds()).toEqual(["hosting", "layout", "route"]);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(1);
+    await click("Back");
+    expect(document.querySelector("[data-page]")).toBeNull();
+    expect(gapIds()).toEqual(["hosting", "layout", "route"]);
+    await click("Start");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("choosingTools");
+    expect(document.querySelector("[data-tools]")?.getAttribute("data-tools")).toBe("");
+    for (const name of ["TypeScript", "React", "Vite"]) {
+      const tool = [...document.querySelectorAll("button")].find((item) => item.textContent === name);
+      expect(tool, name).toBeInstanceOf(HTMLButtonElement);
+      expect(tool?.getAttribute("aria-pressed")).not.toBe("true");
+    }
+    await click("Start");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("building");
+    expect(document.querySelector("[data-view]")?.textContent).toContain("Build");
+    const lines = [...document.querySelectorAll("[data-log] li")].map((item) => item.textContent);
+    expect(lines).toEqual(["START asking to editing", "START editing to choosing tools", "START choosing tools to building"]);
   });
 });

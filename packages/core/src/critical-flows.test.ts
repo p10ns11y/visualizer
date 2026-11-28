@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { emptyDesign, openGaps } from "./ask/gaps.js";
 import { templateFor } from "./ask/templates.js";
+import { homePlace, placeStep } from "./edit/elements.js";
+import { nudgeElement } from "./edit/design.js";
+import { emptyTools } from "./tools/presets.js";
 import { applyFlowEvent, createFlow } from "./flow/apply.js";
 import { flowModes, flowStages, logLine } from "./flow/schema.js";
 import { shellScreen, shellScreenDocument } from "./shell.js";
@@ -43,5 +46,29 @@ describe("flow screen", () => {
     const next = openGaps({ what: "website", who: "users" }, emptyDesign).map((gap) => gap.id);
     expect(next).toEqual(["auth", "hosting"]);
     expect(start.eventLog).toEqual([]);
+  });
+
+  it("CF-03 moves one element, recomputes gaps, and reaches building with no tool choice", () => {
+    const start = createFlow();
+    expect(viewFor("simple", "editing").nodes[1]).toEqual({ kind: "edit" });
+    expect(viewFor("simple", "choosingTools").nodes[1]).toEqual({ kind: "tools" });
+    const moved = nudgeElement(emptyDesign, "website-2", placeStep, 0, homePlace(2));
+    expect(openGaps({ what: "website" }, emptyDesign).map((gap) => gap.id)).toEqual(["hosting"]);
+    expect(openGaps({ what: "website" }, moved).map((gap) => gap.id)).toEqual(["hosting", "layout"]);
+    expect(emptyTools.picked).toEqual([]);
+    expect(start.eventLog).toEqual([]);
+    const editing = applyFlowEvent(start, start.stateVersion, { type: "START" });
+    expect(editing.ok).toBe(true);
+    if (!editing.ok) return;
+    expect(editing.state.stage).toBe("editing");
+    const choosing = applyFlowEvent(editing.state, editing.state.stateVersion, { type: "START" });
+    expect(choosing.ok).toBe(true);
+    if (!choosing.ok) return;
+    expect(choosing.state.stage).toBe("choosingTools");
+    const building = applyFlowEvent(choosing.state, choosing.state.stateVersion, { type: "START" });
+    expect(building.ok).toBe(true);
+    if (!building.ok) return;
+    expect(building.state.stage).toBe("building");
+    expect(building.state.eventLog.map((entry) => entry.type)).toEqual(["START", "START", "START"]);
   });
 });

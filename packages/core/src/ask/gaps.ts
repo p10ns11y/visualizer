@@ -8,7 +8,14 @@ import {
   type WhoKind,
 } from "./questions.js";
 
-export const decisionIds = ["dataSource", "auth", "hosting", "distribution"] as const;
+export const decisionIds = [
+  "dataSource",
+  "auth",
+  "hosting",
+  "distribution",
+  "layout",
+  "route",
+] as const;
 export type DecisionId = (typeof decisionIds)[number];
 
 export const decisionLabel = {
@@ -16,6 +23,8 @@ export const decisionLabel = {
   auth: "Auth",
   hosting: "Hosting",
   distribution: "Distribution",
+  layout: "Layout",
+  route: "Route",
 } as const satisfies Record<DecisionId, string>;
 
 export type Gap = {
@@ -23,11 +32,31 @@ export type Gap = {
   label: string;
 };
 
-export type Design = {
-  readonly settled: readonly DecisionId[];
+export type Place = {
+  readonly x: number;
+  readonly y: number;
 };
 
-export const emptyDesign: Design = { settled: [] };
+export type DesignPage = {
+  readonly id: string;
+  readonly title: string;
+};
+
+export type Design = {
+  readonly settled: readonly DecisionId[];
+  readonly selected?: string;
+  readonly places?: Readonly<Record<string, Place>>;
+  readonly pages?: readonly DesignPage[];
+  readonly reading?: string;
+};
+
+export const emptyDesign: Design = {
+  settled: [],
+  selected: "",
+  places: {},
+  pages: [],
+  reading: "",
+};
 
 export const gapRules = {
   what: {
@@ -75,11 +104,19 @@ function decisionsFor(answers: Answers, id: QuestionId): readonly DecisionId[] {
   }
 }
 
+function designDecisions(design: Design): readonly DecisionId[] {
+  const extra: DecisionId[] = [];
+  if (design.places !== undefined && Object.keys(design.places).length > 0) extra.push("layout");
+  if (design.pages !== undefined && design.pages.length > 0) extra.push("route");
+  return extra;
+}
+
 export function openGaps(answers: Answers, design: Design): Gap[] {
   const required = new Set<DecisionId>();
   for (const question of questions) {
     for (const decision of decisionsFor(answers, question.id)) required.add(decision);
   }
+  for (const decision of designDecisions(design)) required.add(decision);
   const settled = new Set(design.settled);
   return decisionIds
     .filter((id) => required.has(id) && !settled.has(id))

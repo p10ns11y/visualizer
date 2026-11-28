@@ -5,8 +5,12 @@ flowchart LR
   flowGraph[Flow graph] --> viewMap[View map]
   viewMap --> screen[One screen]
   questions[Questions] --> preview[Preview]
+  preview --> edit[Edit]
+  edit --> tools[Tools]
   rules[Gap rules] --> cards[Gap cards]
   preview --> screen
+  edit --> screen
+  tools --> screen
   cards --> screen
   webmcp[WebMCP] --> screen
   screen --> uiSdk[ui-sdk]
@@ -26,6 +30,6 @@ flowchart LR
   advancedMode -->|Toggle| simpleMode
 ```
 
-The flow graph owns the stage and the mode. The view map picks one spec for that pair. The screen shows that spec, the stage line, and the event log. Asking puts questions beside a preview. Gap cards are the open decisions for those answers, and an ask mark exposes both to `snapshot`. Advanced mode adds one later panel. A stage mark exposes `stage` to `snapshot`. WebMCP registers `snapshot`, `act`, and `query`. Its allow callback accepts component actions only. Start moves the stage, Pause holds it, and Stop reaches done. Reset after done returns to asking, live, and simple. The mode toggle sits in Settings, off the main screen, along the bottom on a narrow screen, and does not change the stage. Settings loads when it opens. A log line is written only when the machine takes the event. The stored log keeps the latest 200 lines. The screen shows the latest 20.
+The flow graph owns the stage and the mode. The view map picks one spec for that pair. The screen shows that spec, the stage line, and the event log. Asking puts questions beside a preview. Editing moves that preview and opens a page in the app. Choosing tools records a preset. Gap cards follow the answers and the design. An ask mark exposes the answers and the open gaps. A board mark exposes the design and the tool picks. Advanced mode adds one later panel. A stage mark exposes `stage` to `snapshot`. WebMCP registers `snapshot`, `act`, and `query`. Its allow callback accepts component actions only. Start moves the stage, Pause holds it, and Stop reaches done. Reset after done returns to asking, live, and simple. The mode toggle sits in Settings, off the main screen, along the bottom on a narrow screen, and does not change the stage. Settings loads when it opens. A log line is written only when the machine takes the event. The stored log keeps the latest 200 lines. The screen shows the latest 20.
 
 [`adaptate`](https://github.com/p10ns11y/adaptate) checks the screen schema. The flow graph is the only state machine. Core keeps importing `xstate`, `@adaptate/core`, and `@adaptate/utils`. `scripts/fetch-ref.sh` still fetches the reading copies.

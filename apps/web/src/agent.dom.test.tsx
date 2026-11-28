@@ -1,7 +1,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { allowComponentAction, askMarkName, stageMarkName } from "./allow.js";
+import { allowComponentAction, askMarkName, boardMarkName, stageMarkName } from "./allow.js";
 import { agent, connectModelContext } from "./agent.js";
 import { App } from "./App.js";
 
@@ -33,6 +33,12 @@ function liveAsk(
   return components.find((item) => item.component === askMarkName && item.offPage !== true);
 }
 
+function liveBoard(
+  components: readonly { component: string; offPage?: boolean; design?: unknown; tools?: unknown }[],
+) {
+  return components.find((item) => item.component === boardMarkName && item.offPage !== true);
+}
+
 function choose(name: string) {
   const label = [...document.querySelectorAll("[data-choice]")].find(
     (item) => item.textContent?.trim() === name,
@@ -50,6 +56,12 @@ describe("component allow", () => {
     expect(allowComponentAction({ component: stageMarkName, action: "setStage" })).toBe(false);
     expect(allowComponentAction({ component: stageMarkName, action: "press" })).toBe(false);
     expect(allowComponentAction({ component: askMarkName, action: "press" })).toBe(false);
+    expect(allowComponentAction({ component: "wire-board", action: "nudge" })).toBe(true);
+    expect(allowComponentAction({ component: "wire-board", action: "open" })).toBe(true);
+    expect(allowComponentAction({ component: "wire-board", action: "select" })).toBe(true);
+    expect(allowComponentAction({ component: "toggle", action: "setPressed" })).toBe(true);
+    expect(allowComponentAction({ component: boardMarkName, action: "nudge" })).toBe(false);
+    expect(allowComponentAction({ component: boardMarkName, action: "setPressed" })).toBe(false);
   });
 });
 
@@ -133,5 +145,63 @@ describe("bridge", () => {
     });
     expect(refused).toMatchObject({ ok: false });
     expect(document.querySelector("[data-stage-mark]")?.getAttribute("data-stage-mark")).toBe("asking");
+  });
+
+  it("reads design and tool choices, and edits through component actions", async () => {
+    render();
+    act(() => {
+      choose("Website");
+    });
+    await act(async () => {
+      [...document.querySelectorAll("button")].find((item) => item.textContent === "Start")?.click();
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(liveBoard(agent.snapshot())?.design).toBe("selected=;places=;pages=;reading=");
+    expect(liveBoard(agent.snapshot())?.tools).toBe("");
+    let moved: { ok: boolean } | undefined;
+    await act(async () => {
+      moved = await agent.act({
+        steps: [{ ref: "Wireframe", action: "nudge", args: ["website-2"] }],
+      });
+    });
+    expect(moved?.ok).toBe(true);
+    expect(String(liveBoard(agent.snapshot())?.design)).toContain("website-2@");
+    expect(document.querySelector("[data-gap='layout']")).not.toBeNull();
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(1);
+    let opened: { ok: boolean } | undefined;
+    await act(async () => {
+      opened = await agent.act({
+        steps: [{ ref: "Wireframe", action: "open", args: ["website-2"] }],
+      });
+    });
+    expect(opened?.ok).toBe(true);
+    expect(String(liveBoard(agent.snapshot())?.design)).toContain("pages=website-2");
+    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
+    const refused = await agent.act({
+      steps: [{ ref: "editing", action: "setStage", args: ["done"] }],
+    });
+    expect(refused.ok).toBe(false);
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("editing");
+    await act(async () => {
+      [...document.querySelectorAll("button")].find((item) => item.textContent === "Back")?.click();
+    });
+    await act(async () => {
+      [...document.querySelectorAll("button")].find((item) => item.textContent === "Start")?.click();
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    let picked: { ok: boolean } | undefined;
+    await act(async () => {
+      picked = await agent.act({
+        steps: [{ ref: "TypeScript", action: "setPressed", args: [true] }],
+      });
+    });
+    expect(picked?.ok).toBe(true);
+    expect(liveBoard(agent.snapshot())?.tools).toBe("typescript");
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("choosingTools");
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(2);
   });
 });

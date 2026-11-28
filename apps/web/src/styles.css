@@ -134,6 +134,70 @@ h2 {
   background: #1c1915;
 }
 
+.edit,
+.tools {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  overflow: hidden;
+}
+
+.board,
+.page-stub,
+.tool-list {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.board {
+  position: relative;
+  border: 1px solid #1c1915;
+  border-radius: 0.75rem;
+}
+
+.board [data-element] {
+  border: 1px solid #1c1915;
+  border-radius: 999px;
+  padding: 0.15rem 0.55rem;
+  background: #f3eee6;
+  user-select: none;
+}
+
+.board [data-selected="true"] {
+  background: #1c1915;
+  color: #f3eee6;
+}
+
+.page-stub {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  border: 1px solid #1c1915;
+  border-radius: 0.75rem;
+  padding: 0.7rem 0.8rem;
+}
+
+.edit-hint {
+  font-size: 0.85rem;
+}
+
+.tool-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 0.4rem;
+}
+
+.tool-list button[aria-pressed="true"],
+.tool-list button[data-pressed] {
+  background: #1c1915;
+  color: #f3eee6;
+}
+
 .gaps {
   display: flex;
   flex-wrap: wrap;
