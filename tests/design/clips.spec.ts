@@ -28,11 +28,10 @@ test("one clip per stage", async ({ browser }) => {
       if (stage === "asking") await page.getByRole("button", { name: "Reset", exact: true }).click();
       else await page.getByRole("button", { name: "Start", exact: true }).click();
       await expect(page.locator("[data-view]")).toHaveAttribute("data-view", stage);
-      await page.locator("#stage-line").evaluate(
-        () => new Promise((resolve) => {
-          window.setTimeout(resolve, 500);
-        }),
-      );
+      await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", stage);
+      await expect.poll(async () =>
+        page.evaluate(() => document.getAnimations().filter((item) => item.playState === "running").length),
+      ).toBe(0);
       const video = page.video();
       await context.close();
       await video?.saveAs(`${dir}/${stage}-${viewport.name}.webm`);
