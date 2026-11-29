@@ -252,4 +252,27 @@ describe("bridge", () => {
     expect(next.log?.[0]?.actor).toBe("agent");
     expect(animations.length).toBeGreaterThan(0);
   });
+
+  it("stamps agent pace when the registered act tool runs", async () => {
+    const { tools } = installHost();
+    HTMLElement.prototype.animate = function animate() {
+      return {
+        finished: new Promise<Animation>(() => undefined),
+        cancel() {
+          return undefined;
+        },
+      } as Animation;
+    };
+    render();
+    let pressed: { ok?: boolean } | undefined;
+    await act(async () => {
+      pressed = (await tools.get("act")?.execute({
+        steps: [{ ref: "Start", action: "press" }],
+      })) as { ok?: boolean } | undefined;
+    });
+    expect(pressed?.ok).toBe(true);
+    expect(document.documentElement.dataset.changeSource).toBe("agent");
+    expect(document.documentElement.dataset.agentPace).toBe("on");
+    expect(document.querySelector("[data-agent-touch='true']")).not.toBeNull();
+  });
 });

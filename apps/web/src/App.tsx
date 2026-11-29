@@ -21,7 +21,7 @@ import {
 } from "@visualizer/core";
 import { lazy, Suspense, useEffect, useRef, useState, useTransition } from "react";
 import { connectModelContext } from "./agent.js";
-import { readActor, watchAgentActs } from "./motion/agent-watch.js";
+import { readActor, trackAgentAct, watchAgentActs } from "./motion/agent-watch.js";
 import { burst, clearBursts } from "./motion/burst.js";
 import { HoldChrome } from "./motion/chrome.js";
 import { commit } from "./motion/commit.js";
@@ -83,7 +83,7 @@ function FlowScreen() {
   const gaps = openGaps(answers, design);
   designRef.current = design;
 
-  useEffect(() => connectModelContext(document), []);
+  useEffect(() => connectModelContext(document, trackAgentAct), []);
 
   useEffect(() => watchAgentActs(() => layerRef.current), []);
 

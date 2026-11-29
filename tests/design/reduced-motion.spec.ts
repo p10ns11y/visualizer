@@ -12,16 +12,19 @@ test("reduced motion frames stay still", async ({ page }) => {
   await mkdir(dir, { recursive: true });
   await mkdir(saved, { recursive: true });
   await open(page);
-  const props = await page.evaluate(async () => {
+  const sampled = await page.evaluate(async () => {
     const seen = new Set<string>();
+    let maxDuration = 0;
     const button = [...document.querySelectorAll("button")].find((item) => item.textContent === "Start");
     if (button instanceof HTMLElement) button.click();
     const started = performance.now();
     while (performance.now() - started < 200) {
       for (const animation of document.getAnimations()) {
         const effect = animation.effect;
-        if (!(effect instanceof KeyframeEffect)) continue;
+        if (effect === null) continue;
         const timing = effect.getComputedTiming();
+        if (typeof timing.duration === "number" && timing.duration > maxDuration) maxDuration = timing.duration;
+        if (!(effect instanceof KeyframeEffect)) continue;
         if (timing.duration === 0) continue;
         const frames = effect.getKeyframes();
         const keys = new Set<string>();
@@ -41,9 +44,11 @@ test("reduced motion frames stay still", async ({ page }) => {
         requestAnimationFrame(() => resolve());
       });
     }
-    return [...seen];
+    return { props: [...seen], maxDuration };
   });
-  for (const key of props) expect(banned).not.toContain(key);
+  for (const key of sampled.props) expect(banned).not.toContain(key);
+  expect(sampled.maxDuration).toBeGreaterThan(0);
+  expect(sampled.maxDuration).toBeLessThanOrEqual(80);
   for (const stage of stages) {
     await reach(page, stage);
     await expect.poll(async () =>

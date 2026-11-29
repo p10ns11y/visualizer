@@ -85,12 +85,19 @@ html[data-agent-pace="on"] {
 
 [data-slot="preview-frame"] {
   position: relative;
+  isolation: isolate;
 }
 
 [data-slot="preview-frame"]::before {
   inset: 0;
   border-radius: inherit;
   opacity: 0;
+  z-index: 0;
+}
+
+[data-slot="preview-frame"] > * {
+  position: relative;
+  z-index: 1;
 }
 
 [data-agent-touch="true"] {
@@ -425,7 +432,7 @@ html[data-agent-pace="on"] {
     opacity: 0;
   }
   35% {
-    opacity: 1;
+    opacity: 0.4;
   }
   100% {
     opacity: 0;
@@ -545,42 +552,42 @@ html[data-agent-pace="on"] {
 
 @media (prefers-reduced-motion: reduce) {
   :root::view-transition-group(*),
-  ::view-transition-old(*),
-  ::view-transition-new(*),
-  ::view-transition-image-pair(*),
-  ::view-transition-group(.vt-hold),
-  ::view-transition-old(.vt-hold),
-  ::view-transition-new(.vt-hold),
-  ::view-transition-old(.vt-enter-forward),
-  ::view-transition-new(.vt-enter-forward),
-  ::view-transition-old(.vt-exit-forward),
-  ::view-transition-new(.vt-exit-forward),
-  ::view-transition-group(.vt-enter-forward),
-  ::view-transition-group(.vt-exit-forward),
-  ::view-transition-group(.vt-enter-fade),
-  ::view-transition-group(.vt-exit-fade),
-  ::view-transition-group(.vt-enter-back),
-  ::view-transition-group(.vt-exit-back),
-  ::view-transition-old(.vt-enter-fade),
-  ::view-transition-new(.vt-enter-fade),
-  ::view-transition-old(.vt-exit-fade),
-  ::view-transition-new(.vt-exit-fade),
-  ::view-transition-old(.vt-enter-back),
-  ::view-transition-new(.vt-enter-back),
-  ::view-transition-old(.vt-exit-back),
-  ::view-transition-new(.vt-exit-back),
-  ::view-transition-old(.vt-morph),
-  ::view-transition-new(.vt-morph),
-  ::view-transition-old(.vt-first),
-  ::view-transition-new(.vt-first),
-  ::view-transition-group(.vt-morph),
-  ::view-transition-group(.vt-first),
-  ::view-transition-old(.vt-page),
-  ::view-transition-new(.vt-page),
-  ::view-transition-old(.vt-gap-in),
-  ::view-transition-new(.vt-gap-in),
-  ::view-transition-old(.vt-gap-out),
-  ::view-transition-new(.vt-gap-out) {
+  :root::view-transition-old(*),
+  :root::view-transition-new(*),
+  :root::view-transition-image-pair(*),
+  :root::view-transition-group(.vt-hold),
+  :root::view-transition-old(.vt-hold),
+  :root::view-transition-new(.vt-hold),
+  :root::view-transition-old(.vt-enter-forward),
+  :root::view-transition-new(.vt-enter-forward),
+  :root::view-transition-old(.vt-exit-forward),
+  :root::view-transition-new(.vt-exit-forward),
+  :root::view-transition-group(.vt-enter-forward),
+  :root::view-transition-group(.vt-exit-forward),
+  :root::view-transition-group(.vt-enter-fade),
+  :root::view-transition-group(.vt-exit-fade),
+  :root::view-transition-group(.vt-enter-back),
+  :root::view-transition-group(.vt-exit-back),
+  :root::view-transition-old(.vt-enter-fade),
+  :root::view-transition-new(.vt-enter-fade),
+  :root::view-transition-old(.vt-exit-fade),
+  :root::view-transition-new(.vt-exit-fade),
+  :root::view-transition-old(.vt-enter-back),
+  :root::view-transition-new(.vt-enter-back),
+  :root::view-transition-old(.vt-exit-back),
+  :root::view-transition-new(.vt-exit-back),
+  :root::view-transition-old(.vt-morph),
+  :root::view-transition-new(.vt-morph),
+  :root::view-transition-old(.vt-first),
+  :root::view-transition-new(.vt-first),
+  :root::view-transition-group(.vt-morph),
+  :root::view-transition-group(.vt-first),
+  :root::view-transition-old(.vt-page),
+  :root::view-transition-new(.vt-page),
+  :root::view-transition-old(.vt-gap-in),
+  :root::view-transition-new(.vt-gap-in),
+  :root::view-transition-old(.vt-gap-out),
+  :root::view-transition-new(.vt-gap-out) {
     animation-name: vt-reduce;
     animation-duration: var(--dur-reduce);
   }
