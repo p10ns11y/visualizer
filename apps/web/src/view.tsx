@@ -25,6 +25,14 @@ import { GemMark } from "./ui/gem-mark.js";
 const EditView = lazy(() => import("./edit-view.js"));
 const ToolsView = lazy(() => import("./tools-view.js"));
 
+function StageHold() {
+  return (
+    <div className="stage-hold" data-stage-hold="" role="status">
+      <span className="micro">Loading</span>
+    </div>
+  );
+}
+
 function StagePip({ stage, pipSlot }: { stage: FlowState["stage"]; pipSlot: HTMLElement | null }) {
   const mark = <StageMark stage={stage}><GemMark size={10} /></StageMark>;
   if (pipSlot === null) return mark;
@@ -80,7 +88,7 @@ function ViewNodeView({
       );
     case "edit":
       return (
-        <Suspense fallback={null}>
+        <Suspense fallback={<StageHold />}>
           <EditView
             answers={answers}
             design={design}
@@ -94,7 +102,7 @@ function ViewNodeView({
       );
     case "tools":
       return (
-        <Suspense fallback={null}>
+        <Suspense fallback={<StageHold />}>
           <ToolsView
             answers={answers}
             design={design}

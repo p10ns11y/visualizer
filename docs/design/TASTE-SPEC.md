@@ -28,6 +28,8 @@ A warm paper workbench. The live preview is the focal point; a pale blue-green t
 | building | A progress tick in the frame chrome | No full-screen spinner |
 | done | The finished preview and the handoff action | Questions collapsed |
 
+While editing or choosing tools is still loading, one quiet line sits in that stage box. The box keeps its size. There is no spinner.
+
 ## Questions
 
 | Viewport | Layout |

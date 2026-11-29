@@ -151,7 +151,8 @@ input:focus-visible,
 .view > .ask,
 .view > .edit,
 .view > .tools,
-.view > .handoff {
+.view > .handoff,
+.view > .stage-hold {
   flex: 1 1 auto;
   min-height: 0;
 }
@@ -168,6 +169,14 @@ input:focus-visible,
     linear-gradient(90deg, var(--warm-line) 1px, transparent 1px);
   background-size: 1.5rem 1.5rem;
   border-radius: var(--r-frame);
+}
+
+.stage-hold {
+  height: 100%;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .ask,
@@ -1006,7 +1015,8 @@ input:focus-visible,
   .view > .ask,
   .view > .edit,
   .view > .tools,
-  .view > .handoff {
+  .view > .handoff,
+  .view > .stage-hold {
     flex: none;
     height: auto;
     overflow: visible;
@@ -1403,7 +1413,8 @@ input:focus-visible,
   }
 
   .screen:has([data-slot="step-bar"]) .view > .edit,
-  .screen:has([data-slot="step-bar"]) .view > .tools {
+  .screen:has([data-slot="step-bar"]) .view > .tools,
+  .screen:has([data-slot="step-bar"]) .view > .stage-hold {
     flex: 1 1 auto;
     min-height: 0;
     min-width: 0;
