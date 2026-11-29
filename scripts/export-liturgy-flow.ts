@@ -2,7 +2,11 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { flowValueKey } from "../packages/core/src/flow/apply.ts";
+import {
+  allPlaces,
+  intentEdges as intentOracle,
+  placeKey,
+} from "../packages/core/src/flow/intent-oracle.ts";
 import { flowMachine } from "../packages/core/src/flow/machine.ts";
 import { viewMap } from "../packages/core/src/view/map.ts";
 
@@ -10,14 +14,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(path.join(root, "packages/core/package.json"));
 const { machineToJSON } = require("xstate") as {
   machineToJSON: (machine: unknown) => MachineJson;
-};
-const { adjacencyMapToArray, getAdjacencyMap } = require("xstate/graph") as {
-  getAdjacencyMap: (machine: unknown) => Record<string, { state: { value: unknown } }>;
-  adjacencyMapToArray: (map: Record<string, { state: { value: unknown } }>) => Array<{
-    state: { value: unknown };
-    event: { type: string };
-    nextState: { value: unknown };
-  }>;
 };
 
 const fixtureRoot = path.join(root, "packages/liturgy/fixtures");
@@ -47,18 +43,13 @@ function clone<T>(value: T): T {
 }
 
 function oracleText(): string {
-  const map = getAdjacencyMap(flowMachine);
   const states = new Set<string>();
   const lines: string[] = [];
-  for (const node of Object.values(map)) {
-    states.add(flowValueKey(node.state.value));
-  }
-  for (const edge of adjacencyMapToArray(map)) {
-    const from = flowValueKey(edge.state.value);
-    const to = flowValueKey(edge.nextState.value);
-    states.add(from);
-    states.add(to);
-    lines.push(`edge\t${from}\t${edge.event.type}\t${to}`);
+  for (const place of allPlaces()) states.add(placeKey(place));
+  for (const edge of intentOracle()) {
+    states.add(edge.from);
+    states.add(edge.to);
+    lines.push(`edge\t${edge.from}\t${edge.event}\t${edge.to}`);
   }
   for (const state of states) lines.push(`state\t${state}`);
   lines.sort();

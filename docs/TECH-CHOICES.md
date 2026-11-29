@@ -589,3 +589,20 @@ The three README diagrams are hand-written SVG in the paper, tint, and gem colou
 - **Basis:** CURRENT RESEARCH, lookup 2026-11-29. The MDN page for `prefers-reduced-motion` describes the `reduce` value. The MDN page for `matchMedia` is how the page reads that value. The durations are the tokens already in this app.
 - **Latest trends checked before choosing:** Yes, on 2026-11-29. The media feature is widely available. The reduced path stays on the existing 80 ms token.
 
+## Independent C1 oracle
+
+- **Chosen:** `scripts/export-liturgy-flow.ts` builds `packages/liturgy/fixtures/main/oracle.tsv` from `intentEdges()` in `packages/core/src/flow/intent-oracle.ts`. `intentNext` names the next place for each event. `getAdjacencyMap` stays in the comparison test, the model-based path run, and the formal graph check. No new package.
+- **Why:** A fixture copied from the same machine stays in step with that machine. The exporter has to read a list it does not derive from `flowMachine`.
+- **Basis:** CURRENT RESEARCH, lookup 2026-11-29. The papers were read before `oracleText` was rewired. Barr, Harman, McMinn, Shahbaz, and Yoo, [The Oracle Problem in Software Testing](https://doi.org/10.1109/tse.2014.2372785) (IEEE TSE, 2014), separate a specified oracle from the program under test. Artho, [Separation of Transitions, Actions, and Exceptions in Model-based Testing](https://people.kth.se/~artho/papers/modeljunit-long.pdf), separates the state machine from the program actions. Jaber et al., [High Fidelity Models for Large Scale Stateful Services](https://www.usenix.org/system/files/osdi26-jaber.pdf) (OSDI 2026), keep a reference model independent of the implementation. The installed `xstate@6.0.0-beta.6` module was read the same day: `getAdjacencyMap(logic)` fills its map by calling `logic.transition` on the machine it is given.
+- **Latest trends checked before choosing:** Yes, on 2026-11-29, before the exporter edit. Compared three fixture sources: `getAdjacencyMap(flowMachine)`, a hand-written intent function in this repo, and a separate model tool such as the dot-file machine in that note. The adjacency map follows the machine, so a bad edit can be copied into the fixture. A new model tool would own 18 places and 60 edges that already fit in one file. The intent function is the fixture source. pnpm printed an upgrade notice to `12.23.0`. This step stays on the pinned `10.33.4`. Vitest stays on `3.2.7`. XState stays on `6.0.0-beta.6`.
+
+### Head Plan
+
+- [x] `oracleText` writes the oracle from the intent edges.
+- [x] The source test fails before that wiring and passes after. The oracle file bytes stay the same.
+
+### Tail Plan
+
+- [x] Record this lookup. Correct the oracle sentence in `docs/TEST-SUITE.md` and `packages/liturgy/README.md`.
+- [x] Leave the formal sync commit in place. This step does not change the covered transitions.
+
