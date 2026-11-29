@@ -640,3 +640,18 @@ Source commit `197d709`. Lookups dated 2026-11-29. The package folder is `packag
 - **Basis:** CURRENT RESEARCH, lookup 2026-11-29, before the edit. CSS Flexible Box Layout Module Level 2, editor's draft 7 June 2026, automatic minimum size of flex items. The Chrome fluid-scaling note, fetched the same day, describes container query units. The Chrome container-query baseline article, fetched the same day, treats those units as widely available. CSS `zoom` affects layout and the bounding box, which is what the narrow check reads.
 - **Latest trends checked before choosing:** Yes, on 2026-11-29, before the edit. Compared a layout package and a container-query-only scale. The package would own a fit the stylesheet already starts. The units cannot name the mockup's intrinsic size. Both were declined. The fit stays on the existing stylesheet plus one observer that sets `zoom`.
 
+## Stage hold
+
+- **Chosen:** The editing view and the tools view use one static fallback, `stage-hold`, in the same flex slot as those views. The line uses the existing micro style. No animation. No new package.
+- **Why:** A null fallback leaves that slot empty after the stage line has already moved, until the view module arrives. The slot already has the stage size, so the line sits in that box and the log stays put.
+- **Basis:** CURRENT RESEARCH, lookup 2026-11-29, before the edit. The React Suspense reference describes `fallback` as the UI shown until the children are ready, and calls a fallback a lightweight stand-in. The React 19.3 release note on fallbacks says a fallback should appear immediately, without animation, and that animation belongs to the update into the final content. The Chrome motion guide says to keep the resting state static and to opt into animation only when reduced motion is not requested. This hold stays static in both cases. pnpm printed an upgrade notice to 12.23.0. This step stays on the pinned 10.33.4.
+- **Latest trends checked before choosing:** Yes, on 2026-11-29, before the edit. Compared a spinner, a view transition on the boundary, and a static fill. The release note keeps motion for the swap into the loaded view, and this screen already moves on a stage change. A second transition on that swap was declined. No loading package was added.
+
+### Head Plan
+
+- [x] Reproduce the empty slot on the dev server, then fill it with a static line that matches the stage box.
+
+### Tail Plan
+
+- [x] Record the lookup. Name the check in `docs/TEST-SUITE.md` and the behavior in `docs/CRITICAL-FLOWS.md` and `docs/design/TASTE-SPEC.md`. Leave the formal sync commit in place. This step does not change the covered transitions.
+
