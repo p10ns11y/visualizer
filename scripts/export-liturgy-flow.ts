@@ -8,7 +8,10 @@ import {
   placeKey,
 } from "../packages/core/src/flow/intent-oracle.ts";
 import { flowMachine } from "../packages/core/src/flow/machine.ts";
+import { flowEventTypes, type FlowEvent } from "../packages/core/src/flow/schema.ts";
+import { legalChoreographyIds } from "../packages/core/src/mbt/run.ts";
 import { viewMap } from "../packages/core/src/view/map.ts";
+import { transitionFor } from "../packages/core/src/view/transition-for.ts";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(path.join(root, "packages/core/package.json"));
@@ -40,6 +43,42 @@ function text(value: unknown): string {
 
 function clone<T>(value: T): T {
   return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function asFlowEvent(id: string, value: string): FlowEvent["type"] {
+  if ((flowEventTypes as readonly string[]).includes(value)) return value as FlowEvent["type"];
+  throw new Error(`unnamed edge ${id}`);
+}
+
+function interruptMark(event: FlowEvent["type"]): "1" | "0" {
+  switch (event) {
+    case "STOP":
+    case "RESET":
+      return "1";
+    case "START":
+    case "PAUSE":
+    case "TOGGLE_MODE":
+      return "0";
+    default: {
+      const unreachable: never = event;
+      return unreachable;
+    }
+  }
+}
+
+function choreographyText(): string {
+  const lines: string[] = [];
+  for (const id of legalChoreographyIds()) {
+    const [prev, eventName, next] = id.split("|");
+    if (prev === undefined || eventName === undefined || next === undefined) {
+      throw new Error(`unnamed edge ${id}`);
+    }
+    const event = asFlowEvent(id, eventName);
+    const named = transitionFor(prev, next, event);
+    if (named === null) throw new Error(`unnamed edge ${id}`);
+    lines.push(`${id}\t${named.name}\t${named.gem ?? ""}\t${interruptMark(event)}`);
+  }
+  return `${lines.join("\n")}\n`;
 }
 
 function oracleText(): string {
@@ -123,6 +162,7 @@ function files(): Record<string, string> {
     "main/machine.json": text(machine),
     "main/oracle.tsv": oracleText(),
     "main/views.json": text(views),
+    "main/choreography.tsv": choreographyText(),
     "drop-transition/machine.json": text(dropTransition(machine)),
     "unreachable-state/machine.json": text(unreachableState(machine)),
     "unreachable-state/views.json": text(viewObject({ advanced: ["orphan"], simple: ["orphan"] })),

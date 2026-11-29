@@ -1,0 +1,24 @@
+#flow.mode.advanced|RESET|#flow.mode.simple	stageReset	sapphire	1
+#flow.mode.advanced|TOGGLE_MODE|#flow.mode.simple	modeToggle		0
+#flow.mode.simple|TOGGLE_MODE|#flow.mode.advanced	modeToggle		0
+#flow.stage.asking.live|PAUSE|#flow.stage.asking.paused	controlState	onyx	0
+#flow.stage.asking.live|START|#flow.stage.editing.live	stageForward	emerald	0
+#flow.stage.asking.live|STOP|#flow.stage.done	stageJump	ruby	1
+#flow.stage.asking.paused|START|#flow.stage.asking.live	controlState	onyx	0
+#flow.stage.asking.paused|STOP|#flow.stage.done	stageJump	ruby	1
+#flow.stage.building.live|PAUSE|#flow.stage.building.paused	controlState	onyx	0
+#flow.stage.building.live|START|#flow.stage.done	stageDone	pearl	0
+#flow.stage.building.live|STOP|#flow.stage.done	stageJump	ruby	1
+#flow.stage.building.paused|START|#flow.stage.building.live	controlState	onyx	0
+#flow.stage.building.paused|STOP|#flow.stage.done	stageJump	ruby	1
+#flow.stage.choosingTools.live|PAUSE|#flow.stage.choosingTools.paused	controlState	onyx	0
+#flow.stage.choosingTools.live|START|#flow.stage.building.live	stageForward	topaz	0
+#flow.stage.choosingTools.live|STOP|#flow.stage.done	stageJump	ruby	1
+#flow.stage.choosingTools.paused|START|#flow.stage.choosingTools.live	controlState	onyx	0
+#flow.stage.choosingTools.paused|STOP|#flow.stage.done	stageJump	ruby	1
+#flow.stage.done|RESET|#flow.stage.asking.live	stageReset	sapphire	1
+#flow.stage.editing.live|PAUSE|#flow.stage.editing.paused	controlState	onyx	0
+#flow.stage.editing.live|START|#flow.stage.choosingTools.live	stageForward	amethyst	0
+#flow.stage.editing.live|STOP|#flow.stage.done	stageJump	ruby	1
+#flow.stage.editing.paused|START|#flow.stage.editing.live	controlState	onyx	0
+#flow.stage.editing.paused|STOP|#flow.stage.done	stageJump	ruby	1
