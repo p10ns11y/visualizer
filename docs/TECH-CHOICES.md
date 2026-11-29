@@ -613,3 +613,23 @@ The three README diagrams are hand-written SVG in the paper, tint, and gem colou
 - [x] Record this lookup. Correct the oracle sentence in `docs/TEST-SUITE.md` and `packages/liturgy/README.md`.
 - [x] Leave the formal sync commit in place. This step does not change the covered transitions.
 
+## Surface registry
+
+Source commit `197d709`. Lookups dated 2026-11-29. The package folder is `packages/surface-registry`. The package name stays `@surface/registry`.
+
+| Choice | Alternative | Why | Provenance |
+| --- | --- | --- | --- |
+| Two packages, `core` and `registry` | One package, or a package per layer | One package would pull ui-sdk into the framework-free contract. | CURRENT RESEARCH, 2026-11-29 |
+| XState 6 when `core` lands | XState 5, Zustand, a hand-written reducer | The app owns `step`. Pin `6.0.0-beta.6` when `core` lands. Not a dependency here. | CURRENT RESEARCH, 2026-11-29 |
+| WebMCP `document.modelContext.registerTool` | `navigator.modelContext` as the primary getter | Register per document with `signal`. Not in this slice. | CURRENT RESEARCH, 2026-11-29 |
+| ui-sdk `0.1.0-beta.19` | npm `latest` `0.1.0-beta.17` | Visualizer pins `beta.19`. Exact peers. | CURRENT RESEARCH, 2026-11-29 |
+| In-kit registry, A2UI Basic names | `@json-render/core` or `@a2ui/react` | The gap is the map. No renderer dependency in this slice. | CURRENT RESEARCH, 2026-11-29 |
+| `@adaptate/core` `parse` | Raw Zod, AJV, TypeBox | `parse` does not throw. `@adaptate/utils` is credited and unused here. | CURRENT RESEARCH, 2026-11-29 |
+| No second formal model in this slice | TLA+ or Quint first | `assertRegistry` covers this slice. | CURRENT RESEARCH, 2026-11-29. TRAINING-DATA RECALL for dual models drifting. |
+| Five names | All 18 Basic Catalog names | Text, an action, a card, a field, and a column. | CURRENT RESEARCH, 2026-11-29 |
+| Button and TextField are stock; Text, Card, and Column are kit primitives | A wrapper element, or dropping three names | The `@ui-sdk/react` `0.1.0-beta.19` export list and component index have no text, card, column, or stack export. Button is `@ui-sdk/react/button`. TextField is `Field`, `FieldLabel`, and `Input`. Long text stays on `Input`. Kit primitives use `definePrimitive`, the same authoring visualizer uses for its own parts. | CURRENT RESEARCH, checked 2026-11-29 |
+| One token file, custom properties | A theming package, or values on the components | A theme is a set of token values. The registry and the kit primitives read only those properties. Visualizer gem and paper values (`--paper` `#F3EDE4`, sapphire `#3A5680` / `#CAD4E2`, `--dur-reduce` `80ms`) fit the same names. Hover, press, focus, and change are data attributes plus CSS. | CURRENT RESEARCH, checked 2026-11-29 |
+| Colocate `packages/surface-registry` | Publish the package now | Keep the folder here while it matures. Extract only when another repo imports it. That extraction is a plain copy of the folder. | Colocation rule, 2026-11-29 |
+
+`pnpm-workspace.yaml` already lists `packages/*`, so this folder joins the workspace with no new pattern. [pnpm-workspace.yaml](https://pnpm.io/pnpm-workspace_yaml) (fetched 2026-11-29) shows `packages/*` as every package in a direct subdirectory of `packages/`. The same page describes pnpm 12 settings. This repo stays on the pinned `10.33.4`. This step keeps the package in the workspace, unpublished. Typescript stays `^5.9.2`, zod stays `^4.1.12`, vitest stays `3.2.7`, react stays `19.3.1`, and ui-sdk stays on the `0.1.0-beta.19` override.
+
