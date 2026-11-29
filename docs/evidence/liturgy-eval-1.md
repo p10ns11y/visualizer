@@ -25,6 +25,4 @@ These are the next eval's rules.
 1. C1's oracle is XState's own `getAdjacencyMap` of the same machine, so C1 shows walker parity, not flow intent. A reviewer probe changed paused `START` to go to done in `machine.ts`, regenerated the fixtures, and liturgy still passed with 18/60/0 and 6 of 6. Eval-2 rule: check against an independent oracle, either a hand-written golden edge list or liturgy's own parse of `machine.ts`, checked against the mbt transition list.
 2. C6 was measured in-process (0.011 s for 10 runs). Cold CLI: 10 separate process starts took 0.016 s in total, about 2 ms each.
 
-Also on the next eval: `json.rs` hardening (duplicate keys, O(n^2) UTF-8 handling, a depth limit).
-
 C4 fixtures, and the flag each one raised: `drop-transition` (`missing-transition`), `unreachable-state` (`unreachable-state`), `missing-view` (`missing-view`), `duplicate-event` (`duplicate-event`), `dead-end` (`dead-end`), `wrong-target` (`wrong-target`). The drop, dead-end, and wrong-target fixtures also report states those faults cut off. The unreachable fixture also reports a dead-end on the added state. The duplicate fixture also reports the second target. Unmodified main stays at 0 findings.

@@ -812,22 +812,42 @@ mod tests {
     }
 
     #[test]
-    #[allow(clippy::manual_repeat_n)]
+    fn json_depth_limit_is_exactly_64() {
+        let nested = |depth: usize| {
+            let mut text = String::new();
+            for _ in 0..depth {
+                text.push_str("{\"a\":");
+            }
+            text.push('1');
+            for _ in 0..depth {
+                text.push('}');
+            }
+            text
+        };
+        assert!(parse(&nested(64)).is_ok(), "depth 64 was rejected");
+        assert!(parse(&nested(65)).is_err(), "depth 65 was accepted");
+    }
+
+    #[test]
     fn json_large_string_stays_quick() {
-        let size = 200_000;
-        let mut text = String::from("\"");
-        text.extend(std::iter::repeat('x').take(size));
+        let size = 1_000_000;
+        let mut text = String::with_capacity(size + 2);
+        text.push('"');
+        for _ in 0..size {
+            text.push('x');
+        }
         text.push('"');
         let started = Instant::now();
         let value = parse(&text).expect("json");
         let elapsed = started.elapsed();
-        match value {
-            Json::String(body) => assert_eq!(body.len(), size),
+        let count = match value {
+            Json::String(body) => body.chars().count(),
             _ => panic!("expected a string"),
-        }
+        };
+        assert_eq!(count, size);
         assert!(
-            elapsed < Duration::from_millis(500),
-            "parse of {size} bytes took {elapsed:?}"
+            elapsed < Duration::from_secs(1),
+            "parse of {size} chars took {elapsed:?}"
         );
     }
 
