@@ -41,6 +41,13 @@ test("answers, templates, and settled gaps match the marks", async ({ page }) =>
     if (label === undefined || wire === undefined) continue;
     await page.getByRole("radio", { name: label, exact: true }).click();
     await expect(page.locator("[data-slot='preview-frame']")).toHaveAttribute("data-wire", wire);
+    if (wire === "website") {
+      const readBox = await page.getByRole("button", { name: "Read", exact: true }).boundingBox();
+      const frameBox = await page.locator("[data-slot='preview-frame']").boundingBox();
+      expect(readBox).not.toBeNull();
+      expect(frameBox).not.toBeNull();
+      if (readBox !== null && frameBox !== null) expect(readBox.width).toBeLessThan(frameBox.width / 2);
+    }
     const marks = await readMarks(page);
     expect(marks.answers).toContain(`what=${wire}`);
     expect(marks.stage).toBe("asking");
@@ -61,6 +68,7 @@ test("start, stop, and reset move the stage and the focus", async ({ page }) => 
   await open(page);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expectStage(page, "done", "simple");
+  await expect(page.locator("#stage-line")).toHaveRole("heading");
   await expect(page.locator("#stage-line")).toBeFocused();
   await page.getByRole("button", { name: "Reset", exact: true }).click();
   await expectStage(page, "asking", "simple");
@@ -108,9 +116,12 @@ test("an edit move changes the element place", async ({ page }) => {
 
 test("no running motion and no sparkle glyphs", async ({ page }) => {
   await open(page);
+  await expect(page.locator("[data-slot='gem-layer'] > span")).toHaveCount(0);
   await page.getByRole("radio", { name: "Website", exact: true }).click();
-  const running = await page.evaluate(() => document.getAnimations().filter((item) => item.playState === "running").length);
-  expect(running).toBe(0);
+  await expect.poll(async () =>
+    page.evaluate(() => document.getAnimations().filter((item) => item.playState === "running").length),
+  ).toBe(0);
+  await expect(page.locator("[data-slot='gem-layer'] > span")).toHaveCount(0);
   const text = await page.locator("body").innerText();
   for (const glyph of ["\u2605", "\u2606", "\u2726", "\u2727", "\u2B50", "\u2728"]) {
     expect(text.includes(glyph)).toBe(false);

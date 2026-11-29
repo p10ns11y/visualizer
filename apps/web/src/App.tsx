@@ -5,21 +5,33 @@ import {
   designAfterWhat,
   emptyDesign,
   emptyTools,
+  openGaps,
+  questionIds,
   recentLog,
+  screenSnapshot,
   stageLine,
+  transitionForFlow,
   type Answers,
   type Design,
+  type FlowActor,
   type FlowEvent,
   type FlowState,
   type QuestionId,
   type ToolChoices,
 } from "@visualizer/core";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, useTransition } from "react";
 import { connectModelContext } from "./agent.js";
+import { readActor, trackAgentAct, watchAgentActs } from "./motion/agent-watch.js";
+import { burst, clearBursts } from "./motion/burst.js";
+import { HoldChrome } from "./motion/chrome.js";
+import { commit } from "./motion/commit.js";
+import { takeGapRect } from "./motion/gap-rect.js";
+import { ScreenMark } from "./screen-mark.js";
 import { StageView } from "./view.js";
 import { ControlBar } from "./ui/control-bar.js";
+import { GemLayer } from "./ui/gem-layer.js";
 import { LogStrip } from "./ui/log-strip.js";
-import { QuestionStepBar, QuestionStepProvider } from "./ui/question-stepper.js";
+import { QuestionStepBar, QuestionStepProvider, useStepIndex } from "./ui/question-stepper.js";
 
 const SettingsDialog = lazy(() => import("./settings-dialog.js"));
 const GemSwatch = import.meta.env.DEV
@@ -48,27 +60,41 @@ export function App() {
 function FlowScreen() {
   const [flow, setFlow] = useState<FlowState>(() => createFlow());
   const [answers, setAnswers] = useState<Answers>({});
+  const [picked, setPicked] = useState<Answers>({});
   const [design, setDesign] = useState<Design>(() => emptyDesign);
   const [tools, setTools] = useState<ToolChoices>(() => emptyTools);
   const [modelId, setModelId] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [source, setSource] = useState<FlowActor>("human");
+  const [moment, setMoment] = useState("");
   const [pipSlot, setPipSlot] = useState<HTMLElement | null>(null);
-  const stageRef = useRef<HTMLParagraphElement>(null);
+  const [morphing, startMorph] = useTransition();
+  const [showPulse, setShowPulse] = useState(false);
+  const stageRef = useRef<HTMLHeadingElement>(null);
   const stageFocus = useRef(false);
+  const layerRef = useRef<HTMLDivElement>(null);
+  const designRef = useRef(design);
+  const answersRef = useRef(answers);
+  const sawAnswer = useRef(false);
+  const pendingDone = useRef(false);
+  const gapKey = useRef("");
+  const step = useStepIndex();
+  const chips = { ...answers, ...picked };
+  const gaps = openGaps(answers, design);
+  designRef.current = design;
 
-  function onDesign(update: (current: Design) => Design) {
-    setDesign((current) => update(current));
-  }
+  useEffect(() => connectModelContext(document, trackAgentAct), []);
 
-  function onAnswer(id: QuestionId, value: string) {
-    const next = answerQuestion(answers, id, value);
-    setAnswers(next);
-    if (id === "what" && next.what !== answers.what) {
-      setDesign((current) => designAfterWhat(current, next.what));
+  useEffect(() => watchAgentActs(() => layerRef.current), []);
+
+  useEffect(() => {
+    if (!morphing) {
+      setShowPulse(false);
+      return;
     }
-  }
-
-  useEffect(() => connectModelContext(document), []);
+    const id = window.setTimeout(() => setShowPulse(true), 100);
+    return () => window.clearTimeout(id);
+  }, [morphing]);
 
   useEffect(() => {
     if (!stageFocus.current) return;
@@ -76,24 +102,147 @@ function FlowScreen() {
     stageRef.current?.focus({ preventScroll: true });
   }, [flow.stage]);
 
-  function send(event: FlowEvent) {
-    const result = applyFlowEvent(flow, flow.stateVersion, event);
-    if (!result.ok) return;
-    if (result.state.stage !== flow.stage) stageFocus.current = true;
-    setFlow(result.state);
-    if (event.type === "RESET") {
-      setDesign(emptyDesign);
-      setTools(emptyTools);
-      setModelId("");
+  useEffect(() => {
+    const filled = questionIds.some((id) => answers[id] !== undefined);
+    if (!filled) {
+      sawAnswer.current = false;
+      return;
     }
+    if (sawAnswer.current) return;
+    sawAnswer.current = true;
+    const layer = layerRef.current;
+    const frame = document.querySelector("[data-slot='preview-frame']");
+    if (layer === null || !(frame instanceof HTMLElement)) return;
+    setMoment("citrine");
+    burst(layer, frame.getBoundingClientRect(), "firstAnswer");
+  }, [answers]);
+
+  useEffect(() => {
+    const next = gaps.map((gap) => gap.id).join("\n");
+    const previous = gapKey.current;
+    gapKey.current = next;
+    if (previous === "" || next !== "") return;
+    const layer = layerRef.current;
+    const from = takeGapRect();
+    const frame = document.querySelector("[data-slot='preview-frame'], .board-card");
+    const rect = from ?? (frame instanceof HTMLElement ? frame.getBoundingClientRect() : null);
+    if (layer === null || rect === null) return;
+    setMoment("peridot");
+    burst(layer, rect, "lastGapClosed");
+  }, [gaps]);
+
+  useEffect(() => {
+    if (!pendingDone.current) return;
+    pendingDone.current = false;
+    const card = document.querySelector(".handoff-card");
+    const layer = layerRef.current;
+    if (layer === null || !(card instanceof HTMLElement)) return;
+    setMoment("pearl");
+    burst(layer, card.getBoundingClientRect(), "done");
+  }, [flow.stage]);
+
+  useEffect(() => {
+    if (moment === "") return;
+    const id = window.setTimeout(() => setMoment(""), 600);
+    return () => window.clearTimeout(id);
+  }, [moment]);
+
+  function send(event: FlowEvent, actor: FlowActor = readActor()) {
+    const result = applyFlowEvent(flow, flow.stateVersion, event, actor);
+    if (!result.ok) return;
+    const named = transitionForFlow(flow, result.state, event.type);
+    if (result.state.stage !== flow.stage) stageFocus.current = true;
+    if (named?.name === "stageDone") pendingDone.current = true;
+    if (event.type === "RESET") {
+      designRef.current = emptyDesign;
+      clearBursts();
+      setMoment("");
+    }
+    commit(
+      () => {
+        setSource(actor);
+        setFlow(result.state);
+        if (event.type === "RESET") {
+          setDesign(emptyDesign);
+          setTools(emptyTools);
+          setModelId("");
+        }
+      },
+      named === null ? [] : [named.name],
+      named?.gem == null ? "transparent" : `var(--gem-${named.gem}-glow)`,
+    );
   }
 
+  function onAnswer(id: QuestionId, value: string) {
+    const actor = readActor();
+    const current = answersRef.current;
+    const next = answerQuestion(current, id, value);
+    if (next === current) return;
+    answersRef.current = next;
+    const first = questionIds.every((key) => current[key] === undefined);
+    const morph = id === "what" && next.what !== current.what;
+    setSource(actor);
+    setAnswers(next);
+    setPicked({});
+    if (morph && next.what !== undefined) {
+      const updated = designAfterWhat(designRef.current, next.what);
+      designRef.current = updated;
+      setDesign(updated);
+    }
+    if (first) setMoment("citrine");
+    else if (morph) setMoment("rose");
+  }
+
+  function onDesign(update: (current: Design) => Design) {
+    const current = designRef.current;
+    const next = update(current);
+    if (next === current) return;
+    designRef.current = next;
+    const before = openGaps(answers, current);
+    const after = openGaps(answers, next);
+    const last = before.length > 0 && after.length === 0;
+    const opened = (current.reading ?? "") === "" && (next.reading ?? "") !== "";
+    const types = last ? ["gapClear"] : opened ? ["pageOpen"] : [];
+    commit(
+      () => {
+        setSource(readActor());
+        setDesign(next);
+      },
+      types,
+      last ? "var(--gem-peridot-glow)" : "transparent",
+      startMorph,
+    );
+  }
+
+  function onTools(next: ToolChoices) {
+    commit(() => {
+      setSource(readActor());
+      setTools(next);
+    }, [], "transparent", startMorph);
+  }
+
+  const snap = screenSnapshot({
+    stage: flow.stage,
+    mode: flow.mode,
+    motion: flow.motion,
+    step,
+    answers,
+    gaps: gaps.map((gap) => gap.id),
+    selectedId: design.selected ?? "",
+    settingsOpen,
+    log: recentLog(flow.eventLog),
+    source,
+  });
+
   return (
-    <main className="screen" data-screen="flow" data-scroll="false">
+    <main className="screen" data-screen="flow" data-scroll="false" data-loading={showPulse ? "true" : "false"}>
+      <ScreenMark snapshot={JSON.stringify(snap)} />
       <header className="topbar">
-        <h1>Visualizer</h1>
+        <HoldChrome name="title">
+          <h1>Visualizer</h1>
+        </HoldChrome>
         <span className="pip-slot" ref={setPipSlot} />
-        <p
+        <h2
           className="stage"
           id="stage-line"
           tabIndex={-1}
@@ -103,8 +252,14 @@ function FlowScreen() {
           data-mode={flow.mode}
         >
           {stageLine(flow)}
-        </p>
-        <ControlBar flow={flow} onEvent={send} onOpenSettings={() => setSettingsOpen(true)} />
+        </h2>
+        <HoldChrome name="controls">
+          <ControlBar
+            flow={flow}
+            onEvent={send}
+            onOpenSettings={() => setSettingsOpen(true)}
+          />
+        </HoldChrome>
         {settingsOpen ? (
           <Suspense fallback={null}>
             <SettingsDialog
@@ -119,17 +274,28 @@ function FlowScreen() {
       <StageView
         flow={flow}
         answers={answers}
+        chips={chips}
         design={design}
         tools={tools}
         onAnswer={onAnswer}
         onDesign={onDesign}
-        onTools={setTools}
+        onTools={onTools}
         modelId={modelId}
-        onModel={setModelId}
+        onModel={(next) => {
+          commit(() => {
+            setSource(readActor());
+            setModelId(next);
+          });
+        }}
         pipSlot={pipSlot}
+        loading={showPulse}
+        moment={moment}
       />
-      <LogStrip entries={recentLog(flow.eventLog)} />
+      <HoldChrome name="log">
+        <LogStrip entries={recentLog(flow.eventLog)} />
+      </HoldChrome>
       {flow.stage === "asking" ? <QuestionStepBar /> : null}
+      <GemLayer ref={layerRef} />
     </main>
   );
 }

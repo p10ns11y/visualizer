@@ -110,6 +110,7 @@ input:focus-visible,
 
 .stage {
   margin: 0;
+  font-weight: 400;
   white-space: nowrap;
 }
 
@@ -365,9 +366,13 @@ input:focus-visible,
 .frame-body > [role="toolbar"],
 .frame-body > .frame-heading,
 .frame-body > .frame-search,
-.frame-body > button,
 .frame-body > :has(> [role="tablist"]) {
   flex: 1 0 100%;
+}
+
+.frame-body > button {
+  flex: 0 0 auto;
+  width: fit-content;
 }
 
 .ghosts {
@@ -656,7 +661,7 @@ input:focus-visible,
   white-space: nowrap;
 }
 
-.log li[data-actor="you"] [data-gem="garnet"] {
+.log li[data-actor="human"] [data-gem="garnet"] {
   color: var(--gem-garnet);
   display: inline-flex;
 }

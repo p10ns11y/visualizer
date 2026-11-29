@@ -9,6 +9,7 @@ import {
   type QuestionId,
   type WhatKind,
 } from "@visualizer/core";
+import { FrameChrome } from "./motion/chrome.js";
 import { AskMark } from "./ask-mark.js";
 import { GapCards } from "./ui/gap-card.js";
 import { FrameNodeView, PreviewFrame } from "./ui/preview-frame.js";
@@ -65,7 +66,17 @@ export function QuestionColumn({
   );
 }
 
-function LiveFrame({ answers, gaps }: { answers: Answers; gaps: readonly Gap[] }) {
+function LiveFrame({
+  answers,
+  gaps,
+  loading = false,
+  moment = "",
+}: {
+  answers: Answers;
+  gaps: readonly Gap[];
+  loading?: boolean;
+  moment?: string;
+}) {
   const known = answers.what !== undefined;
   const template = known ? templateFor(answers.what as WhatKind) : undefined;
   const title = template?.title ?? "Waiting for a first answer.";
@@ -73,19 +84,23 @@ function LiveFrame({ answers, gaps }: { answers: Answers; gaps: readonly Gap[] }
   return (
     <>
       <p className="micro">{label === "" ? "Live mockup" : `Live mockup · ${label}`}</p>
-      <PreviewFrame
-        chrome={template?.chrome ?? "empty"}
-        url={template?.url ?? ""}
-        wire={answers.what ?? "empty"}
-        sprites={answers.what === "game"}
-      >
-        <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
-          {title}
-        </AskMark>
-        {template?.nodes.map((node, index) => (
-          <FrameNodeView key={`${node.kind}-${index}`} node={node} />
-        ))}
-      </PreviewFrame>
+      <FrameChrome>
+        <PreviewFrame
+          chrome={template?.chrome ?? "empty"}
+          url={template?.url ?? ""}
+          wire={answers.what ?? "empty"}
+          sprites={answers.what === "game"}
+          loading={loading}
+          moment={moment}
+        >
+          <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
+            {title}
+          </AskMark>
+          {template?.nodes.map((node, index) => (
+            <FrameNodeView key={`${node.kind}-${index}`} node={node} />
+          ))}
+        </PreviewFrame>
+      </FrameChrome>
     </>
   );
 }
@@ -94,14 +109,18 @@ export function PreviewColumn({
   answers,
   gaps,
   onSettle,
+  loading = false,
+  moment = "",
 }: {
   answers: Answers;
   gaps: readonly Gap[];
   onSettle: (id: DecisionId) => void;
+  loading?: boolean;
+  moment?: string;
 }) {
   return (
     <>
-      <LiveFrame answers={answers} gaps={gaps} />
+      <LiveFrame answers={answers} gaps={gaps} loading={loading} moment={moment} />
       <GapCards gaps={gaps} answers={answers} onSettle={onSettle} />
     </>
   );
@@ -109,23 +128,29 @@ export function PreviewColumn({
 
 export function AskView({
   answers,
+  chips = answers,
   gaps,
   onAnswer,
   onSettle,
+  loading = false,
+  moment = "",
 }: {
   answers: Answers;
+  chips?: Answers;
   gaps: readonly Gap[];
   onAnswer: (id: QuestionId, value: string) => void;
   onSettle: (id: DecisionId) => void;
+  loading?: boolean;
+  moment?: string;
 }) {
   return (
     <div className="ask" data-ask="true">
       <div className="questions" data-questions="true">
         <p className="micro">Questions · {questions.length}</p>
-        <QuestionStepper answers={answers} onAnswer={onAnswer} />
+        <QuestionStepper answers={chips} onAnswer={onAnswer} />
       </div>
       <div className="preview" data-preview={answers.what ?? "empty"}>
-        <LiveFrame answers={answers} gaps={gaps} />
+        <LiveFrame answers={answers} gaps={gaps} loading={loading} moment={moment} />
       </div>
       <div className="ask-gaps">
         <GapCards gaps={gaps} answers={answers} onSettle={onSettle} />

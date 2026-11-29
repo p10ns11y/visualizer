@@ -21,14 +21,17 @@ test("one clip per stage", async ({ browser }) => {
         recordVideo: { dir, size: { width: viewport.width, height: viewport.height } },
       });
       const page = await context.newPage();
-      await reach(page, stage);
+      const index = stages.indexOf(stage);
+      const previous = stage === "asking" ? "done" : stages[index - 1];
+      if (previous === undefined) throw new Error("Missing stage");
+      await reach(page, previous);
+      if (stage === "asking") await page.getByRole("button", { name: "Reset", exact: true }).click();
+      else await page.getByRole("button", { name: "Start", exact: true }).click();
+      await expect(page.locator("[data-view]")).toHaveAttribute("data-view", stage);
       await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", stage);
-      await page.locator("[data-view]").evaluate(
-        () =>
-          new Promise((resolve) => {
-            requestAnimationFrame(() => requestAnimationFrame(() => resolve(undefined)));
-          }),
-      );
+      await expect.poll(async () =>
+        page.evaluate(() => document.getAnimations().filter((item) => item.playState === "running").length),
+      ).toBe(0);
       const video = page.video();
       await context.close();
       await video?.saveAs(`${dir}/${stage}-${viewport.name}.webm`);

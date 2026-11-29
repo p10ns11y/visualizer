@@ -17,9 +17,12 @@ import {
   type QuestionId,
   type ToolChoices,
 } from "@visualizer/core";
+import { useLayoutEffect, useRef } from "react";
 import { AskMark } from "./ask-mark.js";
 import { QuestionColumn } from "./ask-view.js";
 import { BoardMark } from "./board-mark.js";
+import { FrameChrome, PageShare } from "./motion/chrome.js";
+import { settleNode } from "./motion/settle.js";
 import { GapCards } from "./ui/gap-card.js";
 import { WireBoard, WireNode } from "./wire-board.js";
 
@@ -29,12 +32,16 @@ export default function EditView({
   tools,
   onAnswer,
   onDesign,
+  chips = answers,
+  moment = "",
 }: {
   answers: Answers;
   design: Design;
   tools: ToolChoices;
   onAnswer: (id: QuestionId, value: string) => void;
   onDesign: (update: (current: Design) => Design) => void;
+  chips?: Answers;
+  moment?: string;
 }) {
   const what = answers.what;
   const gaps = openGaps(answers, design);
@@ -42,10 +49,23 @@ export default function EditView({
   const page = design.pages?.find((item) => item.id === reading);
   const homes = what === undefined ? {} : homePlaces(what);
   const elements = what === undefined ? [] : wireElements(what);
+  const places = useRef<Record<string, string>>({});
+  useLayoutEffect(() => {
+    const nodes = document.querySelectorAll("[data-element]");
+    for (const node of nodes) {
+      if (!(node instanceof HTMLElement)) continue;
+      const id = node.getAttribute("data-element") ?? "";
+      const at = `${node.getAttribute("data-x") ?? ""},${node.getAttribute("data-y") ?? ""}`;
+      const previous = places.current[id];
+      places.current[id] = at;
+      if (previous === undefined || previous === at) continue;
+      settleNode(node);
+    }
+  });
   return (
     <div className="edit" data-edit={what ?? "empty"}>
       <div className="questions" data-questions="true">
-        <QuestionColumn answers={answers} onAnswer={onAnswer} />
+        <QuestionColumn answers={chips} onAnswer={onAnswer} />
         <div className="column-rest">
           <p className="edit-hint">Alt and an arrow move the focused element.</p>
         </div>
@@ -57,17 +77,22 @@ export default function EditView({
             Nothing to move yet.
           </AskMark>
         ) : page ? (
-          <article className="page-stub" data-page={page.id}>
-            <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
-              {templateFor(what).title}
-            </AskMark>
-            <p className="page-title">{page.title}</p>
-            <button type="button" onClick={() => onDesign((current) => closeReading(current))}>
-              Back
-            </button>
-          </article>
+          <FrameChrome>
+            <PageShare name={`page-${page.id}`}>
+              <article className="page-stub" data-page={page.id} data-moment={moment === "" ? undefined : moment}>
+                <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
+                  {templateFor(what).title}
+                </AskMark>
+                <p className="page-title">{page.title}</p>
+                <button type="button" onClick={() => onDesign((current) => closeReading(current))}>
+                  Back
+                </button>
+              </article>
+            </PageShare>
+          </FrameChrome>
         ) : (
-          <div className="board-card">
+          <FrameChrome>
+          <div className="board-card" data-moment={moment === "" ? undefined : moment}>
             <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
               {templateFor(what).title}
             </AskMark>
@@ -82,11 +107,14 @@ export default function EditView({
             >
               {elements.map((element) => (
                 <WireNode key={element.id} value={element.id}>
-                  {element.label}
+                  <PageShare name={`page-${element.id}`}>
+                    <span>{element.label}</span>
+                  </PageShare>
                 </WireNode>
               ))}
             </WireBoard>
           </div>
+          </FrameChrome>
         )}
         <GapCards gaps={gaps} answers={answers} onSettle={(id) => onDesign((current) => settleDecision(current, id))} />
       </div>

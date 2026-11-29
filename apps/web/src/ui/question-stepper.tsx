@@ -7,6 +7,7 @@ type FocusEdge = "start" | "end" | "prev" | "next" | null;
 type QuestionStepValue = {
   step: number;
   count: number;
+  slide: "none" | "forward" | "back";
   move: (delta: number, focus?: FocusEdge) => void;
 };
 
@@ -39,21 +40,28 @@ function narrowScreen(): boolean {
   return window.matchMedia("(max-width: 720px)").matches;
 }
 
+export function useStepIndex(): number {
+  return useContext(QuestionStepContext)?.step ?? 0;
+}
+
 export function QuestionStepProvider({ children }: { children: ReactNode }) {
   const [step, setStep] = useState(0);
+  const [slide, setSlide] = useState<"none" | "forward" | "back">("none");
   const stepRef = useRef(0);
   const pendingFocus = useRef<FocusEdge>(null);
   const count = questions.length;
 
   function move(delta: number, focus: FocusEdge = null) {
-    const next = Math.min(count - 1, Math.max(0, stepRef.current + delta));
-    if (next === stepRef.current) return;
+    const previous = stepRef.current;
+    const next = Math.min(count - 1, Math.max(0, previous + delta));
+    if (next === previous) return;
     pendingFocus.current = focus;
     stepRef.current = next;
+    setSlide(next > previous ? "forward" : "back");
     setStep(next);
   }
 
-  const value = { step, count, move };
+  const value = { step, count, slide, move };
   return (
     <QuestionStepContext.Provider value={value}>
       <QuestionStepFocus step={step} pendingFocus={pendingFocus} />
@@ -108,7 +116,7 @@ export function QuestionStepper({
   answers: Answers;
   onAnswer: (id: QuestionId, value: string) => void;
 }) {
-  const { step, count, move } = useQuestionStep();
+  const { step, count, move, slide } = useQuestionStep();
   const origin = useRef<{ x: number; y: number } | null>(null);
 
   function onKeyDownCapture(event: ReactKeyboardEvent<HTMLElement>) {
@@ -149,6 +157,7 @@ export function QuestionStepper({
       data-slot="question-stepper"
       data-step={step}
       data-steps={count}
+      data-slide={slide}
       onKeyDownCapture={onKeyDownCapture}
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}

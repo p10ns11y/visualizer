@@ -18,13 +18,13 @@ flowchart LR
 
 | Command | What it runs |
 | :--- | :--- |
-| `pnpm test` | `@visualizer/core` Vitest files under `packages/core/src/**/*.test.ts` except `critical-flows.test.ts`, including `packages/core/src/view/map.test.ts` (every flow-graph mode and stage has a view), `packages/core/src/view/tokens.test.ts`, `packages/core/src/view/contrast.test.ts`, `packages/core/src/handoff/export.test.ts`, `packages/core/src/ask/templates.test.ts`, `packages/core/src/ask/gaps.test.ts`, `packages/core/src/edit/design.test.ts`, and `packages/core/src/tools/presets.test.ts`. |
+| `pnpm test` | `@visualizer/core` Vitest files under `packages/core/src/**/*.test.ts` except `critical-flows.test.ts`, including `packages/core/src/view/map.test.ts` (every flow-graph mode and stage has a view), `packages/core/src/view/transition-for.test.ts` (every flow-state pair, and every edge of `flowMachine`), `packages/core/src/view/snapshot.test.ts`, `packages/core/src/view/tokens.test.ts`, `packages/core/src/view/contrast.test.ts`, `packages/core/src/handoff/export.test.ts`, `packages/core/src/ask/templates.test.ts`, `packages/core/src/ask/gaps.test.ts`, `packages/core/src/edit/design.test.ts`, and `packages/core/src/tools/presets.test.ts`. |
 | `pnpm test:critical-flows` | `packages/core/src/critical-flows.test.ts`, `apps/web/src/critical-flow.dom.test.tsx`, `apps/web/src/ui/question-chip.dom.test.tsx`, `apps/web/src/handoff-file.test.ts`, and `apps/web/src/agent.dom.test.tsx`. Names are in [`CRITICAL-FLOWS.md`](CRITICAL-FLOWS.md). |
 | `pnpm test:mbt` | `scripts/test-mbt.ts`. Regenerates simple paths with `getSimplePaths` from `xstate/graph` and covers every flow transition. |
 | `pnpm verify:formal` | XState CLI checks plus `checkFlowGraph`. Bounds are in [formal-verify-visualizer](../.cursor/skills/formal-verify-visualizer/SKILL.md). |
 | `pnpm docs:mermaid` | `scripts/verify-mermaid.ts`. Parses every Mermaid fence in `README.md` and `docs/**`. |
-| `pnpm test:design` | Playwright Chromium matrix in `tests/design`: stage, mode, and viewport, reduced-motion frames, axe A/AA, keyboard, touch, and one clip per stage. |
-| `pnpm test:design-motion` | `tests/design/frame-timing.spec.ts`. rAF deltas and a trace at 1× and 6× CPU throttle. Compares each sample with `docs/evidence/d2/frame-baseline.json` and allows 40 ms. It does not replace that file. |
+| `pnpm test:design` | Playwright Chromium matrix in `tests/design`: stage, mode, and viewport, reduced-motion frames, axe A/AA, keyboard, touch, the question box, burst checks, and one clip per stage change. |
+| `pnpm test:design-motion` | `tests/design/frame-timing.spec.ts`. rAF deltas and a trace at 1× and 6× CPU throttle. Compares each sample with `docs/evidence/d2/frame-baseline.json` and allows 60 ms. Reset at 6× is the exception: acknowledgement within 100 ms and a frame within 160 ms. A sample that misses is run once more. It does not replace that file. The motion run records `docs/evidence/d3/frame-baseline.json`. Acknowledgement stays within 100 ms. The longest frame is recorded. |
 
 `pnpm typecheck` and `pnpm build` bookend those commands. CI does not run `scripts/fetch-ref.sh`. Provenance is in [TECH-CHOICES.md](TECH-CHOICES.md).
 

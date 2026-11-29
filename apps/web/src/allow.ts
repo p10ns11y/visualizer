@@ -37,7 +37,13 @@ export const askMarkName = "ask-mark";
 export const boardMarkName = "board-mark";
 export const handoffMarkName = "handoff-mark";
 
-const readOnlyMarks = new Set<string>([stageMarkName, askMarkName, boardMarkName, handoffMarkName]);
+const readOnlyMarks = new Set<string>([
+  stageMarkName,
+  askMarkName,
+  boardMarkName,
+  handoffMarkName,
+  "screen",
+]);
 
 export function allowComponentAction(step: Pick<AgentAction, "action" | "component">): boolean {
   if (readOnlyMarks.has(step.component)) return false;

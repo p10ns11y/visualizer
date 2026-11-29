@@ -1,6 +1,8 @@
 import { handoffJson, type Answers, type Design, type ToolChoices } from "@visualizer/core";
+import { useState } from "react";
 import { copyHandoff, downloadHandoff } from "./handoff-file.js";
 import { HandoffMark } from "./handoff-mark.js";
+import { FrameChrome } from "./motion/chrome.js";
 
 export function HandoffView({
   answers,
@@ -8,17 +10,22 @@ export function HandoffView({
   tools,
   modelId,
   onModel,
+  moment = "",
 }: {
   answers: Answers;
   design: Design;
   tools: ToolChoices;
   modelId: string;
   onModel: (modelId: string) => void;
+  moment?: string;
 }) {
   const json = handoffJson({ answers, design, tools, modelId });
+  const [ack, setAck] = useState(false);
+  const [error, setError] = useState("");
   return (
     <div className="handoff" data-handoff="true">
-      <div className="handoff-card">
+      <FrameChrome>
+      <div className="handoff-card" data-moment={moment === "" ? undefined : moment}>
         <HandoffMark handoff={json}>
           <pre>{json}</pre>
         </HandoffMark>
@@ -33,10 +40,21 @@ export function HandoffView({
         <div className="handoff-actions">
           <button
             type="button"
+            data-ack={ack ? "true" : "false"}
             onClick={() => {
               const writeText = navigator.clipboard?.writeText;
-              if (!writeText) return;
-              void copyHandoff(json, (value) => writeText.call(navigator.clipboard, value));
+              if (!writeText) {
+                setError("Copy is unavailable.");
+                return;
+              }
+              void copyHandoff(json, (value) => writeText.call(navigator.clipboard, value)).then(
+                () => {
+                  setError("");
+                  setAck(true);
+                  window.setTimeout(() => setAck(false), 160);
+                },
+                () => setError("Copy did not finish."),
+              );
             }}
           >
             Copy
@@ -45,7 +63,9 @@ export function HandoffView({
             Download
           </button>
         </div>
+        {error === "" ? null : <p data-error="true">{error}</p>}
       </div>
+      </FrameChrome>
     </div>
   );
 }

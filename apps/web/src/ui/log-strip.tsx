@@ -1,4 +1,4 @@
-import { logLine, type FlowLogEntry } from "@visualizer/core";
+import { logLine, type FlowActor, type FlowLogEntry } from "@visualizer/core";
 import { useState } from "react";
 import { GemMark } from "./gem-mark.js";
 
@@ -19,12 +19,15 @@ export function LogStrip({ entries }: { entries: readonly FlowLogEntry[] }) {
         >
           {entries.map((entry) => {
             const line = logLine(entry);
+            const actor: FlowActor = entry.actor ?? "human";
+            const gem = actor === "agent" ? "aquamarine" : "garnet";
+            const label = actor === "agent" ? "AGENT" : "YOU";
             return (
-              <li key={entry.id} data-event={entry.type} data-actor="you">
-                <span data-gem="garnet" aria-hidden="true">
+              <li key={entry.id} data-event={entry.type} data-actor={actor}>
+                <span data-gem={gem} aria-hidden="true">
                   <GemMark size={8} />
                 </span>
-                <span className="log-actor">YOU</span>
+                <span className="log-actor">{label}</span>
                 <span className="log-text">{line}</span>
               </li>
             );

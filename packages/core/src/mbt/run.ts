@@ -1,7 +1,8 @@
 import { adjacencyMapToArray, getAdjacencyMap, getSimplePaths } from "xstate/graph";
-import { applyFlowEvent, createFlow, flowValueKey } from "../flow/apply.js";
-import { flowMachine } from "../flow/machine.js";
-import { eventLogLimit, FlowStateSchema, type FlowEvent, type FlowState } from "../flow/schema.js";
+import { applyFlowEvent, createFlow, flowValueKey, readFlowValue } from "../flow/apply.js";
+import { flowMachine, flowStateIds } from "../flow/machine.js";
+import { eventLogLimit, flowEventTypes, FlowStateSchema, type FlowEvent, type FlowState } from "../flow/schema.js";
+import { transitionFor } from "../view/transition-for.js";
 
 export type MbtReport =
   | {
@@ -148,5 +149,46 @@ export async function runModelBasedPaths(): Promise<MbtReport> {
       detail: `uncovered transitions ${missing.length}`,
     };
   }
+
+  const legal = new Set<string>();
+  for (const edge of edges) {
+    if (!isFlowEvent(edge.event)) continue;
+    const from = readFlowValue(edge.state.value);
+    const to = readFlowValue(edge.nextState.value);
+    const fromStage = from.stage === "done" ? "#flow.stage.done" : `#flow.stage.${from.stage}.${from.motion}`;
+    const toStage = to.stage === "done" ? "#flow.stage.done" : `#flow.stage.${to.stage}.${to.motion}`;
+    const fromMode = `#flow.mode.${from.mode}`;
+    const toMode = `#flow.mode.${to.mode}`;
+    if (fromStage !== toStage) legal.add(`${fromStage}|${edge.event.type}|${toStage}`);
+    if (fromMode !== toMode) legal.add(`${fromMode}|${edge.event.type}|${toMode}`);
+  }
+  for (const prev of flowStateIds) {
+    for (const next of flowStateIds) {
+      let any = false;
+      for (const event of flowEventTypes) {
+        const key = `${prev}|${event}|${next}`;
+        const allowed = legal.has(key);
+        if (allowed) any = true;
+        const named = transitionFor(prev, next, event);
+        if (named !== null && !allowed) {
+          return {
+            ok: false,
+            path: paths.length,
+            step: steps,
+            detail: `named pair ${prev} ${event} ${next} is not in the graph`,
+          };
+        }
+      }
+      if (!any && transitionFor(prev, next) !== null) {
+        return {
+          ok: false,
+          path: paths.length,
+          step: steps,
+          detail: `named pair ${prev} ${next} is not in the graph`,
+        };
+      }
+    }
+  }
+
   return { ok: true, paths: paths.length, steps, transitions: edges.length };
 }
