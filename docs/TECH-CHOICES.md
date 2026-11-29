@@ -596,3 +596,20 @@ The three README diagrams are hand-written SVG in the paper, tint, and gem colou
 - **Basis:** CURRENT RESEARCH, lookup 2026-11-29, before the edit. [Referencing values with refs](https://react.dev/learn/referencing-values-with-refs) says state does not update synchronously and a ref changes immediately. [useRef](https://react.dev/reference/react/useRef) says changing `current` does not re-render, and a ref is read and written from an event handler. [Queueing a series of state updates](https://react.dev/learn/queueing-a-series-of-state-updates) says a plain replacement queues "replace with this value" and the last replacement wins, while an updater function runs during the next render and must stay pure. [useTransition](https://react.dev/reference/react/useTransition) says `startTransition` runs its action immediately and marks the `set` calls inside it as transitions. `npm view react dist-tags` on 2026-11-29 reported `latest` `19.3.1` and `canary` `19.3.0-canary-edae846a-20261125`. This file stays on the installed `19.3.1` pin.
 - **Latest trends checked before choosing:** Yes, on 2026-11-29, before the edit. Compared a replacement `setFlow`, an updater passed to `setFlow`, and a ref written in the handler. The replacement drops the earlier event. The updater would chain at render time and cannot name the transition, move focus, or append the log line, because those run in `send` and an updater must stay pure. The ref is the synchronous source and matches `answersRef` already in this screen. `flushSync` stays out of handlers, as the motion notes already require. React `latest` `19.3.1` stayed; the same-day canary was not taken. No state library was added.
 
+## Independent C1 oracle
+
+- **Chosen:** `scripts/export-liturgy-flow.ts` builds `packages/liturgy/fixtures/main/oracle.tsv` from `intentEdges()` in `packages/core/src/flow/intent-oracle.ts`. `intentNext` names the next place for each event. `getAdjacencyMap` stays in the comparison test, the model-based path run, and the formal graph check. No new package.
+- **Why:** A fixture copied from the same machine stays in step with that machine. The exporter has to read a list it does not derive from `flowMachine`.
+- **Basis:** CURRENT RESEARCH, lookup 2026-11-29. The papers were read before `oracleText` was rewired. Barr, Harman, McMinn, Shahbaz, and Yoo, [The Oracle Problem in Software Testing](https://doi.org/10.1109/tse.2014.2372785) (IEEE TSE, 2014), separate a specified oracle from the program under test. Artho, [Separation of Transitions, Actions, and Exceptions in Model-based Testing](https://people.kth.se/~artho/papers/modeljunit-long.pdf), separates the state machine from the program actions. Jaber et al., [High Fidelity Models for Large Scale Stateful Services](https://www.usenix.org/system/files/osdi26-jaber.pdf) (OSDI 2026), keep a reference model independent of the implementation. The installed `xstate@6.0.0-beta.6` module was read the same day: `getAdjacencyMap(logic)` fills its map by calling `logic.transition` on the machine it is given.
+- **Latest trends checked before choosing:** Yes, on 2026-11-29, before the exporter edit. Compared three fixture sources: `getAdjacencyMap(flowMachine)`, a hand-written intent function in this repo, and a separate model tool such as the dot-file machine in that note. The adjacency map follows the machine, so a bad edit can be copied into the fixture. A new model tool would own 18 places and 60 edges that already fit in one file. The intent function is the fixture source. pnpm printed an upgrade notice to `12.23.0`. This step stays on the pinned `10.33.4`. Vitest stays on `3.2.7`. XState stays on `6.0.0-beta.6`.
+
+### Head Plan
+
+- [x] `oracleText` writes the oracle from the intent edges.
+- [x] The source test fails before that wiring and passes after. The oracle file bytes stay the same.
+
+### Tail Plan
+
+- [x] Record this lookup. Correct the oracle sentence in `docs/TEST-SUITE.md` and `packages/liturgy/README.md`.
+- [x] Leave the formal sync commit in place. This step does not change the covered transitions.
+
