@@ -1,9 +1,17 @@
 import { definePrimitive } from "@ui-sdk/core";
 import { createParts } from "@ui-sdk/react/primitive";
 import { gapReason, type Answers, type DecisionId } from "@visualizer/core";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { GapMotion } from "../motion/chrome.js";
 import { rememberGapRect } from "../motion/gap-rect.js";
+import { reducedMotion } from "../motion/reduce.js";
+
+const washFullMs = 120;
+const washReducedMs = 80;
+
+function washMs(): number {
+  return reducedMotion() ? washReducedMs : washFullMs;
+}
 
 type GapCardOptions = {
   decision?: string;
@@ -49,6 +57,14 @@ export function GapCards({
   onSettle: (id: DecisionId) => void;
 }) {
   const [resolving, setResolving] = useState("");
+  const settledResolving = gaps.some((gap) => gap.id === resolving && gap.settled) ? resolving : "";
+  useEffect(() => {
+    if (settledResolving === "") return;
+    const timer = window.setTimeout(() => {
+      setResolving((current) => (current === settledResolving ? "" : current));
+    }, washMs());
+    return () => window.clearTimeout(timer);
+  }, [settledResolving]);
   const open = gaps.filter((gap) => !gap.settled);
   return (
     <div className="gap-block">
@@ -68,7 +84,7 @@ export function GapCards({
           >
             <span className="gap-kicker"><span className="gap-pip" aria-hidden="true" />{gap.settled ? "Settled" : "Open"}</span>
             <span className="gap-title">{gap.label}</span>
-            <span className="gap-reason">{gapReason(gap.id, answers)}</span>
+            {gap.settled ? null : <span className="gap-reason">{gapReason(gap.id, answers)}</span>}
             {gap.settled ? null : (
               <button
                 type="button"

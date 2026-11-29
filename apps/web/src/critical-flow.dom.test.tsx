@@ -380,6 +380,61 @@ describe("flow screen", () => {
     expect(logTexts().at(-1)).toBe("settled route");
   });
 
+  it("a settled hosting card drops the open reason", async () => {
+    render();
+    choose("Website");
+    const decide = document.querySelector("[data-gap='hosting'] button");
+    if (!(decide instanceof HTMLButtonElement)) throw new Error("Missing Decided");
+    await act(async () => {
+      decide.click();
+    });
+    const card = document.querySelector("[data-gap='hosting']");
+    expect(card?.getAttribute("data-settled")).toBe("true");
+    expect(card?.textContent).toContain("Settled");
+    expect(card?.textContent).toContain("Hosting");
+    expect(card?.textContent ?? "").not.toContain("still open");
+  });
+
+  it("clears the resolve wash after a decided click", async () => {
+    vi.useFakeTimers();
+    const previous = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: (query: string) => ({
+        matches: query === "(prefers-reduced-motion: reduce)",
+        media: query,
+        onchange: null,
+        addListener() {},
+        removeListener() {},
+        addEventListener() {},
+        removeEventListener() {},
+        dispatchEvent() {
+          return false;
+        },
+      }),
+    });
+    try {
+      render();
+      choose("Website");
+      const decide = document.querySelector("[data-gap='hosting'] button");
+      if (!(decide instanceof HTMLButtonElement)) throw new Error("Missing Decided");
+      await act(async () => {
+        decide.dispatchEvent(pointer("pointerdown", 4, 4, 1));
+        decide.click();
+      });
+      const card = document.querySelector("[data-gap='hosting']");
+      expect(card?.getAttribute("data-settled")).toBe("true");
+      expect(card?.getAttribute("data-resolving")).toBe("true");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(80);
+      });
+      expect(document.querySelector("[data-gap='hosting']")?.getAttribute("data-resolving")).not.toBe("true");
+    } finally {
+      vi.useRealTimers();
+      Object.defineProperty(window, "matchMedia", { configurable: true, value: previous });
+    }
+  });
+
   it("clears design and tools on reset and keeps the answers", async () => {
     render();
     choose("Website");

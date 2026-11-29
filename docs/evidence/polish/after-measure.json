@@ -57,6 +57,9 @@
     "view": "wide",
     "settled": "true",
     "kicker": "SETTLED",
+    "text": "SettledHosting",
+    "resolving": null,
+    "background": "rgb(255, 249, 240)",
     "log": [
       "answered website",
       "settled hosting"
@@ -121,6 +124,9 @@
     "view": "narrow",
     "settled": "true",
     "kicker": "SETTLED",
+    "text": "SettledHosting",
+    "resolving": null,
+    "background": "rgb(255, 249, 240)",
     "log": [
       "answered website",
       "settled hosting"

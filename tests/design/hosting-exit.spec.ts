@@ -65,6 +65,13 @@ test("the hosting exit snapshot does not hang past the grown frame", async ({ pa
   expect(hung, JSON.stringify(rows)).toEqual([]);
   await expect(page.locator("[data-gap='hosting']")).toHaveAttribute("data-settled", "true");
   await expect(page.locator("[data-gap='hosting']")).toContainText("Settled");
+  await expect(page.locator("[data-gap='hosting']")).not.toContainText("still open");
+  await expect(page.locator("[data-gap='hosting']")).not.toHaveAttribute("data-resolving", "true");
+  await expect
+    .poll(async () =>
+      page.locator("[data-gap='hosting']").evaluate((node) => getComputedStyle(node).backgroundColor),
+    )
+    .toBe("rgb(255, 249, 240)");
   await expect(page.locator("[data-log] li").last()).toHaveAttribute("data-actor", "human");
   await expect(page.locator("[data-log] .log-text")).toHaveText(["answered website", "settled hosting"]);
 });

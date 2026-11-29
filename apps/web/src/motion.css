@@ -245,6 +245,16 @@ html[data-agent-pace="on"] {
 
 [data-slot="gap-card"][data-resolving="true"] {
   background: var(--gem-peridot-light);
+  animation: resolve-wash var(--dur-press) var(--ease-out);
+}
+
+@keyframes resolve-wash {
+  from {
+    background-color: var(--gem-peridot-light);
+  }
+  to {
+    background-color: var(--gem-peridot-light);
+  }
 }
 
 [data-error="true"] {
@@ -272,6 +282,10 @@ html[data-agent-pace="on"] {
   .log li {
     transition-duration: var(--dur-reduce);
     transition-property: background-color, color, border-color, outline-color, opacity;
+  }
+
+  [data-slot="gap-card"][data-resolving="true"] {
+    animation-duration: var(--dur-reduce);
   }
 }
 
