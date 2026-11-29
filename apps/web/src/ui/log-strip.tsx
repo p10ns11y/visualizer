@@ -1,8 +1,28 @@
-import { logLine, type FlowActor, type FlowLogEntry } from "@visualizer/core";
+import type { FlowActor } from "@visualizer/core";
 import { useState } from "react";
 import { GemMark } from "./gem-mark.js";
 
-export function LogStrip({ entries }: { entries: readonly FlowLogEntry[] }) {
+export type ActivityLine = {
+  id: string;
+  actor: FlowActor;
+  text: string;
+  event: string;
+};
+
+export function rememberActivity(
+  lines: readonly ActivityLine[],
+  line: ActivityLine,
+  limit: number,
+): ActivityLine[] {
+  const next = [...lines, line];
+  return next.length > limit ? next.slice(next.length - limit) : next;
+}
+
+export function shownActivity(lines: readonly ActivityLine[], count: number): ActivityLine[] {
+  return lines.length > count ? lines.slice(lines.length - count) : [...lines];
+}
+
+export function LogStrip({ entries }: { entries: readonly ActivityLine[] }) {
   const [open, setOpen] = useState(false);
   return (
     <div className="log-wrap">
@@ -18,17 +38,16 @@ export function LogStrip({ entries }: { entries: readonly FlowLogEntry[] }) {
           aria-labelledby="event-log-heading"
         >
           {entries.map((entry) => {
-            const line = logLine(entry);
-            const actor: FlowActor = entry.actor ?? "human";
+            const actor: FlowActor = entry.actor;
             const gem = actor === "agent" ? "aquamarine" : "garnet";
             const label = actor === "agent" ? "AGENT" : "YOU";
             return (
-              <li key={entry.id} data-event={entry.type} data-actor={actor}>
+              <li key={entry.id} data-event={entry.event} data-actor={actor}>
                 <span data-gem={gem} aria-hidden="true">
                   <GemMark size={8} />
                 </span>
                 <span className="log-actor">{label}</span>
-                <span className="log-text">{line}</span>
+                <span className="log-text">{entry.text}</span>
               </li>
             );
           })}

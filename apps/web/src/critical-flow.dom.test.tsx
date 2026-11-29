@@ -1,10 +1,11 @@
-import { logLine, shellScreen, stageLine } from "@visualizer/core";
+import { eventLogLimit, eventLogWindow, logLine, shellScreen, stageLine } from "@visualizer/core";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { agent } from "./agent.js";
 import { handoffMarkName } from "./allow.js";
 import { App } from "./App.js";
+import { rememberActivity, shownActivity, type ActivityLine } from "./ui/log-strip.js";
 
 function button(name: string): HTMLButtonElement {
   const found = [...document.querySelectorAll("button")].find(
@@ -162,6 +163,32 @@ describe("flow screen", () => {
     );
   }
 
+  function openGapIds(): string[] {
+    return [...document.querySelectorAll("[data-gap]")].flatMap((item) => {
+      if (item.getAttribute("data-settled") === "true") return [];
+      return [item.getAttribute("data-gap") ?? ""];
+    });
+  }
+
+  function logTexts(): string[] {
+    return [...document.querySelectorAll("[data-log] .log-text")].map((item) => item.textContent ?? "");
+  }
+
+  it("stores 200 activity lines and shows 20", () => {
+    const made: ActivityLine[] = Array.from({ length: eventLogLimit + 5 }, (_, index) => ({
+      id: `a-${index}`,
+      actor: "human",
+      text: `answered ${index}`,
+      event: "answer",
+    }));
+    let stored: ActivityLine[] = [];
+    for (const line of made) stored = rememberActivity(stored, line, eventLogLimit);
+    expect(stored).toHaveLength(eventLogLimit);
+    expect(stored[0]?.text).toBe("answered 5");
+    expect(shownActivity(stored, eventLogWindow)).toHaveLength(eventLogWindow);
+    expect(shownActivity(stored, eventLogWindow).at(-1)?.text).toBe(`answered ${eventLogLimit + 4}`);
+  });
+
   it("CF-02 answers change the preview and the gap cards", () => {
     render();
     expect(document.querySelectorAll("main[data-screen]")).toHaveLength(1);
@@ -174,7 +201,7 @@ describe("flow screen", () => {
     expect(document.querySelector("[data-wire]")?.textContent).toContain("Read");
     expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=website");
     expect(gapIds()).toEqual(["hosting"]);
-    expect(document.querySelectorAll("[data-log] li")).toHaveLength(0);
+    expect(logTexts()).toEqual(["answered website"]);
     choose("Users");
     expect(gapIds()).toEqual(["auth", "hosting"]);
     expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe(
@@ -184,7 +211,7 @@ describe("flow screen", () => {
     expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("saas");
     expect(document.querySelector("[data-wire]")?.textContent).toContain("Invite");
     expect(gapIds()).toEqual(["dataSource", "auth", "hosting"]);
-    expect(document.querySelectorAll("[data-log] li")).toHaveLength(0);
+    expect(logTexts()).toEqual(["answered website", "answered users", "answered saas"]);
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("asking");
     choose("Game");
     expect(document.querySelector("[data-wire]")?.textContent).toMatch(/Score\s+40/);
@@ -237,7 +264,7 @@ describe("flow screen", () => {
     });
     expect(element("website-2").getAttribute("data-x")).not.toBe("8");
     expect(gapIds()).toEqual(["hosting", "layout"]);
-    expect(document.querySelectorAll("[data-log] li")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(2);
     const before = element("website-2").getAttribute("data-x");
     await act(async () => {
       const node = element("website-2");
@@ -256,7 +283,7 @@ describe("flow screen", () => {
     expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
     expect(document.querySelector(".page-title")?.textContent).toBe("Read");
     expect(gapIds()).toEqual(["hosting", "layout", "route"]);
-    expect(document.querySelectorAll("[data-log] li")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(2);
     await click("Back");
     expect(document.querySelector("[data-page]")).toBeNull();
     expect(gapIds()).toEqual(["hosting", "layout", "route"]);
@@ -271,8 +298,12 @@ describe("flow screen", () => {
     await click("Start");
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("building");
     expect(document.querySelector("[data-view]")?.textContent).toContain("Build");
-    const lines = [...document.querySelectorAll("[data-log] .log-text")].map((item) => item.textContent);
-    expect(lines).toEqual(["START asking to editing", "START editing to choosing tools", "START choosing tools to building"]);
+    expect(logTexts()).toEqual([
+      "answered website",
+      "START asking to editing",
+      "START editing to choosing tools",
+      "START choosing tools to building",
+    ]);
   });
 
   it("drops the previous template when what changes", async () => {
@@ -300,7 +331,11 @@ describe("flow screen", () => {
     await act(async () => {
       hosting.click();
     });
-    expect(gapIds()).toEqual(["layout"]);
+    expect(document.querySelector("[data-gap='hosting']")?.getAttribute("data-settled")).toBe("true");
+    expect(document.querySelector("[data-gap='hosting']")?.textContent).toContain("Settled");
+    expect(openGapIds()).toEqual(["layout"]);
+    expect(logTexts().at(-1)).toBe("settled hosting");
+    expect(document.querySelector("[data-log] li:last-child")?.getAttribute("data-actor")).toBe("human");
     await act(async () => {
       moved?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     });
@@ -315,7 +350,8 @@ describe("flow screen", () => {
     });
     expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
     choose("Game");
-    expect(gapIds()).toEqual(["hosting"]);
+    expect(openGapIds()).toEqual(["hosting"]);
+    expect(document.querySelector("[data-gap='hosting']")?.getAttribute("data-settled")).toBe("false");
     expect(document.querySelector("[data-design]")?.getAttribute("data-design")).toBe(
       "selected=;places=;pages=;reading=",
     );
@@ -339,7 +375,9 @@ describe("flow screen", () => {
     await act(async () => {
       decide.click();
     });
-    expect(gapIds()).toEqual(["hosting"]);
+    expect(document.querySelector("[data-gap='route']")?.getAttribute("data-settled")).toBe("true");
+    expect(openGapIds()).toEqual(["hosting"]);
+    expect(logTexts().at(-1)).toBe("settled route");
   });
 
   it("clears design and tools on reset and keeps the answers", async () => {

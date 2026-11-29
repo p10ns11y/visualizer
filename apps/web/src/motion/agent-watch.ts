@@ -24,12 +24,7 @@ function accepted(result: unknown): boolean {
 }
 
 export function trackAgentAct<T>(run: () => Promise<T>, input?: unknown, toolName = "act"): Promise<T> {
-  const hit: { node: Element | null } = { node: null };
-  const listen = (event: Event) => {
-    if (event.target instanceof Element) hit.node = event.target;
-  };
   const primed = primeTouches(input, toolName);
-  document.addEventListener("click", listen, true);
   document.documentElement.dataset.changeSource = "agent";
   document.documentElement.dataset.agentPace = "on";
   for (const item of primed) markTouch(item.node, readLayer(), later);
@@ -40,12 +35,11 @@ export function trackAgentAct<T>(run: () => Promise<T>, input?: unknown, toolNam
         for (const item of primed) delete item.node.dataset.agentTouch;
         return result;
       }
+      for (const item of primeTouches(input, toolName)) markTouch(item.node, readLayer(), later);
       for (const item of primed) holdTouch(item.node, item.parent);
-      if (hit.node !== null) markTouch(hit.node, readLayer(), later);
       return result;
     })
     .finally(() => {
-      document.removeEventListener("click", listen, true);
       later(() => {
         delete document.documentElement.dataset.changeSource;
         delete document.documentElement.dataset.agentPace;
@@ -90,8 +84,12 @@ function touchSteps(input: unknown, toolName: string): TouchStep[] {
     if (typeof item !== "object" || item === null) continue;
     const row = item as { action?: unknown; ref?: unknown; args?: unknown };
     const named =
-      typeof row.action === "string" ? row.action : toolName === "select" || toolName === "settle" ? toolName : "";
-    if (named !== "select" && named !== "settle") continue;
+      typeof row.action === "string"
+        ? row.action
+        : toolName === "select" || toolName === "settle" || toolName === "press"
+          ? toolName
+          : "";
+    if (named !== "select" && named !== "settle" && named !== "press") continue;
     const ref = typeof row.ref === "string" ? row.ref : "";
     const args = Array.isArray(row.args) ? row.args.filter((arg): arg is string => typeof arg === "string") : [];
     steps.push({ action: named, ref, args });
@@ -101,6 +99,7 @@ function touchSteps(input: unknown, toolName: string): TouchStep[] {
 
 function touchTarget(step: TouchStep): HTMLElement | null {
   const key = step.args[0] ?? "";
+  if (step.action === "press") return byButton(step.ref) ?? byButton(key);
   if (step.action === "select") {
     return (
       byAttr("data-element", key) ??
@@ -110,6 +109,15 @@ function touchTarget(step: TouchStep): HTMLElement | null {
     );
   }
   return byAttr("data-gap", key) ?? byLabel("[data-gap]", step.ref) ?? byLabel("[data-gap]", key);
+}
+
+function byButton(label: string): HTMLElement | null {
+  const folded = label.trim().toLowerCase();
+  if (folded === "") return null;
+  for (const node of document.querySelectorAll("button")) {
+    if (node instanceof HTMLElement && node.textContent?.trim().toLowerCase() === folded) return node;
+  }
+  return null;
 }
 
 function byAttr(name: string, value: string): HTMLElement | null {

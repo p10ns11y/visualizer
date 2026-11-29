@@ -3,6 +3,7 @@ import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react
 import {
   emptyDesign,
   emptyTools,
+  listedGaps,
   openGaps,
   settleDecision,
   viewFor,
@@ -70,6 +71,7 @@ function ViewNodeView({
           answers={answers}
           chips={chips}
           gaps={openGaps(answers, design)}
+          cards={listedGaps(answers, design)}
           onAnswer={onAnswer}
           onSettle={(id) => onDesign((current) => settleDecision(current, id))}
           loading={loading}

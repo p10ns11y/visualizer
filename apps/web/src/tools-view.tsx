@@ -3,6 +3,7 @@ import {
   choicesFrom,
   encodeDesign,
   encodeTools,
+  listedGaps,
   openGaps,
   settleDecision,
   toolPresets,
@@ -55,6 +56,7 @@ export default function ToolsView({
         <PreviewColumn
           answers={answers}
           gaps={openGaps(answers, design)}
+          cards={listedGaps(answers, design)}
           onSettle={(id) => onDesign((current) => settleDecision(current, id))}
         />
       </div>

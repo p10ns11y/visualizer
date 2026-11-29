@@ -44,35 +44,44 @@ export function GapCards({
   answers,
   onSettle,
 }: {
-  gaps: readonly { id: DecisionId; label: string }[];
+  gaps: readonly { id: DecisionId; label: string; settled: boolean }[];
   answers: Answers;
   onSettle: (id: DecisionId) => void;
 }) {
   const [resolving, setResolving] = useState("");
+  const open = gaps.filter((gap) => !gap.settled);
   return (
     <div className="gap-block">
-      <div className="gap-head" hidden={gaps.length === 0}>
+      <div className="gap-head" hidden={open.length === 0}>
         <span>Open decisions</span>
-        <span>{gaps.length}</span>
+        <span>{open.length}</span>
       </div>
       <ul className="gaps" data-gaps="true" aria-label="Open gaps">
       {gaps.map((gap) => (
         <GapMotion key={gap.id}>
-          <GapCard decision={gap.id} label={gap.label} onSettle={() => onSettle(gap.id)} data-resolving={resolving === gap.id ? "true" : undefined}>
-            <span className="gap-kicker"><span className="gap-pip" aria-hidden="true" />Open</span>
+          <GapCard
+            decision={gap.id}
+            label={gap.label}
+            onSettle={() => onSettle(gap.id)}
+            data-settled={gap.settled ? "true" : "false"}
+            data-resolving={resolving === gap.id ? "true" : undefined}
+          >
+            <span className="gap-kicker"><span className="gap-pip" aria-hidden="true" />{gap.settled ? "Settled" : "Open"}</span>
             <span className="gap-title">{gap.label}</span>
             <span className="gap-reason">{gapReason(gap.id, answers)}</span>
-            <button
-              type="button"
-              onPointerDown={(event) => {
-                const card = event.currentTarget.closest("[data-gap]");
-                if (card instanceof HTMLElement) rememberGapRect(card);
-                setResolving(gap.id);
-              }}
-              onClick={() => onSettle(gap.id)}
-            >
-              Decided
-            </button>
+            {gap.settled ? null : (
+              <button
+                type="button"
+                onPointerDown={(event) => {
+                  const card = event.currentTarget.closest("[data-gap]");
+                  if (card instanceof HTMLElement) rememberGapRect(card);
+                  setResolving(gap.id);
+                }}
+                onClick={() => onSettle(gap.id)}
+              >
+                Decided
+              </button>
+            )}
           </GapCard>
         </GapMotion>
       ))}

@@ -55,11 +55,12 @@ test("answers, templates, and settled gaps match the marks", async ({ page }) =>
   await page.getByRole("radio", { name: "SaaS", exact: true }).click();
   if (narrow(page)) await page.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByRole("radio", { name: "Users", exact: true }).click();
-  await expect(page.locator("[data-gap]")).toHaveCount(3);
+  await expect(page.locator("[data-gap][data-settled='false']")).toHaveCount(3);
   for (let left = 3; left > 0; left -= 1) {
     await page.getByRole("button", { name: "Decided", exact: true }).first().click();
-    await expect(page.locator("[data-gap]")).toHaveCount(left - 1);
+    await expect(page.locator("[data-gap][data-settled='false']")).toHaveCount(left - 1);
   }
+  await expect(page.locator("[data-gap][data-settled='true']")).toHaveCount(3);
   const settled = await readMarks(page);
   expect(settled.gaps).toBe("");
 });
