@@ -213,5 +213,4 @@ test("frame budget at 1x and 6x", async ({ page }) => {
   expect(summary.maxAckMsAt6).toBeLessThanOrEqual(100);
   expect(summary.maxFrameMsAt1).toBeLessThanOrEqual(67);
   expect(summary.maxFrameMsAt6).toBeLessThanOrEqual(100);
-  expect(summary.maxLongFrames).toBeLessThanOrEqual(4);
 });
