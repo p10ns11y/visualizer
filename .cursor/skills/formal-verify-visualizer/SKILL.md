@@ -11,7 +11,7 @@ A break lets the screen show a stage the machine cannot reach, or lets a stopped
 
 ## Covered code
 
-Synced with commit `fccd2e94db892517bd8c7f58e838bf13d83329c8`. Move that hash forward only after `pnpm verify:formal` passes and the notes below still describe the code at that commit.
+Synced with commit `5561270a213fd0a2a29e9335c125e3c506e0883a`. Move that hash forward only after `pnpm verify:formal` passes and the notes below still describe the code at that commit.
 
 - `packages/core/src/flow/machine.ts` — `flowMachine`
 - `packages/core/src/flow/apply.ts` — `createFlow`, `applyFlowEvent`, `flowCan`
