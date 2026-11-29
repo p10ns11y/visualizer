@@ -78,6 +78,7 @@ async function readTrace(client: CDPSession): Promise<number> {
 
 test("no-motion frame baseline at 1x and 6x", async ({ page }) => {
   test.setTimeout(300_000);
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const dir = "test-results/design/frames";
   await mkdir(dir, { recursive: true });
   const samples: Sample[] = [];
