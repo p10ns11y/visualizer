@@ -790,6 +790,83 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(1));
     }
 
+    #[test]
+    fn json_duplicate_keys_are_rejected() {
+        let value = parse(r#"{"a":1,"a":2}"#);
+        assert!(value.is_err(), "duplicate keys were accepted");
+    }
+
+    #[test]
+    fn json_depth_over_the_limit_returns_an_error() {
+        let depth = 128;
+        let mut text = String::new();
+        for _ in 0..depth {
+            text.push_str("{\"a\":");
+        }
+        text.push('1');
+        for _ in 0..depth {
+            text.push('}');
+        }
+        let value = parse(&text);
+        assert!(value.is_err(), "depth {depth} parsed with no limit");
+    }
+
+    #[test]
+    #[allow(clippy::manual_repeat_n)]
+    fn json_large_string_stays_quick() {
+        let size = 200_000;
+        let mut text = String::from("\"");
+        text.extend(std::iter::repeat('x').take(size));
+        text.push('"');
+        let started = Instant::now();
+        let value = parse(&text).expect("json");
+        let elapsed = started.elapsed();
+        match value {
+            Json::String(body) => assert_eq!(body.len(), size),
+            _ => panic!("expected a string"),
+        }
+        assert!(
+            elapsed < Duration::from_millis(500),
+            "parse of {size} bytes took {elapsed:?}"
+        );
+    }
+
+    #[test]
+    fn json_surrogate_pair_is_one_character() {
+        let value = parse(r#""\uD834\uDD1E""#);
+        match value {
+            Ok(Json::String(text)) => assert_eq!(text, "\u{1D11E}"),
+            Ok(_) => panic!("expected a string"),
+            Err(_) => panic!("valid surrogate pair was rejected"),
+        }
+    }
+
+    #[test]
+    fn json_lone_surrogate_is_rejected() {
+        assert!(
+            parse(r#""\uD834""#).is_err(),
+            "lone high surrogate was accepted"
+        );
+        assert!(
+            parse(r#""\uDD1E""#).is_err(),
+            "lone low surrogate was accepted"
+        );
+        assert!(
+            parse(r#""\uD834\uD834""#).is_err(),
+            "two high surrogates were accepted"
+        );
+        assert!(
+            parse(r#""\uDD1E\uD834""#).is_err(),
+            "mis-ordered surrogates were accepted"
+        );
+    }
+
+    #[test]
+    fn json_duplicate_key_error_names_the_key() {
+        let error = parse(r#"{"a":1,"a":2}"#).expect_err("duplicate");
+        assert_eq!(error.to_string(), "duplicate key a");
+    }
+
     fn map_row(text: &str, marker: &str, edit: impl Fn(&mut Vec<String>)) -> String {
         let mut lines: Vec<String> = text.lines().map(ToString::to_string).collect();
         let index = lines

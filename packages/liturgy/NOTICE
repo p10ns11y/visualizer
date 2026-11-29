@@ -1,6 +1,6 @@
 Liturgy reads the committed external records in this package.
 
-Source rank r, highest first: plugins 3, skills 2, ensembly-marketplaces 1, external 0. This commit lists the external records. Their trees stay outside the repository.
+Source rank r is 0 for the external records. This commit lists those records. Their trees stay outside the repository.
 
 pstack
 id: pstack
