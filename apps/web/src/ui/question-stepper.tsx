@@ -2,7 +2,7 @@ import { questions, type Answers, type QuestionId } from "@visualizer/core";
 import { createContext, useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { QuestionChip, QuestionChipGroup } from "./question-chip.js";
 
-type FocusEdge = "start" | "end" | null;
+type FocusEdge = "start" | "end" | "prev" | "next" | null;
 
 type QuestionStepValue = {
   step: number;
@@ -12,6 +12,23 @@ type QuestionStepValue = {
 };
 
 const QuestionStepContext = createContext<QuestionStepValue | null>(null);
+
+function focusRadio(where: FocusEdge, radios: Element[]): Element | undefined {
+  switch (where) {
+    case "end":
+      return radios[radios.length - 1];
+    case "start":
+    case "prev":
+    case "next":
+      return radios[0];
+    case null:
+      return undefined;
+    default: {
+      const unreachable: never = where;
+      return unreachable;
+    }
+  }
+}
 
 function useQuestionStep(): QuestionStepValue {
   const value = useContext(QuestionStepContext);
@@ -44,7 +61,7 @@ export function QuestionStepProvider({ children }: { children: ReactNode }) {
     setStep(next);
   }
 
-  const value = { step, count, move, slide };
+  const value = { step, count, slide, move };
   return (
     <QuestionStepContext.Provider value={value}>
       <QuestionStepFocus step={step} pendingFocus={pendingFocus} />
@@ -65,9 +82,18 @@ function QuestionStepFocus({
     pendingFocus.current = null;
     if (where === null) return;
     const group = document.querySelector(`[data-slot="question-stepper"] [data-step-index="${step}"]`);
+    if (where === "prev" || where === "next") {
+      const tabbable = group?.querySelector("[role='radio'][tabindex='0']");
+      const fallback = group?.querySelector("[role='radio']");
+      const chip = tabbable ?? fallback;
+      if (chip instanceof HTMLElement) {
+        chip.focus();
+        return;
+      }
+    }
     if (group === null) return;
     const radios = [...group.querySelectorAll("[role='radio']")];
-    const target = where === "start" ? radios[0] : radios[radios.length - 1];
+    const target = focusRadio(where, radios);
     if (target instanceof HTMLElement) target.focus();
   }, [pendingFocus, step]);
   return null;
@@ -214,7 +240,7 @@ export function QuestionStepBar() {
       onPointerDown={onPointerDown}
       onPointerUp={onPointerUp}
     >
-      <button type="button" data-dir="prev" disabled={step === 0} onClick={() => move(-1)}>
+      <button type="button" data-dir="prev" disabled={step === 0} onClick={() => move(-1, "prev")}>
         <span aria-hidden="true">← </span>
         Prev
       </button>
@@ -228,7 +254,7 @@ export function QuestionStepBar() {
           ))}
         </span>
       </p>
-      <button type="button" data-dir="next" disabled={step === count - 1} onClick={() => move(1)}>
+      <button type="button" data-dir="next" disabled={step === count - 1} onClick={() => move(1, "next")}>
         Next
         <span aria-hidden="true"> →</span>
       </button>

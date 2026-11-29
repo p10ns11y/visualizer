@@ -23,7 +23,7 @@ export function LogStrip({ entries }: { entries: readonly FlowLogEntry[] }) {
             const gem = actor === "agent" ? "aquamarine" : "garnet";
             const label = actor === "agent" ? "AGENT" : "YOU";
             return (
-              <li key={entry.id} data-event={entry.type} data-actor={actor === "agent" ? "agent" : "you"}>
+              <li key={entry.id} data-event={entry.type} data-actor={actor}>
                 <span data-gem={gem} aria-hidden="true">
                   <GemMark size={8} />
                 </span>

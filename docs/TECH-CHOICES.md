@@ -535,6 +535,22 @@ The three README diagrams are hand-written SVG in the paper, tint, and gem colou
 - [x] Screenshots under `docs/evidence/d2/`. The wide frame matches the previous step. Forty samples, two frames each. Max ack 33.9 ms at 1× and 37.7 ms at 6×. Max frame 30.9 ms at 1× and 29.8 ms at 6×. Axe A/AA is empty.
 - [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
 
+## D2 narrow column
+
+- **Chosen:** The screen stays on the CSS already in `apps/web/src/styles.css`. On a narrow asking screen the frame is `flex: 1 1 auto` with `min-height: 0`, and the question and the gap row stay `flex: none`. The gap row is a sibling of the frame, so the column reads frame, question, gaps. The frame job reads the committed baseline and allows 40 ms on ack and on the longest frame. It writes the fresh samples only under the test output, and it does not replace the committed file. No layout package.
+- **Why:** A filled preview was pushing the current question below the 844 px window, and the empty frame left a tall empty band above the bar. `flex-grow` assigns the free space to the frame. The 8000 ms ack bound was far above the recorded samples. The committed file is the comparison, and a 40 ms allowance covers the spread already seen on the design-motion job (the largest ack delta there was 26.4 ms).
+- **Basis:** Lookup on 2026-11-28, before the column change. [flex-grow](https://developer.mozilla.org/en-US/docs/Web/CSS/flex-grow) (fetched that day, HTTP 200) says the property assigns positive free space in the flex container, and it points at CSS Flexible Box Layout Module Level 1. The timing spread is the design-motion artifact from pull request run `46199173979`: committed max ack 37.7 ms, that job's max ack 54.8 ms. On pull request run `46201724425` verify took 44 s (23:27:59Z–23:28:43Z) and the workflow took 112 s (23:27:58Z–23:29:50Z), so the design jobs add 71 s past verify. design took 109 s and design-motion took 61 s.
+- **Latest trends checked before choosing:** Yes, on 2026-11-28, before the edit. Compared a layout package with the flex already on the frame. Flex stays. Playwright stays on `1.65.1`. No new package was added.
+
+### Head Plan
+
+- [x] The frame takes the leftover height. The question stays in the window on every narrow step, empty and filled. Focus returns to Next or the current question.
+
+### Tail Plan
+
+- [x] The design checks assert the question box. The frame job diffs the committed baseline. Clips wait on the stage line. The measured design-job cost is 71 s past verify.
+- [x] Leave the formal sync commit where it is. This step does not change the covered transitions.
+
 ## D3 motion, gems, and agent pacing
 
 - **Chosen:** `react` and `react-dom` pinned at `19.3.1`, with the `<ViewTransition>` component and `addTransitionType` that landed in that release. Motion stays on CSS, that component, and one WAAPI helper. No animation package. `@ui-sdk/react` stays on `0.1.0-beta.19`.

@@ -24,7 +24,7 @@ flowchart LR
   advancedMode -->|Toggle| simpleMode
 ```
 
-The main script is 625 kB. Six Latin font files, 139 kB, load beside it.
+The main script is 637 kB. Six Latin font files, 139 kB, load beside it.
 
 ## Run
 

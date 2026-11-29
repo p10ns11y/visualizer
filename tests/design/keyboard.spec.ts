@@ -30,6 +30,26 @@ test("arrow past the end steps on a narrow screen and loops on a wide screen", a
   }
 });
 
+test("next keeps focus on the bar or the current question", async ({ page }) => {
+  test.skip(!narrow(page), "narrow viewport only");
+  await open(page);
+  const next = page.getByRole("button", { name: "Next", exact: true });
+  await next.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-slot='question-stepper']")).toHaveAttribute("data-step", "1");
+  const held = await page.evaluate(() => {
+    const el = document.activeElement;
+    if (!(el instanceof HTMLElement) || el === document.body) return "";
+    if (el.closest("[data-slot='step-bar']")) return "bar";
+    if (el.closest("[data-current='true']")) return "question";
+    return "";
+  });
+  expect(held === "bar" || held === "question").toBe(true);
+  await page.keyboard.press("Tab");
+  const after = await page.evaluate(() => document.activeElement?.tagName ?? "BODY");
+  expect(after).not.toBe("BODY");
+});
+
 test("escape closes settings and the focus ring is visible", async ({ page }) => {
   await open(page);
   await page.keyboard.press("Tab");

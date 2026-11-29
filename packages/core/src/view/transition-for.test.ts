@@ -1,7 +1,9 @@
+import { adjacencyMapToArray, getAdjacencyMap } from "xstate/graph";
 import { describe, expect, it } from "vitest";
-import { flowStateIds } from "../flow/machine.js";
+import { readFlowValue } from "../flow/apply.js";
+import { flowMachine, flowStateIds } from "../flow/machine.js";
 import { flowEventTypes, type FlowEvent } from "../flow/schema.js";
-import { transitionFor, type NamedTransition } from "./transition-for.js";
+import { modeNodeId, stageNodeId, transitionFor, type NamedTransition } from "./transition-for.js";
 
 const forward = (gem: NamedTransition["gem"]): NamedTransition => ({
   name: "stageForward",
@@ -70,5 +72,49 @@ describe("transitionFor", () => {
   it("returns null for ids outside the flow", () => {
     expect(transitionFor("#flow.stage.asking.live", "#missing")).toBeNull();
     expect(transitionFor("#missing", "#flow.stage.done", "STOP")).toBeNull();
+  });
+
+  it("names every machine edge and no illegal pair", () => {
+    const edges = adjacencyMapToArray(getAdjacencyMap(flowMachine));
+    expect(edges).toHaveLength(60);
+    const legal = new Set<string>();
+    let named = 0;
+    for (const edge of edges) {
+      const event = edge.event.type;
+      if (!flowEventTypes.includes(event as FlowEvent["type"])) continue;
+      const kind = event as FlowEvent["type"];
+      const from = readFlowValue(edge.state.value);
+      const to = readFlowValue(edge.nextState.value);
+      const fromStage = stageNodeId(from.stage, from.motion);
+      const toStage = stageNodeId(to.stage, to.motion);
+      const fromMode = modeNodeId(from.mode);
+      const toMode = modeNodeId(to.mode);
+      if (fromStage !== toStage) {
+        legal.add(`${fromStage}|${kind}|${toStage}`);
+        expect(transitionFor(fromStage, toStage, kind), `${fromStage} ${kind} ${toStage}`).not.toBeNull();
+        named += 1;
+      }
+      if (fromMode !== toMode) {
+        legal.add(`${fromMode}|${kind}|${toMode}`);
+        expect(transitionFor(fromMode, toMode, kind), `${fromMode} ${kind} ${toMode}`).not.toBeNull();
+        named += 1;
+      }
+      if (fromStage === toStage && fromMode === toMode) {
+        expect(transitionFor(fromStage, toStage, kind)).toBeNull();
+      }
+    }
+    expect(named).toBeGreaterThan(0);
+    expect(legal.size).toBeGreaterThan(0);
+    let illegal = 0;
+    for (const prev of flowStateIds) {
+      for (const next of flowStateIds) {
+        for (const event of flowEventTypes) {
+          if (legal.has(`${prev}|${event}|${next}`)) continue;
+          expect(transitionFor(prev, next, event), `${prev} ${event} ${next}`).toBeNull();
+          illegal += 1;
+        }
+      }
+    }
+    expect(illegal).toBe(flowStateIds.length * flowStateIds.length * flowEventTypes.length - legal.size);
   });
 });

@@ -97,6 +97,41 @@ export async function expectPageStill(page: Page) {
   expect(overflow.main).toBeLessThanOrEqual(1);
 }
 
+export async function expectCurrentQuestionHeld(page: Page) {
+  const viewport = page.viewportSize();
+  const question = await page.locator("[data-slot='question-stepper'] [data-current='true']").boundingBox();
+  const bar = await page.locator("[data-slot='step-bar']").boundingBox();
+  const frame = await page.locator(".ask .wire").boundingBox();
+  const view = await page.locator(".view").boundingBox();
+  expect(viewport).not.toBeNull();
+  expect(question).not.toBeNull();
+  expect(bar).not.toBeNull();
+  expect(frame).not.toBeNull();
+  expect(view).not.toBeNull();
+  if (viewport === null || question === null || bar === null || frame === null || view === null) return;
+  expect(frame.y + frame.height).toBeLessThanOrEqual(question.y + 2);
+  expect(question.y).toBeGreaterThanOrEqual(0);
+  expect(question.x).toBeGreaterThanOrEqual(-1);
+  expect(question.x + question.width).toBeLessThanOrEqual(viewport.width + 1);
+  expect(question.y + question.height).toBeLessThanOrEqual(bar.y + 1);
+  expect(question.y + question.height).toBeLessThanOrEqual(viewport.height + 1);
+  const cards = page.locator(".ask [data-slot='gap-card']");
+  const cardCount = await cards.count();
+  const tail = cardCount === 0 ? question : await page.locator(".ask .gaps").boundingBox();
+  expect(tail).not.toBeNull();
+  if (tail === null) return;
+  if (cardCount > 0) {
+    expect(question.y + question.height).toBeLessThanOrEqual(tail.y + 2);
+    expect(tail.y).toBeGreaterThanOrEqual(0);
+    expect(tail.x + tail.width).toBeLessThanOrEqual(viewport.width + 1);
+    expect(tail.y + tail.height).toBeLessThanOrEqual(bar.y + 1);
+    expect(tail.y + tail.height).toBeLessThanOrEqual(viewport.height + 1);
+  } else {
+    expect(frame.height).toBeGreaterThan(280);
+  }
+  expect(view.y + view.height - (tail.y + tail.height)).toBeLessThanOrEqual(32);
+}
+
 export async function expectStacked(page: Page) {
   const names = [".topbar", ".view", ".log-wrap", "[data-slot='step-bar']"];
   const boxes: Box[] = [];
