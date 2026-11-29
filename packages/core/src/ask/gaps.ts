@@ -121,17 +121,30 @@ function designDecisions(design: Design): readonly DecisionId[] {
   return extra;
 }
 
-export function openGaps(answers: Answers, design: Design): Gap[] {
+function requiredDecisions(answers: Answers, design: Design): Set<DecisionId> {
   const current = designForTemplate(design, answers.what);
   const required = new Set<DecisionId>();
   for (const question of questions) {
     for (const decision of decisionsFor(answers, question.id)) required.add(decision);
   }
   for (const decision of designDecisions(current)) required.add(decision);
+  return required;
+}
+
+export type ListedGap = Gap & { settled: boolean };
+
+export function listedGaps(answers: Answers, design: Design): ListedGap[] {
+  const required = requiredDecisions(answers, design);
   const settled = new Set(design.settled);
   return decisionIds
-    .filter((id) => required.has(id) && !settled.has(id))
-    .map((id) => ({ id, label: decisionLabel[id] }));
+    .filter((id) => required.has(id))
+    .map((id) => ({ id, label: decisionLabel[id], settled: settled.has(id) }));
+}
+
+export function openGaps(answers: Answers, design: Design): Gap[] {
+  return listedGaps(answers, design)
+    .filter((gap) => !gap.settled)
+    .map(({ id, label }) => ({ id, label }));
 }
 
 export function gapReason(id: DecisionId, answers: Answers): string {

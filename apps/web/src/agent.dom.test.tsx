@@ -178,7 +178,7 @@ describe("bridge", () => {
     expect(moved?.ok).toBe(true);
     expect(String(liveBoard(agent.snapshot())?.design)).toContain("website-2@");
     expect(document.querySelector("[data-gap='layout']")).not.toBeNull();
-    expect(document.querySelectorAll("[data-log] li")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(2);
     let opened: { ok: boolean } | undefined;
     await act(async () => {
       opened = await agent.act({
@@ -196,7 +196,7 @@ describe("bridge", () => {
       });
     });
     expect(settled?.ok).toBe(true);
-    expect(document.querySelector("[data-gap='route']")).toBeNull();
+    expect(document.querySelector("[data-gap='route']")?.getAttribute("data-settled")).toBe("true");
     const refused = await agent.act({
       steps: [{ ref: "editing", action: "setStage", args: ["done"] }],
     });
@@ -220,7 +220,7 @@ describe("bridge", () => {
     expect(picked?.ok).toBe(true);
     expect(liveBoard(agent.snapshot())?.tools).toBe("typescript");
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("choosingTools");
-    expect(document.querySelectorAll("[data-log] li")).toHaveLength(2);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(4);
   });
 
   it("stamps the screen snapshot, the log actor, and the agent chip", async () => {
@@ -324,10 +324,43 @@ describe("bridge", () => {
       })) as { ok?: boolean } | undefined;
     });
     expect(settled?.ok).toBe(true);
-    expect(document.querySelector("[data-gap='route']")).toBeNull();
-    expect(document.querySelector("[data-agent-touch='true']")).not.toBeNull();
+    expect(document.querySelector("[data-gap='route']")?.getAttribute("data-settled")).toBe("true");
+    expect(document.querySelector("[data-gap='route']")?.getAttribute("data-agent-touch")).toBe("true");
     expect(document.documentElement.dataset.agentPace).toBe("on");
     expect(document.querySelector("[data-gem-chip='aquamarine']")).not.toBeNull();
+  });
+
+  it("marks a question chip select and a hosting settle from the registered act tool", async () => {
+    const { tools } = installHost();
+    HTMLElement.prototype.animate = function animate() {
+      return {
+        finished: new Promise<Animation>(() => undefined),
+        cancel() {
+          return undefined;
+        },
+      } as Animation;
+    };
+    render();
+    let selected: { ok?: boolean } | undefined;
+    await act(async () => {
+      selected = (await tools.get("act")?.execute({
+        steps: [{ ref: "What are you making?", action: "select", args: ["website"] }],
+      })) as { ok?: boolean } | undefined;
+    });
+    expect(selected?.ok).toBe(true);
+    expect(document.querySelector("[data-choice='website']")?.getAttribute("data-agent-touch")).toBe("true");
+    expect(document.querySelector("[data-choice='website']")?.getAttribute("data-selected")).toBe("true");
+    let settled: { ok?: boolean } | undefined;
+    await act(async () => {
+      settled = (await tools.get("act")?.execute({
+        steps: [{ ref: "Hosting", action: "settle" }],
+      })) as { ok?: boolean } | undefined;
+    });
+    expect(settled?.ok).toBe(true);
+    const card = document.querySelector("[data-gap='hosting']");
+    expect(card?.getAttribute("data-settled")).toBe("true");
+    expect(card?.getAttribute("data-agent-touch")).toBe("true");
+    expect(card?.textContent).toContain("Settled");
   });
 
   it("attributes a change inside 760 ms to the agent and one after it to the human", async () => {

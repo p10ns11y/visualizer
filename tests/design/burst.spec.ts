@@ -27,6 +27,58 @@ test("a resting screen and a plain chip do not burst", async ({ page }) => {
   await expect(page.locator("[data-slot='gem-layer'] > span")).toHaveCount(0);
 });
 
+test("first answer chips start at the selected chip", async ({ page }) => {
+  await page.addInitScript(() => {
+    const animate = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = function patched(keyframes, options) {
+      const animation = animate.call(this, keyframes, options);
+      animation.pause();
+      return animation;
+    };
+  });
+  await open(page);
+  await page.getByRole("radio", { name: "Website", exact: true }).click();
+  const origin = await page.locator("[data-gem-chip='citrine']").first().evaluate((node) => ({
+    left: Number.parseFloat(node.style.left),
+    top: Number.parseFloat(node.style.top),
+  }));
+  const chip = await page.locator("[data-choice='website']").boundingBox();
+  const label = await page.locator(".preview .micro").boundingBox();
+  expect(chip).not.toBeNull();
+  expect(label).not.toBeNull();
+  if (chip === null || label === null) return;
+  expect(Math.abs(origin.left - (chip.x + chip.width / 2))).toBeLessThan(chip.width);
+  expect(Math.abs(origin.top - chip.y)).toBeLessThan(chip.height);
+  expect(Math.abs(origin.top - label.y)).toBeGreaterThan(chip.height);
+});
+
+test("last gap chips start at the closing card", async ({ page }) => {
+  await page.addInitScript(() => {
+    const animate = HTMLElement.prototype.animate;
+    HTMLElement.prototype.animate = function patched(keyframes, options) {
+      const animation = animate.call(this, keyframes, options);
+      animation.pause();
+      return animation;
+    };
+  });
+  await open(page);
+  await page.getByRole("radio", { name: "Website", exact: true }).click();
+  await page.locator("[data-gem-chip='citrine']").evaluateAll((nodes) => {
+    for (const node of nodes) node.remove();
+  });
+  await page.locator("[data-gap='hosting'] button").click();
+  const origin = await page.locator("[data-gem-chip='peridot']").first().evaluate((node) => ({
+    left: Number.parseFloat(node.style.left),
+    top: Number.parseFloat(node.style.top),
+  }));
+  const card = await page.locator("[data-gap='hosting']").boundingBox();
+  expect(card).not.toBeNull();
+  if (card === null) return;
+  expect(Math.abs(origin.left - (card.x + card.width / 2))).toBeLessThan(card.width / 2 + 40);
+  expect(origin.top).toBeGreaterThan(card.y - 4);
+  expect(origin.top).toBeLessThan(card.y + card.height);
+});
+
 test("a stage change animates transform, opacity, and colour", async ({ page }) => {
   await open(page);
   const props = await page.evaluate(async () => {

@@ -6,6 +6,7 @@ import {
   encodeTools,
   homePlaces,
   openElementPage,
+  listedGaps,
   openGaps,
   rememberPlaces,
   selectElement,
@@ -45,6 +46,7 @@ export default function EditView({
 }) {
   const what = answers.what;
   const gaps = openGaps(answers, design);
+  const cards = listedGaps(answers, design);
   const reading = design.reading ?? "";
   const page = design.pages?.find((item) => item.id === reading);
   const homes = what === undefined ? {} : homePlaces(what);
@@ -116,7 +118,7 @@ export default function EditView({
           </div>
           </FrameChrome>
         )}
-        <GapCards gaps={gaps} answers={answers} onSettle={(id) => onDesign((current) => settleDecision(current, id))} />
+        <GapCards gaps={cards} answers={answers} onSettle={(id) => onDesign((current) => settleDecision(current, id))} />
       </div>
     </div>
   );

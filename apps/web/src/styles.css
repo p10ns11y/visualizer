@@ -586,6 +586,11 @@ input:focus-visible,
   padding: var(--space-3);
 }
 
+[data-slot="gap-card"][data-settled="true"] {
+  background: var(--card);
+  border-color: var(--warm-line);
+}
+
 .gap-kicker {
   display: inline-flex;
   align-items: center;

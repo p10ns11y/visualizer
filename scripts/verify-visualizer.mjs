@@ -73,7 +73,7 @@ async function readScreen(page) {
       view: document.querySelector("[data-view]")?.getAttribute("data-view") ?? "",
       views: document.querySelectorAll("[data-view]").length,
       panel: document.querySelector("[data-panel]")?.getAttribute("data-panel") ?? "",
-      log: [...document.querySelectorAll("[data-log] li")].map((item) => item.textContent ?? ""),
+      log: [...document.querySelectorAll("[data-log] .log-text")].map((item) => item.textContent?.trim() ?? ""),
       pageOverflow,
       mainOverflow,
       text: document.body.innerText.trim(),
@@ -295,7 +295,9 @@ async function drive(feature) {
     await choose(page, "Users");
     const asked = await readScreen(page);
     if (
-      asked.log.length !== 0 ||
+      asked.log.length !== 2 ||
+      asked.log[0] !== "answered saas" ||
+      asked.log[1] !== "answered users" ||
       asked.stage !== "asking" ||
       !asked.text.includes("Workspace") ||
       !asked.text.includes("Auth") ||
@@ -318,11 +320,11 @@ async function drive(feature) {
       !ready.text.includes('"model": "unset"') ||
       !ready.text.includes("Copy") ||
       !ready.text.includes("Download") ||
-      ready.log.length !== 4 ||
-      !ready.log[0]?.startsWith("START ") ||
-      !ready.log[1]?.startsWith("PAUSE ") ||
-      !ready.log[2]?.startsWith("TOGGLE_MODE ") ||
-      !ready.log[3]?.startsWith("STOP ")
+      ready.log.length !== 6 ||
+      !ready.log[2]?.startsWith("START ") ||
+      !ready.log[3]?.startsWith("PAUSE ") ||
+      !ready.log[4]?.startsWith("TOGGLE_MODE ") ||
+      !ready.log[5]?.startsWith("STOP ")
     ) {
       throw new Error(`Drive did not reach done: ${JSON.stringify(ready)}`);
     }
@@ -335,8 +337,8 @@ async function drive(feature) {
       restarted.mode !== "simple" ||
       restarted.view !== "asking" ||
       restarted.panel !== "" ||
-      restarted.log.length !== 5 ||
-      !restarted.log[4]?.startsWith("RESET ")
+      restarted.log.length !== 7 ||
+      !restarted.log[6]?.startsWith("RESET ")
     ) {
       throw new Error(`Reset did not return to the start: ${JSON.stringify(restarted)}`);
     }

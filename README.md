@@ -6,9 +6,9 @@ One screen. The flow graph owns the stage and the mode. Done hands the answers, 
 
 Tier 1 is the [liturgy crate](packages/liturgy).
 
-![Flow from asking to the handoff](docs/diagrams/pilot-flow.svg)
+![Flow from asking to the handoff](docs/diagrams/asking-handoff.svg)
 
-![One shared state](docs/diagrams/architecture-cockpit.svg)
+![One shared state](docs/diagrams/shared-state.svg)
 
 ```mermaid
 flowchart LR

@@ -6,6 +6,7 @@ import {
   type Answers,
   type DecisionId,
   type Gap,
+  type ListedGap,
   type QuestionId,
   type WhatKind,
 } from "@visualizer/core";
@@ -108,12 +109,14 @@ function LiveFrame({
 export function PreviewColumn({
   answers,
   gaps,
+  cards,
   onSettle,
   loading = false,
   moment = "",
 }: {
   answers: Answers;
   gaps: readonly Gap[];
+  cards: readonly ListedGap[];
   onSettle: (id: DecisionId) => void;
   loading?: boolean;
   moment?: string;
@@ -121,7 +124,7 @@ export function PreviewColumn({
   return (
     <>
       <LiveFrame answers={answers} gaps={gaps} loading={loading} moment={moment} />
-      <GapCards gaps={gaps} answers={answers} onSettle={onSettle} />
+      <GapCards gaps={cards} answers={answers} onSettle={onSettle} />
     </>
   );
 }
@@ -130,6 +133,7 @@ export function AskView({
   answers,
   chips = answers,
   gaps,
+  cards,
   onAnswer,
   onSettle,
   loading = false,
@@ -138,6 +142,7 @@ export function AskView({
   answers: Answers;
   chips?: Answers;
   gaps: readonly Gap[];
+  cards: readonly ListedGap[];
   onAnswer: (id: QuestionId, value: string) => void;
   onSettle: (id: DecisionId) => void;
   loading?: boolean;
@@ -153,7 +158,7 @@ export function AskView({
         <LiveFrame answers={answers} gaps={gaps} loading={loading} moment={moment} />
       </div>
       <div className="ask-gaps">
-        <GapCards gaps={gaps} answers={answers} onSettle={onSettle} />
+        <GapCards gaps={cards} answers={answers} onSettle={onSettle} />
       </div>
     </div>
   );

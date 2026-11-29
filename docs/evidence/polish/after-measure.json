@@ -1,0 +1,136 @@
+[
+  {
+    "view": "wide",
+    "log": [
+      "answered website"
+    ],
+    "actors": [
+      "human"
+    ]
+  },
+  {
+    "view": "wide",
+    "chipOrigin": {
+      "gem": {
+        "left": 69,
+        "top": 181
+      },
+      "chip": {
+        "x": 41,
+        "y": 172,
+        "w": 87,
+        "h": 36
+      },
+      "label": {
+        "x": 370,
+        "y": 88,
+        "w": 886,
+        "h": 14
+      }
+    }
+  },
+  {
+    "view": "wide",
+    "gapOrigin": {
+      "gem": {
+        "left": 482,
+        "top": 644
+      },
+      "card": {
+        "x": 370,
+        "y": 636,
+        "w": 287,
+        "h": 86,
+        "bottom": 722
+      },
+      "frame": {
+        "x": 370,
+        "y": 124,
+        "w": 886,
+        "h": 484,
+        "bottom": 608
+      },
+      "settled": "true"
+    }
+  },
+  {
+    "view": "wide",
+    "settled": "true",
+    "kicker": "SETTLED",
+    "text": "SettledHosting",
+    "resolving": null,
+    "background": "rgb(255, 249, 240)",
+    "log": [
+      "answered website",
+      "settled hosting"
+    ],
+    "actor": "human"
+  },
+  {
+    "view": "narrow",
+    "log": [
+      "answered website"
+    ],
+    "actors": [
+      "human"
+    ]
+  },
+  {
+    "view": "narrow",
+    "chipOrigin": {
+      "gem": {
+        "left": 184,
+        "top": 528
+      },
+      "chip": {
+        "x": 156,
+        "y": 520,
+        "w": 87,
+        "h": 44
+      },
+      "label": {
+        "x": 12,
+        "y": 124,
+        "w": 366,
+        "h": 14
+      }
+    }
+  },
+  {
+    "view": "narrow",
+    "gapOrigin": {
+      "gem": {
+        "left": 123,
+        "top": 651
+      },
+      "card": {
+        "x": 12,
+        "y": 643,
+        "w": 285,
+        "h": 86,
+        "bottom": 729
+      },
+      "frame": {
+        "x": 12,
+        "y": 160,
+        "w": 366,
+        "h": 407,
+        "bottom": 567
+      },
+      "settled": "true"
+    }
+  },
+  {
+    "view": "narrow",
+    "settled": "true",
+    "kicker": "SETTLED",
+    "text": "SettledHosting",
+    "resolving": null,
+    "background": "rgb(255, 249, 240)",
+    "log": [
+      "answered website",
+      "settled hosting"
+    ],
+    "actor": "human"
+  }
+]

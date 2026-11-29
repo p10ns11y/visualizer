@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDesign, encodeGaps, gapRules, openGaps, type DecisionId } from "./gaps.js";
+import { emptyDesign, encodeGaps, gapRules, listedGaps, openGaps, type DecisionId } from "./gaps.js";
 import { answerQuestion, encodeAnswers, questions, type Answers, type QuestionId } from "./questions.js";
 
 function alone(id: QuestionId, value: string): Answers {
@@ -53,6 +53,9 @@ describe("gap rules", () => {
     expect(encodeAnswers(answers)).toBe("what=website,who=users,hold=files,reach=install");
     expect(encodeGaps(openGaps(answers, emptyDesign))).toBe("dataSource,auth,hosting,distribution");
     expect(ids(answers, { settled: ["auth", "hosting"] })).toEqual(["dataSource", "distribution"]);
+    expect(listedGaps(answers, { settled: ["hosting"] }).find((gap) => gap.id === "hosting")?.settled).toBe(
+      true,
+    );
     expect(answerQuestion(answers, "what", "nope")).toEqual(answers);
   });
 });

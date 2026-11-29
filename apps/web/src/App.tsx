@@ -5,6 +5,9 @@ import {
   designAfterWhat,
   emptyDesign,
   emptyTools,
+  eventLogLimit,
+  eventLogWindow,
+  logLine,
   openGaps,
   questionIds,
   recentLog,
@@ -30,7 +33,7 @@ import { ScreenMark } from "./screen-mark.js";
 import { StageView } from "./view.js";
 import { ControlBar } from "./ui/control-bar.js";
 import { GemLayer } from "./ui/gem-layer.js";
-import { LogStrip } from "./ui/log-strip.js";
+import { LogStrip, rememberActivity, shownActivity, type ActivityLine } from "./ui/log-strip.js";
 import { QuestionStepBar, QuestionStepProvider, useStepIndex } from "./ui/question-stepper.js";
 
 const SettingsDialog = lazy(() => import("./settings-dialog.js"));
@@ -78,6 +81,9 @@ function FlowScreen() {
   const sawAnswer = useRef(false);
   const pendingDone = useRef(false);
   const gapKey = useRef("");
+  const lastSettled = useRef("");
+  const activityKey = useRef(0);
+  const [activity, setActivity] = useState<ActivityLine[]>([]);
   const step = useStepIndex();
   const chips = { ...answers, ...picked };
   const gaps = openGaps(answers, design);
@@ -111,10 +117,12 @@ function FlowScreen() {
     if (sawAnswer.current) return;
     sawAnswer.current = true;
     const layer = layerRef.current;
+    const chip = document.querySelector("[data-choice][data-selected='true']");
     const frame = document.querySelector("[data-slot='preview-frame']");
-    if (layer === null || !(frame instanceof HTMLElement)) return;
+    const from = chip instanceof HTMLElement ? chip : frame instanceof HTMLElement ? frame : null;
+    if (layer === null || from === null) return;
     setMoment("citrine");
-    burst(layer, frame.getBoundingClientRect(), "firstAnswer");
+    burst(layer, from.getBoundingClientRect(), "firstAnswer");
   }, [answers]);
 
   useEffect(() => {
@@ -123,9 +131,12 @@ function FlowScreen() {
     gapKey.current = next;
     if (previous === "" || next !== "") return;
     const layer = layerRef.current;
-    const from = takeGapRect();
+    const card = document.querySelector(`[data-gap="${lastSettled.current}"]`);
     const frame = document.querySelector("[data-slot='preview-frame'], .board-card");
-    const rect = from ?? (frame instanceof HTMLElement ? frame.getBoundingClientRect() : null);
+    const rect =
+      (card instanceof HTMLElement ? card.getBoundingClientRect() : null) ??
+      takeGapRect() ??
+      (frame instanceof HTMLElement ? frame.getBoundingClientRect() : null);
     if (layer === null || rect === null) return;
     setMoment("peridot");
     burst(layer, rect, "lastGapClosed");
@@ -147,10 +158,17 @@ function FlowScreen() {
     return () => window.clearTimeout(id);
   }, [moment]);
 
+  function pushLine(actor: FlowActor, text: string, event: string) {
+    activityKey.current += 1;
+    const line: ActivityLine = { id: `line-${activityKey.current}`, actor, text, event };
+    setActivity((current) => rememberActivity(current, line, eventLogLimit));
+  }
+
   function send(event: FlowEvent, actor: FlowActor = readActor()) {
     const result = applyFlowEvent(flow, flow.stateVersion, event, actor);
     if (!result.ok) return;
     const named = transitionForFlow(flow, result.state, event.type);
+    const entry = result.state.eventLog.at(-1);
     if (result.state.stage !== flow.stage) stageFocus.current = true;
     if (named?.name === "stageDone") pendingDone.current = true;
     if (event.type === "RESET") {
@@ -162,6 +180,7 @@ function FlowScreen() {
       () => {
         setSource(actor);
         setFlow(result.state);
+        if (entry !== undefined) pushLine(entry.actor ?? actor, logLine(entry), entry.type);
         if (event.type === "RESET") {
           setDesign(emptyDesign);
           setTools(emptyTools);
@@ -184,6 +203,7 @@ function FlowScreen() {
     setSource(actor);
     setAnswers(next);
     setPicked({});
+    pushLine(actor, `answered ${value}`, "answer");
     if (morph && next.what !== undefined) {
       const updated = designAfterWhat(designRef.current, next.what);
       designRef.current = updated;
@@ -198,6 +218,10 @@ function FlowScreen() {
     const next = update(current);
     if (next === current) return;
     designRef.current = next;
+    const actor = readActor();
+    const added = next.settled.filter((id) => !current.settled.includes(id));
+    const closing = added.at(-1);
+    if (closing !== undefined) lastSettled.current = closing;
     const before = openGaps(answers, current);
     const after = openGaps(answers, next);
     const last = before.length > 0 && after.length === 0;
@@ -205,8 +229,9 @@ function FlowScreen() {
     const types = last ? ["gapClear"] : opened ? ["pageOpen"] : [];
     commit(
       () => {
-        setSource(readActor());
+        setSource(actor);
         setDesign(next);
+        for (const id of added) pushLine(actor, `settled ${id}`, "settle");
       },
       types,
       last ? "var(--gem-peridot-glow)" : "transparent",
@@ -292,7 +317,7 @@ function FlowScreen() {
         moment={moment}
       />
       <HoldChrome name="log">
-        <LogStrip entries={recentLog(flow.eventLog)} />
+        <LogStrip entries={shownActivity(activity, eventLogWindow)} />
       </HoldChrome>
       {flow.stage === "asking" ? <QuestionStepBar /> : null}
       <GemLayer ref={layerRef} />
