@@ -2,7 +2,13 @@ import { adjacencyMapToArray, getAdjacencyMap, getSimplePaths } from "xstate/gra
 import { applyFlowEvent, createFlow, flowValueKey, readFlowValue } from "../flow/apply.js";
 import { flowMachine, flowStateIds } from "../flow/machine.js";
 import { eventLogLimit, flowEventTypes, FlowStateSchema, type FlowEvent, type FlowState } from "../flow/schema.js";
-import { transitionFor } from "../view/transition-for.js";
+import { modeNodeId, stageNodeId, transitionFor } from "../view/transition-for.js";
+
+type ChoreographyName = (
+  prev: string,
+  next: string,
+  event?: FlowEvent["type"],
+) => { name: string } | null;
 
 export type MbtReport =
   | {
@@ -88,7 +94,40 @@ function replay(pathSteps: ReadonlyArray<{ event: { type: string }; state: { val
   return { state, covered, detail: null };
 }
 
-export async function runModelBasedPaths(): Promise<MbtReport> {
+export function legalChoreographyIds(): string[] {
+  const graph = adjacencyMapToArray(getAdjacencyMap(flowMachine));
+  const legal = new Set<string>();
+  for (const edge of graph) {
+    if (!isFlowEvent(edge.event)) continue;
+    const from = readFlowValue(edge.state.value);
+    const to = readFlowValue(edge.nextState.value);
+    const fromStage = stageNodeId(from.stage, from.motion);
+    const toStage = stageNodeId(to.stage, to.motion);
+    const fromMode = modeNodeId(from.mode);
+    const toMode = modeNodeId(to.mode);
+    if (fromStage !== toStage) legal.add(`${fromStage}|${edge.event.type}|${toStage}`);
+    if (fromMode !== toMode) legal.add(`${fromMode}|${edge.event.type}|${toMode}`);
+  }
+  return [...legal].sort();
+}
+
+function missingChoreographyDetail(
+  legal: ReadonlySet<string>,
+  named: ChoreographyName,
+): string | null {
+  for (const key of [...legal].sort()) {
+    const [prev, event, next] = key.split("|");
+    if (prev === undefined || event === undefined || next === undefined) continue;
+    const probe = { type: event };
+    if (!isFlowEvent(probe)) continue;
+    if (named(prev, next, probe.type) === null) return `unnamed edge ${key}`;
+  }
+  return null;
+}
+
+export async function runModelBasedPaths(
+  named: ChoreographyName = transitionFor,
+): Promise<MbtReport> {
   const paths = getSimplePaths(flowMachine);
   const edges = adjacencyMapToArray(getAdjacencyMap(flowMachine));
   const covered = new Set<string>();
@@ -150,17 +189,10 @@ export async function runModelBasedPaths(): Promise<MbtReport> {
     };
   }
 
-  const legal = new Set<string>();
-  for (const edge of edges) {
-    if (!isFlowEvent(edge.event)) continue;
-    const from = readFlowValue(edge.state.value);
-    const to = readFlowValue(edge.nextState.value);
-    const fromStage = from.stage === "done" ? "#flow.stage.done" : `#flow.stage.${from.stage}.${from.motion}`;
-    const toStage = to.stage === "done" ? "#flow.stage.done" : `#flow.stage.${to.stage}.${to.motion}`;
-    const fromMode = `#flow.mode.${from.mode}`;
-    const toMode = `#flow.mode.${to.mode}`;
-    if (fromStage !== toStage) legal.add(`${fromStage}|${edge.event.type}|${toStage}`);
-    if (fromMode !== toMode) legal.add(`${fromMode}|${edge.event.type}|${toMode}`);
+  const legal = new Set(legalChoreographyIds());
+  const missingName = missingChoreographyDetail(legal, named);
+  if (missingName !== null) {
+    return { ok: false, path: paths.length, step: steps, detail: missingName };
   }
   for (const prev of flowStateIds) {
     for (const next of flowStateIds) {
@@ -169,8 +201,8 @@ export async function runModelBasedPaths(): Promise<MbtReport> {
         const key = `${prev}|${event}|${next}`;
         const allowed = legal.has(key);
         if (allowed) any = true;
-        const named = transitionFor(prev, next, event);
-        if (named !== null && !allowed) {
+        const pair = named(prev, next, event);
+        if (pair !== null && !allowed) {
           return {
             ok: false,
             path: paths.length,
@@ -179,7 +211,7 @@ export async function runModelBasedPaths(): Promise<MbtReport> {
           };
         }
       }
-      if (!any && transitionFor(prev, next) !== null) {
+      if (!any && named(prev, next) !== null) {
         return {
           ok: false,
           path: paths.length,

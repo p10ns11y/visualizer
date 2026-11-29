@@ -55,6 +55,7 @@ pub fn check_main(repo: &Path) -> Result<FlowReport, LiturgyError> {
         &read(&root.join("machine.json"))?,
         &read(&root.join("views.json"))?,
         &read(&root.join("oracle.tsv"))?,
+        &read(&root.join("choreography.tsv"))?,
     )
 }
 
@@ -62,10 +63,12 @@ pub fn check_flow(
     machine_json: &str,
     views_json: &str,
     oracle_text: &str,
+    choreography_text: &str,
 ) -> Result<FlowReport, LiturgyError> {
     let machine = Machine::read(machine_json)?;
     let views = read_views(views_json)?;
     let oracle = read_oracle(oracle_text)?;
+    let choreography = read_choreography(choreography_text)?;
     let mut findings = BTreeSet::new();
     for (id, node) in &machine.nodes {
         for (event, targets) in &node.on {
@@ -138,6 +141,7 @@ pub fn check_flow(
             findings.insert(format!("extra-transition {from} {event} {to}"));
         }
     }
+    findings.extend(choreography_findings(&oracle, &choreography)?);
     let diffs = oracle.states.symmetric_difference(&walked_states).count()
         + oracle.edges.symmetric_difference(&walked_edges).count();
     let finding_list: Vec<String> = findings.into_iter().collect();
@@ -229,6 +233,113 @@ fn read_oracle(text: &str) -> Result<Oracle, LiturgyError> {
         }
     }
     Ok(Oracle { states, edges })
+}
+
+struct ChoreographyRow {
+    name: String,
+    interrupt: bool,
+}
+
+fn read_choreography(text: &str) -> Result<BTreeMap<String, ChoreographyRow>, LiturgyError> {
+    let mut rows = BTreeMap::new();
+    for (index, line) in text.lines().enumerate() {
+        if line.is_empty() {
+            continue;
+        }
+        let cells: Vec<&str> = line.split('\t').collect();
+        if cells.len() != 4 {
+            return Err(LiturgyError::new(format!(
+                "choreography line {} is short",
+                index + 1
+            )));
+        }
+        let interrupt = match cells[3] {
+            "1" => true,
+            "0" => false,
+            _ => {
+                return Err(LiturgyError::new(format!(
+                    "choreography line {} has a bad interrupt mark",
+                    index + 1
+                )));
+            }
+        };
+        let id = cells[0].to_string();
+        if rows
+            .insert(
+                id.clone(),
+                ChoreographyRow {
+                    name: cells[1].to_string(),
+                    interrupt,
+                },
+            )
+            .is_some()
+        {
+            return Err(LiturgyError::new(format!("duplicate choreography {id}")));
+        }
+    }
+    Ok(rows)
+}
+
+fn place_parts(key: &str) -> Result<(&str, &str, &str), LiturgyError> {
+    let mut parts = key.split('|');
+    let stage = parts.next().unwrap_or("");
+    let motion = parts.next().unwrap_or("");
+    let mode = parts.next().unwrap_or("");
+    if stage.is_empty() || motion.is_empty() || mode.is_empty() || parts.next().is_some() {
+        return Err(LiturgyError::new(format!("oracle place {key} is short")));
+    }
+    Ok((stage, motion, mode))
+}
+
+fn stage_node(stage: &str, motion: &str) -> String {
+    if stage == "done" {
+        "#flow.stage.done".to_string()
+    } else {
+        format!("#flow.stage.{stage}.{motion}")
+    }
+}
+
+fn mode_node(mode: &str) -> String {
+    format!("#flow.mode.{mode}")
+}
+
+fn choreography_findings(
+    oracle: &Oracle,
+    rows: &BTreeMap<String, ChoreographyRow>,
+) -> Result<BTreeSet<String>, LiturgyError> {
+    let mut findings = BTreeSet::new();
+    for (from, event, to) in &oracle.edges {
+        let (from_stage, from_motion, from_mode) = place_parts(from)?;
+        let (to_stage, to_motion, to_mode) = place_parts(to)?;
+        let mut ids = Vec::new();
+        let from_stage_id = stage_node(from_stage, from_motion);
+        let to_stage_id = stage_node(to_stage, to_motion);
+        if from_stage_id != to_stage_id {
+            ids.push(format!("{from_stage_id}|{event}|{to_stage_id}"));
+        }
+        let from_mode_id = mode_node(from_mode);
+        let to_mode_id = mode_node(to_mode);
+        if from_mode_id != to_mode_id {
+            ids.push(format!("{from_mode_id}|{event}|{to_mode_id}"));
+        }
+        let style = event == "STOP" || event == "RESET";
+        for id in ids {
+            match rows.get(&id) {
+                None => {
+                    findings.insert(format!("missing-choreography {id}"));
+                }
+                Some(row) => {
+                    if row.name.is_empty() {
+                        findings.insert(format!("unnamed {id}"));
+                    }
+                    if row.interrupt != style {
+                        findings.insert(format!("interrupt {id}"));
+                    }
+                }
+            }
+        }
+    }
+    Ok(findings)
 }
 
 impl Machine {
@@ -594,7 +705,8 @@ mod tests {
             read(&root.join("main/views.json"))
         };
         let oracle = read(&root.join("main/oracle.tsv"));
-        check_flow(&machine, &views, &oracle).expect(dir)
+        let choreography = read(&root.join("main/choreography.tsv"));
+        check_flow(&machine, &views, &oracle, &choreography).expect(dir)
     }
 
     #[test]
@@ -676,5 +788,61 @@ mod tests {
             assert_eq!(report("main").body, first);
         }
         assert!(started.elapsed() < Duration::from_secs(1));
+    }
+
+    fn map_row(text: &str, marker: &str, edit: impl Fn(&mut Vec<String>)) -> String {
+        let mut lines: Vec<String> = text.lines().map(ToString::to_string).collect();
+        let index = lines
+            .iter()
+            .position(|line| line.contains(marker))
+            .expect(marker);
+        let mut cells: Vec<String> = lines[index].split('\t').map(ToString::to_string).collect();
+        edit(&mut cells);
+        lines[index] = cells.join("\t");
+        format!("{}\n", lines.join("\n"))
+    }
+
+    #[test]
+    fn choreography_each_mutation_is_flagged() {
+        let root = fixtures();
+        let machine = read(&root.join("main/machine.json"));
+        let views = read(&root.join("main/views.json"));
+        let oracle = read(&root.join("main/oracle.tsv"));
+        let choreography = read(&root.join("main/choreography.tsv"));
+        let dropped = {
+            let mut lines: Vec<&str> = choreography.lines().collect();
+            let index = lines
+                .iter()
+                .position(|line| line.contains("|STOP|"))
+                .expect("stop");
+            lines.remove(index);
+            format!("{}\n", lines.join("\n"))
+        };
+        let cases = [
+            (
+                map_row(&choreography, "|STOP|", |cells| cells[1].clear()),
+                "unnamed",
+            ),
+            (dropped, "missing-choreography"),
+            (
+                map_row(&choreography, "|STOP|", |cells| {
+                    cells[3] = if cells[3] == "1" {
+                        "0".to_string()
+                    } else {
+                        "1".to_string()
+                    };
+                }),
+                "interrupt",
+            ),
+        ];
+        for (body, code) in cases {
+            let findings = check_flow(&machine, &views, &oracle, &body)
+                .expect(code)
+                .findings;
+            assert!(
+                findings.iter().any(|finding| finding.starts_with(code)),
+                "{code} findings {findings:?}"
+            );
+        }
     }
 }
