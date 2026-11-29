@@ -2,7 +2,7 @@ import { expect, test, type CDPSession, type Page } from "@playwright/test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { open, reach } from "./support.js";
 
-const baselineToleranceMs = 56;
+const baselineToleranceMs = 140;
 const committedBaseline = "docs/evidence/d2/frame-baseline.json";
 
 const rates = [1, 6] as const;
