@@ -146,6 +146,7 @@ input:focus-visible,
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  background-color: var(--paper);
 }
 
 .view > .ask,

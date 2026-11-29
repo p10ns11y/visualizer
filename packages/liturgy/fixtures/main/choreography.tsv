@@ -1,4 +1,3 @@
-#flow.mode.advanced|RESET|#flow.mode.simple	stageReset	sapphire	1
 #flow.mode.advanced|TOGGLE_MODE|#flow.mode.simple	modeToggle		0
 #flow.mode.simple|TOGGLE_MODE|#flow.mode.advanced	modeToggle		0
 #flow.stage.asking.live|PAUSE|#flow.stage.asking.paused	controlState	onyx	0

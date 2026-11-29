@@ -97,6 +97,29 @@ export function checkFlowGraph(): FlowGraphReport {
     return fail("event log", "the initial log is not empty", ["create"]);
   }
 
+  for (const mode of flowModes) {
+    let state = start;
+    if (mode === "advanced") {
+      const toggled = applyFlowEvent(state, state.stateVersion, { type: "TOGGLE_MODE" });
+      if (!toggled.ok) return fail("reset keeps mode", "the mode toggle was rejected", [mode]);
+      state = toggled.state;
+    }
+    for (let step = 0; step < 4; step += 1) {
+      const next = applyFlowEvent(state, state.stateVersion, { type: "START" });
+      if (!next.ok) return fail("reset keeps mode", "Start did not reach done", [mode]);
+      state = next.state;
+    }
+    const reset = applyFlowEvent(state, state.stateVersion, { type: "RESET" });
+    if (
+      !reset.ok ||
+      reset.state.stage !== "asking" ||
+      reset.state.motion !== "live" ||
+      reset.state.mode !== mode
+    ) {
+      return fail("reset keeps mode", "Reset left the chosen mode", [mode]);
+    }
+  }
+
   for (const steps of [eventLogLimit + 1, 450]) {
     let wrapped = start;
     for (let step = 0; step < steps; step += 1) {

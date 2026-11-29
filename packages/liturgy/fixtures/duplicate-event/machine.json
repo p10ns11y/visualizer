@@ -128,7 +128,7 @@
         "done": {
           "on": {
             "RESET": {
-              "target": "#flow"
+              "target": "#flow.stage.asking"
             }
           }
         }

@@ -41,7 +41,6 @@ const table: Record<string, NamedTransition> = {
   "#flow.stage.done|RESET|#flow.stage.asking.live": reset,
   "#flow.mode.simple|TOGGLE_MODE|#flow.mode.advanced": toggle,
   "#flow.mode.advanced|TOGGLE_MODE|#flow.mode.simple": toggle,
-  "#flow.mode.advanced|RESET|#flow.mode.simple": reset,
 };
 
 describe("transitionFor", () => {

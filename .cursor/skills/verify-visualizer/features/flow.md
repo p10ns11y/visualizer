@@ -7,7 +7,7 @@ The page is one screen. Asking fills the height: questions on the left, a previe
 - `open` shows the heading, `data-screen="flow"`, stage `asking`, view `asking`, mode `simple`, the question `What are you making?`, an empty preview, and an empty log.
 - `still` confirms the document and the screen do not overflow the viewport.
 - `steps` on a 390 px window shows one question. Next and Prev change the step. The bottom row stays under the log.
-- `drive` chooses SaaS and Users, then presses Start, Pause, Settings, Advanced, Close, and Stop. The preview and the gap cards change before Start, and each choice adds an answer line. Start reaches editing, where the wireframe can be moved. The stage and the view reach `done`, the mode is `advanced`, the later panel is present, the export shows `"model": "unset"` with Copy and Download, and the log has the two answer lines plus START, PAUSE, TOGGLE_MODE, and STOP. Reset then returns to asking, live, and simple, and clears the model id.
+- `drive` chooses SaaS and Users, then presses Start, Pause, Settings, Advanced, Close, and Stop. The preview and the gap cards change before Start, and each choice adds an answer line. Start reaches editing, where the wireframe can be moved. The stage and the view reach `done`, the mode is `advanced`, the later panel is present, the export shows `"model": "unset"` with Copy and Download, and the log has the two answer lines plus START, PAUSE, TOGGLE_MODE, and STOP. Reset then returns to asking and live, keeps advanced, and clears the model id.
 
 ## How to get to it (user POV)
 
@@ -16,7 +16,7 @@ The page is one screen. Asking fills the height: questions on the left, a previe
 - The heading reads Visualizer. The stage line shows ASKING · SIMPLE. The view asks `What are you making?`. The event log has no rows.
 - Choose SaaS, then Users. The preview reads Workspace and the cards include Auth and Hosting. The log shows `answered saas` and `answered users`.
 - Decided on Hosting leaves that card. It reads Settled, without the open reason, and the wash ends on the settled surface.
-- Start moves the stage and the view to editing, and the wireframe can be moved. Another Start reaches choosing tools, which can be left with no pick and still reaches building. One more Start reaches done, where Copy and Download hand off the JSON. Pause holds the current stage. Settings opens the mode toggle. Advanced toggles the mode and shows the later panel. Stop reaches done. Reset returns to the start and clears the design, the tool picks, and the model id. The answers stay.
+- Start moves the stage and the view to editing, and the wireframe can be moved. Another Start reaches choosing tools, which can be left with no pick and still reaches building. One more Start reaches done, where Copy and Download hand off the JSON. Pause holds the current stage. Settings opens the mode toggle. Advanced toggles the mode and shows the later panel. Stop reaches done. Reset returns to asking, keeps the mode, and clears the design, the tool picks, and the model id. The answers stay. The asking stage shows no building or done paper.
 
 ## Driving it with verify-visualizer
 

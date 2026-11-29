@@ -89,17 +89,27 @@ describe("flow graph", () => {
     expect(checks.reachable).toEqual([...flowStateIds]);
   });
 
-  it("returns to the start after done", () => {
+  it("returns to asking after done and keeps the mode", () => {
     let state = take(createFlow(), "TOGGLE_MODE");
     for (const stage of ["editing", "choosingTools", "building", "done"] as const) {
       state = take(state, "START");
       expect(state.stage).toBe(stage);
+      expect(state.mode).toBe("advanced");
     }
     expect(flowCan(state, { type: "RESET" })).toBe(true);
     expect(flowCan(createFlow(), { type: "RESET" })).toBe(false);
     const reset = take(state, "RESET");
-    expect(reset).toMatchObject({ stage: "asking", motion: "live", mode: "simple" });
-    expect(logLine(reset.eventLog.at(-1)!)).toBe("RESET done to asking, advanced to simple");
+    expect(reset).toMatchObject({ stage: "asking", motion: "live", mode: "advanced" });
+    expect(logLine(reset.eventLog.at(-1)!)).toBe("RESET done to asking");
+
+    let simple = createFlow();
+    for (const stage of ["editing", "choosingTools", "building", "done"] as const) {
+      simple = take(simple, "START");
+      expect(stage).toBe(simple.stage);
+    }
+    const kept = take(simple, "RESET");
+    expect(kept).toMatchObject({ stage: "asking", motion: "live", mode: "simple" });
+    expect(logLine(kept.eventLog.at(-1)!)).toBe("RESET done to asking");
   });
 
   it("keeps the latest log lines", () => {
