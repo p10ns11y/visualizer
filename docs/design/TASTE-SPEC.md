@@ -2,7 +2,7 @@
 
 For the implementer. Revised 28 Nov 2026, 22:20 (Europe/Stockholm): paper palette, twelve named gems, gem-tinted motion rather than star glyphs, one question at a time on narrow. Tokens, primitives and the transition choreography live in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md); the PR order is in [BUILD-PLAN.md](BUILD-PLAN.md); sources are in [refs/README.md](refs/README.md).
 
-The asking layout is wide and narrow (390 px, one question at a time). The last-gap picture is a peridot wash. The gem picture is a swatch of all twelve. Those pictures are not stored in this repo.
+The asking layout is wide and narrow (390 px, one question at a time). Editing and choosing tools use that same narrow column: the mockup scales into the leftover height, and the move hint and the tool controls stay on the screen. The last-gap picture is a peridot wash. The gem picture is a swatch of all twelve. Those pictures are not stored in this repo.
 
 ## Direction
 
@@ -154,7 +154,7 @@ Never at rest, never on every click, at most once per moment per run. Reduced mo
 
 1. Paper shell, not dark or cream-Palatino. Teal is on Start and the selected state only. Gem mid is never a text or control fill. Citrine is not a second brand colour.
 2. Wide 1280×800 and narrow 390×844: nothing overlaps or clips; the preview fills the main area; no dead band.
-3. Narrow: preview directly under the control row; one question per step on one non-wrapping line that scrolls sideways; sticky Prev/Next with step indicator, all targets ≥ 44 px; keyboard and swipe work.
+3. Narrow: preview directly under the control row; one question per step on one non-wrapping line that scrolls sideways; sticky Prev/Next with step indicator, all targets ≥ 44 px; keyboard and swipe work. Editing and choosing tools keep the mockup and those controls inside the 390 px window.
 4. Questions are chips; selection is visible without colour (dot and 1.5 px outline).
 5. Each `what` preview is a realistic frame with specific, varied content; no reviewer-facing text.
 6. Gap cards are tint cards with a peridot border, a reason line, and an update on every answer.

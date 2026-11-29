@@ -10,11 +10,12 @@ import {
   type QuestionId,
   type WhatKind,
 } from "@visualizer/core";
+import type { ReactNode } from "react";
 import { FrameChrome } from "./motion/chrome.js";
 import { AskMark } from "./ask-mark.js";
+import { FitMockup } from "./ui/fit-mock.js";
 import { GapCards } from "./ui/gap-card.js";
 import { FrameNodeView, PreviewFrame } from "./ui/preview-frame.js";
-import { QuestionChip, QuestionChipGroup } from "./ui/question-chip.js";
 import { QuestionStepper } from "./ui/question-stepper.js";
 
 function whatLabel(value: string | undefined): string {
@@ -38,31 +39,7 @@ export function QuestionColumn({
   return (
     <>
       <p className="micro">Questions · {questions.length}</p>
-      {questions.map((question) => {
-        const current = answers[question.id];
-        return (
-        <div className="question" key={question.id}>
-          <p className="prompt" id={`${question.id}-prompt`}>
-            {question.prompt}
-          </p>
-          <QuestionChipGroup
-            aria-labelledby={`${question.id}-prompt`}
-            value={current === undefined ? [] : [current]}
-            onValueChange={(next) => {
-              const picked = next[0];
-              if (picked === undefined) return;
-              onAnswer(question.id, picked);
-            }}
-          >
-            {question.options.map((option) => (
-              <QuestionChip key={option.value} value={option.value}>
-                {option.label}
-              </QuestionChip>
-            ))}
-          </QuestionChipGroup>
-        </div>
-        );
-      })}
+      <QuestionStepper answers={answers} onAnswer={onAnswer} />
     </>
   );
 }
@@ -72,11 +49,13 @@ function LiveFrame({
   gaps,
   loading = false,
   moment = "",
+  fit = false,
 }: {
   answers: Answers;
   gaps: readonly Gap[];
   loading?: boolean;
   moment?: string;
+  fit?: boolean;
 }) {
   const known = answers.what !== undefined;
   const template = known ? templateFor(answers.what as WhatKind) : undefined;
@@ -85,7 +64,7 @@ function LiveFrame({
   return (
     <>
       <p className="micro">{label === "" ? "Live mockup" : `Live mockup · ${label}`}</p>
-      <FrameChrome>
+      <FrameBlock fit={fit} fitKey={answers.what ?? "empty"}>
         <PreviewFrame
           chrome={template?.chrome ?? "empty"}
           url={template?.url ?? ""}
@@ -101,9 +80,15 @@ function LiveFrame({
             <FrameNodeView key={`${node.kind}-${index}`} node={node} />
           ))}
         </PreviewFrame>
-      </FrameChrome>
+      </FrameBlock>
     </>
   );
+}
+
+function FrameBlock({ fit, fitKey, children }: { fit: boolean; fitKey: string; children: ReactNode }) {
+  const frame = <FrameChrome>{children}</FrameChrome>;
+  if (!fit) return frame;
+  return <FitMockup key={fitKey}>{frame}</FitMockup>;
 }
 
 export function PreviewColumn({
@@ -113,6 +98,7 @@ export function PreviewColumn({
   onSettle,
   loading = false,
   moment = "",
+  fit = false,
 }: {
   answers: Answers;
   gaps: readonly Gap[];
@@ -120,10 +106,11 @@ export function PreviewColumn({
   onSettle: (id: DecisionId) => void;
   loading?: boolean;
   moment?: string;
+  fit?: boolean;
 }) {
   return (
     <>
-      <LiveFrame answers={answers} gaps={gaps} loading={loading} moment={moment} />
+      <LiveFrame answers={answers} gaps={gaps} loading={loading} moment={moment} fit={fit} />
       <GapCards gaps={cards} answers={answers} onSettle={onSettle} />
     </>
   );
