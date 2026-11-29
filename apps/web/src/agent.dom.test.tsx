@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { allowComponentAction, askMarkName, boardMarkName, handoffMarkName, stageMarkName } from "./allow.js";
 import { agent, connectModelContext } from "./agent.js";
 import { App } from "./App.js";
+import { clearBursts } from "./motion/burst.js";
 
 type RegisteredTool = {
   name: string;
@@ -274,5 +275,88 @@ describe("bridge", () => {
     expect(document.documentElement.dataset.changeSource).toBe("agent");
     expect(document.documentElement.dataset.agentPace).toBe("on");
     expect(document.querySelector("[data-agent-touch='true']")).not.toBeNull();
+  });
+
+  it("marks select and settle from the registered act tool", async () => {
+    const { tools } = installHost();
+    HTMLElement.prototype.animate = function animate() {
+      return {
+        finished: new Promise<Animation>(() => undefined),
+        cancel() {
+          return undefined;
+        },
+      } as Animation;
+    };
+    render();
+    act(() => {
+      choose("Website");
+    });
+    await act(async () => {
+      [...document.querySelectorAll("button")].find((item) => item.textContent === "Start")?.click();
+    });
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    clearBursts();
+    let selected: { ok?: boolean } | undefined;
+    await act(async () => {
+      selected = (await tools.get("act")?.execute({
+        steps: [{ ref: "Wireframe", action: "select", args: ["website-2"] }],
+      })) as { ok?: boolean } | undefined;
+    });
+    expect(selected?.ok).toBe(true);
+    expect(document.querySelector("[data-element='website-2']")?.getAttribute("data-agent-touch")).toBe("true");
+    expect(document.documentElement.dataset.agentPace).toBe("on");
+    expect(document.querySelector("[data-gem-chip='aquamarine']")).not.toBeNull();
+    await act(async () => {
+      await tools.get("act")?.execute({
+        steps: [{ ref: "Wireframe", action: "open", args: ["website-2"] }],
+      });
+    });
+    clearBursts();
+    document.querySelector("[data-gem-chip='aquamarine']")?.remove();
+    const wire = document.querySelector("[data-element='website-2']");
+    if (wire instanceof HTMLElement) delete wire.dataset.agentTouch;
+    let settled: { ok?: boolean } | undefined;
+    await act(async () => {
+      settled = (await tools.get("act")?.execute({
+        steps: [{ ref: "Route", action: "settle" }],
+      })) as { ok?: boolean } | undefined;
+    });
+    expect(settled?.ok).toBe(true);
+    expect(document.querySelector("[data-gap='route']")).toBeNull();
+    expect(document.querySelector("[data-agent-touch='true']")).not.toBeNull();
+    expect(document.documentElement.dataset.agentPace).toBe("on");
+    expect(document.querySelector("[data-gem-chip='aquamarine']")).not.toBeNull();
+  });
+
+  it("attributes a change inside 760 ms to the agent and one after it to the human", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { tools } = installHost();
+      render();
+      let pressed: { ok?: boolean } | undefined;
+      await act(async () => {
+        pressed = (await tools.get("act")?.execute({
+          steps: [{ ref: "Start", action: "press" }],
+        })) as { ok?: boolean } | undefined;
+      });
+      expect(pressed?.ok).toBe(true);
+      expect(document.querySelector("[data-event='START']")?.getAttribute("data-actor")).toBe("agent");
+      await act(async () => {
+        [...document.querySelectorAll("button")].find((item) => item.textContent === "Pause")?.click();
+      });
+      expect(document.querySelector("[data-event='PAUSE']")?.getAttribute("data-actor")).toBe("agent");
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(760);
+      });
+      expect(document.documentElement.dataset.changeSource).toBeUndefined();
+      await act(async () => {
+        [...document.querySelectorAll("button")].find((item) => item.textContent === "Stop")?.click();
+      });
+      expect(document.querySelector("[data-event='STOP']")?.getAttribute("data-actor")).toBe("human");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

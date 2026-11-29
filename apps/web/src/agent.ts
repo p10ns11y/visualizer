@@ -14,19 +14,21 @@ type RegisterTool = (tool: RegisteredTool, options?: unknown) => Promise<unknown
 
 export function connectModelContext(
   host: object,
-  track: <T>(run: () => Promise<T>) => Promise<T> = (run) => run(),
+  track: <T>(run: () => Promise<T>, input?: unknown, toolName?: string) => Promise<T> = (run) => run(),
 ): () => void {
   const context = (host as { modelContext?: { registerTool?: RegisterTool } }).modelContext;
   const register = context?.registerTool;
   if (typeof register !== "function" || context === undefined) return () => {};
   const bound = register.bind(context);
   context.registerTool = (tool, options) => {
-    if (tool.name !== "act" || typeof tool.execute !== "function") return bound(tool, options);
+    const watched = tool.name === "act" || tool.name === "select" || tool.name === "settle";
+    if (!watched || typeof tool.execute !== "function") return bound(tool, options);
     const execute = tool.execute.bind(tool);
+    const toolName = tool.name ?? "act";
     return bound(
       {
         ...tool,
-        execute: (input, call) => track(() => execute(input, call)),
+        execute: (input, call) => track(() => execute(input, call), input, toolName),
       },
       options,
     );

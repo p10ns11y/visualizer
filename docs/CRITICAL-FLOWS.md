@@ -13,7 +13,7 @@ flowchart LR
 
 ## CF-01 Stage view and event log
 
-The page shows one screen. The view map supplies the current stage. A stage change moves focus to the stage heading. Gem bursts are not on the resting screen. Advanced mode adds one later panel. The mode toggle sits in Settings, along the bottom on a narrow screen. The log starts empty, the stored log keeps the latest 200 lines, and the screen shows the latest 20, so a new line stays in view. Start, Pause, Stop, Reset, and the mode toggle append a line only when the machine takes the event. Reset after done returns to the start. The page does not scroll.
+The page shows one screen. The view map supplies the current stage. A stage change moves focus to the stage heading. Gem bursts are not on the resting screen. An agent act marks the change source for 760 ms. A control used inside that window is logged as the agent, and one after it as the human. Select and settle mark the touched control the same way a press does. Advanced mode adds one later panel. The mode toggle sits in Settings, along the bottom on a narrow screen. The log starts empty, the stored log keeps the latest 200 lines, and the screen shows the latest 20, so a new line stays in view. Start, Pause, Stop, Reset, and the mode toggle append a line only when the machine takes the event. Reset after done returns to the start. The page does not scroll.
 
 Test: `CF-01` in `packages/core/src/critical-flows.test.ts`, and the render in `apps/web/src/critical-flow.dom.test.tsx`. The map and the WebMCP wiring are in `packages/core/src/view/map.test.ts` and `apps/web/src/agent.dom.test.tsx`.
 

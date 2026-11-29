@@ -12,7 +12,9 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  chromium[Chromium install] --> design["test:design"]
+  chromium[Chromium install] --> wide[wide]
+  chromium --> narrow[narrow]
+  chromium --> clips[clips]
   chromium --> motion["test:design-motion"]
 ```
 
@@ -23,7 +25,7 @@ flowchart LR
 | `pnpm test:mbt` | `scripts/test-mbt.ts`. Regenerates simple paths with `getSimplePaths` from `xstate/graph` and covers every flow transition. |
 | `pnpm verify:formal` | XState CLI checks plus `checkFlowGraph`. Bounds are in [formal-verify-visualizer](../.cursor/skills/formal-verify-visualizer/SKILL.md). |
 | `pnpm docs:mermaid` | `scripts/verify-mermaid.ts`. Parses every Mermaid fence in `README.md` and `docs/**`. |
-| `pnpm test:design` | Playwright Chromium matrix in `tests/design`: stage, mode, and viewport, reduced-motion frames, axe A/AA, keyboard, touch, the question box, burst checks, and one clip per stage change. |
+| `pnpm test:design` | Playwright Chromium projects in `tests/design`: stage, mode, and viewport, reduced-motion frames, axe A/AA, keyboard, touch, the question box, burst checks, and one clip per stage change. CI runs `wide`, `narrow`, and `clips` as separate design jobs and caches the Chromium build on the Playwright version. |
 | `pnpm test:design-motion` | `tests/design/frame-timing.spec.ts`. rAF deltas and a trace at 1× and 6× CPU throttle. Compares each sample with `docs/evidence/d2/frame-baseline.json` and allows 60 ms. Reset at 6× is the exception: acknowledgement within 100 ms and a frame within 160 ms. A sample that misses is run once more. It does not replace that file. The motion run records `docs/evidence/d3/frame-baseline.json`. Acknowledgement stays within 100 ms. The longest frame is recorded. |
 
 `pnpm typecheck` and `pnpm build` bookend those commands. CI does not run `scripts/fetch-ref.sh`. Provenance is in [TECH-CHOICES.md](TECH-CHOICES.md).

@@ -265,7 +265,11 @@ html[data-agent-pace="on"] {
     background-color: var(--gem-onyx-light);
   }
 
-  [data-slot] {
+  [data-slot],
+  .settings-panel,
+  .settings-backdrop,
+  .later,
+  .log li {
     transition-duration: var(--dur-reduce);
     transition-property: background-color, color, border-color, outline-color, opacity;
   }
