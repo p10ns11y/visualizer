@@ -78,6 +78,7 @@ function FlowScreen() {
   const layerRef = useRef<HTMLDivElement>(null);
   const designRef = useRef(design);
   const answersRef = useRef(answers);
+  const flowRef = useRef(flow);
   const sawAnswer = useRef(false);
   const pendingDone = useRef(false);
   const gapKey = useRef("");
@@ -165,12 +166,13 @@ function FlowScreen() {
   }
 
   function send(event: FlowEvent, actor: FlowActor = readActor()) {
-    const result = applyFlowEvent(flow, flow.stateVersion, event, actor);
+    const result = applyFlowEvent(flowRef.current, flowRef.current.stateVersion, event, actor);
     if (!result.ok) return;
-    const named = transitionForFlow(flow, result.state, event.type);
+    const named = transitionForFlow(flowRef.current, result.state, event.type);
     const entry = result.state.eventLog.at(-1);
-    if (result.state.stage !== flow.stage) stageFocus.current = true;
+    if (result.state.stage !== flowRef.current.stage) stageFocus.current = true;
     if (named?.name === "stageDone") pendingDone.current = true;
+    flowRef.current = result.state;
     if (event.type === "RESET") {
       designRef.current = emptyDesign;
       clearBursts();
