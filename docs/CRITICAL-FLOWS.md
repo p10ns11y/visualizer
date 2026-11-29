@@ -15,7 +15,7 @@ flowchart LR
 
 The page shows one screen. The view map supplies the current stage. A stage change moves focus to the stage heading. Gem bursts are not on the resting screen. An agent act marks the change source for 760 ms. A control used inside that window is logged as the agent, and one after it as the human. Select, settle, and press mark the control named by the tool step. Advanced mode adds one later panel. The mode toggle sits in Settings, along the bottom on a narrow screen. The log starts empty. The strip stores the latest 200 lines and shows the latest 20, so a new line stays in view. Start, Pause, Stop, Reset, and the mode toggle append a line only when the machine takes the event. An answer appends `answered` plus the value. Decided appends `settled` plus the decision. Reset after done returns to the start. The page does not scroll.
 
-Test: `CF-01` in `packages/core/src/critical-flows.test.ts`, and the render in `apps/web/src/critical-flow.dom.test.tsx`. The map and the WebMCP wiring are in `packages/core/src/view/map.test.ts` and `apps/web/src/agent.dom.test.tsx`.
+Test: `CF-01` in `packages/core/src/critical-flows.test.ts`, and the render in `apps/web/src/critical-flow.dom.test.tsx`. Events before the next paint are in `apps/web/src/send-lost-update.dom.test.tsx`. The map and the WebMCP wiring are in `packages/core/src/view/map.test.ts` and `apps/web/src/agent.dom.test.tsx`.
 
 ## CF-02 Questions, preview, and gap cards
 
