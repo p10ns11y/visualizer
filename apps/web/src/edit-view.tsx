@@ -24,6 +24,7 @@ import { QuestionColumn } from "./ask-view.js";
 import { BoardMark } from "./board-mark.js";
 import { FrameChrome, PageShare } from "./motion/chrome.js";
 import { settleNode } from "./motion/settle.js";
+import { FitMockup } from "./ui/fit-mock.js";
 import { GapCards } from "./ui/gap-card.js";
 import { WireBoard, WireNode } from "./wire-board.js";
 
@@ -79,44 +80,48 @@ export default function EditView({
             Nothing to move yet.
           </AskMark>
         ) : page ? (
-          <FrameChrome>
-            <PageShare name={`page-${page.id}`}>
-              <article className="page-stub" data-page={page.id} data-moment={moment === "" ? undefined : moment}>
+          <FitMockup key={page.id}>
+            <FrameChrome>
+              <PageShare name={`page-${page.id}`}>
+                <article className="page-stub" data-page={page.id} data-moment={moment === "" ? undefined : moment}>
+                  <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
+                    {templateFor(what).title}
+                  </AskMark>
+                  <p className="page-title">{page.title}</p>
+                  <button type="button" onClick={() => onDesign((current) => closeReading(current))}>
+                    Back
+                  </button>
+                </article>
+              </PageShare>
+            </FrameChrome>
+          </FitMockup>
+        ) : (
+          <FitMockup key={what}>
+            <FrameChrome>
+              <div className="board-card" data-moment={moment === "" ? undefined : moment}>
                 <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
                   {templateFor(what).title}
                 </AskMark>
-                <p className="page-title">{page.title}</p>
-                <button type="button" onClick={() => onDesign((current) => closeReading(current))}>
-                  Back
-                </button>
-              </article>
-            </PageShare>
-          </FrameChrome>
-        ) : (
-          <FrameChrome>
-          <div className="board-card" data-moment={moment === "" ? undefined : moment}>
-            <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
-              {templateFor(what).title}
-            </AskMark>
-            <WireBoard
-              className="board"
-              positions={{ ...homes, ...design.places }}
-              selected={design.selected ?? ""}
-              titles={Object.fromEntries(elements.map((element) => [element.id, element.label]))}
-              onPositionsChange={(next) => onDesign((current) => rememberPlaces(current, next, homes))}
-              onSelectedChange={(id) => onDesign((current) => selectElement(current, id))}
-              onOpen={(id, title) => onDesign((current) => openElementPage(current, id, title))}
-            >
-              {elements.map((element) => (
-                <WireNode key={element.id} value={element.id}>
-                  <PageShare name={`page-${element.id}`}>
-                    <span>{element.label}</span>
-                  </PageShare>
-                </WireNode>
-              ))}
-            </WireBoard>
-          </div>
-          </FrameChrome>
+                <WireBoard
+                  className="board"
+                  positions={{ ...homes, ...design.places }}
+                  selected={design.selected ?? ""}
+                  titles={Object.fromEntries(elements.map((element) => [element.id, element.label]))}
+                  onPositionsChange={(next) => onDesign((current) => rememberPlaces(current, next, homes))}
+                  onSelectedChange={(id) => onDesign((current) => selectElement(current, id))}
+                  onOpen={(id, title) => onDesign((current) => openElementPage(current, id, title))}
+                >
+                  {elements.map((element) => (
+                    <WireNode key={element.id} value={element.id}>
+                      <PageShare name={`page-${element.id}`}>
+                        <span>{element.label}</span>
+                      </PageShare>
+                    </WireNode>
+                  ))}
+                </WireBoard>
+              </div>
+            </FrameChrome>
+          </FitMockup>
         )}
         <GapCards gaps={cards} answers={answers} onSettle={(id) => onDesign((current) => settleDecision(current, id))} />
       </div>

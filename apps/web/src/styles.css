@@ -813,6 +813,10 @@ input:focus-visible,
   margin: 0;
 }
 
+.fit-mock {
+  display: contents;
+}
+
 .page-stub {
   flex: 1 1 auto;
   min-height: 12rem;
@@ -1188,26 +1192,37 @@ input:focus-visible,
     border-radius: 0;
   }
 
-  .ask > .questions > .micro {
+  .ask > .questions > .micro,
+  .edit > .questions > .micro,
+  .tools > .questions > .micro {
     display: none;
   }
 
-  .ask [data-slot="question-stepper"] .question {
+  .ask [data-slot="question-stepper"] .question,
+  .edit [data-slot="question-stepper"] .question,
+  .tools [data-slot="question-stepper"] .question {
     margin-top: 0;
   }
 
-  .ask [data-slot="question-stepper"] .question[data-current="false"] {
+  .ask [data-slot="question-stepper"] .question[data-current="false"],
+  .edit [data-slot="question-stepper"] .question[data-current="false"],
+  .tools [data-slot="question-stepper"] .question[data-current="false"] {
     display: none;
   }
 
-  .ask .question-line {
+  .ask .question-line,
+  .edit .question-line,
+  .tools .question-line {
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
     gap: var(--space-2);
+    min-width: 0;
   }
 
-  .ask .question-line .prompt {
+  .ask .question-line .prompt,
+  .edit .question-line .prompt,
+  .tools .question-line .prompt {
     flex: none;
     margin: 0;
     white-space: nowrap;
@@ -1217,7 +1232,14 @@ input:focus-visible,
     background: var(--paper);
   }
 
-  .ask .chip-scroller {
+  .edit .question-line .prompt,
+  .tools .question-line .prompt {
+    background: var(--card);
+  }
+
+  .ask .chip-scroller,
+  .edit .chip-scroller,
+  .tools .chip-scroller {
     display: block;
     flex: 1 1 auto;
     min-width: 0;
@@ -1228,16 +1250,22 @@ input:focus-visible,
     mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 20px), transparent);
   }
 
-  .ask .chip-scroller::-webkit-scrollbar {
+  .ask .chip-scroller::-webkit-scrollbar,
+  .edit .chip-scroller::-webkit-scrollbar,
+  .tools .chip-scroller::-webkit-scrollbar {
     display: none;
   }
 
-  .ask .chip-scroller [data-slot="question-chip"] {
+  .ask .chip-scroller [data-slot="question-chip"],
+  .edit .chip-scroller [data-slot="question-chip"],
+  .tools .chip-scroller [data-slot="question-chip"] {
     flex-wrap: nowrap;
     width: max-content;
   }
 
-  .ask .chip-scroller [data-slot="question-chip-item"] {
+  .ask .chip-scroller [data-slot="question-chip-item"],
+  .edit .chip-scroller [data-slot="question-chip-item"],
+  .tools .chip-scroller [data-slot="question-chip-item"] {
     flex: none;
     scroll-snap-align: start;
   }
@@ -1255,25 +1283,36 @@ input:focus-visible,
     color: var(--muted);
   }
 
-  .ask .gaps {
+  .ask .gaps,
+  .edit .gaps,
+  .tools .gaps {
     display: flex;
+    flex: none;
     flex-wrap: nowrap;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
     margin: 0;
+    min-width: 0;
+    max-width: 100%;
   }
 
-  .ask .gaps::-webkit-scrollbar {
+  .ask .gaps::-webkit-scrollbar,
+  .edit .gaps::-webkit-scrollbar,
+  .tools .gaps::-webkit-scrollbar {
     display: none;
   }
 
-  .ask [data-slot="gap-card"] {
+  .ask [data-slot="gap-card"],
+  .edit [data-slot="gap-card"],
+  .tools [data-slot="gap-card"] {
     flex: 0 0 78%;
     scroll-snap-align: start;
   }
 
-  .ask .gap-reason {
+  .ask .gap-reason,
+  .edit .gap-reason,
+  .tools .gap-reason {
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -1361,5 +1400,46 @@ input:focus-visible,
 
   [data-pip][data-current="true"] {
     background: var(--teal);
+  }
+
+  .screen:has([data-slot="step-bar"]) .view > .edit,
+  .screen:has([data-slot="step-bar"]) .view > .tools {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  .screen:has([data-slot="step-bar"]) .edit > .preview,
+  .screen:has([data-slot="step-bar"]) .tools > .preview {
+    flex: 1 1 auto;
+    min-height: 0;
+    min-width: 0;
+    height: auto;
+    overflow: hidden;
+    order: -1;
+    justify-content: flex-start;
+  }
+
+  .screen:has([data-slot="step-bar"]) .edit > .questions,
+  .screen:has([data-slot="step-bar"]) .tools > .questions,
+  .screen:has([data-slot="step-bar"]) .tools .column-rest,
+  .screen:has([data-slot="step-bar"]) .view > .later {
+    flex: none;
+    order: 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .screen:has([data-slot="step-bar"]) .fit-mock {
+    display: flex;
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 0;
+    max-width: 100%;
+    overflow: hidden;
+    align-items: flex-start;
+    justify-content: center;
   }
 }

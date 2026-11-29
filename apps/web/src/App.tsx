@@ -321,7 +321,9 @@ function FlowScreen() {
       <HoldChrome name="log">
         <LogStrip entries={shownActivity(activity, eventLogWindow)} />
       </HoldChrome>
-      {flow.stage === "asking" ? <QuestionStepBar /> : null}
+      {flow.stage === "asking" || flow.stage === "editing" || flow.stage === "choosingTools" ? (
+        <QuestionStepBar />
+      ) : null}
       <GemLayer ref={layerRef} />
     </main>
   );

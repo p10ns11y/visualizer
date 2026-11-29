@@ -58,6 +58,7 @@ export default function ToolsView({
           gaps={openGaps(answers, design)}
           cards={listedGaps(answers, design)}
           onSettle={(id) => onDesign((current) => settleDecision(current, id))}
+          fit
         />
       </div>
     </div>
