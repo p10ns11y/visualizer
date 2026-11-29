@@ -50,13 +50,16 @@ test("last gap flourish", async ({ page }) => {
     };
     const luminance = (rgb: [number, number, number]) =>
       0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
-    const blend = (over: [number, number, number, number], under: [number, number, number]) => {
+    const blend = (
+      over: [number, number, number, number],
+      under: [number, number, number],
+    ): [number, number, number] => {
       const alpha = over[3];
       return [
         over[0] * alpha + under[0] * (1 - alpha),
         over[1] * alpha + under[1] * (1 - alpha),
         over[2] * alpha + under[2] * (1 - alpha),
-      ] as [number, number, number];
+      ];
     };
     const paperOf = (node: Element | null): [number, number, number] => {
       let current: Element | null = node;
@@ -74,8 +77,10 @@ test("last gap flourish", async ({ page }) => {
     wash[3] *= Number.isFinite(opacity) ? opacity : 0;
     const stack = getComputedStyle(frame, "::before").zIndex;
     const paintsAbove = stack === "auto" || Number(stack) >= 1;
-    const paper = blend(wash, paperOf(frame));
-    const glyph = paintsAbove ? blend(wash, [ink[0], ink[1], ink[2]]) : [ink[0], ink[1], ink[2]];
+    const paper: [number, number, number] = blend(wash, paperOf(frame));
+    const glyph: [number, number, number] = paintsAbove
+      ? blend(wash, [ink[0], ink[1], ink[2]])
+      : [ink[0], ink[1], ink[2]];
     const hi = Math.max(luminance(glyph), luminance(paper));
     const lo = Math.min(luminance(glyph), luminance(paper));
     return (hi + 0.05) / (lo + 0.05);
