@@ -87,7 +87,6 @@ test("last gap flourish", async ({ page }) => {
   });
   expect(ratio, `contrast at 35% is ${ratio}`).toBeGreaterThanOrEqual(4.5);
   await page.screenshot({ path: "docs/evidence/d3/flourish-last-gap-peak.png" });
-  await page.screenshot({ path: "docs/evidence/d3/flourish-last-gap.png" });
   await page.evaluate(() => {
     for (const animation of document.getAnimations()) animation.finish();
   });

@@ -49,8 +49,51 @@ test("reduced motion frames stay still", async ({ page }) => {
   for (const key of sampled.props) expect(banned).not.toContain(key);
   expect(sampled.maxDuration).toBeGreaterThan(0);
   expect(sampled.maxDuration).toBeLessThanOrEqual(80);
+  await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "editing");
+  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  await page.getByRole("button", { name: "Advanced", exact: true }).click();
+  await page.locator(".later").waitFor();
+  const sheet = await page.evaluate(() => {
+    const selectors = [".settings-panel", ".settings-backdrop", ".later", ".log li"];
+    const nodes = selectors.flatMap((selector) => [...document.querySelectorAll(selector)]);
+    let maxDuration = 0;
+    for (const animation of document.getAnimations()) {
+      const effect = animation.effect;
+      if (effect === null || !("target" in effect) || !(effect.target instanceof Element)) continue;
+      if (!nodes.includes(effect.target)) continue;
+      const timing = effect.getComputedTiming();
+      if (typeof timing.duration === "number" && timing.duration > maxDuration) maxDuration = timing.duration;
+    }
+    const durations = selectors.map((selector) => {
+      const node = document.querySelector(selector);
+      const raw = node === null ? "" : getComputedStyle(node).transitionDuration;
+      let ms = 0;
+      for (const part of raw.split(",")) {
+        const token = part.trim();
+        const amount = Number.parseFloat(token);
+        if (!Number.isFinite(amount)) continue;
+        const value = token.endsWith("ms") ? amount : amount * 1000;
+        if (value > ms) ms = value;
+      }
+      return { selector, ms };
+    });
+    return { maxDuration, durations };
+  });
+  expect(sheet.maxDuration).toBeLessThanOrEqual(80);
+  expect(sheet.durations.map((item) => item.selector)).toEqual([
+    ".settings-panel",
+    ".settings-backdrop",
+    ".later",
+    ".log li",
+  ]);
+  for (const item of sheet.durations) {
+    expect(item.ms, item.selector).toBeGreaterThan(0);
+    expect(item.ms, item.selector).toBeLessThanOrEqual(80);
+  }
+  await page.getByRole("button", { name: "Close", exact: true }).click();
   for (const stage of stages) {
     await reach(page, stage);
+    await expect.poll(async () => page.locator("[data-view] > *").count()).toBeGreaterThan(0);
     await expect.poll(async () =>
       page.evaluate(() => document.getAnimations().filter((item) => item.playState === "running").length),
     ).toBe(0);
