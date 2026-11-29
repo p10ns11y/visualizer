@@ -1,6 +1,9 @@
 use std::collections::BTreeMap;
+use std::collections::btree_map::Entry;
 
 use crate::LiturgyError;
+
+const JSON_MAX_DEPTH: usize = 64;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Json {
@@ -29,19 +32,16 @@ impl Json {
 }
 
 struct Parser<'a> {
-    bytes: &'a [u8],
+    text: &'a str,
     index: usize,
 }
 
 pub(crate) fn parse(text: &str) -> Result<Json, LiturgyError> {
-    let mut parser = Parser {
-        bytes: text.as_bytes(),
-        index: 0,
-    };
+    let mut parser = Parser { text, index: 0 };
     parser.skip();
-    let value = parser.value()?;
+    let value = parser.value(0)?;
     parser.skip();
-    if parser.index != parser.bytes.len() {
+    if parser.index != parser.text.len() {
         return Err(LiturgyError::new("trailing json"));
     }
     Ok(value)
@@ -59,8 +59,7 @@ impl<'a> Parser<'a> {
     }
 
     fn peek(&self) -> Option<char> {
-        let rest = std::str::from_utf8(&self.bytes[self.index..]).ok()?;
-        rest.chars().next()
+        self.text[self.index..].chars().next()
     }
 
     fn bump(&mut self) -> Option<char> {
@@ -69,11 +68,14 @@ impl<'a> Parser<'a> {
         Some(ch)
     }
 
-    fn value(&mut self) -> Result<Json, LiturgyError> {
+    fn value(&mut self, depth: usize) -> Result<Json, LiturgyError> {
+        if depth > JSON_MAX_DEPTH {
+            return Err(LiturgyError::new("json nesting is too deep"));
+        }
         self.skip();
         match self.peek() {
-            Some('{') => self.object(),
-            Some('[') => self.array(),
+            Some('{') => self.object(depth),
+            Some('[') => self.array(depth),
             Some('"') => Ok(Json::String(self.string()?)),
             Some('t') => self.literal("true", Json::Bool(true)),
             Some('f') => self.literal("false", Json::Bool(false)),
@@ -127,12 +129,10 @@ impl<'a> Parser<'a> {
                 self.bump();
             }
         }
-        let text = std::str::from_utf8(&self.bytes[start..self.index])
-            .map_err(|_| LiturgyError::new("invalid json number"))?;
-        Ok(Json::Number(text.to_string()))
+        Ok(Json::Number(self.text[start..self.index].to_string()))
     }
 
-    fn object(&mut self) -> Result<Json, LiturgyError> {
+    fn object(&mut self, depth: usize) -> Result<Json, LiturgyError> {
         self.bump();
         let mut map = BTreeMap::new();
         loop {
@@ -155,13 +155,23 @@ impl<'a> Parser<'a> {
             if self.bump() != Some(':') {
                 return Err(LiturgyError::new("expected a colon"));
             }
-            let value = self.value()?;
-            map.insert(key, value);
+            let value = self.value(depth + 1)?;
+            match map.entry(key) {
+                Entry::Vacant(slot) => {
+                    slot.insert(value);
+                }
+                Entry::Occupied(occupied) => {
+                    return Err(LiturgyError::new(format!(
+                        "duplicate key {}",
+                        occupied.key()
+                    )));
+                }
+            }
         }
         Ok(Json::Object(map))
     }
 
-    fn array(&mut self) -> Result<Json, LiturgyError> {
+    fn array(&mut self, depth: usize) -> Result<Json, LiturgyError> {
         self.bump();
         let mut items = Vec::new();
         loop {
@@ -176,7 +186,7 @@ impl<'a> Parser<'a> {
                 }
                 self.skip();
             }
-            items.push(self.value()?);
+            items.push(self.value(depth + 1)?);
         }
         Ok(Json::Array(items))
     }
@@ -211,6 +221,25 @@ impl<'a> Parser<'a> {
     }
 
     fn hex_char(&mut self) -> Result<char, LiturgyError> {
+        let unit = self.hex_unit()?;
+        if let Some(ch) = char::from_u32(unit) {
+            return Ok(ch);
+        }
+        if !(0xD800..=0xDBFF).contains(&unit) {
+            return Err(LiturgyError::new("invalid unicode scalar"));
+        }
+        if self.bump() != Some('\\') || self.bump() != Some('u') {
+            return Err(LiturgyError::new("invalid unicode scalar"));
+        }
+        let low = self.hex_unit()?;
+        if !(0xDC00..=0xDFFF).contains(&low) {
+            return Err(LiturgyError::new("invalid unicode scalar"));
+        }
+        let scalar = 0x10000 + (((unit - 0xD800) << 10) | (low - 0xDC00));
+        char::from_u32(scalar).ok_or_else(|| LiturgyError::new("invalid unicode scalar"))
+    }
+
+    fn hex_unit(&mut self) -> Result<u32, LiturgyError> {
         let mut code = 0u32;
         for _ in 0..4 {
             let ch = self
@@ -221,6 +250,6 @@ impl<'a> Parser<'a> {
                 .ok_or_else(|| LiturgyError::new("invalid unicode escape"))?;
             code = (code << 4) | digit;
         }
-        char::from_u32(code).ok_or_else(|| LiturgyError::new("invalid unicode scalar"))
+        Ok(code)
     }
 }
