@@ -22,20 +22,30 @@ export function shownActivity(lines: readonly ActivityLine[], count: number): Ac
   return lines.length > count ? lines.slice(lines.length - count) : [...lines];
 }
 
+function alignNewest(list: HTMLElement) {
+  const last = list.lastElementChild;
+  if (!(last instanceof HTMLElement)) return;
+  const edge = list.getBoundingClientRect();
+  const box = last.getBoundingClientRect();
+  const style = getComputedStyle(list);
+  const limit =
+    edge.right - Number.parseFloat(style.borderRightWidth) - Number.parseFloat(style.paddingRight);
+  const past = box.right - limit;
+  if (past > 0.5) list.scrollLeft += past;
+}
+
 export function LogStrip({ entries }: { entries: readonly ActivityLine[] }) {
   const [open, setOpen] = useState(false);
   const listRef = useRef<HTMLOListElement>(null);
   useLayoutEffect(() => {
     const list = listRef.current;
-    const last = list?.lastElementChild;
-    if (list === null || !(last instanceof HTMLElement)) return;
-    const edge = list.getBoundingClientRect();
-    const box = last.getBoundingClientRect();
-    const style = getComputedStyle(list);
-    const limit =
-      edge.right - Number.parseFloat(style.borderRightWidth) - Number.parseFloat(style.paddingRight);
-    const past = box.right - limit;
-    if (past > 0.5) list.scrollLeft += past;
+    if (list === null) return;
+    alignNewest(list);
+    const observer = new ResizeObserver(() => {
+      alignNewest(list);
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
   }, [entries, open]);
   return (
     <div className="log-wrap">

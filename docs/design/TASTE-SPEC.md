@@ -58,7 +58,7 @@ Tint card, 16 px corners, peridot border, mono `OPEN` label in peridot, title, o
 
 ## Log strip
 
-One strip, 42 px wide / 34 px narrow, inset fill, mono 11.5 px. On a wide window the row stays that height and the newest line sits fully inside it; older lines move aside. Each entry starts with an 8 px faceted chip and `YOU` or `AGENT`; the chip is garnet for you and aquamarine for the agent. Narrow shows the newest entry only; the rest are one tap away.
+One strip, 42 px wide / 34 px narrow, inset fill, mono 11.5 px. On a wide window the row stays that height and the newest line sits fully inside it; older lines move aside. A width change keeps that line inside the row. Each entry starts with an 8 px faceted chip and `YOU` or `AGENT`; the chip is garnet for you and aquamarine for the agent. Narrow shows the newest entry only; the rest are one tap away.
 
 ## Layouts
 
