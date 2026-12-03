@@ -25,7 +25,7 @@ A warm paper workbench. The live preview is the focal point; a pale blue-green t
 | asking, answered | The live preview | Questions stay readable |
 | editing | The selected node in the preview | Rail recedes |
 | choosing tools | The tool chips | Preview one step quieter |
-| building | A progress tick in the frame chrome | No full-screen spinner |
+| building | The real parts on the grid. See [BUILDING-STAGE.md](BUILDING-STAGE.md) | No percent and no inert control |
 | done | The finished preview and the handoff action | Questions collapsed |
 
 While editing or choosing tools is still loading, one quiet line sits in that stage box. The box keeps its size. There is no spinner.

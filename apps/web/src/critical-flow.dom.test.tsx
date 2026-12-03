@@ -297,7 +297,10 @@ describe("flow screen", () => {
     }
     await click("Start");
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("building");
-    expect(document.querySelector("[data-view]")?.textContent).toContain("Build");
+    expect([...document.querySelectorAll("button")].some((item) => item.textContent === "Build")).toBe(false);
+    expect(document.querySelectorAll("[data-build-part]")).toHaveLength(4);
+    expect(document.querySelector("[data-build-part='website-2']")?.getAttribute("data-moved")).toBe("true");
+    expect(document.querySelector("[data-build-page='website-2']")?.textContent).toBe("Read");
     expect(logTexts()).toEqual([
       "answered website",
       "START asking to editing",
