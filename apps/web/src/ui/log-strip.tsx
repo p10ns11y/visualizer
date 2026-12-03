@@ -41,6 +41,7 @@ export function LogStrip({ entries }: { entries: readonly ActivityLine[] }) {
     const list = listRef.current;
     if (list === null) return;
     alignNewest(list);
+    if (typeof ResizeObserver !== "function") return;
     const observer = new ResizeObserver(() => {
       alignNewest(list);
     });
