@@ -40,7 +40,7 @@ edge	choosingTools|paused|advanced	TOGGLE_MODE	choosingTools|paused|simple
 edge	choosingTools|paused|simple	START	choosingTools|live|simple
 edge	choosingTools|paused|simple	STOP	done|live|simple
 edge	choosingTools|paused|simple	TOGGLE_MODE	choosingTools|paused|advanced
-edge	done|live|advanced	RESET	asking|live|simple
+edge	done|live|advanced	RESET	asking|live|advanced
 edge	done|live|advanced	TOGGLE_MODE	done|live|simple
 edge	done|live|simple	RESET	asking|live|simple
 edge	done|live|simple	TOGGLE_MODE	done|live|advanced

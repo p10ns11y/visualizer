@@ -51,7 +51,7 @@ export function intentNext(place: Place, event: FlowEvent["type"]): Place | null
       return { ...place, mode: flipMode(place.mode) };
     case "RESET":
       if (place.stage !== "done") return null;
-      return { stage: "asking", motion: "live", mode: "simple" };
+      return { stage: "asking", motion: "live", mode: place.mode };
     case "STOP":
       if (place.stage === "done") return null;
       return { stage: "done", motion: "live", mode: place.mode };

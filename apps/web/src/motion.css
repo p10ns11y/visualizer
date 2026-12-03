@@ -322,8 +322,8 @@ html[data-agent-pace="on"] {
 ::view-transition-group(.vt-exit-forward),
 ::view-transition-group(.vt-enter-fade),
 ::view-transition-group(.vt-exit-fade),
-::view-transition-group(.vt-enter-back),
-::view-transition-group(.vt-exit-back) {
+:root::view-transition-group(.vt-enter-back),
+:root::view-transition-group(.vt-exit-back) {
   animation-name: vt-edge;
   animation-duration: var(--dur-stage);
   outline: 2px solid transparent;
@@ -337,14 +337,14 @@ html[data-agent-pace="on"] {
   animation-duration: var(--dur-stage);
 }
 
-::view-transition-old(.vt-enter-back),
-::view-transition-old(.vt-exit-back) {
+:root::view-transition-old(.vt-enter-back),
+:root::view-transition-old(.vt-exit-back) {
   animation-name: vt-out-back;
   animation-duration: var(--dur-stage);
 }
 
-::view-transition-new(.vt-enter-back),
-::view-transition-new(.vt-exit-back) {
+:root::view-transition-new(.vt-enter-back),
+:root::view-transition-new(.vt-exit-back) {
   animation-name: vt-in-back;
   animation-duration: var(--dur-stage);
 }

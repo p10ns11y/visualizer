@@ -655,3 +655,10 @@ Source commit `197d709`. Lookups dated 2026-11-29. The package folder is `packag
 
 - [x] Record the lookup. Name the check in `docs/TEST-SUITE.md` and the behavior in `docs/CRITICAL-FLOWS.md` and `docs/design/TASTE-SPEC.md`. Leave the formal sync commit in place. This step does not change the covered transitions.
 
+## Reset keeps the mode
+
+- **Chosen:** `RESET` targets `#flow.stage.asking`. The mode region is not a target, so it stays. The asking view paints `background-color: var(--paper)`. The back view-transition rules are prefixed with `:root` so they beat the universal fade. No new package.
+- **Why:** A target of `#flow` reenters the parallel root and sends the mode back to simple. The old stage snapshot used the universal fade, which ends opaque, so the building grid and the done paper stayed visible through asking.
+- **Basis:** CURRENT RESEARCH, lookup 2026-11-29, before the edit. The XState v6 migration page, section on transitions inside parallel regions, says a transition whose targets stay inside one region exits and reenters only that region, and that targeting the parallel state itself resets the siblings. The parallel-states page, fetched the same day, says an untargeted region restarts when the parallel state is reentered. MDN `::view-transition-old`, fetched the same day, gives the universal argument specificity zero and a class argument the specificity of that class. A measurement on the dev server showed the class rule losing to `:root::view-transition-old(*)` until the class rule was also prefixed, and the old snapshot then ran `vt-out-back`.
+- **Latest trends checked before choosing:** Yes, on 2026-11-29, before the edit. Compared a second event that restores the mode after a root target, and leaving the fade in place with only an opaque view. The second event would still exit the mode region. The opaque view covers the snapshot at rest and still leaves the old snapshot fully opaque through the fade. Both were declined. Stay on XState `6.0.0-beta.6` and the existing tokens. This step stays on the pinned pnpm `10.33.4`.
+

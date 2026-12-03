@@ -334,13 +334,13 @@ async function drive(feature) {
     if (
       restarted.stage !== "asking" ||
       restarted.motion !== "live" ||
-      restarted.mode !== "simple" ||
+      restarted.mode !== "advanced" ||
       restarted.view !== "asking" ||
-      restarted.panel !== "" ||
+      restarted.panel !== "later" ||
       restarted.log.length !== 7 ||
       !restarted.log[6]?.startsWith("RESET ")
     ) {
-      throw new Error(`Reset did not return to the start: ${JSON.stringify(restarted)}`);
+      throw new Error(`Reset did not keep the mode: ${JSON.stringify(restarted)}`);
     }
     mkdirSync(evidenceDir, { recursive: true });
     writeFileSync(path.join(evidenceDir, "flow.txt"), restarted.text);

@@ -205,7 +205,7 @@ ui-sdk is a library of behaviors; parts render unstyled with a `data-slot` and s
 
 ## 2.1 Choreography, driven from machine state
 
-`flowMachine` is a parallel machine: `stage` (asking, editing, choosingTools, building, done) with `live`/`paused` motion, and `mode` (simple, advanced). Events: `START`, `PAUSE`, `STOP`, `TOGGLE_MODE`, `RESET`. Question steps, template switches, gap resolves and edit moves are **not** machine events; they are `Answers` and `Design` changes, so the table treats them as derived changes.
+`flowMachine` is a parallel machine: `stage` (asking, editing, choosingTools, building, done) with `live`/`paused` motion, and `mode` (simple, advanced). Events: `START`, `PAUSE`, `STOP`, `TOGGLE_MODE`, `RESET`. RESET targets asking inside the stage region, so the mode region stays. Question steps, template switches, gap resolves and edit moves are **not** machine events; they are `Answers` and `Design` changes, so the table treats them as derived changes.
 
 ```mermaid
 stateDiagram-v2

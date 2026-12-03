@@ -47,7 +47,7 @@ export const flowMachine = setup({
         building: stageRegion("#flow.stage.done"),
         done: {
           on: {
-            RESET: { target: "#flow" },
+            RESET: { target: "#flow.stage.asking" },
           },
         },
       },
