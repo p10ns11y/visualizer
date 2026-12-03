@@ -706,3 +706,18 @@ Source commit `197d709`. Lookups dated 2026-11-29. The package folder is `packag
 
 - [x] Record the lookup. Name the check in `docs/TEST-SUITE.md` and the behavior in `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md`, `docs/design/TASTE-SPEC.md`, and `.cursor/skills/verify-visualizer/features/flow.md`. Leave the formal sync commit in place. This step does not change the covered transitions.
 
+## Wire labels keep their text
+
+- **Chosen:** Drop the 12 rem cap and the ellipsis on a wire-board label. `max-width: none` and `overflow: visible` leave the label at `max-content` on one line. `.later-body` uses `overflow-wrap: anywhere` so a long model id can break inside its box. No new package.
+- **Why:** The cap cut three labels at 180 px while the board still had room beside them.
+- **Basis:** Lookup on 2026-12-03, before the edit. The MDN page for `max-width` says `none` sets no limit and is the initial value, and it is Baseline. The MDN page for `overflow-wrap` says `anywhere` may break an unbreakable string so the line does not overflow, and it is Baseline. Measured on the previous head at 1280: `Weekly usage for Northwind` had scroll width 187 px and client width 180 px. At 390 the same label was 193 px against 180 px.
+- **Latest trends checked before choosing:** Yes, on 2026-12-03, before the edit. Compared keeping the ellipsis and sizing the board out to the longest label. The ellipsis hides text that already fits. The longest web-app label is 192 px, and the board is wider at both 1280 and 390, so the cap comes off. pnpm stays on the pinned `10.33.4`.
+
+### Head Plan
+
+- [x] Remove the 12 rem cap and the ellipsis. Keep each wire-board label on one line, with its full text inside the label box.
+
+### Tail Plan
+
+- [x] Record the lookup. Say the full text stays visible in `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md`, `docs/design/TASTE-SPEC.md`, and `.cursor/skills/verify-visualizer/features/flow.md`. The strengthened check is `tests/design/label-fit.spec.ts`.
+

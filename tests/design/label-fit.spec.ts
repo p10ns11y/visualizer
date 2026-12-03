@@ -26,11 +26,22 @@ test("wire board labels stay on one line", async ({ page }) => {
   const rows = await page.locator(".board [data-element]").evaluateAll((nodes) =>
     nodes.map((node) => {
       const holder = node.querySelector("span") ?? node;
-      return { text: holder.textContent ?? "", lines: holder.getClientRects().length };
+      const style = getComputedStyle(holder);
+      return {
+        text: holder.textContent ?? "",
+        lines: holder.getClientRects().length,
+        scrollWidth: holder.scrollWidth,
+        clientWidth: holder.clientWidth,
+        overflow: style.textOverflow,
+      };
     }),
   );
   expect(rows.length).toBeGreaterThan(0);
-  for (const row of rows) expect(row.lines, row.text).toBe(1);
+  for (const row of rows) {
+    expect(row.lines, row.text).toBe(1);
+    expect(row.scrollWidth, row.text).toBeLessThanOrEqual(row.clientWidth);
+    expect(row.overflow === "ellipsis" && row.scrollWidth > row.clientWidth, row.text).toBe(false);
+  }
 });
 
 test("a pressed tool chip matches the selected question chip", async ({ page }) => {

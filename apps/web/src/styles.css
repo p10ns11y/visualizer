@@ -834,18 +834,16 @@ input:focus-visible,
   position: absolute;
   display: block;
   width: max-content;
-  max-width: 12rem;
-  overflow: hidden;
+  max-width: none;
+  overflow: visible;
   white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .board [data-element] span {
   display: block;
-  max-width: 100%;
-  overflow: hidden;
+  max-width: none;
+  overflow: visible;
   white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .column-rest {
@@ -1148,6 +1146,7 @@ input:focus-visible,
   display: grid;
   gap: var(--space-1);
   max-width: 100%;
+  overflow-wrap: anywhere;
   color: var(--ink);
   font-size: var(--size-ui-min);
 }

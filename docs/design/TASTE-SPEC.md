@@ -50,7 +50,7 @@ Chip states: rest (card fill, `#5E8782` border), hover (tint), press (scale 0.98
 | three | Viewport with a thin toolbar | Scene caption, Orbit |
 | mobile | Phone, centred (max 11 rem wide on wide) | Three named tabs with a real screen |
 
-Empty: the frame is present with a faint silhouette and the caption "Waiting for a first answer." Narrow: the frame sits directly under the control row, above the question line, and takes the leftover height; rows truncate with an ellipsis, they do not wrap. A wire-board label stays on one line and ends in an ellipsis when it does not fit the 12 rem cap. Advanced mode adds one control labeled later. Opening it shows the picked tools and whether a model id is set. A change of `what` plays `previewMorph` with a rose-quartz wash. The first answer plays `previewFirstLife` with a citrine glow.
+Empty: the frame is present with a faint silhouette and the caption "Waiting for a first answer." Narrow: the frame sits directly under the control row, above the question line, and takes the leftover height; rows truncate with an ellipsis, they do not wrap. A wire-board label stays on one line, and the full text stays visible. Advanced mode adds one control labeled later. Opening it shows the picked tools and whether a model id is set. A change of `what` plays `previewMorph` with a rose-quartz wash. The first answer plays `previewFirstLife` with a citrine glow.
 
 ## Gap cards
 
