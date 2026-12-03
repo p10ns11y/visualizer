@@ -31,8 +31,8 @@ Test: `CF-03` in `packages/core/src/critical-flows.test.ts` and `apps/web/src/cr
 
 ## CF-04 Export
 
-Done shows one JSON of the answers, the design, and the tool choices. The model field is `"unset"` when none is chosen, and the chosen id when one is set. Copy and download stay on this page. The export makes no model call and no network call. Snapshot and query read that JSON. Reset clears the model id. Changing what clears settled.
+Done shows one JSON of the answers, the design, and the tool choices. The model field is `"unset"` when none is chosen, and the chosen id when one is set. When that JSON is taller than the block, the block scrolls and a shadow marks the hidden lower edge. After the scroll, the last key sits fully inside the block. Copy and download stay on this page. The export makes no model call and no network call. Snapshot and query read that JSON. Reset clears the model id. Changing what clears settled.
 
-Test: `CF-04` in `packages/core/src/critical-flows.test.ts` and `apps/web/src/critical-flow.dom.test.tsx`. The shape is `packages/core/src/handoff/export.test.ts`. The view coverage check is in `packages/core/src/view/map.test.ts`.
+Test: `CF-04` in `packages/core/src/critical-flows.test.ts` and `apps/web/src/critical-flow.dom.test.tsx`. The shape is `packages/core/src/handoff/export.test.ts`. The on-screen block is `tests/design/handoff-read.spec.ts`. The view coverage check is in `packages/core/src/view/map.test.ts`.
 
 `pnpm verify:formal` checks that every flow state is reachable and that no non-final state is a deadlock. `pnpm test:mbt` walks `getSimplePaths` and covers every transition. Commands are in [`TEST-SUITE.md`](TEST-SUITE.md).
