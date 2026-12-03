@@ -1,4 +1,3 @@
-import { Button } from "@ui-sdk/react/button";
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
 import {
   emptyDesign,
@@ -16,8 +15,9 @@ import {
 } from "@visualizer/core";
 import { lazy, Suspense } from "react";
 import { createPortal } from "react-dom";
-import { FrameChrome, StageBody } from "./motion/chrome.js";
 import { AskView } from "./ask-view.js";
+import { BuildView } from "./build-view.js";
+import { StageBody } from "./motion/chrome.js";
 import { HandoffView } from "./handoff-view.js";
 import { StageMark } from "./stage-mark.js";
 import { GemMark } from "./ui/gem-mark.js";
@@ -54,6 +54,7 @@ function ViewNodeView({
   chips,
   loading,
   moment,
+  motion,
 }: {
   node: ViewNode;
   stage: FlowState["stage"];
@@ -69,6 +70,7 @@ function ViewNodeView({
   onDesign: (update: (current: Design) => Design) => void;
   onTools: (next: ToolChoices) => void;
   pipSlot: HTMLElement | null;
+  motion: FlowState["motion"];
 }) {
   switch (node.kind) {
     case "stage-mark":
@@ -124,12 +126,8 @@ function ViewNodeView({
           moment={moment}
         />
       );
-    case "button":
-      return (
-        <FrameChrome>
-          <Button onClick={() => undefined}>{node.label}</Button>
-        </FrameChrome>
-      );
+    case "build":
+      return <BuildView answers={answers} design={design} tools={tools} motion={motion} />;
     case "collapsible":
       return (
         <Collapsible className="later" defaultOpen>
@@ -200,6 +198,7 @@ export function StageView({
             modelId={modelId}
             onModel={onModel}
             pipSlot={pipSlot}
+            motion={flow.motion}
           />
         ))}
       </section>

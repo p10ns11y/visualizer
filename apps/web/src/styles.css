@@ -153,6 +153,7 @@ input:focus-visible,
 .view > .edit,
 .view > .tools,
 .view > .handoff,
+.view > .build,
 .view > .stage-hold {
   flex: 1 1 auto;
   min-height: 0;
@@ -170,6 +171,93 @@ input:focus-visible,
     linear-gradient(90deg, var(--warm-line) 1px, transparent 1px);
   background-size: 1.5rem 1.5rem;
   border-radius: var(--r-frame);
+}
+
+.build {
+  min-width: 0;
+  min-height: 0;
+  display: grid;
+  align-content: center;
+  padding: var(--space-4);
+}
+
+.build-card {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  max-height: 100%;
+  overflow: auto;
+  padding: var(--space-4);
+  background: var(--card);
+  border: 1px solid var(--warm-line);
+  border-radius: var(--r-card);
+  box-shadow: var(--shadow-soft);
+}
+
+.build-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--size-question);
+  color: var(--ink);
+}
+
+.build-parts,
+.build-extra ul {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.build-parts li,
+.build-extra li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--inset);
+  border: 1px solid var(--warm-line);
+  border-radius: var(--r-card);
+  color: var(--ink);
+  font-size: var(--size-ui-min);
+}
+
+.build-tick {
+  display: inline-flex;
+  flex: none;
+  line-height: 0;
+  color: var(--gem-topaz);
+}
+
+.build-label,
+.build-extra li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.build-place {
+  margin-left: auto;
+  flex: none;
+  font-family: var(--font-mono);
+  font-size: var(--size-mono-min);
+  color: var(--muted);
+}
+
+.build-extra {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+[data-build][data-motion="paused"] .build-card {
+  background: var(--gem-onyx-light);
+}
+
+[data-build][data-motion="paused"] .build-tick {
+  color: var(--gem-onyx);
 }
 
 .stage-hold {
@@ -1084,9 +1172,16 @@ input:focus-visible,
   .view > .edit,
   .view > .tools,
   .view > .handoff,
+  .view > .build,
   .view > .stage-hold {
     flex: none;
     height: auto;
+    overflow: visible;
+  }
+
+  .build,
+  .build-card {
+    max-height: none;
     overflow: visible;
   }
 

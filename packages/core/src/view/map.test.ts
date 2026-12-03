@@ -21,7 +21,7 @@ describe("view map", () => {
               : stage === "choosingTools"
                 ? "tools"
                 : stage === "building"
-                  ? "button"
+                  ? "build"
                   : "handoff";
         expect(spec.nodes[1]?.kind).toBe(body);
       }
@@ -32,12 +32,7 @@ describe("view map", () => {
     expect(viewFor("simple", "asking").nodes[1]).toEqual({ kind: "ask" });
     expect(viewFor("simple", "editing").nodes[1]).toEqual({ kind: "edit" });
     expect(viewFor("simple", "choosingTools").nodes[1]).toEqual({ kind: "tools" });
-    const labels = flowStages.flatMap((stage) => {
-      const node = viewFor("simple", stage).nodes[1];
-      return node?.kind === "button" ? [node.label] : [];
-    });
-    expect(new Set(labels).size).toBe(labels.length);
-    expect(labels).toEqual(["Build"]);
+    expect(viewFor("simple", "building").nodes[1]).toEqual({ kind: "build" });
     expect(viewFor("simple", "done").nodes[1]).toEqual({ kind: "handoff" });
     for (const stage of flowStages) {
       const simple = viewFor("simple", stage);

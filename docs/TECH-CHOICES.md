@@ -676,3 +676,18 @@ Source commit `197d709`. Lookups dated 2026-11-29. The package folder is `packag
 - **Basis:** Lookup on 2026-12-03, before the edit. The MDN overflow property page says `hidden` clips at the padding box, shows no scrollbar, and still moves when script sets `scrollLeft`. `clip` does not scroll. The same page says a `visible` axis computes to `auto` when the other axis is neither `visible` nor `clip`, so the strip keeps `hidden` on both axes. A measurement on the dev server at 1280 by 800 showed the newest line ending 112 px past the strip, with the strip height at 42 px and the page scroll at 0. At 390 by 844 that same line already sat inside the 34 px row.
 - **Latest trends checked before choosing:** Yes, on 2026-12-03, before the edit. Compared `Element.scrollIntoView` (it scrolls every ancestor, and this page must not move), `overflow: auto` with a scrollbar (a classic scrollbar takes height inside the 42 px row), wrapping the lines (the row would grow), and scroll-state queries (they style a snapped or scrolled box and do not move the newest line). `scrollLeft` on the existing strip is the fit. No new package. pnpm printed an upgrade notice to `12.26.0`. This step stays on the pinned `10.33.4`.
 
+## Building plate
+
+- **Chosen:** No new package. `buildPlate` reads the current template, places, pages, and tool picks. The building view renders that plate on the existing grid. A live tick uses `--gem-topaz`. A paused tick uses `--gem-onyx`, and the card wash uses `--gem-onyx-light`. The plate does not animate. Under `prefers-reduced-motion: reduce`, the tick and the card set `animation` and `transition` to none. The inert Build control is removed. The flow graph is unchanged.
+- **Why:** The building stage showed an empty grid and a control whose click sent no event. A filled track would invent a duration the machine does not have. The parts, places, pages, and tools are the state that already exists.
+- **Basis:** Lookup on 2026-12-03, before the edit. Measured on the dev server at 1280×800 and 390×844: after Website, one move, and TypeScript, the building view text was `Build`, the part count was 0, and clicking that control left the text unchanged. The progress-indicator guidance says a determinate track is for a task with a well-defined duration, and that an inaccurate percent feels deceptive: [Progress indicators](https://developer.apple.com/design/human-interface-guidelines/progress-indicators). The media feature `prefers-reduced-motion` defines `reduce` and `no-preference`: [prefers-reduced-motion](https://developer.mozilla.org/en-US/docs/Web/CSS/Reference/At-rules/@media/prefers-reduced-motion). `npm view nprogress version` returned `0.2.0` (modified 2023-08-20). `npm view @radix-ui/react-progress version` returned `1.2.1` (modified 2026-10-14). pnpm printed an upgrade notice to 12.26.0. This step stays on the pinned 10.33.4.
+- **Latest trends checked before choosing:** Yes, on 2026-12-03, before the edit. Compared a progress package and a percent track with listing the real parts. Both packages were declined. The machine has live and paused, not a duration. The existing tokens and the existing stage transition stay.
+
+### Head Plan
+
+- [x] Replace the inert Build control with the current parts, places, pages, and tools. Pause and resume keep that plate. Done leaves it.
+
+### Tail Plan
+
+- [x] Record the lookup. Name the checks in `docs/TEST-SUITE.md` and the behavior in `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md`, and `docs/design/BUILDING-STAGE.md`. Leave the formal sync commit in place. This step does not change the covered transitions.
+

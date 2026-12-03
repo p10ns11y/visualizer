@@ -7,7 +7,7 @@ export type ViewNode =
   | { kind: "edit" }
   | { kind: "tools" }
   | { kind: "handoff" }
-  | { kind: "button"; label: string }
+  | { kind: "build" }
   | { kind: "collapsible"; label: "later" };
 
 export type ViewSpec = {
@@ -25,7 +25,7 @@ function body(stage: FlowStage): ViewNode {
     case "choosingTools":
       return { kind: "tools" };
     case "building":
-      return { kind: "button", label: "Build" };
+      return { kind: "build" };
     case "done":
       return { kind: "handoff" };
     default: {

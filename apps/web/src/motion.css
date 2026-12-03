@@ -275,6 +275,12 @@ html[data-agent-pace="on"] {
     background-color: var(--gem-onyx-light);
   }
 
+  .build-tick,
+  .build-card {
+    animation: none;
+    transition: none;
+  }
+
   [data-slot],
   .settings-panel,
   .settings-backdrop,
