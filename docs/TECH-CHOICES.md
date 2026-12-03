@@ -691,3 +691,18 @@ Source commit `197d709`. Lookups dated 2026-11-29. The package folder is `packag
 
 - [x] Record the lookup. Name the checks in `docs/TEST-SUITE.md` and the behavior in `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md`, and `docs/design/BUILDING-STAGE.md`. Leave the formal sync commit in place. This step does not change the covered transitions.
 
+## Later control, wire labels, and tool chips
+
+- **Chosen:** Stay on the CSS already in `apps/web/src/styles.css` and on `@ui-sdk/react` `0.1.0-beta.19`. The later trigger shows the view-map label. Its panel reads the picked tool labels and the model id. A wire-board label uses `white-space: nowrap`, `overflow: hidden`, and `text-overflow: ellipsis` inside the existing `12rem` cap, the same trio already on `.frame-title`. A pressed tool chip shares the selected question-chip rule. The installed toggle already sets `data-pressed`. No new package.
+- **Why:** The later trigger was an empty button, and the panel text was the word later. Long wire-board labels wrapped inside `12rem`. A pressed tool chip kept the resting fill, the warm border, and no dot, while a selected question chip used tint, teal text, a teal border, and a dot.
+- **Basis:** Lookup on 2026-12-03, before the edit. The MDN page for `white-space` says `nowrap` collapses white space and suppresses line breaks, and it is Baseline. The MDN page for `text-overflow` says the ellipsis needs `white-space: nowrap` and `overflow: hidden` on the same element, and it is Baseline. Measured on the dev server at 1280 by 800: the later trigger text was empty, its accessible name was later, and the open panel text was later. `Weekly usage for Northwind` drew two line boxes at 180 px wide and 41 px tall, against 20 px for a single line. A pressed React chip computed `rgb(246, 240, 229)`, a warm border, and `::before` content `none`. The selected Web app chip computed `rgb(226, 238, 231)`, teal text, a teal border, and a 6 px teal `::before`. The same three misses showed at 390 by 844.
+- **Latest trends checked before choosing:** Yes, on 2026-12-03, before the edit. Compared a multi-line clamp, a truncation package, and the single-line ellipsis already used on frame titles. The clamp keeps a wrap. A package would own a rule the frame titles already have. The ellipsis stays. The toggle stays on the installed `data-pressed` attribute. pnpm printed an upgrade notice to `12.26.0`. This step stays on the pinned `10.33.4`.
+
+### Head Plan
+
+- [x] Label the later control and open the picked tools and the model id. Keep each wire-board label on one line. Match a pressed tool chip to the selected question chip.
+
+### Tail Plan
+
+- [x] Record the lookup. Name the check in `docs/TEST-SUITE.md` and the behavior in `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md`, `docs/design/TASTE-SPEC.md`, and `.cursor/skills/verify-visualizer/features/flow.md`. Leave the formal sync commit in place. This step does not change the covered transitions.
+

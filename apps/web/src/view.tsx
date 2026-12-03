@@ -5,6 +5,7 @@ import {
   listedGaps,
   openGaps,
   settleDecision,
+  toolPresets,
   viewFor,
   type Answers,
   type Design,
@@ -24,6 +25,14 @@ import { GemMark } from "./ui/gem-mark.js";
 
 const EditView = lazy(() => import("./edit-view.js"));
 const ToolsView = lazy(() => import("./tools-view.js"));
+
+function laterCopy(tools: ToolChoices, modelId: string): { tools: string; model: string } {
+  const picked = toolPresets.filter((tool) => tools.picked.includes(tool.id)).map((tool) => tool.label);
+  return {
+    tools: picked.length === 0 ? "No tools picked." : picked.join(", "),
+    model: modelId === "" ? "Model unset." : modelId,
+  };
+}
 
 function StageHold() {
   return (
@@ -128,13 +137,20 @@ function ViewNodeView({
       );
     case "build":
       return <BuildView answers={answers} design={design} tools={tools} motion={motion} />;
-    case "collapsible":
+    case "collapsible": {
+      const copy = laterCopy(tools, modelId);
       return (
-        <Collapsible className="later" defaultOpen>
-          <CollapsibleTrigger aria-label={node.label} className="later-toggle" />
-          <CollapsiblePanel>{node.label}</CollapsiblePanel>
+        <Collapsible className="later">
+          <CollapsibleTrigger className="later-toggle">{node.label}</CollapsibleTrigger>
+          <CollapsiblePanel>
+            <div className="later-body" data-later="">
+              <p>{copy.tools}</p>
+              <p>{copy.model}</p>
+            </div>
+          </CollapsiblePanel>
         </Collapsible>
       );
+    }
     default: {
       const unreachable: never = node;
       return unreachable;
