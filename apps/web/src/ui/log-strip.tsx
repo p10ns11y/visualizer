@@ -1,5 +1,5 @@
 import type { FlowActor } from "@visualizer/core";
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { GemMark } from "./gem-mark.js";
 
 export type ActivityLine = {
@@ -22,8 +22,35 @@ export function shownActivity(lines: readonly ActivityLine[], count: number): Ac
   return lines.length > count ? lines.slice(lines.length - count) : [...lines];
 }
 
+function alignNewest(list: HTMLElement) {
+  const last = list.lastElementChild;
+  if (!(last instanceof HTMLElement)) return;
+  const edge = list.getBoundingClientRect();
+  const box = last.getBoundingClientRect();
+  const style = getComputedStyle(list);
+  const limit =
+    edge.right - Number.parseFloat(style.borderRightWidth) - Number.parseFloat(style.paddingRight);
+  const past = box.right - limit;
+  if (past > 0.5) list.scrollLeft += past;
+}
+
 export function LogStrip({ entries }: { entries: readonly ActivityLine[] }) {
   const [open, setOpen] = useState(false);
+  const listRef = useRef<HTMLOListElement>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (list === null) return;
+    alignNewest(list);
+  }, [entries, open]);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (list === null || typeof ResizeObserver !== "function") return;
+    const observer = new ResizeObserver(() => {
+      alignNewest(list);
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
   return (
     <div className="log-wrap">
       <h2 id="event-log-heading" className="log-label">
@@ -31,6 +58,7 @@ export function LogStrip({ entries }: { entries: readonly ActivityLine[] }) {
       </h2>
       <div className="log-row">
         <ol
+          ref={listRef}
           className="log"
           data-log="true"
           data-slot="log-strip"
