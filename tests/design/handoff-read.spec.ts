@@ -73,19 +73,20 @@ async function readReach(page: Page): Promise<Reach> {
   const end = await page.evaluate(() => {
     const pre = document.querySelector(".handoff pre");
     if (!(pre instanceof HTMLElement)) return { hintAtEnd: true, keyInside: false, endInside: false };
-    const text = pre.textContent ?? "";
+    const block = pre;
+    const text = block.textContent ?? "";
     const parsed: unknown = JSON.parse(document.querySelector("[data-export]")?.getAttribute("data-export") ?? "{}");
     const keys = parsed !== null && typeof parsed === "object" ? Object.keys(parsed) : [];
     const lastKey = keys.at(-1) ?? "";
     function shown(): boolean {
-      const style = getComputedStyle(pre, "::after");
+      const style = getComputedStyle(block, "::after");
       if (style.content === "none" || style.content === "normal") return false;
       return Number(style.opacity) > 0.5;
     }
     function box(needle: string): DOMRect | null {
       const idx = text.lastIndexOf(needle);
       if (idx < 0) return null;
-      const walker = document.createTreeWalker(pre, NodeFilter.SHOW_TEXT);
+      const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
       let offset = 0;
       let node = walker.nextNode();
       while (node) {
@@ -104,7 +105,7 @@ async function readReach(page: Page): Promise<Reach> {
     }
     function inside(rect: DOMRect | null): boolean {
       if (rect === null || rect.height < 1 || rect.width < 1) return false;
-      const edge = pre.getBoundingClientRect();
+      const edge = block.getBoundingClientRect();
       const slop = 1;
       return (
         rect.top >= edge.top - slop &&
