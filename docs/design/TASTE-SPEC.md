@@ -37,7 +37,7 @@ While editing or choosing tools is still loading, one quiet line sits in that st
 | Wide | All four questions in the left rail card, as chips. Prompt in sans 15 px, chips 36 px high |
 | Narrow (≤720 px) | **One question at a time.** Its label and chips sit on one line; the line scrolls sideways when it does not fit and never wraps. The label is sticky at the left, a soft fade marks the cut edge, chips are 44 px high with scroll-snap. A sticky bottom bar holds **Prev**, a step indicator (`1/4` with four pips) and **Next**, each 44 px, with arrow keys and horizontal swipe |
 
-Chip states: rest (card fill, `#5E8782` border), hover (tint), press (scale 0.98), selected (tint fill, 1.5 px teal border, teal text and a dot, so selection is not colour-only; a brief bloom in the current stage gem), disabled (muted, warm border), focus (2 px teal ring, 2 px offset). Keyboard: arrows move, Home/End jump, Enter and Space select; on narrow, arrows past the end go to the next question.
+Chip states: rest (card fill, `#5E8782` border), hover (tint), press (scale 0.98), selected (tint fill, 1.5 px teal border, teal text and a dot, so selection is not colour-only; a brief bloom in the current stage gem), disabled (muted, warm border), focus (2 px teal ring, 2 px offset). A pressed tool chip uses that same selected state. Keyboard: arrows move, Home/End jump, Enter and Space select; on narrow, arrows past the end go to the next question.
 
 ## Preview frame
 
@@ -50,7 +50,7 @@ Chip states: rest (card fill, `#5E8782` border), hover (tint), press (scale 0.98
 | three | Viewport with a thin toolbar | Scene caption, Orbit |
 | mobile | Phone, centred (max 11 rem wide on wide) | Three named tabs with a real screen |
 
-Empty: the frame is present with a faint silhouette and the caption "Waiting for a first answer." Narrow: the frame sits directly under the control row, above the question line, and takes the leftover height; rows truncate with an ellipsis, they do not wrap. A change of `what` plays `previewMorph` with a rose-quartz wash. The first answer plays `previewFirstLife` with a citrine glow.
+Empty: the frame is present with a faint silhouette and the caption "Waiting for a first answer." Narrow: the frame sits directly under the control row, above the question line, and takes the leftover height; rows truncate with an ellipsis, they do not wrap. A wire-board label stays on one line, and the full text stays visible. Advanced mode adds one control labeled later. Opening it shows the picked tools and whether a model id is set. A change of `what` plays `previewMorph` with a rose-quartz wash. The first answer plays `previewFirstLife` with a citrine glow.
 
 ## Gap cards
 
