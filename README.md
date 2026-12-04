@@ -4,6 +4,10 @@ One screen. The flow graph owns the stage and the mode. Done hands the answers, 
 
 ![Fallback tiers](docs/diagrams/fallback-tiers.svg)
 
+![Gone](https://github.com/p10ns11y/visualizer/raw/main/docs/diagrams/does-not-exist.svg)
+
+![Missing](docs/diagrams/missing.svg)
+
 Tier 1 is the [liturgy crate](packages/liturgy).
 
 ![Flow from asking to the handoff](docs/diagrams/asking-handoff.svg)
@@ -25,6 +29,8 @@ flowchart LR
 ```
 
 The main script is 637 kB. Six Latin font files, 139 kB, load beside it.
+
+#### Skipped level
 
 ## Run
 
