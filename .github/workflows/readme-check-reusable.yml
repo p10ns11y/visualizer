@@ -1,0 +1,236 @@
+name: readme check (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      readme-path:
+        description: README file to check, relative to the repository root
+        type: string
+        default: README.md
+      feature-paths:
+        description: Newline-separated globs whose changes count as feature changes
+        type: string
+        default: |
+          src/*
+          */src/*
+          app/*
+          */app/*
+          routes/*
+          */routes/*
+          pages/*
+          */pages/*
+      ignore-paths:
+        description: Newline-separated globs excluded from the feature-change test
+        type: string
+        default: |
+          *.test.*
+          *.spec.*
+          */tests/*
+          */__tests__/*
+          *.md
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: readme check
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+
+      - name: Write the base lint config
+        run: |
+          cat > "$RUNNER_TEMP/readme-check-markdownlint.jsonc" <<'JSON'
+          {
+            "default": true,
+            "MD013": false,
+            "MD024": { "siblings_only": true },
+            "MD033": false,
+            "MD036": false,
+            "MD041": false
+          }
+          JSON
+
+      - name: Lint the README
+        uses: DavidAnson/markdownlint-cli2-action@3ce8f712b5d8f31acd8e201be6d97e3d2bb23eb7
+        with:
+          config: ${{ runner.temp }}/readme-check-markdownlint.jsonc
+          globs: ${{ inputs.readme-path }}
+
+      - name: Check image and badge URLs
+        if: ${{ !cancelled() }}
+        env:
+          README_PATH: ${{ inputs.readme-path }}
+        run: |
+          python3 - <<'PY'
+          import html, os, re, sys, time
+          from concurrent.futures import ThreadPoolExecutor
+          from urllib.error import HTTPError
+          from urllib.parse import unquote
+          from urllib.request import Request, urlopen
+
+          readme = os.environ["README_PATH"]
+          base_dir = os.path.dirname(readme)
+          text = open(readme, encoding="utf-8").read()
+
+          def blank(m):
+              return re.sub(r"[^\n]", " ", m.group(0))
+
+          clean = re.sub(r"(?ms)^[ \t]*(```|~~~).*?^[ \t]*\1[ \t]*$", blank, text)
+          clean = re.sub(r"`[^`\n]*`", blank, clean)
+
+          found = []
+
+          def add(pos, url):
+              url = html.unescape(url.strip().strip("<>"))
+              if url:
+                  found.append((clean.count("\n", 0, pos) + 1, url))
+
+          for m in re.finditer(r"!\[(?:[^\]\\]|\\.)*\]\(\s*(<[^>]+>|[^)\s]+)", clean):
+              add(m.start(1), m.group(1))
+
+          defs = {
+              m.group(1).lower(): m.group(2)
+              for m in re.finditer(r"(?m)^ {0,3}\[([^\]]+)\]:\s*(<[^>]+>|\S+)", clean)
+          }
+          for m in re.finditer(r"!\[((?:[^\]\\]|\\.)*)\](?:\[([^\]]*)\])?(?![(:])", clean):
+              ref = (m.group(2) or m.group(1)).lower()
+              if ref in defs:
+                  add(m.start(), defs[ref])
+
+          for tag in re.finditer(r"(?is)<(img|source)\b[^>]*>", clean):
+              body = tag.group(0)
+              for a in re.finditer(r"""(?is)\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')""", body):
+                  add(tag.start(), a.group(1) or a.group(2) or "")
+              for a in re.finditer(r"""(?is)\bsrcset\s*=\s*(?:"([^"]*)"|'([^']*)')""", body):
+                  for part in (a.group(1) or a.group(2) or "").split(","):
+                      if part.strip():
+                          add(tag.start(), part.strip().split()[0])
+
+          def esc(s):
+              return s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
+
+          def probe(url):
+              result = "no response"
+              for attempt in range(3):
+                  retry = False
+                  for method in ("HEAD", "GET"):
+                      req = Request(url, method=method, headers={"User-Agent": "readme-check/1", "Accept": "*/*"})
+                      try:
+                          with urlopen(req, timeout=20) as r:
+                              code = r.status
+                      except HTTPError as e:
+                          code = e.code
+                      except Exception as e:
+                          result = type(e).__name__
+                          retry = True
+                          break
+                      if code < 400:
+                          return None
+                      result = f"HTTP {code}"
+                      if method == "HEAD" and code in (403, 404, 405, 501):
+                          continue
+                      retry = code in (429, 500, 502, 503, 504)
+                      break
+                  if not retry:
+                      break
+                  time.sleep(2 ** attempt)
+              return result
+
+          failures = []
+          remote = {}
+          seen = set()
+          for line, url in found:
+              if url.startswith(("data:", "mailto:", "#")) or "{{" in url:
+                  continue
+              if url.startswith("//"):
+                  url = "https:" + url
+              if re.match(r"https?://", url, re.I):
+                  remote.setdefault(url, line)
+                  continue
+              path = unquote(re.split(r"[?#]", url)[0])
+              target = path.lstrip("/") if path.startswith("/") else os.path.join(base_dir, path)
+              if (target, line) in seen:
+                  continue
+              seen.add((target, line))
+              if not os.path.exists(target):
+                  failures.append((line, f"Relative image path does not exist: {url}"))
+
+          with ThreadPoolExecutor(8) as pool:
+              for (url, line), res in zip(remote.items(), pool.map(probe, remote)):
+                  if res:
+                      failures.append((line, f"Image URL did not resolve ({res}): {url}"))
+
+          print(f"Checked {len(remote)} remote and {len(seen)} relative image references in {readme}")
+          for line, msg in sorted(failures):
+              print(f"::error file={readme},line={line}::{esc(msg)}")
+          sys.exit(1 if failures else 0)
+          PY
+
+      - name: Warn when features change and the README does not
+        if: ${{ github.event_name == 'pull_request' && !cancelled() }}
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          FEATURE_PATHS: ${{ inputs.feature-paths }}
+          IGNORE_PATHS: ${{ inputs.ignore-paths }}
+        run: |
+          python3 - <<'PY'
+          import fnmatch, json, os, subprocess, tomllib
+
+          def git(*args):
+              return subprocess.run(["git", *args], capture_output=True, text=True)
+
+          base, head = os.environ["BASE_SHA"], os.environ["HEAD_SHA"]
+          out = git("diff", "--name-only", f"{base}...{head}")
+          if out.returncode:
+              print("::notice title=README freshness::Could not list changed files; skipped")
+              raise SystemExit(0)
+          changed = [p for p in out.stdout.splitlines() if p]
+          features = [l.strip() for l in os.environ["FEATURE_PATHS"].splitlines() if l.strip()]
+          ignored = [l.strip() for l in os.environ["IGNORE_PATHS"].splitlines() if l.strip()]
+
+          def matches(path, globs):
+              return any(fnmatch.fnmatch(path, g) for g in globs)
+
+          def load(rev, path, parse):
+              res = git("show", f"{rev}:{path}")
+              if res.returncode:
+                  return {}
+              try:
+                  return parse(res.stdout)
+              except ValueError:
+                  return {}
+
+          def pick(data, keys):
+              return {k: data.get(k) for k in keys}
+
+          npm_keys = ("exports", "bin", "main", "module", "types", "browser")
+          hits = []
+          for path in changed:
+              name = os.path.basename(path)
+              if name == "package.json":
+                  if pick(load(base, path, json.loads), npm_keys) != pick(load(head, path, json.loads), npm_keys):
+                      hits.append(path)
+              elif name == "Cargo.toml":
+                  keys = ("lib", "bin", "features")
+                  if pick(load(base, path, tomllib.loads), keys) != pick(load(head, path, tomllib.loads), keys):
+                      hits.append(path)
+              elif matches(path, features) and not matches(path, ignored):
+                  hits.append(path)
+
+          readme_touched = any(os.path.basename(p).lower() == "readme.md" for p in changed)
+          if hits and not readme_touched:
+              sample = ", ".join(hits[:3]) + (f" and {len(hits) - 3} more" if len(hits) > 3 else "")
+              msg = f"Features, routes or package exports changed ({sample}) but no README.md changed. Update the README or confirm it is still accurate."
+              print(f"::warning title=README freshness::{msg}")
+              with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+                  f.write(f"README freshness warning: {msg}\n")
+          else:
+              print("README freshness: ok")
+          PY
