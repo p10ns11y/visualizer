@@ -27,13 +27,14 @@ else
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ -z "$line" ]] && continue
     files+=("$line")
-  done < <(gh api --paginate "repos/${repo}/pulls/${num}/files" --jq '.[].filename')
+  done < <(gh api --paginate "repos/${repo}/pulls/${num}/files" --jq '.[] | .filename, (.previous_filename // empty)')
 fi
 
 is_docs_path() {
   local f="${1#./}"
   case "$f" in
     docs|docs/*) return 0 ;;
+    */*) return 1 ;;
     *.md) return 0 ;;
     LICENSE|LICENSE.*|LICENCE|LICENCE.*) return 0 ;;
     NOTICE|NOTICE.*) return 0 ;;
@@ -42,7 +43,6 @@ is_docs_path() {
     COPYING|COPYING.*) return 0 ;;
     CONTRIBUTING|CONTRIBUTING.*) return 0 ;;
     CODE_OF_CONDUCT|CODE_OF_CONDUCT.*) return 0 ;;
-    *.txt) return 0 ;;
     *) return 1 ;;
   esac
 }
