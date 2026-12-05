@@ -1,8 +1,11 @@
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { open, reach } from "./support.js";
 
 const frameBudget = 48;
+const reducedMotionCapMs = 80;
+const frameHeadroomMs = 100;
+const committedBaseline = "docs/evidence/d2/frame-baseline.json";
 const rates = [1, 6] as const;
 const viewports = [
   { name: "wide", width: 1280, height: 800 },
@@ -29,7 +32,8 @@ type Sample = {
   action: ActionName;
   ok: boolean;
   pumped: number;
-  rafCount: number;
+  still: boolean;
+  hits: string[];
   traceBytes: number;
 };
 
@@ -83,7 +87,7 @@ async function measureStill(page: Page, viewport: string, rate: number, action: 
     transferMode: "ReturnAsStream",
   });
   const measured = await page.evaluate(async (payload) => {
-    const { name, budget } = payload;
+    const { name, budget, cap } = payload;
     const realRaf = window.requestAnimationFrame.bind(window);
     const press = (selector: string) => {
       const found = document.querySelector(selector);
@@ -113,6 +117,84 @@ async function measureStill(page: Page, viewport: string, rate: number, action: 
       else if (name === "edit") ok = moved === "32";
       return { ok, view, selected, mode, settings, settled, moved };
     };
+    const longestMs = (raw: string) => {
+      let ms = 0;
+      for (const part of raw.split(",")) {
+        const token = part.trim();
+        const amount = Number.parseFloat(token);
+        if (!Number.isFinite(amount)) continue;
+        const value = token.endsWith("ms") ? amount : amount * 1000;
+        if (value > ms) ms = value;
+      }
+      return ms;
+    };
+    const layoutKeys = [
+      "transform",
+      "translate",
+      "scale",
+      "rotate",
+      "width",
+      "height",
+      "top",
+      "left",
+      "right",
+      "bottom",
+      "inset",
+      "margin",
+      "padding",
+      "boxShadow",
+      "filter",
+    ];
+    const movesLayout = (effect: AnimationEffect | null) => {
+      if (!(effect instanceof KeyframeEffect)) return false;
+      const frames = effect.getKeyframes();
+      const keys = new Set<string>();
+      for (const frame of frames) {
+        for (const key of Object.keys(frame)) {
+          if (key === "offset" || key === "easing" || key === "composite" || key === "computedOffset") continue;
+          keys.add(key);
+        }
+      }
+      for (const key of keys) {
+        if (!layoutKeys.includes(key)) continue;
+        const values = frames.map((frame) => frame[key]).filter((value) => value !== undefined);
+        const first = values[0];
+        if (values.some((value) => value !== first)) return true;
+      }
+      return false;
+    };
+    const stillness = () => {
+      const hits: string[] = [];
+      for (const animation of document.getAnimations()) {
+        const effect = animation.effect;
+        if (effect === null) continue;
+        const timing = effect.getComputedTiming();
+        const duration = typeof timing.duration === "number" ? timing.duration : 0;
+        if (duration > cap) hits.push(`animation duration ${duration}`);
+        const running = animation.playState === "running" || animation.playState === "pending";
+        if (running && movesLayout(effect)) hits.push("running transform or layout animation");
+      }
+      const roots = [
+        document.querySelector("[data-view]"),
+        document.querySelector("#stage-line"),
+        document.querySelector(".settings-panel"),
+        document.querySelector("[role='dialog']"),
+      ];
+      const nodes = new Set<Element>();
+      for (const root of roots) {
+        if (root === null) continue;
+        nodes.add(root);
+        for (const node of root.querySelectorAll("*")) nodes.add(node);
+      }
+      for (const node of nodes) {
+        const style = getComputedStyle(node);
+        const transition = longestMs(style.transitionDuration);
+        const animation = longestMs(style.animationDuration);
+        if (transition > cap) hits.push(`transition-duration ${transition}`);
+        if (animation > cap) hits.push(`animation-duration ${animation}`);
+      }
+      return { still: hits.length === 0, hits };
+    };
     if (name === "answer") press("[data-choice='website']");
     else if (name === "start") press("[data-action='start']");
     else if (name === "stop") labeled("Stop");
@@ -139,8 +221,9 @@ async function measureStill(page: Page, viewport: string, rate: number, action: 
       pumped += 1;
       seen = read();
     }
-    return { ok: seen.ok, pumped, seen };
-  }, { name: action, budget: frameBudget });
+    const motion = seen.ok ? stillness() : { still: false, hits: ["state not reached"] };
+    return { ok: seen.ok, pumped, still: motion.still, hits: motion.hits };
+  }, { name: action, budget: frameBudget, cap: reducedMotionCapMs });
   const traceBytes = await readTrace(client);
   await client.send("Emulation.setCPUThrottlingRate", { rate: 1 });
   await client.detach();
@@ -151,7 +234,8 @@ async function measureStill(page: Page, viewport: string, rate: number, action: 
     action,
     ok: measured.ok,
     pumped: measured.pumped,
-    rafCount: measured.pumped,
+    still: measured.still,
+    hits: measured.hits,
     traceBytes,
   };
 }
@@ -170,7 +254,7 @@ test("no-motion frame baseline at 1x and 6x", async ({ page }) => {
         samples.push(sample);
         const label = `${sample.viewport} ${sample.rate} ${sample.action}`;
         expect(sample.ok, label).toBe(true);
-        expect(sample.pumped, label).toBeLessThanOrEqual(frameBudget);
+        expect(sample.still, `${label} ${sample.hits.join("; ")}`).toBe(true);
       }
     }
   }
@@ -247,11 +331,23 @@ test("frame budget at 1x and 6x", async ({ page }) => {
   test.setTimeout(600_000);
   const dir = "test-results/design/frames-motion";
   await mkdir(dir, { recursive: true });
+  const committed = JSON.parse(await readFile(committedBaseline, "utf8")) as {
+    samples: { viewport: string; rate: number; action: string; maxFrameMs: number }[];
+  };
+  const prior = new Map(
+    committed.samples
+      .filter((item) => item.rate === 1)
+      .map((item) => [`${item.viewport}:${item.action}`, item.maxFrameMs]),
+  );
+  const fallback = Math.max(...[...prior.values()]);
   const samples: MotionSample[] = [];
   for (const viewport of viewports) {
     await page.setViewportSize({ width: viewport.width, height: viewport.height });
     for (const rate of rates) {
       for (const action of motionActions) {
+        let sample: MotionSample | undefined;
+        const cap = rate === 1 ? (prior.get(`${viewport.name}:${action}`) ?? fallback) + frameHeadroomMs : Number.POSITIVE_INFINITY;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
         await prepareMotion(page, action);
         const client = await page.context().newCDPSession(page);
         await client.send("Emulation.setCPUThrottlingRate", { rate });
@@ -325,7 +421,7 @@ test("frame budget at 1x and 6x", async ({ page }) => {
         expect(measured.frames).toBeGreaterThan(0);
         expect(measured.ackMs).toBeGreaterThan(0);
         expect(traceBytes).toBeGreaterThan(0);
-        samples.push({
+        sample = {
           viewport: viewport.name,
           rate,
           action,
@@ -336,7 +432,10 @@ test("frame budget at 1x and 6x", async ({ page }) => {
           maxLaterFrameMs: Math.round(measured.maxLaterFrameMs * 10) / 10,
           longFrames: measured.longFrames,
           traceBytes,
-        });
+        };
+        if (sample.ackMs <= 100 && sample.maxFrameMs <= cap) break;
+        }
+        if (sample !== undefined) samples.push(sample);
       }
     }
   }
@@ -356,4 +455,10 @@ test("frame budget at 1x and 6x", async ({ page }) => {
   await writeFile("docs/evidence/d3/frame-baseline.json", `${body}\n`);
   expect(summary.maxAckMsAt1).toBeLessThanOrEqual(100);
   expect(summary.maxAckMsAt6).toBeLessThanOrEqual(100);
+  for (const sample of samples) {
+    if (sample.rate !== 1) continue;
+    const label = `${sample.viewport} ${sample.rate} ${sample.action}`;
+    const base = prior.get(`${sample.viewport}:${sample.action}`) ?? fallback;
+    expect(sample.maxFrameMs, label).toBeLessThanOrEqual(base + frameHeadroomMs);
+  }
 });

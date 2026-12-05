@@ -174,7 +174,7 @@ export const burstTokens = {
   durationMs: 600,
   agentDurationMs: 500,
   staggerMs: 40,
-  reducedMs: 400,
+  reducedMs: 80,
 } as const;
 
 function pxList(values: readonly number[]): string {
@@ -271,7 +271,7 @@ export const cssTokens = {
   "--burst-duration": "600ms",
   "--burst-duration-agent": "500ms",
   "--burst-stagger": "40ms",
-  "--burst-duration-reduced": "400ms",
+  "--burst-duration-reduced": "80ms",
 } as const;
 
 export const cssTokenNames = Object.keys(cssTokens);

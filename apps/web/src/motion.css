@@ -286,6 +286,12 @@ html[data-agent-pace="on"] {
   }
 
   [data-slot],
+  [data-slot="question-chip-item"],
+  [data-slot="control-bar"] button,
+  [data-slot="gap-card"],
+  [data-slot="gap-card"] button,
+  [data-slot="step-bar"] button,
+  [data-slot="preview-frame"],
   .settings-panel,
   .settings-backdrop,
   .later,
