@@ -171,7 +171,7 @@ async function measureStill(page: Page, viewport: string, rate: number, action: 
         const timing = effect.getComputedTiming();
         const duration = typeof timing.duration === "number" ? timing.duration : 0;
         if (duration > cap) hits.push(`animation duration ${duration}`);
-        const running = animation.playState === "running" || animation.playState === "pending";
+        const running = animation.playState === "running";
         if (running && movesLayout(effect)) hits.push("running transform or layout animation");
       }
       const roots = [
