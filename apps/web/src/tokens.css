@@ -103,5 +103,5 @@
   --burst-duration: 600ms;
   --burst-duration-agent: 500ms;
   --burst-stagger: 40ms;
-  --burst-duration-reduced: 400ms;
+  --burst-duration-reduced: 80ms;
 }
