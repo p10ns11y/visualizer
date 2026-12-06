@@ -1,5 +1,5 @@
 import type { Design, DesignPage, Place } from "../ask/gaps.js";
-import type { WhatKind } from "../ask/questions.js";
+import { knownAnswer } from "../ask/questions.js";
 import { wireElements } from "./elements.js";
 
 type FilledDesign = {
@@ -20,12 +20,13 @@ function filled(design: Design): FilledDesign {
   };
 }
 
-export function designAfterWhat(design: Design, what: WhatKind | undefined): Design {
+export function designAfterWhat(design: Design, what: string | undefined): Design {
   return { ...designForTemplate(design, what), settled: [] };
 }
 
-export function designForTemplate(design: Design, what: WhatKind | undefined): Design {
-  const ids = new Set(what === undefined ? [] : wireElements(what).map((element) => element.id));
+export function designForTemplate(design: Design, what: string | undefined): Design {
+  const kind = knownAnswer("what", what);
+  const ids = new Set(kind === undefined ? [] : wireElements(kind).map((element) => element.id));
   const current = filled(design);
   const places: Record<string, Place> = {};
   for (const [id, place] of Object.entries(current.places)) {
@@ -99,7 +100,7 @@ export function closeReading(design: Design): Design {
   return { ...current, reading: "" };
 }
 
-export function encodeDesign(design: Design, what?: WhatKind): string {
+export function encodeDesign(design: Design, what?: string): string {
   const current = filled(designForTemplate(design, what));
   const places = Object.keys(current.places)
     .sort()

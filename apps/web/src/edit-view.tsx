@@ -5,6 +5,7 @@ import {
   encodeGaps,
   encodeTools,
   homePlaces,
+  knownAnswer,
   openElementPage,
   listedGaps,
   openGaps,
@@ -45,7 +46,7 @@ export default function EditView({
   chips?: Answers;
   moment?: string;
 }) {
-  const what = answers.what;
+  const what = knownAnswer("what", answers.what);
   const gaps = openGaps(answers, design);
   const cards = listedGaps(answers, design);
   const reading = design.reading ?? "";

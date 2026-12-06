@@ -1,5 +1,5 @@
 import { decisionIds, type Design } from "../ask/gaps.js";
-import { type Answers, type HoldKind, type ReachKind, type WhatKind, type WhoKind } from "../ask/questions.js";
+import { type Answers } from "../ask/questions.js";
 import { FlowStateSchema, type FlowState } from "../flow/schema.js";
 import { toolPresets, type ToolChoices, type ToolId } from "../tools/presets.js";
 import { createLocalStorage, type ValueStorage } from "@ui-sdk/core";
@@ -22,20 +22,19 @@ export type SessionStorage = Pick<ValueStorage, "get" | "set" | "remove"> & {
 };
 
 export function createVersionedSessionStorage(): SessionStorage {
-  return createLocalStorage(storedSessionKey);
+  // get / set / remove only. Do not call subscribe: that would listen for
+  // the storage event and sync other tabs. This key is a restore point.
+  const store = createLocalStorage(storedSessionKey);
+  return { get: store.get, set: store.set, remove: store.remove, available: store.available };
 }
 
-const whatValues = ["website", "webApp", "saas", "game", "three", "mobile"] as const satisfies readonly WhatKind[];
-const whoValues = ["justMe", "users"] as const satisfies readonly WhoKind[];
-const holdValues = ["nothing", "files", "records"] as const satisfies readonly HoldKind[];
-const reachValues = ["page", "install"] as const satisfies readonly ReachKind[];
 const toolIds = toolPresets.map((tool) => tool.id) as [ToolId, ...ToolId[]];
 
 const AnswersSchema = z.object({
-  what: z.enum(whatValues).optional(),
-  who: z.enum(whoValues).optional(),
-  hold: z.enum(holdValues).optional(),
-  reach: z.enum(reachValues).optional(),
+  what: z.string().optional(),
+  who: z.string().optional(),
+  hold: z.string().optional(),
+  reach: z.string().optional(),
 });
 
 const DesignSchema = z.object({

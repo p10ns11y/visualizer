@@ -16,3 +16,5 @@ Determinism: this PR keeps the saved session free of timestamps and random ids, 
 Enhance models, don't replace them: the saved session is a stable, schema-checked structure (versioned key, Zod `StoredSessionSchema`) that restores the human's work so a later handoff still names the same model, answers, design, and tools.
 
 Before and after frames (desktop 1280 and 390 px) live in this folder.
+
+What, Who, Hold, and Reach have no length cap in the saved session; a multi-paragraph string restores byte-for-byte. The key is a restore point for this tab only: no storage event, no BroadcastChannel, and no merge.

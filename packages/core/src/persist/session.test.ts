@@ -81,7 +81,7 @@ describe("stored session", () => {
 
   it("discards a payload that fails the schema", () => {
     const session = sample();
-    const raw = JSON.stringify({ version: 1, ...session, answers: { what: "nope" } });
+    const raw = JSON.stringify({ version: 1, ...session, tools: { picked: ["nope"] } });
     expect(parseStoredSession(raw)).toBeNull();
   });
 
@@ -147,5 +147,26 @@ describe("stored session", () => {
     expect(loaded).not.toBeNull();
     if (loaded === null) return;
     expect(handoffJson(loaded)).toBe(before);
+  });
+
+  it("long free-text answers survive save and restore intact", () => {
+    const answers = {
+      what: "What.\n\n" + "A routing spec in several paragraphs. ".repeat(80),
+      who: "Who.\n\n" + "The owner, the desks, and every bot that looks it up. ".repeat(80),
+      hold: "Hold.\n\n" + "- Each type has one owner.\n".repeat(50),
+      reach: "Reach.\n\n" + "Done when the same answers run twice and the bytes match. ".repeat(80),
+    };
+    for (const value of Object.values(answers)) {
+      expect(value.length).toBeGreaterThan(800);
+      expect(value).toContain("\n");
+    }
+    const session = { ...sample(), answers };
+    const storage = memory();
+    writeStoredSession(storage, session);
+    const loaded = readStoredSession(storage);
+    expect(loaded).not.toBeNull();
+    if (loaded === null) return;
+    expect(loaded.answers).toEqual(answers);
+    expect(handoffJson(loaded)).toBe(handoffJson(session));
   });
 });

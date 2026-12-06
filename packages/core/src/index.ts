@@ -2,7 +2,7 @@ export { shellScreen, shellScreenDocument, shellScreenSchema } from "./shell.js"
 export type { ShellScreen } from "./shell.js";
 
 export { flowMachine, flowStateIds } from "./flow/machine.js";
-export { answerQuestion, encodeAnswers, questionIds, questions } from "./ask/questions.js";
+export { answerQuestion, encodeAnswers, knownAnswer, questionIds, questions } from "./ask/questions.js";
 export type {
   Answers,
   HoldKind,

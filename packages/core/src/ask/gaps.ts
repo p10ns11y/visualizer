@@ -1,5 +1,6 @@
 import { designForTemplate } from "../edit/design.js";
 import {
+  knownAnswer,
   questions,
   type Answers,
   type HoldKind,
@@ -90,14 +91,22 @@ export const gapRules = {
 
 function decisionsFor(answers: Answers, id: QuestionId): readonly DecisionId[] {
   switch (id) {
-    case "what":
-      return answers.what === undefined ? [] : gapRules.what[answers.what];
-    case "who":
-      return answers.who === undefined ? [] : gapRules.who[answers.who];
-    case "hold":
-      return answers.hold === undefined ? [] : gapRules.hold[answers.hold];
-    case "reach":
-      return answers.reach === undefined ? [] : gapRules.reach[answers.reach];
+    case "what": {
+      const what = knownAnswer("what", answers.what);
+      return what === undefined ? [] : gapRules.what[what];
+    }
+    case "who": {
+      const who = knownAnswer("who", answers.who);
+      return who === undefined ? [] : gapRules.who[who];
+    }
+    case "hold": {
+      const hold = knownAnswer("hold", answers.hold);
+      return hold === undefined ? [] : gapRules.hold[hold];
+    }
+    case "reach": {
+      const reach = knownAnswer("reach", answers.reach);
+      return reach === undefined ? [] : gapRules.reach[reach];
+    }
     default: {
       const unreachable: never = id;
       return unreachable;

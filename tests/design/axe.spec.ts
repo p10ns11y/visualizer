@@ -5,6 +5,11 @@ import { narrow, open } from "./support.js";
 const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 
 async function expectClean(page: Page) {
+  await expect
+    .poll(async () =>
+      page.evaluate(() => document.getAnimations().filter((item) => item.playState === "running").length),
+    )
+    .toBe(0);
   const results = await new AxeBuilder({ page }).withTags(tags).analyze();
   expect(results.violations).toEqual([]);
 }

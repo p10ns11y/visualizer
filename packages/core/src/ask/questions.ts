@@ -49,13 +49,22 @@ export type HoldKind = OptionsFor<"hold">;
 export type ReachKind = OptionsFor<"reach">;
 
 export type Answers = {
-  readonly what?: WhatKind;
-  readonly who?: WhoKind;
-  readonly hold?: HoldKind;
-  readonly reach?: ReachKind;
+  readonly what?: string;
+  readonly who?: string;
+  readonly hold?: string;
+  readonly reach?: string;
 };
 
 export const questionIds = questions.map((question) => question.id);
+
+export function knownAnswer(id: "what", value: string | undefined): WhatKind | undefined;
+export function knownAnswer(id: "who", value: string | undefined): WhoKind | undefined;
+export function knownAnswer(id: "hold", value: string | undefined): HoldKind | undefined;
+export function knownAnswer(id: "reach", value: string | undefined): ReachKind | undefined;
+export function knownAnswer(id: QuestionId, value: string | undefined): string | undefined {
+  if (value === undefined || !hasOption(id, value)) return undefined;
+  return value;
+}
 
 function hasOption(id: QuestionId, value: string): boolean {
   for (const question of questions) {

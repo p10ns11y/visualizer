@@ -8,7 +8,7 @@ import {
   type Gap,
   type ListedGap,
   type QuestionId,
-  type WhatKind,
+  knownAnswer,
 } from "@visualizer/core";
 import type { ReactNode } from "react";
 import { FrameChrome } from "./motion/chrome.js";
@@ -57,19 +57,19 @@ function LiveFrame({
   moment?: string;
   fit?: boolean;
 }) {
-  const known = answers.what !== undefined;
-  const template = known ? templateFor(answers.what as WhatKind) : undefined;
+  const what = knownAnswer("what", answers.what);
+  const template = what !== undefined ? templateFor(what) : undefined;
   const title = template?.title ?? "Waiting for a first answer.";
   const label = whatLabel(answers.what);
   return (
     <>
       <p className="micro">{label === "" ? "Live mockup" : `Live mockup · ${label}`}</p>
-      <FrameBlock fit={fit} fitKey={answers.what ?? "empty"}>
+      <FrameBlock fit={fit} fitKey={what ?? (answers.what !== undefined ? "text" : "empty")}>
         <PreviewFrame
           chrome={template?.chrome ?? "empty"}
           url={template?.url ?? ""}
-          wire={answers.what ?? "empty"}
-          sprites={answers.what === "game"}
+          wire={what ?? (answers.what !== undefined ? "text" : "empty")}
+          sprites={what === "game"}
           loading={loading}
           moment={moment}
         >
@@ -135,13 +135,14 @@ export function AskView({
   loading?: boolean;
   moment?: string;
 }) {
+  const what = knownAnswer("what", answers.what);
   return (
     <div className="ask" data-ask="true">
       <div className="questions" data-questions="true">
         <p className="micro">Questions · {questions.length}</p>
         <QuestionStepper answers={chips} onAnswer={onAnswer} />
       </div>
-      <div className="preview" data-preview={answers.what ?? "empty"}>
+      <div className="preview" data-preview={what ?? (answers.what !== undefined ? "text" : "empty")}>
         <LiveFrame answers={answers} gaps={gaps} loading={loading} moment={moment} />
       </div>
       <div className="ask-gaps">
