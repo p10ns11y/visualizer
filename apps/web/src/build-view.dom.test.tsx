@@ -15,6 +15,7 @@ describe("building plate", () => {
   let host: HTMLDivElement;
 
   beforeEach(() => {
+    window.sessionStorage.clear();
     window.localStorage.clear();
     Element.prototype.getAnimations = () => [];
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

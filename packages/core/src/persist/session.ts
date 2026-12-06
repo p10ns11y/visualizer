@@ -2,7 +2,7 @@ import { decisionIds, type Design } from "../ask/gaps.js";
 import { type Answers } from "../ask/questions.js";
 import { FlowStateSchema, type FlowState } from "../flow/schema.js";
 import { toolPresets, type ToolChoices, type ToolId } from "../tools/presets.js";
-import { createLocalStorage, type ValueStorage } from "@ui-sdk/core";
+import { createSessionStorage, type ValueStorage } from "@ui-sdk/core";
 import { z } from "zod";
 
 export const storedSessionKey = "visualizer:state:v1";
@@ -22,9 +22,10 @@ export type SessionStorage = Pick<ValueStorage, "get" | "set" | "remove"> & {
 };
 
 export function createVersionedSessionStorage(): SessionStorage {
-  // get / set / remove only. Do not call subscribe: that would listen for
-  // the storage event and sync other tabs. This key is a restore point.
-  const store = createLocalStorage(storedSessionKey);
+  // get / set / remove only. Do not call subscribe. sessionStorage survives
+  // a reload in this tab and is dropped when the tab closes, so a second
+  // tab starts empty and cannot overwrite this one.
+  const store = createSessionStorage(storedSessionKey);
   return { get: store.get, set: store.set, remove: store.remove, available: store.available };
 }
 
@@ -119,6 +120,7 @@ export function writeStoredSession(storage: SessionStorage, session: Omit<Stored
       storage.remove();
       return;
     }
+    // set() returns false on quota or a blocked write; it does not throw.
     storage.set(serializeStoredSession(session));
   } catch {
     return;

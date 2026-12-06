@@ -20,7 +20,7 @@ describe("flow screen", () => {
   let host: HTMLDivElement;
 
   beforeEach(() => {
-    window.localStorage.clear();
+    window.sessionStorage.clear();
     Element.prototype.getAnimations = () => [];
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     if (typeof window.PointerEvent === "undefined") {
@@ -621,7 +621,7 @@ describe("flow screen", () => {
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("editing");
     expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=webApp");
     expect(button("Clear session").disabled).toBe(false);
-    expect(window.localStorage.getItem(storedSessionKey)).toContain("webApp");
+    expect(window.sessionStorage.getItem(storedSessionKey)).toContain("webApp");
     act(() => {
       root.unmount();
     });
@@ -638,7 +638,7 @@ describe("flow screen", () => {
     choose("Web app");
     await click("Start");
     await click("Clear session");
-    expect(window.localStorage.getItem(storedSessionKey)).toBeNull();
+    expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("asking");
     expect(document.querySelector("[data-answers]")?.getAttribute("data-answers") ?? "").toBe("");
     expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
@@ -646,22 +646,22 @@ describe("flow screen", () => {
   });
 
   it("ignores a corrupt or unknown stored session", () => {
-    window.localStorage.setItem(storedSessionKey, "{not-json");
+    window.sessionStorage.setItem(storedSessionKey, "{not-json");
     render();
     expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
-    expect(window.localStorage.getItem(storedSessionKey)).toBeNull();
+    expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
     act(() => {
       root.unmount();
     });
     root = createRoot(host);
-    window.localStorage.setItem(
+    window.sessionStorage.setItem(
       storedSessionKey,
       JSON.stringify({ version: 2, answers: { what: "webApp" } }),
     );
     render();
     expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
     expect(document.querySelector("[data-answers]")?.getAttribute("data-answers") ?? "").toBe("");
-    expect(window.localStorage.getItem(storedSessionKey)).toBeNull();
+    expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
   });
 
   it("Clear session can be undone without a confirmation", async () => {
@@ -692,7 +692,7 @@ describe("flow screen", () => {
     render();
     const restored = document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
     expect(restored).toBe(first);
-    window.localStorage.clear();
+    window.sessionStorage.clear();
     act(() => {
       root.unmount();
     });

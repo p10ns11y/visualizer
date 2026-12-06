@@ -28,7 +28,7 @@ test("reload restores work and Clear session clears it", async ({ page }) => {
   await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", "asking");
   await expect(page.getByRole("radio", { name: "Web app", exact: true })).not.toBeChecked();
   await expect(page.getByRole("button", { name: "Clear session", exact: true })).toBeDisabled();
-  const stored = await page.evaluate((key) => window.localStorage.getItem(key), storedSessionKey);
+  const stored = await page.evaluate((key) => window.sessionStorage.getItem(key), storedSessionKey);
   expect(stored).toBeNull();
   const width = page.viewportSize()?.width ?? 1280;
   const scrollWidth = await page.evaluate(() => document.documentElement.scrollWidth);
@@ -38,23 +38,23 @@ test("reload restores work and Clear session clears it", async ({ page }) => {
 test("a corrupt or unknown stored session is ignored", async ({ page }) => {
   await open(page);
   await page.evaluate((key) => {
-    window.localStorage.setItem(key, "{not-json");
+    window.sessionStorage.setItem(key, "{not-json");
   }, storedSessionKey);
   await page.reload();
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator("[data-preview]")).toHaveAttribute("data-preview", "empty");
   await expect(page.getByRole("button", { name: "Clear session", exact: true })).toBeDisabled();
-  const first = await page.evaluate((key) => window.localStorage.getItem(key), storedSessionKey);
+  const first = await page.evaluate((key) => window.sessionStorage.getItem(key), storedSessionKey);
   expect(first).toBeNull();
 
   await page.evaluate((key) => {
-    window.localStorage.setItem(key, JSON.stringify({ version: 2, answers: { what: "webApp" } }));
+    window.sessionStorage.setItem(key, JSON.stringify({ version: 2, answers: { what: "webApp" } }));
   }, storedSessionKey);
   await page.reload();
   await page.evaluate(() => document.fonts.ready);
   await expect(page.locator("[data-preview]")).toHaveAttribute("data-preview", "empty");
   await expect(page.getByRole("radio", { name: "Web app", exact: true })).not.toBeChecked();
-  const second = await page.evaluate((key) => window.localStorage.getItem(key), storedSessionKey);
+  const second = await page.evaluate((key) => window.sessionStorage.getItem(key), storedSessionKey);
   expect(second).toBeNull();
 });
 
@@ -105,7 +105,7 @@ test("a reload keeps the handoff bytes the same", async ({ page }) => {
     .poll(async () =>
       page.evaluate((key) => {
         try {
-          return (JSON.parse(window.localStorage.getItem(key) ?? "null") as { flow?: { stage?: string } } | null)?.flow
+          return (JSON.parse(window.sessionStorage.getItem(key) ?? "null") as { flow?: { stage?: string } } | null)?.flow
             ?.stage;
         } catch {
           return null;
@@ -120,4 +120,28 @@ test("a reload keeps the handoff bytes the same", async ({ page }) => {
   await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", "done");
   const restored = await page.locator("[data-export]").getAttribute("data-export");
   expect(restored).toBe(first);
+});
+
+test("a second tab starts empty and does not overwrite the first", async ({ page, context }) => {
+  await open(page);
+  await page.getByRole("radio", { name: "Web app", exact: true }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", "editing");
+  const second = await context.newPage();
+  await second.goto("/");
+  await second.evaluate(() => document.fonts.ready);
+  await expect(second.locator("[data-preview]")).toHaveAttribute("data-preview", "empty");
+  await expect(second.locator("#stage-line")).toHaveAttribute("data-stage", "asking");
+  const website = second.getByRole("radio", { name: "Website", exact: true });
+  if ((await website.count()) === 0) {
+    await second.getByRole("button", { name: "Next", exact: true }).click();
+  }
+  await second.getByRole("radio", { name: "Website", exact: true }).click();
+  await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", "editing");
+  await expect(page.locator("[data-answers]")).toHaveAttribute("data-answers", "what=webApp");
+  await page.reload();
+  await page.evaluate(() => document.fonts.ready);
+  await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", "editing");
+  await expect(page.locator("[data-answers]")).toHaveAttribute("data-answers", "what=webApp");
+  await second.close();
 });

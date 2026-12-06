@@ -6,8 +6,8 @@ Path: first load, then Website, Just me, Nothing yet, A page, each visible Decid
 
 | Build | How it was served | Time to Download | Clicks |
 | --- | --- | --- | --- |
-| origin/main | local production build | 2294 ms | 10 |
-| this branch | local production build | 2291 ms | 10 |
+| origin/main | local production build | 2291 ms | 10 |
+| this branch | local production build | 2300 ms | 10 |
 
 Clicks did not rise. Time to Download did not regress.
 
@@ -15,7 +15,7 @@ Determinism: this PR keeps the saved session free of timestamps and random ids, 
 
 Enhance models, don't replace them: the saved session is a stable, schema-checked structure (versioned key, Zod `StoredSessionSchema`) that restores the human's work so a later handoff still names the same model, answers, design, and tools.
 
-What, Who, Hold, and Reach have no length cap in the saved session; a multi-paragraph string restores byte-for-byte. The key is a restore point for this tab only: no storage event, no BroadcastChannel, and no merge.
+What, Who, Hold, and Reach have no length cap in the saved session; a multi-paragraph string restores byte-for-byte. The key lives in `sessionStorage` via `createSessionStorage`: a reload in this tab restores it, a closed tab drops it, and a second tab starts empty and cannot overwrite the first. No storage event, no BroadcastChannel, and no merge.
 
 ## Frames
 

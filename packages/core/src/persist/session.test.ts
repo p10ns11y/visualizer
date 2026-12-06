@@ -169,4 +169,14 @@ describe("stored session", () => {
     expect(loaded.answers).toEqual(answers);
     expect(handoffJson(loaded)).toBe(handoffJson(session));
   });
+
+  it("swallows a write whose set() returns false", () => {
+    const storage: SessionStorage = {
+      get: () => null,
+      set: () => false,
+      remove: () => false,
+    };
+    expect(() => writeStoredSession(storage, sample())).not.toThrow();
+    expect(() => clearStoredSession(storage)).not.toThrow();
+  });
 });

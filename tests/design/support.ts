@@ -23,8 +23,8 @@ const storedSessionKey = "visualizer:state:v1";
 export async function open(page: Page) {
   await page.goto("/");
   const hadSession = await page.evaluate((key) => {
-    const present = window.localStorage.getItem(key) !== null;
-    window.localStorage.removeItem(key);
+    const present = window.sessionStorage.getItem(key) !== null;
+    window.sessionStorage.removeItem(key);
     return present;
   }, storedSessionKey);
   if (hadSession) await page.reload();
