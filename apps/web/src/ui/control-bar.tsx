@@ -12,10 +12,14 @@ export function ControlBar({
   flow,
   onEvent,
   onOpenSettings,
+  onStartOver,
+  canStartOver,
 }: {
   flow: FlowState;
   onEvent: (event: FlowEvent, actor?: FlowActor) => void;
   onOpenSettings: () => void;
+  onStartOver: () => void;
+  canStartOver: boolean;
 }) {
   return (
     <div data-slot="control-bar" className="controls" role="toolbar" aria-label="Flow controls">
@@ -47,6 +51,9 @@ export function ControlBar({
           Reset
         </Button>
       ) : null}
+      <Button type="button" data-action="clear-session" disabled={!canStartOver} onClick={() => onStartOver()}>
+        Clear session
+      </Button>
       <button type="button" data-action="settings" onClick={onOpenSettings}>
         Settings
       </button>

@@ -721,3 +721,18 @@ Source commit `197d709`. Lookups dated 2026-11-29. The package folder is `packag
 
 - [x] Record the lookup. Say the full text stays visible in `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md`, `docs/design/TASTE-SPEC.md`, and `.cursor/skills/verify-visualizer/features/flow.md`. The strengthened check is `tests/design/label-fit.spec.ts`.
 
+## Persist the current work
+
+- **Chosen:** Save the current work as JSON in `localStorage` under the versioned key `visualizer:state:v1`, with a `version` field of `1` in the payload. The shape is the existing Zod `FlowStateSchema` plus answers, design, tool picks, and the model id, in `packages/core/src/persist/session.ts`. A missing key, a JSON parse failure, or a payload that fails that schema (including an unknown version) is treated as no session, and the key is removed. Writes that throw, including a full quota or a blocked store, are ignored. Clear session removes the key and remounts the screen. No new package.
+- **Why:** Reload today drops the answers and the stage. The platform store already lasts across reloads. The payload is untrusted text, so it needs the same schema check the rest of core already uses. A wrapper package would own a versioned key and a parse step this repo can keep in one module.
+- **Basis:** Lookup on 2026-12-06, before the edit. The MDN page for `Window.localStorage` says the store is origin-scoped, that keys and values are strings, that it is Baseline, and that reading the store can throw a `SecurityError` when the page may not persist data. The MDN page for `Storage.setItem()` says a write can throw a `QuotaExceededError` when the store is full. The same day's notes on JSON in `localStorage` recommend a version field, `JSON.parse` inside `try`, and a schema check such as Zod `safeParse` before use.
+- **Latest trends checked before choosing:** Yes, on 2026-12-06, before the edit. Compared a new wrapper (`versioned-storage`, `ultrastorage`), `sessionStorage` (cleared when the tab session ends), and IndexedDB. The wrappers add versioning and schema checks already covered by the key, the `version` field, and Zod, which is already in core. `sessionStorage` would not keep work across a new visit. IndexedDB is heavier than one JSON object. pnpm stays on the pinned `10.33.4`.
+
+### Head Plan
+
+- [x] Persist the current work under `visualizer:state:v1`, restore it on load, discard corrupt or unknown payloads, and add Clear session that clears the session.
+
+### Tail Plan
+
+- [x] Record the lookup. Name the checks in `docs/TEST-SUITE.md` and the behavior in `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md`, `docs/design/DESIGN-SYSTEM.md`, the README, and `.cursor/skills/verify-visualizer/`. Leave the formal sync commit in place. This step does not change the covered transitions.
+

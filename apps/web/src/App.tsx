@@ -1,25 +1,30 @@
 import {
   answerQuestion,
   applyFlowEvent,
+  clearStoredSession,
   createFlow,
   designAfterWhat,
   emptyDesign,
   emptyTools,
   eventLogLimit,
   eventLogWindow,
+  isFreshSession,
   logLine,
   openGaps,
   questionIds,
+  readStoredSession,
   recentLog,
   screenSnapshot,
   stageLine,
   transitionForFlow,
+  writeStoredSession,
   type Answers,
   type Design,
   type FlowActor,
   type FlowEvent,
   type FlowState,
   type QuestionId,
+  type SessionStorage,
   type ToolChoices,
 } from "@visualizer/core";
 import { lazy, Suspense, useEffect, useRef, useState, useTransition } from "react";
@@ -45,6 +50,19 @@ function gemSwatchRequested(): boolean {
   return import.meta.env.DEV && new URLSearchParams(window.location.search).get("swatch") === "gems";
 }
 
+function localStorageOrNull(): SessionStorage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+function loadStoredSession() {
+  const storage = localStorageOrNull();
+  return storage === null ? null : readStoredSession(storage);
+}
+
 export function App() {
   if (GemSwatch !== null && gemSwatchRequested()) {
     return (
@@ -53,20 +71,33 @@ export function App() {
       </Suspense>
     );
   }
+  return <PersistentFlow />;
+}
+
+function PersistentFlow() {
+  const [life, setLife] = useState(0);
+
+  function startOver() {
+    const storage = localStorageOrNull();
+    if (storage !== null) clearStoredSession(storage);
+    setLife((current) => current + 1);
+  }
+
   return (
-    <QuestionStepProvider>
-      <FlowScreen />
+    <QuestionStepProvider key={life}>
+      <FlowScreen onStartOver={startOver} />
     </QuestionStepProvider>
   );
 }
 
-function FlowScreen() {
-  const [flow, setFlow] = useState<FlowState>(() => createFlow());
-  const [answers, setAnswers] = useState<Answers>({});
+function FlowScreen({ onStartOver }: { onStartOver: () => void }) {
+  const stored = useRef(loadStoredSession());
+  const [flow, setFlow] = useState<FlowState>(() => stored.current?.flow ?? createFlow());
+  const [answers, setAnswers] = useState<Answers>(() => stored.current?.answers ?? {});
   const [picked, setPicked] = useState<Answers>({});
-  const [design, setDesign] = useState<Design>(() => emptyDesign);
-  const [tools, setTools] = useState<ToolChoices>(() => emptyTools);
-  const [modelId, setModelId] = useState("");
+  const [design, setDesign] = useState<Design>(() => stored.current?.design ?? emptyDesign);
+  const [tools, setTools] = useState<ToolChoices>(() => stored.current?.tools ?? emptyTools);
+  const [modelId, setModelId] = useState(() => stored.current?.modelId ?? "");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [source, setSource] = useState<FlowActor>("human");
   const [moment, setMoment] = useState("");
@@ -79,7 +110,7 @@ function FlowScreen() {
   const designRef = useRef(design);
   const answersRef = useRef(answers);
   const flowRef = useRef(flow);
-  const sawAnswer = useRef(false);
+  const sawAnswer = useRef(questionIds.some((id) => answers[id] !== undefined));
   const pendingDone = useRef(false);
   const gapKey = useRef("");
   const lastSettled = useRef("");
@@ -91,6 +122,12 @@ function FlowScreen() {
   designRef.current = design;
 
   useEffect(() => connectModelContext(document, trackAgentAct), []);
+
+  useEffect(() => {
+    const storage = localStorageOrNull();
+    if (storage === null) return;
+    writeStoredSession(storage, { flow, answers, design, tools, modelId });
+  }, [flow, answers, design, tools, modelId]);
 
   useEffect(() => watchAgentActs(() => layerRef.current), []);
 
@@ -285,6 +322,8 @@ function FlowScreen() {
             flow={flow}
             onEvent={send}
             onOpenSettings={() => setSettingsOpen(true)}
+            onStartOver={onStartOver}
+            canStartOver={!isFreshSession({ flow, answers, design, tools, modelId })}
           />
         </HoldChrome>
         {settingsOpen ? (

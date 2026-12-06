@@ -1,4 +1,4 @@
-import { eventLogLimit, eventLogWindow, logLine, shellScreen, stageLine } from "@visualizer/core";
+import { eventLogLimit, eventLogWindow, logLine, shellScreen, stageLine, storedSessionKey } from "@visualizer/core";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,6 +20,7 @@ describe("flow screen", () => {
   let host: HTMLDivElement;
 
   beforeEach(() => {
+    window.localStorage.clear();
     Element.prototype.getAnimations = () => [];
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     if (typeof window.PointerEvent === "undefined") {
@@ -610,5 +611,56 @@ describe("flow screen", () => {
     open.mockRestore();
     if (previousBeacon) Object.defineProperty(navigator, "sendBeacon", previousBeacon);
     vi.unstubAllGlobals();
+  });
+
+  it("saves work and restores it on a new load", async () => {
+    render();
+    expect(button("Clear session").disabled).toBe(true);
+    choose("Web app");
+    await click("Start");
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("editing");
+    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=webApp");
+    expect(button("Clear session").disabled).toBe(false);
+    expect(window.localStorage.getItem(storedSessionKey)).toContain("webApp");
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(host);
+    render();
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("editing");
+    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=webApp");
+    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("webApp");
+    expect(button("Clear session").disabled).toBe(false);
+  });
+
+  it("Clear session clears saved state and resets the screen", async () => {
+    render();
+    choose("Web app");
+    await click("Start");
+    await click("Clear session");
+    expect(window.localStorage.getItem(storedSessionKey)).toBeNull();
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("asking");
+    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers") ?? "").toBe("");
+    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
+    expect(button("Clear session").disabled).toBe(true);
+  });
+
+  it("ignores a corrupt or unknown stored session", () => {
+    window.localStorage.setItem(storedSessionKey, "{not-json");
+    render();
+    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
+    expect(window.localStorage.getItem(storedSessionKey)).toBeNull();
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(host);
+    window.localStorage.setItem(
+      storedSessionKey,
+      JSON.stringify({ version: 2, answers: { what: "webApp" } }),
+    );
+    render();
+    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
+    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers") ?? "").toBe("");
+    expect(window.localStorage.getItem(storedSessionKey)).toBeNull();
   });
 });

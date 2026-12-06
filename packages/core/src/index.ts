@@ -82,3 +82,17 @@ export { screenSnapshot, screenSnapshotKeys } from "./view/snapshot.js";
 export type { ScreenLogLine, ScreenSnapshot } from "./view/snapshot.js";
 export { stageNodeId, modeNodeId, transitionFor, transitionForFlow } from "./view/transition-for.js";
 export type { NamedTransition, TransitionDirection, TransitionName } from "./view/transition-for.js";
+
+export {
+  StoredSessionSchema,
+  clearStoredSession,
+  isFreshSession,
+  parseStoredSession,
+  readStoredSession,
+  serializeStoredSession,
+  storedSessionKey,
+  storedSessionVersion,
+  writeStoredSession,
+} from "./persist/session.js";
+export type { SessionStorage, StoredSession } from "./persist/session.js";
+

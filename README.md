@@ -1,6 +1,6 @@
 # Visualizer
 
-One screen. The flow graph owns the stage and the mode. Done hands the answers, the design, and the tool choices over to copy or download.
+One screen. The flow graph owns the stage and the mode. Done hands the answers, the design, and the tool choices over to copy or download. Reload keeps the current work. Clear session clears it.
 
 ![Fallback tiers](docs/diagrams/fallback-tiers.svg)
 

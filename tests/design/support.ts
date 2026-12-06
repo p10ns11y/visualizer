@@ -18,8 +18,16 @@ export function narrow(page: Page): boolean {
   return (page.viewportSize()?.width ?? 1280) <= 720;
 }
 
+const storedSessionKey = "visualizer:state:v1";
+
 export async function open(page: Page) {
   await page.goto("/");
+  const hadSession = await page.evaluate((key) => {
+    const present = window.localStorage.getItem(key) !== null;
+    window.localStorage.removeItem(key);
+    return present;
+  }, storedSessionKey);
+  if (hadSession) await page.reload();
   await page.evaluate(() => document.fonts.ready);
   await expect(page.getByRole("heading", { name: "Visualizer", exact: true })).toBeVisible();
 }

@@ -179,7 +179,7 @@ ui-sdk is a library of behaviors; parts render unstyled with a `data-slot` and s
 | `QuestionStepper` | Plain component driving `step` state + `scroll-snap` line | `question-stepper` | Prev/Next, `n/N`, pips; arrow past the end, swipe; exposes `step` to `snapshot` |
 | `PreviewFrame` | Plain component, container query on its own width | `preview-frame` | Variants browser, phone, game, scene; states empty, loading, filled, error, paused (onyx wash) |
 | `GapCard` | Plain component (`gap-card.tsx` exists) | `gap-card` | open, resolving, leaving; peridot border |
-| `ControlBar` | ui-sdk `button` + `toolbar` | `control-bar` | Start, Pause, Stop, Settings |
+| `ControlBar` | ui-sdk `button` + `toolbar` | `control-bar` | Start, Pause, Stop, Clear session, Settings; Reset after done |
 | `LogStrip` | Plain list, `aria-live="polite"` off by default | `log-strip` | Actor mark is a faceted chip: garnet or aquamarine |
 | `SettingsSheet` | ui-sdk `dialog` | `settings-sheet` | Narrow: bottom sheet; wide: top-right panel |
 | `AgentTouchIndicator` | Overlay driven by `agent.subscribe` | `agent-touch` | Aquamarine wash, ring, one chip; `pointer-events: none` |
