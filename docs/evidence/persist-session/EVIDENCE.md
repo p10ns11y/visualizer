@@ -15,6 +15,21 @@ Determinism: this PR keeps the saved session free of timestamps and random ids, 
 
 Enhance models, don't replace them: the saved session is a stable, schema-checked structure (versioned key, Zod `StoredSessionSchema`) that restores the human's work so a later handoff still names the same model, answers, design, and tools.
 
-Before and after frames (desktop 1280 and 390 px) live in this folder.
-
 What, Who, Hold, and Reach have no length cap in the saved session; a multi-paragraph string restores byte-for-byte. The key is a restore point for this tab only: no storage event, no BroadcastChannel, and no merge.
+
+## Frames
+
+Before is `origin/main`. After is this branch. Desktop is 1280×800; narrow is 390×844.
+
+| Scene | 1280 before | 1280 after | 390 before | 390 after |
+| --- | --- | --- | --- | --- |
+| Asking with answers | [before](./persist-session-answered-wide-before.png) | [after](./persist-session-answered-wide-after.png) | [before](./persist-session-answered-narrow-before.png) | [after](./persist-session-answered-narrow-after.png) |
+| After reload | [before](./persist-session-reload-wide-before.png) | [after](./persist-session-reload-wide-after.png) | [before](./persist-session-reload-narrow-before.png) | [after](./persist-session-reload-narrow-after.png) |
+| Clear session with Undo | [before](./persist-session-clear-session-wide-before.png) | [after](./persist-session-clear-session-wide-after.png) | [before](./persist-session-clear-session-narrow-before.png) | [after](./persist-session-clear-session-narrow-after.png) |
+| Done | [before](./persist-session-done-wide-before.png) | [after](./persist-session-done-wide-after.png) | [before](./persist-session-done-narrow-before.png) | [after](./persist-session-done-narrow-after.png) |
+
+Empty asking frames: [1280 before](./persist-session-empty-wide-before.png), [1280 after](./persist-session-empty-wide-after.png), [390 before](./persist-session-empty-narrow-before.png), [390 after](./persist-session-empty-narrow-after.png).
+
+## Video
+
+[persist-session-answer-reload-clear-undo.webm](./persist-session-answer-reload-clear-undo.webm) — answer, reload restores, Clear session, Undo (about 6 s at 1280×800, under 1 MB).
