@@ -2,6 +2,7 @@ import { decisionIds, type Design } from "../ask/gaps.js";
 import { type Answers, type HoldKind, type ReachKind, type WhatKind, type WhoKind } from "../ask/questions.js";
 import { FlowStateSchema, type FlowState } from "../flow/schema.js";
 import { toolPresets, type ToolChoices, type ToolId } from "../tools/presets.js";
+import { createLocalStorage, type ValueStorage } from "@ui-sdk/core";
 import { z } from "zod";
 
 export const storedSessionKey = "visualizer:state:v1";
@@ -16,7 +17,13 @@ export type StoredSession = {
   readonly modelId: string;
 };
 
-export type SessionStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+export type SessionStorage = Pick<ValueStorage, "get" | "set" | "remove"> & {
+  available?: () => boolean;
+};
+
+export function createVersionedSessionStorage(): SessionStorage {
+  return createLocalStorage(storedSessionKey);
+}
 
 const whatValues = ["website", "webApp", "saas", "game", "three", "mobile"] as const satisfies readonly WhatKind[];
 const whoValues = ["justMe", "users"] as const satisfies readonly WhoKind[];
@@ -90,7 +97,7 @@ export function serializeStoredSession(session: Omit<StoredSession, "version">):
 export function readStoredSession(storage: SessionStorage): StoredSession | null {
   let raw: string | null;
   try {
-    raw = storage.getItem(storedSessionKey);
+    raw = storage.get();
   } catch {
     return null;
   }
@@ -98,7 +105,7 @@ export function readStoredSession(storage: SessionStorage): StoredSession | null
   const session = parseStoredSession(raw);
   if (session === null) {
     try {
-      storage.removeItem(storedSessionKey);
+      storage.remove();
     } catch {
       return null;
     }
@@ -110,10 +117,10 @@ export function readStoredSession(storage: SessionStorage): StoredSession | null
 export function writeStoredSession(storage: SessionStorage, session: Omit<StoredSession, "version">): void {
   try {
     if (isFreshSession(session)) {
-      storage.removeItem(storedSessionKey);
+      storage.remove();
       return;
     }
-    storage.setItem(storedSessionKey, serializeStoredSession(session));
+    storage.set(serializeStoredSession(session));
   } catch {
     return;
   }
@@ -121,7 +128,7 @@ export function writeStoredSession(storage: SessionStorage, session: Omit<Stored
 
 export function clearStoredSession(storage: SessionStorage): void {
   try {
-    storage.removeItem(storedSessionKey);
+    storage.remove();
   } catch {
     return;
   }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { applyFlowEvent, createFlow } from "../flow/apply.js";
 import { emptyDesign } from "../ask/gaps.js";
 import { emptyTools } from "../tools/presets.js";
+import { handoffJson } from "../handoff/export.js";
 import {
   clearStoredSession,
   isFreshSession,
@@ -18,14 +19,16 @@ function memory(initial: Record<string, string> = {}): SessionStorage & { data: 
   const data = { ...initial };
   return {
     data,
-    getItem(key) {
-      return Object.hasOwn(data, key) ? data[key]! : null;
+    get() {
+      return Object.hasOwn(data, storedSessionKey) ? data[storedSessionKey]! : null;
     },
-    setItem(key, value) {
-      data[key] = value;
+    set(value) {
+      data[storedSessionKey] = value;
+      return true;
     },
-    removeItem(key) {
-      delete data[key];
+    remove() {
+      delete data[storedSessionKey];
+      return true;
     },
   };
 }
@@ -48,7 +51,7 @@ describe("stored session", () => {
     const session = sample();
     writeStoredSession(storage, session);
     expect(Object.keys(storage.data)).toEqual([storedSessionKey]);
-    const raw = storage.getItem(storedSessionKey);
+    const raw = storage.get();
     expect(raw).toContain('"version":1');
     const loaded = readStoredSession(storage);
     expect(loaded).toMatchObject({ version: 1, ...session });
@@ -63,7 +66,7 @@ describe("stored session", () => {
   it("discards corrupt JSON and removes the key", () => {
     const storage = memory({ [storedSessionKey]: "{not-json" });
     expect(readStoredSession(storage)).toBeNull();
-    expect(storage.getItem(storedSessionKey)).toBeNull();
+    expect(storage.get()).toBeNull();
   });
 
   it("discards an unknown version and removes the key", () => {
@@ -71,9 +74,9 @@ describe("stored session", () => {
     const storage = memory({
       [storedSessionKey]: JSON.stringify({ version: 2, ...session }),
     });
-    expect(parseStoredSession(storage.getItem(storedSessionKey)!)).toBeNull();
+    expect(parseStoredSession(storage.get()!)).toBeNull();
     expect(readStoredSession(storage)).toBeNull();
-    expect(storage.getItem(storedSessionKey)).toBeNull();
+    expect(storage.get()).toBeNull();
   });
 
   it("discards a payload that fails the schema", () => {
@@ -97,24 +100,52 @@ describe("stored session", () => {
     };
     expect(isFreshSession(fresh)).toBe(true);
     writeStoredSession(storage, fresh);
-    expect(storage.getItem(storedSessionKey)).toBeNull();
+    expect(storage.get()).toBeNull();
     writeStoredSession(storage, sample());
-    expect(storage.getItem(storedSessionKey)).not.toBeNull();
+    expect(storage.get()).not.toBeNull();
     clearStoredSession(storage);
-    expect(storage.getItem(storedSessionKey)).toBeNull();
+    expect(storage.get()).toBeNull();
   });
 
   it("swallows a write that throws", () => {
     const storage: SessionStorage = {
-      getItem: () => null,
-      setItem: () => {
+      get: () => null,
+      set: () => {
         throw new Error("quota");
       },
-      removeItem: () => {
+      remove: () => {
         throw new Error("quota");
       },
     };
     expect(() => writeStoredSession(storage, sample())).not.toThrow();
     expect(() => clearStoredSession(storage)).not.toThrow();
+  });
+
+  it("the same answers produce identical handoff bytes", () => {
+    const first = sample();
+    const second = {
+      flow: first.flow,
+      answers: { what: "webApp" as const, who: "users" as const },
+      design: { ...emptyDesign, settled: ["hosting" as const] },
+      tools: { picked: ["react" as const] },
+      modelId: "local-1",
+    };
+    const left = handoffJson(first);
+    const right = handoffJson(second);
+    expect(left).toBe(right);
+    expect(left).not.toMatch(/\d{4}-\d{2}-\d{2}|[0-9a-f]{8}-[0-9a-f]{4}-/i);
+  });
+
+  it("a restored session produces the same handoff bytes", () => {
+    const session = sample();
+    const before = handoffJson(session);
+    const storage = memory();
+    writeStoredSession(storage, session);
+    const raw = storage.get() ?? "";
+    expect(raw).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
+    const loaded = readStoredSession(storage);
+    expect(loaded).not.toBeNull();
+    if (loaded === null) return;
+    expect(handoffJson(loaded)).toBe(before);
   });
 });

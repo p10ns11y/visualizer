@@ -141,6 +141,15 @@ input:focus-visible,
   border: 1.5px solid var(--teal);
 }
 
+.session-cleared {
+  margin: 0;
+  color: var(--ink);
+}
+
+.session-cleared button {
+  min-height: 44px;
+}
+
 .view {
   min-height: 0;
   overflow: hidden;

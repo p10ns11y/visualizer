@@ -3,6 +3,7 @@ import {
   applyFlowEvent,
   clearStoredSession,
   createFlow,
+  createVersionedSessionStorage,
   designAfterWhat,
   emptyDesign,
   emptyTools,
@@ -25,9 +26,10 @@ import {
   type FlowState,
   type QuestionId,
   type SessionStorage,
+  type StoredSession,
   type ToolChoices,
 } from "@visualizer/core";
-import { lazy, Suspense, useEffect, useRef, useState, useTransition } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { connectModelContext } from "./agent.js";
 import { readActor, trackAgentAct, watchAgentActs } from "./motion/agent-watch.js";
 import { burst, clearBursts } from "./motion/burst.js";
@@ -50,17 +52,12 @@ function gemSwatchRequested(): boolean {
   return import.meta.env.DEV && new URLSearchParams(window.location.search).get("swatch") === "gems";
 }
 
-function localStorageOrNull(): SessionStorage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
+function sessionStore(): SessionStorage {
+  return createVersionedSessionStorage();
 }
 
 function loadStoredSession() {
-  const storage = localStorageOrNull();
-  return storage === null ? null : readStoredSession(storage);
+  return readStoredSession(sessionStore());
 }
 
 export function App() {
@@ -76,21 +73,50 @@ export function App() {
 
 function PersistentFlow() {
   const [life, setLife] = useState(0);
+  const [sessionCleared, setSessionCleared] = useState(false);
+  const previous = useRef<StoredSession | null>(null);
 
   function startOver() {
-    const storage = localStorageOrNull();
-    if (storage !== null) clearStoredSession(storage);
-    setLife((current) => current + 1);
+    const storage = sessionStore();
+    const current = readStoredSession(storage);
+    previous.current = current;
+    clearStoredSession(storage);
+    setSessionCleared(current !== null);
+    setLife((currentLife) => currentLife + 1);
+  }
+
+  function undoClear() {
+    const storage = sessionStore();
+    const session = previous.current;
+    previous.current = null;
+    if (session !== null) writeStoredSession(storage, session);
+    setSessionCleared(false);
+    setLife((currentLife) => currentLife + 1);
   }
 
   return (
     <QuestionStepProvider key={life}>
-      <FlowScreen onStartOver={startOver} />
+      <FlowScreen
+        onStartOver={startOver}
+        sessionCleared={sessionCleared}
+        onUndoClear={undoClear}
+        onWorkSaved={() => setSessionCleared(false)}
+      />
     </QuestionStepProvider>
   );
 }
 
-function FlowScreen({ onStartOver }: { onStartOver: () => void }) {
+function FlowScreen({
+  onStartOver,
+  sessionCleared,
+  onUndoClear,
+  onWorkSaved,
+}: {
+  onStartOver: () => void;
+  sessionCleared: boolean;
+  onUndoClear: () => void;
+  onWorkSaved: () => void;
+}) {
   const stored = useRef(loadStoredSession());
   const [flow, setFlow] = useState<FlowState>(() => stored.current?.flow ?? createFlow());
   const [answers, setAnswers] = useState<Answers>(() => stored.current?.answers ?? {});
@@ -123,11 +149,11 @@ function FlowScreen({ onStartOver }: { onStartOver: () => void }) {
 
   useEffect(() => connectModelContext(document, trackAgentAct), []);
 
-  useEffect(() => {
-    const storage = localStorageOrNull();
-    if (storage === null) return;
-    writeStoredSession(storage, { flow, answers, design, tools, modelId });
-  }, [flow, answers, design, tools, modelId]);
+  useLayoutEffect(() => {
+    const session = { flow, answers, design, tools, modelId };
+    writeStoredSession(sessionStore(), session);
+    if (!isFreshSession(session)) onWorkSaved();
+  }, [flow, answers, design, tools, modelId, onWorkSaved]);
 
   useEffect(() => watchAgentActs(() => layerRef.current), []);
 
@@ -337,6 +363,14 @@ function FlowScreen({ onStartOver }: { onStartOver: () => void }) {
           </Suspense>
         ) : null}
       </header>
+      {sessionCleared ? (
+        <p className="session-cleared" role="status" data-session-cleared="true">
+          Session cleared,{" "}
+          <button type="button" data-action="undo-clear" onClick={onUndoClear}>
+            Undo
+          </button>
+        </p>
+      ) : null}
       <StageView
         flow={flow}
         answers={answers}

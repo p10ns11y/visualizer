@@ -663,4 +663,45 @@ describe("flow screen", () => {
     expect(document.querySelector("[data-answers]")?.getAttribute("data-answers") ?? "").toBe("");
     expect(window.localStorage.getItem(storedSessionKey)).toBeNull();
   });
+
+  it("Clear session can be undone without a confirmation", async () => {
+    render();
+    choose("Web app");
+    await click("Start");
+    await click("Clear session");
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+    expect(document.querySelector("[data-session-cleared]")?.textContent).toMatch(/Session cleared/);
+    expect(button("Undo")).toBeTruthy();
+    await click("Undo");
+    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("editing");
+    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=webApp");
+    expect(document.querySelector("[data-session-cleared]")).toBeNull();
+  });
+
+  it("the same answers yield the same handoff after a restore and a second run", async () => {
+    render();
+    choose("Web app");
+    choose("Users");
+    await click("Stop");
+    const first = document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
+    expect(first).toContain("webApp");
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(host);
+    render();
+    const restored = document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
+    expect(restored).toBe(first);
+    window.localStorage.clear();
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(host);
+    render();
+    choose("Web app");
+    choose("Users");
+    await click("Stop");
+    const second = document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
+    expect(second).toBe(first);
+  });
 });

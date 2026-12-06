@@ -38,7 +38,7 @@ Test: `CF-04` in `packages/core/src/critical-flows.test.ts` and `apps/web/src/cr
 
 ## CF-05 Persistence and Clear session
 
-The current work is saved under the versioned `localStorage` key `visualizer:state:v1`. A new load restores the stage, the mode, the motion, the answers, the design, the tool picks, and the model id. A missing key, corrupt JSON, or an unknown version is ignored and the key is removed, and the screen starts empty. Clear session sits on the control bar, is enabled once there is work to clear, removes the saved session, and returns to empty asking in simple mode. Reset after done still keeps the answers and the mode.
+The current work is saved under the versioned `localStorage` key `visualizer:state:v1`. A new load restores the stage, the mode, the motion, the answers, the design, the tool picks, and the model id. A missing key, corrupt JSON, or an unknown version is ignored and the key is removed, and the screen starts empty. Clear session sits on the control bar, is enabled once there is work to clear, removes the saved session without a confirmation, and returns to empty asking in simple mode. A line reading Session cleared, Undo restores the previous saved work; it goes away after Undo or when new work is saved. Reset after done still keeps the answers and the mode.
 
 Test: `packages/core/src/persist/session.test.ts`, the persistence cases in `apps/web/src/critical-flow.dom.test.tsx`, and `tests/design/persist-session.spec.ts`.
 

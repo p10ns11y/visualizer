@@ -86,6 +86,7 @@ export type { NamedTransition, TransitionDirection, TransitionName } from "./vie
 export {
   StoredSessionSchema,
   clearStoredSession,
+  createVersionedSessionStorage,
   isFreshSession,
   parseStoredSession,
   readStoredSession,
