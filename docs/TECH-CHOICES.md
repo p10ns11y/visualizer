@@ -750,3 +750,7 @@ Source commit `197d709`. Lookups dated 2026-11-29. The package folder is `packag
 ### Tail Plan
 
 - [x] Record the TTV retime. Name the checks in `docs/TEST-SUITE.md` and the behavior in `docs/CRITICAL-FLOWS.md`, `docs/design/DESIGN-SYSTEM.md`, and `CREDITS.md`. Leave the formal sync commit in place.
+
+## Internal modules (decision cards)
+
+All are workspace-private and not published: `packages/core/src/decide/cards.ts` (catalog), `decide/records.ts` (records), `flow/context.ts` (context preservation: Context, handoffInputOf, liveDecisions, routingCardsVisible), `apps/web/src/ui/decision-card.tsx` and `ui/decisions.tsx`. `routingCardsVisible` is the one switch for when the routing cards show; `liveDecisions` is the one filter for which records enter the hash.

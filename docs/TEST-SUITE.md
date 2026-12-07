@@ -34,3 +34,10 @@ flowchart LR
 `pnpm typecheck` and `pnpm build` bookend those commands. CI does not run `scripts/fetch-ref.sh`. Provenance is in [TECH-CHOICES.md](TECH-CHOICES.md).
 
 `J_liturgy` runs `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and `cargo test --locked` in `packages/liturgy` when that crate, the flow graph, the view map, or the workflow changes. `J_liturgy_eval` checks a fresh export against the committed fixtures and runs the same tests. `packages/liturgy/fixtures/main/oracle.tsv` comes from the hand-written intent edges in `packages/core/src/flow/intent-oracle.ts`. The other flow fixtures still come from `flowMachine`. `packages/liturgy/fixtures/main/choreography.tsv` names each legal stage or mode edge. The jobs read the committed files.
+
+## Decision cards
+
+- `apps/web/src/ui/decision-card.dom.test.tsx`, `choice-cards.dom.test.tsx`, `note-field.dom.test.tsx`: the widgets, each also run alone.
+- `apps/web/src/decision-cards.dom.test.tsx`: the screen, including by=agent until a human confirms, a refused agent pick, Undo, reload and Reset.
+- `tests/design/decision-cards.spec.ts`: 44 px, not colour alone, axe at 1280/390/360, keyboard, the 160 ms settle, reduced motion, agent suggestion versus Confirm, fit at 1280/390/360/320.
+- `tests/design/hard-problem.spec.ts`: answers plus the seven decisions, download, equality with the full golden; with `HARD_PROBLEM_DIR` set it builds twice and runs `check.mjs`.
