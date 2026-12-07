@@ -401,10 +401,17 @@ function FlowScreen() {
     modelRef.current = saved.modelId;
     stack.current = createStepStack(trailFor(saved.flow.stage, saved.steps));
     edits.current?.reset(readInputs());
-    jumpHistory(clearedCursor.current, () => {
-      cursor.current = clearedCursor.current;
-      stampHistory(saved.flow.stage, false);
-    });
+    const stage = saved.flow.stage;
+    function returnToSaved() {
+      cursor.current = 0;
+      stampHistory("asking", false);
+      jumpHistory(clearedCursor.current, () => {
+        cursor.current = clearedCursor.current;
+        stampHistory(stage, false);
+      });
+    }
+    if (cursor.current === 0) returnToSaved();
+    else jumpHistory(-cursor.current, returnToSaved);
     setFlow(saved.flow);
     setAnswers(saved.answers);
     setDesign(saved.design);
