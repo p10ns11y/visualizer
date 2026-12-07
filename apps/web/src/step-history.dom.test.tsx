@@ -178,6 +178,10 @@ describe("step history", () => {
     render();
     expect(document.querySelector("[data-slot='save-mark']")?.textContent).toBe("");
     await choose("Website");
+    expect(document.querySelector("[data-slot='save-mark']")?.textContent).toBe("");
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 700));
+    });
     expect(document.querySelector("[data-slot='save-mark']")?.textContent).toBe("Saved");
   });
 
@@ -214,5 +218,166 @@ describe("step history", () => {
     if (undo instanceof HTMLButtonElement) await press(undo);
     expect(stage()).toBe("asking");
     expect(document.querySelector("[data-export]")).toBeNull();
+  });
+
+  const answers = () => document.querySelector("[data-answers]")?.getAttribute("data-answers");
+  const edited = () => document.querySelector("[data-session-edit]");
+  const later = () => document.querySelectorAll("button[data-action='go-step'][data-direction='forward']").length;
+  const keys = (init: KeyboardEventInit) =>
+    act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+    });
+  const undoButton = () => document.querySelector<HTMLButtonElement>("button[data-action='undo-edit']");
+  const wait = (ms: number) =>
+    act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    });
+
+  it("keeps the reached steps when Start follows a go back with nothing changed", async () => {
+    render();
+    await toDone();
+    await press(named("Return to asking"));
+    expect(later()).toBe(4);
+    await press(labelled("Start"));
+    expect(stage()).toBe("editing");
+    expect(later()).toBe(3);
+    await press(labelled("Start"));
+    await press(labelled("Start"));
+    await press(labelled("Start"));
+    expect(stage()).toBe("done");
+    expect(document.querySelectorAll("button[data-action='go-step']")).toHaveLength(4);
+  });
+
+  it("cuts the later steps when an answer changes", async () => {
+    render();
+    await toDone();
+    await press(named("Return to asking"));
+    await choose("Game");
+    expect(later()).toBe(0);
+    expect(document.querySelectorAll("[data-slot='step-trail'] li")).toHaveLength(1);
+    await press(labelled("Start"));
+    expect(document.querySelectorAll("button[data-action='go-step']")).toHaveLength(1);
+  });
+
+  it("cuts the later steps when a tool choice changes", async () => {
+    render();
+    await toDone();
+    await press(named("Return to choosing tools"));
+    expect(later()).toBe(2);
+    await press(labelled("TypeScript"));
+    expect(later()).toBe(0);
+    expect(edited()).not.toBeNull();
+    await press(undoButton() as HTMLButtonElement);
+    expect(later()).toBe(2);
+  });
+
+  it("offers Undo only after a change and puts the earlier answer back", async () => {
+    render();
+    expect(edited()).toBeNull();
+    await choose("Website");
+    expect(edited()).not.toBeNull();
+    await choose("Game");
+    expect(answers()).toBe("what=game");
+    await press(undoButton() as HTMLButtonElement);
+    expect(answers()).toBe("what=website");
+    await press(undoButton() as HTMLButtonElement);
+    expect(answers()).toBe("");
+    expect(edited()).toBeNull();
+  });
+
+  it("undoes a change with Ctrl+Z and with Meta+Z, and not without a change", async () => {
+    render();
+    await keys({ key: "z", ctrlKey: true });
+    expect(answers()).toBe("");
+    await choose("Website");
+    await choose("Game");
+    await keys({ key: "z", ctrlKey: true });
+    expect(answers()).toBe("what=website");
+    await choose("Game");
+    await keys({ key: "z", metaKey: true });
+    expect(answers()).toBe("what=website");
+    await keys({ key: "z", metaKey: true, shiftKey: true });
+    expect(answers()).toBe("what=website");
+  });
+
+  it("shows no Undo for actions that change nothing", async () => {
+    render();
+    await choose("Website");
+    await press(labelled("Start"));
+    expect(edited()).toBeNull();
+    await press(named("Return to asking"));
+    expect(edited()).toBeNull();
+    await choose("Website");
+    expect(edited()).toBeNull();
+    await keys({ key: "z", ctrlKey: true });
+    expect(answers()).toBe("what=website");
+  });
+
+  it("ends the Undo window on the next stage action and on Escape", async () => {
+    render();
+    await choose("Website");
+    await choose("Game");
+    await press(labelled("Start"));
+    expect(edited()).toBeNull();
+    await keys({ key: "z", ctrlKey: true });
+    expect(answers()).toBe("what=game");
+    await press(named("Return to asking"));
+    await choose("Website");
+    expect(edited()).not.toBeNull();
+    await keys({ key: "Escape" });
+    expect(edited()).toBeNull();
+  });
+
+  it("gives the same handoff bytes after Undo as before the change", async () => {
+    render();
+    await toDone();
+    const before = exported();
+    await press(named("Return to asking"));
+    await choose("Game");
+    await press(undoButton() as HTMLButtonElement);
+    await press(named("Return to done"));
+    expect(stage()).toBe("done");
+    expect(exported()).toBe(before);
+  });
+
+  it("stays in the app on the current stage when Back follows Clear", async () => {
+    render();
+    await toDone();
+    await press(labelled("Clear session"));
+    for (let index = 0; index < 3; index += 1) {
+      await act(async () => {
+        window.history.back();
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      });
+      expect(stage()).toBe("asking");
+      expect(window.location.hash).toBe("#asking");
+    }
+    expect(answers()).toBe("");
+  });
+
+  it("walks the old steps again after Undo of Clear", async () => {
+    render();
+    await toDone();
+    await press(labelled("Clear session"));
+    await press(labelled("Undo"));
+    expect(stage()).toBe("done");
+    await act(async () => {
+      window.history.back();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(stage()).toBe("building");
+    expect(window.location.hash).toBe("#building");
+  });
+
+  it("shows Saved after a change and not after a plain reload", async () => {
+    render();
+    await choose("Website");
+    await wait(700);
+    expect(document.querySelector("[data-slot='save-mark']")?.textContent).toBe("Saved");
+    act(() => root.unmount());
+    root = createRoot(host);
+    render();
+    await wait(700);
+    expect(document.querySelector("[data-slot='save-mark']")?.textContent).toBe("");
   });
 });

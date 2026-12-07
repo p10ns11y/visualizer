@@ -2,14 +2,29 @@ import { useEffect, useRef, useState, type FocusEvent, type Ref } from "react";
 
 export const undoWindowMs = 9000;
 
+export type Notice = "cleared" | "edit";
+
+const editable = "input, textarea, select, [contenteditable='true']";
+
+function isUndoKey(event: KeyboardEvent): boolean {
+  return (
+    (event.ctrlKey || event.metaKey) &&
+    !event.shiftKey &&
+    !event.altKey &&
+    event.key.toLowerCase() === "z"
+  );
+}
+
 export function SessionStatus({
-  cleared,
+  notice,
+  stamp,
   unsaved,
   onUndo,
   onDismiss,
   undoRef,
 }: {
-  cleared: boolean;
+  notice: Notice | null;
+  stamp: number;
   unsaved: boolean;
   onUndo: () => void;
   onDismiss: () => void;
@@ -20,34 +35,41 @@ export function SessionStatus({
   const [focused, setFocused] = useState(false);
   const left = useRef(undoWindowMs);
   const held = hovered || focused;
+  const open = notice !== null;
 
   useEffect(() => {
-    if (cleared) {
+    if (open) {
       left.current = undoWindowMs;
       return;
     }
     setHovered(false);
     setFocused(false);
-  }, [cleared]);
+  }, [open, stamp]);
 
   useEffect(() => {
-    if (!cleared || held) return;
+    if (!open || held) return;
     const startedAt = Date.now();
     const id = window.setTimeout(onDismiss, left.current);
     return () => {
       window.clearTimeout(id);
       left.current = Math.max(0, left.current - (Date.now() - startedAt));
     };
-  }, [cleared, held, onDismiss]);
+  }, [open, stamp, held, onDismiss]);
 
   useEffect(() => {
-    if (!cleared) return;
+    if (!open) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !event.defaultPrevented) onDismiss();
+      if (event.defaultPrevented) return;
+      if (event.key === "Escape") onDismiss();
+      if (notice !== "edit" || !isUndoKey(event)) return;
+      const target = event.target;
+      if (target instanceof Element && target.closest(editable) !== null) return;
+      event.preventDefault();
+      onUndo();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [cleared, onDismiss]);
+  }, [open, notice, onDismiss, onUndo]);
 
   function onFocus(event: FocusEvent<HTMLDivElement>) {
     if (event.target.matches(":focus-visible")) setFocused(true);
@@ -71,10 +93,18 @@ export function SessionStatus({
       onFocus={onFocus}
       onBlur={onBlur}
     >
-      {cleared ? (
+      {notice === "cleared" ? (
         <p className="session-notice" data-session-cleared="true">
           <span>Session cleared.</span>
           <button type="button" ref={undoRef} data-action="undo-clear" onClick={onUndo}>
+            Undo
+          </button>
+        </p>
+      ) : null}
+      {notice === "edit" ? (
+        <p className="session-notice" data-session-edit="true">
+          <span>Changed.</span>
+          <button type="button" data-action="undo-edit" onClick={onUndo}>
             Undo
           </button>
         </p>

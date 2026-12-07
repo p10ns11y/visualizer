@@ -19,11 +19,13 @@ test.describe("stage mode viewport", () => {
         if (narrow(page) && stage === "asking") {
           const controls = await page.locator("[data-slot='control-bar']").boundingBox();
           const frame = await page.locator("[data-slot='preview-frame']").boundingBox();
+          const bar = await page.locator(".subbar").boundingBox();
           expect(controls).not.toBeNull();
+          expect(bar).not.toBeNull();
           expect(frame).not.toBeNull();
-          if (controls !== null && frame !== null) {
+          if (controls !== null && frame !== null && bar !== null) {
             expect(frame.y).toBeGreaterThan(controls.y + controls.height - 1);
-            expect(frame.y - (controls.y + controls.height)).toBeLessThan(96);
+            expect(frame.y - (controls.y + controls.height) - bar.height).toBeLessThan(96);
           }
         }
       });

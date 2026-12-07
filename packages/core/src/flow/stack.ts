@@ -2,7 +2,7 @@ import { createUndoStack } from "@ui-sdk/core";
 import { z } from "zod";
 import { flowStages, FlowStageSchema, type FlowStage } from "./schema.js";
 
-export const stepTrailVersion = 1;
+const stepTrailVersion = 1;
 
 export const StepTrailSchema = z.object({
   version: z.literal(stepTrailVersion),
@@ -13,14 +13,10 @@ export const StepTrailSchema = z.object({
 export type StepTrail = z.infer<typeof StepTrailSchema>;
 
 export type StepStack = {
-  current: () => FlowStage;
   trail: () => StepTrail;
   line: () => readonly FlowStage[];
-  canBack: () => boolean;
-  canForward: () => boolean;
   advance: (stage: FlowStage) => void;
-  back: () => FlowStage | undefined;
-  forward: () => FlowStage | undefined;
+  cut: () => void;
   goTo: (stage: FlowStage) => FlowStage | undefined;
   reset: () => void;
 };
@@ -55,19 +51,23 @@ export function createStepStack(trail: StepTrail = trailFor("asking")): StepStac
   load(trail);
 
   return {
-    current: () => line[at] ?? "asking",
     trail: () => ({ version: stepTrailVersion, line: [...line], at }),
     line: () => [...line],
-    canBack: () => undo.canUndo(),
-    canForward: () => undo.canRedo(),
     advance(stage) {
       if (line[at] === stage) return;
+      if (line[at + 1] === stage) {
+        const next = undo.redo();
+        if (next !== undefined) at = next;
+        return;
+      }
       line = [...line.slice(0, at + 1), stage];
       at = line.length - 1;
       undo.record(at);
     },
-    back: () => move(() => undo.undo()),
-    forward: () => move(() => undo.redo()),
+    cut() {
+      if (at === line.length - 1) return;
+      load({ version: stepTrailVersion, line: line.slice(0, at + 1), at });
+    },
     goTo(stage) {
       const earlier = line.slice(0, at).lastIndexOf(stage);
       if (line[at] === stage) return stage;

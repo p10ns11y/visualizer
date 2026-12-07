@@ -319,7 +319,7 @@ describe("steps in the stored session", () => {
     expect(loaded?.steps).toEqual(stack.trail());
     const restored = createStepStack(loaded?.steps);
     restored.goTo("asking");
-    const flow = flowAtStage(base.flow, restored.current());
+    const flow = flowAtStage(base.flow, restored.line()[restored.trail().at] ?? "asking");
     writeStoredSession(storage, { ...base, flow, steps: restored.trail() });
     const again = readStoredSession(storage);
     expect(again?.flow.stage).toBe("asking");

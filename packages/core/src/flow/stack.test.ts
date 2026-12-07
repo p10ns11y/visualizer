@@ -8,22 +8,13 @@ function walk() {
   return stack;
 }
 
-describe("step stack", () => {
-  it("starts at asking with nothing to go back to", () => {
-    const stack = createStepStack();
-    expect(stack.current()).toBe("asking");
-    expect(stack.canBack()).toBe(false);
-    expect(stack.canForward()).toBe(false);
-    expect(stack.back()).toBeUndefined();
-  });
+const at = (stack: ReturnType<typeof createStepStack>) => stack.line()[stack.trail().at];
 
-  it("goes back and forward one step at a time", () => {
-    const stack = walk();
-    expect(stack.back()).toBe("choosingTools");
-    expect(stack.back()).toBe("editing");
-    expect(stack.canForward()).toBe(true);
-    expect(stack.forward()).toBe("choosingTools");
-    expect(stack.line()).toEqual(["asking", "editing", "choosingTools", "building"]);
+describe("step stack", () => {
+  it("starts at asking with one step", () => {
+    const stack = createStepStack();
+    expect(at(stack)).toBe("asking");
+    expect(stack.line()).toEqual(["asking"]);
   });
 
   it("goes to any visited step in either direction and refuses an unvisited one", () => {
@@ -32,7 +23,7 @@ describe("step stack", () => {
     expect(stack.goTo("building")).toBe("building");
     expect(stack.goTo("editing")).toBe("editing");
     expect(stack.goTo("done")).toBeUndefined();
-    expect(stack.current()).toBe("editing");
+    expect(at(stack)).toBe("editing");
   });
 
   it("drops the later steps when a new step follows a go back", () => {
@@ -40,7 +31,32 @@ describe("step stack", () => {
     stack.goTo("editing");
     stack.advance("done");
     expect(stack.line()).toEqual(["asking", "editing", "done"]);
-    expect(stack.canForward()).toBe(false);
+  });
+
+  it("keeps the later steps when the next step is the one already recorded", () => {
+    const stack = walk();
+    stack.goTo("asking");
+    stack.advance("editing");
+    expect(stack.line()).toEqual(["asking", "editing", "choosingTools", "building"]);
+    expect(at(stack)).toBe("editing");
+    expect(stack.goTo("building")).toBe("building");
+    stack.goTo("editing");
+    stack.advance("choosingTools");
+    expect(at(stack)).toBe("choosingTools");
+    expect(stack.line()).toHaveLength(4);
+  });
+
+  it("cuts the steps after the current one and a later step then starts fresh", () => {
+    const stack = walk();
+    stack.goTo("asking");
+    stack.cut();
+    expect(stack.line()).toEqual(["asking"]);
+    expect(stack.goTo("editing")).toBeUndefined();
+    stack.advance("editing");
+    stack.advance("choosingTools");
+    expect(stack.line()).toEqual(["asking", "editing", "choosingTools"]);
+    stack.cut();
+    expect(stack.line()).toEqual(["asking", "editing", "choosingTools"]);
   });
 
   it("restores the same position and the later steps from its trail", () => {
@@ -48,19 +64,16 @@ describe("step stack", () => {
     stack.goTo("editing");
     const trail = stack.trail();
     const restored = createStepStack(JSON.parse(JSON.stringify(trail)));
-    expect(restored.current()).toBe("editing");
+    expect(at(restored)).toBe("editing");
     expect(restored.trail()).toEqual(trail);
-    expect(restored.forward()).toBe("choosingTools");
-    expect(restored.back()).toBe("editing");
-    expect(restored.back()).toBe("asking");
-    expect(restored.back()).toBeUndefined();
+    expect(restored.goTo("building")).toBe("building");
+    expect(restored.goTo("asking")).toBe("asking");
   });
 
   it("starts over on reset", () => {
     const stack = walk();
     stack.reset();
     expect(stack.trail()).toEqual({ version: 1, line: ["asking"], at: 0 });
-    expect(stack.canBack()).toBe(false);
   });
 
   it("falls back to the stages up to the saved one when the trail is missing or does not match", () => {
