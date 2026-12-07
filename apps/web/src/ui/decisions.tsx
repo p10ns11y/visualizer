@@ -7,7 +7,8 @@ import { createContext, useContext, type ReactNode } from "react";
  */
 export type DecisionsApi = {
   records: Decisions;
-  choose: (card: string, choice: string) => void;
+  /** False when the pick was refused (an agent over a human's choice, or an unknown choice). */
+  choose: (card: string, choice: string) => boolean;
   note: (card: string, text: string) => void;
   confirm: (card: string) => void;
 };

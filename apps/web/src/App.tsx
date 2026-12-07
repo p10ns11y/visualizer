@@ -578,11 +578,11 @@ function FlowScreen() {
     setAnswers(next);
   }
 
-  function onDecide(card: string, choice: string) {
+  function onDecide(card: string, choice: string): boolean {
     const actor = readActor();
     const current = decisionsRef.current;
     const next = decide(current, card, choice, actor);
-    if (next === current) return;
+    if (next === current) return current[card]?.choice === choice;
     if (noticeRef.current === "cleared") dismissNotice();
     beginEdit();
     decisionsRef.current = next;
@@ -590,6 +590,7 @@ function FlowScreen() {
     setDecisions(next);
     pushLine(actor, `decided ${card}: ${choice}`, "decide");
     recordEdit();
+    return true;
   }
 
   function onDecisionNote(card: string, text: string) {

@@ -25,7 +25,8 @@ export function ChoiceCards({
   labelledBy: string;
   value: string | undefined;
   options: readonly Choice[];
-  onChoose: (value: string, event: Event | undefined) => void;
+  /** Return false to refuse the pick; the group then keeps its value. */
+  onChoose: (value: string, event: Event | undefined) => void | boolean;
   scope?: string;
   own?: boolean;
 }) {
@@ -37,7 +38,7 @@ export function ChoiceCards({
       aria-labelledby={labelledBy}
       value={value ?? null}
       onValueChange={(next, details) => {
-        if (next !== null) onChoose(next, details.event);
+        if (next !== null && onChoose(next, details.event) === false) details.cancel();
       }}
     >
       {all.map((choice) => {

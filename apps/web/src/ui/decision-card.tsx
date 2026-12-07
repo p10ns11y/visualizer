@@ -21,7 +21,7 @@ export function DecisionCard({
 }: {
   spec: CardSpec;
   record: DecisionRecord | undefined;
-  onChoose: (card: string, choice: string) => void;
+  onChoose: (card: string, choice: string) => boolean;
   onNote: (card: string, text: string) => void;
   onConfirm: (card: string) => void;
 }) {
