@@ -72,13 +72,11 @@ export function routingCardsVisible(answers: Answers): boolean {
 }
 
 /**
- * Open spec question (b): whether a record is dropped when its card leaves the
- * screen. `liveDecisions` is the only pruning point; the handoff, the session
- * write and the What/Reset handlers all go through it.
- *
- * The decisions whose card is on screen: a gap card once it is settled, and the
- * routing cards while What is in the person's own words. A record for a card
- * that left the screen (Reset, or a new What) is dropped.
+ * Open spec question (b): which records count in the hashed handoff. The
+ * session keeps every record, so a card that returns, or an Undo, restores its
+ * choice. Only the handoff filter below drops a record whose card is off
+ * screen (a gap card that is not settled, routing cards while What is not
+ * "In my words"). This is the single pruning point.
  */
 export function liveDecisions(context: Pick<Context, "answers" | "decisions" | "design">): Decisions {
   const { answers, decisions, design } = context;

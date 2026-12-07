@@ -69,4 +69,13 @@ describe("context", () => {
     expect(restoredFocus(before, before)).toBeNull();
     expect(restoredFocus(emptyContext, emptyContext)).toBeNull();
   });
+
+  it("a card that returns brings its record back into the handoff (the session never pruned it)", () => {
+    const decisions = decide({}, "layout", "grid");
+    const settled = settleDecision(emptyDesign, "layout");
+    expect(handoffInputOf(make({ decisions, design: settled })).decisions).toEqual([{ card: "layout", choice: "grid" }]);
+    expect(handoffInputOf(make({ decisions, design: emptyDesign })).decisions).toEqual([]);
+    expect(handoffInputOf(make({ decisions, design: settled })).decisions).toEqual([{ card: "layout", choice: "grid" }]);
+    expect(decisions.layout?.choice).toBe("grid");
+  });
 });
