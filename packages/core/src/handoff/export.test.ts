@@ -3,7 +3,7 @@ import { emptyDesign } from "../ask/gaps.js";
 import { homePlace, placeStep } from "../edit/elements.js";
 import { nudgeElement, openElementPage } from "../edit/design.js";
 import { emptyTools, toggleTool } from "../tools/presets.js";
-import { handoffJson, unsetModelTag } from "./export.js";
+import { HandoffSchema, handoffJson, normalizeText, unsetModelTag } from "./export.js";
 
 describe("handoff", () => {
   it("tags an unset model and a chosen model", () => {
@@ -81,5 +81,26 @@ describe("handoff", () => {
     expect(JSON.parse(text).model).toBe("unset");
     expect(calls).toEqual([]);
     vi.unstubAllGlobals();
+  });
+});
+
+describe("normalizeText", () => {
+  it("canonicalizes NFC, newlines, zero-width characters, and trim", () => {
+    const nfd = "cafe\u0301";
+    const nfc = "café";
+    expect(normalizeText(`  ${nfd}\r\nNext.\u200B  `)).toBe(`${nfc}\nNext.`);
+    expect(normalizeText("\uFEFF  ")).toBe("");
+  });
+});
+
+describe("HandoffSchema", () => {
+  it("accepts a built handoff and refuses a volatile field", () => {
+    const json = handoffJson({
+      answers: { what: "website" },
+      design: emptyDesign,
+      tools: emptyTools,
+    });
+    expect(HandoffSchema.parse(JSON.parse(json)).model).toBe("unset");
+    expect(() => HandoffSchema.parse({ ...JSON.parse(json), eventLog: [] })).toThrow();
   });
 });

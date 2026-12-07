@@ -1,0 +1,40 @@
+{
+  "id": "hard-problem",
+  "answers": {},
+  "words": {
+    "what": "One deterministic routing spec for Peramanathan's Grok Bots (44 profiles: 35 active workers, 4 retired, closed or expired, 5 rooms). Output is a single JSON document, routing-spec/v1: the one owner of each of 58 work types, the handoffs between owners, and the approval rule for every restricted action. Bots and people use it as a lookup; check.mjs verifies it.",
+    "who": "Chief of Staff keeps the ownership map and relays approvals; Fleet Desk reviews and merges the spec's changes; every bot routes by it. Peramanathan approves public, irreversible, money, send, delete and HITL actions, and nothing else needs him. Private: role labels only, no contact data, host aliases only.",
+    "hold": "Each work type has exactly one owner; retired, closed, expired bots and rooms own nothing.\nFleet Desk reviews and merges, never builds; Steward builds, never merges.\nEnsembly is the single writer of Ensembly decisions; Kanithanj Desk is the sole writer of the application ledger.\nOnly Peramanathan approves public, irreversible, money, send, delete and HITL work, relayed by Chief of Staff; an agent's say-so never counts.\nEvery cross-domain handoff goes through Chief of Staff (unless the build-ask answer says otherwise, with Chief of Staff copied).\nPLSI specialists take work only from the PLSI orchestrator, reply only to it, and never message him.\nLater dated source wins over an older map line.\nArrays sorted by key; no timestamps, no random ids.",
+    "reach": "Done when check.mjs --decisions reports 0 violations and the same answers run twice give byte-identical output. Out of reach: editing any bot profile, creating or deleting a bot, editing OWNERSHIP.md, sending anything. The output only proposes the two stale map lines for Chief of Staff to fix."
+  },
+  "decisions": [
+    {
+      "card": "bot-design-owner",
+      "choice": "dr-eggbot-v2"
+    },
+    {
+      "card": "build-ask-path",
+      "choice": "via-cos"
+    },
+    {
+      "card": "company-audit-record-writer",
+      "choice": "kanithanj-desk"
+    },
+    {
+      "card": "creative-room-lead",
+      "choice": "creator"
+    },
+    {
+      "card": "cross-domain-poster",
+      "choice": "chief-of-staff"
+    },
+    {
+      "card": "plsi-outbound-approval",
+      "choice": "each"
+    },
+    {
+      "card": "x-topic-tracking",
+      "choice": "tibot"
+    }
+  ]
+}

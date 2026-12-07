@@ -1,0 +1,43 @@
+{
+  "pairs": [
+    {
+      "id": "card-order-and-revision",
+      "left": {
+        "id": "order-left",
+        "answers": {
+          "what": "webApp"
+        },
+        "decisions": [
+          {
+            "card": "build-ask-path",
+            "choice": "via-cos"
+          },
+          {
+            "card": "bot-design-owner",
+            "choice": "dr-eggbot-v2"
+          }
+        ]
+      },
+      "right": {
+        "id": "order-right",
+        "answers": {
+          "what": "webApp"
+        },
+        "decisions": [
+          {
+            "card": "bot-design-owner",
+            "choice": "dr-eggbot"
+          },
+          {
+            "card": "build-ask-path",
+            "choice": "via-cos"
+          },
+          {
+            "card": "bot-design-owner",
+            "choice": "dr-eggbot-v2"
+          }
+        ]
+      }
+    }
+  ]
+}
