@@ -84,15 +84,10 @@ export { stageNodeId, modeNodeId, transitionFor, transitionForFlow } from "./vie
 export type { NamedTransition, TransitionDirection, TransitionName } from "./view/transition-for.js";
 
 export {
-  StoredSessionSchema,
-  clearStoredSession,
   createVersionedSessionStorage,
   isFreshSession,
-  parseStoredSession,
   readStoredSession,
-  serializeStoredSession,
   storedSessionKey,
-  storedSessionVersion,
   writeStoredSession,
 } from "./persist/session.js";
 export type { SessionStorage, StoredSession } from "./persist/session.js";

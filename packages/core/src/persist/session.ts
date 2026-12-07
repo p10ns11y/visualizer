@@ -6,7 +6,7 @@ import { createSessionStorage, type ValueStorage } from "@ui-sdk/core";
 import { z } from "zod";
 
 export const storedSessionKey = "visualizer:state:v1";
-export const storedSessionVersion = 1;
+const storedSessionVersion = 1;
 
 export type StoredSession = {
   readonly version: typeof storedSessionVersion;
@@ -22,9 +22,6 @@ export type SessionStorage = Pick<ValueStorage, "get" | "set" | "remove"> & {
 };
 
 export function createVersionedSessionStorage(): SessionStorage {
-  // get / set / remove only. Do not call subscribe. sessionStorage survives
-  // a reload in this tab and is dropped when the tab closes, so a second
-  // tab starts empty and cannot overwrite this one.
   const store = createSessionStorage(storedSessionKey);
   return { get: store.get, set: store.set, remove: store.remove, available: store.available };
 }
@@ -71,7 +68,7 @@ function restoreIssue(session: Pick<StoredSession, "flow" | "answers">): string 
   return null;
 }
 
-export const StoredSessionSchema = z
+const StoredSessionSchema = z
   .object({
     version: z.literal(storedSessionVersion),
     flow: StoredFlowSchema,
@@ -104,7 +101,7 @@ export function isFreshSession(session: Omit<StoredSession, "version">): boolean
   return true;
 }
 
-export function parseStoredSession(raw: string): StoredSession | null {
+function parseStoredSession(raw: string): StoredSession | null {
   try {
     const parsed: unknown = JSON.parse(raw);
     const result = StoredSessionSchema.safeParse(parsed);
@@ -115,7 +112,7 @@ export function parseStoredSession(raw: string): StoredSession | null {
   }
 }
 
-export function serializeStoredSession(session: Omit<StoredSession, "version">): string {
+function serializeStoredSession(session: Omit<StoredSession, "version">): string {
   const payload: StoredSession = { version: storedSessionVersion, ...session, flow: capEventLog(session.flow) };
   return JSON.stringify(payload);
 }
@@ -152,10 +149,3 @@ export function writeStoredSession(storage: SessionStorage, session: Omit<Stored
   }
 }
 
-export function clearStoredSession(storage: SessionStorage): void {
-  try {
-    storage.remove();
-  } catch {
-    return;
-  }
-}
