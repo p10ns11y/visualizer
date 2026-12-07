@@ -3,7 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { App } from "./App.js";
-import { errorCopy, LazyBoundary, Root } from "./error-boundary.js";
+import { errorCopy } from "./error-copy.js";
+import { LazyBoundary, Root } from "./error-boundary.js";
 import { clearForceError, peekForceError } from "./force-error.js";
 import { HandoffView } from "./handoff-view.js";
 

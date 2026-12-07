@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { errorCopy } from "../../apps/web/src/error-boundary.js";
+import { errorCopy } from "../../apps/web/src/error-copy.js";
 import { open, pressStart } from "./support.js";
 
 test("Reload remounts the app after a forced throw and keeps a saved session", async ({ page }) => {

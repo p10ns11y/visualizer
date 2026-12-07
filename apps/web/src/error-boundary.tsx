@@ -13,9 +13,8 @@ import {
   type LazyExoticComponent,
   type ReactNode,
 } from "react";
+import { errorCopy } from "./error-copy.js";
 import { clearForceError } from "./force-error.js";
-
-export const errorCopy = "Something went wrong.";
 
 const ReloadContext = createContext<() => void>(() => undefined);
 
