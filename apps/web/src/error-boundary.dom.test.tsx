@@ -142,6 +142,31 @@ describe("error boundary", () => {
     expect(document.querySelector("[data-error-boundary]")).not.toBeNull();
     expect(host.textContent).toContain(errorCopy);
   });
+
+  it("focuses Retry when a lazy view import fails", async () => {
+    (window as { __visualizerForceError?: string }).__visualizerForceError = "import";
+    await act(async () => {
+      root.render(
+        <Root>
+          <App />
+        </Root>,
+      );
+    });
+    const website = [...document.querySelectorAll("[data-choice]")].find((item) =>
+      item.closest("label")?.textContent?.trim() === "Website",
+    );
+    const target = website?.getAttribute("role") === "radio" ? website : website?.querySelector("[role='radio'], button");
+    if (!(target instanceof HTMLElement)) throw new Error("Missing Website");
+    await act(async () => target.click());
+    const start = [...document.querySelectorAll("button")].find((item) => item.textContent?.trim() === "Start");
+    if (!(start instanceof HTMLButtonElement)) throw new Error("Missing Start");
+    await act(async () => start.click());
+    await settle();
+    const retry = document.querySelector("[data-action='retry']");
+    expect(retry).not.toBeNull();
+    expect(document.activeElement).toBe(retry);
+    expect(document.activeElement).not.toBe(document.querySelector("#stage-line"));
+  });
 });
 
 function ForcedChild() {

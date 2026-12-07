@@ -284,6 +284,7 @@ function FlowScreen() {
   useEffect(() => {
     if (!stageFocus.current) return;
     stageFocus.current = false;
+    if (document.querySelector("[data-error-boundary]")) return;
     stageRef.current?.focus({ preventScroll: true });
   }, [flow.stage]);
 
