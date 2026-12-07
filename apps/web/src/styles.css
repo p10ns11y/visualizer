@@ -194,7 +194,7 @@ input:focus-visible,
   background-color: var(--paper);
 }
 
-.view > .ask,
+.view .ask,
 .view > .edit,
 .view > .tools,
 .view > .handoff,
@@ -325,7 +325,7 @@ input:focus-visible,
 }
 
 .ask {
-  grid-template-rows: minmax(min-content, 1fr) minmax(0, auto);
+  grid-template-rows: minmax(calc(96px + 5rem), 1fr) minmax(0, auto);
 }
 
 .ask-body {
@@ -334,7 +334,6 @@ input:focus-visible,
 
 .ask .wire {
   min-height: 96px;
-  flex-shrink: 0;
 }
 
 .ask > .questions {
@@ -1385,7 +1384,7 @@ label[data-slot="card"]:has(:focus-visible) {
     overflow: visible;
   }
 
-  .view > .ask,
+  .view .ask,
   .view > .edit,
   .view > .tools,
   .view > .handoff,
@@ -1537,7 +1536,7 @@ label[data-slot="card"]:has(:focus-visible) {
     overflow: hidden;
   }
 
-  .screen:has([data-slot="step-bar"]) .view > .ask {
+  .screen:has([data-slot="step-bar"]) .view .ask {
     flex: 1 1 auto;
     min-height: 0;
     height: 100%;
@@ -1555,8 +1554,9 @@ label[data-slot="card"]:has(:focus-visible) {
   .screen:has([data-slot="step-bar"]) .ask-body {
     display: flex;
     flex-direction: column;
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     min-height: 0;
+    max-height: calc(100% - 96px - 2.75rem - var(--space-4));
     overflow: auto;
   }
 
@@ -1570,8 +1570,7 @@ label[data-slot="card"]:has(:focus-visible) {
   .screen:has([data-slot="step-bar"]) .ask .wire {
     flex: 1 1 auto;
     min-height: 96px;
-    flex-shrink: 0;
-    overflow: auto;
+    overflow: hidden;
   }
 
   .screen:has([data-slot="step-bar"]) .ask .wire[data-chrome="phone"] {
@@ -2110,7 +2109,8 @@ label[data-slot="card"]:has(:focus-visible) {
   margin-top: 0;
 }
 
-[data-slot="routing-decisions"].routing-shell {
+[data-slot="routing-decisions"].routing-shell,
+.routing-shell {
   display: contents;
 }
 

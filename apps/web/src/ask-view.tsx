@@ -167,6 +167,9 @@ export function AskView({
   return (
     <RoutingShell answers={answers} hasGaps={hasGaps}>
       <div className="ask" data-ask="true">
+        <div className="preview" data-preview={what ?? (answers.what !== undefined ? "text" : "empty")}>
+          <LiveFrame answers={answers} gaps={gaps} loading={loading} moment={moment} />
+        </div>
         <div className="ask-body">
           <div className="questions" data-questions="true">
             <p className="micro">Questions · {questions.length}</p>
@@ -182,9 +185,6 @@ export function AskView({
             <RoutingTrigger place="inline" />
             <RoutingPanel />
           </div>
-        </div>
-        <div className="preview" data-preview={what ?? (answers.what !== undefined ? "text" : "empty")}>
-          <LiveFrame answers={answers} gaps={gaps} loading={loading} moment={moment} />
         </div>
       </div>
     </RoutingShell>

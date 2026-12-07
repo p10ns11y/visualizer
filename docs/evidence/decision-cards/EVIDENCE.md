@@ -29,14 +29,26 @@ Median of 3 warmed runs, `node scripts/ttv/first-run.mjs`, one warm-up each.
 | Build | Runs (ms) | Median | Clicks | Steps |
 |---|---|---|---|---|
 | main `371c9ba` | 1826, 1846, 1848 | 1846 ms | 10 | 4 |
-| this branch | 1897, 1960, 1912 | 1912 ms | 10 | 4 |
+| this branch | 1828, 1814, 1779 | 1814 ms | 10 | 4 |
 
 No click or step was added; the budget is 10 clicks, 4 steps, baseline 1821 ms plus 1000 ms slack.
 
+## Live mockup height
+
+`.ask .wire` height in px after the Sensory layout (sticky 96 px minimum, routing trigger folded at 720 px, one lower scroll column). All values are at or above 96 px, so the 80 px guard holds.
+
+| Viewport | Collapsed, no gaps | Collapsed, with gaps | List open, no gaps | Gaps and list open |
+|---|---|---|---|---|
+| 320×640 | 96 | 96 | 96 | 96 |
+| 360×740 | 162.8 | 97.0 | 96 | 96 |
+| 1280×800 | 393.4 | 255.1 | 96 | 96 |
+
+`aria-controls` on the routing trigger still resolves while the list is collapsed (panel stays mounted and hidden).
+
 ## Shots and video
 
-At 1280, 390, 360 and 320: `decided-<width>.png` (a settled card with a pick and its note open) and `routing-<width>.png` (What in my words, routing list open). `decision-cards.webm` shows a settle, a pick, and the routing list.
+At 1280, 390, 360 and 320: `decided-<width>.png` (a settled card with a pick and its note open, still on asking) and `routing-<width>.png` (What in my words, routing list open). `decision-cards.webm` shows a settle, a pick, and the routing list.
 
 ## Notes
 
-At 390 and below the settled gap card and the routing list scroll inside bounded boxes so the preview keeps room. The 320x640 guard on the preview height in `in-my-words.spec.ts` is 48 px instead of 80 px, because the 44 px routing trigger shows there when What is in my words.
+The 80 px preview guard in `tests/design/in-my-words.spec.ts` is restored. At 720 px and below the routing trigger sits in the open-decisions header or the questions footer, not on a new row.

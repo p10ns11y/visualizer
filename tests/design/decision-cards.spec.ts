@@ -246,12 +246,15 @@ async function addReachGap(page: Page) {
       if (await choice.isVisible()) break;
     }
   }
+  await choice.scrollIntoViewIfNeeded();
   await choice.click();
   await expect(page.locator("[data-gap='hosting']")).toBeVisible();
 }
 
 async function routingTrigger(page: Page) {
-  return page.getByRole("button", { name: /Routing decisions ·/ });
+  const toggle = page.getByRole("button", { name: /Routing decisions ·/ });
+  await toggle.scrollIntoViewIfNeeded();
+  return toggle;
 }
 
 async function expectControlsWhileCollapsed(page: Page) {
