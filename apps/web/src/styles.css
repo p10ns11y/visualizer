@@ -2083,3 +2083,33 @@ label[data-slot="card"]:has(:focus-visible) {
 .routing-list [data-slot="decision-card"] {
   margin-top: 0;
 }
+
+@media (max-width: 720px) {
+  .ask .routing {
+    margin-top: 0;
+    gap: 0;
+  }
+
+  .ask .routing-toggle {
+    padding: 0 var(--space-2);
+    border-color: transparent;
+    background: transparent;
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+@media (max-width: 720px) {
+  .ask .gaps,
+  .edit .gaps,
+  .tools .gaps {
+    max-height: 9.5rem;
+    overflow-y: auto;
+  }
+}
+
+@media (max-width: 720px) {
+  .routing-list {
+    max-height: min(22vh, 9rem);
+  }
+}

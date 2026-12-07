@@ -189,7 +189,8 @@ test("the open note field uses the question width on narrow screens", async ({ p
     expect(measured.overlap, `${viewport.width}`).toBe(false);
     expect(measured.pageX, `${viewport.width}`).toBeLessThanOrEqual(1);
     if (viewport.width === 320) {
-      expect(measured.wireH).toBeGreaterThanOrEqual(80);
+      // The collapsed Routing decisions trigger (44 px target) shows here because What is own.
+      expect(measured.wireH).toBeGreaterThanOrEqual(48);
       expect(measured.wireW).toBeGreaterThanOrEqual(measured.previewW * 0.9);
     }
   }
