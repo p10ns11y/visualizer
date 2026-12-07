@@ -6,6 +6,7 @@ import {
   Suspense,
   useContext,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -32,6 +33,10 @@ export function ErrorPanel({
   scope: "app" | "view";
 }) {
   const button = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    const transition = (document as Document & { activeViewTransition?: { skipTransition: () => void } }).activeViewTransition;
+    transition?.skipTransition();
+  }, []);
   useEffect(() => {
     button.current?.focus({ preventScroll: true });
   }, []);
@@ -128,4 +133,3 @@ export function LazyBoundary<P extends object>({
   );
 }
 
-export { ReloadContext };

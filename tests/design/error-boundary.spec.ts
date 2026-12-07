@@ -34,6 +34,7 @@ test("Retry re-imports a failed lazy view", async ({ page }) => {
   const panel = page.locator("[data-error-boundary='view']");
   await expect(panel).toContainText(errorCopy);
   await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry", exact: true })).toBeFocused();
   await page.getByRole("button", { name: "Retry", exact: true }).click();
   await expect(panel).toHaveCount(0);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "editing");

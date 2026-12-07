@@ -202,6 +202,7 @@ input:focus-visible,
 .view > .handoff,
 .view > .build,
 .view > .stage-hold,
+.view > .error-panel,
 .view > *:has(> .stage-hold) {
   flex: 1 1 auto;
   min-height: 0;
@@ -1799,6 +1800,7 @@ label[data-slot="card"]:has(:focus-visible) {
   .screen:has([data-slot="step-bar"]) .view > .edit,
   .screen:has([data-slot="step-bar"]) .view > .tools,
   .screen:has([data-slot="step-bar"]) .view > .stage-hold,
+  .screen:has([data-slot="step-bar"]) .view > .error-panel,
   .screen:has([data-slot="step-bar"]) .view > *:has(> .stage-hold) {
     flex: 1 1 auto;
     min-height: 0;
@@ -2033,6 +2035,7 @@ label[data-slot="card"]:has(:focus-visible) {
   justify-items: start;
   gap: var(--space-3);
   min-height: 0;
+  height: 100%;
   padding: var(--space-4);
   background: var(--paper);
 }
