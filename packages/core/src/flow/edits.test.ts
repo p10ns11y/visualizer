@@ -8,6 +8,7 @@ import { trailFor } from "./stack.js";
 function inputs(what?: string): EditInputs {
   return {
     answers: what === undefined ? {} : answersOf({ what }),
+    decisions: {},
     design: emptyDesign,
     tools: emptyTools,
     modelId: "",

@@ -1,6 +1,5 @@
 {
   "id": "hard-problem",
-  "subset": true,
   "answers": {},
   "words": {
     "what": "One deterministic routing spec for Peramanathan's Grok Bots (44 profiles: 35 active workers, 4 retired, closed or expired, 5 rooms). Output is a single JSON document, routing-spec/v1: the one owner of each of 58 work types, the handoffs between owners, and the approval rule for every restricted action. Bots and people use it as a lookup; check.mjs verifies it.",

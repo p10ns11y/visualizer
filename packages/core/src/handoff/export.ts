@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { decisionIds, type Design, type DesignPage, type Place } from "../ask/gaps.js";
 import { ownChoice, questionIds, type Answers, type Choices, type QuestionId } from "../ask/questions.js";
+import { hasChoice } from "../decide/cards.js";
 import { designForTemplate } from "../edit/design.js";
 import { choicesFrom, toolPresets, type ToolChoices, type ToolId } from "../tools/presets.js";
 
@@ -25,7 +26,8 @@ export const HandoffDecisionSchema = z
     choice: z.string().min(1),
     note: z.string().min(1).optional(),
   })
-  .strict();
+  .strict()
+  .refine((item) => hasChoice(item.card, item.choice), { message: "unknown decision card or choice" });
 
 export type HandoffDecision = z.infer<typeof HandoffDecisionSchema>;
 
@@ -76,11 +78,6 @@ export const HandoffSchema = z
   .strict();
 
 export type Handoff = z.infer<typeof HandoffSchema>;
-
-export const handoffExtensions = {
-  decisions: "decisions" in HandoffSchema.shape,
-  words: "words" in HandoffSchema.shape,
-} as const;
 
 export type HandoffEnvelope = {
   handoff: Handoff;
@@ -134,8 +131,12 @@ function answersFor(answers: Answers, words: { [Id in QuestionId]?: string }): C
 function decisionsFor(
   decisions: readonly DecisionInput[] | undefined,
 ): Array<{ card: string; choice: string; note?: string }> {
+  const items = [...(decisions ?? [])];
+  if (items.length > 0 && items.every((item) => item.seq !== undefined)) {
+    items.sort((left, right) => (left.seq ?? 0) - (right.seq ?? 0));
+  }
   const latest = new Map<string, { card: string; choice: string; note?: string }>();
-  for (const item of decisions ?? []) {
+  for (const item of items) {
     const card = item.card.trim();
     const choice = item.choice.trim();
     if (card === "" || choice === "") continue;

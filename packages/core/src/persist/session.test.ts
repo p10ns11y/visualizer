@@ -7,6 +7,8 @@ import { emptyDesign } from "../ask/gaps.js";
 import { answerQuestion, answersOf, ownChoice, questionIds, type Answers } from "../ask/questions.js";
 import { setWords } from "../ask/words.js";
 import { emptyTools } from "../tools/presets.js";
+import { decide, noteDecision } from "../decide/records.js";
+import { handoffInputOf } from "../flow/context.js";
 import { handoffJson } from "../handoff/export.js";
 import {
   isFreshSession,
@@ -41,6 +43,7 @@ function sample(): Omit<StoredSession, "version"> {
   return {
     flow: started.state,
     answers: answersOf({ what: "webApp", who: "users" }),
+    decisions: {},
     design: { ...emptyDesign, settled: ["hosting"] },
     tools: { picked: ["react"] },
     modelId: "local-1",
@@ -99,6 +102,7 @@ describe("stored session", () => {
     const fresh = {
       flow: createFlow(),
       answers: {},
+      decisions: {},
       design: emptyDesign,
       tools: emptyTools,
       modelId: "",
@@ -130,12 +134,13 @@ describe("stored session", () => {
     const second = {
       flow: first.flow,
       answers: answersOf({ what: "webApp" as const, who: "users" as const }),
+      decisions: {},
       design: { ...emptyDesign, settled: ["hosting" as const] },
       tools: { picked: ["react" as const] },
       modelId: "local-1",
     };
-    const left = handoffJson(first);
-    const right = handoffJson(second);
+    const left = handoffJson(handoffInputOf(first));
+    const right = handoffJson(handoffInputOf(second));
     expect(left).toBe(right);
     expect(left).not.toMatch(/\d{4}-\d{2}-\d{2}|[0-9a-f]{8}-[0-9a-f]{4}-/i);
   });
@@ -144,24 +149,25 @@ describe("stored session", () => {
     const session = {
       flow: sample().flow,
       answers: answersOf({ what: "webApp", who: "users", hold: "records", reach: "page" }),
+      decisions: {},
       design: emptyDesign,
       tools: { picked: ["typescript" as const, "react" as const, "vite" as const] },
       modelId: "",
     };
     const digest = (value: string) => createHash("sha256").update(value).digest("hex");
     const recorded = "5e97d0e38eb59ab91b61311b7bef93e654996cdfdf7c9201a151572ed839c970";
-    expect(digest(handoffJson(session))).toBe(recorded);
+    expect(digest(handoffJson(handoffInputOf(session)))).toBe(recorded);
     const storage = memory();
     writeStoredSession(storage, session);
     const loaded = readStoredSession(storage);
     expect(loaded).not.toBeNull();
     if (loaded === null) return;
-    expect(digest(handoffJson(loaded))).toBe(recorded);
+    expect(digest(handoffJson(handoffInputOf(loaded)))).toBe(recorded);
   });
 
   it("a restored session produces the same handoff bytes", () => {
     const session = sample();
-    const before = handoffJson(session);
+    const before = handoffJson(handoffInputOf(session));
     const storage = memory();
     writeStoredSession(storage, session);
     const raw = storage.get() ?? "";
@@ -169,7 +175,7 @@ describe("stored session", () => {
     const loaded = readStoredSession(storage);
     expect(loaded).not.toBeNull();
     if (loaded === null) return;
-    expect(handoffJson(loaded)).toBe(before);
+    expect(handoffJson(handoffInputOf(loaded))).toBe(before);
   });
 
   it("long free-text answers survive save and restore intact", () => {
@@ -192,7 +198,7 @@ describe("stored session", () => {
     expect(loaded).not.toBeNull();
     if (loaded === null) return;
     expect(loaded.answers).toEqual(answers);
-    expect(handoffJson(loaded)).toBe(handoffJson(session));
+    expect(handoffJson(handoffInputOf(loaded))).toBe(handoffJson(handoffInputOf(session)));
   });
 
   it("swallows a write whose set() returns false", () => {
@@ -303,12 +309,7 @@ describe("event log cap", () => {
 
 describe("steps in the stored session", () => {
   function bytes(session: Omit<StoredSession, "version">) {
-    return handoffJson({
-      answers: session.answers,
-      design: session.design,
-      tools: session.tools,
-      modelId: session.modelId,
-    });
+    return handoffJson(handoffInputOf(session));
   }
 
   it("saves, restores and goes back with the handoff bytes unchanged", () => {
@@ -350,7 +351,7 @@ describe("steps in the stored session", () => {
     writeStoredSession(storage, session);
     const loaded = readStoredSession(storage);
     expect(loaded?.answers.what).toEqual({ card: "what", choice: "own", note: "a field ledger", by: "agent", seq: 2 });
-    expect(handoffJson(loaded as StoredSession)).toBe(handoffJson(session));
+    expect(handoffJson(handoffInputOf(loaded as StoredSession))).toBe(handoffJson(handoffInputOf(session)));
   });
 
   it("counts a typed note as work, and discards a malformed record", () => {
@@ -378,5 +379,47 @@ describe("steps in the stored session", () => {
     expect(readStoredSession(storage)).toBeNull();
     writeStoredSession(storage, { ...done, answers: setWords(done.answers, "what", "ok", "human") });
     expect(readStoredSession(storage)?.flow.stage).toBe(built.state.stage);
+  });
+});
+
+describe("decisions in the stored session", () => {
+  it("restores decision records with their note, by and seq", () => {
+    const storage = memory();
+    let decisions = decide({}, "hosting", "static-host", "agent");
+    decisions = decide(decisions, "layout", "grid");
+    decisions = noteDecision(decisions, "layout", "two columns");
+    writeStoredSession(storage, { ...sample(), decisions });
+    expect(readStoredSession(storage)?.decisions).toEqual(decisions);
+  });
+
+  it("restores an older session that has no decisions key as no decisions", () => {
+    const storage = memory();
+    writeStoredSession(storage, sample());
+    const raw = JSON.parse(storage.get() ?? "{}") as Record<string, unknown>;
+    delete raw.decisions;
+    storage.set(JSON.stringify(raw));
+    expect(readStoredSession(storage)?.decisions).toEqual({});
+  });
+
+  it("ignores a stored session whose decision names an unknown card, choice or key", () => {
+    for (const bad of [
+      { hosting: { card: "hosting", choice: "moon-base", by: "human", seq: 1 } },
+      { nope: { card: "nope", choice: "x", by: "human", seq: 1 } },
+      { layout: { card: "hosting", choice: "static-host", by: "human", seq: 1 } },
+      { hosting: { card: "hosting", choice: "static-host", by: "robot", seq: 1 } },
+    ]) {
+      const storage = memory();
+      writeStoredSession(storage, sample());
+      const raw = JSON.parse(storage.get() ?? "{}") as Record<string, unknown>;
+      raw.decisions = bad;
+      storage.set(JSON.stringify(raw));
+      expect(readStoredSession(storage)).toBeNull();
+    }
+  });
+
+  it("a session with only a decision is not fresh", () => {
+    const fresh = { ...sample(), flow: createFlow(), answers: {}, design: emptyDesign, tools: emptyTools, modelId: "" };
+    expect(isFreshSession({ ...fresh, decisions: {} })).toBe(true);
+    expect(isFreshSession({ ...fresh, decisions: decide({}, "hosting", "static-host") })).toBe(false);
   });
 });

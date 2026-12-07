@@ -155,14 +155,15 @@ describe("handoff with own words", () => {
 describe("hard-problem fixture", () => {
   const fixture = loadFixture("hard-problem.json");
 
-  it("keeps the subset sha and carries the four texts in the full body", () => {
-    expect(digest(buildFixtureHandoff(fixture))).toBe(emptyBody);
-    const full = buildFixtureHandoff({ ...fixture, subset: false });
-    const body = JSON.parse(full) as { answers: Record<string, string>; words: Record<string, string>; decisions: unknown[] };
+  it("carries the four texts and the seven cards in the hashed body", () => {
+    const full = buildFixtureHandoff(fixture);
+    expect(digest(full)).toBe("896f3060bc185e0274b829300d010c33cb5b50b6e7814786eb5032be6818cb55");
+    const body = JSON.parse(full) as { answers: Record<string, string>; words: Record<string, string>; decisions: { card: string }[] };
     expect(body.answers).toEqual({ what: "own", who: "own", hold: "own", reach: "own" });
     expect(Object.keys(body.words)).toEqual(["what", "who", "hold", "reach"]);
+    expect(body.decisions.map((item) => item.card)).toEqual(body.decisions.map((item) => item.card).sort());
     expect(body.decisions).toHaveLength(7);
-    expect(full).toBe(buildFixtureHandoff(structuredClone({ ...fixture, subset: false })));
+    expect(full).toBe(buildFixtureHandoff(structuredClone(fixture)));
     expect(full).not.toMatch(/"by"|"seq"/);
   });
 });
