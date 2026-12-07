@@ -45,12 +45,25 @@ Nothing. No idea, wording, flow, code or asset was taken from Kody, T3 Code or O
 
 Playwright `tests/design/in-my-words.spec.ts` checks the 44 px targets, selection not by colour alone, axe at 1280, 390 and 360, the start reason, an agent Start refused until What is set, and a still note reveal under reduced motion.
 
+## Narrow field width
+
+On 7 Dec 2026, Europe/Stockholm, a later pass moved the note field out of the chip row so it takes the full question width. Before/after widths for "A calm tool for a small studio":
+
+| Width | Field before | Field after | Share of the question |
+| --- | --- | --- | --- |
+| 390 | 66 px | 366 px | 18% → 100% |
+| 360 | 66 px | 336 px | 20% → 100% |
+| 320 | 66 px | 296 px | 22% → 100% |
+| 1280 | 326 px | 326 px | 100% (unchanged) |
+
+At 320 the mockup frame grew from 10 px tall to 98 px, and the selected chip is no longer clipped.
+
 ## Frames
 
-| Scene | 1280 before | 1280 after | 390 before | 390 after | 360 before | 360 after |
-| --- | --- | --- | --- | --- | --- | --- |
-| Asking, idle | [before](./before-1280-idle.png) | [after](./after-1280-idle.png) | [before](./before-390-idle.png) | [after](./after-390-idle.png) | [before](./before-360-idle.png) | [after](./after-360-idle.png) |
-| In my words | — | [after](./after-1280-own.png) | — | [after](./after-390-own.png) | — | [after](./after-360-own.png) |
+| Scene | 1280 before | 1280 after | 390 before | 390 after | 360 before | 360 after | 320 before | 320 after |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Asking, idle | [before](./before-1280-idle.png) | [after](./after-1280-idle.png) | [before](./before-390-idle.png) | [after](./after-390-idle.png) | [before](./before-360-idle.png) | [after](./after-360-idle.png) | [before](./before-320-idle.png) | [after](./after-320-idle.png) |
+| In my words | — | [after](./after-1280-own.png) | — | [after](./after-390-own.png) | — | [after](./after-360-own.png) | — | [after](./after-320-own.png) |
 
 Main has no In my words option, so there is no before frame for that scene.
 

@@ -210,18 +210,18 @@ export function QuestionStepper({
                   }}
                 />
               </div>
-              {current === ownChoice ? (
-                <NoteField
-                  label={ownLabelFor[question.id]}
-                  placeholder={ownPlaceholder[question.id]}
-                  value={wordsOf(answers, question.id)}
-                  onChange={(text) => onWords(question.id, text)}
-                  focusOnMount={focusOwn === question.id}
-                  onFocused={() => setFocusOwn(null)}
-                  note={question.id}
-                />
-              ) : null}
             </div>
+            {current === ownChoice ? (
+              <NoteField
+                label={ownLabelFor[question.id]}
+                placeholder={ownPlaceholder[question.id]}
+                value={wordsOf(answers, question.id)}
+                onChange={(text) => onWords(question.id, text)}
+                focusOnMount={focusOwn === question.id}
+                onFocused={() => setFocusOwn(null)}
+                note={question.id}
+              />
+            ) : null}
           </div>
         );
       })}

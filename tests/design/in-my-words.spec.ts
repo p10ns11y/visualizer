@@ -137,3 +137,60 @@ test("reduced motion keeps the note reveal still", async ({ page }) => {
   expect(sampled.maxDuration).toBeLessThanOrEqual(80);
   expect(sampled.animationName === "none" || sampled.animationName === "").toBe(true);
 });
+
+test("the open note field uses the question width on narrow screens", async ({ page }) => {
+  const text = "A calm tool for a small studio";
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 360, height: 844 },
+    { width: 320, height: 640 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await open(page);
+    await page.getByRole("radio", { name: "In my words", exact: true }).first().click();
+    const field = page.getByLabel("Describe what you are making");
+    await expect(field).toBeVisible();
+    await field.fill(text);
+    const measured = await page.evaluate(() => {
+      const question = document.querySelector("[data-current='true']") ?? document.querySelector(".question");
+      const note = document.querySelector("[data-slot='note-field']");
+      const chip = document.querySelector("[data-current='true'] label[data-slot='card'][data-selected='true']");
+      const scroller = document.querySelector("[data-current='true'] .chip-scroller");
+      const wire = document.querySelector(".ask .wire");
+      const preview = document.querySelector(".ask .preview");
+      if (chip instanceof HTMLElement) chip.scrollIntoView({ block: "nearest", inline: "nearest" });
+      const box = (el: Element | null) => {
+        if (el === null) return null;
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, w: r.width, h: r.height };
+      };
+      const q = box(question);
+      const n = box(note);
+      const c = box(chip);
+      const s = box(scroller);
+      const w = box(wire);
+      const p = box(preview);
+      const overlap = (a: typeof c, b: typeof n) =>
+        a !== null && b !== null && Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 1 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 1;
+      const chipVisible =
+        c !== null && s !== null && c.x >= s.x - 1 && c.x + c.w <= s.x + s.w + 1 && c.y >= s.y - 1 && c.y + c.h <= s.y + s.h + 1;
+      return {
+        fieldPct: q !== null && n !== null && q.w > 0 ? n.w / q.w : 0,
+        chipVisible,
+        overlap: overlap(c, n),
+        wireH: w?.h ?? 0,
+        wireW: w?.w ?? 0,
+        previewW: p?.w ?? 0,
+        pageX: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+      };
+    });
+    expect(measured.fieldPct, `${viewport.width}`).toBeGreaterThanOrEqual(0.9);
+    expect(measured.chipVisible, `${viewport.width}`).toBe(true);
+    expect(measured.overlap, `${viewport.width}`).toBe(false);
+    expect(measured.pageX, `${viewport.width}`).toBeLessThanOrEqual(1);
+    if (viewport.width === 320) {
+      expect(measured.wireH).toBeGreaterThanOrEqual(80);
+      expect(measured.wireW).toBeGreaterThanOrEqual(measured.previewW * 0.9);
+    }
+  }
+});

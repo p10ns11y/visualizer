@@ -470,6 +470,7 @@ label[data-slot="card"]:has(:focus-visible) {
 
 [data-slot="note-field"] {
   margin-top: 6px;
+  scroll-margin-bottom: 12px;
 }
 
 [data-slot="note-field"] textarea {
@@ -545,7 +546,7 @@ label[data-slot="card"]:has(:focus-visible) {
   line-height: 1.25;
   margin: 0;
   max-width: min(32rem, 100%);
-  font-size: var(--size-micro);
+  font-size: 12px;
   color: var(--muted);
   text-align: right;
 }
@@ -1586,6 +1587,14 @@ label[data-slot="card"]:has(:focus-visible) {
     align-items: center;
     gap: var(--space-2);
     min-width: 0;
+  }
+
+  .ask [data-slot="note-field"],
+  .edit [data-slot="note-field"],
+  .tools [data-slot="note-field"] {
+    flex: 1 1 100%;
+    min-width: 0;
+    width: 100%;
   }
 
   .ask .question-line .prompt,
