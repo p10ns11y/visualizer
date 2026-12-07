@@ -153,9 +153,15 @@ describe("handoff with own words", () => {
 });
 
 describe("hard-problem fixture", () => {
-  const fixture = loadFixture("hard-problem.json");
+  const subset = loadFixture("hard-problem.json");
+  const fixture = loadFixture("hard-problem-full.json");
 
-  it("carries the four texts and the seven cards in the hashed body", () => {
+  it("keeps the subset sha for the subset fixture", () => {
+    expect(subset.subset).toBe(true);
+    expect(digest(buildFixtureHandoff(subset))).toBe(emptyBody);
+  });
+
+  it("carries the four texts and the seven cards in the full fixture's hashed body", () => {
     const full = buildFixtureHandoff(fixture);
     expect(digest(full)).toBe("896f3060bc185e0274b829300d010c33cb5b50b6e7814786eb5032be6818cb55");
     const body = JSON.parse(full) as { answers: Record<string, string>; words: Record<string, string>; decisions: { card: string }[] };

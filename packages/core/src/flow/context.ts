@@ -64,6 +64,18 @@ const gapCardIds: ReadonlySet<string> = new Set(Object.keys(gapCards));
 const routingCardIds: ReadonlySet<string> = new Set(routingCards.map((card) => card.id));
 
 /**
+ * Open spec question (a): when the 7 routing cards show. This is the only
+ * place that decides it; the UI and `liveDecisions` both call it.
+ */
+export function routingCardsVisible(answers: Answers): boolean {
+  return answers.what?.choice === ownChoice;
+}
+
+/**
+ * Open spec question (b): whether a record is dropped when its card leaves the
+ * screen. `liveDecisions` is the only pruning point; the handoff, the session
+ * write and the What/Reset handlers all go through it.
+ *
  * The decisions whose card is on screen: a gap card once it is settled, and the
  * routing cards while What is in the person's own words. A record for a card
  * that left the screen (Reset, or a new What) is dropped.
@@ -74,7 +86,7 @@ export function liveDecisions(context: Pick<Context, "answers" | "decisions" | "
   for (const [card, record] of Object.entries(decisions)) {
     const onScreen =
       (gapCardIds.has(card) && design.settled.some((id) => id === card)) ||
-      (routingCardIds.has(card) && answers.what?.choice === ownChoice);
+      (routingCardIds.has(card) && routingCardsVisible(answers));
     if (onScreen) live[card] = record;
   }
   return Object.keys(live).length === Object.keys(decisions).length ? decisions : live;

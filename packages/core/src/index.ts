@@ -85,7 +85,7 @@ export {
   noteDecision,
 } from "./decide/records.js";
 export type { DecisionRecord, Decisions } from "./decide/records.js";
-export { changedContext, emptyContext, handoffInputOf, isEmptyContext, liveDecisions, restoredFocus } from "./flow/context.js";
+export { changedContext, emptyContext, handoffInputOf, isEmptyContext, liveDecisions, restoredFocus, routingCardsVisible } from "./flow/context.js";
 export type { Context } from "./flow/context.js";
 export { applyFlowEvent, createFlow, flowAtStage, flowCan, flowValueKey, readFlowValue } from "./flow/apply.js";
 export type { FlowConflict, FlowResult } from "./flow/apply.js";

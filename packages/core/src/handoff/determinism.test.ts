@@ -40,6 +40,10 @@ describe("handoff determinism", () => {
     expectIndependent("hard-problem");
   });
 
+  it("builds the full hard-problem fixture twice independently and matches its own golden sha", () => {
+    expectIndependent("hard-problem-full");
+  });
+
   it("excludes the export envelope from the hashed body", () => {
     const body = loadFixture("core-path.json");
     const { once } = buildFixtureTwice(body);
@@ -100,7 +104,7 @@ describe("handoff determinism", () => {
   });
 
   it("the hard-problem body matches across the direct, back-and-reenter, reload and undo paths", async () => {
-    const fixture = loadFixture("hard-problem.json");
+    const fixture = loadFixture("hard-problem-full.json");
     const { once } = buildFixtureTwice(fixture);
     expect(backAndReenterThenExport(fixture)).toBe(once);
     expect(await reloadThenExport(fixture)).toBe(once);

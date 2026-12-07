@@ -34,6 +34,7 @@ export type HandoffFixture = {
     readonly reach?: string;
   };
   decisions?: readonly DecisionInput[];
+  subset?: boolean;
   design?: Design;
   tools?: ToolChoices;
   modelId?: string;
@@ -70,6 +71,14 @@ function withWords(answers: Answers, words: HandoffFixture["words"]): Answers {
 }
 
 export function fixtureInput(fixture: HandoffFixture): HandoffInput {
+  if (fixture.subset === true) {
+    return {
+      answers: answersOf(fixture.answers),
+      design: fixture.design ?? emptyDesign,
+      tools: fixture.tools ?? emptyTools,
+      modelId: fixture.modelId,
+    };
+  }
   return {
     answers: withWords(answersOf(fixture.answers), fixture.words),
     decisions: fixture.decisions,
