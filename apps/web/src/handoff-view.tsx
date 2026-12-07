@@ -1,8 +1,9 @@
-import { handoffJson, type Answers, type Design, type ToolChoices } from "@visualizer/core";
+import { handoffInputOf, handoffJson, type Answers, type Design, type ToolChoices } from "@visualizer/core";
 import { useState } from "react";
 import { copyHandoff, downloadHandoff } from "./handoff-file.js";
 import { HandoffMark } from "./handoff-mark.js";
 import { FrameChrome } from "./motion/chrome.js";
+import { useDecisions } from "./ui/decisions.js";
 
 export function HandoffView({
   answers,
@@ -21,7 +22,8 @@ export function HandoffView({
   onClearSession?: () => void;
   moment?: string;
 }) {
-  const json = handoffJson({ answers, design, tools, modelId });
+  const { records } = useDecisions();
+  const json = handoffJson(handoffInputOf({ answers, decisions: records, design, tools, modelId }));
   const [ack, setAck] = useState(false);
   const [error, setError] = useState("");
   return (

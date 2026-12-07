@@ -1,10 +1,11 @@
 import { definePrimitive } from "@ui-sdk/core";
 import { createParts } from "@ui-sdk/react/primitive";
-import { gapReason, type Answers, type DecisionId } from "@visualizer/core";
+import { gapCards, gapReason, type Answers, type DecisionId } from "@visualizer/core";
 import { useEffect, useState } from "react";
 import { GapMotion } from "../motion/chrome.js";
 import { rememberGapRect } from "../motion/gap-rect.js";
 import { reducedMotion } from "../motion/reduce.js";
+import { ConnectedDecisionCard, RoutingDecisions } from "./decision-card.js";
 
 const washFullMs = 120;
 const washReducedMs = 80;
@@ -84,6 +85,7 @@ export function GapCards({
           >
             <span className="gap-kicker"><span className="gap-pip" aria-hidden="true" />{gap.settled ? "Settled" : "Open"}</span>
             <span className="gap-title">{gap.label}</span>
+            {gap.settled ? <ConnectedDecisionCard spec={gapCards[gap.id]} /> : null}
             {gap.settled ? null : <span className="gap-reason">{gapReason(gap.id, answers)}</span>}
             {gap.settled ? null : (
               <button
@@ -102,6 +104,7 @@ export function GapCards({
         </GapMotion>
       ))}
       </ul>
+      <RoutingDecisions answers={answers} />
     </div>
   );
 }

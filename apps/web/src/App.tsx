@@ -1,6 +1,12 @@
 import {
   answerQuestion,
   canStart,
+  changedContext,
+  confirmDecision,
+  decide,
+  emptyDecisions,
+  noteDecision,
+  restoredFocus,
   ownChoice,
   setWords,
   startReason,
@@ -29,6 +35,7 @@ import {
   createEditStack,
   createStepStack,
   type Answers,
+  type Decisions,
   type EditInputs,
   type EditStack,
   type Design,
@@ -52,6 +59,7 @@ import { takeGapRect } from "./motion/gap-rect.js";
 import { ScreenMark } from "./screen-mark.js";
 import { StageView } from "./view.js";
 import { ControlBar } from "./ui/control-bar.js";
+import { DecisionsProvider } from "./ui/decisions.js";
 import { GemLayer } from "./ui/gem-layer.js";
 import { LogStrip, rememberActivity, shownActivity, type ActivityLine } from "./ui/log-strip.js";
 import { QuestionStepBar, QuestionStepProvider, useStepIndex, useStepReset } from "./ui/question-stepper.js";
@@ -88,17 +96,6 @@ function historyIndex(): number {
   return typeof value === "number" ? value : 0;
 }
 
-function changedExisting(prior: EditInputs, next: EditInputs): boolean {
-  for (const id of questionIds) {
-    const held = prior.answers[id];
-    if (held !== undefined && (held.choice !== next.answers[id]?.choice || held.note !== next.answers[id]?.note)) return true;
-  }
-  if (prior.design.settled.length > 0 && JSON.stringify(prior.design) !== JSON.stringify(next.design)) return true;
-  if (prior.tools.picked.length > 0 && JSON.stringify(prior.tools) !== JSON.stringify(next.tools)) return true;
-  if (prior.modelId !== "" && prior.modelId !== next.modelId) return true;
-  return false;
-}
-
 function loadStoredSession() {
   return readStoredSession(sessionStore());
 }
@@ -122,6 +119,7 @@ function FlowScreen() {
   const stored = useRef(loadStoredSession());
   const [flow, setFlow] = useState<FlowState>(() => stored.current?.flow ?? createFlow());
   const [answers, setAnswers] = useState<Answers>(() => stored.current?.answers ?? {});
+  const [decisions, setDecisions] = useState<Decisions>(() => stored.current?.decisions ?? emptyDecisions);
   const [picked, setPicked] = useState<Answers>({});
   const [design, setDesign] = useState<Design>(() => stored.current?.design ?? emptyDesign);
   const [tools, setTools] = useState<ToolChoices>(() => stored.current?.tools ?? emptyTools);
@@ -137,6 +135,7 @@ function FlowScreen() {
   const layerRef = useRef<HTMLDivElement>(null);
   const designRef = useRef(design);
   const answersRef = useRef(answers);
+  const decisionsRef = useRef(decisions);
   const flowRef = useRef(flow);
   const sawAnswer = useRef(questionIds.some((id) => answers[id] !== undefined));
   const pendingDone = useRef(false);
@@ -180,6 +179,7 @@ function FlowScreen() {
   function readInputs(): EditInputs {
     return {
       answers: answersRef.current,
+      decisions: decisionsRef.current,
       design: designRef.current,
       tools: toolsRef.current,
       modelId: modelRef.current,
@@ -206,18 +206,18 @@ function FlowScreen() {
   useEffect(() => connectModelContext(document, trackAgentAct), []);
 
   useLayoutEffect(() => {
-    const session = { flow, answers, design, tools, modelId, steps: stack.current.trail() };
+    const session = { flow, answers, decisions, design, tools, modelId, steps: stack.current.trail() };
     const ok = writeStoredSession(sessionStore(), session);
     setUnsaved(!ok);
     if (ok && !isFreshSession(session) && writes.current > 0) savedStamp.current += 1;
     writes.current += 1;
-  }, [flow, answers, design, tools, modelId]);
+  }, [flow, answers, decisions, design, tools, modelId]);
 
   useEffect(() => {
     if (savedStamp.current === 0) return;
     const id = window.setTimeout(() => setSaved(savedStamp.current), savedDelay);
     return () => window.clearTimeout(id);
-  }, [flow, answers, design, tools, modelId]);
+  }, [flow, answers, decisions, design, tools, modelId]);
 
   useEffect(() => {
     if (notice === "cleared") undoRef.current?.focus({ preventScroll: true });
@@ -240,7 +240,7 @@ function FlowScreen() {
     if (active instanceof Element && active.closest("[data-slot='session-status']") !== null) {
       stageRef.current?.focus({ preventScroll: true });
     }
-  }, [answers, design, tools]);
+  }, [answers, decisions, design, tools]);
 
   useEffect(() => {
     stampHistory(flowRef.current.stage, false);
@@ -346,6 +346,7 @@ function FlowScreen() {
     const live: SessionSnapshot = structuredClone({
       flow: flowRef.current,
       answers: answersRef.current,
+      decisions: decisionsRef.current,
       design: designRef.current,
       tools: toolsRef.current,
       modelId: modelRef.current,
@@ -359,6 +360,7 @@ function FlowScreen() {
     const fresh = createFlow();
     flowRef.current = fresh;
     answersRef.current = {};
+    decisionsRef.current = emptyDecisions;
     designRef.current = emptyDesign;
     toolsRef.current = emptyTools;
     modelRef.current = "";
@@ -374,6 +376,7 @@ function FlowScreen() {
     clearBursts();
     setFlow(fresh);
     setAnswers({});
+    setDecisions(emptyDecisions);
     setPicked({});
     setDesign(emptyDesign);
     setTools(emptyTools);
@@ -401,6 +404,7 @@ function FlowScreen() {
     epoch.current = clearedEpoch.current;
     flowRef.current = saved.flow;
     answersRef.current = saved.answers;
+    decisionsRef.current = saved.decisions;
     designRef.current = saved.design;
     toolsRef.current = saved.tools;
     modelRef.current = saved.modelId;
@@ -419,6 +423,7 @@ function FlowScreen() {
     else jumpHistory(-cursor.current, returnToSaved);
     setFlow(saved.flow);
     setAnswers(saved.answers);
+    setDecisions(saved.decisions);
     setDesign(saved.design);
     setTools(saved.tools);
     setModelId(saved.modelId);
@@ -435,8 +440,9 @@ function FlowScreen() {
   function undoEdit() {
     const before = edits.current?.undo();
     if (before === undefined) return;
-    const currentAnswers = answersRef.current;
+    const current = readInputs();
     answersRef.current = before.answers;
+    decisionsRef.current = before.decisions;
     designRef.current = before.design;
     toolsRef.current = before.tools;
     modelRef.current = before.modelId;
@@ -444,13 +450,13 @@ function FlowScreen() {
     const actor = readActor();
     setSource(actor);
     setAnswers(before.answers);
+    setDecisions(before.decisions);
     setPicked({});
     setDesign(before.design);
     setTools(before.tools);
     setModelId(before.modelId);
     pushLine(actor, "undid a change", "undo");
-    const changed = questionIds.find((id) => currentAnswers[id]?.choice !== before.answers[id]?.choice && before.answers[id] !== undefined);
-    focusValue.current = changed === undefined ? null : (before.answers[changed]?.choice ?? null);
+    focusValue.current = restoredFocus(current, before);
     showNotice("undone");
   }
 
@@ -460,7 +466,7 @@ function FlowScreen() {
     editPrior.current = null;
     editHadTail.current = false;
     const next = readInputs();
-    const overwrite = prior !== null && (hadTail || changedExisting(prior, next));
+    const overwrite = prior !== null && (hadTail || changedContext(prior, next));
     edits.current?.record(next);
     if (overwrite) showNotice("edit");
     else edits.current?.reset(next);
@@ -572,6 +578,44 @@ function FlowScreen() {
     setAnswers(next);
   }
 
+  function onDecide(card: string, choice: string) {
+    const actor = readActor();
+    const current = decisionsRef.current;
+    const next = decide(current, card, choice, actor);
+    if (next === current) return;
+    if (noticeRef.current === "cleared") dismissNotice();
+    beginEdit();
+    decisionsRef.current = next;
+    setSource(actor);
+    setDecisions(next);
+    pushLine(actor, `decided ${card}: ${choice}`, "decide");
+    recordEdit();
+  }
+
+  function onDecisionNote(card: string, text: string) {
+    const current = decisionsRef.current;
+    const next = noteDecision(current, card, text, readActor());
+    if (next === current) return;
+    if (noticeRef.current === "cleared") dismissNotice();
+    decisionsRef.current = next;
+    setSource(readActor());
+    setDecisions(next);
+  }
+
+  function onConfirmDecision(card: string) {
+    if (readActor() !== "human") return;
+    const current = decisionsRef.current;
+    const next = confirmDecision(current, card);
+    if (next === current) return;
+    if (noticeRef.current === "cleared") dismissNotice();
+    beginEdit();
+    decisionsRef.current = next;
+    setSource("human");
+    setDecisions(next);
+    pushLine("human", `confirmed ${card}`, "decide");
+    recordEdit();
+  }
+
   function onDesign(update: (current: Design) => Design) {
     const current = designRef.current;
     const next = update(current);
@@ -668,6 +712,7 @@ function FlowScreen() {
         <StepTrail current={flow.stage} line={stack.current.line()} onGo={goStep} />
         <SaveMark stamp={saved} />
       </div>
+      <DecisionsProvider value={{ records: decisions, choose: onDecide, note: onDecisionNote, confirm: onConfirmDecision }}>
       <StageView
         flow={flow}
         answers={answers}
@@ -691,6 +736,7 @@ function FlowScreen() {
         loading={showPulse}
         moment={moment}
       />
+      </DecisionsProvider>
       <HoldChrome name="log">
         <LogStrip entries={shownActivity(activity, eventLogWindow)} />
       </HoldChrome>

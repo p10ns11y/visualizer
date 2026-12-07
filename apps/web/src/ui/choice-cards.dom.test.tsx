@@ -1,7 +1,7 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { QuestionChoices } from "./question-choice.js";
+import { ChoiceCards } from "./choice-cards.js";
 
 const options = [
   { value: "website", label: "Website" },
@@ -14,7 +14,7 @@ function Harness() {
   return (
     <>
       <p id="prompt">What are you making?</p>
-      <QuestionChoices labelledBy="prompt" value={value} options={options} onChoose={setValue} />
+      <ChoiceCards labelledBy="prompt" value={value} options={options} onChoose={setValue} />
     </>
   );
 }
@@ -39,7 +39,7 @@ function selected(): string[] {
   );
 }
 
-describe("question choice cards", () => {
+describe("choice cards", () => {
   let root: Root;
   let host: HTMLDivElement;
 
