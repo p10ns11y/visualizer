@@ -107,6 +107,9 @@ export function PreviewFrame({
       data-wire={wire}
       data-loading={loading ? "true" : "false"}
       data-moment={moment === "" ? undefined : moment}
+      role="region"
+      aria-label="Preview"
+      tabIndex={0}
     >
       {showBar ? (
         <div className="chrome-bar">

@@ -59,7 +59,9 @@ a:focus-visible,
 input:focus-visible,
 .stage:focus-visible,
 [role="radio"]:focus-visible,
-[role="tab"]:focus-visible {
+[role="tab"]:focus-visible,
+.handoff pre:focus-visible,
+.wire:focus-visible {
   outline: 2px solid var(--teal);
   outline-offset: 2px;
 }
@@ -199,9 +201,17 @@ input:focus-visible,
 .view > .tools,
 .view > .handoff,
 .view > .build,
-.view > .stage-hold {
+.view > .stage-hold,
+.view > *:has(> .stage-hold) {
   flex: 1 1 auto;
   min-height: 0;
+}
+
+.view > *:has(> .stage-hold) {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
 }
 
 .view > button {
@@ -1374,7 +1384,8 @@ label[data-slot="card"]:has(:focus-visible) {
   .view > .tools,
   .view > .handoff,
   .view > .build,
-  .view > .stage-hold {
+  .view > .stage-hold,
+  .view > *:has(> .stage-hold) {
     flex: none;
     height: auto;
     overflow: visible;
@@ -1787,12 +1798,18 @@ label[data-slot="card"]:has(:focus-visible) {
 
   .screen:has([data-slot="step-bar"]) .view > .edit,
   .screen:has([data-slot="step-bar"]) .view > .tools,
-  .screen:has([data-slot="step-bar"]) .view > .stage-hold {
+  .screen:has([data-slot="step-bar"]) .view > .stage-hold,
+  .screen:has([data-slot="step-bar"]) .view > *:has(> .stage-hold) {
     flex: 1 1 auto;
     min-height: 0;
     min-width: 0;
     height: 100%;
     overflow: hidden;
+  }
+
+  .screen:has([data-slot="step-bar"]) .view > *:has(> .stage-hold) {
+    display: flex;
+    flex-direction: column;
   }
 
   .screen:has([data-slot="step-bar"]) .edit > .preview,
@@ -2005,3 +2022,21 @@ label[data-slot="card"]:has(:focus-visible) {
     display: none;
   }
 }
+
+.error-shell {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.error-panel {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: var(--space-3);
+  min-height: 0;
+  padding: var(--space-4);
+}
+
+.error-panel p {
+  margin: 0;
+}
+

@@ -14,7 +14,7 @@ import {
   type ToolChoices,
   type ViewNode,
 } from "@visualizer/core";
-import { lazy, Suspense } from "react";
+import { lazy } from "react";
 import { createPortal } from "react-dom";
 import { AskView } from "./ask-view.js";
 import { BuildView } from "./build-view.js";
@@ -22,9 +22,21 @@ import { StageBody } from "./motion/chrome.js";
 import { HandoffView } from "./handoff-view.js";
 import { StageMark } from "./stage-mark.js";
 import { GemMark } from "./ui/gem-mark.js";
+import { LazyBoundary } from "./error-boundary.js";
+import { takeForceError } from "./force-error.js";
 
-const EditView = lazy(() => import("./edit-view.js"));
-const ToolsView = lazy(() => import("./tools-view.js"));
+function loadEdit() {
+  if (takeForceError("import")) return Promise.reject(new Error("forced"));
+  return import("./edit-view.js");
+}
+
+function loadTools() {
+  if (takeForceError("import")) return Promise.reject(new Error("forced"));
+  return import("./tools-view.js");
+}
+
+const EditView = lazy(loadEdit);
+const ToolsView = lazy(loadTools);
 
 function laterCopy(tools: ToolChoices, modelId: string): { tools: string; model: string } {
   const picked = toolPresets.filter((tool) => tools.picked.includes(tool.id)).map((tool) => tool.label);
@@ -104,32 +116,38 @@ function ViewNodeView({
       );
     case "edit":
       return (
-        <Suspense fallback={<StageHold />}>
-          <EditView
-            answers={answers}
-            design={design}
-            tools={tools}
-            onAnswer={onAnswer}
-            onWords={onWords}
-            onDesign={onDesign}
-            chips={chips}
-            moment={moment}
-          />
-        </Suspense>
+        <LazyBoundary
+          load={loadEdit}
+          view={EditView}
+          fallback={<StageHold />}
+          props={{
+            answers,
+            design,
+            tools,
+            onAnswer,
+            onWords,
+            onDesign,
+            chips,
+            moment,
+          }}
+        />
       );
     case "tools":
       return (
-        <Suspense fallback={<StageHold />}>
-          <ToolsView
-            answers={answers}
-            design={design}
-            tools={tools}
-            onAnswer={onAnswer}
-            onWords={onWords}
-            onDesign={onDesign}
-            onTools={onTools}
-          />
-        </Suspense>
+        <LazyBoundary
+          load={loadTools}
+          view={ToolsView}
+          fallback={<StageHold />}
+          props={{
+            answers,
+            design,
+            tools,
+            onAnswer,
+            onWords,
+            onDesign,
+            onTools,
+          }}
+        />
       );
     case "handoff":
       return (
