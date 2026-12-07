@@ -42,7 +42,7 @@ import {
   type StoredSession,
   type ToolChoices,
 } from "@visualizer/core";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { connectModelContext } from "./agent.js";
 import { readActor, trackAgentAct, watchAgentActs } from "./motion/agent-watch.js";
 import { burst, clearBursts } from "./motion/burst.js";
@@ -58,13 +58,23 @@ import { QuestionStepBar, QuestionStepProvider, useStepIndex, useStepReset } fro
 import { SaveMark } from "./ui/save-mark.js";
 import { SessionStatus, type Notice } from "./ui/session-status.js";
 import { StepTrail } from "./ui/step-trail.js";
+import { LazyBoundary } from "./error-boundary.js";
+import { ForcedThrow, takeForceError } from "./force-error.js";
 
 const savedDelay = 600;
 
-const SettingsDialog = lazy(() => import("./settings-dialog.js"));
-const GemSwatch = import.meta.env.DEV
-  ? lazy(() => import("./ui/gem-swatch.js").then((mod) => ({ default: mod.GemSwatch })))
-  : null;
+function loadSettings() {
+  if (takeForceError("import")) return Promise.reject(new Error("forced"));
+  return import("./settings-dialog.js");
+}
+
+function loadGemSwatch() {
+  if (takeForceError("import")) return Promise.reject(new Error("forced"));
+  return import("./ui/gem-swatch.js").then((mod) => ({ default: mod.GemSwatch }));
+}
+
+const SettingsDialog = lazy(loadSettings);
+const GemSwatchView = import.meta.env.DEV ? lazy(loadGemSwatch) : null;
 
 function gemSwatchRequested(): boolean {
   return import.meta.env.DEV && new URLSearchParams(window.location.search).get("swatch") === "gems";
@@ -104,12 +114,8 @@ function loadStoredSession() {
 }
 
 export function App() {
-  if (GemSwatch !== null && gemSwatchRequested()) {
-    return (
-      <Suspense fallback={null}>
-        <GemSwatch />
-      </Suspense>
-    );
+  if (import.meta.env.DEV && gemSwatchRequested()) {
+    return <LazyBoundary load={loadGemSwatch} view={GemSwatchView ?? undefined} fallback={null} props={{}} />;
   }
   return (
     <QuestionStepProvider>
@@ -628,6 +634,7 @@ function FlowScreen() {
 
   return (
     <main className="screen" data-screen="flow" data-scroll="false" data-loading={showPulse ? "true" : "false"}>
+      <ForcedThrow />
       <ScreenMark snapshot={JSON.stringify(snap)} />
       <header className="topbar">
         <HoldChrome name="title">
@@ -654,14 +661,17 @@ function FlowScreen() {
           />
         </HoldChrome>
         {settingsOpen ? (
-          <Suspense fallback={null}>
-            <SettingsDialog
-              open={settingsOpen}
-              mode={flow.mode}
-              onOpenChange={setSettingsOpen}
-              onToggleMode={() => send({ type: "TOGGLE_MODE" })}
-            />
-          </Suspense>
+          <LazyBoundary
+            load={loadSettings}
+            view={SettingsDialog}
+            fallback={null}
+            props={{
+              open: settingsOpen,
+              mode: flow.mode,
+              onOpenChange: setSettingsOpen,
+              onToggleMode: () => send({ type: "TOGGLE_MODE" }),
+            }}
+          />
         ) : null}
       </header>
       <div className="subbar">

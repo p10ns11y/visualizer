@@ -1,8 +1,36 @@
-import { handoffJson, type Answers, type Design, type ToolChoices } from "@visualizer/core";
+import {
+  handoffJson,
+  HandoffSchema,
+  type Answers,
+  type Design,
+  type ToolChoices,
+} from "@visualizer/core";
 import { useState } from "react";
+import { ErrorPanel, useReloadApp } from "./error-boundary.js";
+import { takeForceError } from "./force-error.js";
 import { copyHandoff, downloadHandoff } from "./handoff-file.js";
 import { HandoffMark } from "./handoff-mark.js";
 import { FrameChrome } from "./motion/chrome.js";
+
+function exportHandoff(
+  answers: Answers,
+  design: Design,
+  tools: ToolChoices,
+  modelId: string,
+): string | null {
+  if (takeForceError("handoff")) {
+    try {
+      HandoffSchema.parse({});
+    } catch {
+      return null;
+    }
+  }
+  try {
+    return handoffJson({ answers, design, tools, modelId });
+  } catch {
+    return null;
+  }
+}
 
 export function HandoffView({
   answers,
@@ -21,15 +49,25 @@ export function HandoffView({
   onClearSession?: () => void;
   moment?: string;
 }) {
-  const json = handoffJson({ answers, design, tools, modelId });
+  const json = exportHandoff(answers, design, tools, modelId);
+  const reload = useReloadApp();
   const [ack, setAck] = useState(false);
   const [error, setError] = useState("");
+  if (json === null) {
+    return (
+      <div className="handoff" data-handoff="true">
+        <ErrorPanel action="Reload" onAction={reload} scope="view" />
+      </div>
+    );
+  }
   return (
     <div className="handoff" data-handoff="true">
       <FrameChrome>
       <div className="handoff-card" data-moment={moment === "" ? undefined : moment}>
         <HandoffMark handoff={json}>
-          <pre>{json}</pre>
+          <pre aria-label="Handoff" tabIndex={0} role="region">
+            {json}
+          </pre>
         </HandoffMark>
         <label className="model-line">
           Model

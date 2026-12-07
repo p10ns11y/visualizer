@@ -42,7 +42,7 @@ test("axe stays clean at 1280, 390 and 360 with own words open", async ({ page }
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
-    { width: 360, height: 844 },
+    { width: 360, height: 740 },
   ]) {
     await page.setViewportSize(viewport);
     await open(page);
