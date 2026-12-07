@@ -9,8 +9,8 @@ import { answerQuestion, answersOf, ownChoice, questions, type Answers } from ".
 import { canStart, hasAnswers, isAnswered, setWords, wordsOf } from "./words.js";
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-const corePath = "5e97d0e38eb59ab91b61311b7bef93e654996cdfdf7c9201a151572ed839c970";
-const emptyBody = "8157d97446b6a3abca3b68f8ae6c923d54af9ed655081c507ed78de4d2aebac6";
+const corePath = "2cbd7dd0f98e081a1e2cf2077df08adb402040562c70ac5335cabbfa3b0a8345";
+const emptyBody = "6537d6f54eee46d79ef9c82b6a2cbfd53a7f764260aa972f04bf99f31770fa32";
 
 function handoff(answers: Answers, picked: Array<"typescript" | "react" | "vite"> = []) {
   return handoffJson({ answers, design: emptyDesign, tools: { picked } });
@@ -104,15 +104,26 @@ describe("handoff with own words", () => {
 
   it("quotes normalized text beside the own choice, after answers", () => {
     const body = JSON.parse(handoff(own("  café\r\nNext.  "))) as Record<string, unknown>;
-    expect(Object.keys(body)).toEqual(["model", "answers", "words", "design", "tools"]);
+    expect(Object.keys(body)).toEqual(["model", "answers", "words", "open", "design", "tools"]);
     expect(body.answers).toEqual({ what: "own" });
     expect(body.words).toEqual({ what: "café\nNext." });
   });
 
   it("omits an own choice without text and empty keys", () => {
     const empty = answerQuestion({}, "what", ownChoice);
-    expect(handoff(empty)).toBe(handoff({}));
-    expect(handoff(own("   "))).toBe(handoff({}));
+    const body = JSON.parse(handoff(empty)) as { answers: unknown; open: { id: string }[] };
+    expect(body.answers).toEqual({});
+    expect(body.open.map((item) => item.id)).toEqual([
+      "bot-design-owner",
+      "build-ask-path",
+      "company-audit-record-writer",
+      "creative-room-lead",
+      "cross-domain-poster",
+      "plsi-outbound-approval",
+      "x-topic-tracking",
+    ]);
+    expect(handoff(own("   "))).toBe(handoff(empty));
+    expect(JSON.parse(handoff({})).open).toEqual([]);
   });
 
   it("matches across text variants of the same words", () => {
@@ -163,7 +174,7 @@ describe("hard-problem fixture", () => {
 
   it("carries the four texts and the seven cards in the full fixture's hashed body", () => {
     const full = buildFixtureHandoff(fixture);
-    expect(digest(full)).toBe("896f3060bc185e0274b829300d010c33cb5b50b6e7814786eb5032be6818cb55");
+    expect(digest(full)).toBe("bf056805ea55d0ae88b6d1368a67521b51165b9fe8fe2bfb26632136b8c08815");
     const body = JSON.parse(full) as { answers: Record<string, string>; words: Record<string, string>; decisions: { card: string }[] };
     expect(body.answers).toEqual({ what: "own", who: "own", hold: "own", reach: "own" });
     expect(Object.keys(body.words)).toEqual(["what", "who", "hold", "reach"]);

@@ -1,4 +1,4 @@
-import { emptyDesign, emptyTools, storedSessionKey } from "@visualizer/core";
+import { emptyDecisions, emptyDesign, emptyTools, storedSessionKey } from "@visualizer/core";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -7,6 +7,7 @@ import { errorCopy } from "./error-copy.js";
 import { LazyBoundary, Root } from "./error-boundary.js";
 import { clearForceError, peekForceError } from "./force-error.js";
 import { HandoffView } from "./handoff-view.js";
+import { DecisionsProvider } from "./ui/decisions.js";
 
 describe("error boundary", () => {
   let root: Root;
@@ -127,13 +128,23 @@ describe("error boundary", () => {
     act(() =>
       root.render(
         <Root>
-          <HandoffView
-            answers={{}}
-            design={emptyDesign}
-            tools={emptyTools}
-            modelId=""
-            onModel={() => undefined}
-          />
+          <DecisionsProvider
+            value={{
+              records: emptyDecisions,
+              choose: () => false,
+              note: () => undefined,
+              confirm: () => undefined,
+            }}
+          >
+            <HandoffView
+              answers={{}}
+              design={emptyDesign}
+              tools={emptyTools}
+              modelId=""
+              onModel={() => undefined}
+              onDesign={() => undefined}
+            />
+          </DecisionsProvider>
         </Root>,
       ),
     );

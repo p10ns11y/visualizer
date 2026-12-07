@@ -2,6 +2,8 @@ import { z } from "zod";
 import { decisionIds, type Design, type DesignPage, type Place } from "../ask/gaps.js";
 import { ownChoice, questionIds, type Answers, type Choices, type QuestionId } from "../ask/questions.js";
 import { hasChoice } from "../decide/cards.js";
+import { openDecisionList } from "../decide/open.js";
+import { type Decisions } from "../decide/records.js";
 import { designForTemplate } from "../edit/design.js";
 import { choicesFrom, toolPresets, type ToolChoices, type ToolId } from "../tools/presets.js";
 
@@ -72,6 +74,14 @@ export const HandoffSchema = z
     answers: HandoffAnswersSchema,
     words: HandoffWordsSchema.optional(),
     decisions: z.array(HandoffDecisionSchema).optional(),
+    open: z.array(
+      z
+        .object({
+          id: z.string().min(1),
+          label: z.string().min(1),
+        })
+        .strict(),
+    ),
     design: HandoffDesignSchema,
     tools: z.array(z.enum(toolIds)),
   })
@@ -171,15 +181,37 @@ function settledFor(settled: Design["settled"]): Array<(typeof decisionIds)[numb
   return [...settled].sort();
 }
 
+
+function recordsForOpen(decisions: readonly DecisionInput[] | undefined): Decisions {
+  const out: { [card: string]: Decisions[string] } = {};
+  let seq = 0;
+  for (const item of decisions ?? []) {
+    seq += 1;
+    const by = item.by === "agent" ? "agent" : "human";
+    const note = normalizeText(item.note ?? "");
+    out[item.card] =
+      note === ""
+        ? { card: item.card, choice: item.choice, by, seq: item.seq ?? seq }
+        : { card: item.card, choice: item.choice, note, by, seq: item.seq ?? seq };
+  }
+  return out;
+}
+
 export function buildHandoff(input: HandoffInput): Handoff {
   const current = designForTemplate(input.design, input.answers.what?.choice);
   const words = exportWords(input.answers);
   const decisions = decisionsFor(input.decisions);
+  const open = openDecisionList({
+    answers: input.answers,
+    decisions: recordsForOpen(input.decisions),
+    design: current,
+  });
   const body = {
     model: modelTag(input.modelId),
     answers: answersFor(input.answers, words),
     ...(Object.keys(words).length > 0 ? { words } : {}),
     ...(decisions.length > 0 ? { decisions } : {}),
+    open,
     design: {
       settled: settledFor(current.settled),
       selected: current.selected ?? "",

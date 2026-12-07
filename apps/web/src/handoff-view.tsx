@@ -1,7 +1,13 @@
+import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field";
+import { Input } from "@ui-sdk/react/input";
 import {
   handoffInputOf,
   handoffJson,
   HandoffSchema,
+  listedGaps,
+  openDecisionList,
+  openDecisionWarning,
+  settleDecision,
   type Answers,
   type Decisions,
   type Design,
@@ -14,6 +20,7 @@ import { copyHandoff, downloadHandoff } from "./handoff-file.js";
 import { HandoffMark } from "./handoff-mark.js";
 import { FrameChrome } from "./motion/chrome.js";
 import { useDecisions } from "./ui/decisions.js";
+import { GapCards } from "./ui/gap-card.js";
 
 function exportHandoff(
   answers: Answers,
@@ -42,6 +49,7 @@ export function HandoffView({
   tools,
   modelId,
   onModel,
+  onDesign,
   onClearSession,
   moment = "",
 }: {
@@ -50,6 +58,7 @@ export function HandoffView({
   tools: ToolChoices;
   modelId: string;
   onModel: (modelId: string) => void;
+  onDesign: (update: (current: Design) => Design) => void;
   onClearSession?: () => void;
   moment?: string;
 }) {
@@ -58,6 +67,9 @@ export function HandoffView({
   const reload = useReloadApp();
   const [ack, setAck] = useState(false);
   const [error, setError] = useState("");
+  const open = openDecisionList({ answers, decisions: records, design });
+  const warning = openDecisionWarning(open);
+  const cards = listedGaps(answers, design);
   if (json === null) {
     return (
       <div className="handoff" data-handoff="true">
@@ -67,6 +79,12 @@ export function HandoffView({
   }
   return (
     <div className="handoff" data-handoff="true">
+      {warning === "" ? null : (
+        <p className="handoff-warning" data-open-warning="" role="status">
+          {warning}
+        </p>
+      )}
+      <GapCards gaps={cards} answers={answers} onSettle={(id) => onDesign((current) => settleDecision(current, id))} />
       <FrameChrome>
       <div className="handoff-card" data-moment={moment === "" ? undefined : moment}>
         <HandoffMark handoff={json}>
@@ -74,14 +92,13 @@ export function HandoffView({
             {json}
           </pre>
         </HandoffMark>
-        <label className="model-line">
-          Model
-          <input
-            aria-label="Model"
-            value={modelId}
-            onChange={(event) => onModel(event.target.value)}
-          />
-        </label>
+        <Field className="model-line">
+          <FieldLabel>Model</FieldLabel>
+          <Input aria-label="Model" value={modelId} onValueChange={onModel} />
+          {modelId.trim() === "" ? (
+            <FieldDescription data-model-prompt="">Name the model that takes this handoff.</FieldDescription>
+          ) : null}
+        </Field>
         <div className="handoff-actions">
           <button
             type="button"

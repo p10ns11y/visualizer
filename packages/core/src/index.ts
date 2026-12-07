@@ -75,6 +75,8 @@ export {
 export type { DecisionInput, Handoff, HandoffDecision, HandoffEnvelope, HandoffInput } from "./handoff/export.js";
 export { cardSpec, gapCards, hasChoice, routingCards } from "./decide/cards.js";
 export type { CardChoice, CardSpec } from "./decide/cards.js";
+export { openDecisionList, openDecisionWarning } from "./decide/open.js";
+export type { OpenDecision } from "./decide/open.js";
 export {
   confirmDecision,
   confirmedDecisions,
