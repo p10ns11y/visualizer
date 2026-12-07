@@ -1152,6 +1152,28 @@ label[data-slot="card"]:has(:focus-visible) {
   .handoff [data-settled="false"] .gap-reason {
     display: none;
   }
+
+  .handoff [data-slot="gap-card"][data-settled="true"] {
+    grid-column: 1 / -1;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--space-2);
+    row-gap: 0;
+    padding-block: var(--space-2);
+  }
+
+  .handoff [data-settled="true"] .gap-title {
+    grid-column: 2;
+  }
+
+  .handoff [data-settled="true"] [data-slot="decision-card"] {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: var(--space-3);
+    margin-top: var(--space-1);
+  }
 }
 
 .handoff-card {
@@ -1178,6 +1200,24 @@ label[data-slot="card"]:has(:focus-visible) {
   font-family: var(--font-mono);
   font-size: var(--size-ui-min);
   white-space: pre-wrap;
+}
+
+@media (min-width: 721px) {
+  .handoff {
+    --reserve: 0rem;
+  }
+
+  .handoff:has([data-gap]) {
+    --reserve: 3.3rem;
+  }
+
+  .handoff:has([data-settled="true"]) {
+    --reserve: 9.5rem;
+  }
+
+  .handoff pre {
+    max-height: clamp(9rem, calc(100svh - 32rem - var(--reserve)), 18rem);
+  }
 }
 
 .handoff pre::before,

@@ -1,0 +1,29 @@
+{
+  "model": "unset",
+  "answers": {
+    "what": "webApp",
+    "who": "users",
+    "hold": "records",
+    "reach": "page"
+  },
+  "open": [
+    {
+      "id": "auth",
+      "label": "Auth"
+    },
+    {
+      "id": "hosting",
+      "label": "Hosting"
+    }
+  ],
+  "design": {
+    "settled": [
+      "dataSource"
+    ],
+    "selected": "",
+    "places": {},
+    "pages": [],
+    "reading": ""
+  },
+  "tools": []
+}

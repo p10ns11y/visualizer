@@ -1,0 +1,1 @@
+- Decide Data source on Done. The settled row stays one compact card, Auth and Hosting stay above the log, and Copy and Download still export the same JSON.

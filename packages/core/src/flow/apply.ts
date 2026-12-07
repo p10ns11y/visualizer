@@ -68,7 +68,7 @@ export function flowValueKey(value: unknown): string {
   return `${read.stage}|${read.motion}|${read.mode}`;
 }
 
-function storedValue(state: FlowState): { stage: string | Record<string, FlowMotion>; mode: FlowMode } {
+export function storedValue(state: FlowState): { stage: string | Record<string, FlowMotion>; mode: FlowMode } {
   switch (state.stage) {
     case "done":
       return { stage: "done", mode: state.mode };

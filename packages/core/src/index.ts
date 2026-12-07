@@ -91,6 +91,8 @@ export { changedContext, emptyContext, handoffInputOf, isEmptyContext, liveDecis
 export type { Context } from "./flow/context.js";
 export { applyFlowEvent, createFlow, flowAtStage, flowCan, flowValueKey, readFlowValue } from "./flow/apply.js";
 export type { FlowConflict, FlowResult } from "./flow/apply.js";
+export { applySession, contextEventTypes, createSession, sessionMachine } from "./flow/session.js";
+export type { ContextEvent, SessionEvent, SessionState } from "./flow/session.js";
 export {
   FlowEventSchema,
   FlowLogEntrySchema,
