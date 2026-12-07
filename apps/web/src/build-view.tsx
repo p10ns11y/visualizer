@@ -1,25 +1,31 @@
 import {
   buildPlate,
+  listedGaps,
+  settleDecision,
   type Answers,
   type Design,
   type FlowState,
   type ToolChoices,
 } from "@visualizer/core";
 import { GemMark } from "./ui/gem-mark.js";
+import { GapCards } from "./ui/gap-card.js";
 
 export function BuildView({
   answers,
   design,
   tools,
   motion,
+  onDesign,
 }: {
   answers: Answers;
   design: Design;
   tools: ToolChoices;
   motion: FlowState["motion"];
+  onDesign: (update: (current: Design) => Design) => void;
 }) {
   const plate = buildPlate(answers, design, tools);
   const empty = plate.parts.length === 0;
+  const cards = listedGaps(answers, design);
   return (
     <div className="build" data-build="" data-motion={motion} data-empty={empty ? "true" : "false"}>
       <div className="build-card">
@@ -69,6 +75,11 @@ export function BuildView({
           </div>
         )}
       </div>
+      <GapCards
+        gaps={cards}
+        answers={answers}
+        onSettle={(id) => onDesign((current) => settleDecision(current, id))}
+      />
     </div>
   );
 }

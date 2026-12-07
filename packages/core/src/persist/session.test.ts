@@ -155,7 +155,7 @@ describe("stored session", () => {
       modelId: "",
     };
     const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-    const recorded = "5e97d0e38eb59ab91b61311b7bef93e654996cdfdf7c9201a151572ed839c970";
+    const recorded = "2cbd7dd0f98e081a1e2cf2077df08adb402040562c70ac5335cabbfa3b0a8345";
     expect(digest(handoffJson(handoffInputOf(session)))).toBe(recorded);
     const storage = memory();
     writeStoredSession(storage, session);

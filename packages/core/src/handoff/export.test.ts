@@ -24,6 +24,10 @@ describe("handoff", () => {
       pages: [],
       reading: "",
     });
+    expect(unset.open).toEqual([
+      { id: "auth", label: "Auth" },
+      { id: "hosting", label: "Hosting" },
+    ]);
     expect(unset.tools).toEqual([]);
     const home = homePlace(2);
     const moved = openElementPage(
@@ -84,6 +88,37 @@ describe("handoff", () => {
     vi.unstubAllGlobals();
   });
 });
+
+
+  it("lists unresolved cards in open and keeps by and seq out of the body", () => {
+    const unanswered = JSON.parse(
+      handoffJson({
+        answers: answersOf({ what: "webApp" as const, who: "users" as const, hold: "records" as const, reach: "page" as const }),
+        design: emptyDesign,
+        tools: emptyTools,
+      }),
+    );
+    expect(unanswered.open).toEqual([
+      { id: "dataSource", label: "Data source" },
+      { id: "auth", label: "Auth" },
+      { id: "hosting", label: "Hosting" },
+    ]);
+    const settled = JSON.parse(
+      handoffJson({
+        answers: answersOf({ what: "webApp" as const, who: "users" as const, hold: "records" as const, reach: "page" as const }),
+        decisions: [{ card: "hosting", choice: "static-host", by: "human", seq: 3 }],
+        design: { ...emptyDesign, settled: ["hosting"] },
+        tools: emptyTools,
+      }),
+    );
+    expect(settled.open).toEqual([
+      { id: "dataSource", label: "Data source" },
+      { id: "auth", label: "Auth" },
+    ]);
+    expect(settled.decisions).toEqual([{ card: "hosting", choice: "static-host" }]);
+    expect(JSON.stringify(settled)).not.toContain('"by"');
+    expect(JSON.stringify(settled)).not.toContain('"seq"');
+  });
 
 describe("normalizeText", () => {
   it("canonicalizes NFC, newlines, zero-width characters, and trim", () => {

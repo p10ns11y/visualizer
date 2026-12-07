@@ -157,12 +157,13 @@ function ViewNodeView({
           tools={tools}
           modelId={modelId}
           onModel={onModel}
+          onDesign={onDesign}
           onClearSession={onClearSession}
           moment={moment}
         />
       );
     case "build":
-      return <BuildView answers={answers} design={design} tools={tools} motion={motion} />;
+      return <BuildView answers={answers} design={design} tools={tools} motion={motion} onDesign={onDesign} />;
     case "collapsible": {
       const copy = laterCopy(tools, modelId);
       return (

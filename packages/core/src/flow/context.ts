@@ -1,7 +1,8 @@
 import { emptyDesign, type Design } from "../ask/gaps.js";
-import { ownChoice, questionIds, type Answers } from "../ask/questions.js";
+import { questionIds, type Answers } from "../ask/questions.js";
 import { hasAnswers } from "../ask/words.js";
 import { gapCards, routingCards } from "../decide/cards.js";
+import { routingCardsVisible } from "../decide/visible.js";
 import { confirmedDecisions, emptyDecisions, hasDecisions, type Decisions } from "../decide/records.js";
 import type { HandoffInput } from "../handoff/export.js";
 import type { ToolChoices } from "../tools/presets.js";
@@ -63,13 +64,8 @@ export function changedContext(prior: Context, next: Context): boolean {
 const gapCardIds: ReadonlySet<string> = new Set(Object.keys(gapCards));
 const routingCardIds: ReadonlySet<string> = new Set(routingCards.map((card) => card.id));
 
-/**
- * Open spec question (a): when the 7 routing cards show. This is the only
- * place that decides it; the UI and `liveDecisions` both call it.
- */
-export function routingCardsVisible(answers: Answers): boolean {
-  return answers.what?.choice === ownChoice;
-}
+/** Open spec question (a): when the 7 routing cards show. Defined in `decide/visible`. */
+export { routingCardsVisible };
 
 /**
  * Open spec question (b): which records count in the hashed handoff. The
