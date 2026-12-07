@@ -8,10 +8,10 @@ Before is `main` (`800df0c`, persist session). After adds go-back-to-any-step. D
 
 `node scripts/ttv/first-run.mjs <base-url>`, five alternating runs each, 1280×800, Website, Just me, Nothing yet, A page, each visible Decided, Start through done, Download.
 
-| Build | ms (3 runs) | Clicks |
+| Build | ms (5 runs) | Clicks |
 | --- | --- | --- |
-| main (`800df0c`) | 2351, 2320, 2365, 2316, 2292 (median 2320) | 10 |
-| this branch | 1800, 1858, 1857, 1805, 1916 (median 1857) | 10 |
+| main (`800df0c`) | 2282, 2319, 2285, 2269, 2289 (median 2285) | 10 |
+| this branch | 1824, 1792, 1773, 1825, 1803 (median 1803) | 10 |
 
 Clicks did not rise and no step, delay or confirmation was added. The faster time comes only from `--dur-stage` moving from 380 ms to 240 ms, which is the rubric's 150 to 250 ms band; main with that rule alone runs 1926 ms. Four step changes sit on that path.
 
@@ -69,10 +69,10 @@ Playwright `step-bar.spec.ts` measures the bar at 320, 360, 375, 390 and 1280, t
 | Editing | [before](./step-history-editing-narrow360-before.png) | [after](./step-history-editing-narrow360-after.png) | [before](./step-history-editing-narrow320-before.png) | [after](./step-history-editing-narrow320-after.png) |
 | Done | [before](./step-history-done-narrow360-before.png) | [after](./step-history-done-narrow360-after.png) | [before](./step-history-done-narrow320-before.png) | [after](./step-history-done-narrow320-after.png) |
 
-Undo status after a change: [1280](./step-history-undo-wide-after.png).
-
 Back to editing from done: [1280](./step-history-back-to-editing-wide-after.png), [390](./step-history-back-to-editing-narrow-after.png).
 
 ## Video
 
-[step-history-clear-edit-undo.webm](./step-history-clear-edit-undo.webm): answer and Start to done, Clear session, browser Back twice (stays on asking), answer again, Start twice, return to asking, change the answer (the later steps are cut and Undo appears), Undo (about 15 s at 1280×800).
+[step-history-clear-edit-undo.webm](./step-history-clear-edit-undo.webm): change an answer, Undo (the status says "Undone."), Start through to done, Clear session, one browser Back leaves the app (about 9 s at 1280×800).
+
+Undo status after a change: [1280](./step-history-undo-wide-after.png). After Undo: [1280](./step-history-undone-wide-after.png).

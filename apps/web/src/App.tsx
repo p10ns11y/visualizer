@@ -72,9 +72,26 @@ function sessionStore(): SessionStorage {
   return createVersionedSessionStorage();
 }
 
+type HistoryState = { step?: unknown; epoch?: unknown; index?: unknown };
+
 function historyEpoch(): number {
-  const value = (window.history.state as { epoch?: unknown } | null)?.epoch;
+  const value = (window.history.state as HistoryState | null)?.epoch;
   return typeof value === "number" ? value : 0;
+}
+
+function historyIndex(): number {
+  const value = (window.history.state as HistoryState | null)?.index;
+  return typeof value === "number" ? value : 0;
+}
+
+function changedExisting(prior: EditInputs, next: EditInputs): boolean {
+  for (const id of questionIds) {
+    if (prior.answers[id] !== undefined && prior.answers[id] !== next.answers[id]) return true;
+  }
+  if (prior.design.settled.length > 0 && JSON.stringify(prior.design) !== JSON.stringify(next.design)) return true;
+  if (prior.tools.picked.length > 0 && JSON.stringify(prior.tools) !== JSON.stringify(next.tools)) return true;
+  if (prior.modelId !== "" && prior.modelId !== next.modelId) return true;
+  return false;
 }
 
 function loadStoredSession() {
@@ -130,7 +147,13 @@ function FlowScreen() {
   const snapshot = useRef<SessionSnapshot | null>(null);
   const noticeRef = useRef<Notice | null>(null);
   const epoch = useRef(historyEpoch());
+  const cursor = useRef(historyIndex());
   const clearedEpoch = useRef(0);
+  const clearedCursor = useRef(0);
+  const pendingJump = useRef<(() => void) | null>(null);
+  const editPrior = useRef<EditInputs | null>(null);
+  const editHadTail = useRef(false);
+  const focusValue = useRef<string | null>(null);
   const savedStamp = useRef(0);
   const writes = useRef(0);
   const undoRef = useRef<HTMLButtonElement>(null);
@@ -160,9 +183,19 @@ function FlowScreen() {
   }
 
   function stampHistory(stage: FlowStage, push: boolean) {
-    const state = { step: stage, epoch: epoch.current };
+    if (push) cursor.current += 1;
+    const state = { step: stage, epoch: epoch.current, index: cursor.current };
     if (push) window.history.pushState(state, "", `#${stage}`);
     else window.history.replaceState(state, "", `#${stage}`);
+  }
+
+  function jumpHistory(delta: number, then: () => void) {
+    if (delta === 0) {
+      then();
+      return;
+    }
+    pendingJump.current = then;
+    window.history.go(delta);
   }
 
   useEffect(() => connectModelContext(document, trackAgentAct), []);
@@ -189,16 +222,38 @@ function FlowScreen() {
     if (restored > 0) stageRef.current?.focus({ preventScroll: true });
   }, [restored]);
 
+  useLayoutEffect(() => {
+    const value = focusValue.current;
+    if (value === null) return;
+    focusValue.current = null;
+    const radio = document.querySelector(`[data-choice="${value.replaceAll('"', '\\"')}"][role="radio"]`);
+    if (radio instanceof HTMLElement) {
+      radio.focus({ preventScroll: true });
+      return;
+    }
+    const active = document.activeElement;
+    if (active instanceof Element && active.closest("[data-slot='session-status']") !== null) {
+      stageRef.current?.focus({ preventScroll: true });
+    }
+  }, [answers, design, tools]);
+
   useEffect(() => {
     stampHistory(flowRef.current.stage, false);
     function onPop(event: PopStateEvent) {
-      const state = event.state as { step?: unknown; epoch?: unknown } | null;
-      const stage = flowStages.find((item) => item === state?.step);
-      if (stage === undefined) return;
-      if (state?.epoch === epoch.current) goStep(stage, "human", false);
-      if (flowRef.current.stage !== stage || state?.epoch !== epoch.current) {
-        stampHistory(flowRef.current.stage, false);
+      const pending = pendingJump.current;
+      if (pending !== null) {
+        pendingJump.current = null;
+        pending();
+        return;
       }
+      const state = event.state as HistoryState | null;
+      const stage = flowStages.find((item) => item === state?.step);
+      if (state?.epoch === epoch.current && stage !== undefined) {
+        if (typeof state.index === "number") cursor.current = state.index;
+        goStep(stage, "human", false);
+        return;
+      }
+      if (stage !== undefined) stampHistory(flowRef.current.stage, false);
     }
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -294,6 +349,7 @@ function FlowScreen() {
     if (isFreshSession(live)) return;
     snapshot.current = live;
     clearedEpoch.current = epoch.current;
+    clearedCursor.current = cursor.current;
     epoch.current += 1;
     const fresh = createFlow();
     flowRef.current = fresh;
@@ -306,7 +362,10 @@ function FlowScreen() {
     gapKey.current = "";
     lastSettled.current = "";
     stack.current.reset();
-    stampHistory("asking", false);
+    jumpHistory(-clearedCursor.current, () => {
+      cursor.current = 0;
+      stampHistory("asking", false);
+    });
     clearBursts();
     setFlow(fresh);
     setAnswers({});
@@ -342,13 +401,17 @@ function FlowScreen() {
     modelRef.current = saved.modelId;
     stack.current = createStepStack(trailFor(saved.flow.stage, saved.steps));
     edits.current?.reset(readInputs());
-    stampHistory(saved.flow.stage, false);
+    jumpHistory(clearedCursor.current, () => {
+      cursor.current = clearedCursor.current;
+      stampHistory(saved.flow.stage, false);
+    });
     setFlow(saved.flow);
     setAnswers(saved.answers);
     setDesign(saved.design);
     setTools(saved.tools);
     setModelId(saved.modelId);
     setRestored((count) => count + 1);
+    showNotice("undone");
   }
 
   function pushLine(actor: FlowActor, text: string, event: string) {
@@ -360,6 +423,7 @@ function FlowScreen() {
   function undoEdit() {
     const before = edits.current?.undo();
     if (before === undefined) return;
+    const currentAnswers = answersRef.current;
     answersRef.current = before.answers;
     designRef.current = before.design;
     toolsRef.current = before.tools;
@@ -373,18 +437,33 @@ function FlowScreen() {
     setTools(before.tools);
     setModelId(before.modelId);
     pushLine(actor, "undid a change", "undo");
-    if (edits.current?.canUndo()) showNotice("edit");
-    else dismissNotice();
+    const changed = questionIds.find((id) => currentAnswers[id] !== before.answers[id] && before.answers[id] !== undefined);
+    focusValue.current = changed === undefined ? null : (before.answers[changed] ?? null);
+    showNotice("undone");
   }
 
   function recordEdit() {
-    edits.current?.record(readInputs());
-    showNotice("edit");
+    const prior = editPrior.current;
+    const hadTail = editHadTail.current;
+    editPrior.current = null;
+    editHadTail.current = false;
+    const next = readInputs();
+    const overwrite = prior !== null && (hadTail || changedExisting(prior, next));
+    edits.current?.record(next);
+    if (overwrite) showNotice("edit");
+    else edits.current?.reset(next);
   }
 
   function beginEdit() {
+    editHadTail.current = stack.current.trail().line.length > stack.current.trail().at + 1;
     if (edits.current?.canUndo() !== true) edits.current?.reset(readInputs());
+    editPrior.current = readInputs();
     stack.current.cut();
+  }
+
+  function handleUndo() {
+    if (snapshot.current !== null) undoClear();
+    else undoEdit();
   }
 
   function send(event: FlowEvent, actor: FlowActor = readActor()) {
@@ -597,7 +676,7 @@ function FlowScreen() {
         notice={notice}
         stamp={noticeStamp}
         unsaved={unsaved}
-        onUndo={notice === "edit" ? undoEdit : undoClear}
+        onUndo={handleUndo}
         onDismiss={dismissNotice}
         undoRef={undoRef}
       />

@@ -92,6 +92,6 @@ export {
 } from "./persist/session.js";
 export type { SessionStorage, StoredSession } from "./persist/session.js";
 export { createStepStack, trailFor } from "./flow/stack.js";
-export type { StepStack, StepTrail } from "./flow/stack.js";
+export type { StepStack } from "./flow/stack.js";
 export { createEditStack } from "./flow/edits.js";
 export type { EditInputs, EditStack } from "./flow/edits.js";

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FocusEvent, type Ref } from "react";
 
 export const undoWindowMs = 9000;
+export const undoneWindowMs = 3000;
 
-export type Notice = "cleared" | "edit";
+export type Notice = "cleared" | "edit" | "undone";
 
 const editable = "input, textarea, select, [contenteditable='true']";
 
@@ -11,8 +12,12 @@ function isUndoKey(event: KeyboardEvent): boolean {
     (event.ctrlKey || event.metaKey) &&
     !event.shiftKey &&
     !event.altKey &&
-    event.key.toLowerCase() === "z"
+    event.code === "KeyZ"
   );
+}
+
+function windowMs(notice: Notice | null): number {
+  return notice === "undone" ? undoneWindowMs : undoWindowMs;
 }
 
 export function SessionStatus({
@@ -39,12 +44,12 @@ export function SessionStatus({
 
   useEffect(() => {
     if (open) {
-      left.current = undoWindowMs;
+      left.current = windowMs(notice);
       return;
     }
     setHovered(false);
     setFocused(false);
-  }, [open, stamp]);
+  }, [open, stamp, notice]);
 
   useEffect(() => {
     if (!open || held) return;
@@ -61,15 +66,16 @@ export function SessionStatus({
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return;
       if (event.key === "Escape") onDismiss();
-      if (notice !== "edit" || !isUndoKey(event)) return;
+      if (!isUndoKey(event)) return;
       const target = event.target;
-      if (target instanceof Element && target.closest(editable) !== null) return;
+      if (target instanceof Element && target.closest(editable) !== null)
+        return;
       event.preventDefault();
       onUndo();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, notice, onDismiss, onUndo]);
+  }, [open, onDismiss, onUndo]);
 
   function onFocus(event: FocusEvent<HTMLDivElement>) {
     if (event.target.matches(":focus-visible")) setFocused(true);
@@ -96,7 +102,13 @@ export function SessionStatus({
       {notice === "cleared" ? (
         <p className="session-notice" data-session-cleared="true">
           <span>Session cleared.</span>
-          <button type="button" ref={undoRef} data-action="undo-clear" onClick={onUndo}>
+          <button
+            type="button"
+            ref={undoRef}
+            data-action="undo-clear"
+            aria-keyshortcuts="Control+Z Meta+Z"
+            onClick={onUndo}
+          >
             Undo
           </button>
         </p>
@@ -104,9 +116,19 @@ export function SessionStatus({
       {notice === "edit" ? (
         <p className="session-notice" data-session-edit="true">
           <span>Changed.</span>
-          <button type="button" data-action="undo-edit" onClick={onUndo}>
+          <button
+            type="button"
+            data-action="undo-edit"
+            aria-keyshortcuts="Control+Z Meta+Z"
+            onClick={onUndo}
+          >
             Undo
           </button>
+        </p>
+      ) : null}
+      {notice === "undone" ? (
+        <p className="session-notice" data-session-undone="true">
+          Undone.
         </p>
       ) : null}
       {unsaved ? (

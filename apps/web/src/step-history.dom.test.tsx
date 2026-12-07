@@ -227,6 +227,7 @@ describe("step history", () => {
     act(async () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
     });
+  const undone = () => document.querySelector("[data-session-undone]");
   const undoButton = () => document.querySelector<HTMLButtonElement>("button[data-action='undo-edit']");
   const wait = (ms: number) =>
     act(async () => {
@@ -271,33 +272,45 @@ describe("step history", () => {
     expect(later()).toBe(2);
   });
 
-  it("offers Undo only after a change and puts the earlier answer back", async () => {
+  it("offers Undo only when a change overwrites earlier work, not on a first answer", async () => {
     render();
     expect(edited()).toBeNull();
     await choose("Website");
-    expect(edited()).not.toBeNull();
+    expect(edited()).toBeNull();
     await choose("Game");
+    expect(edited()).not.toBeNull();
+    expect(undoButton()?.getAttribute("aria-keyshortcuts")).toBe("Control+Z Meta+Z");
     expect(answers()).toBe("what=game");
     await press(undoButton() as HTMLButtonElement);
     expect(answers()).toBe("what=website");
-    await press(undoButton() as HTMLButtonElement);
-    expect(answers()).toBe("");
     expect(edited()).toBeNull();
+    expect(undone()?.textContent).toBe("Undone.");
+    expect(document.activeElement?.getAttribute("data-choice")).toBe("website");
+    await wait(3100);
+    expect(undone()).toBeNull();
   });
 
-  it("undoes a change with Ctrl+Z and with Meta+Z, and not without a change", async () => {
+  it("undoes a change with Ctrl+Z and with Meta+Z, matching event.code", async () => {
     render();
-    await keys({ key: "z", ctrlKey: true });
+    await keys({ key: "z", code: "KeyZ", ctrlKey: true });
     expect(answers()).toBe("");
     await choose("Website");
     await choose("Game");
-    await keys({ key: "z", ctrlKey: true });
+    await keys({ key: "z", code: "KeyZ", ctrlKey: true });
+    expect(answers()).toBe("what=website");
+    expect(undone()?.textContent).toBe("Undone.");
+    expect(document.activeElement?.getAttribute("data-choice")).toBe("website");
+    await choose("Game");
+    await keys({ key: "z", code: "KeyZ", metaKey: true });
     expect(answers()).toBe("what=website");
     await choose("Game");
-    await keys({ key: "z", metaKey: true });
+    await keys({ key: "y", code: "KeyZ", ctrlKey: true });
     expect(answers()).toBe("what=website");
-    await keys({ key: "z", metaKey: true, shiftKey: true });
-    expect(answers()).toBe("what=website");
+    await choose("Game");
+    await keys({ key: "z", code: "KeyY", ctrlKey: true });
+    expect(answers()).toBe("what=game");
+    await keys({ key: "z", code: "KeyZ", metaKey: true, shiftKey: true });
+    expect(answers()).toBe("what=game");
   });
 
   it("shows no Undo for actions that change nothing", async () => {
@@ -309,7 +322,7 @@ describe("step history", () => {
     expect(edited()).toBeNull();
     await choose("Website");
     expect(edited()).toBeNull();
-    await keys({ key: "z", ctrlKey: true });
+    await keys({ key: "z", code: "KeyZ", ctrlKey: true });
     expect(answers()).toBe("what=website");
   });
 
@@ -340,19 +353,41 @@ describe("step history", () => {
     expect(exported()).toBe(before);
   });
 
-  it("stays in the app on the current stage when Back follows Clear", async () => {
+  it("collapses history on Clear to the first app entry", async () => {
     render();
     await toDone();
     await press(labelled("Clear session"));
-    for (let index = 0; index < 3; index += 1) {
-      await act(async () => {
-        window.history.back();
-        await new Promise((resolve) => setTimeout(resolve, 30));
-      });
-      expect(stage()).toBe("asking");
-      expect(window.location.hash).toBe("#asking");
-    }
-    expect(answers()).toBe("");
+    expect((window.history.state as { index?: number }).index).toBe(0);
+    expect(stage()).toBe("asking");
+    expect(window.location.hash).toBe("#asking");
+  });
+
+  it("after Clear and new work, one Back returns to asking", async () => {
+    render();
+    await toDone();
+    await press(labelled("Clear session"));
+    await choose("Website");
+    await press(labelled("Start"));
+    expect(stage()).toBe("editing");
+    await act(async () => {
+      window.history.back();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    expect(stage()).toBe("asking");
+    expect(window.location.hash).toBe("#asking");
+    expect(answers()).toBe("what=website");
+  });
+
+  it("undoes Clear with Ctrl+Z while that status is up", async () => {
+    render();
+    await toDone();
+    const before = exported();
+    await press(labelled("Clear session"));
+    expect(document.querySelector("[data-session-cleared]")).not.toBeNull();
+    await keys({ key: "z", code: "KeyZ", ctrlKey: true });
+    expect(stage()).toBe("done");
+    expect(exported()).toBe(before);
+    expect(undone()?.textContent).toBe("Undone.");
   });
 
   it("walks the old steps again after Undo of Clear", async () => {
