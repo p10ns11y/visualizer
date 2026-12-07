@@ -22,8 +22,12 @@ export function NoteField({ label, value, onChange, placeholder, focusOnMount = 
   }, [value]);
 
   useEffect(() => {
+    const node = host.current;
+    if (node === null) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    node.scrollIntoView({ block: "nearest", inline: "nearest", behavior: (reduce ? "instant" : "auto") as ScrollBehavior });
     if (!focusOnMount) return;
-    host.current?.querySelector("textarea")?.focus();
+    node.querySelector("textarea")?.focus();
     onFocused?.();
   }, []);
 
