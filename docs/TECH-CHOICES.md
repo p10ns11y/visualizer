@@ -736,3 +736,17 @@ Source commit `197d709`. Lookups dated 2026-11-29. The package folder is `packag
 
 - [x] Record the lookup. Name the checks in `docs/TEST-SUITE.md` and the behavior in `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md`, `docs/design/DESIGN-SYSTEM.md`, the README, and `.cursor/skills/verify-visualizer/`. Leave the formal sync commit in place. This step does not change the covered transitions.
 
+## In my words and the start reason
+
+- **Chosen:** One decision record `{card, choice, note, by, seq}` per question. "In my words" is choice `own` with the note as the text. The exported handoff keeps `words` beside the preset id; `by`, `seq` and `when` stay out of the hash. Start is held with `focusableWhenDisabled` and `aria-describedby` until What has a preset or a non-empty note, and `send()` plus the agent bridge follow the same rule. Stop and Reset stay allowed. Choice cards are SDK `RadioGroup` on `label[data-slot=card]`. The TTV baseline in `scripts/ttv/baseline.json` was retimed on `55f4aa1` to 1821 ms (median of three warmed runs), from 2304 ms on `800df0c`. The click budget stays 10.
+- **Why:** Two parallel maps would drift. The schema from the handoff work already had a place for `words`, so this slice enables those fixture asserts rather than adding a second shape. Native radio keys (arrows and Space) are the SDK contract; Home, End and Enter are not. A disabled Start that is still focusable can announce the reason.
+- **Basis:** The SDK radio choice-card and focusable-when-disabled examples, pinned at `@ui-sdk/react@0.1.0-beta.24` (`8285d3442736d1a6d26a31c2f34d5672a5e254be`), and the playground notes in the local SDK audit.
+- **Latest trends checked before choosing:** Yes, on 7 Dec 2026, Europe/Stockholm, before the edit. The alternative was a separate words map beside the preset ids. Merging into one record kept both golden handoff digests unchanged.
+
+### Head Plan
+
+- [x] Add In my words on each question, one shared note field, the start reason, and the same rule for agents.
+
+### Tail Plan
+
+- [x] Record the TTV retime. Name the checks in `docs/TEST-SUITE.md` and the behavior in `docs/CRITICAL-FLOWS.md`, `docs/design/DESIGN-SYSTEM.md`, and `CREDITS.md`. Leave the formal sync commit in place.

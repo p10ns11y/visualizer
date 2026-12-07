@@ -2,6 +2,7 @@ import { Field, FieldLabel } from "@ui-sdk/react/field";
 import { Textarea } from "@ui-sdk/react/textarea";
 import { normalizeText } from "@visualizer/core";
 import { useEffect, useRef, useState } from "react";
+import { reducedMotion } from "../motion/reduce.js";
 
 export type NoteFieldProps = {
   label: string;
@@ -24,8 +25,13 @@ export function NoteField({ label, value, onChange, placeholder, focusOnMount = 
   useEffect(() => {
     const node = host.current;
     if (node === null) return;
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    node.scrollIntoView({ block: "nearest", inline: "nearest", behavior: (reduce ? "instant" : "auto") as ScrollBehavior });
+    if (typeof node.scrollIntoView === "function") {
+      node.scrollIntoView({
+        block: "nearest",
+        inline: "nearest",
+        behavior: (reducedMotion() ? "instant" : "auto") as ScrollBehavior,
+      });
+    }
     if (!focusOnMount) return;
     node.querySelector("textarea")?.focus();
     onFocused?.();

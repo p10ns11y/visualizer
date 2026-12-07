@@ -175,11 +175,12 @@ ui-sdk is a library of behaviors; parts render unstyled with a `data-slot` and s
 
 | Primitive | Built from | `data-slot` | Notes |
 |-----------|-----------|-------------|-------|
-| `QuestionChip` (group) | ui-sdk `radio` or `segmented-control`; if Enter does not select, compose `createRovingFocus` + `createSelection` in one small `definePrimitive` | `question-chip` | Verify keys in the PR. Arrows move, Home/End jump, Enter/Space select. Bloom uses the current stage gem |
+| `QuestionChoices` (group) | ui-sdk `RadioGroup`, `Radio`, and `RadioIndicator` on `label[data-slot=card]` | `card` | 44 px targets. Arrows and Space are the native radio keys (no Home, End, or Enter). Selected uses a 2 px teal border, an inset ring, and the indicator, not colour alone. In my words opens `NoteField`. |
 | `QuestionStepper` | Plain component driving `step` state + `scroll-snap` line | `question-stepper` | Prev/Next, `n/N`, pips; arrow past the end, swipe; exposes `step` to `snapshot` |
 | `PreviewFrame` | Plain component, container query on its own width | `preview-frame` | Variants browser, phone, game, scene; states empty, loading, filled, error, paused (onyx wash) |
 | `GapCard` | Plain component (`gap-card.tsx` exists) | `gap-card` | open, resolving, leaving; peridot border |
-| `ControlBar` | ui-sdk `button` + `toolbar` | `control-bar` | Start, Pause, Stop, Settings; Reset after done |
+| `ControlBar` | ui-sdk `button` + `toolbar` | `control-bar` | Start, Pause, Stop, Settings; Reset after done. Start uses `focusableWhenDisabled` and `aria-describedby` until What is answered |
+| `NoteField` | ui-sdk `Field`, `FieldLabel`, and `Textarea` (`autoResize`) | `note-field` | Open when the choice is own. Scrolls into view (`block: nearest`; instant under reduced motion). No max length |
 | `SessionStatus` | Plain component, `role="status"`, `aria-live="polite"` | `session-status` | Fixed, no layout space: bottom-left above 720 px, under the toolbar at 720 px and below, so it covers no control. Session cleared. with Undo (44 px), nine seconds, held on hover or keyboard focus, ends on Escape or the first answer; Not saved in this browser when a write fails |
 | `LogStrip` | Plain list, `aria-live="polite"` off by default | `log-strip` | Actor mark is a faceted chip: garnet or aquamarine |
 | `SettingsSheet` | ui-sdk `dialog` | `settings-sheet` | Narrow: bottom sheet; wide: top-right panel |
@@ -192,7 +193,7 @@ ui-sdk is a library of behaviors; parts render unstyled with a `data-slot` and s
 
 | Primitive | Rest | Hover | Press | Focus | Selected | Disabled |
 |-----------|------|-------|-------|-------|----------|----------|
-| QuestionChip | card fill, `--line-ui` border | tint fill, lift 1 px | scale 0.98 | 2 px teal ring, 2 px offset | tint fill, 1.5 px teal outline, teal text, dot; bloom in the stage gem | muted text, warm border |
+| QuestionChoices | card fill, warm border | tint fill | scale 0.98 | 2 px teal ring, 2 px offset | 2 px teal border, inset ring, bold text, radio indicator | muted text, warm border |
 | QuestionStepper | label + chips on one line | · | Prev/Next scale 0.98 | ring on Prev, Next, line | pip filled teal | Prev disabled at step 1, Next at last (text muted) |
 | PreviewFrame | card, warm border, soft shadow | · | · | ring when it has focusable nodes | selected node: teal ring (edit) | loading: inner opacity pulse; paused: onyx wash |
 | GapCard | tint, peridot border, `OPEN` in peridot | `--gem-peridot-light` | scale 0.99 (edit hook only) | ring | resolved: peridot wash 120 ms then leaves | · |
