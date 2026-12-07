@@ -95,6 +95,12 @@ input:focus-visible,
   margin-bottom: 6px;
 }
 
+@media (max-width: 720px) {
+  .topbar {
+    margin-bottom: 10px;
+  }
+}
+
 .pip-slot {
   display: inline-flex;
 }

@@ -93,7 +93,7 @@ describe("in my words and the Start reason", () => {
     const start = button("Start");
     const reason = document.querySelector("[data-slot='start-reason']");
     expect(start.getAttribute("aria-disabled")).toBe("true");
-    expect(reason?.textContent).toBe("Pick what you are making, or say it in your words, to start.");
+    expect(reason?.textContent).toBe("Answer What to start.");
     expect(start.getAttribute("aria-describedby")).toBe(reason?.id);
     act(() => start.focus());
     expect(document.activeElement).toBe(start);

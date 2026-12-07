@@ -56,6 +56,8 @@ export function watchAgentActs(layer: () => HTMLElement | null): () => void {
     if (readLayer === layer) readLayer = () => null;
     for (const id of timers) window.clearTimeout(id);
     timers.clear();
+    delete document.documentElement.dataset.changeSource;
+    delete document.documentElement.dataset.agentPace;
   };
 }
 

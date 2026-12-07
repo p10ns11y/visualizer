@@ -38,12 +38,14 @@ Nothing. No idea, wording, flow, code or asset was taken from Kody, T3 Code or O
 
 - Each of What, Who, Hold and Reach has an In my words option after the presets. Picking it opens a textarea with no tight cap. The field scrolls into view (`block: nearest`, instant under reduced motion).
 - The preview quotes the person's own text back.
-- Start stays held, with the line "Pick what you are making, or say it in your words, to start.", until What has a preset or non-empty text. The button uses `aria-disabled` and `aria-describedby`. Stop and Reset stay allowed.
+- Start stays held, with the line "Answer What to start.", until What has a preset or non-empty text. The button uses `aria-disabled` and `aria-describedby`. Stop and Reset stay allowed.
 - Choice cards are 44 px targets. Selected state is a 2 px teal border, an inset ring, bold text, and a radio indicator, not colour alone.
 - Keyboard uses the native SDK radio keys (arrows and Space). Home, End and Enter are not used. On a narrow screen, arrow past the last option still steps to the next question.
 - At 1280×800 the question panel has no internal scroll while idle. With the textarea open the panel can scroll by about 45 px; the field is scrolled into view so it is not hidden.
 
-Playwright `tests/design/in-my-words.spec.ts` checks the 44 px targets, selection not by colour alone, axe at 1280, 390 and 360, the start reason, an agent Start refused until What is set, and a still note reveal under reduced motion.
+The start reason is the one line "Answer What to start.", set in 12 px type. It stays on one line at 1280, 390, 360 and 320. Clearance above the steps track is 5 px at 1280 and 2 px on the narrow widths. A 4 px reserved gap under the topbar at 720 px and below stays when the reason disappears, so the steps do not shift.
+
+Playwright `tests/design/in-my-words.spec.ts` checks the 44 px targets, selection not by colour alone, axe at 1280, 390 and 360, the start reason, an agent Start refused until What is set, a still note reveal under reduced motion, the full-width note on narrow screens, and that the reason does not meet the steps, hairline, or progress track.
 
 ## Narrow field width
 

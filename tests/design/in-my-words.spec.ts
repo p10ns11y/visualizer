@@ -68,7 +68,7 @@ test("Start is aria-disabled and described until What is answered", async ({ pag
   expect(describedBy).toBeTruthy();
   await expect(page.locator("[data-slot='start-reason']")).toHaveAttribute("id", describedBy ?? "");
   await expect(page.locator("[data-slot='start-reason']")).toHaveText(
-    "Pick what you are making, or say it in your words, to start.",
+    "Answer What to start.",
   );
   await page.getByRole("radio", { name: "Website", exact: true }).click();
   await expect(start).not.toHaveAttribute("aria-disabled", "true");
@@ -192,5 +192,54 @@ test("the open note field uses the question width on narrow screens", async ({ p
       expect(measured.wireH).toBeGreaterThanOrEqual(80);
       expect(measured.wireW).toBeGreaterThanOrEqual(measured.previewW * 0.9);
     }
+  }
+});
+
+test("the Start reason stays clear of the steps, hairline, and progress track", async ({ page }) => {
+  const overlap = (a: { x: number; y: number; w: number; h: number }, b: { x: number; y: number; w: number; h: number }) =>
+    Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x) > 0 && Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y) > 0;
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+    { width: 360, height: 844 },
+    { width: 320, height: 640 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await open(page);
+    const reason = page.locator("[data-slot='start-reason']");
+    await expect(reason).toBeVisible();
+    await expect(reason).toHaveText("Answer What to start.");
+    const before = await page.evaluate(() => {
+      const box = (el: Element | null) => {
+        if (el === null) return null;
+        const r = el.getBoundingClientRect();
+        return { x: r.x, y: r.y, w: r.width, h: r.height, bottom: r.bottom };
+      };
+      const reasonBox = box(document.querySelector("[data-slot='start-reason']"));
+      const range = document.createRange();
+      const node = document.querySelector("[data-slot='start-reason']");
+      if (node !== null) range.selectNodeContents(node);
+      return {
+        reason: reasonBox,
+        lines: node === null ? 0 : range.getClientRects().length,
+        steps: box(document.querySelector("[data-slot='step-trail']")),
+        track: box(document.querySelector(".steps-track")),
+        progress: box(document.querySelector(".steps-progress, .steps-indicator")),
+        trackTop: document.querySelector(".steps-track")?.getBoundingClientRect().y ?? 0,
+      };
+    });
+    expect(before.lines, `${viewport.width} lines`).toBe(1);
+    expect(before.reason, `${viewport.width}`).not.toBeNull();
+    expect(before.steps, `${viewport.width}`).not.toBeNull();
+    expect(before.track, `${viewport.width}`).not.toBeNull();
+    if (before.reason && before.steps) expect(overlap(before.reason, before.steps), `${viewport.width} steps`).toBe(false);
+    if (before.reason && before.track) expect(overlap(before.reason, before.track), `${viewport.width} track`).toBe(false);
+    if (before.reason && before.progress) expect(overlap(before.reason, before.progress), `${viewport.width} progress`).toBe(false);
+
+    await page.getByRole("radio", { name: "Website", exact: true }).click();
+    await expect(page.locator("[data-slot='start-reason']")).toHaveCount(0);
+    const afterTop = await page.evaluate(() => document.querySelector(".steps-track")?.getBoundingClientRect().y ?? 0);
+    expect(afterTop, `${viewport.width} shift`).toBeCloseTo(before.trackTop, 0);
   }
 });

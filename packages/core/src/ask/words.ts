@@ -15,7 +15,7 @@ export function canStart(answers: Answers): boolean {
   return isAnswered(answers, "what");
 }
 
-export const startReason = "Pick what you are making, or say it in your words, to start.";
+export const startReason = "Answer What to start.";
 
 export function hasAnswers(answers: Answers): boolean {
   return questionIds.some((id) => answers[id] !== undefined);
