@@ -1,0 +1,21 @@
+{
+  "model": "unset",
+  "answers": {
+    "what": "webApp",
+    "who": "users",
+    "hold": "records",
+    "reach": "page"
+  },
+  "design": {
+    "settled": [],
+    "selected": "",
+    "places": {},
+    "pages": [],
+    "reading": ""
+  },
+  "tools": [
+    "typescript",
+    "react",
+    "vite"
+  ]
+}

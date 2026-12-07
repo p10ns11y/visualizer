@@ -47,8 +47,18 @@ export { flowGraphPairs, missingViewCoverage, viewFor, viewMap } from "./view/ma
 export { burstTokens, cssTokenNames, cssTokens, gemGroups, gemIds, gems, tokenCss } from "./view/tokens.js";
 export type { Gem, GemId } from "./view/tokens.js";
 export type { ViewNode, ViewSpec } from "./view/map.js";
-export { handoffJson, unsetModelTag } from "./handoff/export.js";
-export type { Handoff } from "./handoff/export.js";
+export {
+  HandoffDecisionSchema,
+  HandoffSchema,
+  buildHandoff,
+  handoffExtensions,
+  handoffJson,
+  hashedBodyFrom,
+  normalizeText,
+  unsetModelTag,
+  wrapEnvelope,
+} from "./handoff/export.js";
+export type { Handoff, HandoffDecision, HandoffEnvelope, HandoffInput } from "./handoff/export.js";
 export { applyFlowEvent, createFlow, flowAtStage, flowCan, flowValueKey, readFlowValue } from "./flow/apply.js";
 export type { FlowConflict, FlowResult } from "./flow/apply.js";
 export {

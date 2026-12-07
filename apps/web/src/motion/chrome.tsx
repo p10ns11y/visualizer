@@ -1,4 +1,5 @@
 import { ViewTransition, type ReactNode } from "react";
+import "./view-transition-signal.js";
 
 const enter = {
   stageForward: "vt-enter-forward",

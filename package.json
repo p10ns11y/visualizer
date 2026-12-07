@@ -14,7 +14,9 @@
     "test:design-motion": "playwright test --project=motion",
     "tokens:write": "tsx scripts/write-tokens.ts",
     "build": "pnpm --filter @visualizer/web build",
-    "dev": "pnpm --filter @visualizer/web dev"
+    "dev": "pnpm --filter @visualizer/web dev",
+    "test:handoff": "node scripts/handoff/check-determinism.mjs",
+    "test:ttv": "node scripts/ttv/check-budget.mjs"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

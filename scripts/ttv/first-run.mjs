@@ -9,6 +9,7 @@ if (!base) {
 const browser = await chromium.launch();
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 let clicks = 0;
+let steps = 0;
 
 async function click(locator) {
   await locator.click();
@@ -39,6 +40,7 @@ for (const stage of ["editing", "choosingTools", "building", "done"]) {
     return el instanceof HTMLButtonElement && !el.disabled;
   });
   await click(start);
+  steps += 1;
   await page.waitForFunction(
     (expected) => document.querySelector("[data-stage]")?.getAttribute("data-stage") === expected,
     stage,
@@ -51,4 +53,4 @@ await Promise.all([page.waitForEvent("download").catch(() => null), click(downlo
 
 const ms = Date.now() - started;
 await browser.close();
-console.log(JSON.stringify({ url: base, ms, clicks }));
+console.log(JSON.stringify({ url: base, ms, clicks, steps }));
