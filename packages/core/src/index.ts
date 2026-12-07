@@ -49,7 +49,7 @@ export type { Gem, GemId } from "./view/tokens.js";
 export type { ViewNode, ViewSpec } from "./view/map.js";
 export { handoffJson, unsetModelTag } from "./handoff/export.js";
 export type { Handoff } from "./handoff/export.js";
-export { applyFlowEvent, createFlow, flowCan, flowValueKey, readFlowValue } from "./flow/apply.js";
+export { applyFlowEvent, createFlow, flowAtStage, flowCan, flowValueKey, readFlowValue } from "./flow/apply.js";
 export type { FlowConflict, FlowResult } from "./flow/apply.js";
 export {
   FlowEventSchema,
@@ -91,4 +91,7 @@ export {
   writeStoredSession,
 } from "./persist/session.js";
 export type { SessionStorage, StoredSession } from "./persist/session.js";
-
+export { createStepStack, trailFor } from "./flow/stack.js";
+export type { StepStack } from "./flow/stack.js";
+export { createEditStack } from "./flow/edits.js";
+export type { EditInputs, EditStack } from "./flow/edits.js";

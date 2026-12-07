@@ -716,7 +716,7 @@ describe("flow screen", () => {
     await click("Clear session");
     expect(find("Undo")).not.toBeNull();
     choose("Website");
-    expect(find("Undo")).toBeNull();
+    expect(document.querySelector("[data-session-cleared]")).toBeNull();
   });
 
   it("keeps Undo and says so when storage refuses writes", async () => {

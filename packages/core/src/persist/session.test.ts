@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { applyFlowEvent, createFlow } from "../flow/apply.js";
+import { applyFlowEvent, createFlow, flowAtStage } from "../flow/apply.js";
+import { createStepStack } from "../flow/stack.js";
 import { eventLogLimit } from "../flow/schema.js";
 import { emptyDesign } from "../ask/gaps.js";
 import { emptyTools } from "../tools/presets.js";
@@ -293,5 +294,49 @@ describe("event log cap", () => {
     if (loaded === null) return;
     writeStoredSession(storage, loaded);
     expect((storage.get() ?? "").length).toBeLessThan(64 * 1024);
+  });
+});
+
+describe("steps in the stored session", () => {
+  function bytes(session: Omit<StoredSession, "version">) {
+    return handoffJson({
+      answers: session.answers,
+      design: session.design,
+      tools: session.tools,
+      modelId: session.modelId,
+    });
+  }
+
+  it("saves, restores and goes back with the handoff bytes unchanged", () => {
+    const storage = memory();
+    const base = sample();
+    const stack = createStepStack();
+    stack.advance("editing");
+    stack.advance("choosingTools");
+    const before = bytes(base);
+    expect(writeStoredSession(storage, { ...base, steps: stack.trail() })).toBe(true);
+    const loaded = readStoredSession(storage);
+    expect(loaded?.steps).toEqual(stack.trail());
+    const restored = createStepStack(loaded?.steps);
+    restored.goTo("asking");
+    const flow = flowAtStage(base.flow, restored.line()[restored.trail().at] ?? "asking");
+    writeStoredSession(storage, { ...base, flow, steps: restored.trail() });
+    const again = readStoredSession(storage);
+    expect(again?.flow.stage).toBe("asking");
+    expect(bytes(again as StoredSession)).toBe(before);
+    restored.goTo("choosingTools");
+    expect(bytes(base)).toBe(before);
+    expect(bytes(base)).toBe(bytes(sample()));
+  });
+
+  it("keeps a session with a broken trail and drops only the trail", () => {
+    const storage = memory();
+    writeStoredSession(storage, sample());
+    const raw = JSON.parse(storage.get() ?? "{}") as Record<string, unknown>;
+    raw.steps = { version: 1, line: ["nowhere"], at: 0 };
+    storage.set(JSON.stringify(raw));
+    const loaded = readStoredSession(storage);
+    expect(loaded).not.toBeNull();
+    expect(loaded?.steps).toBeUndefined();
   });
 });

@@ -1,6 +1,8 @@
 import { defineConfig } from "@playwright/test";
 
 const ci = process.env.CI === "true";
+const port = Number(process.env.PW_PORT ?? process.env.PLAYWRIGHT_PORT ?? 4173);
+const baseURL = process.env.BASE_URL ?? `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: "tests/design",
@@ -12,14 +14,13 @@ export default defineConfig({
   forbidOnly: ci,
   reporter: [["list"]],
   use: {
-    baseURL: "http://127.0.0.1:4173",
+    baseURL,
     trace: "retain-on-failure",
     viewport: { width: 1280, height: 800 },
   },
   webServer: {
-    command:
-      "pnpm --filter @visualizer/web build && pnpm --filter @visualizer/web exec vite preview --host 127.0.0.1 --port 4173 --strictPort",
-    url: "http://127.0.0.1:4173",
+    command: `pnpm --filter @visualizer/web build && pnpm --filter @visualizer/web exec vite preview --host 127.0.0.1 --port ${port} --strictPort`,
+    url: baseURL,
     reuseExistingServer: !ci,
     timeout: 180_000,
   },
@@ -32,7 +33,11 @@ export default defineConfig({
     {
       name: "narrow",
       testIgnore: /clips\.spec\.ts|frame-timing\.spec\.ts/,
-      use: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+      use: {
+        viewport: { width: 390, height: 844 },
+        hasTouch: true,
+        isMobile: true,
+      },
     },
     {
       name: "clips",
