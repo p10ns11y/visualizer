@@ -5,7 +5,8 @@ import { createStepStack, trailFor } from "../flow/stack.js";
 import type { FlowState } from "../flow/schema.js";
 import { emptyTools } from "../tools/presets.js";
 import { readStoredSession, writeStoredSession, type SessionStorage } from "../persist/session.js";
-import { type HandoffFixture, fixtureInput, buildFixtureHandoff } from "./fixtures.js";
+import { type HandoffFixture, buildFixtureHandoff, fixtureDecisions, fixtureInput } from "./fixtures.js";
+import { handoffInputOf } from "../flow/context.js";
 import { handoffJson } from "./export.js";
 
 function flowToDone(): FlowState {
@@ -41,6 +42,7 @@ export function backAndReenterThenExport(fixture: HandoffFixture): string {
   if (asking !== "asking") throw new Error("back-and-reenter: could not go back to asking");
   flow = flowAtStage(flow, asking);
   const answers = { ...input.answers };
+  const decisions = structuredClone(fixtureDecisions(fixture));
   const design = structuredClone(input.design);
   const tools = structuredClone(input.tools);
   const modelId = input.modelId ?? "";
@@ -48,7 +50,7 @@ export function backAndReenterThenExport(fixture: HandoffFixture): string {
   if (done !== "done") throw new Error("back-and-reenter: could not re-enter done");
   flow = flowAtStage(flow, done);
   if (flow.stage !== "done") throw new Error("back-and-reenter: flow is not at done");
-  return handoffJson({ answers, design, tools, modelId });
+  return handoffJson(handoffInputOf({ answers, decisions, design, tools, modelId }));
 }
 
 export async function reloadThenExport(fixture: HandoffFixture): Promise<string> {
@@ -59,6 +61,7 @@ export async function reloadThenExport(fixture: HandoffFixture): Promise<string>
   writeStoredSession(storage, {
     flow,
     answers: input.answers,
+    decisions: fixtureDecisions(fixture),
     design: input.design,
     tools: input.tools,
     modelId: input.modelId ?? "",
@@ -68,12 +71,7 @@ export async function reloadThenExport(fixture: HandoffFixture): Promise<string>
   if (loaded === null) {
     throw new Error("reload path: session did not restore");
   }
-  return handoffJson({
-    answers: loaded.answers,
-    design: loaded.design,
-    tools: loaded.tools,
-    modelId: loaded.modelId,
-  });
+  return handoffJson(handoffInputOf(loaded));
 }
 
 export function undoThenExport(fixture: HandoffFixture): string {
@@ -82,6 +80,7 @@ export function undoThenExport(fixture: HandoffFixture): string {
   const stack = createStepStack(trailFor(flow.stage));
   const filled: EditInputs = {
     answers: structuredClone(input.answers),
+    decisions: structuredClone(fixtureDecisions(fixture)),
     design: structuredClone(input.design),
     tools: structuredClone(input.tools),
     modelId: input.modelId ?? "",
@@ -91,6 +90,7 @@ export function undoThenExport(fixture: HandoffFixture): string {
   const edits = createEditStack(filled);
   edits.record({
     answers: {},
+    decisions: {},
     design: emptyDesign,
     tools: emptyTools,
     modelId: "",
@@ -102,12 +102,7 @@ export function undoThenExport(fixture: HandoffFixture): string {
   if (restoredStack.trail().at !== undone.steps.at || restoredStack.trail().line.join() !== undone.steps.line.join()) {
     throw new Error("undo path: step trail did not restore");
   }
-  return handoffJson({
-    answers: undone.answers,
-    design: undone.design,
-    tools: undone.tools,
-    modelId: undone.modelId,
-  });
+  return handoffJson(handoffInputOf(undone));
 }
 
 export { buildFixtureHandoff, memoryStorage };

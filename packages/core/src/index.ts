@@ -66,7 +66,6 @@ export {
   HandoffSchema,
   buildHandoff,
   exportWords,
-  handoffExtensions,
   handoffJson,
   hashedBodyFrom,
   normalizeText,
@@ -74,6 +73,20 @@ export {
   wrapEnvelope,
 } from "./handoff/export.js";
 export type { DecisionInput, Handoff, HandoffDecision, HandoffEnvelope, HandoffInput } from "./handoff/export.js";
+export { cardSpec, gapCards, hasChoice, routingCards } from "./decide/cards.js";
+export type { CardChoice, CardSpec } from "./decide/cards.js";
+export {
+  confirmDecision,
+  confirmedDecisions,
+  decide,
+  emptyDecisions,
+  hasDecisions,
+  isConfirmed,
+  noteDecision,
+} from "./decide/records.js";
+export type { DecisionRecord, Decisions } from "./decide/records.js";
+export { changedContext, emptyContext, handoffInputOf, isEmptyContext, liveDecisions, restoredFocus, routingCardsVisible } from "./flow/context.js";
+export type { Context } from "./flow/context.js";
 export { applyFlowEvent, createFlow, flowAtStage, flowCan, flowValueKey, readFlowValue } from "./flow/apply.js";
 export type { FlowConflict, FlowResult } from "./flow/apply.js";
 export {

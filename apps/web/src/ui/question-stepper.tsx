@@ -1,7 +1,7 @@
 import { ownChoice, questions, wordsOf, type Answers, type QuestionId } from "@visualizer/core";
 import { createContext, useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { NoteField } from "./note-field.js";
-import { QuestionChoices } from "./question-choice.js";
+import { ChoiceCards } from "./choice-cards.js";
 
 const ownPlaceholder: Record<QuestionId, string> = {
   what: "Describe it as fully as you like.",
@@ -200,7 +200,7 @@ export function QuestionStepper({
                 {question.prompt}
               </p>
               <div className="chip-scroller">
-                <QuestionChoices
+                <ChoiceCards
                   labelledBy={`${question.id}-prompt`}
                   value={current}
                   options={question.options}

@@ -1,7 +1,9 @@
 import {
+  handoffInputOf,
   handoffJson,
   HandoffSchema,
   type Answers,
+  type Decisions,
   type Design,
   type ToolChoices,
 } from "@visualizer/core";
@@ -11,12 +13,14 @@ import { takeForceError } from "./force-error.js";
 import { copyHandoff, downloadHandoff } from "./handoff-file.js";
 import { HandoffMark } from "./handoff-mark.js";
 import { FrameChrome } from "./motion/chrome.js";
+import { useDecisions } from "./ui/decisions.js";
 
 function exportHandoff(
   answers: Answers,
   design: Design,
   tools: ToolChoices,
   modelId: string,
+  decisions: Decisions,
 ): string | null {
   if (takeForceError("handoff")) {
     try {
@@ -26,7 +30,7 @@ function exportHandoff(
     }
   }
   try {
-    return handoffJson({ answers, design, tools, modelId });
+    return handoffJson(handoffInputOf({ answers, decisions, design, tools, modelId }));
   } catch {
     return null;
   }
@@ -49,7 +53,8 @@ export function HandoffView({
   onClearSession?: () => void;
   moment?: string;
 }) {
-  const json = exportHandoff(answers, design, tools, modelId);
+  const { records } = useDecisions();
+  const json = exportHandoff(answers, design, tools, modelId, records);
   const reload = useReloadApp();
   const [ack, setAck] = useState(false);
   const [error, setError] = useState("");

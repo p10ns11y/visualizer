@@ -52,8 +52,8 @@ export const ownChoice = "own";
 
 export type Hand = "human" | "agent";
 
-export type Decision = {
-  readonly card: QuestionId;
+export type Decision<Card extends string = QuestionId> = {
+  readonly card: Card;
   readonly choice: string;
   readonly note?: string;
   readonly by: Hand;

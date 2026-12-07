@@ -1,7 +1,7 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { QuestionChoices } from "./question-choice.js";
+import { ChoiceCards } from "./choice-cards.js";
 
 const options = [
   { value: "website", label: "Website" },
@@ -14,7 +14,7 @@ function Harness() {
   return (
     <>
       <p id="prompt">What are you making?</p>
-      <QuestionChoices labelledBy="prompt" value={value} options={options} onChoose={setValue} />
+      <ChoiceCards labelledBy="prompt" value={value} options={options} onChoose={setValue} />
     </>
   );
 }
@@ -39,7 +39,7 @@ function selected(): string[] {
   );
 }
 
-describe("question choice cards", () => {
+describe("choice cards", () => {
   let root: Root;
   let host: HTMLDivElement;
 
@@ -87,5 +87,68 @@ describe("question choice cards", () => {
     expect(selected()).toEqual(["website"]);
     press("Website", "ArrowLeft");
     expect(selected()).toEqual(["own"]);
+  });
+
+  it("scopes its data-choice tokens to a card and leaves out In my words when own is false", () => {
+    act(() => root.unmount());
+    root = createRoot(host);
+    act(() =>
+      root.render(
+        <>
+          <p id="q">Where is it served?</p>
+          <ChoiceCards
+            labelledBy="q"
+            scope="hosting"
+            own={false}
+            value="own-server"
+            options={[
+              { value: "static-host", label: "Static host" },
+              { value: "own-server", label: "Own server" },
+            ]}
+            onChoose={() => undefined}
+          />
+        </>,
+      ),
+    );
+    expect([...document.querySelectorAll("label[data-slot='card']")].map((item) => item.textContent?.trim())).toEqual([
+      "Static host",
+      "Own server",
+    ]);
+    expect([...document.querySelectorAll("[role='radio']")].map((item) => item.getAttribute("data-choice"))).toEqual([
+      "hosting:static-host",
+      "hosting:own-server",
+    ]);
+    expect(document.querySelector("[role='radiogroup']")?.getAttribute("data-card")).toBe("hosting");
+    expect(document.querySelector("[data-selected='true'][data-choice]")?.getAttribute("data-choice")).toBe("hosting:own-server");
+  });
+
+  it("keeps its value when onChoose refuses the pick", () => {
+    act(() => root.unmount());
+    root = createRoot(host);
+    const asked: string[] = [];
+    act(() =>
+      root.render(
+        <>
+          <p id="q">Where is it served?</p>
+          <ChoiceCards
+            labelledBy="q"
+            own={false}
+            value="a"
+            options={[
+              { value: "a", label: "A" },
+              { value: "b", label: "B" },
+            ]}
+            onChoose={(picked) => {
+              asked.push(picked);
+              return false;
+            }}
+          />
+        </>,
+      ),
+    );
+    act(() => card("B").click());
+    expect(asked).toEqual(["b"]);
+    expect(card("A").getAttribute("aria-checked")).toBe("true");
+    expect(card("B").getAttribute("aria-checked")).toBe("false");
   });
 });

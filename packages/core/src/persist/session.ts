@@ -1,22 +1,20 @@
-import { decisionIds, type Design } from "../ask/gaps.js";
-import { type Answers, type QuestionId } from "../ask/questions.js";
-import { hasAnswers, isAnswered } from "../ask/words.js";
+import { decisionIds } from "../ask/gaps.js";
+import { type QuestionId } from "../ask/questions.js";
+import { isAnswered } from "../ask/words.js";
+import { hasChoice } from "../decide/cards.js";
+import { isEmptyContext, type Context } from "../flow/context.js";
 import { eventLogLimit, FlowStateSchema, type FlowState } from "../flow/schema.js";
 import { StepTrailSchema, type StepTrail } from "../flow/stack.js";
-import { toolPresets, type ToolChoices, type ToolId } from "../tools/presets.js";
+import { toolPresets, type ToolId } from "../tools/presets.js";
 import { createSessionStorage, type ValueStorage } from "@ui-sdk/core";
 import { z } from "zod";
 
 export const storedSessionKey = "visualizer:state:v1";
 const storedSessionVersion = 1;
 
-export type StoredSession = {
+export type StoredSession = Context & {
   readonly version: typeof storedSessionVersion;
   readonly flow: FlowState;
-  readonly answers: Answers;
-  readonly design: Design;
-  readonly tools: ToolChoices;
-  readonly modelId: string;
   readonly steps?: StepTrail;
 };
 
@@ -43,6 +41,22 @@ function decisionSchema<Id extends QuestionId>(card: Id) {
     .strict()
     .optional();
 }
+
+const DecisionsSchema = z
+  .record(
+    z.string(),
+    z
+      .object({
+        card: z.string().min(1),
+        choice: z.string().min(1),
+        note: z.string().min(1).optional(),
+        by: z.enum(["human", "agent"]),
+        seq: z.number().int().positive(),
+      })
+      .strict(),
+  )
+  .refine((records) => Object.entries(records).every(([key, record]) => record.card === key && hasChoice(record.card, record.choice)))
+  .default({});
 
 const AnswersSchema = z.object({
   what: decisionSchema("what"),
@@ -95,6 +109,7 @@ const StoredSessionSchema = z
     version: z.literal(storedSessionVersion),
     flow: StoredFlowSchema,
     answers: AnswersSchema,
+    decisions: DecisionsSchema,
     design: DesignSchema,
     tools: ToolChoicesSchema,
     modelId: z.string(),
@@ -105,21 +120,10 @@ const StoredSessionSchema = z
     if (issue !== null) context.addIssue({ code: "custom", message: issue });
   });
 
-function isBlank(value: string | undefined): boolean {
-  return value === undefined || value === "";
-}
-
 export function isFreshSession(session: Omit<StoredSession, "version">): boolean {
-  const { flow, answers, design, tools, modelId } = session;
+  const { flow } = session;
   if (flow.stage !== "asking" || flow.motion !== "live" || flow.mode !== "simple") return false;
-  if (hasAnswers(answers)) return false;
-  if (design.settled.length > 0) return false;
-  if (!isBlank(design.selected) || !isBlank(design.reading)) return false;
-  if (Object.keys(design.places ?? {}).length > 0) return false;
-  if ((design.pages ?? []).length > 0) return false;
-  if (tools.picked.length > 0) return false;
-  if (modelId !== "") return false;
-  return true;
+  return isEmptyContext(session);
 }
 
 function parseStoredSession(raw: string): StoredSession | null {

@@ -29,3 +29,7 @@ Before: `tests/design/reset-keep.spec.ts` polled `document.getAnimations()` for 
 After: `apps/web/src/motion/view-transition-signal.ts` wraps `document.startViewTransition` and sets `data-view-transition` to `running` or `idle` from `transition.finished`. The spec waits for `data-view-transition="idle"` before Reset. On Reset, the test hooks `transition.ready`, seeks the leaving snapshot, and waits for `data-vt-leaving="vt-out-back"` plus an opacity attribute.
 
 Proved with `pnpm exec playwright test --project=wide --project=narrow tests/design/reset-keep.spec.ts --repeat-each=30` on `95eea38`: 120 passed, 0 failed, 7.1 minutes (Europe/Stockholm).
+
+## Full hard-problem golden
+
+`hard-problem-full.json` and `hard-problem-full.sha256` (`896f3060bc185e0274b829300d010c33cb5b50b6e7814786eb5032be6818cb55`) hold the four texts and the seven decisions in the hashed body. `hard-problem.sha256` stays the subset value `8157d974…`. The full golden has its own twice-build test and path test.

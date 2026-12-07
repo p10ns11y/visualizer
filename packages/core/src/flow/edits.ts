@@ -1,14 +1,8 @@
 import { createUndoStack } from "@ui-sdk/core";
-import type { Design } from "../ask/gaps.js";
-import type { Answers } from "../ask/questions.js";
-import type { ToolChoices } from "../tools/presets.js";
+import type { Context } from "./context.js";
 import type { StepTrail } from "./stack.js";
 
-export type EditInputs = {
-  readonly answers: Answers;
-  readonly design: Design;
-  readonly tools: ToolChoices;
-  readonly modelId: string;
+export type EditInputs = Context & {
   readonly steps: StepTrail;
 };
 
