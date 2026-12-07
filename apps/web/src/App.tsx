@@ -1,24 +1,15 @@
 import {
-  answerQuestion,
   canStart,
   changedContext,
-  confirmDecision,
-  decide,
-  emptyDecisions,
-  noteDecision,
   restoredFocus,
   ownChoice,
-  setWords,
   startReason,
-  applyFlowEvent,
+  applySession,
   createFlow,
+  createSession,
   createVersionedSessionStorage,
-  designAfterWhat,
-  emptyDesign,
-  emptyTools,
   eventLogLimit,
   eventLogWindow,
-  flowAtStage,
   flowStages,
   isFreshSession,
   logLine,
@@ -34,20 +25,20 @@ import {
   writeStoredSession,
   createEditStack,
   createStepStack,
-  type Answers,
-  type Decisions,
   type EditInputs,
   type EditStack,
+  type Answers,
   type Design,
+  type ToolChoices,
   type FlowActor,
   type FlowEvent,
   type FlowStage,
-  type FlowState,
   type QuestionId,
+  type SessionEvent,
+  type SessionState,
   type SessionStorage,
   type StepStack,
   type StoredSession,
-  type ToolChoices,
 } from "@visualizer/core";
 import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { connectModelContext } from "./agent.js";
@@ -123,13 +114,12 @@ export function App() {
 
 function FlowScreen() {
   const stored = useRef(loadStoredSession());
-  const [flow, setFlow] = useState<FlowState>(() => stored.current?.flow ?? createFlow());
-  const [answers, setAnswers] = useState<Answers>(() => stored.current?.answers ?? {});
-  const [decisions, setDecisions] = useState<Decisions>(() => stored.current?.decisions ?? emptyDecisions);
+  const sessionRef = useRef<SessionState | null>(null);
+  if (sessionRef.current === null) sessionRef.current = createSession(stored.current ?? undefined);
+  const [view, setView] = useState<SessionState>(sessionRef.current);
+  const { flow } = view;
+  const { answers, decisions, design, tools, modelId } = view.context;
   const [picked, setPicked] = useState<Answers>({});
-  const [design, setDesign] = useState<Design>(() => stored.current?.design ?? emptyDesign);
-  const [tools, setTools] = useState<ToolChoices>(() => stored.current?.tools ?? emptyTools);
-  const [modelId, setModelId] = useState(() => stored.current?.modelId ?? "");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [source, setSource] = useState<FlowActor>("human");
   const [moment, setMoment] = useState("");
@@ -139,10 +129,6 @@ function FlowScreen() {
   const stageRef = useRef<HTMLHeadingElement>(null);
   const stageFocus = useRef(false);
   const layerRef = useRef<HTMLDivElement>(null);
-  const designRef = useRef(design);
-  const answersRef = useRef(answers);
-  const decisionsRef = useRef(decisions);
-  const flowRef = useRef(flow);
   const sawAnswer = useRef(questionIds.some((id) => answers[id] !== undefined));
   const pendingDone = useRef(false);
   const gapKey = useRef("");
@@ -167,8 +153,6 @@ function FlowScreen() {
   const savedStamp = useRef(0);
   const writes = useRef(0);
   const undoRef = useRef<HTMLButtonElement>(null);
-  const toolsRef = useRef(tools);
-  const modelRef = useRef(modelId);
   const stack = useRef<StepStack>(
     createStepStack(trailFor((stored.current?.flow ?? createFlow()).stage, stored.current?.steps)),
   );
@@ -177,20 +161,28 @@ function FlowScreen() {
   const resetStep = useStepReset();
   const chips = { ...answers, ...picked };
   const gaps = openGaps(answers, design);
-  designRef.current = design;
-  toolsRef.current = tools;
-  modelRef.current = modelId;
   if (edits.current === null) edits.current = createEditStack(readInputs());
 
-  function readInputs(): EditInputs {
-    return {
-      answers: answersRef.current,
-      decisions: decisionsRef.current,
-      design: designRef.current,
-      tools: toolsRef.current,
-      modelId: modelRef.current,
-      steps: stack.current.trail(),
-    };
+  function live(): SessionState {
+    return sessionRef.current ?? createSession();
+  }
+
+  function apply(event: SessionEvent, actor: FlowActor = "human"): SessionState {
+    const next = applySession(live(), event, actor);
+    sessionRef.current = next;
+    return next;
+  }
+
+  function publish() {
+    setView(live());
+  }
+
+  function show() {
+    commit(publish, [], undefined, (scope) => scope());
+  }
+
+  function readInputs(from: SessionState = live()): EditInputs {
+    return { ...from.context, steps: stack.current.trail() };
   }
 
   function stampHistory(stage: FlowStage, push: boolean) {
@@ -249,7 +241,7 @@ function FlowScreen() {
   }, [answers, decisions, design, tools]);
 
   useEffect(() => {
-    stampHistory(flowRef.current.stage, false);
+    stampHistory(live().flow.stage, false);
     function onPop(event: PopStateEvent) {
       const pending = pendingJump.current;
       if (pending !== null) {
@@ -264,7 +256,7 @@ function FlowScreen() {
         goStep(stage, "human", false);
         return;
       }
-      if (stage !== undefined) stampHistory(flowRef.current.stage, false);
+      if (stage !== undefined) stampHistory(live().flow.stage, false);
     }
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -350,27 +342,14 @@ function FlowScreen() {
   }, []);
 
   function clearSession() {
-    const live: SessionSnapshot = structuredClone({
-      flow: flowRef.current,
-      answers: answersRef.current,
-      decisions: decisionsRef.current,
-      design: designRef.current,
-      tools: toolsRef.current,
-      modelId: modelRef.current,
-      steps: stack.current.trail(),
-    });
-    if (isFreshSession(live)) return;
-    snapshot.current = live;
+    const before = live();
+    const saved: SessionSnapshot = structuredClone({ flow: before.flow, ...before.context, steps: stack.current.trail() });
+    if (isFreshSession(saved)) return;
+    snapshot.current = saved;
     clearedEpoch.current = epoch.current;
     clearedCursor.current = cursor.current;
     epoch.current += 1;
-    const fresh = createFlow();
-    flowRef.current = fresh;
-    answersRef.current = {};
-    decisionsRef.current = emptyDecisions;
-    designRef.current = emptyDesign;
-    toolsRef.current = emptyTools;
-    modelRef.current = "";
+    apply({ type: "CLEAR" });
     sawAnswer.current = false;
     pendingDone.current = false;
     gapKey.current = "";
@@ -381,13 +360,8 @@ function FlowScreen() {
       stampHistory("asking", false);
     });
     clearBursts();
-    setFlow(fresh);
-    setAnswers({});
-    setDecisions(emptyDecisions);
+    show();
     setPicked({});
-    setDesign(emptyDesign);
-    setTools(emptyTools);
-    setModelId("");
     setActivity([]);
     setSettingsOpen(false);
     setMoment("");
@@ -409,12 +383,8 @@ function FlowScreen() {
     setNotice(null);
     if (saved === null) return;
     epoch.current = clearedEpoch.current;
-    flowRef.current = saved.flow;
-    answersRef.current = saved.answers;
-    decisionsRef.current = saved.decisions;
-    designRef.current = saved.design;
-    toolsRef.current = saved.tools;
-    modelRef.current = saved.modelId;
+    const { flow: savedFlow, steps: _steps, ...context } = saved;
+    apply({ type: "RETURN", flow: savedFlow, context });
     stack.current = createStepStack(trailFor(saved.flow.stage, saved.steps));
     edits.current?.reset(readInputs());
     const stage = saved.flow.stage;
@@ -428,12 +398,7 @@ function FlowScreen() {
     }
     if (cursor.current === 0) returnToSaved();
     else jumpHistory(-cursor.current, returnToSaved);
-    setFlow(saved.flow);
-    setAnswers(saved.answers);
-    setDecisions(saved.decisions);
-    setDesign(saved.design);
-    setTools(saved.tools);
-    setModelId(saved.modelId);
+    show();
     setRestored((count) => count + 1);
     showNotice("undone");
   }
@@ -448,20 +413,13 @@ function FlowScreen() {
     const before = edits.current?.undo();
     if (before === undefined) return;
     const current = readInputs();
-    answersRef.current = before.answers;
-    decisionsRef.current = before.decisions;
-    designRef.current = before.design;
-    toolsRef.current = before.tools;
-    modelRef.current = before.modelId;
-    stack.current = createStepStack(trailFor(flowRef.current.stage, before.steps));
+    const { steps, ...context } = before;
+    const next = apply({ type: "RESTORE", context });
+    stack.current = createStepStack(trailFor(next.flow.stage, steps));
     const actor = readActor();
     setSource(actor);
-    setAnswers(before.answers);
-    setDecisions(before.decisions);
+    show();
     setPicked({});
-    setDesign(before.design);
-    setTools(before.tools);
-    setModelId(before.modelId);
     pushLine(actor, "undid a change", "undo");
     focusValue.current = restoredFocus(current, before);
     showNotice("undone");
@@ -479,10 +437,10 @@ function FlowScreen() {
     else edits.current?.reset(next);
   }
 
-  function beginEdit() {
+  function beginEdit(from: SessionState) {
     editHadTail.current = stack.current.trail().line.length > stack.current.trail().at + 1;
-    if (edits.current?.canUndo() !== true) edits.current?.reset(readInputs());
-    editPrior.current = readInputs();
+    if (edits.current?.canUndo() !== true) edits.current?.reset(readInputs(from));
+    editPrior.current = readInputs(from);
     stack.current.cut();
   }
 
@@ -492,37 +450,28 @@ function FlowScreen() {
   }
 
   function send(event: FlowEvent, actor: FlowActor = readActor()) {
-    if (event.type === "START" && !canStart(answersRef.current)) return;
-    const result = applyFlowEvent(flowRef.current, flowRef.current.stateVersion, event, actor);
-    if (!result.ok) return;
-    const named = transitionForFlow(flowRef.current, result.state, event.type);
-    const entry = result.state.eventLog.at(-1);
-    if (result.state.stage !== flowRef.current.stage) {
+    const prior = live();
+    if (event.type === "START" && !canStart(prior.context.answers)) return;
+    const next = apply(event, actor);
+    const named = transitionForFlow(prior.flow, next.flow, event.type);
+    const entry = next.flow.eventLog.at(-1);
+    if (next.flow.stage !== prior.flow.stage) {
       stageFocus.current = true;
       if (event.type === "RESET") stack.current.reset();
-      else stack.current.advance(result.state.stage);
-      stampHistory(result.state.stage, true);
+      else stack.current.advance(next.flow.stage);
+      stampHistory(next.flow.stage, true);
     }
     if (noticeRef.current !== null) dismissNotice();
     if (named?.name === "stageDone") pendingDone.current = true;
-    flowRef.current = result.state;
     if (event.type === "RESET") {
-      designRef.current = emptyDesign;
-      toolsRef.current = emptyTools;
-      modelRef.current = "";
       clearBursts();
       setMoment("");
     }
     commit(
       () => {
         setSource(actor);
-        setFlow(result.state);
+        publish();
         if (entry !== undefined) pushLine(entry.actor ?? actor, logLine(entry), entry.type);
-        if (event.type === "RESET") {
-          setDesign(emptyDesign);
-          setTools(emptyTools);
-          setModelId("");
-        }
       },
       named === null ? [] : [named.name],
       named?.gem == null ? "transparent" : `var(--gem-${named.gem}-glow)`,
@@ -530,20 +479,19 @@ function FlowScreen() {
   }
 
   function goStep(stage: FlowStage, actor: FlowActor, push = true) {
-    const from = flowRef.current;
+    const from = live().flow;
     if (stage === from.stage) return;
     const reached = stack.current.goTo(stage);
     if (reached === undefined) return;
     if (noticeRef.current !== null) dismissNotice();
-    const next = flowAtStage(from, reached);
     const backward = flowStages.indexOf(reached) < flowStages.indexOf(from.stage);
     stageFocus.current = true;
-    flowRef.current = next;
+    apply({ type: "STEP", stage: reached });
     if (push) stampHistory(reached, true);
     commit(
       () => {
         setSource(actor);
-        setFlow(next);
+        publish();
         pushLine(actor, `went to ${stageLabel(reached)}`, "step");
       },
       [backward ? "stageReset" : "stageForward"],
@@ -553,86 +501,74 @@ function FlowScreen() {
 
   function onAnswer(id: QuestionId, value: string) {
     const actor = readActor();
-    const current = answersRef.current;
-    const next = answerQuestion(current, id, value, actor);
+    const prior = live();
+    const current = prior.context.answers;
+    const next = apply({ type: "ANSWER", id, value, by: actor }).context.answers;
     if (next === current) return;
     if (noticeRef.current === "cleared") dismissNotice();
-    beginEdit();
-    answersRef.current = next;
+    beginEdit(prior);
     const first = questionIds.every((key) => current[key] === undefined);
     const morph = id === "what" && next.what?.choice !== current.what?.choice;
     setSource(actor);
-    setAnswers(next);
+    show();
     setPicked({});
     pushLine(actor, value === ownChoice ? "answered in own words" : `answered ${value}`, "answer");
-    if (morph && next.what !== undefined) {
-      const updated = designAfterWhat(designRef.current, next.what.choice);
-      designRef.current = updated;
-      setDesign(updated);
-    }
     if (first) setMoment("citrine");
     else if (morph) setMoment("rose");
     recordEdit();
   }
 
   function onWords(id: QuestionId, text: string) {
-    const current = answersRef.current;
-    const next = setWords(current, id, text, readActor());
-    if (next === current) return;
+    const prior = live();
+    if (apply({ type: "WORDS", id, text, by: readActor() }) === prior) return;
     if (noticeRef.current === "cleared") dismissNotice();
-    answersRef.current = next;
     setSource(readActor());
-    setAnswers(next);
+    show();
   }
 
   function onDecide(card: string, choice: string): boolean {
     const actor = readActor();
-    const current = decisionsRef.current;
-    const next = decide(current, card, choice, actor);
-    if (next === current) return current[card]?.choice === choice;
+    const prior = live();
+    if (apply({ type: "DECIDE", card, choice, by: actor }) === prior) return prior.context.decisions[card]?.choice === choice;
     if (noticeRef.current === "cleared") dismissNotice();
-    beginEdit();
-    decisionsRef.current = next;
+    beginEdit(prior);
     setSource(actor);
-    setDecisions(next);
+    show();
     pushLine(actor, `decided ${card}: ${choice}`, "decide");
     recordEdit();
     return true;
   }
 
   function onDecisionNote(card: string, text: string) {
-    const current = decisionsRef.current;
-    const next = noteDecision(current, card, text, readActor());
-    if (next === current) return;
+    const prior = live();
+    if (apply({ type: "NOTE", card, text, by: readActor() }) === prior) return;
     if (noticeRef.current === "cleared") dismissNotice();
-    decisionsRef.current = next;
     setSource(readActor());
-    setDecisions(next);
+    show();
   }
 
   function onConfirmDecision(card: string) {
     if (readActor() !== "human") return;
-    const current = decisionsRef.current;
-    const next = confirmDecision(current, card);
-    if (next === current) return;
+    const prior = live();
+    if (apply({ type: "CONFIRM", card }) === prior) return;
     if (noticeRef.current === "cleared") dismissNotice();
-    beginEdit();
-    decisionsRef.current = next;
+    beginEdit(prior);
     setSource("human");
-    setDecisions(next);
+    show();
     pushLine("human", `confirmed ${card}`, "decide");
     recordEdit();
   }
 
   function onDesign(update: (current: Design) => Design) {
-    const current = designRef.current;
+    const prior = live();
+    const current = prior.context.design;
     const next = update(current);
     if (next === current) return;
     const added = next.settled.filter((id) => !current.settled.includes(id));
     const removed = current.settled.some((id) => !next.settled.includes(id));
     const decided = added.length > 0 || removed;
-    if (decided) beginEdit();
-    designRef.current = next;
+    if (decided) beginEdit(prior);
+    apply({ type: "DESIGN", design: next });
     const actor = readActor();
     const closing = added.at(-1);
     if (closing !== undefined) lastSettled.current = closing;
@@ -644,7 +580,7 @@ function FlowScreen() {
     commit(
       () => {
         setSource(actor);
-        setDesign(next);
+        publish();
         for (const id of added) pushLine(actor, `settled ${id}`, "settle");
       },
       types,
@@ -655,12 +591,13 @@ function FlowScreen() {
   }
 
   function onTools(next: ToolChoices) {
-    const changed = JSON.stringify(next) !== JSON.stringify(toolsRef.current);
-    if (changed) beginEdit();
-    toolsRef.current = next;
+    const prior = live();
+    const changed = JSON.stringify(next) !== JSON.stringify(prior.context.tools);
+    if (changed) beginEdit(prior);
+    apply({ type: "TOOLS", tools: next });
     commit(() => {
       setSource(readActor());
-      setTools(next);
+      publish();
     }, [], "transparent", startMorph);
     if (changed) recordEdit();
   }
@@ -738,10 +675,10 @@ function FlowScreen() {
         onClearSession={flow.stage === "done" ? clearSession : undefined}
         modelId={modelId}
         onModel={(next) => {
-          modelRef.current = next;
+          apply({ type: "MODEL", modelId: next });
           commit(() => {
             setSource(readActor());
-            setModelId(next);
+            publish();
           });
         }}
         pipSlot={pipSlot}
