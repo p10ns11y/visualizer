@@ -190,6 +190,13 @@ test("Undo of Clear still restores the session, then Back walks the earlier step
     "data-stage",
     "done",
   );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window.history.state as { step?: string } | null)?.step,
+      ),
+    )
+    .toBe("done");
   await expect(page.locator("[data-session-undone]")).toHaveText("Undone.");
   await page.goBack();
   await expect(page.locator("#stage-line")).toHaveAttribute(
@@ -228,4 +235,50 @@ test("Undo shows after a change in a fixed status, shifts nothing and Ctrl+Z res
   await expect(
     page.getByRole("radio", { name: "Website", exact: true }),
   ).toBeFocused();
+});
+
+test("Clear, Undo, then Back walks every step to Asking with no dead press, and one more Back leaves", async ({
+  page,
+}) => {
+  await reach(page, "done");
+  await page
+    .getByRole("button", { name: "Clear session", exact: true })
+    .click();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window.history.state as { index?: number } | null)?.index,
+      ),
+    )
+    .toBe(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(page.locator("#stage-line")).toHaveAttribute(
+    "data-stage",
+    "done",
+  );
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => (window.history.state as { step?: string } | null)?.step,
+      ),
+    )
+    .toBe("done");
+  for (const stage of [
+    "building",
+    "choosingTools",
+    "editing",
+    "asking",
+  ] as const) {
+    await page.goBack();
+    await expect(page.locator("#stage-line")).toHaveAttribute(
+      "data-stage",
+      stage,
+    );
+    await expect(page).toHaveURL(new RegExp(`#${stage}$`));
+    await expect(
+      page.getByRole("heading", { name: "Visualizer", exact: true }),
+    ).toBeVisible();
+  }
+  await page.goBack();
+  await leftApp(page);
 });
