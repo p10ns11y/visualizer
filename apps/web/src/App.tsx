@@ -8,6 +8,8 @@ import {
   emptyTools,
   eventLogLimit,
   eventLogWindow,
+  flowAtStage,
+  flowStages,
   isFreshSession,
   logLine,
   openGaps,
@@ -15,16 +17,21 @@ import {
   readStoredSession,
   recentLog,
   screenSnapshot,
+  stageLabel,
   stageLine,
+  trailFor,
   transitionForFlow,
   writeStoredSession,
+  createStepStack,
   type Answers,
   type Design,
   type FlowActor,
   type FlowEvent,
+  type FlowStage,
   type FlowState,
   type QuestionId,
   type SessionStorage,
+  type StepStack,
   type StoredSession,
   type ToolChoices,
 } from "@visualizer/core";
@@ -41,7 +48,9 @@ import { ControlBar } from "./ui/control-bar.js";
 import { GemLayer } from "./ui/gem-layer.js";
 import { LogStrip, rememberActivity, shownActivity, type ActivityLine } from "./ui/log-strip.js";
 import { QuestionStepBar, QuestionStepProvider, useStepIndex, useStepReset } from "./ui/question-stepper.js";
+import { SaveMark } from "./ui/save-mark.js";
 import { SessionStatus } from "./ui/session-status.js";
+import { StepTrail } from "./ui/step-trail.js";
 
 const SettingsDialog = lazy(() => import("./settings-dialog.js"));
 const GemSwatch = import.meta.env.DEV
@@ -106,10 +115,14 @@ function FlowScreen() {
   const [cleared, setCleared] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   const [restored, setRestored] = useState(0);
+  const [saved, setSaved] = useState(0);
   const snapshot = useRef<SessionSnapshot | null>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
   const toolsRef = useRef(tools);
   const modelRef = useRef(modelId);
+  const stack = useRef<StepStack>(
+    createStepStack(trailFor((stored.current?.flow ?? createFlow()).stage, stored.current?.steps)),
+  );
   const step = useStepIndex();
   const resetStep = useStepReset();
   const chips = { ...answers, ...picked };
@@ -121,8 +134,10 @@ function FlowScreen() {
   useEffect(() => connectModelContext(document, trackAgentAct), []);
 
   useLayoutEffect(() => {
-    const session = { flow, answers, design, tools, modelId };
-    setUnsaved(!writeStoredSession(sessionStore(), session));
+    const session = { flow, answers, design, tools, modelId, steps: stack.current.trail() };
+    const ok = writeStoredSession(sessionStore(), session);
+    setUnsaved(!ok);
+    if (ok && !isFreshSession(session)) setSaved((count) => count + 1);
   }, [flow, answers, design, tools, modelId]);
 
   useEffect(() => {
@@ -132,6 +147,17 @@ function FlowScreen() {
   useEffect(() => {
     if (restored > 0) stageRef.current?.focus({ preventScroll: true });
   }, [restored]);
+
+  useEffect(() => {
+    window.history.replaceState({ step: flowRef.current.stage }, "", `#${flowRef.current.stage}`);
+    function onPop(event: PopStateEvent) {
+      const target = (event.state as { step?: unknown } | null)?.step;
+      const stage = flowStages.find((item) => item === target);
+      if (stage !== undefined) goStep(stage, "human", false);
+    }
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
   useEffect(() => watchAgentActs(() => layerRef.current), []);
 
@@ -216,6 +242,7 @@ function FlowScreen() {
       design: designRef.current,
       tools: toolsRef.current,
       modelId: modelRef.current,
+      steps: stack.current.trail(),
     });
     if (isFreshSession(live)) return;
     snapshot.current = live;
@@ -227,6 +254,8 @@ function FlowScreen() {
     pendingDone.current = false;
     gapKey.current = "";
     lastSettled.current = "";
+    stack.current.reset();
+    window.history.replaceState({ step: "asking" }, "", "#asking");
     clearBursts();
     setFlow(fresh);
     setAnswers({});
@@ -250,6 +279,8 @@ function FlowScreen() {
     flowRef.current = saved.flow;
     answersRef.current = saved.answers;
     designRef.current = saved.design;
+    stack.current = createStepStack(trailFor(saved.flow.stage, saved.steps));
+    window.history.replaceState({ step: saved.flow.stage }, "", `#${saved.flow.stage}`);
     setFlow(saved.flow);
     setAnswers(saved.answers);
     setDesign(saved.design);
@@ -267,9 +298,15 @@ function FlowScreen() {
   function send(event: FlowEvent, actor: FlowActor = readActor()) {
     const result = applyFlowEvent(flowRef.current, flowRef.current.stateVersion, event, actor);
     if (!result.ok) return;
+    if (snapshot.current !== null) dismissNotice();
     const named = transitionForFlow(flowRef.current, result.state, event.type);
     const entry = result.state.eventLog.at(-1);
-    if (result.state.stage !== flowRef.current.stage) stageFocus.current = true;
+    if (result.state.stage !== flowRef.current.stage) {
+      stageFocus.current = true;
+      if (event.type === "RESET") stack.current.reset();
+      else stack.current.advance(result.state.stage);
+      window.history.pushState({ step: result.state.stage }, "", `#${result.state.stage}`);
+    }
     if (named?.name === "stageDone") pendingDone.current = true;
     flowRef.current = result.state;
     if (event.type === "RESET") {
@@ -290,6 +327,28 @@ function FlowScreen() {
       },
       named === null ? [] : [named.name],
       named?.gem == null ? "transparent" : `var(--gem-${named.gem}-glow)`,
+    );
+  }
+
+  function goStep(stage: FlowStage, actor: FlowActor, push = true) {
+    const from = flowRef.current;
+    if (stage === from.stage) return;
+    const reached = stack.current.goTo(stage);
+    if (reached === undefined) return;
+    if (snapshot.current !== null) dismissNotice();
+    const next = flowAtStage(from, reached);
+    const backward = flowStages.indexOf(reached) < flowStages.indexOf(from.stage);
+    stageFocus.current = true;
+    flowRef.current = next;
+    if (push) window.history.pushState({ step: reached }, "", `#${reached}`);
+    commit(
+      () => {
+        setSource(actor);
+        setFlow(next);
+        pushLine(actor, `went to ${stageLabel(reached)}`, "step");
+      },
+      [backward ? "stageReset" : "stageForward"],
+      "transparent",
     );
   }
 
@@ -398,6 +457,10 @@ function FlowScreen() {
           </Suspense>
         ) : null}
       </header>
+      <div className="subbar">
+        <StepTrail current={flow.stage} line={stack.current.line()} onGo={goStep} />
+        <SaveMark stamp={saved} />
+      </div>
       <StageView
         flow={flow}
         answers={answers}

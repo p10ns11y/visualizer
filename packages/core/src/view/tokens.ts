@@ -256,7 +256,7 @@ export const cssTokens = {
   "--dur-hover": "160ms",
   "--dur-move": "220ms",
   "--dur-morph": "280ms",
-  "--dur-stage": "380ms",
+  "--dur-stage": "240ms",
   "--dur-reduce": "80ms",
   "--agent-pace": "1.25",
   "--agent-pace-cap": "320ms",

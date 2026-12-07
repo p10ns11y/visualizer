@@ -1,6 +1,7 @@
 import { decisionIds, type Design } from "../ask/gaps.js";
 import { type Answers } from "../ask/questions.js";
 import { eventLogLimit, FlowStateSchema, type FlowState } from "../flow/schema.js";
+import { StepTrailSchema, type StepTrail } from "../flow/stack.js";
 import { toolPresets, type ToolChoices, type ToolId } from "../tools/presets.js";
 import { createSessionStorage, type ValueStorage } from "@ui-sdk/core";
 import { z } from "zod";
@@ -15,6 +16,7 @@ export type StoredSession = {
   readonly design: Design;
   readonly tools: ToolChoices;
   readonly modelId: string;
+  readonly steps?: StepTrail;
 };
 
 export type SessionStorage = Pick<ValueStorage, "get" | "set" | "remove"> & {
@@ -57,10 +59,16 @@ const StoredFlowSchema = FlowStateSchema.transform(capEventLog);
 function restoreIssue(session: Pick<StoredSession, "flow" | "answers">): string | null {
   const { flow, answers } = session;
   const last = flow.eventLog.at(-1);
-  if (flow.eventLog.length !== Math.min(flow.stateVersion, eventLogLimit)) return "log does not match version";
-  if (last === undefined && flow.stage !== "asking") return "stage without a step";
-  if (last !== undefined && (last.toStage !== flow.stage || last.toMotion !== flow.motion || last.toMode !== flow.mode)) {
-    return "log does not end at the stage";
+  const reached = new Set(["asking", ...flow.eventLog.map((entry) => entry.toStage)]);
+  if (last === undefined) {
+    if (flow.stage !== "asking" || flow.stateVersion !== 0) return "stage without a step";
+  } else if (last.toStage === flow.stage) {
+    if (flow.eventLog.length !== Math.min(flow.stateVersion, eventLogLimit)) return "log does not match version";
+    if (last.toMotion !== flow.motion || last.toMode !== flow.mode) return "log does not end at the stage";
+  } else {
+    if (!reached.has(flow.stage)) return "log does not end at the stage";
+    if (flow.stateVersion < last.stateVersion) return "log does not match version";
+    if (flow.eventLog.length !== eventLogLimit && last.stateVersion !== flow.eventLog.length) return "log does not match version";
   }
   if ((flow.stage === "building" || flow.stage === "done") && answers.what === undefined) {
     return "stage without answers";
@@ -76,6 +84,7 @@ const StoredSessionSchema = z
     design: DesignSchema,
     tools: ToolChoicesSchema,
     modelId: z.string(),
+    steps: StepTrailSchema.optional().catch(undefined),
   })
   .superRefine((session, context) => {
     const issue = restoreIssue(session);

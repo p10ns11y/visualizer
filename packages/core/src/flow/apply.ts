@@ -118,6 +118,19 @@ function rememberLog(entries: readonly FlowLogEntry[], entry: FlowLogEntry): Flo
   return [...entries.slice(entries.length - eventLogLimit + 1), entry];
 }
 
+export function flowAtStage(state: FlowState, stage: FlowStage): FlowState {
+  if (state.stage === stage) return state;
+  const next = FlowStateSchema.parse({
+    stateVersion: state.stateVersion,
+    stage,
+    motion: "live",
+    mode: state.mode,
+    eventLog: state.eventLog,
+  });
+  snapshotOf(next);
+  return next;
+}
+
 export function flowCan(state: FlowState, event: FlowEvent): boolean {
   const snapshot = snapshotOf(state);
   const [next] = transition(flowMachine, snapshot, event);
