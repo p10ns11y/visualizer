@@ -1,5 +1,4 @@
-import type { Answers } from "../ask/questions.js";
-import { questions } from "../ask/questions.js";
+import { choicesOf, questions, type Answers, type Choices } from "../ask/questions.js";
 import { logLine, type FlowActor, type FlowLogEntry, type FlowMode, type FlowMotion, type FlowStage } from "../flow/schema.js";
 
 export type ScreenLogLine = {
@@ -15,7 +14,7 @@ export type ScreenSnapshot = {
   motion: FlowMotion;
   question: string;
   step: number;
-  answers: Answers;
+  answers: Choices;
   gaps: readonly string[];
   selectedId: string;
   settingsOpen: boolean;
@@ -57,7 +56,7 @@ export function screenSnapshot(input: {
     motion: input.motion,
     question,
     step: input.step,
-    answers: input.answers,
+    answers: choicesOf(input.answers),
     gaps: input.gaps,
     selectedId: input.selectedId,
     settingsOpen: input.settingsOpen,

@@ -98,14 +98,15 @@ describe("flow screen", () => {
     expect([...document.querySelectorAll("button")].some((item) => item.textContent === "Advanced")).toBe(
       false,
     );
+    choose("Website");
     await click("Start");
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("editing");
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("editing");
-    expect(document.querySelector("[data-edit]")?.getAttribute("data-edit")).toBe("empty");
+    expect(document.querySelector("[data-edit]")?.getAttribute("data-edit")).toBe("website");
     expect(document.querySelector("[data-ask]")).toBeNull();
     expect(document.querySelectorAll("[data-view]")).toHaveLength(1);
     const lines = [...document.querySelectorAll("[data-log] .log-text")].map((item) => item.textContent);
-    expect(lines).toEqual([logLine({
+    expect(lines).toEqual(["answered website", logLine({
       id: "log-1",
       stateVersion: 1,
       type: "START",
@@ -134,7 +135,7 @@ describe("flow screen", () => {
     expect(button("Start").disabled).toBe(true);
     expect(button("Pause").disabled).toBe(true);
     expect(button("Stop").disabled).toBe(true);
-    expect(document.querySelectorAll("[data-log] li")).toHaveLength(4);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(5);
     await click("Reset");
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("asking");
     expect(document.querySelector("[data-motion]")?.getAttribute("data-motion")).toBe("live");
@@ -142,13 +143,13 @@ describe("flow screen", () => {
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("asking");
     expect(document.querySelector("[data-view]")?.getAttribute("data-panel")).toBe("later");
     expect(document.querySelector("[data-ask]")?.textContent).toContain("What are you making?");
-    expect(document.querySelectorAll("[data-log] li")).toHaveLength(5);
-    expect(document.querySelectorAll("[data-log] .log-text").item(4).textContent).toContain("RESET ");
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(6);
+    expect(document.querySelectorAll("[data-log] .log-text").item(5).textContent).toContain("RESET ");
   });
 
   function choose(name: string) {
     const label = [...document.querySelectorAll("[data-choice]")].find(
-      (item) => item.textContent?.trim() === name,
+      (item) => item.closest("label")?.textContent?.trim() === name,
     );
     const nested = label?.querySelector("[role='radio'], button");
     const target = label?.getAttribute("role") === "radio" ? label : nested;

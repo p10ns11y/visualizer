@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { narrow, open } from "./support.js";
+import { narrow, open, pressStart } from "./support.js";
 
 async function choose(page: Page, name: string) {
   const radio = page.getByRole("radio", { name, exact: true });
@@ -15,9 +15,9 @@ const stage = (page: Page) => page.locator("#stage-line");
 async function toTools(page: Page) {
   await open(page);
   await choose(page, "Web app");
-  await start(page).click();
+  await pressStart(page);
   await expect(stage(page)).toHaveAttribute("data-stage", "editing");
-  await start(page).click();
+  await pressStart(page);
   await expect(stage(page)).toHaveAttribute("data-stage", "choosingTools");
 }
 
@@ -68,7 +68,7 @@ test("a step change shifts no layout and the page never scrolls sideways", async
       }
     }).observe({ type: "layout-shift", buffered: false });
   });
-  await start(page).click();
+  await pressStart(page);
   await expect(stage(page)).toHaveAttribute("data-stage", "editing");
   await page.getByRole("button", { name: "Return to asking", exact: true }).click();
   await expect(stage(page)).toHaveAttribute("data-stage", "asking");
@@ -93,7 +93,7 @@ test("the step motion token is 240 ms and reduced motion makes the save mark ins
 test("input is accepted while a step change plays", async ({ page }) => {
   await open(page);
   await choose(page, "Web app");
-  await start(page).click();
+  await pressStart(page);
   await page.getByRole("button", { name: "Return to asking", exact: true }).click();
   await page.getByRole("radio", { name: "Website", exact: true }).click({ timeout: 1000 }).catch(async () => {
     await choose(page, "Website");
@@ -127,7 +127,7 @@ test("each step shows only the return controls that fit it", async ({ page }) =>
     for (const later of order.slice(index + 1)) {
       await expect(page.getByRole("button", { name: `Return to ${labels[later]}`, exact: true })).toHaveCount(0);
     }
-    if (index < order.length - 1) await start(page).click();
+    if (index < order.length - 1) await pressStart(page);
   }
 });
 
@@ -158,7 +158,7 @@ test("Clear then Start then Undo does not restore the old done session", async (
   await toDone(page);
   await page.getByRole("button", { name: "Clear session", exact: true }).click();
   await expect(page.locator("[data-session-cleared]")).toBeVisible();
-  await start(page).click();
+  await pressStart(page);
   await expect(stage(page)).toHaveAttribute("data-stage", "editing");
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
   await expect(page.locator("[data-session-cleared]")).toHaveCount(0);
@@ -171,7 +171,7 @@ test("Clear then a return-step click then Undo does not restore the old done ses
   await page.getByRole("button", { name: "Return to done", exact: true }).click();
   await page.getByRole("button", { name: "Clear session", exact: true }).click();
   await expect(page.locator("[data-session-cleared]")).toBeVisible();
-  await start(page).click();
+  await pressStart(page);
   await expect(stage(page)).toHaveAttribute("data-stage", "editing");
   await page.getByRole("button", { name: "Return to asking", exact: true }).click();
   await expect(stage(page)).toHaveAttribute("data-stage", "asking");

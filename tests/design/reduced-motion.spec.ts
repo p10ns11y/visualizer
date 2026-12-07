@@ -12,6 +12,7 @@ test("reduced motion frames stay still", async ({ page }) => {
   await mkdir(dir, { recursive: true });
   await mkdir(saved, { recursive: true });
   await open(page);
+  await page.getByRole("radio", { name: "Website", exact: true }).click();
   const sampled = await page.evaluate(async () => {
     const seen = new Set<string>();
     let maxDuration = 0;

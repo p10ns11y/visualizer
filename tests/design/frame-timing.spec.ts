@@ -1,6 +1,6 @@
 import { expect, test, type CDPSession, type Page } from "@playwright/test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { open, reach } from "./support.js";
+import { open, reach, pressStart } from "./support.js";
 
 const frameBudget = 48;
 const reducedMotionCapMs = 80;
@@ -39,12 +39,15 @@ type Sample = {
 
 async function prepare(page: Page, action: ActionName) {
   await open(page);
+  if (action === "start") {
+    await page.getByRole("radio", { name: "Website", exact: true }).click();
+  }
   if (action === "gap" || action === "what-switch") {
     await page.getByRole("radio", { name: "SaaS", exact: true }).click();
   }
   if (action === "edit") {
     await page.getByRole("radio", { name: "Website", exact: true }).click();
-    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await pressStart(page);
     await page.locator("[data-element='website-2']").focus();
   }
   if (action === "settings-close" || action === "toggle") {
@@ -310,12 +313,15 @@ async function prepareMotion(page: Page, action: MotionAction) {
     return;
   }
   await open(page);
+  if (action === "start") {
+    await page.getByRole("radio", { name: "Website", exact: true }).click();
+  }
   if (action === "gap" || action === "what-switch") {
     await page.getByRole("radio", { name: "SaaS", exact: true }).click();
   }
   if (action === "edit") {
     await page.getByRole("radio", { name: "Website", exact: true }).click();
-    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await pressStart(page);
     await page.locator("[data-element='website-2']").focus();
   }
   if (action === "settings-close" || action === "toggle") {

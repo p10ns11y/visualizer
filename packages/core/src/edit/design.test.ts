@@ -1,3 +1,4 @@
+import { answersOf } from "../ask/questions.js";
 import { describe, expect, it } from "vitest";
 import { emptyDesign, encodeGaps, openGaps, settleDecision } from "../ask/gaps.js";
 import { homePlace, homePlaces, placeStep, wireElements } from "./elements.js";
@@ -19,10 +20,10 @@ describe("design edits", () => {
     const moved = nudgeElement(emptyDesign, "website-2", placeStep, 0, home);
     expect(moved.places?.["website-2"]).toEqual({ x: home.x + placeStep, y: home.y });
     expect(moved.selected).toBe("website-2");
-    expect(openGaps({ what: "website" }, emptyDesign).map((gap) => gap.id)).toEqual(["hosting"]);
-    expect(openGaps({ what: "website" }, moved).map((gap) => gap.id)).toEqual(["hosting", "layout"]);
-    expect(encodeGaps(openGaps({ what: "website" }, moved))).toBe("hosting,layout");
-    expect(openGaps({ what: "website" }, { ...moved, settled: ["layout"] }).map((gap) => gap.id)).toEqual([
+    expect(openGaps(answersOf({ what: "website" }), emptyDesign).map((gap) => gap.id)).toEqual(["hosting"]);
+    expect(openGaps(answersOf({ what: "website" }), moved).map((gap) => gap.id)).toEqual(["hosting", "layout"]);
+    expect(encodeGaps(openGaps(answersOf({ what: "website" }), moved))).toBe("hosting,layout");
+    expect(openGaps(answersOf({ what: "website" }), { ...moved, settled: ["layout"] }).map((gap) => gap.id)).toEqual([
       "hosting",
     ]);
   });
@@ -31,13 +32,13 @@ describe("design edits", () => {
     const opened = openElementPage(emptyDesign, "website-2", "Read");
     expect(opened.pages).toEqual([{ id: "website-2", title: "Read" }]);
     expect(opened.reading).toBe("website-2");
-    expect(openGaps({ what: "website" }, opened).map((gap) => gap.id)).toEqual(["hosting", "route"]);
+    expect(openGaps(answersOf({ what: "website" }), opened).map((gap) => gap.id)).toEqual(["hosting", "route"]);
     const again = openElementPage(opened, "website-2", "Read");
     expect(again.pages).toHaveLength(1);
     const closed = closeReading(again);
     expect(closed.reading).toBe("");
-    expect(openGaps({ what: "website" }, closed).map((gap) => gap.id)).toEqual(["hosting", "route"]);
-    expect(openGaps({ what: "saas" }, closed).map((gap) => gap.id)).toEqual([
+    expect(openGaps(answersOf({ what: "website" }), closed).map((gap) => gap.id)).toEqual(["hosting", "route"]);
+    expect(openGaps(answersOf({ what: "saas" }), closed).map((gap) => gap.id)).toEqual([
       "dataSource",
       "auth",
       "hosting",
@@ -58,9 +59,9 @@ describe("design edits", () => {
     expect(cleared.pages).toEqual([]);
     expect(cleared.selected).toBe("");
     expect(cleared.reading).toBe("");
-    expect(openGaps({ what: "game" }, opened).map((gap) => gap.id)).toEqual(["hosting"]);
+    expect(openGaps(answersOf({ what: "game" }), opened).map((gap) => gap.id)).toEqual(["hosting"]);
     const settled = settleDecision(opened, "route");
-    expect(openGaps({ what: "website" }, settled).map((gap) => gap.id)).toEqual(["hosting", "layout"]);
+    expect(openGaps(answersOf({ what: "website" }), settled).map((gap) => gap.id)).toEqual(["hosting", "layout"]);
     expect(settleDecision(settled, "route")).toBe(settled);
   });
 
@@ -68,13 +69,13 @@ describe("design edits", () => {
     const home = homePlace(2);
     const moved = nudgeElement(emptyDesign, "website-2", placeStep, 0, home);
     const settled = settleDecision(settleDecision(moved, "hosting"), "layout");
-    expect(openGaps({ what: "website" }, settled).map((gap) => gap.id)).toEqual([]);
+    expect(openGaps(answersOf({ what: "website" }), settled).map((gap) => gap.id)).toEqual([]);
     const next = designAfterWhat(settled, "game");
     expect(next.settled).toEqual([]);
     expect(next.places).toEqual({});
     expect(next.selected).toBe("");
     expect(next.pages).toEqual([]);
-    expect(openGaps({ what: "game" }, next).map((gap) => gap.id)).toEqual(["hosting"]);
+    expect(openGaps(answersOf({ what: "game" }), next).map((gap) => gap.id)).toEqual(["hosting"]);
     expect(designForTemplate(settled, "website").settled).toEqual(["hosting", "layout"]);
   });
 

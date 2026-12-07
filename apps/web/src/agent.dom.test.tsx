@@ -43,7 +43,7 @@ function liveBoard(
 
 function choose(name: string) {
   const label = [...document.querySelectorAll("[data-choice]")].find(
-    (item) => item.textContent?.trim() === name,
+    (item) => item.closest("label")?.textContent?.trim() === name,
   );
   const nested = label?.querySelector("[role='radio'], button");
   const target = label?.getAttribute("role") === "radio" ? label : nested;
@@ -242,17 +242,29 @@ describe("bridge", () => {
     const snap = JSON.parse(raw) as Record<string, unknown>;
     expect(Object.keys(snap).sort()).toEqual([...screenSnapshotKeys].sort());
     expect(snap.lastChange).toEqual({ source: "human" });
+    const actFlag = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    actFlag.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
+      await agent.act({
+        steps: [{ ref: "What are you making?", action: "setValue", args: ["website"] }],
+      });
+    } finally {
+      actFlag.IS_REACT_ACT_ENVIRONMENT = true;
+    }
     await act(async () => {
       await agent.act({ steps: [{ ref: "Start", action: "press" }] });
     });
     expect(document.querySelector("[data-agent-touch='true']")).not.toBeNull();
     expect(document.querySelector("[data-gem-chip='aquamarine']")).not.toBeNull();
-    expect(document.querySelector("[data-log] li")?.getAttribute("data-actor")).toBe("agent");
+    expect(document.querySelector("[data-event='START']")?.getAttribute("data-actor")).toBe("agent");
+    expect([...document.querySelectorAll("[data-log] li")].every((item) => item.getAttribute("data-actor") === "agent")).toBe(
+      true,
+    );
     const next = JSON.parse(
       document.querySelector("[data-screen-snapshot]")?.getAttribute("data-screen-snapshot") ?? "{}",
     ) as { lastChange?: { source?: string }; log?: { actor?: string }[] };
     expect(next.lastChange?.source).toBe("agent");
-    expect(next.log?.[0]?.actor).toBe("agent");
+    expect(next.log?.every((entry) => entry.actor === "agent")).toBe(true);
     expect(animations.length).toBeGreaterThan(0);
   });
 
@@ -267,6 +279,7 @@ describe("bridge", () => {
       } as Animation;
     };
     render();
+    choose("Website");
     let pressed: { ok?: boolean } | undefined;
     await act(async () => {
       pressed = (await tools.get("act")?.execute({
@@ -344,11 +357,16 @@ describe("bridge", () => {
     };
     render();
     let selected: { ok?: boolean } | undefined;
-    await act(async () => {
+    const actFlag = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    actFlag.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
       selected = (await tools.get("act")?.execute({
-        steps: [{ ref: "What are you making?", action: "select", args: ["website"] }],
+        steps: [{ ref: "What are you making?", action: "setValue", args: ["website"] }],
       })) as { ok?: boolean } | undefined;
-    });
+    } finally {
+      actFlag.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+    await act(async () => undefined);
     expect(selected?.ok).toBe(true);
     expect(document.querySelector("[data-choice='website']")?.getAttribute("data-agent-touch")).toBe("true");
     expect(document.querySelector("[data-choice='website']")?.getAttribute("data-selected")).toBe("true");
@@ -370,6 +388,7 @@ describe("bridge", () => {
     try {
       const { tools } = installHost();
       render();
+      choose("Website");
       let pressed: { ok?: boolean } | undefined;
       await act(async () => {
         pressed = (await tools.get("act")?.execute({

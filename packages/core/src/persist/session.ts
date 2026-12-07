@@ -1,5 +1,6 @@
 import { decisionIds, type Design } from "../ask/gaps.js";
-import { type Answers } from "../ask/questions.js";
+import { type Answers, type QuestionId } from "../ask/questions.js";
+import { hasAnswers, isAnswered } from "../ask/words.js";
 import { eventLogLimit, FlowStateSchema, type FlowState } from "../flow/schema.js";
 import { StepTrailSchema, type StepTrail } from "../flow/stack.js";
 import { toolPresets, type ToolChoices, type ToolId } from "../tools/presets.js";
@@ -30,11 +31,24 @@ export function createVersionedSessionStorage(): SessionStorage {
 
 const toolIds = toolPresets.map((tool) => tool.id) as [ToolId, ...ToolId[]];
 
+function decisionSchema<Id extends QuestionId>(card: Id) {
+  return z
+    .object({
+      card: z.literal(card),
+      choice: z.string().min(1),
+      note: z.string().min(1).optional(),
+      by: z.enum(["human", "agent"]),
+      seq: z.number().int().positive(),
+    })
+    .strict()
+    .optional();
+}
+
 const AnswersSchema = z.object({
-  what: z.string().optional(),
-  who: z.string().optional(),
-  hold: z.string().optional(),
-  reach: z.string().optional(),
+  what: decisionSchema("what"),
+  who: decisionSchema("who"),
+  hold: decisionSchema("hold"),
+  reach: decisionSchema("reach"),
 });
 
 const DesignSchema = z.object({
@@ -70,7 +84,7 @@ function restoreIssue(session: Pick<StoredSession, "flow" | "answers">): string 
     if (flow.stateVersion < last.stateVersion) return "log does not match version";
     if (flow.eventLog.length !== eventLogLimit && last.stateVersion !== flow.eventLog.length) return "log does not match version";
   }
-  if ((flow.stage === "building" || flow.stage === "done") && answers.what === undefined) {
+  if ((flow.stage === "building" || flow.stage === "done") && !isAnswered(answers, "what")) {
     return "stage without answers";
   }
   return null;
@@ -98,9 +112,7 @@ function isBlank(value: string | undefined): boolean {
 export function isFreshSession(session: Omit<StoredSession, "version">): boolean {
   const { flow, answers, design, tools, modelId } = session;
   if (flow.stage !== "asking" || flow.motion !== "live" || flow.mode !== "simple") return false;
-  if (answers.what !== undefined || answers.who !== undefined || answers.hold !== undefined || answers.reach !== undefined) {
-    return false;
-  }
+  if (hasAnswers(answers)) return false;
   if (design.settled.length > 0) return false;
   if (!isBlank(design.selected) || !isBlank(design.reading)) return false;
   if (Object.keys(design.places ?? {}).length > 0) return false;

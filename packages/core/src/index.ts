@@ -2,9 +2,22 @@ export { shellScreen, shellScreenDocument, shellScreenSchema } from "./shell.js"
 export type { ShellScreen } from "./shell.js";
 
 export { flowMachine, flowStateIds } from "./flow/machine.js";
-export { answerQuestion, encodeAnswers, knownAnswer, questionIds, questions } from "./ask/questions.js";
+export {
+  answerQuestion,
+  answersOf,
+  choicesOf,
+  encodeAnswers,
+  knownAnswer,
+  nextSeq,
+  ownChoice,
+  questionIds,
+  questions,
+} from "./ask/questions.js";
 export type {
   Answers,
+  Choices,
+  Decision,
+  Hand,
   HoldKind,
   Question,
   QuestionId,
@@ -12,6 +25,7 @@ export type {
   WhatKind,
   WhoKind,
 } from "./ask/questions.js";
+export { canStart, hasAnswers, isAnswered, setWords, startReason, wordsOf } from "./ask/words.js";
 export { templateFor, templates } from "./ask/templates.js";
 export type { FrameNode, WireframeTemplate } from "./ask/templates.js";
 export {
@@ -51,6 +65,7 @@ export {
   HandoffDecisionSchema,
   HandoffSchema,
   buildHandoff,
+  exportWords,
   handoffExtensions,
   handoffJson,
   hashedBodyFrom,
@@ -58,7 +73,7 @@ export {
   unsetModelTag,
   wrapEnvelope,
 } from "./handoff/export.js";
-export type { Handoff, HandoffDecision, HandoffEnvelope, HandoffInput } from "./handoff/export.js";
+export type { DecisionInput, Handoff, HandoffDecision, HandoffEnvelope, HandoffInput } from "./handoff/export.js";
 export { applyFlowEvent, createFlow, flowAtStage, flowCan, flowValueKey, readFlowValue } from "./flow/apply.js";
 export type { FlowConflict, FlowResult } from "./flow/apply.js";
 export {

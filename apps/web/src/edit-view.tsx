@@ -34,6 +34,7 @@ export default function EditView({
   design,
   tools,
   onAnswer,
+  onWords,
   onDesign,
   chips = answers,
   moment = "",
@@ -42,11 +43,12 @@ export default function EditView({
   design: Design;
   tools: ToolChoices;
   onAnswer: (id: QuestionId, value: string) => void;
+  onWords: (id: QuestionId, text: string) => void;
   onDesign: (update: (current: Design) => Design) => void;
   chips?: Answers;
   moment?: string;
 }) {
-  const what = knownAnswer("what", answers.what);
+  const what = knownAnswer("what", answers.what?.choice);
   const gaps = openGaps(answers, design);
   const cards = listedGaps(answers, design);
   const reading = design.reading ?? "";
@@ -69,7 +71,7 @@ export default function EditView({
   return (
     <div className="edit" data-edit={what ?? "empty"}>
       <div className="questions" data-questions="true">
-        <QuestionColumn answers={chips} onAnswer={onAnswer} />
+        <QuestionColumn answers={chips} onAnswer={onAnswer} onWords={onWords} />
         <div className="column-rest">
           <p className="edit-hint">Alt and an arrow move the focused element.</p>
         </div>

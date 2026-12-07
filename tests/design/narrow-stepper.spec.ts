@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectCurrentQuestionHeld, narrow, open } from "./support.js";
+import { expectCurrentQuestionHeld, narrow, open, pressStart } from "./support.js";
 
 test("one line scrolls sideways, and the bar steps without covering the page", async ({ page }) => {
   test.skip(!narrow(page), "narrow viewport only");
@@ -7,8 +7,8 @@ test("one line scrolls sideways, and the bar steps without covering the page", a
   await page.getByRole("radio", { name: "Web app", exact: true }).click();
   const line = await page.locator("[data-current='true'] .chip-scroller").evaluate((el) => {
     el.scrollLeft = 60;
-    const group = el.querySelector("[data-slot='question-chip']");
-    const items = [...el.querySelectorAll("[data-slot='question-chip-item']")];
+    const group = el.querySelector("[role='radiogroup']");
+    const items = [...el.querySelectorAll("label[data-slot='card']")];
     const tops = items.map((item) => item.getBoundingClientRect().top);
     const first = tops[0] ?? 0;
     return {
@@ -31,7 +31,7 @@ test("one line scrolls sideways, and the bar steps without covering the page", a
     expect(target?.height ?? 0).toBeGreaterThanOrEqual(44);
     expect(target?.width ?? 0).toBeGreaterThanOrEqual(44);
   }
-  const chip = await page.locator("[data-current='true'] [data-slot='question-chip-item']").first().boundingBox();
+  const chip = await page.locator("[data-current='true'] label[data-slot='card']").first().boundingBox();
   expect(chip?.height ?? 0).toBeGreaterThanOrEqual(44);
 
   const before = await page.locator("[data-slot='step-bar']").boundingBox();
@@ -104,9 +104,9 @@ test("a touch swipe moves to the next question and back", async ({ page }) => {
 test("the log keeps one line until earlier lines are opened", async ({ page }) => {
   test.skip(!narrow(page), "narrow viewport only");
   await open(page);
-  await page.getByRole("button", { name: "Start", exact: true }).click();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
-  await expect(page.locator("[data-log] li")).toHaveCount(2);
+  await pressStart(page);
+  await pressStart(page);
+  await expect(page.locator("[data-log] li")).toHaveCount(3);
   const closed = await page.locator("[data-log] li").evaluateAll((items) =>
     items.filter((item) => getComputedStyle(item).display !== "none").length,
   );
@@ -115,5 +115,5 @@ test("the log keeps one line until earlier lines are opened", async ({ page }) =
   const opened = await page.locator("[data-log] li").evaluateAll((items) =>
     items.filter((item) => getComputedStyle(item).display !== "none").length,
   );
-  expect(opened).toBe(2);
+  expect(opened).toBe(3);
 });

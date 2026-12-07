@@ -1,3 +1,4 @@
+import { answersOf } from "./ask/questions.js";
 import { describe, expect, it } from "vitest";
 import { emptyDesign, openGaps } from "./ask/gaps.js";
 import { templateFor } from "./ask/templates.js";
@@ -43,8 +44,8 @@ describe("flow screen", () => {
     expect(start.eventLog).toEqual([]);
     expect(viewFor("simple", "asking").nodes[1]).toEqual({ kind: "ask" });
     expect(templateFor("website").title).toBe("Harbour notes");
-    expect(openGaps({ what: "website" }, emptyDesign).map((gap) => gap.id)).toEqual(["hosting"]);
-    const next = openGaps({ what: "website", who: "users" }, emptyDesign).map((gap) => gap.id);
+    expect(openGaps(answersOf({ what: "website" }), emptyDesign).map((gap) => gap.id)).toEqual(["hosting"]);
+    const next = openGaps(answersOf({ what: "website", who: "users" }), emptyDesign).map((gap) => gap.id);
     expect(next).toEqual(["auth", "hosting"]);
     expect(start.eventLog).toEqual([]);
   });
@@ -54,8 +55,8 @@ describe("flow screen", () => {
     expect(viewFor("simple", "editing").nodes[1]).toEqual({ kind: "edit" });
     expect(viewFor("simple", "choosingTools").nodes[1]).toEqual({ kind: "tools" });
     const moved = nudgeElement(emptyDesign, "website-2", placeStep, 0, homePlace(2));
-    expect(openGaps({ what: "website" }, emptyDesign).map((gap) => gap.id)).toEqual(["hosting"]);
-    expect(openGaps({ what: "website" }, moved).map((gap) => gap.id)).toEqual(["hosting", "layout"]);
+    expect(openGaps(answersOf({ what: "website" }), emptyDesign).map((gap) => gap.id)).toEqual(["hosting"]);
+    expect(openGaps(answersOf({ what: "website" }), moved).map((gap) => gap.id)).toEqual(["hosting", "layout"]);
     expect(emptyTools.picked).toEqual([]);
     expect(start.eventLog).toEqual([]);
     const editing = applyFlowEvent(start, start.stateVersion, { type: "START" });
@@ -93,7 +94,7 @@ describe("flow screen", () => {
     const moved = nudgeElement(emptyDesign, "website-2", placeStep, 0, homePlace(2));
     const unset = JSON.parse(
       handoffJson({
-        answers: { what: "website" },
+        answers: answersOf({ what: "website" }),
         design: moved,
         tools: emptyTools,
       }),
@@ -104,7 +105,7 @@ describe("flow screen", () => {
     expect(unset.tools).toEqual([]);
     const chosen = JSON.parse(
       handoffJson({
-        answers: { what: "website" },
+        answers: answersOf({ what: "website" }),
         design: moved,
         tools: toggleTool(emptyTools, "react"),
         modelId: "local",

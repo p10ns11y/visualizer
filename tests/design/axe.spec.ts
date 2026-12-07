@@ -1,6 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { narrow, open } from "./support.js";
+import { narrow, open, pressStart } from "./support.js";
 
 const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 
@@ -37,7 +37,7 @@ test("settings is empty of violations", async ({ page }) => {
 test("editing is empty of violations", async ({ page }) => {
   await open(page);
   await page.getByRole("radio", { name: "Website", exact: true }).click();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "editing");
   await expectClean(page);
 });

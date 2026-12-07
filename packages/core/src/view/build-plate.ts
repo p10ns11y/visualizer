@@ -29,7 +29,7 @@ function chosenTools(tools: ToolChoices): BuildPlate["tools"] {
 
 export function buildPlate(answers: Answers, design: Design, tools: ToolChoices): BuildPlate {
   const toolsRow = chosenTools(tools);
-  const what = knownAnswer("what", answers.what);
+  const what = knownAnswer("what", answers.what?.choice);
   if (what === undefined) return { title: "", parts: [], pages: [], tools: toolsRow };
   const fitted = designForTemplate(design, what);
   const homes = homePlaces(what);

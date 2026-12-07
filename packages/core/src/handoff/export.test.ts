@@ -1,3 +1,4 @@
+import { answersOf } from "../ask/questions.js";
 import { describe, expect, it, vi } from "vitest";
 import { emptyDesign } from "../ask/gaps.js";
 import { homePlace, placeStep } from "../edit/elements.js";
@@ -8,7 +9,7 @@ import { HandoffSchema, handoffJson, normalizeText, unsetModelTag } from "./expo
 describe("handoff", () => {
   it("tags an unset model and a chosen model", () => {
     const plain = {
-      answers: { what: "website" as const, who: "users" as const },
+      answers: answersOf({ what: "website" as const, who: "users" as const }),
       design: emptyDesign,
       tools: emptyTools,
     };
@@ -32,7 +33,7 @@ describe("handoff", () => {
     );
     const chosen = JSON.parse(
       handoffJson({
-        answers: { what: "website" },
+        answers: answersOf({ what: "website" }),
         design: moved,
         tools: toggleTool(emptyTools, "typescript"),
         modelId: "local",
@@ -74,7 +75,7 @@ describe("handoff", () => {
       },
     );
     const text = handoffJson({
-      answers: { what: "saas" },
+      answers: answersOf({ what: "saas" }),
       design: emptyDesign,
       tools: emptyTools,
     });
@@ -96,7 +97,7 @@ describe("normalizeText", () => {
 describe("HandoffSchema", () => {
   it("accepts a built handoff and refuses a volatile field", () => {
     const json = handoffJson({
-      answers: { what: "website" },
+      answers: answersOf({ what: "website" }),
       design: emptyDesign,
       tools: emptyTools,
     });

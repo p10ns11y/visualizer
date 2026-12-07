@@ -56,6 +56,8 @@ export function watchAgentActs(layer: () => HTMLElement | null): () => void {
     if (readLayer === layer) readLayer = () => null;
     for (const id of timers) window.clearTimeout(id);
     timers.clear();
+    delete document.documentElement.dataset.changeSource;
+    delete document.documentElement.dataset.agentPace;
   };
 }
 
@@ -85,7 +87,9 @@ function touchSteps(input: unknown, toolName: string): TouchStep[] {
     const row = item as { action?: unknown; ref?: unknown; args?: unknown };
     const named =
       typeof row.action === "string"
-        ? row.action
+        ? row.action === "setValue"
+          ? "select"
+          : row.action
         : toolName === "select" || toolName === "settle" || toolName === "press"
           ? toolName
           : "";

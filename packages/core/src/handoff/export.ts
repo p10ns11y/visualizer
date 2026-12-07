@@ -1,19 +1,19 @@
 import { z } from "zod";
 import { decisionIds, type Design, type DesignPage, type Place } from "../ask/gaps.js";
-import { questionIds, type Answers, type QuestionId } from "../ask/questions.js";
+import { ownChoice, questionIds, type Answers, type Choices, type QuestionId } from "../ask/questions.js";
 import { designForTemplate } from "../edit/design.js";
 import { choicesFrom, toolPresets, type ToolChoices, type ToolId } from "../tools/presets.js";
 
 export const unsetModelTag = "unset";
 
-const ZERO_WIDTH = /[\u200B-\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g;
+const ZERO_WIDTH = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
 
 export function normalizeText(value: string): string {
   return value
+    .replace(ZERO_WIDTH, "")
     .normalize("NFC")
     .replaceAll("\r\n", "\n")
     .replaceAll("\r", "\n")
-    .replace(ZERO_WIDTH, "")
     .trim();
 }
 
@@ -37,6 +37,8 @@ const HandoffAnswersSchema = z
     reach: z.string().min(1).optional(),
   })
   .strict();
+
+const HandoffWordsSchema = HandoffAnswersSchema;
 
 const HandoffPlaceSchema = z
   .object({
@@ -66,6 +68,8 @@ export const HandoffSchema = z
   .object({
     model: z.string().min(1),
     answers: HandoffAnswersSchema,
+    words: HandoffWordsSchema.optional(),
+    decisions: z.array(HandoffDecisionSchema).optional(),
     design: HandoffDesignSchema,
     tools: z.array(z.enum(toolIds)),
   })
@@ -75,7 +79,7 @@ export type Handoff = z.infer<typeof HandoffSchema>;
 
 export const handoffExtensions = {
   decisions: "decisions" in HandoffSchema.shape,
-  words: "words" in HandoffAnswersSchema.shape || "text" in HandoffAnswersSchema.shape,
+  words: "words" in HandoffSchema.shape,
 } as const;
 
 export type HandoffEnvelope = {
@@ -83,8 +87,17 @@ export type HandoffEnvelope = {
   exportedAt?: string;
 };
 
+export type DecisionInput = {
+  readonly card: string;
+  readonly choice: string;
+  readonly note?: string;
+  readonly by?: string;
+  readonly seq?: number;
+};
+
 export type HandoffInput = {
   answers: Answers;
+  decisions?: readonly DecisionInput[];
   design: Design;
   tools: ToolChoices;
   modelId?: string;
@@ -96,14 +109,40 @@ function modelTag(modelId: string | undefined): string {
   return id;
 }
 
-function answersFor(answers: Answers): Answers {
-  const next: { -readonly [Key in keyof Answers]?: Answers[Key] } = {};
-  const ids: readonly QuestionId[] = questionIds;
-  for (const id of ids) {
-    const value = answers[id];
-    if (value !== undefined && value !== "") next[id] = value;
+export function exportWords(answers: Answers): { [Id in QuestionId]?: string } {
+  const out: { [Id in QuestionId]?: string } = {};
+  for (const id of questionIds) {
+    const held = answers[id];
+    if (held?.choice !== ownChoice) continue;
+    const text = normalizeText(held.note ?? "");
+    if (text !== "") out[id] = text;
+  }
+  return out;
+}
+
+function answersFor(answers: Answers, words: { [Id in QuestionId]?: string }): Choices {
+  const next: { -readonly [Key in QuestionId]?: string } = {};
+  for (const id of questionIds) {
+    const value = answers[id]?.choice;
+    if (value === undefined || value === "") continue;
+    if (value === ownChoice && words[id] === undefined) continue;
+    next[id] = value;
   }
   return next;
+}
+
+function decisionsFor(
+  decisions: readonly DecisionInput[] | undefined,
+): Array<{ card: string; choice: string; note?: string }> {
+  const latest = new Map<string, { card: string; choice: string; note?: string }>();
+  for (const item of decisions ?? []) {
+    const card = item.card.trim();
+    const choice = item.choice.trim();
+    if (card === "" || choice === "") continue;
+    const note = normalizeText(item.note ?? "");
+    latest.set(card, note === "" ? { card, choice } : { card, choice, note });
+  }
+  return [...latest.values()].sort((left, right) => (left.card < right.card ? -1 : left.card > right.card ? 1 : 0));
 }
 
 function placesFor(places: Readonly<Record<string, Place>> | undefined): Record<string, Place> {
@@ -132,10 +171,14 @@ function settledFor(settled: Design["settled"]): Array<(typeof decisionIds)[numb
 }
 
 export function buildHandoff(input: HandoffInput): Handoff {
-  const current = designForTemplate(input.design, input.answers.what);
+  const current = designForTemplate(input.design, input.answers.what?.choice);
+  const words = exportWords(input.answers);
+  const decisions = decisionsFor(input.decisions);
   const body = {
     model: modelTag(input.modelId),
-    answers: answersFor(input.answers),
+    answers: answersFor(input.answers, words),
+    ...(Object.keys(words).length > 0 ? { words } : {}),
+    ...(decisions.length > 0 ? { decisions } : {}),
     design: {
       settled: settledFor(current.settled),
       selected: current.selected ?? "",

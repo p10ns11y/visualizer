@@ -35,6 +35,7 @@ export async function open(page: Page) {
 export async function reach(page: Page, stage: StageName, mode: "simple" | "advanced" = "simple") {
   await open(page);
   const index = stages.indexOf(stage);
+  if (index > 0) await page.getByRole("radio", { name: "Web app", exact: true }).click();
   for (let step = 0; step < index; step += 1) {
     await page.getByRole("button", { name: "Start", exact: true }).click();
     const next = stages[step + 1];
@@ -173,4 +174,15 @@ export async function readMarks(page: Page) {
     gaps: document.querySelector("[data-gaps]")?.getAttribute("data-gaps") ?? "",
     step: document.querySelector("[data-slot='question-stepper']")?.getAttribute("data-step") ?? "",
   }));
+}
+
+export async function chooseWhat(page: Page) {
+  const radio = page.getByRole("radio", { name: "Web app", exact: true });
+  if ((await radio.getAttribute("aria-checked")) !== "true") await radio.click();
+}
+
+export async function pressStart(page: Page) {
+  const start = page.getByRole("button", { name: "Start", exact: true });
+  if ((await start.getAttribute("aria-disabled")) === "true") await chooseWhat(page);
+  await start.click();
 }

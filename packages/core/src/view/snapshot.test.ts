@@ -1,3 +1,4 @@
+import { answersOf } from "../ask/questions.js";
 import { describe, expect, it } from "vitest";
 import { createFlow } from "../flow/apply.js";
 import { screenSnapshot, screenSnapshotKeys } from "./snapshot.js";
@@ -31,7 +32,7 @@ describe("screenSnapshot", () => {
       mode: "simple",
       motion: "live",
       step: 1,
-      answers: { what: "website" },
+      answers: answersOf({ what: "website" }),
       gaps: ["hosting"],
       selectedId: "website-2",
       settingsOpen: true,

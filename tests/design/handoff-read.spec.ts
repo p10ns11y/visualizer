@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { narrow, open } from "./support.js";
+import { narrow, open, pressStart } from "./support.js";
 
 async function choose(page: Page, name: string) {
   const radio = page.getByRole("radio", { name, exact: true });
@@ -12,16 +12,16 @@ async function choose(page: Page, name: string) {
 async function fillExport(page: Page) {
   await open(page);
   for (const name of ["Web app", "Users", "Records", "A page"]) await choose(page, name);
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "editing");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "choosingTools");
   for (const name of ["TypeScript", "React", "Vite"]) {
     await page.getByRole("button", { name, exact: true }).click();
   }
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "building");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "done");
 }
 

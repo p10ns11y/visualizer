@@ -55,6 +55,7 @@ function ViewNodeView({
   design,
   tools,
   onAnswer,
+  onWords,
   onDesign,
   onTools,
   onClearSession,
@@ -77,6 +78,7 @@ function ViewNodeView({
   modelId: string;
   onModel: (modelId: string) => void;
   onAnswer: (id: QuestionId, value: string) => void;
+  onWords: (id: QuestionId, text: string) => void;
   onDesign: (update: (current: Design) => Design) => void;
   onTools: (next: ToolChoices) => void;
   onClearSession?: () => void;
@@ -94,6 +96,7 @@ function ViewNodeView({
           gaps={openGaps(answers, design)}
           cards={listedGaps(answers, design)}
           onAnswer={onAnswer}
+          onWords={onWords}
           onSettle={(id) => onDesign((current) => settleDecision(current, id))}
           loading={loading}
           moment={moment}
@@ -107,6 +110,7 @@ function ViewNodeView({
             design={design}
             tools={tools}
             onAnswer={onAnswer}
+            onWords={onWords}
             onDesign={onDesign}
             chips={chips}
             moment={moment}
@@ -121,6 +125,7 @@ function ViewNodeView({
             design={design}
             tools={tools}
             onAnswer={onAnswer}
+            onWords={onWords}
             onDesign={onDesign}
             onTools={onTools}
           />
@@ -167,6 +172,7 @@ export function StageView({
   design = emptyDesign,
   tools = emptyTools,
   onAnswer,
+  onWords = () => undefined,
   onDesign = () => undefined,
   onTools = () => undefined,
   onClearSession,
@@ -187,6 +193,7 @@ export function StageView({
   modelId?: string;
   onModel?: (modelId: string) => void;
   onAnswer: (id: QuestionId, value: string) => void;
+  onWords?: (id: QuestionId, text: string) => void;
   onDesign?: (update: (current: Design) => Design) => void;
   onTools?: (next: ToolChoices) => void;
   onClearSession?: () => void;
@@ -214,6 +221,7 @@ export function StageView({
             design={design}
             tools={tools}
             onAnswer={onAnswer}
+            onWords={onWords}
             onDesign={onDesign}
             onTools={onTools}
             onClearSession={onClearSession}
