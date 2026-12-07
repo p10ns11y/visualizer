@@ -10,6 +10,7 @@ export function HandoffView({
   tools,
   modelId,
   onModel,
+  onClearSession,
   moment = "",
 }: {
   answers: Answers;
@@ -17,6 +18,7 @@ export function HandoffView({
   tools: ToolChoices;
   modelId: string;
   onModel: (modelId: string) => void;
+  onClearSession?: () => void;
   moment?: string;
 }) {
   const json = handoffJson({ answers, design, tools, modelId });
@@ -62,6 +64,11 @@ export function HandoffView({
           <button type="button" onClick={() => downloadHandoff(json)}>
             Download
           </button>
+          {onClearSession === undefined ? null : (
+            <button type="button" data-action="clear-session" onClick={onClearSession}>
+              Clear session
+            </button>
+          )}
         </div>
         {error === "" ? null : <p data-error="true">{error}</p>}
       </div>

@@ -141,6 +141,43 @@ input:focus-visible,
   border: 1.5px solid var(--teal);
 }
 
+.session-status {
+  position: fixed;
+  left: var(--space-3);
+  bottom: var(--space-3);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: calc(100vw - 2 * var(--space-3));
+  pointer-events: none;
+}
+
+.session-notice {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  color: var(--ink);
+  background-color: var(--inset);
+  border: 1px solid var(--ink);
+  border-radius: 8px;
+  pointer-events: auto;
+}
+
+.session-notice button {
+  min-height: 44px;
+}
+
+@media (max-width: 720px) {
+  .session-status {
+    top: 114px;
+    bottom: auto;
+  }
+}
+
 .view {
   min-height: 0;
   overflow: hidden;

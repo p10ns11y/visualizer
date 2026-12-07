@@ -1,11 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { open } from "./support.js";
 
 test("editing and tools fit the narrow viewport", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "narrow", "narrow project only");
   for (const mode of ["simple", "advanced"] as const) {
-    await page.goto("/");
-    await page.evaluate(() => document.fonts.ready);
-    await page.getByRole("heading", { name: "Visualizer", exact: true }).waitFor();
+    await open(page);
     await page.getByRole("radio", { name: "Web app", exact: true }).click();
     if (mode === "advanced") {
       await page.getByRole("button", { name: "Settings", exact: true }).click();

@@ -1,0 +1,297 @@
+import { createHash } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { applyFlowEvent, createFlow } from "../flow/apply.js";
+import { eventLogLimit } from "../flow/schema.js";
+import { emptyDesign } from "../ask/gaps.js";
+import { emptyTools } from "../tools/presets.js";
+import { handoffJson } from "../handoff/export.js";
+import {
+  isFreshSession,
+  readStoredSession,
+  storedSessionKey,
+  writeStoredSession,
+  type SessionStorage,
+  type StoredSession,
+} from "./session.js";
+
+function memory(initial: Record<string, string> = {}): SessionStorage & { data: Record<string, string> } {
+  const data = { ...initial };
+  return {
+    data,
+    get() {
+      return Object.hasOwn(data, storedSessionKey) ? data[storedSessionKey]! : null;
+    },
+    set(value) {
+      data[storedSessionKey] = value;
+      return true;
+    },
+    remove() {
+      delete data[storedSessionKey];
+      return true;
+    },
+  };
+}
+
+function sample(): Omit<StoredSession, "version"> {
+  const started = applyFlowEvent(createFlow(), 0, { type: "START" });
+  if (!started.ok) throw new Error("START");
+  return {
+    flow: started.state,
+    answers: { what: "webApp", who: "users" },
+    design: { ...emptyDesign, settled: ["hosting"] },
+    tools: { picked: ["react"] },
+    modelId: "local-1",
+  };
+}
+
+describe("stored session", () => {
+  it("round-trips a saved session under the versioned key", () => {
+    const storage = memory();
+    const session = sample();
+    writeStoredSession(storage, session);
+    expect(Object.keys(storage.data)).toEqual([storedSessionKey]);
+    const raw = storage.get();
+    expect(raw).toContain('"version":1');
+    const loaded = readStoredSession(storage);
+    expect(loaded).toMatchObject({ version: 1, ...session });
+  });
+
+  it("restores the same work from a serialized payload", () => {
+    const session = sample();
+    const storage = memory();
+    writeStoredSession(storage, session);
+    expect(readStoredSession(storage)).toMatchObject({ version: 1, ...session });
+  });
+
+  it("discards corrupt JSON and removes the key", () => {
+    const storage = memory({ [storedSessionKey]: "{not-json" });
+    expect(readStoredSession(storage)).toBeNull();
+    expect(storage.get()).toBeNull();
+  });
+
+  it("discards an unknown version and removes the key", () => {
+    const session = sample();
+    const storage = memory({
+      [storedSessionKey]: JSON.stringify({ version: 2, ...session }),
+    });
+    expect(readStoredSession(storage)).toBeNull();
+    expect(storage.get()).toBeNull();
+  });
+
+  it("discards a payload that fails the schema", () => {
+    const session = sample();
+    const storage = memory({
+      [storedSessionKey]: JSON.stringify({ version: 1, ...session, tools: { picked: ["nope"] } }),
+    });
+    expect(readStoredSession(storage)).toBeNull();
+    expect(storage.get()).toBeNull();
+  });
+
+  it("treats a missing key as no session", () => {
+    expect(readStoredSession(memory())).toBeNull();
+  });
+
+  it("does not write a fresh session and Clear session removes the key", () => {
+    const storage = memory();
+    const fresh = {
+      flow: createFlow(),
+      answers: {},
+      design: emptyDesign,
+      tools: emptyTools,
+      modelId: "",
+    };
+    expect(isFreshSession(fresh)).toBe(true);
+    writeStoredSession(storage, fresh);
+    expect(storage.get()).toBeNull();
+    writeStoredSession(storage, sample());
+    expect(storage.get()).not.toBeNull();
+    writeStoredSession(storage, fresh);
+    expect(storage.get()).toBeNull();
+  });
+
+  it("swallows a write that throws", () => {
+    const storage: SessionStorage = {
+      get: () => null,
+      set: () => {
+        throw new Error("quota");
+      },
+      remove: () => {
+        throw new Error("quota");
+      },
+    };
+    expect(() => writeStoredSession(storage, sample())).not.toThrow();
+  });
+
+  it("the same answers produce identical handoff bytes", () => {
+    const first = sample();
+    const second = {
+      flow: first.flow,
+      answers: { what: "webApp" as const, who: "users" as const },
+      design: { ...emptyDesign, settled: ["hosting" as const] },
+      tools: { picked: ["react" as const] },
+      modelId: "local-1",
+    };
+    const left = handoffJson(first);
+    const right = handoffJson(second);
+    expect(left).toBe(right);
+    expect(left).not.toMatch(/\d{4}-\d{2}-\d{2}|[0-9a-f]{8}-[0-9a-f]{4}-/i);
+  });
+
+  it("the default path keeps its recorded handoff digest through save and restore", () => {
+    const session = {
+      flow: sample().flow,
+      answers: { what: "webApp", who: "users", hold: "records", reach: "page" },
+      design: emptyDesign,
+      tools: { picked: ["typescript" as const, "react" as const, "vite" as const] },
+      modelId: "",
+    };
+    const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+    const recorded = "5e97d0e38eb59ab91b61311b7bef93e654996cdfdf7c9201a151572ed839c970";
+    expect(digest(handoffJson(session))).toBe(recorded);
+    const storage = memory();
+    writeStoredSession(storage, session);
+    const loaded = readStoredSession(storage);
+    expect(loaded).not.toBeNull();
+    if (loaded === null) return;
+    expect(digest(handoffJson(loaded))).toBe(recorded);
+  });
+
+  it("a restored session produces the same handoff bytes", () => {
+    const session = sample();
+    const before = handoffJson(session);
+    const storage = memory();
+    writeStoredSession(storage, session);
+    const raw = storage.get() ?? "";
+    expect(raw).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
+    const loaded = readStoredSession(storage);
+    expect(loaded).not.toBeNull();
+    if (loaded === null) return;
+    expect(handoffJson(loaded)).toBe(before);
+  });
+
+  it("long free-text answers survive save and restore intact", () => {
+    const answers = {
+      what: "What.\n\n" + "A routing spec in several paragraphs. ".repeat(80),
+      who: "Who.\n\n" + "The owner, the desks, and every bot that looks it up. ".repeat(80),
+      hold: "Hold.\n\n" + "- Each type has one owner.\n".repeat(50),
+      reach: "Reach.\n\n" + "Done when the same answers run twice and the bytes match. ".repeat(80),
+    };
+    for (const value of Object.values(answers)) {
+      expect(value.length).toBeGreaterThan(800);
+      expect(value).toContain("\n");
+    }
+    const session = { ...sample(), answers };
+    const storage = memory();
+    writeStoredSession(storage, session);
+    const loaded = readStoredSession(storage);
+    expect(loaded).not.toBeNull();
+    if (loaded === null) return;
+    expect(loaded.answers).toEqual(answers);
+    expect(handoffJson(loaded)).toBe(handoffJson(session));
+  });
+
+  it("swallows a write whose set() returns false", () => {
+    const storage: SessionStorage = {
+      get: () => null,
+      set: () => false,
+      remove: () => false,
+    };
+    expect(() => writeStoredSession(storage, sample())).not.toThrow();
+  });
+
+  it("reports whether the write was kept", () => {
+    const failing: SessionStorage = { get: () => null, set: () => false, remove: () => true };
+    const throwing: SessionStorage = {
+      get: () => null,
+      set: () => {
+        throw new Error("quota");
+      },
+      remove: () => true,
+    };
+    expect(writeStoredSession(memory(), sample())).toBe(true);
+    expect(writeStoredSession(failing, sample())).toBe(false);
+    expect(writeStoredSession(throwing, sample())).toBe(false);
+    expect(writeStoredSession(failing, { ...sample(), flow: createFlow(), answers: {}, design: emptyDesign, tools: emptyTools, modelId: "" })).toBe(true);
+  });
+});
+
+function longLog(count: number, stage: StoredSession["flow"]["stage"]): StoredSession["flow"] {
+  const base = sample().flow;
+  const entry = base.eventLog[0]!;
+  const eventLog = Array.from({ length: count }, (_, index) => ({
+    ...entry,
+    id: `log-${index + 1}`,
+    stateVersion: index + 1,
+    toStage: stage,
+  }));
+  return { ...base, stage, stateVersion: count, eventLog };
+}
+
+describe("restore consistency", () => {
+  it("falls back to a fresh session when done has no answers", () => {
+    const flow = longLog(4, "done");
+    const storage = memory();
+    writeStoredSession(storage, { ...sample(), flow, answers: {} });
+    expect(readStoredSession(storage)).toBeNull();
+    expect(storage.get()).toBeNull();
+  });
+
+  it("falls back when building has no answers", () => {
+    const storage = memory();
+    writeStoredSession(storage, { ...sample(), flow: longLog(3, "building"), answers: {} });
+    expect(readStoredSession(storage)).toBeNull();
+  });
+
+  it("falls back when the stage has no step behind it", () => {
+    const flow = { ...createFlow(), stage: "done" as const };
+    const storage = memory();
+    writeStoredSession(storage, { ...sample(), flow });
+    expect(readStoredSession(storage)).toBeNull();
+  });
+
+  it("falls back when the version and the log disagree", () => {
+    const flow = { ...longLog(3, "building"), stateVersion: 99 };
+    const storage = memory();
+    writeStoredSession(storage, { ...sample(), flow });
+    expect(readStoredSession(storage)).toBeNull();
+  });
+
+  it("falls back when the log ends at another stage", () => {
+    const flow = { ...longLog(3, "editing"), stage: "done" as const };
+    const storage = memory();
+    writeStoredSession(storage, { ...sample(), flow });
+    expect(readStoredSession(storage)).toBeNull();
+  });
+
+  it("keeps a done session that has answers", () => {
+    const flow = longLog(4, "done");
+    const storage = memory();
+    writeStoredSession(storage, { ...sample(), flow });
+    expect(readStoredSession(storage)?.flow.stage).toBe("done");
+  });
+});
+
+describe("event log cap", () => {
+  it("writes at most the log limit and keeps the newest entries", () => {
+    const flow = longLog(5000, "editing");
+    const storage = memory();
+    writeStoredSession(storage, { ...sample(), flow });
+    const raw = storage.get() ?? "";
+    const stored = JSON.parse(raw) as { flow: { eventLog: { stateVersion: number }[] } };
+    expect(stored.flow.eventLog).toHaveLength(eventLogLimit);
+    expect(stored.flow.eventLog.at(-1)?.stateVersion).toBe(5000);
+    expect(raw.length).toBeLessThan(64 * 1024);
+  });
+
+  it("reads an oversized stored log down to the limit and writes it back small", () => {
+    const flow = longLog(5000, "editing");
+    const oversized = JSON.stringify({ version: 1, ...sample(), flow });
+    expect(oversized.length).toBeGreaterThan(900 * 1024);
+    const storage = memory({ [storedSessionKey]: oversized });
+    const loaded = readStoredSession(storage);
+    expect(loaded?.flow.eventLog).toHaveLength(eventLogLimit);
+    if (loaded === null) return;
+    writeStoredSession(storage, loaded);
+    expect((storage.get() ?? "").length).toBeLessThan(64 * 1024);
+  });
+});

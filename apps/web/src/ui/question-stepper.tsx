@@ -44,6 +44,11 @@ export function useStepIndex(): number {
   return useContext(QuestionStepContext)?.step ?? 0;
 }
 
+export function useStepReset(): () => void {
+  const value = useContext(QuestionStepContext);
+  return () => value?.move(-value.count);
+}
+
 export function QuestionStepProvider({ children }: { children: ReactNode }) {
   const [step, setStep] = useState(0);
   const [slide, setSlide] = useState<"none" | "forward" | "back">("none");

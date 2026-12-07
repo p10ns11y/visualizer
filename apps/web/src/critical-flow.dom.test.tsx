@@ -1,4 +1,4 @@
-import { eventLogLimit, eventLogWindow, logLine, shellScreen, stageLine } from "@visualizer/core";
+import { eventLogLimit, eventLogWindow, logLine, shellScreen, stageLine, storedSessionKey } from "@visualizer/core";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,6 +20,7 @@ describe("flow screen", () => {
   let host: HTMLDivElement;
 
   beforeEach(() => {
+    window.sessionStorage.clear();
     Element.prototype.getAnimations = () => [];
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     if (typeof window.PointerEvent === "undefined") {
@@ -610,5 +611,185 @@ describe("flow screen", () => {
     open.mockRestore();
     if (previousBeacon) Object.defineProperty(navigator, "sendBeacon", previousBeacon);
     vi.unstubAllGlobals();
+  });
+
+  function find(name: string): HTMLButtonElement | null {
+    return [...document.querySelectorAll("button")].find((candidate) => candidate.textContent === name) ?? null;
+  }
+
+  function stage(): string | null | undefined {
+    return document.querySelector("[data-stage]")?.getAttribute("data-stage");
+  }
+
+  async function reachDone() {
+    choose("Web app");
+    choose("Users");
+    await click("Stop");
+    expect(stage()).toBe("done");
+  }
+
+  it("saves work and restores it on a new load", async () => {
+    render();
+    choose("Web app");
+    await click("Start");
+    expect(stage()).toBe("editing");
+    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=webApp");
+    expect(window.sessionStorage.getItem(storedSessionKey)).toContain("webApp");
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(host);
+    render();
+    expect(stage()).toBe("editing");
+    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=webApp");
+    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("webApp");
+  });
+
+  it("shows Clear session only at done", async () => {
+    render();
+    expect(find("Clear session")).toBeNull();
+    choose("Web app");
+    expect(find("Clear session")).toBeNull();
+    await click("Start");
+    expect(stage()).toBe("editing");
+    expect(find("Clear session")).toBeNull();
+    await click("Stop");
+    expect(stage()).toBe("done");
+    expect(find("Clear session")).not.toBeNull();
+    expect(document.querySelector("[role='toolbar'] [data-action='clear-session']")).toBeNull();
+  });
+
+  it("Clear session clears saved state and resets the screen in place", async () => {
+    render();
+    await reachDone();
+    const heading = document.querySelector("#stage-line");
+    await click("Clear session");
+    expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
+    expect(stage()).toBe("asking");
+    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers") ?? "").toBe("");
+    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
+    expect(document.querySelector("#stage-line")).toBe(heading);
+    expect(find("Clear session")).toBeNull();
+  });
+
+  it("Clear session can be undone without a confirmation", async () => {
+    render();
+    await reachDone();
+    const before = document.querySelector("[data-export]")?.getAttribute("data-export");
+    await click("Clear session");
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+    const status = document.querySelector("[role='status'][aria-live='polite'][data-slot='session-status']");
+    expect(status?.textContent).toBe("Session cleared.Undo");
+    expect(status?.textContent).not.toContain(",");
+    await click("Undo");
+    expect(stage()).toBe("done");
+    expect(document.querySelector("[data-export]")?.getAttribute("data-export")).toBe(before);
+    expect(document.querySelector("[data-session-cleared]")).toBeNull();
+    expect(window.sessionStorage.getItem(storedSessionKey)).toContain("webApp");
+  });
+
+  it("focus moves to Undo after Clear and to the stage heading after Undo", async () => {
+    render();
+    await reachDone();
+    await click("Clear session");
+    expect(document.activeElement).toBe(button("Undo"));
+    await click("Undo");
+    expect(document.activeElement).toBe(document.querySelector("#stage-line"));
+  });
+
+  it("Escape dismisses the Undo status and returns focus to the stage heading", async () => {
+    render();
+    await reachDone();
+    await click("Clear session");
+    expect(find("Undo")).not.toBeNull();
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(find("Undo")).toBeNull();
+    expect(document.activeElement).toBe(document.querySelector("#stage-line"));
+    expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
+  });
+
+  it("the first answer after Clear dismisses the Undo status", async () => {
+    render();
+    await reachDone();
+    await click("Clear session");
+    expect(find("Undo")).not.toBeNull();
+    choose("Website");
+    expect(find("Undo")).toBeNull();
+  });
+
+  it("keeps Undo and says so when storage refuses writes", async () => {
+    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    try {
+      render();
+      await reachDone();
+      const before = document.querySelector("[data-export]")?.getAttribute("data-export");
+      const status = () => document.querySelector("[data-slot='session-status']")?.textContent ?? "";
+      expect(status()).toContain("Not saved in this browser");
+      expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
+      await click("Clear session");
+      expect(stage()).toBe("asking");
+      expect(find("Undo")).not.toBeNull();
+      await click("Undo");
+      expect(stage()).toBe("done");
+      expect(document.querySelector("[data-export]")?.getAttribute("data-export")).toBe(before);
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("does not say Not saved when the write is kept", async () => {
+    render();
+    await reachDone();
+    expect(document.querySelector("[data-slot='session-status']")?.textContent ?? "").toBe("");
+  });
+
+  it("ignores a corrupt or unknown stored session", () => {
+    window.sessionStorage.setItem(storedSessionKey, "{not-json");
+    render();
+    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
+    expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(host);
+    window.sessionStorage.setItem(
+      storedSessionKey,
+      JSON.stringify({ version: 2, answers: { what: "webApp" } }),
+    );
+    render();
+    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
+    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers") ?? "").toBe("");
+    expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
+  });
+
+  it("the same answers yield the same handoff after a restore and a second run", async () => {
+    render();
+    choose("Web app");
+    choose("Users");
+    await click("Stop");
+    const first = document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
+    expect(first).toContain("webApp");
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(host);
+    render();
+    const restored = document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
+    expect(restored).toBe(first);
+    window.sessionStorage.clear();
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(host);
+    render();
+    choose("Web app");
+    choose("Users");
+    await click("Stop");
+    const second = document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
+    expect(second).toBe(first);
   });
 });

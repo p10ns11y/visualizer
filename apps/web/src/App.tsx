@@ -2,27 +2,33 @@ import {
   answerQuestion,
   applyFlowEvent,
   createFlow,
+  createVersionedSessionStorage,
   designAfterWhat,
   emptyDesign,
   emptyTools,
   eventLogLimit,
   eventLogWindow,
+  isFreshSession,
   logLine,
   openGaps,
   questionIds,
+  readStoredSession,
   recentLog,
   screenSnapshot,
   stageLine,
   transitionForFlow,
+  writeStoredSession,
   type Answers,
   type Design,
   type FlowActor,
   type FlowEvent,
   type FlowState,
   type QuestionId,
+  type SessionStorage,
+  type StoredSession,
   type ToolChoices,
 } from "@visualizer/core";
-import { lazy, Suspense, useEffect, useRef, useState, useTransition } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
 import { connectModelContext } from "./agent.js";
 import { readActor, trackAgentAct, watchAgentActs } from "./motion/agent-watch.js";
 import { burst, clearBursts } from "./motion/burst.js";
@@ -34,7 +40,8 @@ import { StageView } from "./view.js";
 import { ControlBar } from "./ui/control-bar.js";
 import { GemLayer } from "./ui/gem-layer.js";
 import { LogStrip, rememberActivity, shownActivity, type ActivityLine } from "./ui/log-strip.js";
-import { QuestionStepBar, QuestionStepProvider, useStepIndex } from "./ui/question-stepper.js";
+import { QuestionStepBar, QuestionStepProvider, useStepIndex, useStepReset } from "./ui/question-stepper.js";
+import { SessionStatus } from "./ui/session-status.js";
 
 const SettingsDialog = lazy(() => import("./settings-dialog.js"));
 const GemSwatch = import.meta.env.DEV
@@ -43,6 +50,16 @@ const GemSwatch = import.meta.env.DEV
 
 function gemSwatchRequested(): boolean {
   return import.meta.env.DEV && new URLSearchParams(window.location.search).get("swatch") === "gems";
+}
+
+type SessionSnapshot = Omit<StoredSession, "version">;
+
+function sessionStore(): SessionStorage {
+  return createVersionedSessionStorage();
+}
+
+function loadStoredSession() {
+  return readStoredSession(sessionStore());
 }
 
 export function App() {
@@ -61,12 +78,13 @@ export function App() {
 }
 
 function FlowScreen() {
-  const [flow, setFlow] = useState<FlowState>(() => createFlow());
-  const [answers, setAnswers] = useState<Answers>({});
+  const stored = useRef(loadStoredSession());
+  const [flow, setFlow] = useState<FlowState>(() => stored.current?.flow ?? createFlow());
+  const [answers, setAnswers] = useState<Answers>(() => stored.current?.answers ?? {});
   const [picked, setPicked] = useState<Answers>({});
-  const [design, setDesign] = useState<Design>(() => emptyDesign);
-  const [tools, setTools] = useState<ToolChoices>(() => emptyTools);
-  const [modelId, setModelId] = useState("");
+  const [design, setDesign] = useState<Design>(() => stored.current?.design ?? emptyDesign);
+  const [tools, setTools] = useState<ToolChoices>(() => stored.current?.tools ?? emptyTools);
+  const [modelId, setModelId] = useState(() => stored.current?.modelId ?? "");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [source, setSource] = useState<FlowActor>("human");
   const [moment, setMoment] = useState("");
@@ -79,18 +97,41 @@ function FlowScreen() {
   const designRef = useRef(design);
   const answersRef = useRef(answers);
   const flowRef = useRef(flow);
-  const sawAnswer = useRef(false);
+  const sawAnswer = useRef(questionIds.some((id) => answers[id] !== undefined));
   const pendingDone = useRef(false);
   const gapKey = useRef("");
   const lastSettled = useRef("");
   const activityKey = useRef(0);
   const [activity, setActivity] = useState<ActivityLine[]>([]);
+  const [cleared, setCleared] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
+  const [restored, setRestored] = useState(0);
+  const snapshot = useRef<SessionSnapshot | null>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const toolsRef = useRef(tools);
+  const modelRef = useRef(modelId);
   const step = useStepIndex();
+  const resetStep = useStepReset();
   const chips = { ...answers, ...picked };
   const gaps = openGaps(answers, design);
   designRef.current = design;
+  toolsRef.current = tools;
+  modelRef.current = modelId;
 
   useEffect(() => connectModelContext(document, trackAgentAct), []);
+
+  useLayoutEffect(() => {
+    const session = { flow, answers, design, tools, modelId };
+    setUnsaved(!writeStoredSession(sessionStore(), session));
+  }, [flow, answers, design, tools, modelId]);
+
+  useEffect(() => {
+    if (cleared) undoRef.current?.focus({ preventScroll: true });
+  }, [cleared]);
+
+  useEffect(() => {
+    if (restored > 0) stageRef.current?.focus({ preventScroll: true });
+  }, [restored]);
 
   useEffect(() => watchAgentActs(() => layerRef.current), []);
 
@@ -159,6 +200,64 @@ function FlowScreen() {
     return () => window.clearTimeout(id);
   }, [moment]);
 
+  const dismissNotice = useCallback(() => {
+    snapshot.current = null;
+    setCleared(false);
+    const active = document.activeElement;
+    if (active instanceof Element && active.closest("[data-slot='session-status']") !== null) {
+      stageRef.current?.focus({ preventScroll: true });
+    }
+  }, []);
+
+  function clearSession() {
+    const live: SessionSnapshot = structuredClone({
+      flow: flowRef.current,
+      answers: answersRef.current,
+      design: designRef.current,
+      tools: toolsRef.current,
+      modelId: modelRef.current,
+    });
+    if (isFreshSession(live)) return;
+    snapshot.current = live;
+    const fresh = createFlow();
+    flowRef.current = fresh;
+    answersRef.current = {};
+    designRef.current = emptyDesign;
+    sawAnswer.current = false;
+    pendingDone.current = false;
+    gapKey.current = "";
+    lastSettled.current = "";
+    clearBursts();
+    setFlow(fresh);
+    setAnswers({});
+    setPicked({});
+    setDesign(emptyDesign);
+    setTools(emptyTools);
+    setModelId("");
+    setActivity([]);
+    setSettingsOpen(false);
+    setMoment("");
+    setSource("human");
+    resetStep();
+    setCleared(true);
+  }
+
+  function undoClear() {
+    const saved = snapshot.current;
+    snapshot.current = null;
+    setCleared(false);
+    if (saved === null) return;
+    flowRef.current = saved.flow;
+    answersRef.current = saved.answers;
+    designRef.current = saved.design;
+    setFlow(saved.flow);
+    setAnswers(saved.answers);
+    setDesign(saved.design);
+    setTools(saved.tools);
+    setModelId(saved.modelId);
+    setRestored((count) => count + 1);
+  }
+
   function pushLine(actor: FlowActor, text: string, event: string) {
     activityKey.current += 1;
     const line: ActivityLine = { id: `line-${activityKey.current}`, actor, text, event };
@@ -199,6 +298,7 @@ function FlowScreen() {
     const current = answersRef.current;
     const next = answerQuestion(current, id, value);
     if (next === current) return;
+    if (snapshot.current !== null) dismissNotice();
     answersRef.current = next;
     const first = questionIds.every((key) => current[key] === undefined);
     const morph = id === "what" && next.what !== current.what;
@@ -307,6 +407,7 @@ function FlowScreen() {
         onAnswer={onAnswer}
         onDesign={onDesign}
         onTools={onTools}
+        onClearSession={flow.stage === "done" ? clearSession : undefined}
         modelId={modelId}
         onModel={(next) => {
           commit(() => {
@@ -324,6 +425,13 @@ function FlowScreen() {
       {flow.stage === "asking" || flow.stage === "editing" || flow.stage === "choosingTools" ? (
         <QuestionStepBar />
       ) : null}
+      <SessionStatus
+        cleared={cleared}
+        unsaved={unsaved}
+        onUndo={undoClear}
+        onDismiss={dismissNotice}
+        undoRef={undoRef}
+      />
       <GemLayer ref={layerRef} />
     </main>
   );

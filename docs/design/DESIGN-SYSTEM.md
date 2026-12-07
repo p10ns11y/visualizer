@@ -179,7 +179,8 @@ ui-sdk is a library of behaviors; parts render unstyled with a `data-slot` and s
 | `QuestionStepper` | Plain component driving `step` state + `scroll-snap` line | `question-stepper` | Prev/Next, `n/N`, pips; arrow past the end, swipe; exposes `step` to `snapshot` |
 | `PreviewFrame` | Plain component, container query on its own width | `preview-frame` | Variants browser, phone, game, scene; states empty, loading, filled, error, paused (onyx wash) |
 | `GapCard` | Plain component (`gap-card.tsx` exists) | `gap-card` | open, resolving, leaving; peridot border |
-| `ControlBar` | ui-sdk `button` + `toolbar` | `control-bar` | Start, Pause, Stop, Settings |
+| `ControlBar` | ui-sdk `button` + `toolbar` | `control-bar` | Start, Pause, Stop, Settings; Reset after done |
+| `SessionStatus` | Plain component, `role="status"`, `aria-live="polite"` | `session-status` | Fixed, no layout space: bottom-left above 720 px, under the toolbar at 720 px and below, so it covers no control. Session cleared. with Undo (44 px), nine seconds, held on hover or keyboard focus, ends on Escape or the first answer; Not saved in this browser when a write fails |
 | `LogStrip` | Plain list, `aria-live="polite"` off by default | `log-strip` | Actor mark is a faceted chip: garnet or aquamarine |
 | `SettingsSheet` | ui-sdk `dialog` | `settings-sheet` | Narrow: bottom sheet; wide: top-right panel |
 | `AgentTouchIndicator` | Overlay driven by `agent.subscribe` | `agent-touch` | Aquamarine wash, ring, one chip; `pointer-events: none` |
