@@ -106,7 +106,7 @@ test("the log keeps one line until earlier lines are opened", async ({ page }) =
   await open(page);
   await pressStart(page);
   await pressStart(page);
-  await expect(page.locator("[data-log] li")).toHaveCount(2);
+  await expect(page.locator("[data-log] li")).toHaveCount(3);
   const closed = await page.locator("[data-log] li").evaluateAll((items) =>
     items.filter((item) => getComputedStyle(item).display !== "none").length,
   );
@@ -115,5 +115,5 @@ test("the log keeps one line until earlier lines are opened", async ({ page }) =
   const opened = await page.locator("[data-log] li").evaluateAll((items) =>
     items.filter((item) => getComputedStyle(item).display !== "none").length,
   );
-  expect(opened).toBe(2);
+  expect(opened).toBe(3);
 });

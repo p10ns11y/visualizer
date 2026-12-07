@@ -15,7 +15,7 @@ test("arrows and space move a question through the native radio keys", async ({ 
   await expect(website).toBeChecked();
 });
 
-test("arrow past the last option loops on every screen, and In my words opens its field", async ({ page }) => {
+test("arrow past the last option opens In my words, then loops on a wide screen and steps on a narrow screen", async ({ page }) => {
   await open(page);
   const own = page.getByRole("radio", { name: "In my words", exact: true }).first();
   await page.getByRole("radio", { name: "Mobile", exact: true }).focus();
@@ -24,8 +24,13 @@ test("arrow past the last option loops on every screen, and In my words opens it
   await expect(page.getByLabel("Describe what you are making")).toBeVisible();
   await expect(own).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(page.getByRole("radio", { name: "Website", exact: true })).toBeChecked();
-  await expect(page.locator("[data-slot='question-stepper']")).toHaveAttribute("data-step", "0");
+  if (narrow(page)) {
+    await expect(page.locator("[data-slot='question-stepper']")).toHaveAttribute("data-step", "1");
+    await expect(page.getByRole("radio", { name: "Just me", exact: true })).toBeFocused();
+  } else {
+    await expect(page.getByRole("radio", { name: "Website", exact: true })).toBeChecked();
+    await expect(page.locator("[data-slot='question-stepper']")).toHaveAttribute("data-step", "0");
+  }
 });
 
 test("next keeps focus on the bar or the current question", async ({ page }) => {

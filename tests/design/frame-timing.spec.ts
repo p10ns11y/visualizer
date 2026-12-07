@@ -39,6 +39,9 @@ type Sample = {
 
 async function prepare(page: Page, action: ActionName) {
   await open(page);
+  if (action === "start") {
+    await page.getByRole("radio", { name: "Website", exact: true }).click();
+  }
   if (action === "gap" || action === "what-switch") {
     await page.getByRole("radio", { name: "SaaS", exact: true }).click();
   }
@@ -310,6 +313,9 @@ async function prepareMotion(page: Page, action: MotionAction) {
     return;
   }
   await open(page);
+  if (action === "start") {
+    await page.getByRole("radio", { name: "Website", exact: true }).click();
+  }
   if (action === "gap" || action === "what-switch") {
     await page.getByRole("radio", { name: "SaaS", exact: true }).click();
   }

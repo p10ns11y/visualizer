@@ -355,7 +355,7 @@ test("an oversized stored log is cut to the limit on restore", async ({ page }) 
     const session = {
       version: 1,
       flow,
-      answers: { what: "webApp" },
+      answers: { what: { card: "what", choice: "webApp", by: "human", seq: 1 } },
       design: { settled: [] },
       tools: { picked: [] },
       modelId: "",
