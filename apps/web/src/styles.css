@@ -1100,7 +1100,7 @@ label[data-slot="card"]:has(:focus-visible) {
 
 .handoff pre {
   margin: 0;
-  max-height: 16rem;
+  max-height: 18rem;
   overflow: auto;
   scrollbar-color: var(--muted) var(--inset);
   container-type: scroll-state;
@@ -1490,6 +1490,27 @@ label[data-slot="card"]:has(:focus-visible) {
 
   .gaps {
     grid-template-columns: 1fr;
+  }
+
+  .build [data-slot="gap-card"][data-settled="false"],
+  .handoff [data-slot="gap-card"][data-settled="false"] {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--space-3);
+    padding-block: var(--space-2);
+  }
+
+  .build [data-settled="false"] .gap-kicker,
+  .build [data-settled="false"] .gap-reason,
+  .handoff [data-settled="false"] .gap-kicker,
+  .handoff [data-settled="false"] .gap-reason {
+    display: none;
+  }
+
+  .build .gaps,
+  .handoff .gaps {
+    gap: var(--space-2);
+    margin: 0;
   }
 
   .question {

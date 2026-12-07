@@ -84,7 +84,6 @@ export function HandoffView({
           {warning}
         </p>
       )}
-      <GapCards gaps={cards} answers={answers} onSettle={(id) => onDesign((current) => settleDecision(current, id))} />
       <FrameChrome>
       <div className="handoff-card" data-moment={moment === "" ? undefined : moment}>
         <HandoffMark handoff={json}>
@@ -133,6 +132,7 @@ export function HandoffView({
         {error === "" ? null : <p data-error="true">{error}</p>}
       </div>
       </FrameChrome>
+      <GapCards gaps={cards} answers={answers} onSettle={(id) => onDesign((current) => settleDecision(current, id))} />
     </div>
   );
 }
