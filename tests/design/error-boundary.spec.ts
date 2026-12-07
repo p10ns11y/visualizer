@@ -1,6 +1,16 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
 import { errorCopy } from "../../apps/web/src/error-copy.js";
 import { open, pressStart } from "./support.js";
+
+
+async function expectLeastTarget(button: Locator) {
+  await expect(button).toBeVisible();
+  const box = await button.boundingBox();
+  expect(box).not.toBeNull();
+  if (box === null) return;
+  expect(box.height).toBeGreaterThanOrEqual(44);
+  expect(box.width).toBeGreaterThanOrEqual(44);
+}
 
 test("Reload remounts the app after a forced throw and keeps a saved session", async ({ page }) => {
   await open(page);
@@ -49,4 +59,22 @@ test("the handoff pre is a focusable region", async ({ page }) => {
   await expect(pre).toHaveAttribute("tabindex", "0");
   await pre.focus();
   await expect(pre).toBeFocused();
+});
+
+test("Reload and Retry are at least 44 px at 1280, 390 and 320", async ({ page }) => {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+    { width: 320, height: 568 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await open(page);
+    await page.goto("/?force-error=throw");
+    await expectLeastTarget(page.getByRole("button", { name: "Reload", exact: true }));
+    await open(page);
+    await page.goto("/?force-error=import");
+    await page.getByRole("radio", { name: "Website", exact: true }).click();
+    await pressStart(page);
+    await expectLeastTarget(page.getByRole("button", { name: "Retry", exact: true }));
+  }
 });

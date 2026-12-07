@@ -28,6 +28,18 @@ The default-path digest stays `5e97d0e38eb59ab91b61311b7bef93e654996cdfdf7c9201a
 
 The design spec records the pre check both ways: a test-only `max-height` makes the pre scroll; with the attributes axe is clean for that rule, and without them it reports `scrollable-region-focusable` on the pre. Product CSS is unchanged for that proof.
 
+## Targets
+
+`.error-panel [data-slot=button]` is `min-height: 44px; min-width: 44px`. Measured clickable boxes (`getBoundingClientRect`) on 7 Dec 2026, Europe/Stockholm, after the fix:
+
+| Width | Reload | Retry |
+| --- | --- | --- |
+| 1280 | 71×44 | 61×44 |
+| 390 | 71×44 | 61×44 |
+| 320 | 71×44 | 61×44 |
+
+`.error-panel` uses the paper surface (`rgb(243, 237, 228)`), so a view transition cannot show the outgoing preview through the copy.
+
 ## Text fit and overlap
 
 On 7 Dec 2026, Europe/Stockholm, the error copy and Reload button were measured at 1280, 390, 360, and 320. The copy stays on one line. The button does not overlap the copy, and the page does not overflow. On the done view, Copy, Download, and Clear session do not overlap the pre. At 320×568 the done page is 108 px taller than the viewport because the narrow layout lets the screen grow; there is no control overlap.
@@ -41,4 +53,4 @@ On 7 Dec 2026, Europe/Stockholm, the error copy and Reload button were measured 
 
 ## Video
 
-[retry-reload.webm](./retry-reload.webm): a forced throw, Reload, then a rejected edit-view import and Retry, which restores the editing view (1280×800, 576 KB).
+[retry-reload.webm](./retry-reload.webm): a forced throw, Reload, then a rejected edit-view import and Retry, which restores the editing view (1280×800, 591 KB).

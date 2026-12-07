@@ -2034,6 +2034,12 @@ label[data-slot="card"]:has(:focus-visible) {
   gap: var(--space-3);
   min-height: 0;
   padding: var(--space-4);
+  background: var(--paper);
+}
+
+.error-panel [data-slot="button"] {
+  min-height: 44px;
+  min-width: 44px;
 }
 
 .error-panel p {
