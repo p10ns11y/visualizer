@@ -219,3 +219,75 @@ test("a settled card, the routing list and the note fit with no overlap or sidew
     expect(wide, `${width} routing`).toBeLessThanOrEqual(1);
   }
 });
+
+const previewViewports = [
+  { width: 320, height: 640 },
+  { width: 360, height: 740 },
+  { width: 1280, height: 800 },
+] as const;
+
+async function wireHeight(page: Page): Promise<number> {
+  const box = await page.locator(".ask .wire").boundingBox();
+  return box?.height ?? 0;
+}
+
+async function answerWhatOwn(page: Page) {
+  await page.getByRole("radio", { name: "In my words", exact: true }).first().click();
+  await page.getByLabel("Describe what you are making").fill("A calm tool for a small studio");
+}
+
+async function addReachGap(page: Page) {
+  const choice = page.getByRole("radio", { name: "A page", exact: true });
+  if (!(await choice.isVisible())) {
+    for (let step = 0; step < 4; step += 1) {
+      const next = page.getByRole("button", { name: "Next", exact: true });
+      if (!(await next.isVisible()) || (await next.isDisabled())) break;
+      await next.click();
+      if (await choice.isVisible()) break;
+    }
+  }
+  await choice.click();
+  await expect(page.locator("[data-gap='hosting']")).toBeVisible();
+}
+
+async function routingTrigger(page: Page) {
+  return page.getByRole("button", { name: /Routing decisions ·/ });
+}
+
+async function expectControlsWhileCollapsed(page: Page) {
+  const toggle = await routingTrigger(page);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  const id = await toggle.getAttribute("aria-controls");
+  expect(id, "aria-controls while collapsed").toBeTruthy();
+  await expect(page.locator(`[id="${id ?? ""}"]`)).toHaveCount(1);
+}
+
+test("the live mockup stays at least 80 px in every routing state, and aria-controls resolves while collapsed", async ({
+  page,
+}) => {
+  for (const viewport of previewViewports) {
+    await page.setViewportSize(viewport);
+    await open(page);
+    await answerWhatOwn(page);
+    const collapsedNoGaps = await wireHeight(page);
+    expect(collapsedNoGaps, `${viewport.width} collapsed, no gaps`).toBeGreaterThanOrEqual(80);
+    await expectControlsWhileCollapsed(page);
+
+    await addReachGap(page);
+    const collapsedWithGaps = await wireHeight(page);
+    expect(collapsedWithGaps, `${viewport.width} collapsed, with gaps`).toBeGreaterThanOrEqual(80);
+    await expectControlsWhileCollapsed(page);
+
+    await (await routingTrigger(page)).click();
+    await expect(await routingTrigger(page)).toHaveAttribute("aria-expanded", "true");
+    const gapsPlusList = await wireHeight(page);
+    expect(gapsPlusList, `${viewport.width} gaps plus list open`).toBeGreaterThanOrEqual(80);
+
+    await open(page);
+    await answerWhatOwn(page);
+    await (await routingTrigger(page)).click();
+    await expect(await routingTrigger(page)).toHaveAttribute("aria-expanded", "true");
+    const listOpen = await wireHeight(page);
+    expect(listOpen, `${viewport.width} list open, no gaps`).toBeGreaterThanOrEqual(80);
+  }
+});

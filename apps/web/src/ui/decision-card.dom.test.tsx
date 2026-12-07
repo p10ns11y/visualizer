@@ -188,8 +188,16 @@ describe("routing decisions", () => {
     const toggle = document.querySelector<HTMLButtonElement>(".routing-toggle");
     expect(toggle?.textContent).toBe("Routing decisions · 7");
     expect(toggle?.getAttribute("aria-expanded")).toBe("false");
-    expect(document.querySelectorAll("[data-slot='decision-card']")).toHaveLength(0);
+    const controls = toggle?.getAttribute("aria-controls");
+    expect(controls).toBeTruthy();
+    const panel = document.getElementById(controls ?? "");
+    expect(panel).not.toBeNull();
+    expect(panel?.hidden || panel?.getAttribute("hidden") !== null).toBe(true);
+    expect(panel?.querySelectorAll("[data-slot='decision-card']")).toHaveLength(7);
     act(() => toggle?.click());
+    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
+    expect(document.getElementById(controls ?? "")).toBe(panel);
+    expect(panel?.hidden).toBe(false);
     expect(document.querySelectorAll("[data-slot='decision-card']")).toHaveLength(7);
     const list = document.querySelector(".routing-list");
     expect(list?.getAttribute("tabindex")).toBe("0");

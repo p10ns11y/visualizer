@@ -250,7 +250,10 @@ describe("decision cards on the screen", () => {
     const toggle = document.querySelector<HTMLButtonElement>(".routing-toggle");
     expect(toggle?.textContent).toBe("Routing decisions · 7");
     expect(toggle?.getAttribute("aria-expanded")).toBe("false");
-    expect(document.querySelectorAll("[data-slot='decision-card']")).toHaveLength(0);
+    const controls = toggle?.getAttribute("aria-controls");
+    expect(controls).toBeTruthy();
+    expect(document.getElementById(controls ?? "")).not.toBeNull();
+    expect(document.querySelectorAll("[data-slot='decision-card']")).toHaveLength(7);
     await act(async () => radio("website").click());
     expect(document.querySelector("[data-slot='routing-decisions']")).toBeNull();
   });
