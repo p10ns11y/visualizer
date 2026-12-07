@@ -85,7 +85,9 @@ function touchSteps(input: unknown, toolName: string): TouchStep[] {
     const row = item as { action?: unknown; ref?: unknown; args?: unknown };
     const named =
       typeof row.action === "string"
-        ? row.action
+        ? row.action === "setValue"
+          ? "select"
+          : row.action
         : toolName === "select" || toolName === "settle" || toolName === "press"
           ? toolName
           : "";

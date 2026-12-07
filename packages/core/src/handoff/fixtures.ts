@@ -2,7 +2,9 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { emptyDesign, type Design } from "../ask/gaps.js";
-import type { Answers } from "../ask/questions.js";
+import { answerQuestion, answersOf, questionIds, type Answers, type Choices } from "../ask/questions.js";
+import { normalizeText } from "./export.js";
+import { setWords } from "../ask/words.js";
 import { emptyTools, type ToolChoices } from "../tools/presets.js";
 import {
   HandoffDecisionSchema,
@@ -20,7 +22,7 @@ export const evidenceDir = join(here, "../../../../docs/evidence/ci-guards");
 
 export type HandoffFixture = {
   id: string;
-  answers: Answers;
+  answers: Choices;
   words?: {
     readonly what?: string;
     readonly who?: string;
@@ -28,6 +30,7 @@ export type HandoffFixture = {
     readonly reach?: string;
   };
   decisions?: readonly HandoffDecision[];
+  subset?: boolean;
   design?: Design;
   tools?: ToolChoices;
   modelId?: string;
@@ -53,9 +56,28 @@ export function loadFixture(name: string): HandoffFixture {
   return raw;
 }
 
+function withWords(answers: Answers, words: HandoffFixture["words"]): Answers {
+  let next = answers;
+  for (const id of questionIds) {
+    const text = words?.[id];
+    if (text === undefined || normalizeText(text) === "") continue;
+    next = setWords(answerQuestion(next, id, "own"), id, text, "human");
+  }
+  return next;
+}
+
 export function fixtureInput(fixture: HandoffFixture): HandoffInput {
+  if (fixture.subset === true) {
+    return {
+      answers: answersOf(fixture.answers),
+      design: fixture.design ?? emptyDesign,
+      tools: fixture.tools ?? emptyTools,
+      modelId: fixture.modelId,
+    };
+  }
   return {
-    answers: fixture.answers,
+    answers: withWords(answersOf(fixture.answers), fixture.words),
+    decisions: fixture.decisions,
     design: fixture.design ?? emptyDesign,
     tools: fixture.tools ?? emptyTools,
     modelId: fixture.modelId,

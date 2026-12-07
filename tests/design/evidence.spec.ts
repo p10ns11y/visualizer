@@ -117,6 +117,7 @@ test("agent touch frame", async ({ page }) => {
     };
     const act = host.__agentTools?.get("act");
     if (act === undefined) throw new Error("missing act");
+    await act.execute({ steps: [{ ref: "What are you making?", action: "setValue", args: ["website"] }] });
     await act.execute({ steps: [{ ref: "Start", action: "press" }] });
   });
   await expect(page.locator("html")).toHaveAttribute("data-change-source", "agent");

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { open } from "./support.js";
+import { open, pressStart } from "./support.js";
 
 const allowed = new Set([
   "transform",
@@ -16,7 +16,7 @@ const allowed = new Set([
 test("a resting screen and a plain chip do not burst", async ({ page }) => {
   await open(page);
   await expect(page.locator("[data-slot='gem-layer'] > span")).toHaveCount(0);
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "editing");
   await expect(page.locator("[data-slot='gem-layer'] > span")).toHaveCount(0);
   await open(page);
@@ -81,6 +81,7 @@ test("last gap chips start at the closing card", async ({ page }) => {
 
 test("a stage change animates transform, opacity, and colour", async ({ page }) => {
   await open(page);
+  await page.getByRole("radio", { name: "Website", exact: true }).click();
   const props = await page.evaluate(async () => {
     const seen = new Set<string>();
     const button = [...document.querySelectorAll("button")].find((item) => item.textContent === "Start");

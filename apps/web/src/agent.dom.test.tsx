@@ -43,7 +43,7 @@ function liveBoard(
 
 function choose(name: string) {
   const label = [...document.querySelectorAll("[data-choice]")].find(
-    (item) => item.textContent?.trim() === name,
+    (item) => item.closest("label")?.textContent?.trim() === name,
   );
   const nested = label?.querySelector("[role='radio'], button");
   const target = label?.getAttribute("role") === "radio" ? label : nested;
@@ -242,6 +242,7 @@ describe("bridge", () => {
     const snap = JSON.parse(raw) as Record<string, unknown>;
     expect(Object.keys(snap).sort()).toEqual([...screenSnapshotKeys].sort());
     expect(snap.lastChange).toEqual({ source: "human" });
+    choose("Website");
     await act(async () => {
       await agent.act({ steps: [{ ref: "Start", action: "press" }] });
     });
@@ -267,6 +268,7 @@ describe("bridge", () => {
       } as Animation;
     };
     render();
+    choose("Website");
     let pressed: { ok?: boolean } | undefined;
     await act(async () => {
       pressed = (await tools.get("act")?.execute({
@@ -344,11 +346,16 @@ describe("bridge", () => {
     };
     render();
     let selected: { ok?: boolean } | undefined;
-    await act(async () => {
+    const actFlag = globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean };
+    actFlag.IS_REACT_ACT_ENVIRONMENT = false;
+    try {
       selected = (await tools.get("act")?.execute({
-        steps: [{ ref: "What are you making?", action: "select", args: ["website"] }],
+        steps: [{ ref: "What are you making?", action: "setValue", args: ["website"] }],
       })) as { ok?: boolean } | undefined;
-    });
+    } finally {
+      actFlag.IS_REACT_ACT_ENVIRONMENT = true;
+    }
+    await act(async () => undefined);
     expect(selected?.ok).toBe(true);
     expect(document.querySelector("[data-choice='website']")?.getAttribute("data-agent-touch")).toBe("true");
     expect(document.querySelector("[data-choice='website']")?.getAttribute("data-selected")).toBe("true");
@@ -370,6 +377,7 @@ describe("bridge", () => {
     try {
       const { tools } = installHost();
       render();
+      choose("Website");
       let pressed: { ok?: boolean } | undefined;
       await act(async () => {
         pressed = (await tools.get("act")?.execute({

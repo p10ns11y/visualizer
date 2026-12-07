@@ -48,12 +48,21 @@ export type WhoKind = OptionsFor<"who">;
 export type HoldKind = OptionsFor<"hold">;
 export type ReachKind = OptionsFor<"reach">;
 
-export type Answers = {
-  readonly what?: string;
-  readonly who?: string;
-  readonly hold?: string;
-  readonly reach?: string;
+export const ownChoice = "own";
+
+export type Hand = "human" | "agent";
+
+export type Decision = {
+  readonly card: QuestionId;
+  readonly choice: string;
+  readonly note?: string;
+  readonly by: Hand;
+  readonly seq: number;
 };
+
+export type Answers = { readonly [Id in QuestionId]?: Decision };
+
+export type Choices = { readonly [Id in QuestionId]?: string };
 
 export const questionIds = questions.map((question) => question.id);
 
@@ -76,28 +85,44 @@ function hasOption(id: QuestionId, value: string): boolean {
   return false;
 }
 
-export function answerQuestion(answers: Answers, id: QuestionId, value: string): Answers {
-  if (!hasOption(id, value)) return answers;
-  switch (id) {
-    case "what":
-      return { ...answers, what: value as WhatKind };
-    case "who":
-      return { ...answers, who: value as WhoKind };
-    case "hold":
-      return { ...answers, hold: value as HoldKind };
-    case "reach":
-      return { ...answers, reach: value as ReachKind };
-    default: {
-      const unreachable: never = id;
-      return unreachable;
-    }
+export function nextSeq(answers: Answers): number {
+  let top = 0;
+  for (const id of questionIds) top = Math.max(top, answers[id]?.seq ?? 0);
+  return top + 1;
+}
+
+export function choicesOf(answers: Answers): Choices {
+  const out: { -readonly [Id in QuestionId]?: string } = {};
+  for (const id of questionIds) {
+    const choice = answers[id]?.choice;
+    if (choice !== undefined) out[id] = choice;
   }
+  return out;
+}
+
+export function answersOf(choices: Choices, by: Hand = "human"): Answers {
+  let next: Answers = {};
+  for (const id of questionIds) {
+    const choice = choices[id];
+    if (choice !== undefined) next = answerQuestion(next, id, choice, by);
+  }
+  return next;
+}
+
+export function answerQuestion(answers: Answers, id: QuestionId, value: string, by: Hand = "human"): Answers {
+  if (value !== ownChoice && !hasOption(id, value)) return answers;
+  const held = answers[id];
+  const next: Decision =
+    held?.note === undefined
+      ? { card: id, choice: value, by, seq: nextSeq(answers) }
+      : { card: id, choice: value, note: held.note, by, seq: nextSeq(answers) };
+  return { ...answers, [id]: next };
 }
 
 export function encodeAnswers(answers: Answers): string {
   const parts: string[] = [];
   for (const question of questions) {
-    const value = answers[question.id];
+    const value = answers[question.id]?.choice;
     if (value !== undefined) parts.push(`${question.id}=${value}`);
   }
   return parts.join(",");

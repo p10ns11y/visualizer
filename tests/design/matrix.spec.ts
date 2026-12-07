@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { expectPageStill, expectStacked, expectStage, narrow, open, reach, readMarks, stages } from "./support.js";
+import { expectPageStill, expectStacked, expectStage, narrow, open, reach, readMarks, stages, pressStart } from "./support.js";
 
 const modes = ["simple", "advanced"] as const;
 
@@ -77,7 +77,7 @@ test("start, stop, and reset move the stage and the focus", async ({ page }) => 
   await expectStage(page, "asking", "simple");
   await expect(page.locator("#stage-line")).toBeFocused();
   for (const stage of ["editing", "choosingTools", "building", "done"] as const) {
-    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await pressStart(page);
     await expect(page.locator("[data-view]")).toHaveAttribute("data-view", stage);
     await expect(page.locator("#stage-line")).toBeFocused();
   }
@@ -106,7 +106,7 @@ test("settings open and close, and the mode toggles", async ({ page }) => {
 test("an edit move changes the element place", async ({ page }) => {
   await open(page);
   await page.getByRole("radio", { name: "Website", exact: true }).click();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   const read = page.locator("[data-element='website-2']");
   await read.focus();
   const before = await read.getAttribute("data-x");

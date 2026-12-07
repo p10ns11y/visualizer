@@ -55,7 +55,7 @@ describe("step history", () => {
   }
 
   async function choose(name: string) {
-    const label = [...document.querySelectorAll("[data-choice]")].find((item) => item.textContent?.trim() === name);
+    const label = [...document.querySelectorAll("[data-choice]")].find((item) => item.closest("label")?.textContent?.trim() === name);
     const target = label?.getAttribute("role") === "radio" ? label : label?.querySelector("[role='radio'], button");
     if (!(target instanceof HTMLElement)) throw new Error(`Missing ${name}`);
     await act(async () => target.click());
@@ -161,6 +161,7 @@ describe("step history", () => {
 
   it("lets an agent go back through the same control under the same rules", async () => {
     render();
+    await choose("Website");
     await press(labelled("Start"));
     expect(stage()).toBe("editing");
     let result: { ok?: boolean } | undefined;
@@ -192,6 +193,7 @@ describe("step history", () => {
     await press(labelled("Clear session"));
     expect(stage()).toBe("asking");
     expect(document.querySelector("[data-session-cleared]")).not.toBeNull();
+    await choose("Website");
     await press(labelled("Start"));
     expect(stage()).toBe("editing");
     expect(document.querySelector("[data-session-cleared]")).toBeNull();
@@ -209,6 +211,7 @@ describe("step history", () => {
     await press(named("Return to done"));
     await press(labelled("Clear session"));
     expect(document.querySelector("[data-session-cleared]")).not.toBeNull();
+    await choose("Website");
     await press(labelled("Start"));
     expect(stage()).toBe("editing");
     await press(named("Return to asking"));

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { reach } from "./support.js";
+import { reach, pressStart } from "./support.js";
 
 test("the later control is labeled and opens the tool and model lines", async ({ page }) => {
   await reach(page, "asking", "advanced");
@@ -21,7 +21,7 @@ test("the later control is labeled and opens the tool and model lines", async ({
 test("wire board labels stay on one line", async ({ page }) => {
   await reach(page, "asking");
   await page.getByRole("radio", { name: "Web app", exact: true }).click();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator(".board")).toBeVisible();
   const rows = await page.locator(".board [data-element]").evaluateAll((nodes) =>
     nodes.map((node) => {
@@ -44,17 +44,19 @@ test("wire board labels stay on one line", async ({ page }) => {
   }
 });
 
-test("a pressed tool chip matches the selected question chip", async ({ page }) => {
+test("a pressed tool chip shares the selected card colours", async ({ page }) => {
   await reach(page, "asking");
   await page.getByRole("radio", { name: "Web app", exact: true }).click();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "choosingTools");
   await page.getByRole("button", { name: "React", exact: true }).click();
   await expect(page.locator("[data-tool='react']")).toHaveAttribute("aria-pressed", "true");
-  const question = await chipPaint(page, "[data-slot='question-chip-item'][data-selected='true']");
+  const question = await chipPaint(page, "label[data-slot='card'][data-selected='true']");
   const tool = await chipPaint(page, "[data-tool='react']");
-  expect(tool).toEqual(question);
+  expect(tool.background).toBe(question.background);
+  expect(tool.color).toBe(question.color);
+  expect(tool.borderColor).toBe(question.borderColor);
 });
 
 async function chipPaint(page: Page, selector: string) {

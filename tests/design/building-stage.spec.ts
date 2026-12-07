@@ -1,19 +1,19 @@
 import { expect, test } from "@playwright/test";
-import { open } from "./support.js";
+import { open, pressStart } from "./support.js";
 
 test("the building plate matches the design and stays inside the view", async ({ page }) => {
   await open(page);
   await page.getByRole("radio", { name: "Website", exact: true }).click();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   const read = page.locator("[data-element='website-2']");
   await read.focus();
   const home = await read.getAttribute("data-x");
   await page.keyboard.press("Alt+ArrowRight");
   await expect(read).not.toHaveAttribute("data-x", home ?? "");
   const moved = await read.getAttribute("data-x");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await page.getByRole("button", { name: "TypeScript", exact: true }).click();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "building");
   await expect(page.getByRole("button", { name: "Build", exact: true })).toHaveCount(0);
   await expect(page.locator("[data-build-part]")).toHaveCount(4);
@@ -43,11 +43,11 @@ test("the building plate matches the design and stays inside the view", async ({
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(page.locator("[data-build]")).toHaveAttribute("data-motion", "paused");
   await expect(part).toBeVisible();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "building");
   await expect(page.locator("[data-build]")).toHaveAttribute("data-motion", "live");
   await expect(page.locator("[data-build-part]")).toHaveCount(4);
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "done");
   await expect(page.locator("[data-build-part]")).toHaveCount(0);
 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { open, reach, stages } from "./support.js";
+import { open, reach, stages, pressStart } from "./support.js";
 
 const widths = [320, 360, 375, 390, 1280] as const;
 
@@ -153,7 +153,7 @@ test("Clear, then new work, then one Back returns to asking and the next Back le
   if ((await radio.count()) === 0)
     await page.getByRole("button", { name: "Next", exact: true }).click();
   await radio.click();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("#stage-line")).toHaveAttribute(
     "data-stage",
     "editing",

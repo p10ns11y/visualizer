@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { pressStart } from "./support.js";
 
 function latch() {
   let open: (allow: boolean) => void = () => undefined;
@@ -40,13 +41,13 @@ test("editing and tools keep a filled stage while their views load", async ({ pa
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
   await page.getByRole("heading", { name: "Visualizer", exact: true }).waitFor();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "editing");
   await expectHold(page);
   edit.allow();
   await expect(page.locator(".view > .edit")).toBeVisible();
   await expect(page.locator("[data-stage-hold]")).toHaveCount(0);
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "choosingTools");
   await expectHold(page);
   tools.allow();

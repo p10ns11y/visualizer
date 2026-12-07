@@ -9,6 +9,7 @@ import {
   type ListedGap,
   type QuestionId,
   knownAnswer,
+  exportWords,
 } from "@visualizer/core";
 import type { ReactNode } from "react";
 import { FrameChrome } from "./motion/chrome.js";
@@ -32,15 +33,37 @@ function whatLabel(value: string | undefined): string {
 export function QuestionColumn({
   answers,
   onAnswer,
+  onWords,
 }: {
   answers: Answers;
   onAnswer: (id: QuestionId, value: string) => void;
+  onWords: (id: QuestionId, text: string) => void;
 }) {
   return (
     <>
       <p className="micro">Questions · {questions.length}</p>
-      <QuestionStepper answers={answers} onAnswer={onAnswer} />
+      <QuestionStepper answers={answers} onAnswer={onAnswer} onWords={onWords} />
     </>
+  );
+}
+
+const quoteLabels: Record<QuestionId, string> = { what: "What", who: "Who", hold: "Hold", reach: "Reach" };
+
+export function OwnQuotes({ answers }: { answers: Answers }) {
+  const words = exportWords(answers);
+  const ids = questions.map((question) => question.id).filter((id) => words[id] !== undefined);
+  if (ids.length === 0) return null;
+  return (
+    <div data-slot="own-quotes">
+      {ids.map((id) => (
+        <figure data-quote={id} key={id}>
+          <figcaption>{quoteLabels[id]}</figcaption>
+          <blockquote tabIndex={0} aria-label={`Your words for ${quoteLabels[id]}`}>
+            {words[id]}
+          </blockquote>
+        </figure>
+      ))}
+    </div>
   );
 }
 
@@ -57,10 +80,10 @@ function LiveFrame({
   moment?: string;
   fit?: boolean;
 }) {
-  const what = knownAnswer("what", answers.what);
+  const what = knownAnswer("what", answers.what?.choice);
   const template = what !== undefined ? templateFor(what) : undefined;
   const title = template?.title ?? "Waiting for a first answer.";
-  const label = whatLabel(answers.what);
+  const label = whatLabel(answers.what?.choice);
   return (
     <>
       <p className="micro">{label === "" ? "Live mockup" : `Live mockup · ${label}`}</p>
@@ -81,6 +104,7 @@ function LiveFrame({
           ))}
         </PreviewFrame>
       </FrameBlock>
+      <OwnQuotes answers={answers} />
     </>
   );
 }
@@ -122,6 +146,7 @@ export function AskView({
   gaps,
   cards,
   onAnswer,
+  onWords,
   onSettle,
   loading = false,
   moment = "",
@@ -131,16 +156,17 @@ export function AskView({
   gaps: readonly Gap[];
   cards: readonly ListedGap[];
   onAnswer: (id: QuestionId, value: string) => void;
+  onWords: (id: QuestionId, text: string) => void;
   onSettle: (id: DecisionId) => void;
   loading?: boolean;
   moment?: string;
 }) {
-  const what = knownAnswer("what", answers.what);
+  const what = knownAnswer("what", answers.what?.choice);
   return (
     <div className="ask" data-ask="true">
       <div className="questions" data-questions="true">
         <p className="micro">Questions · {questions.length}</p>
-        <QuestionStepper answers={chips} onAnswer={onAnswer} />
+        <QuestionStepper answers={chips} onAnswer={onAnswer} onWords={onWords} />
       </div>
       <div className="preview" data-preview={what ?? (answers.what !== undefined ? "text" : "empty")}>
         <LiveFrame answers={answers} gaps={gaps} loading={loading} moment={moment} />

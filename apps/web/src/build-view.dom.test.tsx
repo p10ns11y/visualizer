@@ -42,7 +42,7 @@ describe("building plate", () => {
 
   function choose(name: string) {
     const label = [...document.querySelectorAll("[data-choice]")].find(
-      (item) => item.textContent?.trim() === name,
+      (item) => item.closest("label")?.textContent?.trim() === name,
     );
     const nested = label?.querySelector("[role='radio'], button");
     const target = label?.getAttribute("role") === "radio" ? label : nested;

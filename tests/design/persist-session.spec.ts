@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { narrow, open } from "./support.js";
+import { narrow, open, pressStart } from "./support.js";
 
 const storedSessionKey = "visualizer:state:v1";
 
@@ -46,7 +46,7 @@ async function storedStage(page: Page) {
 test("reload restores work in this tab and leaves localStorage alone", async ({ page }) => {
   await open(page);
   await page.getByRole("radio", { name: "Web app", exact: true }).click();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", "editing");
   await expect.poll(() => storedStage(page)).toBe("editing");
   await page.reload();
@@ -61,13 +61,13 @@ test("Clear session is not rendered while the session is empty or before done", 
   await expect(clearButton(page)).toHaveCount(0);
   await page.getByRole("radio", { name: "Web app", exact: true }).click();
   await expect(clearButton(page)).toHaveCount(0);
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   for (const stage of ["editing", "choosingTools", "building"]) {
     await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", stage);
     await expect(clearButton(page)).toHaveCount(0);
-    if (stage !== "building") await page.getByRole("button", { name: "Start", exact: true }).click();
+    if (stage !== "building") await pressStart(page);
   }
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", "done");
   await expect(clearButton(page)).toHaveCount(1);
   await expect(page.locator("[role='toolbar'] [data-action='clear-session']")).toHaveCount(0);
@@ -433,7 +433,7 @@ test("a reload keeps the handoff bytes the same", async ({ page }) => {
 test("a second tab starts empty and does not overwrite the first", async ({ page, context }) => {
   await open(page);
   await page.getByRole("radio", { name: "Web app", exact: true }).click();
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", "editing");
   const second = await context.newPage();
   await second.goto("/");

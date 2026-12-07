@@ -1,3 +1,4 @@
+import { answersOf } from "../ask/questions.js";
 import { describe, expect, it } from "vitest";
 import { emptyDesign } from "../ask/gaps.js";
 import { homePlaces, placeStep, wireElements } from "../edit/elements.js";
@@ -12,7 +13,7 @@ describe("build plate", () => {
     if (home === undefined) throw new Error("Missing website-2");
     const nudged = nudgeElement(emptyDesign, "website-2", placeStep, 0, home);
     const opened = openElementPage(nudged, "website-2", "Read");
-    const plate = buildPlate({ what: "website" }, opened, choicesFrom(["vite", "typescript"]));
+    const plate = buildPlate(answersOf({ what: "website" }), opened, choicesFrom(["vite", "typescript"]));
     expect(plate.title).toBe("Harbour notes");
     expect(plate.parts.map((part) => part.id)).toEqual(wireElements("website").map((part) => part.id));
     const read = plate.parts.find((part) => part.id === "website-2");
@@ -25,7 +26,7 @@ describe("build plate", () => {
   it("is empty until a template is chosen, and drops a previous template", () => {
     expect(buildPlate({}, emptyDesign, emptyTools)).toEqual({ title: "", parts: [], pages: [], tools: [] });
     const placed = placeElement(emptyDesign, "website-2", { x: 40, y: 40 });
-    const plate = buildPlate({ what: "game" }, placed, emptyTools);
+    const plate = buildPlate(answersOf({ what: "game" }), placed, emptyTools);
     expect(plate.title).toBe("Play field");
     expect(plate.parts.map((part) => part.id)).toEqual(wireElements("game").map((part) => part.id));
     expect(plate.parts.some((part) => part.moved)).toBe(false);

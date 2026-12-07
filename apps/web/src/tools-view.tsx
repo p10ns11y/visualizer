@@ -20,6 +20,7 @@ export default function ToolsView({
   design,
   tools,
   onAnswer,
+  onWords,
   onDesign,
   onTools,
 }: {
@@ -27,13 +28,14 @@ export default function ToolsView({
   design: Design;
   tools: ToolChoices;
   onAnswer: (id: QuestionId, value: string) => void;
+  onWords: (id: QuestionId, text: string) => void;
   onDesign: (update: (current: Design) => Design) => void;
   onTools: (next: ToolChoices) => void;
 }) {
   return (
     <div className="tools" data-tools={encodeTools(tools)}>
       <div className="questions" data-questions="true">
-        <QuestionColumn answers={answers} onAnswer={onAnswer} />
+        <QuestionColumn answers={answers} onAnswer={onAnswer} onWords={onWords} />
         <div className="column-rest">
           <p>Pick any tools. Start continues either way.</p>
           <ToggleGroup
@@ -51,8 +53,8 @@ export default function ToolsView({
           </ToggleGroup>
         </div>
       </div>
-      <div className="preview" data-preview={answers.what ?? "empty"}>
-        <BoardMark design={encodeDesign(design, answers.what)} tools={encodeTools(tools)} />
+      <div className="preview" data-preview={answers.what?.choice ?? "empty"}>
+        <BoardMark design={encodeDesign(design, answers.what?.choice)} tools={encodeTools(tools)} />
         <PreviewColumn
           answers={answers}
           gaps={openGaps(answers, design)}

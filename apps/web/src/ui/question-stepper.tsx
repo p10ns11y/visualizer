@@ -1,6 +1,21 @@
-import { questions, type Answers, type QuestionId } from "@visualizer/core";
+import { ownChoice, questions, wordsOf, type Answers, type QuestionId } from "@visualizer/core";
 import { createContext, useContext, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode, type KeyboardEvent as ReactKeyboardEvent } from "react";
-import { QuestionChip, QuestionChipGroup } from "./question-chip.js";
+import { NoteField } from "./note-field.js";
+import { QuestionChoices } from "./question-choice.js";
+
+const ownPlaceholder: Record<QuestionId, string> = {
+  what: "Describe it as fully as you like.",
+  who: "Say who it is for.",
+  hold: "Say what it has to hold.",
+  reach: "Say how people reach it.",
+};
+
+const ownLabelFor: Record<QuestionId, string> = {
+  what: "Describe what you are making",
+  who: "Describe who it is for",
+  hold: "Describe what it should hold",
+  reach: "Describe how people open it",
+};
 
 type FocusEdge = "start" | "end" | "prev" | "next" | null;
 
@@ -117,11 +132,14 @@ function swipeDelta(event: ReactPointerEvent<HTMLElement>, origin: { current: { 
 export function QuestionStepper({
   answers,
   onAnswer,
+  onWords,
 }: {
   answers: Answers;
   onAnswer: (id: QuestionId, value: string) => void;
+  onWords: (id: QuestionId, text: string) => void;
 }) {
   const { step, count, move, slide } = useQuestionStep();
+  const [focusOwn, setFocusOwn] = useState<QuestionId | null>(null);
   const origin = useRef<{ x: number; y: number } | null>(null);
 
   function onKeyDownCapture(event: ReactKeyboardEvent<HTMLElement>) {
@@ -146,7 +164,7 @@ export function QuestionStepper({
   function onPointerDown(event: ReactPointerEvent<HTMLElement>) {
     if (!narrowScreen()) return;
     const target = event.target;
-    if (target instanceof Element && target.closest(".chip-scroller") !== null) return;
+    if (target instanceof Element && target.closest(".chip-scroller, [data-slot='note-field']") !== null) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
     origin.current = { x: event.clientX, y: event.clientY };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -168,7 +186,7 @@ export function QuestionStepper({
       onPointerUp={onPointerUp}
     >
       {questions.map((question, index) => {
-        const current = answers[question.id];
+        const current = answers[question.id]?.choice;
         return (
           <div
             className="question"
@@ -182,22 +200,27 @@ export function QuestionStepper({
                 {question.prompt}
               </p>
               <div className="chip-scroller">
-                <QuestionChipGroup
-                  aria-labelledby={`${question.id}-prompt`}
-                  value={current === undefined ? [] : [current]}
-                  onValueChange={(next) => {
-                    const picked = next[0];
-                    if (picked === undefined) return;
+                <QuestionChoices
+                  labelledBy={`${question.id}-prompt`}
+                  value={current}
+                  options={question.options}
+                  onChoose={(picked, event) => {
+                    if (picked === ownChoice && event?.type === "click") setFocusOwn(question.id);
                     onAnswer(question.id, picked);
                   }}
-                >
-                  {question.options.map((option) => (
-                    <QuestionChip key={option.value} value={option.value}>
-                      {option.label}
-                    </QuestionChip>
-                  ))}
-                </QuestionChipGroup>
+                />
               </div>
+              {current === ownChoice ? (
+                <NoteField
+                  label={ownLabelFor[question.id]}
+                  placeholder={ownPlaceholder[question.id]}
+                  value={wordsOf(answers, question.id)}
+                  onChange={(text) => onWords(question.id, text)}
+                  focusOnMount={focusOwn === question.id}
+                  onFocused={() => setFocusOwn(null)}
+                  note={question.id}
+                />
+              ) : null}
             </div>
           </div>
         );

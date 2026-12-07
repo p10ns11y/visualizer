@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { open } from "./support.js";
+import { open, pressStart } from "./support.js";
 
 test("editing and tools fit the narrow viewport", async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== "narrow", "narrow project only");
@@ -11,12 +11,12 @@ test("editing and tools fit the narrow viewport", async ({ page }, testInfo) => 
       await page.getByRole("button", { name: "Advanced", exact: true }).click();
       await page.getByRole("button", { name: "Close", exact: true }).click();
     }
-    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await pressStart(page);
     await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "editing");
     await expect(page.locator(".board")).toBeVisible();
     await expect(page.locator(".edit-hint")).toBeVisible();
     await expectStageFits(page, ".board", ".edit-hint");
-    await page.getByRole("button", { name: "Start", exact: true }).click();
+    await pressStart(page);
     await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "choosingTools");
     await expect(page.locator("[data-slot='preview-frame']")).toBeVisible();
     await expect(page.locator(".tool-list")).toBeVisible();

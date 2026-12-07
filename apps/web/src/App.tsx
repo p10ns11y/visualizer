@@ -1,5 +1,9 @@
 import {
   answerQuestion,
+  canStart,
+  ownChoice,
+  setWords,
+  startReason,
   applyFlowEvent,
   createFlow,
   createVersionedSessionStorage,
@@ -86,7 +90,8 @@ function historyIndex(): number {
 
 function changedExisting(prior: EditInputs, next: EditInputs): boolean {
   for (const id of questionIds) {
-    if (prior.answers[id] !== undefined && prior.answers[id] !== next.answers[id]) return true;
+    const held = prior.answers[id];
+    if (held !== undefined && (held.choice !== next.answers[id]?.choice || held.note !== next.answers[id]?.note)) return true;
   }
   if (prior.design.settled.length > 0 && JSON.stringify(prior.design) !== JSON.stringify(next.design)) return true;
   if (prior.tools.picked.length > 0 && JSON.stringify(prior.tools) !== JSON.stringify(next.tools)) return true;
@@ -444,8 +449,8 @@ function FlowScreen() {
     setTools(before.tools);
     setModelId(before.modelId);
     pushLine(actor, "undid a change", "undo");
-    const changed = questionIds.find((id) => currentAnswers[id] !== before.answers[id] && before.answers[id] !== undefined);
-    focusValue.current = changed === undefined ? null : (before.answers[changed] ?? null);
+    const changed = questionIds.find((id) => currentAnswers[id]?.choice !== before.answers[id]?.choice && before.answers[id] !== undefined);
+    focusValue.current = changed === undefined ? null : (before.answers[changed]?.choice ?? null);
     showNotice("undone");
   }
 
@@ -474,6 +479,7 @@ function FlowScreen() {
   }
 
   function send(event: FlowEvent, actor: FlowActor = readActor()) {
+    if (event.type === "START" && !canStart(answersRef.current)) return;
     const result = applyFlowEvent(flowRef.current, flowRef.current.stateVersion, event, actor);
     if (!result.ok) return;
     const named = transitionForFlow(flowRef.current, result.state, event.type);
@@ -535,25 +541,35 @@ function FlowScreen() {
   function onAnswer(id: QuestionId, value: string) {
     const actor = readActor();
     const current = answersRef.current;
-    const next = answerQuestion(current, id, value);
+    const next = answerQuestion(current, id, value, actor);
     if (next === current) return;
     if (noticeRef.current === "cleared") dismissNotice();
     beginEdit();
     answersRef.current = next;
     const first = questionIds.every((key) => current[key] === undefined);
-    const morph = id === "what" && next.what !== current.what;
+    const morph = id === "what" && next.what?.choice !== current.what?.choice;
     setSource(actor);
     setAnswers(next);
     setPicked({});
-    pushLine(actor, `answered ${value}`, "answer");
+    pushLine(actor, value === ownChoice ? "answered in own words" : `answered ${value}`, "answer");
     if (morph && next.what !== undefined) {
-      const updated = designAfterWhat(designRef.current, next.what);
+      const updated = designAfterWhat(designRef.current, next.what.choice);
       designRef.current = updated;
       setDesign(updated);
     }
     if (first) setMoment("citrine");
     else if (morph) setMoment("rose");
     recordEdit();
+  }
+
+  function onWords(id: QuestionId, text: string) {
+    const current = answersRef.current;
+    const next = setWords(current, id, text, readActor());
+    if (next === current) return;
+    if (noticeRef.current === "cleared") dismissNotice();
+    answersRef.current = next;
+    setSource(readActor());
+    setAnswers(next);
   }
 
   function onDesign(update: (current: Design) => Design) {
@@ -632,6 +648,7 @@ function FlowScreen() {
         <HoldChrome name="controls">
           <ControlBar
             flow={flow}
+            startReason={canStart(answers) ? null : startReason}
             onEvent={send}
             onOpenSettings={() => setSettingsOpen(true)}
           />
@@ -658,6 +675,7 @@ function FlowScreen() {
         design={design}
         tools={tools}
         onAnswer={onAnswer}
+        onWords={onWords}
         onDesign={onDesign}
         onTools={onTools}
         onClearSession={flow.stage === "done" ? clearSession : undefined}

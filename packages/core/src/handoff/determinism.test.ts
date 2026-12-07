@@ -1,3 +1,4 @@
+import { answersOf } from "../ask/questions.js";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
@@ -101,7 +102,7 @@ describe("handoff export canonicalization", () => {
     design = settleDecision(design, "hosting");
     design = settleDecision(design, "dataSource");
     const json = handoffJson({
-      answers: { what: "website" },
+      answers: answersOf({ what: "website" }),
       design: {
         ...design,
         pages: [

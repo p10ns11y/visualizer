@@ -1,3 +1,4 @@
+import { answersOf } from "../ask/questions.js";
 import { describe, expect, it } from "vitest";
 import { emptyDesign } from "../ask/gaps.js";
 import { emptyTools } from "../tools/presets.js";
@@ -6,7 +7,7 @@ import { trailFor } from "./stack.js";
 
 function inputs(what?: string): EditInputs {
   return {
-    answers: what === undefined ? {} : { what },
+    answers: what === undefined ? {} : answersOf({ what }),
     design: emptyDesign,
     tools: emptyTools,
     modelId: "",
@@ -25,19 +26,19 @@ describe("edit stack", () => {
     const edits = createEditStack(inputs());
     edits.record(inputs("website"));
     edits.record(inputs("game"));
-    expect(edits.undo()?.answers).toEqual({ what: "website" });
+    expect(edits.undo()?.answers).toEqual(answersOf({ what: "website" }));
     expect(edits.undo()?.answers).toEqual({});
     expect(edits.canUndo()).toBe(false);
   });
 
   it("keeps snapshots apart from the objects it was given", () => {
     const edits = createEditStack(inputs());
-    const next = { ...inputs("website"), answers: { what: "website" } };
+    const next = { ...inputs("website"), answers: answersOf({ what: "website" }) };
     edits.record(next);
-    (next.answers as { what: string }).what = "game";
+    (next.answers as { what: { choice: string } }).what.choice = "game";
     const back = edits.undo();
     expect(back?.answers).toEqual({});
-    expect(next.answers.what).toBe("game");
+    expect(next.answers.what?.choice).toBe("game");
   });
 
   it("starts over on reset", () => {

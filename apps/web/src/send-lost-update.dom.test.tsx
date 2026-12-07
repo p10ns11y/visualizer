@@ -64,6 +64,9 @@ describe("events before the next paint", () => {
       act(() => {
         root.render(<App />);
       });
+      act(() => {
+        (document.querySelector("[data-choice='website']") as HTMLElement).click();
+      });
       await act(async () => {
         button("Start").click();
         button("Pause").click();
@@ -75,7 +78,7 @@ describe("events before the next paint", () => {
       expect(stageNode().getAttribute("data-motion")).toBe("paused");
       expect(document.activeElement?.id).toBe("stage-line");
       const lines = [...document.querySelectorAll("[data-log] .log-text")].map((item) => item.textContent);
-      expect(lines).toEqual(["START asking to editing", "PAUSE editing to editing paused"]);
+      expect(lines).toEqual(["answered website", "START asking to editing", "PAUSE editing to editing paused"]);
     });
   });
 
@@ -90,6 +93,9 @@ describe("events before the next paint", () => {
       await act(async () => {
         await vi.dynamicImportSettled();
       });
+      act(() => {
+        (document.querySelector("[data-choice='website']") as HTMLElement).click();
+      });
       await act(async () => {
         button("Start").click();
         document.documentElement.dataset.changeSource = "agent";
@@ -101,8 +107,8 @@ describe("events before the next paint", () => {
       expect(stageNode().getAttribute("data-stage")).toBe("editing");
       expect(stageNode().getAttribute("data-mode")).toBe("advanced");
       const lines = [...document.querySelectorAll("[data-log] li")];
-      expect(lines.map((line) => line.getAttribute("data-actor"))).toEqual(["human", "agent"]);
-      expect(lines.map((line) => line.getAttribute("data-event"))).toEqual(["START", "TOGGLE_MODE"]);
+      expect(lines.map((line) => line.getAttribute("data-actor"))).toEqual(["human", "human", "agent"]);
+      expect(lines.map((line) => line.getAttribute("data-event"))).toEqual(["answer", "START", "TOGGLE_MODE"]);
     });
   });
 });

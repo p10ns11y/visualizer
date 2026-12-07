@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { narrow, open } from "./support.js";
+import { narrow, open, pressStart } from "./support.js";
 
 const wideSizes = [
   { width: 900, height: 800 },
@@ -44,15 +44,15 @@ function expectHeld(fit: Awaited<ReturnType<typeof readFit>>, height: number) {
 
 test("the newest log line sits fully inside the strip", async ({ page }) => {
   await open(page);
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "editing");
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   await expect(page.locator("#stage-line")).toHaveAttribute("data-motion", "paused");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("#stage-line")).toHaveAttribute("data-motion", "live");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "choosingTools");
-  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "building");
   await expect
     .poll(async () =>

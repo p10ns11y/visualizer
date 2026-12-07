@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { mkdir } from "node:fs/promises";
-import { reach, stages } from "./support.js";
+import { reach, stages, pressStart } from "./support.js";
 
 const port = Number(process.env.PW_PORT ?? process.env.PLAYWRIGHT_PORT ?? 4173);
 const baseURL = process.env.BASE_URL ?? `http://127.0.0.1:${port}`;
@@ -34,7 +34,7 @@ test("one clip per stage", async ({ browser }) => {
       if (stage === "asking")
         await page.getByRole("button", { name: "Reset", exact: true }).click();
       else
-        await page.getByRole("button", { name: "Start", exact: true }).click();
+        await pressStart(page);
       await expect(page.locator("[data-view]")).toHaveAttribute(
         "data-view",
         stage,

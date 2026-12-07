@@ -92,19 +92,19 @@ export const gapRules = {
 function decisionsFor(answers: Answers, id: QuestionId): readonly DecisionId[] {
   switch (id) {
     case "what": {
-      const what = knownAnswer("what", answers.what);
+      const what = knownAnswer("what", answers.what?.choice);
       return what === undefined ? [] : gapRules.what[what];
     }
     case "who": {
-      const who = knownAnswer("who", answers.who);
+      const who = knownAnswer("who", answers.who?.choice);
       return who === undefined ? [] : gapRules.who[who];
     }
     case "hold": {
-      const hold = knownAnswer("hold", answers.hold);
+      const hold = knownAnswer("hold", answers.hold?.choice);
       return hold === undefined ? [] : gapRules.hold[hold];
     }
     case "reach": {
-      const reach = knownAnswer("reach", answers.reach);
+      const reach = knownAnswer("reach", answers.reach?.choice);
       return reach === undefined ? [] : gapRules.reach[reach];
     }
     default: {
@@ -131,7 +131,7 @@ function designDecisions(design: Design): readonly DecisionId[] {
 }
 
 function requiredDecisions(answers: Answers, design: Design): Set<DecisionId> {
-  const current = designForTemplate(design, answers.what);
+  const current = designForTemplate(design, answers.what?.choice);
   const required = new Set<DecisionId>();
   for (const question of questions) {
     for (const decision of decisionsFor(answers, question.id)) required.add(decision);
@@ -161,7 +161,7 @@ export function gapReason(id: DecisionId, answers: Answers): string {
     case "dataSource":
       return "Where the rows come from is still open.";
     case "auth":
-      return answers.who === "users" ? "Users — sign-in is still open." : "Sign-in is still open.";
+      return answers.who?.choice === "users" ? "Users — sign-in is still open." : "Sign-in is still open.";
     case "hosting":
       return "Where this page is served is still open.";
     case "distribution":

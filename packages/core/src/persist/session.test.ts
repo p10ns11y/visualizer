@@ -4,6 +4,8 @@ import { applyFlowEvent, createFlow, flowAtStage } from "../flow/apply.js";
 import { createStepStack } from "../flow/stack.js";
 import { eventLogLimit } from "../flow/schema.js";
 import { emptyDesign } from "../ask/gaps.js";
+import { answerQuestion, answersOf, ownChoice, questionIds, type Answers } from "../ask/questions.js";
+import { setWords } from "../ask/words.js";
 import { emptyTools } from "../tools/presets.js";
 import { handoffJson } from "../handoff/export.js";
 import {
@@ -38,7 +40,7 @@ function sample(): Omit<StoredSession, "version"> {
   if (!started.ok) throw new Error("START");
   return {
     flow: started.state,
-    answers: { what: "webApp", who: "users" },
+    answers: answersOf({ what: "webApp", who: "users" }),
     design: { ...emptyDesign, settled: ["hosting"] },
     tools: { picked: ["react"] },
     modelId: "local-1",
@@ -127,7 +129,7 @@ describe("stored session", () => {
     const first = sample();
     const second = {
       flow: first.flow,
-      answers: { what: "webApp" as const, who: "users" as const },
+      answers: answersOf({ what: "webApp" as const, who: "users" as const }),
       design: { ...emptyDesign, settled: ["hosting" as const] },
       tools: { picked: ["react" as const] },
       modelId: "local-1",
@@ -141,7 +143,7 @@ describe("stored session", () => {
   it("the default path keeps its recorded handoff digest through save and restore", () => {
     const session = {
       flow: sample().flow,
-      answers: { what: "webApp", who: "users", hold: "records", reach: "page" },
+      answers: answersOf({ what: "webApp", who: "users", hold: "records", reach: "page" }),
       design: emptyDesign,
       tools: { picked: ["typescript" as const, "react" as const, "vite" as const] },
       modelId: "",
@@ -171,16 +173,18 @@ describe("stored session", () => {
   });
 
   it("long free-text answers survive save and restore intact", () => {
-    const answers = {
+    const texts = {
       what: "What.\n\n" + "A routing spec in several paragraphs. ".repeat(80),
       who: "Who.\n\n" + "The owner, the desks, and every bot that looks it up. ".repeat(80),
       hold: "Hold.\n\n" + "- Each type has one owner.\n".repeat(50),
       reach: "Reach.\n\n" + "Done when the same answers run twice and the bytes match. ".repeat(80),
     };
-    for (const value of Object.values(answers)) {
+    for (const value of Object.values(texts)) {
       expect(value.length).toBeGreaterThan(800);
       expect(value).toContain("\n");
     }
+    let answers: Answers = {};
+    for (const id of questionIds) answers = setWords(answerQuestion(answers, id, ownChoice), id, texts[id], "human");
     const session = { ...sample(), answers };
     const storage = memory();
     writeStoredSession(storage, session);
@@ -338,5 +342,41 @@ describe("steps in the stored session", () => {
     const loaded = readStoredSession(storage);
     expect(loaded).not.toBeNull();
     expect(loaded?.steps).toBeUndefined();
+  });
+  it("round-trips own words as decision records and keeps the handoff bytes", () => {
+    const answers = setWords(answerQuestion({}, "what", ownChoice, "agent"), "what", "a field ledger", "agent");
+    const session = { ...sample(), answers };
+    const storage = memory();
+    writeStoredSession(storage, session);
+    const loaded = readStoredSession(storage);
+    expect(loaded?.answers.what).toEqual({ card: "what", choice: "own", note: "a field ledger", by: "agent", seq: 2 });
+    expect(handoffJson(loaded as StoredSession)).toBe(handoffJson(session));
+  });
+
+  it("counts a typed note as work, and discards a malformed record", () => {
+    const typed = { ...sample(), flow: createFlow(), answers: setWords({}, "what", "x", "human"), tools: emptyTools, design: emptyDesign, modelId: "" };
+    expect(isFreshSession(typed)).toBe(false);
+    const raw = JSON.parse(JSON.stringify({ version: 1, ...sample() })) as { answers: Record<string, unknown> };
+    for (const bad of [
+      { card: "what", choice: "own", note: "", by: "human", seq: 1 },
+      { card: "what", choice: "own", note: "ok", by: "robot", seq: 1 },
+      { card: "who", choice: "own", by: "human", seq: 1 },
+      { card: "what", choice: "own", by: "human", seq: 0 },
+      "webApp",
+    ]) {
+      raw.answers.what = bad;
+      expect(readStoredSession(memory({ [storedSessionKey]: JSON.stringify(raw) }))).toBeNull();
+    }
+  });
+
+  it("refuses a built session whose own What has no text", () => {
+    const built = applyFlowEvent(sample().flow, sample().flow.stateVersion, { type: "STOP" });
+    if (!built.ok) throw new Error("STOP");
+    const done = { ...sample(), flow: built.state, answers: answersOf({ what: "own" }) };
+    const storage = memory();
+    writeStoredSession(storage, done);
+    expect(readStoredSession(storage)).toBeNull();
+    writeStoredSession(storage, { ...done, answers: setWords(done.answers, "what", "ok", "human") });
+    expect(readStoredSession(storage)?.flow.stage).toBe(built.state.stage);
   });
 });

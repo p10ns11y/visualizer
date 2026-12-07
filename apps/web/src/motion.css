@@ -45,7 +45,7 @@ html[data-agent-pace="on"] {
   --dur-morph: 320ms;
 }
 
-[data-slot="question-chip-item"],
+label[data-slot="card"],
 [data-slot="control-bar"] button,
 [data-slot="gap-card"],
 [data-slot="gap-card"] button,
@@ -60,11 +60,11 @@ html[data-agent-pace="on"] {
   transition-timing-function: var(--ease-out);
 }
 
-[data-slot="question-chip-item"] {
+label[data-slot="card"] {
   transition-timing-function: var(--ease-settle);
 }
 
-[data-slot="question-chip-item"]::after,
+label[data-slot="card"]::after,
 .tool-list [data-slot="toggle"]::after,
 [data-slot="preview-frame"]::before,
 [data-agent-touch="true"]::after {
@@ -74,11 +74,11 @@ html[data-agent-pace="on"] {
   border-radius: inherit;
 }
 
-[data-slot="question-chip-item"] {
+label[data-slot="card"] {
   position: relative;
 }
 
-[data-slot="question-chip-item"]::after,
+label[data-slot="card"]::after,
 .tool-list [data-slot="toggle"]::after {
   inset: 0;
   background: radial-gradient(circle, var(--stage-glow) 0%, transparent 70%);
@@ -110,27 +110,27 @@ html[data-agent-pace="on"] {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  [data-slot="question-chip-item"],
+  label[data-slot="card"],
   [data-slot="control-bar"] button,
   [data-slot="gap-card"] button,
   [data-slot="step-bar"] button {
     transition-property: background-color, color, border-color, outline-color, opacity, transform;
   }
 
-  [data-slot="question-chip-item"]:hover,
+  label[data-slot="card"]:hover,
   [data-slot="control-bar"] button:hover:not(:disabled),
   [data-slot="step-bar"] button:hover:not(:disabled) {
     transform: translateY(-1px);
   }
 
-  [data-slot="question-chip-item"]:active,
+  label[data-slot="card"]:active,
   [data-slot="control-bar"] button:active:not(:disabled),
   [data-slot="gap-card"] button:active,
   [data-slot="step-bar"] button:active:not(:disabled) {
     transform: scale(0.98);
   }
 
-  [data-slot="question-chip-item"][data-selected="true"]::after,
+  label[data-slot="card"][data-selected="true"]::after,
   .tool-list [data-slot="toggle"][data-pressed]::after {
     animation: gem-bloom var(--dur-move) var(--ease-out);
   }
@@ -268,7 +268,7 @@ html[data-agent-pace="on"] {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-slot="question-chip-item"][data-selected="true"]::after,
+  label[data-slot="card"][data-selected="true"]::after,
   .tool-list [data-slot="toggle"][data-pressed]::after {
     opacity: 1;
     background: var(--stage-light);
@@ -286,7 +286,7 @@ html[data-agent-pace="on"] {
   }
 
   [data-slot],
-  [data-slot="question-chip-item"],
+  label[data-slot="card"],
   [data-slot="control-bar"] button,
   [data-slot="gap-card"],
   [data-slot="gap-card"] button,
@@ -628,5 +628,29 @@ html[data-agent-pace="on"] {
 
   :root::view-transition-group(*) {
     animation-duration: 0s;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-slot="note-field"] {
+    animation: note-in 160ms var(--ease-out);
+  }
+
+  label[data-slot="card"] [data-slot="radio-indicator"] {
+    animation: dot-in 140ms var(--ease-out);
+  }
+}
+
+@keyframes note-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@keyframes dot-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
   }
 }
