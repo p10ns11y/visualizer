@@ -654,3 +654,29 @@ label[data-slot="card"]::after,
     transform: scale(0.4);
   }
 }
+
+:root {
+  --dur-settle: 160ms;
+}
+
+[data-slot="decision-card"] {
+  transition-property: opacity, transform;
+  transition-duration: var(--dur-settle);
+  transition-timing-function: var(--ease-out);
+}
+
+[data-slot="decision-card"][data-starting-style] {
+  opacity: 0;
+  transform: translateY(6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="decision-card"] {
+    transition-property: opacity;
+    transition-duration: var(--dur-reduce);
+  }
+
+  [data-slot="decision-card"][data-starting-style] {
+    transform: none;
+  }
+}

@@ -43,3 +43,7 @@ The current work is saved under the versioned `sessionStorage` key `visualizer:s
 Test: `packages/core/src/persist/session.test.ts`, the persistence cases in `apps/web/src/critical-flow.dom.test.tsx`, and `tests/design/persist-session.spec.ts`.
 
 `pnpm verify:formal` checks that every flow state is reachable and that no non-final state is a deadlock. `pnpm test:mbt` walks `getSimplePaths` and covers every transition. Commands are in [`TEST-SUITE.md`](TEST-SUITE.md).
+
+## Decision cards
+
+When a gap card is settled it shows its preset choices (2 to 4) and an optional note behind "Add a note". A pick is a record `{card, choice, note, by, seq}`, one per card id, and Undo, a reload and Reset keep it. The handoff `decisions` key holds the latest human-confirmed record per card, sorted by card id, only for cards on screen (a settled gap card, or a routing card while What is in my words); `by` and `seq` stay out of the hash. An agent pick shows as "Agent suggested this." and stays `by=agent`, out of the handoff, until a person presses Confirm; an agent cannot change a human's pick or press Confirm. Seven routing cards sit behind one collapsed "Routing decisions · 7" trigger that shows only when What is in my words, so the default path gains no step. The full hard-problem digest is `896f3060bc185e0274b829300d010c33cb5b50b6e7814786eb5032be6818cb55`; the default and subset digests are unchanged.

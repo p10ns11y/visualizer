@@ -1,0 +1,11 @@
+{
+  "cards": [
+    {"id": "bot-design-owner", "question": "Which bot designs new bots? The other stands by and owns nothing.", "choices": ["dr-eggbot", "dr-eggbot-v2"], "answer": "dr-eggbot-v2"},
+    {"id": "build-ask-path", "question": "How does a non-Pro desk send a build ask to Fleet Desk?", "choices": ["direct-to-fleet-cc-cos", "via-cos"], "answer": "via-cos"},
+    {"id": "company-audit-record-writer", "question": "Who writes company scam-audit rows into the Ensembly record?", "choices": ["ensembly", "kanithanj-desk"], "answer": "kanithanj-desk"},
+    {"id": "creative-room-lead", "question": "Who posts for the Creative room, since no Director bot exists?", "choices": ["chief-of-staff", "creator"], "answer": "creator"},
+    {"id": "cross-domain-poster", "question": "Who posts to Peramanathan when an item spans two rooms?", "choices": ["chief-of-staff", "initiating-lead"], "answer": "chief-of-staff"},
+    {"id": "plsi-outbound-approval", "question": "How does Peramanathan approve PLSI outbound sends?", "choices": ["each", "recipient-list"], "answer": "each"},
+    {"id": "x-topic-tracking", "question": "Who tracks custom X topics beyond mentions?", "choices": ["frontier-desk", "tibot"], "answer": "tibot"}
+  ]
+}

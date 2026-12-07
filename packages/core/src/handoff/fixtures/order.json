@@ -38,6 +38,87 @@
           }
         ]
       }
+    },
+    {
+      "id": "seq-orders-the-latest-and-by-stays-out",
+      "left": {
+        "id": "seq-left",
+        "answers": {
+          "what": "webApp"
+        },
+        "decisions": [
+          {
+            "card": "hosting",
+            "choice": "static-host",
+            "note": "first"
+          },
+          {
+            "card": "hosting",
+            "choice": "own-server",
+            "note": "final"
+          }
+        ]
+      },
+      "right": {
+        "id": "seq-right",
+        "answers": {
+          "what": "webApp"
+        },
+        "decisions": [
+          {
+            "card": "hosting",
+            "choice": "own-server",
+            "note": "final",
+            "seq": 9,
+            "by": "human"
+          },
+          {
+            "card": "hosting",
+            "choice": "static-host",
+            "note": "first",
+            "seq": 2,
+            "by": "human"
+          }
+        ]
+      }
+    },
+    {
+      "id": "note-text-normalizes-and-empty-is-omitted",
+      "left": {
+        "id": "note-left",
+        "answers": {
+          "what": "webApp"
+        },
+        "decisions": [
+          {
+            "card": "hosting",
+            "choice": "static-host",
+            "note": "café plan\nnext"
+          },
+          {
+            "card": "layout",
+            "choice": "grid"
+          }
+        ]
+      },
+      "right": {
+        "id": "note-right",
+        "answers": {
+          "what": "webApp"
+        },
+        "decisions": [
+          {
+            "card": "hosting",
+            "choice": "static-host",
+            "note": "  café plan\r\nnext​  "
+          },
+          {
+            "card": "layout",
+            "choice": "grid",
+            "note": "   "
+          }
+        ]
+      }
     }
   ]
 }

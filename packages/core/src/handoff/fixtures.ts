@@ -3,18 +3,22 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { emptyDesign, type Design } from "../ask/gaps.js";
 import { answerQuestion, answersOf, questionIds, type Answers, type Choices } from "../ask/questions.js";
+import type { Decisions } from "../decide/records.js";
 import { normalizeText } from "./export.js";
 import { setWords } from "../ask/words.js";
 import { emptyTools, type ToolChoices } from "../tools/presets.js";
-import {
-  HandoffDecisionSchema,
-  HandoffSchema,
-  handoffExtensions,
-  handoffJson,
-  hashedBodyFrom,
-  type HandoffDecision,
-  type HandoffInput,
-} from "./export.js";
+import { z } from "zod";
+import { HandoffSchema, handoffJson, hashedBodyFrom, type DecisionInput, type HandoffInput } from "./export.js";
+
+const FixtureDecisionSchema = z
+  .object({
+    card: z.string().min(1),
+    choice: z.string().min(1),
+    note: z.string().optional(),
+    by: z.string().optional(),
+    seq: z.number().int().positive().optional(),
+  })
+  .strict();
 
 const here = dirname(fileURLToPath(import.meta.url));
 export const fixtureDir = join(here, "fixtures");
@@ -29,7 +33,7 @@ export type HandoffFixture = {
     readonly hold?: string;
     readonly reach?: string;
   };
-  decisions?: readonly HandoffDecision[];
+  decisions?: readonly DecisionInput[];
   subset?: boolean;
   design?: Design;
   tools?: ToolChoices;
@@ -51,7 +55,7 @@ export type OrderFixturePair = {
 export function loadFixture(name: string): HandoffFixture {
   const raw = JSON.parse(readFileSync(join(fixtureDir, name), "utf8")) as HandoffFixture;
   if (raw.decisions) {
-    raw.decisions = raw.decisions.map((item) => HandoffDecisionSchema.parse(item));
+    raw.decisions = raw.decisions.map((item) => FixtureDecisionSchema.parse(item));
   }
   return raw;
 }
@@ -84,6 +88,21 @@ export function fixtureInput(fixture: HandoffFixture): HandoffInput {
   };
 }
 
+export function fixtureDecisions(fixture: HandoffFixture): Decisions {
+  const out: { [card: string]: Decisions[string] } = {};
+  let counter = 0;
+  for (const item of fixture.decisions ?? []) {
+    counter += 1;
+    const seq = item.seq ?? counter;
+    const note = normalizeText(item.note ?? "");
+    out[item.card] =
+      note === ""
+        ? { card: item.card, choice: item.choice, by: "human", seq }
+        : { card: item.card, choice: item.choice, note, by: "human", seq };
+  }
+  return out;
+}
+
 export function buildFixtureHandoff(fixture: HandoffFixture): string {
   const json = handoffJson(fixtureInput(fixture));
   return hashedBodyFrom(json);
@@ -106,4 +125,4 @@ export function readGoldenJson(id: string): string {
   return readFileSync(join(evidenceDir, `${id}.json`), "utf8");
 }
 
-export { handoffExtensions, HandoffSchema };
+export { HandoffSchema };
