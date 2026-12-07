@@ -34,7 +34,7 @@ export function openDecisionList(input: {
   const { answers, decisions, design } = input;
   const open: OpenDecision[] = [];
   for (const gap of listedGaps(answers, design)) {
-    if (!gap.settled || !isConfirmed(decisions, gap.id)) {
+    if (!gap.settled) {
       open.push({ id: gap.id, label: decisionLabel[gap.id] });
     }
   }
@@ -48,9 +48,18 @@ export function openDecisionList(input: {
   return open;
 }
 
+const routingIds: ReadonlySet<string> = new Set(routingCards.map((card) => card.id));
+const namedInWarning = 3;
+
 export function openDecisionWarning(open: readonly OpenDecision[]): string {
   if (open.length === 0) return "";
-  const names = open.map((item) => item.label).join(", ");
-  const noun = open.length === 1 ? "decision" : "decisions";
-  return `${open.length} ${noun} still open: ${names}.`;
+  const names = open.slice(0, namedInWarning).map((item) => item.label).join(", ");
+  const rest = open.slice(namedInWarning);
+  const more =
+    rest.length === 0
+      ? ""
+      : rest.every((item) => routingIds.has(item.id))
+        ? ` and ${rest.length} routing`
+        : ` and ${rest.length} more`;
+  return `${open.length} still open: ${names}${more} \u00b7 Decide below`;
 }

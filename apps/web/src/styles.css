@@ -1087,6 +1087,32 @@ label[data-slot="card"]:has(:focus-visible) {
   font-size: var(--size-ui-min);
 }
 
+.handoff-alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.handoff-alert .handoff-warning {
+  flex: 1 1 12rem;
+}
+
+.handoff-alert .routing-toggle[data-place="inline"] {
+  margin-top: 0;
+}
+
+.handoff-actions [data-primary="true"] {
+  background: var(--teal);
+  color: var(--on-teal);
+  border-color: var(--teal);
+}
+
+.handoff-actions [data-primary="true"]:hover {
+  background: var(--teal-hover);
+  border-color: var(--teal-hover);
+}
+
 .handoff-card {
   display: grid;
   gap: var(--space-3);
@@ -1495,16 +1521,41 @@ label[data-slot="card"]:has(:focus-visible) {
   .build [data-slot="gap-card"][data-settled="false"],
   .handoff [data-slot="gap-card"][data-settled="false"] {
     grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto auto;
     align-items: center;
     column-gap: var(--space-3);
+    row-gap: 0;
     padding-block: var(--space-2);
   }
 
   .build [data-settled="false"] .gap-kicker,
+  .handoff [data-settled="false"] .gap-kicker {
+    grid-column: 1;
+    font-size: var(--size-ui-min);
+  }
+
+  .build [data-settled="false"] .gap-title,
+  .handoff [data-settled="false"] .gap-title {
+    grid-column: 1;
+  }
+
+  .build [data-settled="false"] button,
+  .handoff [data-settled="false"] button {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+
   .build [data-settled="false"] .gap-reason,
-  .handoff [data-settled="false"] .gap-kicker,
   .handoff [data-settled="false"] .gap-reason {
     display: none;
+  }
+
+  .handoff-actions button {
+    min-height: 44px;
+  }
+
+  .handoff pre {
+    max-height: clamp(12rem, calc(100svh - 24rem), 18rem);
   }
 
   .build .gaps,
