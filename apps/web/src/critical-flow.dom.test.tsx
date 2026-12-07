@@ -613,36 +613,138 @@ describe("flow screen", () => {
     vi.unstubAllGlobals();
   });
 
+  function find(name: string): HTMLButtonElement | null {
+    return [...document.querySelectorAll("button")].find((candidate) => candidate.textContent === name) ?? null;
+  }
+
+  function stage(): string | null | undefined {
+    return document.querySelector("[data-stage]")?.getAttribute("data-stage");
+  }
+
+  async function reachDone() {
+    choose("Web app");
+    choose("Users");
+    await click("Stop");
+    expect(stage()).toBe("done");
+  }
+
   it("saves work and restores it on a new load", async () => {
     render();
-    expect(button("Clear session").disabled).toBe(true);
     choose("Web app");
     await click("Start");
-    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("editing");
+    expect(stage()).toBe("editing");
     expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=webApp");
-    expect(button("Clear session").disabled).toBe(false);
     expect(window.sessionStorage.getItem(storedSessionKey)).toContain("webApp");
     act(() => {
       root.unmount();
     });
     root = createRoot(host);
     render();
-    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("editing");
+    expect(stage()).toBe("editing");
     expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=webApp");
     expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("webApp");
-    expect(button("Clear session").disabled).toBe(false);
   });
 
-  it("Clear session clears saved state and resets the screen", async () => {
+  it("shows Clear session only at done", async () => {
     render();
+    expect(find("Clear session")).toBeNull();
     choose("Web app");
+    expect(find("Clear session")).toBeNull();
     await click("Start");
+    expect(stage()).toBe("editing");
+    expect(find("Clear session")).toBeNull();
+    await click("Stop");
+    expect(stage()).toBe("done");
+    expect(find("Clear session")).not.toBeNull();
+    expect(document.querySelector("[role='toolbar'] [data-action='clear-session']")).toBeNull();
+  });
+
+  it("Clear session clears saved state and resets the screen in place", async () => {
+    render();
+    await reachDone();
+    const heading = document.querySelector("#stage-line");
     await click("Clear session");
     expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
-    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("asking");
+    expect(stage()).toBe("asking");
     expect(document.querySelector("[data-answers]")?.getAttribute("data-answers") ?? "").toBe("");
     expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
-    expect(button("Clear session").disabled).toBe(true);
+    expect(document.querySelector("#stage-line")).toBe(heading);
+    expect(find("Clear session")).toBeNull();
+  });
+
+  it("Clear session can be undone without a confirmation", async () => {
+    render();
+    await reachDone();
+    const before = document.querySelector("[data-export]")?.getAttribute("data-export");
+    await click("Clear session");
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+    const status = document.querySelector("[role='status'][aria-live='polite'][data-slot='session-status']");
+    expect(status?.textContent).toBe("Session cleared.Undo");
+    expect(status?.textContent).not.toContain(",");
+    await click("Undo");
+    expect(stage()).toBe("done");
+    expect(document.querySelector("[data-export]")?.getAttribute("data-export")).toBe(before);
+    expect(document.querySelector("[data-session-cleared]")).toBeNull();
+    expect(window.sessionStorage.getItem(storedSessionKey)).toContain("webApp");
+  });
+
+  it("focus moves to Undo after Clear and to the stage heading after Undo", async () => {
+    render();
+    await reachDone();
+    await click("Clear session");
+    expect(document.activeElement).toBe(button("Undo"));
+    await click("Undo");
+    expect(document.activeElement).toBe(document.querySelector("#stage-line"));
+  });
+
+  it("Escape dismisses the Undo status and returns focus to the stage heading", async () => {
+    render();
+    await reachDone();
+    await click("Clear session");
+    expect(find("Undo")).not.toBeNull();
+    await act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    expect(find("Undo")).toBeNull();
+    expect(document.activeElement).toBe(document.querySelector("#stage-line"));
+    expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
+  });
+
+  it("the first answer after Clear dismisses the Undo status", async () => {
+    render();
+    await reachDone();
+    await click("Clear session");
+    expect(find("Undo")).not.toBeNull();
+    choose("Website");
+    expect(find("Undo")).toBeNull();
+  });
+
+  it("keeps Undo and says so when storage refuses writes", async () => {
+    const write = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new DOMException("full", "QuotaExceededError");
+    });
+    try {
+      render();
+      await reachDone();
+      const before = document.querySelector("[data-export]")?.getAttribute("data-export");
+      const status = () => document.querySelector("[data-slot='session-status']")?.textContent ?? "";
+      expect(status()).toContain("Not saved in this browser");
+      expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
+      await click("Clear session");
+      expect(stage()).toBe("asking");
+      expect(find("Undo")).not.toBeNull();
+      await click("Undo");
+      expect(stage()).toBe("done");
+      expect(document.querySelector("[data-export]")?.getAttribute("data-export")).toBe(before);
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("does not say Not saved when the write is kept", async () => {
+    render();
+    await reachDone();
+    expect(document.querySelector("[data-slot='session-status']")?.textContent ?? "").toBe("");
   });
 
   it("ignores a corrupt or unknown stored session", () => {
@@ -662,20 +764,6 @@ describe("flow screen", () => {
     expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
     expect(document.querySelector("[data-answers]")?.getAttribute("data-answers") ?? "").toBe("");
     expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
-  });
-
-  it("Clear session can be undone without a confirmation", async () => {
-    render();
-    choose("Web app");
-    await click("Start");
-    await click("Clear session");
-    expect(document.querySelector("[role='dialog']")).toBeNull();
-    expect(document.querySelector("[data-session-cleared]")?.textContent).toMatch(/Session cleared/);
-    expect(button("Undo")).toBeTruthy();
-    await click("Undo");
-    expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("editing");
-    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=webApp");
-    expect(document.querySelector("[data-session-cleared]")).toBeNull();
   });
 
   it("the same answers yield the same handoff after a restore and a second run", async () => {

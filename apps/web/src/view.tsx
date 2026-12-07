@@ -57,6 +57,7 @@ function ViewNodeView({
   onAnswer,
   onDesign,
   onTools,
+  onClearSession,
   modelId,
   onModel,
   pipSlot,
@@ -78,6 +79,7 @@ function ViewNodeView({
   onAnswer: (id: QuestionId, value: string) => void;
   onDesign: (update: (current: Design) => Design) => void;
   onTools: (next: ToolChoices) => void;
+  onClearSession?: () => void;
   pipSlot: HTMLElement | null;
   motion: FlowState["motion"];
 }) {
@@ -132,6 +134,7 @@ function ViewNodeView({
           tools={tools}
           modelId={modelId}
           onModel={onModel}
+          onClearSession={onClearSession}
           moment={moment}
         />
       );
@@ -166,6 +169,7 @@ export function StageView({
   onAnswer,
   onDesign = () => undefined,
   onTools = () => undefined,
+  onClearSession,
   modelId = "",
   onModel = () => undefined,
   pipSlot = null,
@@ -185,6 +189,7 @@ export function StageView({
   onAnswer: (id: QuestionId, value: string) => void;
   onDesign?: (update: (current: Design) => Design) => void;
   onTools?: (next: ToolChoices) => void;
+  onClearSession?: () => void;
   pipSlot?: HTMLElement | null;
 }) {
   const spec = viewFor(flow.mode, flow.stage);
@@ -211,6 +216,7 @@ export function StageView({
             onAnswer={onAnswer}
             onDesign={onDesign}
             onTools={onTools}
+            onClearSession={onClearSession}
             modelId={modelId}
             onModel={onModel}
             pipSlot={pipSlot}

@@ -1,5 +1,7 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { applyFlowEvent, createFlow } from "../flow/apply.js";
+import { eventLogLimit } from "../flow/schema.js";
 import { emptyDesign } from "../ask/gaps.js";
 import { emptyTools } from "../tools/presets.js";
 import { handoffJson } from "../handoff/export.js";
@@ -136,6 +138,25 @@ describe("stored session", () => {
     expect(left).not.toMatch(/\d{4}-\d{2}-\d{2}|[0-9a-f]{8}-[0-9a-f]{4}-/i);
   });
 
+  it("the default path keeps its recorded handoff digest through save and restore", () => {
+    const session = {
+      flow: sample().flow,
+      answers: { what: "webApp", who: "users", hold: "records", reach: "page" },
+      design: emptyDesign,
+      tools: { picked: ["typescript" as const, "react" as const, "vite" as const] },
+      modelId: "",
+    };
+    const digest = (value: string) => createHash("sha256").update(value).digest("hex");
+    const recorded = "5e97d0e38eb59ab91b61311b7bef93e654996cdfdf7c9201a151572ed839c970";
+    expect(digest(handoffJson(session))).toBe(recorded);
+    const storage = memory();
+    writeStoredSession(storage, session);
+    const loaded = readStoredSession(storage);
+    expect(loaded).not.toBeNull();
+    if (loaded === null) return;
+    expect(digest(handoffJson(loaded))).toBe(recorded);
+  });
+
   it("a restored session produces the same handoff bytes", () => {
     const session = sample();
     const before = handoffJson(session);
@@ -178,5 +199,92 @@ describe("stored session", () => {
     };
     expect(() => writeStoredSession(storage, sample())).not.toThrow();
     expect(() => clearStoredSession(storage)).not.toThrow();
+  });
+
+  it("reports whether the write was kept", () => {
+    const failing: SessionStorage = { get: () => null, set: () => false, remove: () => true };
+    const throwing: SessionStorage = {
+      get: () => null,
+      set: () => {
+        throw new Error("quota");
+      },
+      remove: () => true,
+    };
+    expect(writeStoredSession(memory(), sample())).toBe(true);
+    expect(writeStoredSession(failing, sample())).toBe(false);
+    expect(writeStoredSession(throwing, sample())).toBe(false);
+    expect(writeStoredSession(failing, { ...sample(), flow: createFlow(), answers: {}, design: emptyDesign, tools: emptyTools, modelId: "" })).toBe(true);
+  });
+});
+
+function longLog(count: number, stage: StoredSession["flow"]["stage"]): StoredSession["flow"] {
+  const base = sample().flow;
+  const entry = base.eventLog[0]!;
+  const eventLog = Array.from({ length: count }, (_, index) => ({
+    ...entry,
+    id: `log-${index + 1}`,
+    stateVersion: index + 1,
+    toStage: stage,
+  }));
+  return { ...base, stage, stateVersion: count, eventLog };
+}
+
+describe("restore consistency", () => {
+  it("falls back to a fresh session when done has no answers", () => {
+    const flow = longLog(4, "done");
+    const raw = serializeStoredSession({ ...sample(), flow, answers: {} });
+    expect(parseStoredSession(raw)).toBeNull();
+    const storage = memory({ [storedSessionKey]: raw });
+    expect(readStoredSession(storage)).toBeNull();
+    expect(storage.get()).toBeNull();
+  });
+
+  it("falls back when building has no answers", () => {
+    const raw = serializeStoredSession({ ...sample(), flow: longLog(3, "building"), answers: {} });
+    expect(parseStoredSession(raw)).toBeNull();
+  });
+
+  it("falls back when the stage has no step behind it", () => {
+    const flow = { ...createFlow(), stage: "done" as const };
+    expect(parseStoredSession(serializeStoredSession({ ...sample(), flow }))).toBeNull();
+  });
+
+  it("falls back when the version and the log disagree", () => {
+    const flow = { ...longLog(3, "building"), stateVersion: 99 };
+    expect(parseStoredSession(serializeStoredSession({ ...sample(), flow }))).toBeNull();
+  });
+
+  it("falls back when the log ends at another stage", () => {
+    const flow = { ...longLog(3, "editing"), stage: "done" as const };
+    expect(parseStoredSession(serializeStoredSession({ ...sample(), flow }))).toBeNull();
+  });
+
+  it("keeps a done session that has answers", () => {
+    const flow = longLog(4, "done");
+    const loaded = parseStoredSession(serializeStoredSession({ ...sample(), flow }));
+    expect(loaded?.flow.stage).toBe("done");
+  });
+});
+
+describe("event log cap", () => {
+  it("writes at most the log limit and keeps the newest entries", () => {
+    const flow = longLog(5000, "editing");
+    const raw = serializeStoredSession({ ...sample(), flow });
+    const stored = JSON.parse(raw) as { flow: { eventLog: { stateVersion: number }[] } };
+    expect(stored.flow.eventLog).toHaveLength(eventLogLimit);
+    expect(stored.flow.eventLog.at(-1)?.stateVersion).toBe(5000);
+    expect(raw.length).toBeLessThan(64 * 1024);
+  });
+
+  it("reads an oversized stored log down to the limit and writes it back small", () => {
+    const flow = longLog(5000, "editing");
+    const oversized = JSON.stringify({ version: 1, ...sample(), flow });
+    expect(oversized.length).toBeGreaterThan(900 * 1024);
+    const storage = memory({ [storedSessionKey]: oversized });
+    const loaded = readStoredSession(storage);
+    expect(loaded?.flow.eventLog).toHaveLength(eventLogLimit);
+    if (loaded === null) return;
+    writeStoredSession(storage, loaded);
+    expect((storage.get() ?? "").length).toBeLessThan(64 * 1024);
   });
 });

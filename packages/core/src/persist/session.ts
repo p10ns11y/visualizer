@@ -1,6 +1,6 @@
 import { decisionIds, type Design } from "../ask/gaps.js";
 import { type Answers } from "../ask/questions.js";
-import { FlowStateSchema, type FlowState } from "../flow/schema.js";
+import { eventLogLimit, FlowStateSchema, type FlowState } from "../flow/schema.js";
 import { toolPresets, type ToolChoices, type ToolId } from "../tools/presets.js";
 import { createSessionStorage, type ValueStorage } from "@ui-sdk/core";
 import { z } from "zod";
@@ -50,14 +50,40 @@ const ToolChoicesSchema = z.object({
   picked: z.array(z.enum(toolIds)),
 });
 
-export const StoredSessionSchema = z.object({
-  version: z.literal(storedSessionVersion),
-  flow: FlowStateSchema,
-  answers: AnswersSchema,
-  design: DesignSchema,
-  tools: ToolChoicesSchema,
-  modelId: z.string(),
-});
+function capEventLog(flow: FlowState): FlowState {
+  if (flow.eventLog.length <= eventLogLimit) return flow;
+  return { ...flow, eventLog: flow.eventLog.slice(flow.eventLog.length - eventLogLimit) };
+}
+
+const StoredFlowSchema = FlowStateSchema.transform(capEventLog);
+
+function restoreIssue(session: Pick<StoredSession, "flow" | "answers">): string | null {
+  const { flow, answers } = session;
+  const last = flow.eventLog.at(-1);
+  if (flow.eventLog.length !== Math.min(flow.stateVersion, eventLogLimit)) return "log does not match version";
+  if (last === undefined && flow.stage !== "asking") return "stage without a step";
+  if (last !== undefined && (last.toStage !== flow.stage || last.toMotion !== flow.motion || last.toMode !== flow.mode)) {
+    return "log does not end at the stage";
+  }
+  if ((flow.stage === "building" || flow.stage === "done") && answers.what === undefined) {
+    return "stage without answers";
+  }
+  return null;
+}
+
+export const StoredSessionSchema = z
+  .object({
+    version: z.literal(storedSessionVersion),
+    flow: StoredFlowSchema,
+    answers: AnswersSchema,
+    design: DesignSchema,
+    tools: ToolChoicesSchema,
+    modelId: z.string(),
+  })
+  .superRefine((session, context) => {
+    const issue = restoreIssue(session);
+    if (issue !== null) context.addIssue({ code: "custom", message: issue });
+  });
 
 function isBlank(value: string | undefined): boolean {
   return value === undefined || value === "";
@@ -90,7 +116,7 @@ export function parseStoredSession(raw: string): StoredSession | null {
 }
 
 export function serializeStoredSession(session: Omit<StoredSession, "version">): string {
-  const payload: StoredSession = { version: storedSessionVersion, ...session };
+  const payload: StoredSession = { version: storedSessionVersion, ...session, flow: capEventLog(session.flow) };
   return JSON.stringify(payload);
 }
 
@@ -114,16 +140,15 @@ export function readStoredSession(storage: SessionStorage): StoredSession | null
   return session;
 }
 
-export function writeStoredSession(storage: SessionStorage, session: Omit<StoredSession, "version">): void {
+export function writeStoredSession(storage: SessionStorage, session: Omit<StoredSession, "version">): boolean {
   try {
     if (isFreshSession(session)) {
       storage.remove();
-      return;
+      return true;
     }
-    // set() returns false on quota or a blocked write; it does not throw.
-    storage.set(serializeStoredSession(session));
+    return storage.set(serializeStoredSession(session));
   } catch {
-    return;
+    return false;
   }
 }
 
