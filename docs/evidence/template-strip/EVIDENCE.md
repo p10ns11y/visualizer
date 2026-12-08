@@ -34,3 +34,11 @@ typecheck, test (core 165), test:critical-flows (web 124), test:mbt, verify:form
 TTV (`scripts/ttv/first-run.mjs`, 7 runs each, box under other load): head 3798, 1943, 2814, 3564, 1970, 2763, 1893 ms (median 2763); main 2445, 2411, 3626, 1852, 2925, 2835, 2326 ms (median 2445). Both 10 clicks, 4 steps. The spread is load noise; earlier quiet runs of main were about 1966 ms.
 
 Shots: `before/` and `after/` (Editing and Done at 1280, 390, 360, 320; `after/editing-trim-*` shows the trim choice). Dogfood: `dogfood/handoff.json`, `dogfood/GAPS.md`.
+
+## Review
+
+No separate reviewer could be launched, so this was a fresh-eyes diff pass by the author, then a spec pass against the five scope items.
+
+- Diff pass: `setContext` is the one `publish()` call for MODEL and TEMPLATE, so the guard test's count stays 6 and it is green. The stored session stays v1 and reads an older save without `template`. Strip values come from fixed options, so `TemplateChoiceSchema.parse` cannot throw. Finding: the Done section of `CRITICAL-FLOWS.md` did not describe the strip, the `template` key or the skeleton download. Fixed in the second commit.
+- Spec pass: TEMPLATE event in `session.ts`, 0 clicks added (TTV 10 clicks, 4 steps); trim is handoff text only; `boilerplate` and `skeletonHtml` wired through `export.ts` and re-exported from `index.ts`, fixed labels, one boilerplate, no nav items; the Editing board shows the shapes; Hold shapes Game and Three.js. P0-2 untouched.
+- Open for Sensory: the 320x640 Editing board is already a sliver on main and collapses to 0 height with the strip.
