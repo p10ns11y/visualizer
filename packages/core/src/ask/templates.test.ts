@@ -40,7 +40,7 @@ describe("frame templates", () => {
     const hold = (what: WhatKind, value: string) =>
       templateFor(what, answersOf({ what, hold: value })).nodes.find((node) => node.kind === "region");
     expect(hold("game", "records")).toMatchObject({ id: "field", empty: "No scores yet." });
-    expect(hold("game", "files")).toMatchObject({ id: "field", empty: "No saved games yet." });
+    expect(hold("game", "files")).toMatchObject({ id: "field", empty: "No files yet." });
     expect(hold("three", "files")).toMatchObject({ id: "scene", empty: "No models yet." });
     expect(hold("three", "records")).toMatchObject({ id: "scene", empty: "No scenes yet." });
     expect(hold("three", "nothing")).toMatchObject({ empty: "An empty scene." });
