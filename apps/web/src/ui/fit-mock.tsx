@@ -1,6 +1,8 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 
 const narrow = "(max-width: 720px)";
+const phone = "(max-width: 339px)";
+const phoneZoomFloor = 0.8;
 
 export function FitMockup({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -22,15 +24,17 @@ export function FitMockup({ children }: { children: ReactNode }) {
         host.clientWidth / Math.max(content.scrollWidth, 1),
         host.clientHeight / Math.max(content.scrollHeight, 1),
       );
-      if (scale >= 0.999) {
+      const floor = window.matchMedia(phone).matches && host.closest(".edit") !== null ? phoneZoomFloor : 0;
+      const fitted = Math.max(scale, floor);
+      if (fitted >= 0.999) {
         content.style.removeProperty("zoom");
         return;
       }
-      content.style.zoom = String(scale);
+      content.style.zoom = String(fitted);
       const used = content.getBoundingClientRect();
       const room = host.getBoundingClientRect();
       const fix = Math.min(1, room.width / Math.max(used.width, 1), room.height / Math.max(used.height, 1));
-      if (fix < 0.999) content.style.zoom = String(scale * fix);
+      if (fix < 0.999) content.style.zoom = String(Math.max(fitted * fix, floor));
     };
     apply();
     const observer = new ResizeObserver(apply);
