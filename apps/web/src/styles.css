@@ -2447,8 +2447,26 @@ label[data-slot="card"]:has(:focus-visible) {
 }
 
 @media (max-width: 339px) {
+  .template-strip {
+    gap: 2px;
+    padding: 4px;
+  }
+
+  .template-strip label[data-slot="card"] {
+    gap: 3px;
+    padding: 0 5px 0 4px;
+  }
+
+  .screen:has([data-slot="step-bar"]) .edit > .preview > .fit-mock {
+    overflow: auto;
+  }
+
   .screen:has([data-slot="step-bar"]) .edit .board {
-    min-height: 8rem;
+    min-height: 8.75rem;
+  }
+
+  .screen:has([data-slot="step-bar"]) .edit .board [data-element] {
+    scroll-margin-block-end: 8px;
   }
 
   .screen:has([data-slot="step-bar"]) .edit > .preview > .fit-mock {
@@ -2482,3 +2500,8 @@ label[data-slot="card"]:has(:focus-visible) {
   margin: 0;
 }
 
+@media (max-width: 339px) and (max-height: 599px) {
+  .screen:has([data-slot="step-bar"]) .edit > .preview > .fit-mock {
+    height: 3.625rem;
+  }
+}
