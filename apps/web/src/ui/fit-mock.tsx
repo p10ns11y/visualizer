@@ -1,8 +1,18 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
 
 const narrow = "(max-width: 720px)";
 const phone = "(max-width: 339px)";
 const phoneZoomFloor = 0.8;
+const scrollKeys = new Set(["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight", "PageDown", "PageUp", "Home", "End"]);
+
+function keepFocusedNodeInFrame(event: KeyboardEvent<HTMLDivElement>) {
+  if (!scrollKeys.has(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  const target = event.target;
+  if (!(target instanceof HTMLElement) || target.closest(".board [data-element]") === null) return;
+  const host = event.currentTarget;
+  if (host.scrollHeight <= host.clientHeight || host.closest(".edit") === null) return;
+  event.preventDefault();
+}
 
 export function FitMockup({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -48,7 +58,7 @@ export function FitMockup({ children }: { children: ReactNode }) {
     };
   }, []);
   return (
-    <div className="fit-mock" ref={ref}>
+    <div className="fit-mock" ref={ref} onKeyDown={keepFocusedNodeInFrame}>
       {children}
     </div>
   );

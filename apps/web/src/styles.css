@@ -2466,7 +2466,48 @@ label[data-slot="card"]:has(:focus-visible) {
   }
 
   .screen:has([data-slot="step-bar"]) .edit .board [data-element] {
-    scroll-margin-block-end: 8px;
+    scroll-margin-block: 8px;
+  }
+
+  .screen:has([data-slot="step-bar"]) .edit > .preview > .fit-mock {
+    container-type: scroll-state;
+    flex-wrap: wrap;
+  }
+
+  .screen:has([data-slot="step-bar"]) .edit > .preview > .fit-mock::before,
+  .screen:has([data-slot="step-bar"]) .edit > .preview > .fit-mock::after {
+    content: "";
+    display: block;
+    position: sticky;
+    flex: 0 0 100%;
+    block-size: 14px;
+    z-index: 2;
+    pointer-events: none;
+    opacity: 0;
+  }
+
+  .screen:has([data-slot="step-bar"]) .edit > .preview > .fit-mock::before {
+    inset-block-start: 0;
+    margin-block-end: -14px;
+    background: linear-gradient(var(--scrim), transparent);
+  }
+
+  .screen:has([data-slot="step-bar"]) .edit > .preview > .fit-mock::after {
+    inset-block-end: 0;
+    margin-block-start: -14px;
+    background: linear-gradient(transparent, var(--scrim));
+  }
+
+  @container scroll-state(scrollable: block-start) {
+    .screen:has([data-slot="step-bar"]) .edit > .preview > .fit-mock::before {
+      opacity: 1;
+    }
+  }
+
+  @container scroll-state(scrollable: block-end) {
+    .screen:has([data-slot="step-bar"]) .edit > .preview > .fit-mock::after {
+      opacity: 1;
+    }
   }
 
   .screen:has([data-slot="step-bar"]) .edit > .preview > .fit-mock {
@@ -2502,6 +2543,18 @@ label[data-slot="card"]:has(:focus-visible) {
 
 @media (max-width: 339px) and (max-height: 599px) {
   .screen:has([data-slot="step-bar"]) .edit > .preview > .fit-mock {
-    height: 3.625rem;
+    height: 2.875rem;
+  }
+}
+
+@media (max-width: 319px) {
+  .template-strip {
+    gap: 1px;
+    padding: 3px;
+  }
+
+  .template-strip label[data-slot="card"] {
+    gap: 2px;
+    padding: 0 3px 0 2px;
   }
 }
