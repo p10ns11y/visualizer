@@ -1,16 +1,14 @@
-import type { WhatKind } from "./questions.js";
+import { knownAnswer, questions, type Answers, type HoldKind, type WhatKind } from "./questions.js";
 
+/**
+ * A frame part is structure only: no sample rows, names, brands or URLs.
+ * `page` marks a region that can be read as a page; actions and navigation never can.
+ */
 export type FrameNode =
-  | { kind: "toolbar"; label: string; items: readonly string[] }
-  | { kind: "tabs"; label: string; tabs: readonly { value: string; label: string; panel: string }[] }
-  | { kind: "input"; label: string }
-  | { kind: "search"; label: string; action: string }
-  | { kind: "button"; label: string }
-  | { kind: "separator" }
-  | { kind: "meter"; label: string; value: number }
-  | { kind: "heading"; text: string }
-  | { kind: "prose"; text: string }
-  | { kind: "row"; tag: string; title: string; meta: string };
+  | { id: string; kind: "nav"; label: string; items: readonly string[] }
+  | { id: string; kind: "region"; label: string; empty: string; page: true }
+  | { id: string; kind: "meter"; label: string; value: number }
+  | { id: string; kind: "action"; label: string };
 
 export type FrameChrome = "browser" | "phone" | "field" | "scene";
 
@@ -22,98 +20,102 @@ export type WireframeTemplate = {
   nodes: readonly FrameNode[];
 };
 
-export const templates = {
-  website: {
-    what: "website",
-    title: "Harbour notes",
-    chrome: "browser",
-    url: "harbour.studio",
-    nodes: [
-      { kind: "toolbar", label: "Site", items: ["Home", "Journal", "About"] },
-      { kind: "heading", text: "Notes from the studio" },
-      { kind: "button", label: "Read" },
-      {
-        kind: "prose",
-        text: "A short journal for Harbour Studio, set on a warm paper page.",
-      },
-    ],
-  },
-  webApp: {
-    what: "webApp",
-    title: "Inbox",
-    chrome: "browser",
-    url: "northwind.studio / inbox",
-    nodes: [
-      { kind: "toolbar", label: "Inbox", items: ["Inbox", "Tasks"] },
-      { kind: "search", label: "Find a thread", action: "Open" },
-      { kind: "row", tag: "Billing", title: "Invoice for Harbour Studio", meta: "Maya · 2 h" },
-      { kind: "row", tag: "Access", title: "Access for the Oslo rollout", meta: "Jonas · 5 h" },
-      { kind: "row", tag: "Usage", title: "Weekly usage for Northwind", meta: "Priya · Yesterday" },
-      { kind: "row", tag: "Design", title: "Notes from the Friday review", meta: "Samir · Yesterday" },
-      { kind: "row", tag: "Ops", title: "Reset the staging workspace", meta: "Elena · Tue" },
-    ],
-  },
-  saas: {
-    what: "saas",
-    title: "Workspace",
-    chrome: "browser",
-    url: "northwind.studio / workspace",
-    nodes: [
-      { kind: "meter", label: "Usage", value: 62 },
-      {
-        kind: "tabs",
-        label: "Sections",
-        tabs: [
-          { value: "overview", label: "Overview", panel: "Seats in use this week: 18 of 24." },
-          { value: "billing", label: "Billing", panel: "Plan renews on the first of the month." },
-          { value: "team", label: "Team", panel: "Three people still need an invite." },
-        ],
-      },
-      { kind: "button", label: "Invite" },
-    ],
-  },
-  game: {
-    what: "game",
-    title: "Play field",
-    chrome: "field",
-    url: "",
-    nodes: [
-      { kind: "meter", label: "Score", value: 40 },
-      { kind: "prose", text: "Time 12:40" },
-      { kind: "button", label: "Play" },
-      { kind: "prose", text: "Three sprites sit on the field." },
-    ],
-  },
-  three: {
-    what: "three",
-    title: "Scene",
-    chrome: "scene",
-    url: "",
-    nodes: [
-      { kind: "toolbar", label: "Scene", items: ["Scene", "Camera", "Light"] },
-      { kind: "prose", text: "A courtyard at dusk, one warm lamp by the door." },
-      { kind: "button", label: "Orbit" },
-    ],
-  },
-  mobile: {
-    what: "mobile",
-    title: "Handset",
-    chrome: "phone",
-    url: "",
-    nodes: [
-      {
-        kind: "tabs",
-        label: "Screens",
-        tabs: [
-          { value: "today", label: "Today", panel: "Two visits on the studio calendar." },
-          { value: "library", label: "Library", panel: "Sketches from the last review." },
-          { value: "account", label: "Account", panel: "Signed in as the studio desk." },
-        ],
-      },
-    ],
-  },
-} as const satisfies Record<WhatKind, WireframeTemplate>;
+/** Templates are a choice. Only the minimal boilerplate exists until the picker lands (p0-3 spec Q1 to Q3). */
+export const templateIds = ["boilerplate"] as const;
+export type TemplateId = (typeof templateIds)[number];
+export type TemplateChoice = { readonly id: TemplateId; readonly use: "as-is" | "trim" };
+export const defaultTemplate: TemplateChoice = { id: "boilerplate", use: "as-is" };
 
-export function templateFor(what: WhatKind): WireframeTemplate {
-  return templates[what];
+const holdRegion: Record<HoldKind, { label: string; empty: string; action: string }> = {
+  nothing: { label: "Content", empty: "Nothing here yet.", action: "Get started" },
+  files: { label: "Files", empty: "No files yet.", action: "Upload a file" },
+  records: { label: "Records", empty: "No records yet.", action: "Add a record" },
+};
+
+function optionLabel(id: "what" | "who", value: string): string {
+  const question = questions.find((item) => item.id === id);
+  return question?.options.find((option) => option.value === value)?.label ?? "";
+}
+
+function boilerplate(what: WhatKind, answers: Answers): WireframeTemplate {
+  const who = knownAnswer("who", answers.who?.choice);
+  const hold = holdRegion[knownAnswer("hold", answers.hold?.choice) ?? "nothing"];
+  const installed = knownAnswer("reach", answers.reach?.choice) === "install";
+  const account = who === "users" ? ["Home", "Sign in"] : ["Home"];
+  const audience = who === undefined ? "" : ` for ${optionLabel("who", who).toLowerCase()}`;
+  const title = `${optionLabel("what", what)}${audience}`;
+  const content: FrameNode = { id: "content", kind: "region", label: hold.label, empty: hold.empty, page: true };
+  const action: FrameNode = { id: "action", kind: "action", label: hold.action };
+  switch (what) {
+    case "website":
+    case "webApp":
+      return {
+        what,
+        title,
+        chrome: installed ? "phone" : "browser",
+        url: "",
+        nodes: [{ id: "nav", kind: "nav", label: "Navigation", items: account }, content, action],
+      };
+    case "saas":
+      return {
+        what,
+        title,
+        chrome: installed ? "phone" : "browser",
+        url: "",
+        nodes: [
+          { id: "nav", kind: "nav", label: "Navigation", items: [...account, "Billing"] },
+          { id: "usage", kind: "meter", label: "Usage", value: 0 },
+          content,
+          action,
+        ],
+      };
+    case "game":
+      return {
+        what,
+        title,
+        chrome: "field",
+        url: "",
+        nodes: [
+          { id: "score", kind: "meter", label: "Score", value: 0 },
+          { id: "field", kind: "region", label: "Play field", empty: "Nothing on the field yet.", page: true },
+          { id: "action", kind: "action", label: "Play" },
+        ],
+      };
+    case "three":
+      return {
+        what,
+        title,
+        chrome: "scene",
+        url: "",
+        nodes: [
+          { id: "controls", kind: "nav", label: "Scene controls", items: ["Camera", "Light"] },
+          { id: "scene", kind: "region", label: "Scene", empty: "An empty scene.", page: true },
+          { id: "action", kind: "action", label: "Orbit" },
+        ],
+      };
+    case "mobile":
+      return {
+        what,
+        title,
+        chrome: "phone",
+        url: "",
+        nodes: [{ id: "tabs", kind: "nav", label: "Tabs", items: account }, content, action],
+      };
+    default: {
+      const unreachable: never = what;
+      return unreachable;
+    }
+  }
+}
+
+/** The one source of frame parts. Labels follow Who, Hold and Reach; part ids depend only on What. */
+export function templateFor(what: WhatKind, answers: Answers = {}, choice: TemplateChoice = defaultTemplate): WireframeTemplate {
+  switch (choice.id) {
+    case "boilerplate":
+      return boilerplate(what, answers);
+    default: {
+      const unreachable: never = choice.id;
+      return unreachable;
+    }
+  }
 }

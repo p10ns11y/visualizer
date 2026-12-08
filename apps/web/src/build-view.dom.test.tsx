@@ -58,8 +58,8 @@ describe("building plate", () => {
     });
     choose("Website");
     await click("Start");
-    const read = document.querySelector("[data-element='website-2']");
-    if (!(read instanceof HTMLElement)) throw new Error("Missing website-2");
+    const read = document.querySelector("[data-element='content']");
+    if (!(read instanceof HTMLElement)) throw new Error("Missing content");
     const homeX = read.getAttribute("data-x");
     read.focus();
     await act(async () => {
@@ -67,7 +67,7 @@ describe("building plate", () => {
         new KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, bubbles: true, cancelable: true }),
       );
     });
-    const movedX = document.querySelector("[data-element='website-2']")?.getAttribute("data-x");
+    const movedX = document.querySelector("[data-element='content']")?.getAttribute("data-x");
     expect(movedX).not.toBe(homeX);
     await click("Start");
     await click("TypeScript");
@@ -76,10 +76,10 @@ describe("building plate", () => {
     expect([...document.querySelectorAll("button")].some((item) => item.textContent === "Build")).toBe(false);
     const ids = [...document.querySelectorAll("[data-build-part]")].map((item) => item.getAttribute("data-build-part"));
     expect(ids).toEqual(wireElements("website").map((part) => part.id));
-    const part = document.querySelector("[data-build-part='website-2']");
+    const part = document.querySelector("[data-build-part='content']");
     expect(part?.getAttribute("data-moved")).toBe("true");
     expect(part?.getAttribute("data-x")).toBe(movedX);
-    expect(part?.textContent).toContain("Read");
+    expect(part?.textContent).toContain("Content");
     expect(document.querySelector("[data-build-tool='typescript']")?.textContent).toBe("TypeScript");
     expect(document.querySelector("[data-build]")?.getAttribute("data-motion")).toBe("live");
     const view = document.querySelector("[data-view]");

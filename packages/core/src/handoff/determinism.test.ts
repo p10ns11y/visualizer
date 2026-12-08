@@ -122,7 +122,7 @@ describe("handoff determinism", () => {
 });
 
 describe("handoff export canonicalization", () => {
-  it("sorts settled decision ids and page ids", () => {
+  it("sorts settled decision ids and keeps only content regions as pages", () => {
     let design = emptyDesign;
     design = settleDecision(design, "hosting");
     design = settleDecision(design, "dataSource");
@@ -131,14 +131,14 @@ describe("handoff export canonicalization", () => {
       design: {
         ...design,
         pages: [
-          { id: "website-1", title: "Read" },
-          { id: "website-0", title: "Home" },
+          { id: "action", title: "Get started" },
+          { id: "content", title: "Content" },
         ],
       },
       tools: emptyTools,
     });
     const body = JSON.parse(json);
     expect(body.design.settled).toEqual(["dataSource", "hosting"]);
-    expect(body.design.pages.map((page: { id: string }) => page.id)).toEqual(["website-0", "website-1"]);
+    expect(body.design.pages.map((page: { id: string }) => page.id)).toEqual(["content"]);
   });
 });

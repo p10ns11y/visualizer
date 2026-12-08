@@ -43,7 +43,7 @@ describe("flow screen", () => {
     const start = createFlow();
     expect(start.eventLog).toEqual([]);
     expect(viewFor("simple", "asking").nodes[1]).toEqual({ kind: "ask" });
-    expect(templateFor("website").title).toBe("Harbour notes");
+    expect(templateFor("website").title).toBe("Website");
     expect(openGaps(answersOf({ what: "website" }), emptyDesign).map((gap) => gap.id)).toEqual(["hosting"]);
     const next = openGaps(answersOf({ what: "website", who: "users" }), emptyDesign).map((gap) => gap.id);
     expect(next).toEqual(["auth", "hosting"]);
@@ -54,7 +54,7 @@ describe("flow screen", () => {
     const start = createFlow();
     expect(viewFor("simple", "editing").nodes[1]).toEqual({ kind: "edit" });
     expect(viewFor("simple", "choosingTools").nodes[1]).toEqual({ kind: "tools" });
-    const moved = nudgeElement(emptyDesign, "website-2", placeStep, 0, homePlace(2));
+    const moved = nudgeElement(emptyDesign, "content", placeStep, 0, homePlace(1));
     expect(openGaps(answersOf({ what: "website" }), emptyDesign).map((gap) => gap.id)).toEqual(["hosting"]);
     expect(openGaps(answersOf({ what: "website" }), moved).map((gap) => gap.id)).toEqual(["hosting", "layout"]);
     expect(emptyTools.picked).toEqual([]);
@@ -91,7 +91,7 @@ describe("flow screen", () => {
     expect(done.ok).toBe(true);
     if (!done.ok) return;
     expect(done.state.stage).toBe("done");
-    const moved = nudgeElement(emptyDesign, "website-2", placeStep, 0, homePlace(2));
+    const moved = nudgeElement(emptyDesign, "content", placeStep, 0, homePlace(1));
     const unset = JSON.parse(
       handoffJson({
         answers: answersOf({ what: "website" }),
@@ -101,7 +101,7 @@ describe("flow screen", () => {
     );
     expect(unset.model).toBe("unset");
     expect(unset.answers.what).toBe("website");
-    expect(unset.design.places["website-2"]).toBeDefined();
+    expect(unset.design.places["content"]).toBeDefined();
     expect(unset.tools).toEqual([]);
     const chosen = JSON.parse(
       handoffJson({

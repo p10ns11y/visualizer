@@ -17,9 +17,9 @@ import {
 describe("design edits", () => {
   it("moves one element and recomputes the open gaps", () => {
     const home = homePlace(2);
-    const moved = nudgeElement(emptyDesign, "website-2", placeStep, 0, home);
-    expect(moved.places?.["website-2"]).toEqual({ x: home.x + placeStep, y: home.y });
-    expect(moved.selected).toBe("website-2");
+    const moved = nudgeElement(emptyDesign, "content", placeStep, 0, home);
+    expect(moved.places?.["content"]).toEqual({ x: home.x + placeStep, y: home.y });
+    expect(moved.selected).toBe("content");
     expect(openGaps(answersOf({ what: "website" }), emptyDesign).map((gap) => gap.id)).toEqual(["hosting"]);
     expect(openGaps(answersOf({ what: "website" }), moved).map((gap) => gap.id)).toEqual(["hosting", "layout"]);
     expect(encodeGaps(openGaps(answersOf({ what: "website" }), moved))).toBe("hosting,layout");
@@ -29,16 +29,16 @@ describe("design edits", () => {
   });
 
   it("opens a page and asks for a route", () => {
-    const opened = openElementPage(emptyDesign, "website-2", "Read");
-    expect(opened.pages).toEqual([{ id: "website-2", title: "Read" }]);
-    expect(opened.reading).toBe("website-2");
+    const opened = openElementPage(emptyDesign, "content", "Content");
+    expect(opened.pages).toEqual([{ id: "content", title: "Content" }]);
+    expect(opened.reading).toBe("content");
     expect(openGaps(answersOf({ what: "website" }), opened).map((gap) => gap.id)).toEqual(["hosting", "route"]);
-    const again = openElementPage(opened, "website-2", "Read");
+    const again = openElementPage(opened, "content", "Content");
     expect(again.pages).toHaveLength(1);
     const closed = closeReading(again);
     expect(closed.reading).toBe("");
     expect(openGaps(answersOf({ what: "website" }), closed).map((gap) => gap.id)).toEqual(["hosting", "route"]);
-    expect(openGaps(answersOf({ what: "saas" }), closed).map((gap) => gap.id)).toEqual([
+    expect(openGaps(answersOf({ what: "saas" }), designAfterWhat(closed, "saas")).map((gap) => gap.id)).toEqual([
       "dataSource",
       "auth",
       "hosting",
@@ -48,11 +48,11 @@ describe("design edits", () => {
   it("drops places, pages, reading, and selected from the previous template", () => {
     const home = homePlace(2);
     const opened = openElementPage(
-      nudgeElement(emptyDesign, "website-2", placeStep, 0, home),
-      "website-2",
-      "Read",
+      nudgeElement(emptyDesign, "content", placeStep, 0, home),
+      "content",
+      "Content",
     );
-    expect(encodeDesign(opened, "website")).toContain("website-2@");
+    expect(encodeDesign(opened, "website")).toContain("content@");
     expect(encodeDesign(opened, "game")).toBe("selected=;places=;pages=;reading=");
     const cleared = designForTemplate(opened, "game");
     expect(cleared.places).toEqual({});
@@ -67,7 +67,7 @@ describe("design edits", () => {
 
   it("clears settled when what changes", () => {
     const home = homePlace(2);
-    const moved = nudgeElement(emptyDesign, "website-2", placeStep, 0, home);
+    const moved = nudgeElement(emptyDesign, "content", placeStep, 0, home);
     const settled = settleDecision(settleDecision(moved, "hosting"), "layout");
     expect(openGaps(answersOf({ what: "website" }), settled).map((gap) => gap.id)).toEqual([]);
     const next = designAfterWhat(settled, "game");
@@ -81,20 +81,19 @@ describe("design edits", () => {
 
   it("keeps a move that differs from home and drops one that lands back", () => {
     const homes = homePlaces("website");
-    const home = homes["website-0"];
+    const home = homes["nav"];
     expect(home).toBeDefined();
     if (!home) return;
-    const placed = placeElement(emptyDesign, "website-0", { x: 40, y: home.y }, home);
-    expect(encodeDesign(placed, "website")).toBe("selected=website-0;places=website-0@40,8;pages=;reading=");
-    const full = { ...homes, "website-0": { x: 40, y: home.y } };
-    expect(rememberPlaces(emptyDesign, full, homes).places).toEqual({ "website-0": { x: 40, y: home.y } });
+    const placed = placeElement(emptyDesign, "nav", { x: 40, y: home.y }, home);
+    expect(encodeDesign(placed, "website")).toBe("selected=nav;places=nav@40,8;pages=;reading=");
+    const full = { ...homes, "nav": { x: 40, y: home.y } };
+    expect(rememberPlaces(emptyDesign, full, homes).places).toEqual({ "nav": { x: 40, y: home.y } });
     expect(rememberPlaces(placed, homes, homes).places).toEqual({});
-    expect(selectElement(placed, "website-0")).toBe(placed);
+    expect(selectElement(placed, "nav")).toBe(placed);
     expect(wireElements("website").map((element) => element.label)).toEqual([
-      "Site",
-      "Notes from the studio",
-      "Read",
-      "A short journal for Harbour Studio, set on a warm paper page.",
+      "Navigation",
+      "Content",
+      "Get started",
     ]);
   });
 });

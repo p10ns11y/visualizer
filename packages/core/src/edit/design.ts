@@ -20,13 +20,16 @@ function filled(design: Design): FilledDesign {
   };
 }
 
+/** A new What starts a new frame: part ids are shared across kinds, so nothing carries over. */
 export function designAfterWhat(design: Design, what: string | undefined): Design {
-  return { ...designForTemplate(design, what), settled: [] };
+  return { ...designForTemplate(design, what), settled: [], selected: "", places: {}, pages: [], reading: "" };
 }
 
 export function designForTemplate(design: Design, what: string | undefined): Design {
   const kind = knownAnswer("what", what);
-  const ids = new Set(kind === undefined ? [] : wireElements(kind).map((element) => element.id));
+  const elements = kind === undefined ? [] : wireElements(kind);
+  const ids = new Set(elements.map((element) => element.id));
+  const pageIds = new Set(elements.filter((element) => element.page).map((element) => element.id));
   const current = filled(design);
   const places: Record<string, Place> = {};
   for (const [id, place] of Object.entries(current.places)) {
@@ -36,8 +39,8 @@ export function designForTemplate(design: Design, what: string | undefined): Des
     settled: current.settled,
     selected: ids.has(current.selected) ? current.selected : "",
     places,
-    pages: current.pages.filter((page) => ids.has(page.id)),
-    reading: ids.has(current.reading) ? current.reading : "",
+    pages: current.pages.filter((page) => pageIds.has(page.id)),
+    reading: pageIds.has(current.reading) ? current.reading : "",
   };
 }
 

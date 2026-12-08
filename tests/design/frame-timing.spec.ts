@@ -48,7 +48,7 @@ async function prepare(page: Page, action: ActionName) {
   if (action === "edit") {
     await page.getByRole("radio", { name: "Website", exact: true }).click();
     await pressStart(page);
-    await page.locator("[data-element='website-2']").focus();
+    await page.locator("[data-element='content']").focus();
   }
   if (action === "settings-close" || action === "toggle") {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -106,7 +106,7 @@ async function measureStill(page: Page, viewport: string, rate: number, action: 
       const mode = document.querySelector("#stage-line")?.getAttribute("data-mode") ?? "";
       const settings = document.querySelector(".settings-panel, [role='dialog']") !== null;
       const settled = document.querySelectorAll("[data-gap][data-settled='true']").length;
-      const moved = document.querySelector("[data-element='website-2']")?.getAttribute("data-x") ?? "";
+      const moved = document.querySelector("[data-element='content']")?.getAttribute("data-x") ?? "";
       let ok = false;
       if (name === "answer") ok = selected === "website";
       else if (name === "start") ok = view === "editing";
@@ -208,7 +208,7 @@ async function measureStill(page: Page, viewport: string, rate: number, action: 
     else if (name === "gap") labeled("Decided");
     else if (name === "what-switch") press("[data-choice='game']");
     else if (name === "edit") {
-      const node = document.querySelector("[data-element='website-2']");
+      const node = document.querySelector("[data-element='content']");
       if (node instanceof HTMLElement) {
         node.dispatchEvent(
           new KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, bubbles: true, cancelable: true }),
@@ -322,7 +322,7 @@ async function prepareMotion(page: Page, action: MotionAction) {
   if (action === "edit") {
     await page.getByRole("radio", { name: "Website", exact: true }).click();
     await pressStart(page);
-    await page.locator("[data-element='website-2']").focus();
+    await page.locator("[data-element='content']").focus();
   }
   if (action === "settings-close" || action === "toggle") {
     await page.getByRole("button", { name: "Settings", exact: true }).click();
@@ -383,7 +383,7 @@ test("frame budget at 1x and 6x", async ({ page }) => {
             else if (name === "gap") labeled("Decided");
             else if (name === "what-switch") press("[data-choice='game']");
             else if (name === "edit") {
-              const node = document.querySelector("[data-element='website-2']");
+              const node = document.querySelector("[data-element='content']");
               if (node instanceof HTMLElement) {
                 node.dispatchEvent(
                   new KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, bubbles: true, cancelable: true }),

@@ -34,7 +34,7 @@ describe("screenSnapshot", () => {
       step: 1,
       answers: answersOf({ what: "website" }),
       gaps: ["hosting"],
-      selectedId: "website-2",
+      selectedId: "content",
       settingsOpen: true,
       source: "agent",
       log: [
