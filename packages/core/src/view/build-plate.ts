@@ -34,7 +34,7 @@ export function buildPlate(answers: Answers, design: Design, tools: ToolChoices)
   const fitted = designForTemplate(design, what);
   const homes = homePlaces(what);
   const places = fitted.places ?? {};
-  const parts = wireElements(what).map((element) => {
+  const parts = wireElements(what, answers).map((element) => {
     const home = homes[element.id] ?? { x: 0, y: 0 };
     const place = places[element.id] ?? home;
     return {
@@ -46,7 +46,7 @@ export function buildPlate(answers: Answers, design: Design, tools: ToolChoices)
     };
   });
   return {
-    title: templateFor(what).title,
+    title: templateFor(what, answers).title,
     parts,
     pages: (fitted.pages ?? []).map((page) => ({ id: page.id, title: page.title })),
     tools: toolsRow,

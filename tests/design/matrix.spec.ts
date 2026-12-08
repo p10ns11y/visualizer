@@ -44,7 +44,7 @@ test("answers, templates, and settled gaps match the marks", async ({ page }) =>
     await page.getByRole("radio", { name: label, exact: true }).click();
     await expect(page.locator("[data-slot='preview-frame']")).toHaveAttribute("data-wire", wire);
     if (wire === "website") {
-      const readBox = await page.getByRole("button", { name: "Read", exact: true }).boundingBox();
+      const readBox = await page.locator("[data-slot='preview-frame'] .frame-action").boundingBox();
       const frameBox = await page.locator("[data-slot='preview-frame']").boundingBox();
       expect(readBox).not.toBeNull();
       expect(frameBox).not.toBeNull();
@@ -107,7 +107,7 @@ test("an edit move changes the element place", async ({ page }) => {
   await open(page);
   await page.getByRole("radio", { name: "Website", exact: true }).click();
   await pressStart(page);
-  const read = page.locator("[data-element='website-2']");
+  const read = page.locator("[data-element='content']");
   await read.focus();
   const before = await read.getAttribute("data-x");
   await page.keyboard.press("Alt+ArrowRight");

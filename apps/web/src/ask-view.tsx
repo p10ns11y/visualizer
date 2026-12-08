@@ -82,12 +82,12 @@ function LiveFrame({
   fit?: boolean;
 }) {
   const what = knownAnswer("what", answers.what?.choice);
-  const template = what !== undefined ? templateFor(what) : undefined;
+  const template = what !== undefined ? templateFor(what, answers) : undefined;
   const title = template?.title ?? "Waiting for a first answer.";
   const label = whatLabel(answers.what?.choice);
   return (
     <>
-      <p className="micro">{label === "" ? "Live mockup" : `Live mockup · ${label}`}</p>
+      <p className="micro">{label === "" ? "Live mockup" : `Boilerplate · ${label}`}</p>
       <FrameBlock fit={fit} fitKey={what ?? (answers.what !== undefined ? "text" : "empty")}>
         <PreviewFrame
           chrome={template?.chrome ?? "empty"}
@@ -100,8 +100,8 @@ function LiveFrame({
           <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
             {title}
           </AskMark>
-          {template?.nodes.map((node, index) => (
-            <FrameNodeView key={`${node.kind}-${index}`} node={node} />
+          {template?.nodes.map((node) => (
+            <FrameNodeView key={node.id} node={node} />
           ))}
         </PreviewFrame>
       </FrameBlock>

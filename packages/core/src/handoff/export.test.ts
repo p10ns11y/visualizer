@@ -31,9 +31,9 @@ describe("handoff", () => {
     expect(unset.tools).toEqual([]);
     const home = homePlace(2);
     const moved = openElementPage(
-      nudgeElement(emptyDesign, "website-2", placeStep, 0, home),
-      "website-2",
-      "Read",
+      nudgeElement(emptyDesign, "content", placeStep, 0, home),
+      "content",
+      "Content",
     );
     const chosen = JSON.parse(
       handoffJson({
@@ -45,10 +45,10 @@ describe("handoff", () => {
     );
     expect(chosen.model).toBe("local");
     expect(chosen.answers).toEqual({ what: "website" });
-    expect(chosen.design.selected).toBe("website-2");
-    expect(chosen.design.places["website-2"]).toEqual({ x: home.x + placeStep, y: home.y });
-    expect(chosen.design.pages).toEqual([{ id: "website-2", title: "Read" }]);
-    expect(chosen.design.reading).toBe("website-2");
+    expect(chosen.design.selected).toBe("content");
+    expect(chosen.design.places["content"]).toEqual({ x: home.x + placeStep, y: home.y });
+    expect(chosen.design.pages).toEqual([{ id: "content", title: "Content" }]);
+    expect(chosen.design.reading).toBe("content");
     expect(chosen.tools).toEqual(["typescript"]);
     expect(JSON.parse(handoffJson({ ...plain, modelId: "  " })).model).toBe("unset");
   });

@@ -5,7 +5,7 @@ test("the building plate matches the design and stays inside the view", async ({
   await open(page);
   await page.getByRole("radio", { name: "Website", exact: true }).click();
   await pressStart(page);
-  const read = page.locator("[data-element='website-2']");
+  const read = page.locator("[data-element='content']");
   await read.focus();
   const home = await read.getAttribute("data-x");
   await page.keyboard.press("Alt+ArrowRight");
@@ -16,8 +16,8 @@ test("the building plate matches the design and stays inside the view", async ({
   await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "building");
   await expect(page.getByRole("button", { name: "Build", exact: true })).toHaveCount(0);
-  await expect(page.locator("[data-build-part]")).toHaveCount(4);
-  const part = page.locator("[data-build-part='website-2']");
+  await expect(page.locator("[data-build-part]")).toHaveCount(3);
+  const part = page.locator("[data-build-part='content']");
   await expect(part).toBeVisible();
   await expect(part).toHaveAttribute("data-moved", "true");
   await expect(part).toHaveAttribute("data-x", moved ?? "");
@@ -46,7 +46,7 @@ test("the building plate matches the design and stays inside the view", async ({
   await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "building");
   await expect(page.locator("[data-build]")).toHaveAttribute("data-motion", "live");
-  await expect(page.locator("[data-build-part]")).toHaveCount(4);
+  await expect(page.locator("[data-build-part]")).toHaveCount(3);
   await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "done");
   await expect(page.locator("[data-build-part]")).toHaveCount(0);

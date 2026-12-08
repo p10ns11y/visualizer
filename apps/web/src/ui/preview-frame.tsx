@@ -1,60 +1,30 @@
-import { Button } from "@ui-sdk/react/button";
-import { Input } from "@ui-sdk/react/input";
 import { Meter, MeterIndicator, MeterLabel, MeterTrack, MeterValue } from "@ui-sdk/react/meter";
-import { Separator } from "@ui-sdk/react/separator";
-import { Tabs, TabsList, TabsPanel, TabsTab } from "@ui-sdk/react/tabs";
-import { Toolbar, ToolbarButton } from "@ui-sdk/react/toolbar";
 import type { FrameNode } from "@visualizer/core";
 import type { ReactNode } from "react";
 
+/** A frame part is a static mockup: nothing in it looks clickable without doing something. */
 export function FrameNodeView({ node }: { node: FrameNode }) {
   switch (node.kind) {
-    case "toolbar":
+    case "nav":
       return (
-        <Toolbar aria-label={node.label}>
+        <ul className="frame-nav" aria-label={node.label} data-part={node.id}>
           {node.items.map((item, index) => (
-            <ToolbarButton key={item} data-current={index === 0 ? "true" : undefined} onClick={() => undefined}>
+            <li key={item} data-current={index === 0 ? "true" : undefined}>
               {item}
-            </ToolbarButton>
+            </li>
           ))}
-        </Toolbar>
+        </ul>
       );
-    case "tabs": {
-      const first = node.tabs[0];
-      if (!first) return null;
+    case "region":
       return (
-        <Tabs defaultValue={first.value}>
-          <TabsList aria-label={node.label}>
-            {node.tabs.map((tab) => (
-              <TabsTab key={tab.value} value={tab.value}>
-                {tab.label}
-              </TabsTab>
-            ))}
-          </TabsList>
-          {node.tabs.map((tab) => (
-            <TabsPanel key={tab.value} value={tab.value}>
-              {tab.panel}
-            </TabsPanel>
-          ))}
-        </Tabs>
-      );
-    }
-    case "input":
-      return <Input readOnly aria-label={node.label} placeholder={node.label} value="" />;
-    case "search":
-      return (
-        <div className="frame-search" data-kind="search">
-          <Input readOnly aria-label={node.label} placeholder={node.label} value="" />
-          <Button onClick={() => undefined}>{node.action}</Button>
+        <div className="frame-region" data-part={node.id}>
+          <span className="frame-region-label">{node.label}</span>
+          <span className="frame-region-empty">{node.empty}</span>
         </div>
       );
-    case "button":
-      return <Button onClick={() => undefined}>{node.label}</Button>;
-    case "separator":
-      return <Separator />;
     case "meter":
       return (
-        <Meter value={node.value}>
+        <Meter value={node.value} data-part={node.id}>
           <MeterLabel>{node.label}</MeterLabel>{" "}
           <MeterValue />
           <MeterTrack>
@@ -62,17 +32,11 @@ export function FrameNodeView({ node }: { node: FrameNode }) {
           </MeterTrack>
         </Meter>
       );
-    case "heading":
-      return <p className="frame-heading" data-kind="heading">{node.text}</p>;
-    case "prose":
-      return <p className="frame-prose" data-kind="prose">{node.text}</p>;
-    case "row":
+    case "action":
       return (
-        <div className="frame-row" data-kind="row">
-          <span className="frame-tag">{node.tag}</span>
-          <span className="frame-title">{node.title}</span>
-          <span className="frame-meta">{node.meta}</span>
-        </div>
+        <span className="frame-action" data-part={node.id}>
+          {node.label}
+        </span>
       );
     default: {
       const unreachable: never = node;

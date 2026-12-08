@@ -200,7 +200,7 @@ describe("flow screen", () => {
     expect(document.querySelectorAll("[data-log] li")).toHaveLength(0);
     choose("Website");
     expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("website");
-    expect(document.querySelector("[data-wire]")?.textContent).toContain("Read");
+    expect(document.querySelector("[data-wire]")?.textContent).toContain("Get started");
     expect(document.querySelector("[data-answers]")?.getAttribute("data-answers")).toBe("what=website");
     expect(gapIds()).toEqual(["hosting"]);
     expect(logTexts()).toEqual(["answered website"]);
@@ -211,12 +211,15 @@ describe("flow screen", () => {
     );
     choose("SaaS");
     expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("saas");
-    expect(document.querySelector("[data-wire]")?.textContent).toContain("Invite");
+    expect(document.querySelector("[data-wire]")?.textContent).toContain("Billing");
     expect(gapIds()).toEqual(["dataSource", "auth", "hosting"]);
     expect(logTexts()).toEqual(["answered website", "answered users", "answered saas"]);
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("asking");
     choose("Game");
-    expect(document.querySelector("[data-wire]")?.textContent).toMatch(/Score\s+40/);
+    expect(document.querySelector("[data-wire]")?.textContent).toContain("Play field");
+    choose("Web app");
+    expect(document.querySelector("[data-wire]")?.textContent).not.toMatch(/Inbox|northwind|Harbour/i);
+    expect(document.body.textContent).toContain("Boilerplate · Web app");
   });
 
   function element(id: string): HTMLElement {
@@ -250,8 +253,8 @@ describe("flow screen", () => {
     await click("Start");
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("editing");
     expect(document.querySelector("[data-edit]")?.getAttribute("data-edit")).toBe("website");
-    const read = element("website-2");
-    expect(read.textContent).toBe("Read");
+    const read = element("content");
+    expect(read.textContent).toBe("Content");
     expect(read.getAttribute("data-x")).toBe("8");
     read.focus();
     await act(async () => {
@@ -264,31 +267,39 @@ describe("flow screen", () => {
         }),
       );
     });
-    expect(element("website-2").getAttribute("data-x")).not.toBe("8");
+    expect(element("content").getAttribute("data-x")).not.toBe("8");
     expect(gapIds()).toEqual(["hosting", "layout"]);
     expect(document.querySelectorAll("[data-log] li")).toHaveLength(2);
-    const before = element("website-2").getAttribute("data-x");
+    const before = element("content").getAttribute("data-x");
     await act(async () => {
-      const node = element("website-2");
+      const node = element("content");
       node.dispatchEvent(pointer("pointerdown", 30, 40, 1));
       document.dispatchEvent(pointer("pointermove", 80, 40, 1));
       document.dispatchEvent(pointer("pointerup", 80, 40, 0));
     });
-    expect(element("website-2").getAttribute("data-x")).not.toBe(before);
+    expect(element("content").getAttribute("data-x")).not.toBe(before);
     expect(gapIds()).toContain("layout");
     await act(async () => {
-      const node = element("website-2");
+      const node = element("content");
       node.dispatchEvent(pointer("pointerdown", 12, 12, 1));
       node.dispatchEvent(pointer("pointerup", 12, 12, 0));
       node.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 12, clientY: 12 }));
     });
-    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
-    expect(document.querySelector(".page-title")?.textContent).toBe("Read");
+    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("content");
+    expect(document.querySelector(".page-title")?.textContent).toBe("Content");
     expect(gapIds()).toEqual(["hosting", "layout", "route"]);
     expect(document.querySelectorAll("[data-log] li")).toHaveLength(2);
     await click("Back");
     expect(document.querySelector("[data-page]")).toBeNull();
     expect(gapIds()).toEqual(["hosting", "layout", "route"]);
+    await act(async () => {
+      const node = element("action");
+      node.dispatchEvent(pointer("pointerdown", 12, 12, 1));
+      node.dispatchEvent(pointer("pointerup", 12, 12, 0));
+      node.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: 12, clientY: 12 }));
+    });
+    expect(document.querySelector("[data-page]")).toBeNull();
+    expect(element("action").getAttribute("data-selected")).toBe("true");
     await click("Start");
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("choosingTools");
     expect(document.querySelector("[data-tools]")?.getAttribute("data-tools")).toBe("");
@@ -300,9 +311,9 @@ describe("flow screen", () => {
     await click("Start");
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("building");
     expect([...document.querySelectorAll("button")].some((item) => item.textContent === "Build")).toBe(false);
-    expect(document.querySelectorAll("[data-build-part]")).toHaveLength(4);
-    expect(document.querySelector("[data-build-part='website-2']")?.getAttribute("data-moved")).toBe("true");
-    expect(document.querySelector("[data-build-page='website-2']")?.textContent).toBe("Read");
+    expect(document.querySelectorAll("[data-build-part]")).toHaveLength(3);
+    expect(document.querySelector("[data-build-part='content']")?.getAttribute("data-moved")).toBe("true");
+    expect(document.querySelector("[data-build-page='content']")?.textContent).toBe("Content");
     expect(logTexts()).toEqual([
       "answered website",
       "START asking to editing",
@@ -315,8 +326,8 @@ describe("flow screen", () => {
     render();
     choose("Website");
     await click("Start");
-    const read = document.querySelector("[data-element='website-2']");
-    if (!(read instanceof HTMLElement)) throw new Error("Missing website-2");
+    const read = document.querySelector("[data-element='content']");
+    if (!(read instanceof HTMLElement)) throw new Error("Missing content");
     expect(read.getAttribute("role")).toBe("button");
     read.focus();
     await act(async () => {
@@ -324,12 +335,12 @@ describe("flow screen", () => {
         new KeyboardEvent("keydown", { key: "ArrowRight", altKey: true, bubbles: true, cancelable: true }),
       );
     });
-    const moved = document.querySelector("[data-element='website-2']");
+    const moved = document.querySelector("[data-element='content']");
     expect(moved?.getAttribute("data-x")).toBe("32");
-    expect(moved?.getAttribute("data-y")).toBe("96");
+    expect(moved?.getAttribute("data-y")).toBe("48");
     expect(moved?.getAttribute("data-selected")).toBe("true");
     expect(moved?.getAttribute("aria-pressed")).toBe("true");
-    expect(document.querySelector("[data-design]")?.getAttribute("data-design")).toContain("website-2@32,96");
+    expect(document.querySelector("[data-design]")?.getAttribute("data-design")).toContain("content@32,48");
     expect(gapIds()).toContain("layout");
     const hosting = document.querySelector("[data-gap='hosting'] button");
     if (!(hosting instanceof HTMLButtonElement)) throw new Error("Missing Decided");
@@ -344,16 +355,16 @@ describe("flow screen", () => {
     await act(async () => {
       moved?.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
     });
-    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
+    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("content");
     expect(document.querySelectorAll(".page-title")).toHaveLength(1);
     await click("Back");
-    const again = document.querySelector("[data-element='website-2']");
-    if (!(again instanceof HTMLElement)) throw new Error("Missing website-2");
+    const again = document.querySelector("[data-element='content']");
+    if (!(again instanceof HTMLElement)) throw new Error("Missing content");
     again.focus();
     await act(async () => {
       again.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));
     });
-    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
+    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("content");
     choose("Game");
     expect(openGapIds()).toEqual(["hosting"]);
     expect(document.querySelector("[data-gap='hosting']")?.getAttribute("data-settled")).toBe("false");
@@ -368,8 +379,8 @@ describe("flow screen", () => {
     render();
     choose("Website");
     await click("Start");
-    const read = document.querySelector("[data-element='website-2']");
-    if (!(read instanceof HTMLElement)) throw new Error("Missing website-2");
+    const read = document.querySelector("[data-element='content']");
+    if (!(read instanceof HTMLElement)) throw new Error("Missing content");
     read.focus();
     await act(async () => {
       read.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
@@ -444,8 +455,8 @@ describe("flow screen", () => {
     render();
     choose("Website");
     await click("Start");
-    const read = document.querySelector("[data-element='website-2']");
-    if (!(read instanceof HTMLElement)) throw new Error("Missing website-2");
+    const read = document.querySelector("[data-element='content']");
+    if (!(read instanceof HTMLElement)) throw new Error("Missing content");
     read.focus();
     await act(async () => {
       read.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
@@ -547,7 +558,7 @@ describe("flow screen", () => {
     render();
     choose("Website");
     await click("Start");
-    const read = element("website-2");
+    const read = element("content");
     read.focus();
     await act(async () => {
       read.dispatchEvent(
@@ -569,7 +580,7 @@ describe("flow screen", () => {
     const doc = JSON.parse(raw);
     expect(doc.model).toBe("unset");
     expect(doc.answers.what).toBe("website");
-    expect(doc.design.places["website-2"]).toBeDefined();
+    expect(doc.design.places["content"]).toBeDefined();
     expect(doc.tools).toEqual(["typescript"]);
     await act(async () => {
       button("Copy").click();

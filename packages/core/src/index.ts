@@ -26,8 +26,8 @@ export type {
   WhoKind,
 } from "./ask/questions.js";
 export { canStart, hasAnswers, isAnswered, setWords, startReason, wordsOf } from "./ask/words.js";
-export { templateFor, templates } from "./ask/templates.js";
-export type { FrameNode, WireframeTemplate } from "./ask/templates.js";
+export { defaultTemplate, templateFor, templateIds } from "./ask/templates.js";
+export type { FrameNode, TemplateChoice, TemplateId, WireframeTemplate } from "./ask/templates.js";
 export {
   decisionIds,
   decisionLabel,
@@ -51,7 +51,7 @@ export {
   rememberPlaces,
   selectElement,
 } from "./edit/design.js";
-export { elementLabel, homePlace, homePlaces, placeStep, wireElements } from "./edit/elements.js";
+export { homePlace, homePlaces, placeStep, wireElements } from "./edit/elements.js";
 export type { WireElement } from "./edit/elements.js";
 export { choicesFrom, emptyTools, encodeTools, toggleTool, toolPresets } from "./tools/presets.js";
 export type { ToolChoices, ToolId } from "./tools/presets.js";

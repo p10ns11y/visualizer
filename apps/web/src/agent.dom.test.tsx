@@ -119,10 +119,7 @@ describe("bridge", () => {
     });
     expect(liveAsk(agent.snapshot())?.answers).toBe("what=website");
     expect(liveAsk(agent.snapshot())?.gaps).toBe("hosting");
-    const pressed = await agent.act({
-      steps: [{ ref: "Read", action: "press" }],
-    });
-    expect(pressed.ok).toBe(true);
+    expect(document.querySelectorAll("[data-wire] button")).toHaveLength(0);
     expect(liveStage(agent.snapshot())?.stage).toBe("asking");
     expect(liveAsk(agent.snapshot())?.gaps).toBe("hosting");
     const refused = await agent.act({
@@ -174,22 +171,22 @@ describe("bridge", () => {
     let moved: { ok: boolean } | undefined;
     await act(async () => {
       moved = await agent.act({
-        steps: [{ ref: "Wireframe", action: "nudge", args: ["website-2"] }],
+        steps: [{ ref: "Wireframe", action: "nudge", args: ["content"] }],
       });
     });
     expect(moved?.ok).toBe(true);
-    expect(String(liveBoard(agent.snapshot())?.design)).toContain("website-2@");
+    expect(String(liveBoard(agent.snapshot())?.design)).toContain("content@");
     expect(document.querySelector("[data-gap='layout']")).not.toBeNull();
     expect(document.querySelectorAll("[data-log] li")).toHaveLength(2);
     let opened: { ok: boolean } | undefined;
     await act(async () => {
       opened = await agent.act({
-        steps: [{ ref: "Wireframe", action: "open", args: ["website-2"] }],
+        steps: [{ ref: "Wireframe", action: "open", args: ["content"] }],
       });
     });
     expect(opened?.ok).toBe(true);
-    expect(String(liveBoard(agent.snapshot())?.design)).toContain("pages=website-2");
-    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("website-2");
+    expect(String(liveBoard(agent.snapshot())?.design)).toContain("pages=content");
+    expect(document.querySelector("[data-page]")?.getAttribute("data-page")).toBe("content");
     expect(document.querySelector("[data-gap='route']")).not.toBeNull();
     let settled: { ok: boolean } | undefined;
     await act(async () => {
@@ -316,21 +313,21 @@ describe("bridge", () => {
     let selected: { ok?: boolean } | undefined;
     await act(async () => {
       selected = (await tools.get("act")?.execute({
-        steps: [{ ref: "Wireframe", action: "select", args: ["website-2"] }],
+        steps: [{ ref: "Wireframe", action: "select", args: ["content"] }],
       })) as { ok?: boolean } | undefined;
     });
     expect(selected?.ok).toBe(true);
-    expect(document.querySelector("[data-element='website-2']")?.getAttribute("data-agent-touch")).toBe("true");
+    expect(document.querySelector("[data-element='content']")?.getAttribute("data-agent-touch")).toBe("true");
     expect(document.documentElement.dataset.agentPace).toBe("on");
     expect(document.querySelector("[data-gem-chip='aquamarine']")).not.toBeNull();
     await act(async () => {
       await tools.get("act")?.execute({
-        steps: [{ ref: "Wireframe", action: "open", args: ["website-2"] }],
+        steps: [{ ref: "Wireframe", action: "open", args: ["content"] }],
       });
     });
     clearBursts();
     document.querySelector("[data-gem-chip='aquamarine']")?.remove();
-    const wire = document.querySelector("[data-element='website-2']");
+    const wire = document.querySelector("[data-element='content']");
     if (wire instanceof HTMLElement) delete wire.dataset.agentTouch;
     let settled: { ok?: boolean } | undefined;
     await act(async () => {

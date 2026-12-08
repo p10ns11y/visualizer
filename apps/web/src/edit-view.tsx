@@ -54,7 +54,8 @@ export default function EditView({
   const reading = design.reading ?? "";
   const page = design.pages?.find((item) => item.id === reading);
   const homes = what === undefined ? {} : homePlaces(what);
-  const elements = what === undefined ? [] : wireElements(what);
+  const elements = what === undefined ? [] : wireElements(what, answers);
+  const pageable = new Set(elements.filter((element) => element.page).map((element) => element.id));
   const places = useRef<Record<string, string>>({});
   useLayoutEffect(() => {
     const nodes = document.querySelectorAll("[data-element]");
@@ -88,7 +89,7 @@ export default function EditView({
               <PageShare name={`page-${page.id}`}>
                 <article className="page-stub" data-page={page.id} data-moment={moment === "" ? undefined : moment}>
                   <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
-                    {templateFor(what).title}
+                    {templateFor(what, answers).title}
                   </AskMark>
                   <p className="page-title">{page.title}</p>
                   <button type="button" onClick={() => onDesign((current) => closeReading(current))}>
@@ -103,7 +104,7 @@ export default function EditView({
             <FrameChrome>
               <div className="board-card" data-moment={moment === "" ? undefined : moment}>
                 <AskMark answers={encodeAnswers(answers)} gaps={encodeGaps(gaps)}>
-                  {templateFor(what).title}
+                  {templateFor(what, answers).title}
                 </AskMark>
                 <WireBoard
                   className="board"
@@ -112,7 +113,9 @@ export default function EditView({
                   titles={Object.fromEntries(elements.map((element) => [element.id, element.label]))}
                   onPositionsChange={(next) => onDesign((current) => rememberPlaces(current, next, homes))}
                   onSelectedChange={(id) => onDesign((current) => selectElement(current, id))}
-                  onOpen={(id, title) => onDesign((current) => openElementPage(current, id, title))}
+                  onOpen={(id, title) => {
+                    if (pageable.has(id)) onDesign((current) => openElementPage(current, id, title));
+                  }}
                 >
                   {elements.map((element) => (
                     <WireNode key={element.id} value={element.id}>
