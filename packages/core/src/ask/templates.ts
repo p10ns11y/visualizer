@@ -41,7 +41,7 @@ const holdRegion: Record<HoldKind, { label: string; empty: string; action: strin
     label: "Files",
     empty: "No files yet.",
     action: "Upload a file",
-    field: "No saved games yet.",
+    field: "No files yet.",
     scene: "No models yet.",
   },
   records: {
