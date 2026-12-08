@@ -1,6 +1,7 @@
 import { decisionIds } from "../ask/gaps.js";
 import { type QuestionId } from "../ask/questions.js";
 import { isAnswered } from "../ask/words.js";
+import { defaultTemplate, TemplateChoiceSchema } from "../ask/templates.js";
 import { hasChoice } from "../decide/cards.js";
 import { isEmptyContext, type Context } from "../flow/context.js";
 import { eventLogLimit, FlowStateSchema, type FlowState } from "../flow/schema.js";
@@ -113,6 +114,7 @@ const StoredSessionSchema = z
     design: DesignSchema,
     tools: ToolChoicesSchema,
     modelId: z.string(),
+    template: TemplateChoiceSchema.default(defaultTemplate),
     steps: StepTrailSchema.optional().catch(undefined),
   })
   .superRefine((session, context) => {

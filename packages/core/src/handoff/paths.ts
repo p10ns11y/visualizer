@@ -1,3 +1,4 @@
+import { defaultTemplate } from "../ask/templates.js";
 import { emptyDesign } from "../ask/gaps.js";
 import { applyFlowEvent, createFlow, flowAtStage } from "../flow/apply.js";
 import { createEditStack, type EditInputs } from "../flow/edits.js";
@@ -50,7 +51,7 @@ export function backAndReenterThenExport(fixture: HandoffFixture): string {
   if (done !== "done") throw new Error("back-and-reenter: could not re-enter done");
   flow = flowAtStage(flow, done);
   if (flow.stage !== "done") throw new Error("back-and-reenter: flow is not at done");
-  return handoffJson(handoffInputOf({ answers, decisions, design, tools, modelId }));
+  return handoffJson(handoffInputOf({ answers, decisions, design, tools, modelId, template: defaultTemplate }));
 }
 
 export async function reloadThenExport(fixture: HandoffFixture): Promise<string> {
@@ -65,6 +66,7 @@ export async function reloadThenExport(fixture: HandoffFixture): Promise<string>
     design: input.design,
     tools: input.tools,
     modelId: input.modelId ?? "",
+    template: defaultTemplate,
     steps,
   });
   const loaded = readStoredSession(storage);
@@ -84,6 +86,7 @@ export function undoThenExport(fixture: HandoffFixture): string {
     design: structuredClone(input.design),
     tools: structuredClone(input.tools),
     modelId: input.modelId ?? "",
+    template: defaultTemplate,
     steps: stack.trail(),
   };
   const snapshot = structuredClone({ flow, ...filled });
@@ -94,6 +97,7 @@ export function undoThenExport(fixture: HandoffFixture): string {
     design: emptyDesign,
     tools: emptyTools,
     modelId: "",
+    template: defaultTemplate,
     steps: trailFor("asking"),
   });
   const undone = edits.undo();

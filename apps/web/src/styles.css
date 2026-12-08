@@ -998,6 +998,79 @@ label[data-slot="card"]:has(:focus-visible) {
   white-space: nowrap;
 }
 
+.board [data-element] {
+  cursor: grab;
+}
+
+.board [data-element][data-selected="true"] {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+  border-radius: var(--r-chip);
+}
+
+.board [data-element]:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+}
+
+.board .frame-nav,
+.board .frame-region,
+.board .frame-action,
+.board [data-slot="meter"] {
+  pointer-events: none;
+}
+
+.board .frame-region {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  min-height: 0;
+  width: 16rem;
+  padding: 0.35rem var(--space-3);
+  justify-items: initial;
+}
+
+.board [data-slot="meter"] {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  width: 10rem;
+  font-size: var(--size-ui-min);
+}
+
+.board [data-slot="meter-track"] {
+  grid-column: 1 / -1;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: var(--inset);
+  border: 1px solid var(--warm-line);
+  overflow: hidden;
+}
+
+.board [data-slot="meter-indicator"] {
+  height: 100%;
+  background: var(--teal-line);
+}
+
+.template-strip {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--card);
+  border: 1px solid var(--warm-line);
+  border-radius: var(--r-frame);
+}
+
+.template-strip [data-slot="radio-group"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
 .column-rest {
   display: flex;
   flex-direction: column;
@@ -1539,9 +1612,30 @@ label[data-slot="card"]:has(:focus-visible) {
   }
 
   .board {
-    min-height: 28rem;
+    min-height: 14rem;
     overflow: auto;
     flex: none;
+  }
+
+  .template-strip {
+    flex-wrap: nowrap;
+    padding-block: var(--space-1);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .template-strip::-webkit-scrollbar {
+    display: none;
+  }
+
+  .template-strip [data-slot="radio-group"] {
+    flex-wrap: nowrap;
+  }
+
+  .template-strip [data-slot="card"],
+  .template-strip .micro {
+    flex: none;
+    white-space: nowrap;
   }
 
   .view[data-view="building"] {

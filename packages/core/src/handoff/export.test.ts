@@ -4,7 +4,9 @@ import { emptyDesign } from "../ask/gaps.js";
 import { homePlace, placeStep } from "../edit/elements.js";
 import { nudgeElement, openElementPage } from "../edit/design.js";
 import { emptyTools, toggleTool } from "../tools/presets.js";
-import { HandoffSchema, handoffJson, normalizeText, unsetModelTag } from "./export.js";
+import { boilerplate } from "../edit/boilerplate.js";
+import { HandoffSchema, handoffFiles, handoffJson, normalizeText, trimInstruction, unsetModelTag } from "./export.js";
+import { skeletonHtml } from "./skeleton.js";
 
 describe("handoff", () => {
   it("tags an unset model and a chosen model", () => {
@@ -51,6 +53,28 @@ describe("handoff", () => {
     expect(chosen.design.reading).toBe("content");
     expect(chosen.tools).toEqual(["typescript"]);
     expect(JSON.parse(handoffJson({ ...plain, modelId: "  " })).model).toBe("unset");
+  });
+
+  it("carries the template choice with the tokens and six parts, and the trim instruction only on trim", () => {
+    const base = { answers: answersOf({ what: "website" as const }), design: emptyDesign, tools: emptyTools };
+    const asIs = JSON.parse(handoffJson(base));
+    expect(asIs.template).toEqual({ id: "boilerplate", use: "as-is", boilerplate: JSON.parse(JSON.stringify(boilerplate)) });
+    expect(asIs.template.boilerplate.parts).toHaveLength(6);
+    expect(Object.keys(asIs.template.boilerplate.tokens)).toEqual(["color", "type", "spacing", "radius"]);
+    const trimmed = JSON.parse(handoffJson({ ...base, template: { id: "boilerplate", use: "trim" } }));
+    expect(trimmed.template).toMatchObject({ id: "boilerplate", use: "trim", instruction: trimInstruction });
+    expect(trimInstruction).toContain("settled decisions");
+    expect(HandoffSchema.safeParse({ ...trimmed, template: { ...trimmed.template, use: "model" } }).success).toBe(false);
+    expect(HandoffSchema.safeParse({ ...trimmed, template: undefined }).success).toBe(false);
+  });
+
+  it("builds the one extra file from the same boilerplate data, byte for byte", () => {
+    const input = { answers: answersOf({ what: "game" as const, hold: "records" as const }), design: emptyDesign, tools: emptyTools };
+    const files = handoffFiles(input);
+    expect(files.json).toBe(handoffJson(input));
+    expect(files.skeleton).toBe(skeletonHtml(boilerplate));
+    expect(handoffFiles({ ...input, template: { id: "boilerplate", use: "trim" } }).skeleton).toBe(files.skeleton);
+    expect(files.skeleton).toBe(handoffFiles({ ...input, answers: answersOf({ what: "website" }) }).skeleton);
   });
 
   it("does not use fetch, XHR, or WebSocket", () => {

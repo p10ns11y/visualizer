@@ -1,13 +1,21 @@
 import { z } from "zod";
 import { decisionIds, type Design, type DesignPage, type Place } from "../ask/gaps.js";
+import { defaultTemplate, TemplateChoiceSchema, type TemplateChoice } from "../ask/templates.js";
 import { ownChoice, questionIds, type Answers, type Choices, type QuestionId } from "../ask/questions.js";
 import { hasChoice } from "../decide/cards.js";
 import { openDecisionList } from "../decide/open.js";
 import { type Decisions } from "../decide/records.js";
+import { boilerplate, BoilerplateSchema } from "../edit/boilerplate.js";
 import { designForTemplate } from "../edit/design.js";
 import { choicesFrom, toolPresets, type ToolChoices, type ToolId } from "../tools/presets.js";
 
+import { skeletonHtml } from "./skeleton.js";
+
 export const unsetModelTag = "unset";
+
+/** The one cleanup instruction. The app makes no model call; the receiving model follows this. */
+export const trimInstruction =
+  "Keep only the parts that the answers and the settled decisions need. Before you add a dependency, check its current version.";
 
 const ZERO_WIDTH = /[\u200B-\u200F\u202A-\u202E\u2060\u2066-\u2069\uFEFF]/g;
 
@@ -68,6 +76,11 @@ const HandoffDesignSchema = z
   })
   .strict();
 
+const HandoffTemplateSchema = TemplateChoiceSchema.extend({
+  instruction: z.string().min(1).optional(),
+  boilerplate: BoilerplateSchema,
+}).strict();
+
 export const HandoffSchema = z
   .object({
     model: z.string().min(1),
@@ -83,6 +96,7 @@ export const HandoffSchema = z
         .strict(),
     ),
     design: HandoffDesignSchema,
+    template: HandoffTemplateSchema,
     tools: z.array(z.enum(toolIds)),
   })
   .strict();
@@ -108,6 +122,7 @@ export type HandoffInput = {
   design: Design;
   tools: ToolChoices;
   modelId?: string;
+  template?: TemplateChoice;
 };
 
 function modelTag(modelId: string | undefined): string {
@@ -197,6 +212,15 @@ function recordsForOpen(decisions: readonly DecisionInput[] | undefined): Decisi
   return out;
 }
 
+function templateEntry(choice: TemplateChoice) {
+  return {
+    id: choice.id,
+    use: choice.use,
+    ...(choice.use === "trim" ? { instruction: trimInstruction } : {}),
+    boilerplate,
+  };
+}
+
 export function buildHandoff(input: HandoffInput): Handoff {
   const current = designForTemplate(input.design, input.answers.what?.choice);
   const words = exportWords(input.answers);
@@ -219,6 +243,7 @@ export function buildHandoff(input: HandoffInput): Handoff {
       pages: pagesFor(current.pages),
       reading: current.reading ?? "",
     },
+    template: templateEntry(input.template ?? defaultTemplate),
     tools: [...choicesFrom(input.tools.picked).picked],
   };
   return HandoffSchema.parse(body);
@@ -226,6 +251,12 @@ export function buildHandoff(input: HandoffInput): Handoff {
 
 export function handoffJson(input: HandoffInput): string {
   return JSON.stringify(buildHandoff(input), null, 2);
+}
+
+/** The handoff JSON and its one extra file, both built from the same boilerplate data. */
+export function handoffFiles(input: HandoffInput): { json: string; skeleton: string } {
+  const handoff = buildHandoff(input);
+  return { json: JSON.stringify(handoff, null, 2), skeleton: skeletonHtml(handoff.template.boilerplate) };
 }
 
 export function wrapEnvelope(handoff: Handoff, envelope?: { exportedAt?: string }): HandoffEnvelope {

@@ -26,7 +26,7 @@ export type {
   WhoKind,
 } from "./ask/questions.js";
 export { canStart, hasAnswers, isAnswered, setWords, startReason, wordsOf } from "./ask/words.js";
-export { defaultTemplate, templateFor, templateIds } from "./ask/templates.js";
+export { defaultTemplate, TemplateChoiceSchema, templateFor, templateIds, templateUses } from "./ask/templates.js";
 export type { FrameNode, TemplateChoice, TemplateId, WireframeTemplate } from "./ask/templates.js";
 export {
   decisionIds,
@@ -66,13 +66,18 @@ export {
   HandoffSchema,
   buildHandoff,
   exportWords,
+  handoffFiles,
   handoffJson,
   hashedBodyFrom,
   normalizeText,
+  trimInstruction,
   unsetModelTag,
   wrapEnvelope,
 } from "./handoff/export.js";
 export type { DecisionInput, Handoff, HandoffDecision, HandoffEnvelope, HandoffInput } from "./handoff/export.js";
+export { boilerplate, BoilerplateSchema } from "./edit/boilerplate.js";
+export type { Boilerplate, BoilerplatePart } from "./edit/boilerplate.js";
+export { skeletonHtml } from "./handoff/skeleton.js";
 export { cardSpec, gapCards, hasChoice, routingCards } from "./decide/cards.js";
 export type { CardChoice, CardSpec } from "./decide/cards.js";
 export { openDecisionList, openDecisionWarning } from "./decide/open.js";

@@ -9,8 +9,8 @@ import { answerQuestion, answersOf, ownChoice, questions, type Answers } from ".
 import { canStart, hasAnswers, isAnswered, setWords, wordsOf } from "./words.js";
 
 const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-const corePath = "2cbd7dd0f98e081a1e2cf2077df08adb402040562c70ac5335cabbfa3b0a8345";
-const emptyBody = "6537d6f54eee46d79ef9c82b6a2cbfd53a7f764260aa972f04bf99f31770fa32";
+const corePath = "9b2f63a4270a127c4d29935d7af77e73f8ccc2b0d26a31eee15a14584593f6db";
+const emptyBody = "98b0c6d35d76462ba0d0315a8c9e2310c7fbe179a70b96e98a2b94f5053ac35d";
 
 function handoff(answers: Answers, picked: Array<"typescript" | "react" | "vite"> = []) {
   return handoffJson({ answers, design: emptyDesign, tools: { picked } });
@@ -104,7 +104,7 @@ describe("handoff with own words", () => {
 
   it("quotes normalized text beside the own choice, after answers", () => {
     const body = JSON.parse(handoff(own("  café\r\nNext.  "))) as Record<string, unknown>;
-    expect(Object.keys(body)).toEqual(["model", "answers", "words", "open", "design", "tools"]);
+    expect(Object.keys(body)).toEqual(["model", "answers", "words", "open", "design", "template", "tools"]);
     expect(body.answers).toEqual({ what: "own" });
     expect(body.words).toEqual({ what: "café\nNext." });
   });
@@ -174,7 +174,7 @@ describe("hard-problem fixture", () => {
 
   it("carries the four texts and the seven cards in the full fixture's hashed body", () => {
     const full = buildFixtureHandoff(fixture);
-    expect(digest(full)).toBe("bf056805ea55d0ae88b6d1368a67521b51165b9fe8fe2bfb26632136b8c08815");
+    expect(digest(full)).toBe("a4b09a58e5870baf0ea597ba73d70d9972c77980be41e28e7448c95ac4a2a426");
     const body = JSON.parse(full) as { answers: Record<string, string>; words: Record<string, string>; decisions: { card: string }[] };
     expect(body.answers).toEqual({ what: "own", who: "own", hold: "own", reach: "own" });
     expect(Object.keys(body.words)).toEqual(["what", "who", "hold", "reach"]);

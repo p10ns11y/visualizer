@@ -254,7 +254,7 @@ describe("flow screen", () => {
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("editing");
     expect(document.querySelector("[data-edit]")?.getAttribute("data-edit")).toBe("website");
     const read = element("content");
-    expect(read.textContent).toBe("Content");
+    expect(read.textContent).toBe("ContentNothing here yet.");
     expect(read.getAttribute("data-x")).toBe("8");
     read.focus();
     await act(async () => {
@@ -320,6 +320,31 @@ describe("flow screen", () => {
       "START editing to choosing tools",
       "START choosing tools to building",
     ]);
+  });
+
+  it("offers the template strip on Editing with Boilerplate preselected and writes trim into the handoff", async () => {
+    render();
+    choose("Website");
+    await click("Start");
+    const strip = document.querySelector("[data-template-strip]");
+    expect(strip).not.toBeNull();
+    const checked = (token: string) => document.querySelector(`[data-choice='${token}']`)?.getAttribute("aria-checked");
+    expect(checked("template:boilerplate")).toBe("true");
+    expect(checked("use:as-is")).toBe("true");
+    const trim = document.querySelector("[data-choice='use:trim']");
+    if (!(trim instanceof HTMLElement)) throw new Error("Missing trim");
+    await act(async () => {
+      trim.click();
+    });
+    expect(checked("use:trim")).toBe("true");
+    await click("Start");
+    await click("Start");
+    await click("Start");
+    const pre = document.querySelector("[aria-label='Handoff']");
+    const handoff = JSON.parse(pre?.textContent ?? "{}");
+    expect(handoff.template).toMatchObject({ id: "boilerplate", use: "trim" });
+    expect(handoff.template.instruction).toContain("settled decisions");
+    expect(button("Download skeleton")).toBeTruthy();
   });
 
   it("drops the previous template when what changes", async () => {

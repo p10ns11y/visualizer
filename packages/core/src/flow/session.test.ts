@@ -30,6 +30,16 @@ describe("session machine", () => {
     expect(state.context.modelId).toBe("local");
   });
 
+  it("sets the template choice through TEMPLATE, keeps it out of the log, and clears it on Reset", () => {
+    const state = run([{ type: "TEMPLATE", id: "boilerplate", use: "trim" }]);
+    expect(state.context.template).toEqual({ id: "boilerplate", use: "trim" });
+    expect(state.flow.eventLog).toEqual([]);
+    expect(applySession(state, { type: "TEMPLATE", id: "boilerplate", use: "trim" })).toBe(state);
+    expect(createSession().context.template).toEqual({ id: "boilerplate", use: "as-is" });
+    const started = { ...state, flow: flowAtStage(state.flow, "done") };
+    expect(applySession(started, { type: "RESET" }).context.template.use).toBe("as-is");
+  });
+
   it("returns the same state when an event changes nothing", () => {
     const state = run([{ type: "ANSWER", id: "what", value: "website", by: "human" }]);
     expect(applySession(state, { type: "MODEL", modelId: "" })).toBe(state);
