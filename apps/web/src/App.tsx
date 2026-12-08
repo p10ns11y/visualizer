@@ -34,6 +34,7 @@ import {
   type FlowEvent,
   type FlowStage,
   type QuestionId,
+  type ContextEvent,
   type SessionEvent,
   type SessionState,
   type SessionStorage,
@@ -118,7 +119,7 @@ function FlowScreen() {
   if (sessionRef.current === null) sessionRef.current = createSession(stored.current ?? undefined);
   const [view, setView] = useState<SessionState>(sessionRef.current);
   const { flow } = view;
-  const { answers, decisions, design, tools, modelId } = view.context;
+  const { answers, decisions, design, tools, modelId, template } = view.context;
   const [picked, setPicked] = useState<Answers>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [source, setSource] = useState<FlowActor>("human");
@@ -204,18 +205,18 @@ function FlowScreen() {
   useEffect(() => connectModelContext(document, trackAgentAct), []);
 
   useLayoutEffect(() => {
-    const session = { flow, answers, decisions, design, tools, modelId, steps: stack.current.trail() };
+    const session = { flow, answers, decisions, design, tools, modelId, template, steps: stack.current.trail() };
     const ok = writeStoredSession(sessionStore(), session);
     setUnsaved(!ok);
     if (ok && !isFreshSession(session) && writes.current > 0) savedStamp.current += 1;
     writes.current += 1;
-  }, [flow, answers, decisions, design, tools, modelId]);
+  }, [flow, answers, decisions, design, tools, modelId, template]);
 
   useEffect(() => {
     if (savedStamp.current === 0) return;
     const id = window.setTimeout(() => setSaved(savedStamp.current), savedDelay);
     return () => window.clearTimeout(id);
-  }, [flow, answers, decisions, design, tools, modelId]);
+  }, [flow, answers, decisions, design, tools, modelId, template]);
 
   useEffect(() => {
     if (notice === "cleared") undoRef.current?.focus({ preventScroll: true });
@@ -590,6 +591,14 @@ function FlowScreen() {
     if (decided) recordEdit();
   }
 
+  function setContext(event: ContextEvent) {
+    apply(event);
+    commit(() => {
+      setSource(readActor());
+      publish();
+    });
+  }
+
   function onTools(next: ToolChoices) {
     const prior = live();
     const changed = JSON.stringify(next) !== JSON.stringify(prior.context.tools);
@@ -674,13 +683,9 @@ function FlowScreen() {
         onTools={onTools}
         onClearSession={flow.stage === "done" ? clearSession : undefined}
         modelId={modelId}
-        onModel={(next) => {
-          apply({ type: "MODEL", modelId: next });
-          commit(() => {
-            setSource(readActor());
-            publish();
-          });
-        }}
+        onModel={(next) => setContext({ type: "MODEL", modelId: next })}
+        template={template}
+        onTemplate={(next) => setContext({ type: "TEMPLATE", ...next })}
         pipSlot={pipSlot}
         loading={showPulse}
         moment={moment}

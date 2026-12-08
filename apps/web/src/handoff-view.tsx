@@ -2,8 +2,8 @@ import { Button } from "@ui-sdk/react/button";
 import { Field, FieldDescription, FieldLabel } from "@ui-sdk/react/field";
 import { Input } from "@ui-sdk/react/input";
 import {
+  handoffFiles,
   handoffInputOf,
-  handoffJson,
   HandoffSchema,
   listedGaps,
   openDecisionList,
@@ -13,12 +13,13 @@ import {
   type Answers,
   type Decisions,
   type Design,
+  type TemplateChoice,
   type ToolChoices,
 } from "@visualizer/core";
 import { useState } from "react";
 import { ErrorPanel, useReloadApp } from "./error-boundary.js";
 import { takeForceError } from "./force-error.js";
-import { copyHandoff, downloadHandoff } from "./handoff-file.js";
+import { copyHandoff, downloadHandoff, downloadSkeleton } from "./handoff-file.js";
 import { HandoffMark } from "./handoff-mark.js";
 import { FrameChrome } from "./motion/chrome.js";
 import { useDecisions } from "./ui/decisions.js";
@@ -31,7 +32,8 @@ function exportHandoff(
   tools: ToolChoices,
   modelId: string,
   decisions: Decisions,
-): string | null {
+  template: TemplateChoice,
+): { json: string; skeleton: string } | null {
   if (takeForceError("handoff")) {
     try {
       HandoffSchema.parse({});
@@ -40,7 +42,7 @@ function exportHandoff(
     }
   }
   try {
-    return handoffJson(handoffInputOf({ answers, decisions, design, tools, modelId }));
+    return handoffFiles(handoffInputOf({ answers, decisions, design, tools, modelId, template }));
   } catch {
     return null;
   }
@@ -52,6 +54,7 @@ export function HandoffView({
   tools,
   modelId,
   onModel,
+  template,
   onDesign,
   onClearSession,
   moment = "",
@@ -61,25 +64,27 @@ export function HandoffView({
   tools: ToolChoices;
   modelId: string;
   onModel: (modelId: string) => void;
+  template: TemplateChoice;
   onDesign: (update: (current: Design) => Design) => void;
   onClearSession?: () => void;
   moment?: string;
 }) {
   const { records } = useDecisions();
-  const json = exportHandoff(answers, design, tools, modelId, records);
+  const files = exportHandoff(answers, design, tools, modelId, records, template);
   const reload = useReloadApp();
   const [ack, setAck] = useState(false);
   const [error, setError] = useState("");
   const open = openDecisionList({ answers, decisions: records, design });
   const warning = openDecisionWarning(open);
   const cards = listedGaps(answers, design);
-  if (json === null) {
+  if (files === null) {
     return (
       <div className="handoff" data-handoff="true">
         <ErrorPanel action="Reload" onAction={reload} scope="view" />
       </div>
     );
   }
+  const { json, skeleton } = files;
   const routingOn = routingCardsVisible(answers);
   return (
     <div className="handoff" data-handoff="true">
@@ -123,6 +128,9 @@ export function HandoffView({
               </Button>
               <Button type="button" data-primary="true" onClick={() => downloadHandoff(json)}>
                 Download
+              </Button>
+              <Button type="button" data-action="download-skeleton" onClick={() => downloadSkeleton(skeleton)}>
+                Download skeleton
               </Button>
               {onClearSession === undefined ? null : (
                 <Button type="button" data-action="clear-session" onClick={onClearSession}>

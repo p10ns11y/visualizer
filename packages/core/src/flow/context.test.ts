@@ -26,6 +26,7 @@ describe("context", () => {
     expect(isEmptyContext(make({ design: settleDecision(emptyDesign, "hosting") }))).toBe(false);
     expect(isEmptyContext(make({ tools: toggleTool(emptyContext.tools, "react") }))).toBe(false);
     expect(isEmptyContext(make({ modelId: "local" }))).toBe(false);
+    expect(isEmptyContext(make({ template: { id: "boilerplate", use: "trim" } }))).toBe(false);
   });
 
   it("reports a change only when it overwrites something already held", () => {

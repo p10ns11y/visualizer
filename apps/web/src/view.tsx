@@ -1,5 +1,6 @@
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible";
 import {
+  defaultTemplate,
   emptyDesign,
   emptyTools,
   listedGaps,
@@ -11,6 +12,7 @@ import {
   type Design,
   type FlowState,
   type QuestionId,
+  type TemplateChoice,
   type ToolChoices,
   type ViewNode,
 } from "@visualizer/core";
@@ -73,6 +75,8 @@ function ViewNodeView({
   onClearSession,
   modelId,
   onModel,
+  template,
+  onTemplate,
   pipSlot,
   chips,
   loading,
@@ -89,6 +93,8 @@ function ViewNodeView({
   tools: ToolChoices;
   modelId: string;
   onModel: (modelId: string) => void;
+  template: TemplateChoice;
+  onTemplate: (next: TemplateChoice) => void;
   onAnswer: (id: QuestionId, value: string) => void;
   onWords: (id: QuestionId, text: string) => void;
   onDesign: (update: (current: Design) => Design) => void;
@@ -127,6 +133,8 @@ function ViewNodeView({
             onAnswer,
             onWords,
             onDesign,
+            template,
+            onTemplate,
             chips,
             moment,
           }}
@@ -157,6 +165,7 @@ function ViewNodeView({
           tools={tools}
           modelId={modelId}
           onModel={onModel}
+          template={template}
           onDesign={onDesign}
           onClearSession={onClearSession}
           moment={moment}
@@ -197,6 +206,8 @@ export function StageView({
   onClearSession,
   modelId = "",
   onModel = () => undefined,
+  template = defaultTemplate,
+  onTemplate = () => undefined,
   pipSlot = null,
   chips = answers,
   loading = false,
@@ -211,6 +222,8 @@ export function StageView({
   tools?: ToolChoices;
   modelId?: string;
   onModel?: (modelId: string) => void;
+  template?: TemplateChoice;
+  onTemplate?: (next: TemplateChoice) => void;
   onAnswer: (id: QuestionId, value: string) => void;
   onWords?: (id: QuestionId, text: string) => void;
   onDesign?: (update: (current: Design) => Design) => void;
@@ -246,6 +259,8 @@ export function StageView({
             onClearSession={onClearSession}
             modelId={modelId}
             onModel={onModel}
+            template={template}
+            onTemplate={onTemplate}
             pipSlot={pipSlot}
             motion={flow.motion}
           />

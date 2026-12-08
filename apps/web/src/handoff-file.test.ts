@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { copyHandoff, downloadHandoff, handoffFileName } from "./handoff-file.js";
+import { copyHandoff, downloadHandoff, downloadSkeleton, handoffFileName, skeletonFileName } from "./handoff-file.js";
 
 describe("handoff file", () => {
   afterEach(() => {
@@ -61,5 +61,19 @@ describe("handoff file", () => {
     expect(beacon).not.toHaveBeenCalled();
     clickAnchor.mockRestore();
     if (previousBeacon) Object.defineProperty(navigator, "sendBeacon", previousBeacon);
+  });
+
+  it("downloads the skeleton as its own html file", () => {
+    const downloads: { href: string; download: string }[] = [];
+    URL.createObjectURL = (blob: Blob) => {
+      expect(blob.type).toBe("text/html");
+      return "blob:local/skeleton";
+    };
+    URL.revokeObjectURL = () => undefined;
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function click(this: HTMLAnchorElement) {
+      downloads.push({ href: this.getAttribute("href") ?? this.href, download: this.download });
+    });
+    downloadSkeleton("<!doctype html>");
+    expect(downloads).toEqual([{ href: "blob:local/skeleton", download: skeletonFileName }]);
   });
 });

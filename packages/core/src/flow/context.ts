@@ -1,4 +1,5 @@
 import { emptyDesign, type Design } from "../ask/gaps.js";
+import { defaultTemplate, type TemplateChoice } from "../ask/templates.js";
 import { questionIds, type Answers } from "../ask/questions.js";
 import { hasAnswers } from "../ask/words.js";
 import { gapCards, routingCards } from "../decide/cards.js";
@@ -20,6 +21,7 @@ export type Context = {
   readonly design: Design;
   readonly tools: ToolChoices;
   readonly modelId: string;
+  readonly template: TemplateChoice;
 };
 
 export const emptyContext: Context = {
@@ -28,6 +30,7 @@ export const emptyContext: Context = {
   design: emptyDesign,
   tools: emptyTools,
   modelId: "",
+  template: defaultTemplate,
 };
 
 function isBlank(value: string | undefined): boolean {
@@ -35,14 +38,15 @@ function isBlank(value: string | undefined): boolean {
 }
 
 export function isEmptyContext(context: Context): boolean {
-  const { answers, decisions, design, tools, modelId } = context;
+  const { answers, decisions, design, tools, modelId, template } = context;
   if (hasAnswers(answers) || hasDecisions(decisions)) return false;
   if (design.settled.length > 0) return false;
   if (!isBlank(design.selected) || !isBlank(design.reading)) return false;
   if (Object.keys(design.places ?? {}).length > 0) return false;
   if ((design.pages ?? []).length > 0) return false;
   if (tools.picked.length > 0) return false;
-  return modelId === "";
+  if (modelId !== "") return false;
+  return template.id === defaultTemplate.id && template.use === defaultTemplate.use;
 }
 
 /** True when `next` changes something `prior` already held, so Undo has a value to bring back. */
@@ -94,6 +98,7 @@ export function handoffInputOf(context: Context): HandoffInput {
     design: context.design,
     tools: context.tools,
     modelId: context.modelId,
+    template: context.template,
   };
 }
 

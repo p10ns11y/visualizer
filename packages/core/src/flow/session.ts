@@ -4,6 +4,7 @@ import { emptyDesign, type Design } from "../ask/gaps.js";
 import { answerQuestion, questionIds, type Answers } from "../ask/questions.js";
 import { setWords } from "../ask/words.js";
 import { confirmDecision, decide, noteDecision } from "../decide/records.js";
+import { defaultTemplate, TemplateChoiceSchema } from "../ask/templates.js";
 import { designAfterWhat } from "../edit/design.js";
 import { emptyTools, type ToolChoices } from "../tools/presets.js";
 import { applyFlowEvent, createFlow, flowAtStage, storedValue } from "./apply.js";
@@ -23,6 +24,7 @@ export const contextEventSchemas = {
   DESIGN: z.object({ design: z.custom<Design>() }),
   TOOLS: z.object({ tools: z.custom<ToolChoices>() }),
   MODEL: z.object({ modelId: z.string() }),
+  TEMPLATE: TemplateChoiceSchema,
   CLEAR: z.object({}),
   RESTORE: z.object({ context: z.custom<Context>() }),
 };
@@ -74,13 +76,16 @@ export const sessionMachine = setup({
     DESIGN: ({ event }) => ({ context: { design: event.design } }),
     TOOLS: ({ event }) => ({ context: { tools: event.tools } }),
     MODEL: ({ event }) => ({ context: { modelId: event.modelId } }),
+    TEMPLATE: ({ context, event }) => ({
+      context: context.template.id === event.id && context.template.use === event.use ? {} : { template: { id: event.id, use: event.use } },
+    }),
     CLEAR: () => ({ context: emptyContext }),
     RESTORE: ({ event }) => ({ context: event.context }),
   },
   states: {
     stage: stageStates(() => ({
       target: "#flow.stage.asking",
-      context: { design: emptyDesign, tools: emptyTools, modelId: "" },
+      context: { design: emptyDesign, tools: emptyTools, modelId: "", template: defaultTemplate },
     })),
     mode: modeStates,
   },
@@ -98,7 +103,8 @@ function sameContext(a: Context, b: Context): boolean {
     a.decisions === b.decisions &&
     a.design === b.design &&
     a.tools === b.tools &&
-    a.modelId === b.modelId
+    a.modelId === b.modelId &&
+    a.template === b.template
   );
 }
 
@@ -118,6 +124,7 @@ export function createSession(stored?: Partial<SessionState> & Partial<Context>)
       design: stored?.design ?? emptyContext.design,
       tools: stored?.tools ?? emptyContext.tools,
       modelId: stored?.modelId ?? emptyContext.modelId,
+      template: stored?.template ?? emptyContext.template,
     },
   };
 }

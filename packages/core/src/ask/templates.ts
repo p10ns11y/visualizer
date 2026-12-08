@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { knownAnswer, questions, type Answers, type HoldKind, type WhatKind } from "./questions.js";
 
 /**
@@ -20,16 +21,36 @@ export type WireframeTemplate = {
   nodes: readonly FrameNode[];
 };
 
-/** Templates are a choice. Only the minimal boilerplate exists until the picker lands (p0-3 spec Q1 to Q3). */
+/** Templates are a choice. Only the minimal boilerplate exists, so the Editing strip offers it alone. */
 export const templateIds = ["boilerplate"] as const;
 export type TemplateId = (typeof templateIds)[number];
-export type TemplateChoice = { readonly id: TemplateId; readonly use: "as-is" | "trim" };
+export const templateUses = ["as-is", "trim"] as const;
+export const TemplateChoiceSchema = z.object({ id: z.enum(templateIds), use: z.enum(templateUses) }).strict();
+export type TemplateChoice = Readonly<z.infer<typeof TemplateChoiceSchema>>;
 export const defaultTemplate: TemplateChoice = { id: "boilerplate", use: "as-is" };
 
-const holdRegion: Record<HoldKind, { label: string; empty: string; action: string }> = {
-  nothing: { label: "Content", empty: "Nothing here yet.", action: "Get started" },
-  files: { label: "Files", empty: "No files yet.", action: "Upload a file" },
-  records: { label: "Records", empty: "No records yet.", action: "Add a record" },
+const holdRegion: Record<HoldKind, { label: string; empty: string; action: string; field: string; scene: string }> = {
+  nothing: {
+    label: "Content",
+    empty: "Nothing here yet.",
+    action: "Get started",
+    field: "Nothing on the field yet.",
+    scene: "An empty scene.",
+  },
+  files: {
+    label: "Files",
+    empty: "No files yet.",
+    action: "Upload a file",
+    field: "No saved games yet.",
+    scene: "No models yet.",
+  },
+  records: {
+    label: "Records",
+    empty: "No records yet.",
+    action: "Add a record",
+    field: "No scores yet.",
+    scene: "No scenes yet.",
+  },
 };
 
 function optionLabel(id: "what" | "who", value: string): string {
@@ -77,7 +98,7 @@ function boilerplate(what: WhatKind, answers: Answers): WireframeTemplate {
         url: "",
         nodes: [
           { id: "score", kind: "meter", label: "Score", value: 0 },
-          { id: "field", kind: "region", label: "Play field", empty: "Nothing on the field yet.", page: true },
+          { id: "field", kind: "region", label: "Play field", empty: hold.field, page: true },
           { id: "action", kind: "action", label: "Play" },
         ],
       };
@@ -89,7 +110,7 @@ function boilerplate(what: WhatKind, answers: Answers): WireframeTemplate {
         url: "",
         nodes: [
           { id: "controls", kind: "nav", label: "Scene controls", items: ["Camera", "Light"] },
-          { id: "scene", kind: "region", label: "Scene", empty: "An empty scene.", page: true },
+          { id: "scene", kind: "region", label: "Scene", empty: hold.scene, page: true },
           { id: "action", kind: "action", label: "Orbit" },
         ],
       };

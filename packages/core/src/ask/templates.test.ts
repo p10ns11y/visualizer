@@ -36,6 +36,17 @@ describe("frame templates", () => {
     expect(files.nodes.map((node) => node.label)).toEqual(["Navigation", "Files", "Upload a file"]);
   });
 
+  it("lets Hold shape the Game and Three.js frames too, with the same part ids", () => {
+    const hold = (what: WhatKind, value: string) =>
+      templateFor(what, answersOf({ what, hold: value })).nodes.find((node) => node.kind === "region");
+    expect(hold("game", "records")).toMatchObject({ id: "field", empty: "No scores yet." });
+    expect(hold("game", "files")).toMatchObject({ id: "field", empty: "No saved games yet." });
+    expect(hold("three", "files")).toMatchObject({ id: "scene", empty: "No models yet." });
+    expect(hold("three", "records")).toMatchObject({ id: "scene", empty: "No scenes yet." });
+    expect(hold("three", "nothing")).toMatchObject({ empty: "An empty scene." });
+    expect(templateFor("game").nodes[1]).toMatchObject({ empty: "Nothing on the field yet." });
+  });
+
   it("lets only content regions read as pages, never actions or navigation", () => {
     for (const what of kinds) {
       const pages = wireElements(what).filter((element) => element.page);

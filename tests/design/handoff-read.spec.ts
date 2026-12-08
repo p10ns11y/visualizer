@@ -125,14 +125,15 @@ async function readReach(page: Page): Promise<Reach> {
   return { ...rest, ...end };
 }
 
-test("a short export sits fully inside the block", async ({ page }) => {
+test("an export with no answers still carries the boilerplate, scrolls and reaches its last key", async ({ page }) => {
   await open(page);
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "done");
   const reach = await readReach(page);
   expect(reach.equal).toBe(true);
-  expect(reach.overflows).toBe(false);
-  expect(reach.hintAtRest).toBe(false);
+  expect(reach.overflows).toBe(true);
+  expect(reach.hintAtRest).toBe(true);
+  expect(reach.hintAtEnd).toBe(false);
   expect(reach.keyInside).toBe(true);
   expect(reach.endInside).toBe(true);
 });

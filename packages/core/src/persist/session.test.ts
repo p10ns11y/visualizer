@@ -1,3 +1,4 @@
+import { defaultTemplate } from "../ask/templates.js";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { applyFlowEvent, createFlow, flowAtStage } from "../flow/apply.js";
@@ -47,6 +48,7 @@ function sample(): Omit<StoredSession, "version"> {
     design: { ...emptyDesign, settled: ["hosting"] },
     tools: { picked: ["react"] },
     modelId: "local-1",
+    template: defaultTemplate,
   };
 }
 
@@ -106,6 +108,7 @@ describe("stored session", () => {
       design: emptyDesign,
       tools: emptyTools,
       modelId: "",
+      template: defaultTemplate,
     };
     expect(isFreshSession(fresh)).toBe(true);
     writeStoredSession(storage, fresh);
@@ -114,6 +117,18 @@ describe("stored session", () => {
     expect(storage.get()).not.toBeNull();
     writeStoredSession(storage, fresh);
     expect(storage.get()).toBeNull();
+  });
+
+  it("keeps the template choice through save and restore, and reads an older save without one", () => {
+    const storage = memory();
+    const trimmed = { ...sample(), template: { id: "boilerplate" as const, use: "trim" as const } };
+    writeStoredSession(storage, trimmed);
+    expect(readStoredSession(storage)?.template).toEqual({ id: "boilerplate", use: "trim" });
+    const { template: _template, ...older } = JSON.parse(storage.get() ?? "{}");
+    storage.set(JSON.stringify(older));
+    expect(readStoredSession(storage)?.template).toEqual({ id: "boilerplate", use: "as-is" });
+    storage.set(JSON.stringify({ ...older, template: { id: "inbox", use: "as-is" } }));
+    expect(readStoredSession(storage)).toBeNull();
   });
 
   it("swallows a write that throws", () => {
@@ -138,6 +153,7 @@ describe("stored session", () => {
       design: { ...emptyDesign, settled: ["hosting" as const] },
       tools: { picked: ["react" as const] },
       modelId: "local-1",
+      template: defaultTemplate,
     };
     const left = handoffJson(handoffInputOf(first));
     const right = handoffJson(handoffInputOf(second));
@@ -153,9 +169,10 @@ describe("stored session", () => {
       design: emptyDesign,
       tools: { picked: ["typescript" as const, "react" as const, "vite" as const] },
       modelId: "",
+      template: defaultTemplate,
     };
     const digest = (value: string) => createHash("sha256").update(value).digest("hex");
-    const recorded = "2cbd7dd0f98e081a1e2cf2077df08adb402040562c70ac5335cabbfa3b0a8345";
+    const recorded = "9b2f63a4270a127c4d29935d7af77e73f8ccc2b0d26a31eee15a14584593f6db";
     expect(digest(handoffJson(handoffInputOf(session)))).toBe(recorded);
     const storage = memory();
     writeStoredSession(storage, session);
