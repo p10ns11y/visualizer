@@ -1,6 +1,5 @@
 import { decisionLabel, listedGaps, type Design } from "../ask/gaps.js";
 import type { Answers } from "../ask/questions.js";
-import type { Decisions } from "./records.js";
 
 export type OpenDecision = {
   readonly id: string;
@@ -9,7 +8,6 @@ export type OpenDecision = {
 
 export function openDecisionList(input: {
   readonly answers: Answers;
-  readonly decisions: Decisions;
   readonly design: Design;
 }): readonly OpenDecision[] {
   const { answers, design } = input;

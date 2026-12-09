@@ -4,7 +4,6 @@ import { defaultTemplate, TemplateChoiceSchema, type TemplateChoice } from "../a
 import { ownChoice, questionIds, type Answers, type Choices, type QuestionId } from "../ask/questions.js";
 import { hasChoice } from "../decide/cards.js";
 import { openDecisionList } from "../decide/open.js";
-import { type Decisions } from "../decide/records.js";
 import { boilerplate, BoilerplateSchema } from "../edit/boilerplate.js";
 import { designForTemplate } from "../edit/design.js";
 import { choicesFrom, toolPresets, type ToolChoices, type ToolId } from "../tools/presets.js";
@@ -197,21 +196,6 @@ function settledFor(settled: Design["settled"]): Array<(typeof decisionIds)[numb
 }
 
 
-function recordsForOpen(decisions: readonly DecisionInput[] | undefined): Decisions {
-  const out: { [card: string]: Decisions[string] } = {};
-  let seq = 0;
-  for (const item of decisions ?? []) {
-    seq += 1;
-    const by = item.by === "agent" ? "agent" : "human";
-    const note = normalizeText(item.note ?? "");
-    out[item.card] =
-      note === ""
-        ? { card: item.card, choice: item.choice, by, seq: item.seq ?? seq }
-        : { card: item.card, choice: item.choice, note, by, seq: item.seq ?? seq };
-  }
-  return out;
-}
-
 function templateEntry(choice: TemplateChoice) {
   return {
     id: choice.id,
@@ -227,7 +211,6 @@ export function buildHandoff(input: HandoffInput): Handoff {
   const decisions = decisionsFor(input.decisions);
   const open = openDecisionList({
     answers: input.answers,
-    decisions: recordsForOpen(input.decisions),
     design: current,
   });
   const body = {
