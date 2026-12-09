@@ -26,4 +26,9 @@ run 1 ksp-inline $'## What\nSee '"$ksp"$'\n\ntouches: a.ts\n'
 run 1 too-long "$good $(for _ in $(seq 1 120); do printf 'w '; done)"
 run 0 at-limit "$good $(n=$(( 120 - $(wc -w <<<"$good") )); for _ in $(seq 1 $n); do printf 'w '; done)"
 
+footer=$'\n\n<!-- CURSOR_AGENT_PR_BODY_BEGIN\nhidden footer words one two three\nCURSOR_AGENT_PR_BODY_END -->\n'
+run 0 hidden-footer "$good$footer"
+run 0 at-limit-with-footer "$good $(n=$(( 120 - $(wc -w <<<"$good") )); for _ in $(seq 1 $n); do printf 'w '; done)$footer"
+run 1 too-long-with-footer "$good $(for _ in $(seq 1 120); do printf 'w '; done)$footer"
+
 exit $fail

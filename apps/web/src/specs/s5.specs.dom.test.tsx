@@ -64,7 +64,7 @@ describe("failing-spec queue: S5 step navigation", () => {
     before = logEvents().length;
     await press(topRight());
     expect(stage()).toBe("editing");
-    expect(logEvents().slice(before)).toEqual(["step"]);
+    expect(logEvents().slice(before)).toEqual([]);
   });
 
   it.fails("S5-Q4: STEP is not logged in the Event log strip", async () => {

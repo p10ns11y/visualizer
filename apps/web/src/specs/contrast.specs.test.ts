@@ -62,19 +62,19 @@ const styles = "../styles.css";
 const motion = "../motion.css";
 
 describe("failing-spec queue: Sensory contrast", () => {
-  it.fails("C-LOG: .log-actor ink text is 16.35:1 on the card", () => {
+  it("C-LOG: .log-actor ink text is 16.35:1 on the card", () => {
     const label = colour(declaration(styles, ".log-actor", "color"));
     expect(declaration(styles, '.log li[data-actor="agent"] .log-actor', "color")).toBeUndefined();
     near(contrast(label, tokens["--card"] ?? ""), 16.35);
   });
 
-  it.fails("C-ERROR: [data-error] ink on ruby-light is 11.03:1", () => {
+  it("C-ERROR: [data-error] ink on ruby-light is 11.03:1", () => {
     const text = colour(declaration(motion, '[data-error="true"]', "color"));
     const wash = colour(declaration(motion, '[data-error="true"]', "background"));
     near(contrast(text, wash), 11.03);
   });
 
-  it.fails("C-EDGE: input and textarea edges use --line-ui at 3.81/3.43/3.52", () => {
+  it("C-EDGE: input and textarea edges use --line-ui at 3.81/3.43/3.52", () => {
     for (const selector of [".wire input", ".model-line input", '.model-line [data-slot="input"]', '[data-slot="note-field"] textarea']) {
       expect(declaration(styles, selector, "border"), selector).toBe("1px solid var(--line-ui)");
     }

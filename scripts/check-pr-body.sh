@@ -5,9 +5,10 @@ ksp="KSP id: none yet, Linear workspace is at its free issue limit; to add when 
 limit=120
 body="${PR_BODY-}"
 body="${body//$'\r'/}"
+visible=$(perl -0777 -pe 's/<!--.*?-->//gs' <<<"$body")
 fail=0
 
-words=$(printf '%s\n' "$body" | wc -w)
+words=$(printf '%s\n' "$visible" | wc -w)
 if (( words > limit )); then
   echo "FAIL: PR body is ${words} words; the limit is ${limit}" >&2
   fail=1
