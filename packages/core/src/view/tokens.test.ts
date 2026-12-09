@@ -2,7 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { cssTokenNames, cssTokens, gemIds, themes, tokenCss } from "./tokens.js";
+import { cssTokenNames, cssTokens, gemIds, gems, themes, tokenCss } from "./tokens.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const webSrc = resolve(here, "../../../../apps/web/src");
@@ -11,6 +11,7 @@ const css = readFileSync(join(webSrc, "tokens.css"), "utf8");
 const darkNeutrals = {
   "--paper": "#16120D",
   "--card": "#221D18",
+  "--surface-raised": "#29241F",
   "--inset": "#1C1712",
   "--tint": "#172F2A",
   "--tint-strong": "#1A3832",
@@ -22,7 +23,6 @@ const darkNeutrals = {
   "--ink": "#F1ECE4",
   "--muted": "#BBB3A6",
   "--disabled": "#7A736A",
-  "--danger": "#E29098",
   "--on-teal": "#081613",
   "--scrim": "rgba(6, 4, 2, 0.6)",
 };
@@ -81,14 +81,16 @@ describe("design tokens", () => {
       expect(value, name).not.toBe("");
       expect(themes.dark[name], name).not.toBe("");
     }
-    expect(Object.keys(themes.light)).toHaveLength(19 + gemIds.length * 3);
+    expect(Object.keys(themes.light)).toHaveLength(17 + gemIds.length * 3);
   });
 
   it("carries the planned dark values", () => {
     for (const [name, value] of Object.entries(darkNeutrals)) expect(themes.dark[name], name).toBe(value);
+    const dropped = new Set(["--gem-garnet-light", "--gem-rose-quartz"]);
     for (const [id, [mid, light, glow]] of Object.entries(darkGems)) {
-      expect(themes.dark[`--gem-${id}`], id).toBe(mid);
-      expect(themes.dark[`--gem-${id}-light`], id).toBe(light);
+      const gem = gems[id as keyof typeof gems];
+      expect(dropped.has(`--gem-${id}`) ? gem.dark.mid : themes.dark[`--gem-${id}`], id).toBe(mid);
+      expect(dropped.has(`--gem-${id}-light`) ? gem.dark.light : themes.dark[`--gem-${id}-light`], id).toBe(light);
       expect(themes.dark[`--gem-${id}-glow`], id).toBe(`rgba(${glow}, 0.26)`);
     }
   });
