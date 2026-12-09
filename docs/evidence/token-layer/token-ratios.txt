@@ -1,0 +1,112 @@
+
+[light hex fallbacks]
+  bg: oklch(0.945 0.003 265) -> #ECEDEF
+  surface: oklch(0.985 0.002 265) -> #F9FAFB
+  raised: oklch(0.995 0.001 265) -> #FDFDFE
+  field: oklch(0.96 0.003 265) -> #F1F2F4
+  fg: oklch(0.22 0.005 265) -> #191B1D
+  muted: oklch(0.48 0.008 265) -> #5B5E62
+  primary: oklch(0.53 0.15 268) -> #4764C2
+  onprimary: oklch(0.99 0.003 268) -> #FBFCFE
+  ring: oklch(0.5 0.15 268) -> #3F5BB8
+  edge: oklch(0.6 0.01 265) -> #7D8086
+  danger: oklch(0.5 0.19 25) -> #B71824
+  ondanger: oklch(0.99 0.003 25) -> #FEFBFB
+  accent: oklch(0.92 0.004 265) -> #E3E4E7
+  canvas: oklch(0.975 0.002 265) -> #F6F7F8
+  primary-hover -> #3C56A8  primary-pressed -> #344B94  selected -> #E6EBF7
+
+[dark hex fallbacks]
+  bg: oklch(0.2301 0.0025 248) -> #1C1D1E
+  surface: oklch(0.255 0.003 265) -> #222324
+  raised: oklch(0.275 0.003 265) -> #272829
+  field: oklch(0.225 0.003 265) -> #1B1C1D
+  fg: oklch(0.9 0.004 265) -> #DDDEE1
+  muted: oklch(0.77 0.006 265) -> #B2B4B8
+  primary: oklch(0.8 0.085 268) -> #A6BCF5
+  onprimary: oklch(0.22 0.025 268) -> #161A26
+  ring: oklch(0.8 0.085 268) -> #A6BCF5
+  edge: oklch(0.56 0.006 265) -> #737478
+  danger: oklch(0.74 0.14 20) -> #F68486
+  ondanger: oklch(0.22 0.03 20) -> #271515
+  accent: oklch(0.385 0.004 265) -> #434446
+  canvas: oklch(0.24 0.003 265) -> #1E1F21
+  primary-hover -> #AFC3F7  primary-pressed -> #B6C8F8  selected -> #2E3036
+
+light | fg on bg                                                   |  14.74 | >= 4.5 | pass
+light | muted on bg                                                |   5.57 | >= 4.5 | pass
+light | fg on surface                                              |  16.58 | >= 4.5 | pass
+light | muted on surface                                           |   6.26 | >= 4.5 | pass
+light | fg on raised                                               |  17.07 | >= 4.5 | pass
+light | muted on raised                                            |   6.45 | >= 4.5 | pass
+light | fg on field                                                |  15.41 | >= 4.5 | pass
+light | muted on field                                             |   5.82 | >= 4.5 | pass
+light | fg on accent                                               |  13.66 | >= 4.5 | pass
+light | muted on accent                                            |   5.16 | >= 4.5 | pass
+light | fg on selected (primary 10% into surface)                  |  14.49 | >= 4.5 | pass
+light | primary text on selected                                   |   4.55 | >= 4.5 | pass
+light | onprimary on primary                                       |   5.28 | >= 4.5 | pass
+light | onprimary on primary hover (10% mix)                       |   6.61 | >= 4.5 | pass
+light | onprimary on primary pressed (18% mix)                     |   7.91 | >= 4.5 | pass
+light | primary text/link on bg                                    |   4.63 | >= 4.5 | pass
+light | primary text/link on surface                               |   5.21 | >= 4.5 | pass
+light | danger text on surface                                     |   6.35 | >= 4.5 | pass
+light | danger text on bg                                          |   5.64 | >= 4.5 | pass
+light | ondanger on danger                                         |   6.44 | >= 4.5 | pass
+light | ondanger on danger hover                                   |   7.90 | >= 4.5 | pass
+light | ring on bg (non-text)                                      |   5.27 | >= 3.0 | pass
+light | ring on surface (non-text)                                 |   5.93 | >= 3.0 | pass
+light | ring on raised (non-text)                                  |   6.10 | >= 3.0 | pass
+light | ring on field (non-text)                                   |   5.51 | >= 3.0 | pass
+light | ring on canvas (non-text)                                  |   5.76 | >= 3.0 | pass
+light | control edge on bg (non-text)                              |   3.36 | >= 3.0 | pass
+light | control edge on surface (non-text)                         |   3.78 | >= 3.0 | pass
+light | control edge on raised (non-text)                          |   3.89 | >= 3.0 | pass
+light | control edge on field fill (non-text)                      |   3.51 | >= 3.0 | pass
+light | danger edge on field (non-text, error)                     |   5.90 | >= 3.0 | pass
+light | primary fill vs surface (non-text, selected chip/button)   |   5.21 | >= 3.0 | pass
+light | primary fill vs bg (non-text)                              |   4.63 | >= 3.0 | pass
+dark  | fg on bg                                                   |  12.52 | >= 4.5 | pass
+dark  | muted on bg                                                |   8.14 | >= 4.5 | pass
+dark  | fg on surface                                              |  11.70 | >= 4.5 | pass
+dark  | muted on surface                                           |   7.61 | >= 4.5 | pass
+dark  | fg on raised                                               |  11.00 | >= 4.5 | pass
+dark  | muted on raised                                            |   7.15 | >= 4.5 | pass
+dark  | fg on field                                                |  12.69 | >= 4.5 | pass
+dark  | muted on field                                             |   8.25 | >= 4.5 | pass
+dark  | fg on accent                                               |   7.28 | >= 4.5 | pass
+dark  | muted on accent                                            |   4.73 | >= 4.5 | pass
+dark  | fg on selected (primary 10% into surface)                  |   9.79 | >= 4.5 | pass
+dark  | primary text on selected                                   |   7.02 | >= 4.5 | pass
+dark  | onprimary on primary                                       |   9.22 | >= 4.5 | pass
+dark  | onprimary on primary hover (10% mix)                       |   9.88 | >= 4.5 | pass
+dark  | onprimary on primary pressed (18% mix)                     |  10.43 | >= 4.5 | pass
+dark  | primary text/link on bg                                    |   8.98 | >= 4.5 | pass
+dark  | primary text/link on surface                               |   8.39 | >= 4.5 | pass
+dark  | danger text on surface                                     |   6.43 | >= 4.5 | pass
+dark  | danger text on bg                                          |   6.89 | >= 4.5 | pass
+dark  | ondanger on danger                                         |   7.12 | >= 4.5 | pass
+dark  | ondanger on danger hover                                   |   7.87 | >= 4.5 | pass
+dark  | ring on bg (non-text)                                      |   8.98 | >= 3.0 | pass
+dark  | ring on surface (non-text)                                 |   8.39 | >= 3.0 | pass
+dark  | ring on raised (non-text)                                  |   7.89 | >= 3.0 | pass
+dark  | ring on field (non-text)                                   |   9.10 | >= 3.0 | pass
+dark  | ring on canvas (non-text)                                  |   8.75 | >= 3.0 | pass
+dark  | control edge on bg (non-text)                              |   3.63 | >= 3.0 | pass
+dark  | control edge on surface (non-text)                         |   3.39 | >= 3.0 | pass
+dark  | control edge on raised (non-text)                          |   3.19 | >= 3.0 | pass
+dark  | control edge on field fill (non-text)                      |   3.67 | >= 3.0 | pass
+dark  | danger edge on field (non-text, error)                     |   6.98 | >= 3.0 | pass
+dark  | primary fill vs surface (non-text, selected chip/button)   |   8.39 | >= 3.0 | pass
+dark  | primary fill vs bg (non-text)                              |   8.98 | >= 3.0 | pass
+
+[current main, hex, unchanged aliases]
+main  | ink on paper                                               |  14.71 | >= 4.5 | pass
+main  | muted on paper                                             |   6.13 | >= 4.5 | pass
+main  | on-teal on teal                                            |   7.52 | >= 4.5 | pass
+main  | teal ring on paper                                         |   6.77 | >= 3 | pass
+main  | teal ring on card                                          |   7.52 | >= 3 | pass
+main  | line-ui edge on paper                                      |   3.43 | >= 3 | pass
+main  | line-ui edge on card                                       |   3.81 | >= 3 | pass
+main  | line-ui edge on inset                                      |   3.52 | >= 3 | pass
+main  | danger on card                                             |   6.27 | >= 4.5 | pass

@@ -1,6 +1,6 @@
 # Design tokens: light, dark and the theme switch
 
-Source of truth: `apps/web/src/tokens.ts`. Every colour token holds `{ light, dark }`. The generator writes `tokens.css` in `light-dark()` form, plus a hex fallback for browsers without it. Rules and contrast checks are in `DESIGN-SYSTEM.md`.
+Source of truth: `apps/web/src/tokens.ts`. Every colour token holds `{ light, dark }`. The generator writes `tokens.css` in `light-dark()` form, plus a hex fallback for browsers without it. Rules are in `DESIGN-SYSTEM.md`. The full light and dark spec, with every contrast ratio, is in [`TOKEN-LAYER-PLAN.md`](TOKEN-LAYER-PLAN.md), and the scripts that check it are in `docs/evidence/token-layer/`.
 
 ![Design token overview](../diagrams/design-tokens.svg)
 
