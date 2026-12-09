@@ -81,7 +81,6 @@ Glow recipe (do not animate the shadow itself; animate the layer's opacity): `0 
 | Token | Family | Size / line | Weight | Use |
 |-------|--------|-------------|--------|-----|
 | `--font-display` | Newsreader | 1.5 rem / 1 (1.375 rem narrow) | 500 | Product name |
-| `--font-question` | Newsreader | 1 rem / 1 | 500 | Question label on narrow |
 | `--font-ui` | Inter | 0.8125–0.9375 rem / 1.3 | 400, 500, 600 | Chips, buttons, prompts, rows |
 | `--font-mono` | JetBrains Mono | 0.65625–0.72 rem | 400, 500 | Ids, counts, URL pill, log, tags |
 | `.micro` | JetBrains Mono | 0.656 rem, tracking 0.14 em, uppercase | 500 | `LIVE MOCKUP`, `QUESTIONS`, `OPEN DECISIONS` |
@@ -103,14 +102,12 @@ Fallbacks: `Georgia, serif`; `ui-sans-serif, system-ui, sans-serif`; `ui-monospa
 | Token | Value | Use |
 |-------|-------|-----|
 | `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` | Enter, hover, log, sheet |
-| `--ease-in` | `cubic-bezier(0.3, 0, 0.7, 0.4)` | Exit, press release |
 | `--ease-settle` | `linear(0, 0.42 12%, 0.86 28%, 1.04 44%, 0.99 60%, 1)` | Drag settle and chip pill: a spring-shaped curve with no library ([`linear()`, Baseline since 2023-12-11](https://developer.mozilla.org/en-US/docs/Web/CSS/easing-function/linear)) |
-| `--dur-press` / `--dur-hover` | 120 / 160 ms | Press / hover, focus ring |
+| `--dur-press` | 120 ms | Press, focus ring |
 | `--dur-move` | 220 ms | Select, gap, log, control state, step slide, gem bloom |
 | `--dur-morph` | 280 ms | Preview morph, sheet in |
 | `--dur-stage` | 380 ms | Stage change: the only value over about 300 ms |
 | `--dur-reduce` | 80 ms | Opacity or colour only under reduced motion |
-| `--agent-pace` | ×1.25, cap 320 ms | Agent-made changes (not stage changes) |
 
 ## 1.7 Gem motion (sprites, glows, blooms)
 
@@ -319,7 +316,7 @@ Prerequisite: bump `react` and `react-dom` from `^19.1.1` to 19.3 and re-run the
 | Optimistic select | The chip's `data-selected` is an urgent update and paints in the same frame (teal selected state plus the stage-gem bloom); template, gaps and preview follow inside `startTransition` |
 | Placeholder | While a morph is pending longer than 100 ms, the frame shows its silhouette and rows pulse (opacity 0.7–1); the old content stays until the new tree is ready |
 | 6× throttle | Every transition still ends in its final state and keeps the 100 ms acknowledgement; decoration (bursts, glow) is skipped first |
-| Agent-made changes | `--agent-pace` ×1.25 (cap 320 ms) plus `agentTouch` in aquamarine. The bridge reports `source: "agent"` ([Observe Changes](https://ui-sdk.dev/docs/agents/connect-an-agent/observe-changes)); the log mark and the pacing both read it |
+| Agent-made changes | Agent pace ×1.25 (cap 320 ms) plus `agentTouch` in aquamarine. The bridge reports `source: "agent"` ([Observe Changes](https://ui-sdk.dev/docs/agents/connect-an-agent/observe-changes)); the log mark and the pacing both read it |
 
 ## 2.4 Reduced-motion mapping
 
