@@ -1,0 +1,61 @@
+flowchart TB
+  classDef light fill:#FFF9F0,stroke:#5E8782,color:#1F1B16
+  classDef dark fill:#221D18,stroke:#658E89,color:#F1ECE4
+  classDef teal fill:#0F5C50,stroke:#0F5C50,color:#FFF9F0
+  classDef note fill:#F3EDE4,stroke:#BCA753,color:#1F1B16
+  classDef planned fill:#F3EDE4,stroke:#8A8376,stroke-dasharray:5 4,color:#1F1B16
+  SRC["packages/core/src/view/tokens.ts: one source, { light, dark } per colour. It generates apps/web/src/tokens.css"]:::teal
+  subgraph MAIN["On main today"]
+    direction LR
+    M1["Neutrals: --paper --card --surface-raised --inset --tint --tint-strong --ink --muted --disabled --scrim"]:::note
+    M2["Edges and teal: --teal --teal-hover --on-teal --line-ui --teal-line --warm-line"]:::note
+    M3["Gems: --gem-id, --gem-id-light, --gem-id-glow (12 gems)"]:::note
+    M4["Roles: --stage-* --actor-agent-* --moment-*"]:::note
+    M1 ~~~ M2 ~~~ M3 ~~~ M4
+  end
+  subgraph PLANNED["Planned, token PRs 2 to 6 (not on main)"]
+    direction LR
+    P["Primitive --p-*"]:::planned
+    S["Semantic --bg --surface --fg --primary --ring --edge-control"]:::planned
+    C["Component --button-* --input-edge --log-pip-*"]:::planned
+    U["ui-sdk --ui-* mapping"]:::planned
+    P --> S --> C
+    S --> U
+  end
+  subgraph LIGHT["Light, on main"]
+    L1["paper #F3EDE4 · card #FFF9F0 · ink #1F1B16"]:::light
+    L2["teal #0F5C50 · line-ui #5E8782"]:::light
+  end
+  subgraph DARK["Dark, on main (inactive until token PR 4)"]
+    D1["paper #16120D · card #221D18 · surface-raised #29241F · ink #F1ECE4"]:::dark
+    D2["teal #55AA9A with on-teal #081613 · line-ui #658E89"]:::dark
+  end
+  subgraph SWITCH["Theme switch"]
+    direction LR
+    W0["On main: root color-scheme light; dark only via data-theme=dark; hex fallback when light-dark() is missing"]:::note
+    W1["Planned, PR 4: root color-scheme 'light dark', follows the system"]:::planned
+    W2["Planned, PR 4: data-theme light or dark overrides; print stays light"]:::planned
+    W0 --> W1 --> W2
+  end
+  subgraph START["Starting screen, issue #79 (S1 to S10)"]
+    A["Six app-type cards: website · web app · SaaS · game · Three.js · mobile (shared tokens, no per-type colour)"]:::light
+    A1["Rest: --card + --line-ui · Selected: --tint + 2px --teal edge + check · Focus: teal outline (planned --ring)"]:::light
+    A2["Prompt input: --card, --line-ui, linked tokens in --tint · Canvas progress: stage gem wash and glow"]:::light
+    A --> A1
+    A --> A2
+  end
+  SRC --> MAIN
+  MAIN --> LIGHT
+  MAIN --> DARK
+  MAIN -.-> PLANNED
+  LIGHT --> SWITCH
+  DARK --> SWITCH
+  SWITCH -- "dark appears with no screen change" --> START
+  R["Both themes: gem mid never a text fill · citrine mid never behind type · slice 1 (routing-card removal) restyles nothing"]:::note
+  START --- R
+  style MAIN fill:#F3EDE4,stroke:#BCA753
+  style PLANNED fill:#F3EDE4,stroke:#8A8376,stroke-dasharray:5 4
+  style LIGHT fill:#F3EDE4,stroke:#5E8782
+  style DARK fill:#16120D,stroke:#658E89,color:#F1ECE4
+  style SWITCH fill:#F3EDE4,stroke:#BCA753
+  style START fill:#F3EDE4,stroke:#5E8782

@@ -1,0 +1,165 @@
+ink on sapphire-light (dark wash)                                 11.36  need 4.5  pass 
+muted on sapphire-light (dark wash)                                6.43  need 4.5  pass 
+ink on emerald-light (dark wash)                                  11.14  need 4.5  pass 
+muted on emerald-light (dark wash)                                 6.31  need 4.5  pass 
+ink on amethyst-light (dark wash)                                 11.53  need 4.5  pass 
+muted on amethyst-light (dark wash)                                6.53  need 4.5  pass 
+ink on topaz-light (dark wash)                                    11.49  need 4.5  pass 
+muted on topaz-light (dark wash)                                   6.51  need 4.5  pass 
+ink on pearl-light (dark wash)                                    11.41  need 4.5  pass 
+muted on pearl-light (dark wash)                                   6.46  need 4.5  pass 
+ink on garnet-light (dark wash)                                   11.56  need 4.5  pass 
+muted on garnet-light (dark wash)                                  6.55  need 4.5  pass 
+ink on aquamarine-light (dark wash)                               11.23  need 4.5  pass 
+muted on aquamarine-light (dark wash)                              6.36  need 4.5  pass 
+ink on peridot-light (dark wash)                                  11.24  need 4.5  pass 
+muted on peridot-light (dark wash)                                 6.36  need 4.5  pass 
+ink on citrine-light (dark wash)                                  11.37  need 4.5  pass 
+muted on citrine-light (dark wash)                                 6.44  need 4.5  pass 
+ink on ruby-light (dark wash)                                     11.64  need 4.5  pass 
+muted on ruby-light (dark wash)                                    6.59  need 4.5  pass 
+ink on onyx-light (dark wash)                                     11.41  need 4.5  pass 
+muted on onyx-light (dark wash)                                    6.46  need 4.5  pass 
+ink on rose-quartz-light (dark wash)                              11.56  need 4.5  pass 
+muted on rose-quartz-light (dark wash)                             6.55  need 4.5  pass 
+sapphire-mid on dark paper                                         6.00  need 3.0  pass 
+sapphire-mid on dark card                                          5.38  need 3.0  pass 
+sapphire-mid on dark inset                                         5.72  need 3.0  pass 
+sapphire-mid on own dark wash (pip or border)                      4.30  need 3.0  pass 
+emerald-mid on dark paper                                          6.74  need 3.0  pass 
+emerald-mid on dark card                                           6.04  need 3.0  pass 
+emerald-mid on dark inset                                          6.43  need 3.0  pass 
+emerald-mid on own dark wash (pip or border)                       4.74  need 3.0  pass 
+amethyst-mid on dark paper                                         5.99  need 3.0  pass 
+amethyst-mid on dark card                                          5.36  need 3.0  pass 
+amethyst-mid on dark inset                                         5.71  need 3.0  pass 
+amethyst-mid on own dark wash (pip or border)                      4.35  need 3.0  pass 
+topaz-mid on dark paper                                            6.60  need 3.0  pass 
+topaz-mid on dark card                                             5.91  need 3.0  pass 
+topaz-mid on dark inset                                            6.29  need 3.0  pass 
+topaz-mid on own dark wash (pip or border)                         4.78  need 3.0  pass 
+pearl-mid on dark paper                                            6.99  need 3.0  pass 
+pearl-mid on dark card                                             6.26  need 3.0  pass 
+pearl-mid on dark inset                                            6.66  need 3.0  pass 
+pearl-mid on own dark wash (pip or border)                         5.03  need 3.0  pass 
+garnet-mid on dark paper                                           5.10  need 3.0  pass 
+garnet-mid on dark card                                            4.57  need 3.0  pass 
+garnet-mid on dark inset                                           4.87  need 3.0  pass 
+garnet-mid on own dark wash (pip or border)                        3.72  need 3.0  pass 
+aquamarine-mid on dark paper                                       6.70  need 3.0  pass 
+aquamarine-mid on dark card                                        6.01  need 3.0  pass 
+aquamarine-mid on dark inset                                       6.39  need 3.0  pass 
+aquamarine-mid on own dark wash (pip or border)                    4.75  need 3.0  pass 
+peridot-mid on dark paper                                          7.13  need 3.0  pass 
+peridot-mid on dark card                                           6.39  need 3.0  pass 
+peridot-mid on dark inset                                          6.80  need 3.0  pass 
+peridot-mid on own dark wash (pip or border)                       5.05  need 3.0  pass 
+citrine-mid on dark paper                                          7.80  need 3.0  pass 
+citrine-mid on dark card                                           6.99  need 3.0  pass 
+citrine-mid on dark inset                                          7.45  need 3.0  pass 
+citrine-mid on own dark wash (pip or border)                       5.60  need 3.0  pass 
+ruby-mid on dark paper                                             5.45  need 3.0  pass 
+ruby-mid on dark card                                              4.89  need 3.0  pass 
+ruby-mid on dark inset                                             5.20  need 3.0  pass 
+ruby-mid on own dark wash (pip or border)                          4.00  need 3.0  pass 
+onyx-mid on dark paper                                             4.34  need 3.0  pass 
+onyx-mid on dark card                                              3.89  need 3.0  pass 
+onyx-mid on dark inset                                             4.14  need 3.0  pass 
+onyx-mid on own dark wash (pip or border)                          3.12  need 3.0  pass 
+rose-quartz-mid on dark paper                                      6.44  need 3.0  pass 
+rose-quartz-mid on dark card                                       5.78  need 3.0  pass 
+rose-quartz-mid on dark inset                                      6.15  need 3.0  pass 
+rose-quartz-mid on own dark wash (pip or border)                   4.70  need 3.0  pass 
+ink on paper                                                      15.85  need 4.5  pass 
+ink on card                                                       14.21  need 4.5  pass 
+ink on inset                                                      15.13  need 4.5  pass 
+ink on tint                                                       12.10  need 4.5  pass 
+ink on tint-strong                                                10.79  need 4.5  pass 
+ink on surface-raised                                             13.07  need 4.5  pass 
+muted on paper                                                     8.98  need 4.5  pass 
+muted on card                                                      8.04  need 4.5  pass 
+muted on inset                                                     8.56  need 4.5  pass 
+muted on tint                                                      6.85  need 4.5  pass 
+muted on tint-strong                                               6.11  need 4.5  pass 
+muted on surface-raised                                            7.40  need 4.5  pass 
+teal text on paper                                                 6.75  need 4.5  pass 
+teal text on card                                                  6.05  need 4.5  pass 
+teal text on inset                                                 6.44  need 4.5  pass 
+teal text on tint                                                  5.15  need 4.5  pass 
+teal text on tint-strong                                           4.59  need 4.5  pass 
+teal text on surface-raised                                        5.56  need 4.5  pass 
+on-teal on teal                                                    6.70  need 4.5  pass 
+on-teal on teal-hover                                              8.38  need 4.5  pass 
+ring (teal) on paper                                               6.75  need 3    pass 
+ring (teal) on card                                                6.05  need 3    pass 
+ring (teal) on inset                                               6.44  need 3    pass 
+ring (teal) on tint                                                5.15  need 3    pass 
+ring (teal) on tint-strong                                         4.59  need 3    pass 
+teal fill vs paper                                                 6.75  need 3    pass 
+teal fill vs card                                                  6.05  need 3    pass 
+line-ui edge on paper                                              5.13  need 3    pass 
+line-ui edge on card                                               4.60  need 3    pass 
+line-ui edge on inset                                              4.90  need 3    pass 
+line-ui edge on tint                                               3.92  need 3    pass 
+line-ui edge on tint-strong                                        3.49  need 3    pass 
+line-ui edge on surface-raised                                     4.23  need 3    pass 
+ink on danger wash (ruby light)                                   11.64  need 4.5  pass 
+ink on danger wash hover                                          10.25  need 4.5  pass #502C2F
+ink on danger wash pressed                                         9.27  need 4.5  pass #5A3135
+ruby-mid border on danger wash                                     4.00  need 3    pass 
+ruby-mid border on danger wash hover                               3.52  need 3    pass #502C2F
+ruby-mid border on danger wash pressed                             3.19  need 3    pass #5A3135
+ruby-mid border on card                                            4.89  need 3    pass 
+ruby-mid border on paper                                           5.45  need 3    pass 
+deprecated --danger on card                                        6.90  need 4.5  pass #E29098
+deprecated --danger on ruby wash                                   5.66  need 4.5  pass #E29098
+sapphire glow on paper (decoration only)                           1.48  need -    pass #2D343E
+emerald glow on paper (decoration only)                            1.55  need -    pass #2B3A2A
+amethyst glow on paper (decoration only)                           1.49  need -    pass #3C303A
+topaz glow on paper (decoration only)                              1.53  need -    pass #443220
+pearl glow on paper (decoration only)                              1.56  need -    pass #3C362F
+garnet glow on paper (decoration only)                             1.42  need -    pass #412B28
+aquamarine glow on paper (decoration only)                         1.53  need -    pass #273937
+peridot glow on paper (decoration only)                            1.57  need -    pass #373923
+citrine glow on paper (decoration only)                            1.62  need -    pass #41391F
+ruby glow on paper (decoration only)                               1.44  need -    pass #462A29
+onyx glow on paper (decoration only)                               1.36  need -    pass #312D28
+rose-quartz glow on paper (decoration only)                        1.52  need -    pass #443030
+dark ink on citrine mid (info: citrine mid never behind type)      7.80  need 4.5  pass 
+ink on citrine mid (info)                                          2.03  need 4.5  FAIL 
+muted on ruby wash hover (info: ink only)                          5.80  need 4.5  pass #502C2F
+ruby-mid as text on card (info: banned by rule)                    4.89  need 4.5  pass 
+ink on paper under scrim rgba(6,4,2,0.6)                          16.82  need 4.5  pass #0C0A06
+
+FAILURES: 1 of 132
+
+DARK VALUES
+paper #16120D
+card #221D18
+inset #1C1712
+tint #172F2A
+tint-strong #1A3832
+ink #F1ECE4
+muted #BBB3A6
+disabled #7A736A
+teal #55AA9A
+teal-hover #64BEAD
+on-teal #081613
+line-ui #658E89
+warm-line #322D26
+teal-line #335450
+surface-raised #29241F
+scrim-hex #060402
+sapphire mid #7094C8 light #223043 glow rgba(112,148,200,0.26)
+emerald mid #65AA7B light #1C3624 glow rgba(101,170,123,0.26)
+amethyst mid #A985B9 light #37293E glow rgba(169,133,185,0.26)
+topaz mid #C78E56 light #3F2A16 glow rgba(199,142,86,0.26)
+pearl mid #A79D90 light #342E26 glow rgba(167,157,144,0.26)
+garnet mid #BC7173 light #412727 glow rgba(188,113,115,0.26)
+aquamarine mid #56A7B0 light #103539 glow rgba(86,167,176,0.26)
+peridot mid #94A860 light #2B3318 glow rgba(148,168,96,0.26)
+citrine mid #BCA753 light #362F10 glow rgba(188,167,83,0.26)
+ruby mid #D06D78 light #432528 glow rgba(208,109,120,0.26)
+onyx mid #7F7973 light #332E2A glow rgba(127,121,115,0.26)
+rose-quartz mid #C78693 light #40272C glow rgba(199,134,147,0.26)
+danger-wash-hover #502C2F pressed #5A3135 deprecated-danger #E29098
