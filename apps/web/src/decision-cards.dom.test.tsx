@@ -244,17 +244,23 @@ describe("decision cards on the screen", () => {
     expect(selectedToken()).toBe("hosting:own-server");
   });
 
-  it("shows the routing section only when What is in my words, collapsed, with no extra step", async () => {
+  it("In my words on What shows no fleet-routing card", async () => {
     expect(document.querySelector("[data-slot='routing-decisions']")).toBeNull();
+    expect(document.querySelector(".routing-toggle")).toBeNull();
     await act(async () => radio("own").click());
-    const toggle = document.querySelector<HTMLButtonElement>(".routing-toggle");
-    expect(toggle?.textContent).toBe("Routing decisions · 7");
-    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
-    const controls = toggle?.getAttribute("aria-controls");
-    expect(controls).toBeTruthy();
-    expect(document.getElementById(controls ?? "")).not.toBeNull();
-    expect(document.querySelectorAll("[data-slot='decision-card']")).toHaveLength(7);
-    await act(async () => radio("website").click());
     expect(document.querySelector("[data-slot='routing-decisions']")).toBeNull();
+    expect(document.querySelector(".routing-toggle")).toBeNull();
+    expect(document.querySelectorAll("[data-slot='decision-card']")).toHaveLength(0);
+    const area = [...document.querySelectorAll("textarea")].find(
+      (item) => item.labels?.[0]?.textContent === "Describe what you are making",
+    );
+    if (!(area instanceof HTMLTextAreaElement)) throw new Error("Missing own words");
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
+      setter?.call(area, "A short brief");
+      area.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    expect(document.body.textContent).not.toContain("Bot design owner");
+    expect(document.querySelector("[data-choice='bot-design-owner:dr-eggbot']")).toBeNull();
   });
 });

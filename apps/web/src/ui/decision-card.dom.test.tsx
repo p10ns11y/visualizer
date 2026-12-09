@@ -1,9 +1,8 @@
-import { answerQuestion, answersOf, cardSpec, decide, noteDecision, ownChoice, type Decisions } from "@visualizer/core";
+import { cardSpec, decide, noteDecision, type Decisions } from "@visualizer/core";
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DecisionCard, RoutingDecisions } from "./decision-card.js";
-import { DecisionsProvider } from "./decisions.js";
+import { DecisionCard } from "./decision-card.js";
 
 const hosting = cardSpec("hosting");
 if (hosting === undefined) throw new Error("hosting card missing");
@@ -136,88 +135,5 @@ describe("decision card", () => {
       await new Promise((resolve) => setTimeout(resolve, 60));
     });
     expect(card?.hasAttribute("data-starting-style")).toBe(false);
-  });
-});
-
-function Routing({ what }: { what: string | undefined }) {
-  const [records, setRecords] = useState<Decisions>({});
-  const answers = what === undefined ? {} : answerQuestion(answersOf({}), "what", what);
-  return (
-    <DecisionsProvider
-      value={{
-        records,
-        choose: (card, choice) => {
-          setRecords((held) => decide(held, card, choice));
-          return true;
-        },
-        note: () => undefined,
-        confirm: () => undefined,
-      }}
-    >
-      <RoutingDecisions answers={answers} />
-    </DecisionsProvider>
-  );
-}
-
-describe("routing decisions", () => {
-  let root: Root;
-  let host: HTMLDivElement;
-
-  beforeEach(() => {
-    (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-    Element.prototype.getAnimations = () => [];
-    host = document.createElement("div");
-    document.body.append(host);
-    root = createRoot(host);
-  });
-
-  afterEach(() => {
-    act(() => root.unmount());
-    host.remove();
-  });
-
-  it("is absent unless What is in my words", () => {
-    act(() => root.render(<Routing what={undefined} />));
-    expect(document.querySelector("[data-slot='routing-decisions']")).toBeNull();
-    act(() => root.render(<Routing what="website" />));
-    expect(document.querySelector("[data-slot='routing-decisions']")).toBeNull();
-  });
-
-  it("is one collapsed trigger counting 7, with a focusable list of 7 cards once opened", () => {
-    act(() => root.render(<Routing what={ownChoice} />));
-    const toggle = document.querySelector<HTMLButtonElement>(".routing-toggle");
-    expect(toggle?.textContent).toBe("Routing decisions · 7");
-    expect(toggle?.getAttribute("aria-expanded")).toBe("false");
-    const controls = toggle?.getAttribute("aria-controls");
-    expect(controls).toBeTruthy();
-    const panel = document.getElementById(controls ?? "");
-    expect(panel).not.toBeNull();
-    expect(panel?.hidden || panel?.getAttribute("hidden") !== null).toBe(true);
-    expect(panel?.querySelectorAll("[data-slot='decision-card']")).toHaveLength(7);
-    act(() => toggle?.click());
-    expect(toggle?.getAttribute("aria-expanded")).toBe("true");
-    expect(document.getElementById(controls ?? "")).toBe(panel);
-    expect(panel?.hidden).toBe(false);
-    expect(document.querySelectorAll("[data-slot='decision-card']")).toHaveLength(7);
-    const list = document.querySelector(".routing-list");
-    expect(list?.getAttribute("tabindex")).toBe("0");
-    expect(list?.getAttribute("aria-label")).toBe("Routing decisions");
-    expect([...document.querySelectorAll("[data-slot='decision-card']")].map((item) => item.getAttribute("data-card"))).toEqual([
-      "bot-design-owner",
-      "build-ask-path",
-      "company-audit-record-writer",
-      "creative-room-lead",
-      "cross-domain-poster",
-      "plsi-outbound-approval",
-      "x-topic-tracking",
-    ]);
-  });
-
-  it("counts the decided cards in the trigger", () => {
-    act(() => root.render(<Routing what={ownChoice} />));
-    act(() => document.querySelector<HTMLButtonElement>(".routing-toggle")?.click());
-    const pick = document.querySelector<HTMLElement>("[data-choice='x-topic-tracking:tibot']");
-    act(() => pick?.click());
-    expect(document.querySelector(".routing-toggle")?.textContent).toBe("Routing decisions · 1 of 7");
   });
 });

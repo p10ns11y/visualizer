@@ -8,7 +8,6 @@ import {
   listedGaps,
   openDecisionList,
   openDecisionWarning,
-  routingCardsVisible,
   settleDecision,
   type Answers,
   type Decisions,
@@ -23,7 +22,6 @@ import { copyHandoff, downloadHandoff, downloadSkeleton } from "./handoff-file.j
 import { HandoffMark } from "./handoff-mark.js";
 import { FrameChrome } from "./motion/chrome.js";
 import { useDecisions } from "./ui/decisions.js";
-import { RoutingPanel, RoutingShell, RoutingTrigger } from "./ui/decision-card.js";
 import { GapCards } from "./ui/gap-card.js";
 
 function exportHandoff(
@@ -85,23 +83,16 @@ export function HandoffView({
     );
   }
   const { json, skeleton } = files;
-  const routingOn = routingCardsVisible(answers);
   return (
     <div className="handoff" data-handoff="true">
-      <RoutingShell answers={answers} hasGaps={cards.length > 0}>
-        {warning === "" && !routingOn ? null : (
-          <div className="handoff-alert">
-            {warning === "" ? null : (
-              <p className="handoff-warning" data-open-warning="" role="status" tabIndex={-1}>
-                {warning}
-              </p>
-            )}
-            <RoutingTrigger place="chrome" />
-            <RoutingTrigger place="inline" />
-          </div>
-        )}
-        <RoutingPanel />
-        <FrameChrome>
+      {warning === "" ? null : (
+        <div className="handoff-alert">
+          <p className="handoff-warning" data-open-warning="" role="status" tabIndex={-1}>
+            {warning}
+          </p>
+        </div>
+      )}
+      <FrameChrome>
           <div className="handoff-card" data-moment={moment === "" ? undefined : moment}>
             <div className="handoff-actions">
               <Button
@@ -152,14 +143,12 @@ export function HandoffView({
               </pre>
             </HandoffMark>
           </div>
-        </FrameChrome>
-        <GapCards
-          gaps={cards}
-          answers={answers}
-          routingTrigger={false}
-          onSettle={(id) => onDesign((current) => settleDecision(current, id))}
-        />
-      </RoutingShell>
+      </FrameChrome>
+      <GapCards
+        gaps={cards}
+        answers={answers}
+        onSettle={(id) => onDesign((current) => settleDecision(current, id))}
+      />
     </div>
   );
 }

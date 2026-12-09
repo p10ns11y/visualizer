@@ -1,5 +1,5 @@
 import { normalizeText } from "../handoff/export.js";
-import { nextSeq, ownChoice, questionIds, type Answers, type Decision, type Hand, type QuestionId } from "./questions.js";
+import { knownAnswer, nextSeq, ownChoice, questionIds, type Answers, type Decision, type Hand, type QuestionId } from "./questions.js";
 
 export function wordsOf(answers: Answers, id: QuestionId): string {
   return answers[id]?.note ?? "";
@@ -24,6 +24,7 @@ export function hasAnswers(answers: Answers): boolean {
 export function setWords(answers: Answers, id: QuestionId, text: string, by: Hand): Answers {
   const clean = normalizeText(text);
   const held = answers[id];
+  if (id === "what" && held?.choice !== ownChoice && knownAnswer("what", held?.choice) === undefined) return answers;
   if (clean === (held?.note ?? "")) return answers;
   const seq = nextSeq(answers);
   const next: Decision =

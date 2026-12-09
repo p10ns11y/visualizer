@@ -48,41 +48,7 @@ export const gapCards = {
   ]),
 } as const satisfies Record<DecisionId, CardSpec>;
 
-export const routingCards: readonly CardSpec[] = [
-  spec("bot-design-owner", "Which bot designs new bots? The other stands by and owns nothing.", [
-    ["dr-eggbot", "Dr Eggbot"],
-    ["dr-eggbot-v2", "Dr Eggbot v2"],
-  ]),
-  spec("build-ask-path", "How does a non-Pro desk send a build ask to Fleet Desk?", [
-    ["direct-to-fleet-cc-cos", "Direct, copy Chief of Staff"],
-    ["via-cos", "Via Chief of Staff"],
-  ]),
-  spec("company-audit-record-writer", "Who writes company scam-audit rows into the Ensembly record?", [
-    ["ensembly", "Ensembly"],
-    ["kanithanj-desk", "Kanithanj Desk"],
-  ]),
-  spec("creative-room-lead", "Who posts for the Creative room, since no Director bot exists?", [
-    ["chief-of-staff", "Chief of Staff"],
-    ["creator", "Creator"],
-  ]),
-  spec("cross-domain-poster", "Who posts to Peramanathan when an item spans two rooms?", [
-    ["chief-of-staff", "Chief of Staff"],
-    ["initiating-lead", "Initiating lead"],
-  ]),
-  spec("plsi-outbound-approval", "How does Peramanathan approve PLSI outbound sends?", [
-    ["each", "Each send"],
-    ["recipient-list", "Recipient list"],
-  ]),
-  spec("x-topic-tracking", "Who tracks custom X topics beyond mentions?", [
-    ["frontier-desk", "Frontier Desk"],
-    ["tibot", "Tibot"],
-  ]),
-];
-
-const catalog = new Map<string, CardSpec>([
-  ...decisionIds.map((id) => [id, gapCards[id]] as const),
-  ...routingCards.map((card) => [card.id, card] as const),
-]);
+const catalog = new Map<string, CardSpec>(decisionIds.map((id) => [id, gapCards[id]] as const));
 
 export function cardSpec(id: string): CardSpec | undefined {
   return catalog.get(id);

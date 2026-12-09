@@ -9,12 +9,12 @@
         },
         "decisions": [
           {
-            "card": "build-ask-path",
-            "choice": "via-cos"
+            "card": "layout",
+            "choice": "grid"
           },
           {
-            "card": "bot-design-owner",
-            "choice": "dr-eggbot-v2"
+            "card": "hosting",
+            "choice": "static-host"
           }
         ]
       },
@@ -25,16 +25,16 @@
         },
         "decisions": [
           {
-            "card": "bot-design-owner",
-            "choice": "dr-eggbot"
+            "card": "hosting",
+            "choice": "app-platform"
           },
           {
-            "card": "build-ask-path",
-            "choice": "via-cos"
+            "card": "layout",
+            "choice": "grid"
           },
           {
-            "card": "bot-design-owner",
-            "choice": "dr-eggbot-v2"
+            "card": "hosting",
+            "choice": "static-host"
           }
         ]
       }

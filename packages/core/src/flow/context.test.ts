@@ -55,9 +55,11 @@ describe("context", () => {
     const settled = settleDecision(emptyDesign, "hosting");
     expect(liveDecisions({ answers: {}, decisions, design: settled })).toBe(decisions);
     expect(Object.keys(liveDecisions({ answers: {}, decisions, design: emptyDesign }))).toEqual([]);
-    const routing = decide({}, "x-topic-tracking", "tibot");
+    const routing = {
+      "x-topic-tracking": { card: "x-topic-tracking", choice: "tibot", by: "human" as const, seq: 1 },
+    };
     const own = answerQuestion({}, "what", ownChoice);
-    expect(Object.keys(liveDecisions({ answers: own, decisions: routing, design: emptyDesign }))).toEqual(["x-topic-tracking"]);
+    expect(Object.keys(liveDecisions({ answers: own, decisions: routing, design: emptyDesign }))).toEqual([]);
     expect(Object.keys(liveDecisions({ answers: answersOf({ what: "website" }), decisions: routing, design: emptyDesign }))).toEqual([]);
   });
 

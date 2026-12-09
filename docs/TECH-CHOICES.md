@@ -772,3 +772,20 @@ All are workspace-private and not published: `packages/core/src/decide/cards.ts`
 
 - [x] Record the lookup. Leave `README.md`, `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md`, `docs/TEST-SUITE.md`, and both verification skills in place. This step does not change a flow, a boundary, or a test command. Leave the formal sync commit in place.
 
+## Remove the seven fleet-routing cards
+
+- **Chosen:** Delete the routing card list from the existing TypeScript catalog in `packages/core/src/decide/cards.ts`. `liveDecisions` keeps a settled gap card only. `setWords` on What returns the same answers when no choice is held, so free text does not invent choice `own`. No new package. Stay on TypeScript `^5.9.2` (installed `5.9.3`), Vitest `3.2.7`, Zod `^4.1.12`, and pnpm `10.33.4`.
+- **Why:** Those seven cards are what free text on What used to open. Deleting the list removes them from the page and from the hashed handoff. The pinned compiler and test runner already cover that deletion.
+- **Basis:** Lookup on 2026-12-09, before the edit. `npm view typescript version` returned `7.0.2`. `npm view vitest version` returned `5.1.2`. `npm view zod version` returned `4.6.7`. The repo already typechecks and tests this catalog with the pinned tools.
+- **Latest trends checked before choosing:** Yes, on 2026-12-09, before the edit. Compared a TypeScript 7 or Vitest 5 upgrade with staying on the pins. The newer majors exist. This step only deletes catalog data and the tests that named those cards, so the pins stay. pnpm printed an upgrade notice to `12.28.0`. This step stays on `10.33.4`.
+
+### Head Plan
+
+- [x] Remove `routingCards` and the callers that showed them or copied them into the handoff.
+- [x] Free text on What does not set choice `own`.
+- [x] Regenerate the hard-problem-full fixture digest.
+
+### Tail Plan
+
+- [x] Record the lookup. Update `docs/CRITICAL-FLOWS.md` where it named a routing card. Leave `README.md`, `docs/ARCHITECTURE-LAYERS.md`, `docs/TEST-SUITE.md`, and both verification skills in place. This step does not change `flowMachine`, `stateVersion`, or a test command. Leave the formal sync commit in place.
+

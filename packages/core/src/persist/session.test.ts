@@ -372,7 +372,10 @@ describe("steps in the stored session", () => {
   });
 
   it("counts a typed note as work, and discards a malformed record", () => {
-    const typed = { ...sample(), flow: createFlow(), answers: setWords({}, "what", "x", "human"), tools: emptyTools, design: emptyDesign, modelId: "" };
+    const ignored = { ...sample(), flow: createFlow(), answers: setWords({}, "what", "x", "human"), tools: emptyTools, design: emptyDesign, modelId: "" };
+    expect(ignored.answers.what).toBeUndefined();
+    expect(isFreshSession(ignored)).toBe(true);
+    const typed = { ...sample(), flow: createFlow(), answers: setWords({}, "who", "x", "human"), tools: emptyTools, design: emptyDesign, modelId: "" };
     expect(isFreshSession(typed)).toBe(false);
     const raw = JSON.parse(JSON.stringify({ version: 1, ...sample() })) as { answers: Record<string, unknown> };
     for (const bad of [

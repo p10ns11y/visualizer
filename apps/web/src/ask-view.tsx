@@ -17,7 +17,6 @@ import { AskMark } from "./ask-mark.js";
 import { FitMockup } from "./ui/fit-mock.js";
 import { GapCards } from "./ui/gap-card.js";
 import { FrameNodeView, PreviewFrame } from "./ui/preview-frame.js";
-import { RoutingPanel, RoutingShell, RoutingTrigger } from "./ui/decision-card.js";
 import { QuestionStepper } from "./ui/question-stepper.js";
 
 function whatLabel(value: string | undefined): string {
@@ -163,30 +162,20 @@ export function AskView({
   moment?: string;
 }) {
   const what = knownAnswer("what", answers.what?.choice);
-  const hasGaps = cards.length > 0;
   return (
-    <RoutingShell answers={answers} hasGaps={hasGaps}>
-      <div className="ask" data-ask="true">
-        <div className="preview" data-preview={what ?? (answers.what !== undefined ? "text" : "empty")}>
-          <LiveFrame answers={answers} gaps={gaps} loading={loading} moment={moment} />
+    <div className="ask" data-ask="true">
+      <div className="preview" data-preview={what ?? (answers.what !== undefined ? "text" : "empty")}>
+        <LiveFrame answers={answers} gaps={gaps} loading={loading} moment={moment} />
+      </div>
+      <div className="ask-body">
+        <div className="questions" data-questions="true">
+          <p className="micro">Questions · {questions.length}</p>
+          <QuestionStepper answers={chips} onAnswer={onAnswer} onWords={onWords} />
         </div>
-        <div className="ask-body">
-          <div className="questions" data-questions="true">
-            <p className="micro">Questions · {questions.length}</p>
-            <QuestionStepper answers={chips} onAnswer={onAnswer} onWords={onWords} />
-            {hasGaps ? null : (
-              <div className="questions-foot">
-                <RoutingTrigger place="chrome" />
-              </div>
-            )}
-          </div>
-          <div className="ask-gaps">
-            <GapCards gaps={cards} answers={answers} onSettle={onSettle} />
-            <RoutingTrigger place="inline" />
-            <RoutingPanel />
-          </div>
+        <div className="ask-gaps">
+          <GapCards gaps={cards} answers={answers} onSettle={onSettle} />
         </div>
       </div>
-    </RoutingShell>
+    </div>
   );
 }
