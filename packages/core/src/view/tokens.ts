@@ -1,4 +1,4 @@
-import type { FlowStage } from "../flow/schema.js";
+import { stageGem } from "./transition-for.js";
 
 export const gemIds = [
   "sapphire",
@@ -244,14 +244,6 @@ const gemOnlyPairs: Record<string, Pair> = {
 };
 
 const themePairs: Record<string, Pair> = { ...colorPairs, ...gemOnlyPairs };
-
-export const stageGem = {
-  asking: "sapphire",
-  editing: "emerald",
-  choosingTools: "amethyst",
-  building: "topaz",
-  done: "pearl",
-} as const satisfies Record<FlowStage, GemId>;
 
 type Tone = "mid" | "light" | "glow";
 

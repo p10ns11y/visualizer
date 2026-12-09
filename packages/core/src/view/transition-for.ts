@@ -31,13 +31,17 @@ type Place = {
   mode: FlowMode;
 };
 
-const stageGem: Record<FlowStage, GemId> = {
+export const stageGem: Record<FlowStage, GemId> = {
   asking: "sapphire",
   editing: "emerald",
   choosingTools: "amethyst",
   building: "topaz",
   done: "pearl",
 };
+
+export function stageEdge(stage: FlowStage): string {
+  return `var(--gem-${stageGem[stage]}-glow)`;
+}
 
 export function stageNodeId(stage: FlowStage, motion: FlowMotion): string {
   if (stage === "done") return "#flow.stage.done";

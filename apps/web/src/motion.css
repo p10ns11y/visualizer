@@ -334,8 +334,8 @@ label[data-slot="card"]::after,
   animation-duration: var(--dur-stage);
 }
 
-::view-transition-group(.vt-enter-forward),
-::view-transition-group(.vt-exit-forward),
+:root::view-transition-group(.vt-enter-forward),
+:root::view-transition-group(.vt-exit-forward),
 ::view-transition-group(.vt-enter-fade),
 ::view-transition-group(.vt-exit-fade),
 :root::view-transition-group(.vt-enter-back),
