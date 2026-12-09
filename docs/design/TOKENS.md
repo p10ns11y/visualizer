@@ -1,70 +1,70 @@
 # Design tokens: light, dark and the theme switch
 
-Source of truth: `apps/web/src/tokens.ts`. Every colour token holds `{ light, dark }`. The generator writes `tokens.css` in `light-dark()` form, plus a hex fallback for browsers without it. Rules are in `DESIGN-SYSTEM.md`. The full light and dark spec, with every contrast ratio, is in [`TOKEN-LAYER-PLAN.md`](TOKEN-LAYER-PLAN.md), and the scripts that check it are in `docs/evidence/token-layer/`.
+Source of truth: `packages/core/src/view/tokens.ts`. Every colour token holds `{ light, dark }`. `pnpm tokens:write` generates `apps/web/src/tokens.css` from it, with `light-dark()` values and a hex fallback for browsers without it. Rules are in `DESIGN-SYSTEM.md`. [`TOKEN-LAYER-PLAN.md`](TOKEN-LAYER-PLAN.md) is the plan for the token PRs; where it differs from `tokens.css` on main, main is right. Planned names are marked as planned below.
 
 ![Design token overview](../diagrams/design-tokens.svg)
 
-The image is rendered from `docs/diagrams/design-tokens.mmd`.
+The image is rendered from `docs/diagrams/design-tokens.mmd`. Dashed boxes are planned.
 
-## Tiers
+## On main today
 
 ```mermaid
 flowchart LR
-  subgraph SRC["tokens.ts (one source)"]
-    PAIR["{ light, dark } per colour"]
-  end
-  subgraph PRIM["Primitive tier: --p-*"]
-    PP["--p-paper, --p-teal, --p-ink"]
-    PG["--p-gem-&lt;id&gt;-mid, light wash, glow (12 gems)"]
-  end
-  subgraph SEM["Semantic tier: --role"]
-    S1["--bg, --surface, --fg, --muted"]
-    S2["--primary, --ring, --edge-control, --tint"]
-    S3["--gem-&lt;id&gt;-*, --stage-*, --moment-*"]
-  end
-  subgraph COMP["Component tier"]
-    C1["--button-*, --input-edge, --log-pip-*"]
-  end
-  UI["ui-sdk --ui-* (mapped at semantic tier)"]
-  PAIR --> PRIM --> SEM --> COMP
-  SEM --> UI
+  SRC["packages/core/src/view/tokens.ts"] -->|"pnpm tokens:write"| CSS["apps/web/src/tokens.css"]
+  CSS --> N["--paper --card --surface-raised --inset --tint --tint-strong --ink --muted --disabled --scrim"]
+  CSS --> E["--teal --teal-hover --on-teal --line-ui --teal-line --warm-line"]
+  CSS --> G["--gem-id, --gem-id-light, --gem-id-glow"]
+  G --> R["--stage-* --actor-agent-* --moment-*"]
 ```
 
-## Light and dark values
+## Light and dark values on main
 
 ```mermaid
 flowchart TB
   subgraph LIGHT["Light (color-scheme: light)"]
     L1["paper #F3EDE4 · card #FFF9F0 · ink #1F1B16"]
     L2["teal #0F5C50, primary action"]
-    L3["edge-control #5E8782"]
+    L3["line-ui #5E8782"]
   end
   subgraph DARK["Dark (color-scheme: dark)"]
-    D1["paper #16120D · card #221D18 · raised #29241F · ink #F1ECE4"]
-    D2["teal #55AA9A, text #081613"]
-    D3["edge-control #658E89"]
+    D1["paper #16120D · card #221D18 · surface-raised #29241F · ink #F1ECE4"]
+    D2["teal #55AA9A, on-teal #081613"]
+    D3["line-ui #658E89"]
   end
-  RULES["Both themes: gem mid never as text fill · citrine mid never behind type · selection = tint + 2px primary edge + label"]
+  RULES["Both themes: gem mid never as text fill · citrine mid never behind type"]
   LIGHT --- RULES --- DARK
 ```
 
-## Theme switch (token PR 4)
+## Planned (token PRs 2–6)
+
+None of these names is in `tokens.css` yet.
+
+```mermaid
+flowchart LR
+  P["Primitive: --p-*"] --> S["Semantic: --bg --surface --fg --primary --ring --edge-control"]
+  S --> C["Component: --button-* --input-edge --log-pip-*"]
+  S --> U["ui-sdk --ui-* mapping"]
+```
+
+Today `--line-ui` is the control edge, `--teal` is the primary action and the focus outline, and `--card` is the surface.
+
+## Theme switch
 
 ```mermaid
 stateDiagram-v2
-  [*] --> LightOnly: PRs 1 to 3
-  LightOnly: root color-scheme light, dark only via data-theme="dark" in tests and the state sheet
-  LightOnly --> System: PR 4 merges
+  [*] --> LightOnly: on main
+  LightOnly: root color-scheme light, dark only via data-theme="dark"
+  LightOnly --> System: token PR 4 (planned)
   System: root color-scheme "light dark", follows prefers-color-scheme
   System --> ForcedLight: switch sets data-theme="light"
   System --> ForcedDark: switch sets data-theme="dark"
   ForcedLight --> System: switch to system
   ForcedDark --> System: switch to system
   note right of System
-    Fallback without light-dark(): hex on :root,
-    dark hex under prefers-color-scheme and [data-theme="dark"].
-    Print stays light. The Excalidraw canvas always runs theme="light"
-    and gets exact colours from themes.light or themes.dark.
+    On main the hex fallback sits in an @supports not (light-dark()) block:
+    hex on :root, dark hex under :root[data-theme="dark"].
+    Print stays light (planned). The Excalidraw canvas always runs
+    theme="light" and gets exact colours from themes.light or themes.dark (planned).
   end note
 ```
 
@@ -72,20 +72,20 @@ stateDiagram-v2
 
 ```mermaid
 flowchart LR
-  T["Semantic tokens"] --> SC["Starting screen (#79, S1 to S10)"]
+  T["Tokens on main"] --> SC["Starting screen (#79, S1 to S10)"]
   SC --> CARDS["Six app-type cards: website, web app, SaaS, game, Three.js, mobile"]
-  CARDS --> REST["Rest: --surface, --edge-control"]
-  CARDS --> SEL["Selected: --tint fill, 2px --primary edge, check"]
-  CARDS --> FOC["Focus: --ring"]
-  SC --> INPUT["Prompt input: --surface, --edge-control, tokens in --tint"]
+  CARDS --> REST["Rest: --card, --line-ui"]
+  CARDS --> SEL["Selected: --tint fill, 2px --teal edge, check"]
+  CARDS --> FOC["Focus: teal outline (planned --ring)"]
+  SC --> INPUT["Prompt input: --card, --line-ui, tokens in --tint"]
   SC --> PROG["Progress on canvas: stage gem light wash and glow"]
-  PR4["Token PR 4"] -. "dark appears with no screen change" .-> SC
+  PR4["Token PR 4 (planned)"] -. "dark appears with no screen change" .-> SC
 ```
 
 The app types share one set of tokens; no type has its own colour. Slice 1 (removing the routing cards) restyles nothing and does not depend on the token PRs.
 
 ## Gems
 
-Twelve jewel tones for stages, actors and moments, each with mid, light and glow values. Mid is for sprites, pips, borders and glows, never text or control fills.
+Twelve jewel tones for stages, actors and moments. Each has a mid, a light wash and a glow, in light and dark, except garnet (no light wash) and rose quartz (no mid) on main. Mid is for sprites, pips, borders and glows, never text or control fills. The values are those of `tokens.ts` and `tokens.css`.
 
-![Visualizer gems](../diagrams/gems.png)
+![Visualizer gems, light and dark](../diagrams/gems.png)

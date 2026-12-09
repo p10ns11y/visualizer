@@ -1,53 +1,40 @@
 # Visualizer: token layer and primitives plan
 
+> This is the plan. `apps/web/src/tokens.css` on main is the truth for what exists today; where the two differ, main wins. Token names below such as `--p-*`, `--bg`, `--surface`, `--fg`, `--primary`, `--ring`, `--edge-control`, `--button-*` and `--ui-*` are planned for token PRs 2 to 6 and are not on main yet.
+
 **Status: revision 3 (palette, fonts and dark mode decided).** Token PR 1 (#76) and 1b (#80) are merged; PRs 2 to 6 follow this plan, and the theme switch goes live in PR 4.
-**Read from:** `p10ns11y/visualizer` main at `72331b7`, re-checked at `93c01bd`, through GitHub tools (no clone). Date: 9 Dec 2026 (Europe/Stockholm).
-**Evidence** (all in `../evidence/token-layer/`): `gem-contrast.py` and `gem-ratios.txt` (light theme: gems, teal, audit and ui-sdk pairs); `gem-contrast-dark.py` and `gem-ratios-dark.txt` (dark theme, 132 checks); `gems-light-dark.png` (swatch sheet, both themes side by side). The earlier `token-contrast.py` and `token-ratios.txt` covered the neutral and periwinkle draft, which is retired (section 2.5).
+**Written against:** `p10ns11y/visualizer` main, first at `72331b7`; section 0 was refreshed at `f553294` (after #80). Date: 9 Dec 2026 (Europe/Stockholm).
+**Evidence** (all in `../evidence/token-layer/`): `gem-contrast.py` and `gem-ratios.txt` (light theme: gems, teal, audit and ui-sdk pairs); `gem-contrast-dark.py` and `gem-ratios-dark.txt` (dark theme, 132 checks). `../diagrams/gems.png` shows the gem values on main in both themes. The earlier neutral and periwinkle draft is retired (section 2.5) and its scripts are not kept.
 
 **Was / now:** Was: tokens grew screen by screen in one light theme, gem colours reached text and controls by hand (garnet and aquamarine mid as text, a third red for errors, 1.2:1 input edges), nothing mapped them to ui-sdk, and there was no dark theme. Now: paper, teal, ink and the twelve gems are the one colour system, set as three token tiers where every colour carries a light and a dark value through `light-dark()`, with a lint lock and a theme switch, and primitives with every state rendered in both themes come before any screen work. Features stay paused until then.
 
-**Decisions (all answered by Peramanathan, none open):**
-1. **Look:** keep the warm paper `#F3EDE4` and teal `#0F5C50` look. The gems are the colour system. The neutral and periwinkle choices from the DJ draft are dropped.
+**Decisions (all answered by the owner, none open):**
+1. **Look:** keep the warm paper `#F3EDE4` and teal `#0F5C50` look. The gems are the colour system. The neutral and periwinkle choices from an earlier draft are dropped.
 2. **Fonts:** keep Newsreader, Inter and JetBrains Mono, self-hosted. Instrument Sans and Geist Mono are dropped from the plan (section 2.6).
 3. **Dark mode:** ships with the first round. Tokens carry `light-dark()` values from PR 1, the state sheet renders both themes from PR 3, and the theme switch goes live in PR 4 (sections 2.14 and 5).
 
 ---
 
-## 0. What main has today (read through GitHub tools)
+## 0. What main has today (at `f553294`, after #80)
 
 | Area | Where | What is there |
 |---|---|---|
-| Token source | `packages/core/src/view/tokens.ts` (`cssTokens`, `gems`, `burstTokens`) | One flat tier of hex values, with the twelve gems (`gemIds`, `gems`, `gemGroups`) in the same file. `pnpm tokens:write` (`scripts/write-tokens.ts`) writes it out. |
-| Token output | `apps/web/src/tokens.css` | `:root` only. No `color-scheme`, no dark theme, no `light-dark()`, no `color-mix()`. |
-| Colour | same | `--paper #F3EDE4`, `--card #FFF9F0`, `--inset #F6F0E5`, `--tint`, `--tint-strong`, `--teal #0F5C50`, `--teal-hover`, `--line-ui #5E8782`, `--teal-line`, `--warm-line`, `--ink #1F1B16`, `--muted #5E574C`, `--disabled`, `--danger #A33A2E`, `--on-teal`, `--scrim`, and the 12 gem colours (5 stages, 2 actors, 5 moments), each with mid, `-light` and `-glow` (glow is mid at 32% alpha). Decided palette: paper and teal stay, gems are the colour system (section 2.3). |
-| Type | `tokens.css`, `apps/web/src/fonts.css` | Newsreader 500 (display and questions), Inter 400/500/600 (UI), JetBrains Mono 400/500. Self-hosted from `@fontsource/*` 5.3.0 with `font-display: swap`, Latin subset only. Sizes 0.656 to 1.5rem. |
-| Spacing | `tokens.css` | `--space-1..7` = 4, 8, 12, 16, 20, 24, 32px, plus `--pad-wide 24px`, `--pad-narrow 12px`. |
-| Radius | `tokens.css`, `styles.css` | `--r-chip 999px`, `--r-card 16px`, `--r-frame 20px`; `styles.css` also has literal `8px`, `999px` and `1.6rem`. |
-| Heights | `styles.css` | Literal `min-height` 36, 42, 44 and 96px. No control-height scale. |
-| Focus | `styles.css` | `outline: 2px solid var(--teal); outline-offset: 2px` on buttons, inputs, radios, tabs and some cards. |
-| Shadow | `tokens.css` | `--shadow-soft`, `--shadow-bar`. |
-| Motion | `tokens.css`, `apps/web/src/motion.css`, `apps/web/src/motion/*` | `--dur-press 120ms`, `--dur-hover 160ms`, `--dur-move 220ms`, `--dur-stage 240ms`, `--dur-morph 280ms`, `--dur-reduce 80ms`; easings `--ease-out`, `--ease-in`, `--ease-settle` (overshoots to 1.04); burst tokens; `motion/reduce.ts`. |
-| Raw values | `styles.css` (16.8 KB), `motion.css` (14.9 KB) | 0 raw hex or rgba in either file, so colours already go through tokens. About 71 px literals in `styles.css` and 18 in `motion.css` (layout, heights, radii). |
-| Contrast test | `packages/core/src/view/contrast.test.ts` | Checks the light paper and teal pairs and the gem ratios (gems ≥ 3:1 on paper and card, citrine kept off type). |
-| Lint | `eslint.config.js` | Only ignores `repos/**`. No ESLint or Stylelint package in devDependencies, so nothing stops a gem mid reaching text or a raw value today. |
-| Checks | root `package.json` | `test:design` and `test:design-motion` (Playwright, `@axe-core/playwright` 4.14.1), `test:handoff`, `test:ttv`, `verify:formal`, `test:mbt`. |
-| ui-sdk | `apps/web/package.json` | `@ui-sdk/core` and `@ui-sdk/react` 0.1.0-beta.24, pinned with a pnpm override. `web.css` is not imported, and no `--ui-*` variable is set anywhere. |
-| ui-sdk parts in use | `apps/web/src/**` | Button, Field, Input, Textarea, Collapsible, Radio, Toggle, ToggleGroup, Dialog, Progress, Meter, plus custom primitives: `stage-mark`, `ask-mark`, `board-mark`, `screen-mark`, `handoff-mark`, `gap-card`, and `wire-board` (uses `createMove`). `packages/surface-registry/src/components.tsx` also wraps Button, Field and Input. |
-| App components | `apps/web/src/ui/` | choice-cards, control-bar, decision-card, decisions, gap-card, gem-layer, gem-mark, gem-swatch, log-strip, note-field, preview-frame, question-stepper, save-mark, session-status, settings-sheet, step-trail, template-strip, agent-touch-indicator, fit-mock. |
-| Excalidraw | none | **Not on main.** The `excalidraw` code search returned 0 results, and no package in `apps/web/package.json` or the root `package.json` names it. The board today is DOM (`preview-frame.tsx`, `wire-board.tsx`). See section 2.11. |
+| Token source | `packages/core/src/view/tokens.ts` (`colorPairs`, `gems`, `gemGroups`, `cssTokens`, `themes`) | Every colour token holds `{ light, dark }`. `pnpm tokens:write` (`scripts/write-tokens.ts`) writes `apps/web/src/tokens.css`. |
+| Token output | `apps/web/src/tokens.css` | `:root` with `color-scheme: light` and `light-dark()` colours. `:root[data-theme="dark"]` sets `color-scheme: dark`. An `@supports not (color: light-dark(white, black))` block carries hex fallbacks. Nothing sets `data-theme` in the app yet. |
+| Colour | same | `--paper`, `--card`, `--surface-raised`, `--inset`, `--tint`, `--tint-strong`, `--teal`, `--teal-hover`, `--line-ui`, `--teal-line`, `--warm-line`, `--ink`, `--muted`, `--disabled`, `--on-teal`, `--scrim` and the shadow tones. |
+| Gems | same | `--gem-<id>`, `--gem-<id>-light` and `--gem-<id>-glow` for the twelve gems, except `--gem-garnet-light` and `--gem-rose-quartz` (mid), which #80 dropped. Role aliases: `--stage-*`, `--actor-agent-*`, `--moment-*`. |
+| Type, spacing, radius, shadow, motion | same | `--font-*`, `--size-*`, `--weight-*`, `--space-1` to `--space-7`, `--pad-*`, `--r-*`, `--shadow-soft`, `--shadow-bar`, `--ease-out`, `--ease-settle`, `--dur-press`, `--dur-move`, `--dur-morph`, `--dur-stage`, `--dur-reduce`, `--burst-duration`. `--danger`, `--dur-hover` and `--ease-in` are gone. |
+| Contrast and token-use tests | `packages/core/src/view/*.test.ts` | Contrast checks on both themes, and a token-use test that catches dead tokens and unused aliases. |
+| Not on main | n/a | The primitive and component tiers (`--p-*`, `--button-*`, `--input-edge`, `--log-pip-*`), the semantic names `--bg`, `--surface`, `--fg`, `--primary`, `--ring` and `--edge-control` (today `--line-ui` carries that edge), the `--ui-*` mapping, the lint lock, the theme switch and the state sheet. |
 
-Not viewed: the individual `ui/*.tsx` and `styles.css` rules line by line (I read only the token, font, package and contrast files in full), `scripts/write-tokens.ts`, `tokens.test.ts`, `packages/liturgy`, the Playwright config's projects, and any rendered page today.
-
----
-
-**Re-check at `93c01bd`.** `tokens.css` is identical to `72331b7`. The gem audit (section 5.0) read `styles.css` (through line 936, where the tool output limit cut it off), `motion.css` and `App.tsx` at `93c01bd`. Findings: `.log-actor` takes garnet (and aquamarine for the agent) as text colour; `[data-error="true"]` is `--danger` on ruby light; `.wire input`, `.model-line input`, `.model-line [data-slot="input"]` and `[data-slot="note-field"] textarea` have `1px solid var(--warm-line)`; `goStep` passes `"transparent"` to `commit`. Stage marks, `.build-tick` and gem sprites set `color` to a gem mid on what look like icon-only elements.
+Everything else in this plan was read at `72331b7` and `93c01bd` and may have moved; check `tokens.css`, `styles.css` and `motion.css` on main before building from a line below.
 
 ---
 
 ## 1. Principles
 
 1. Tokens, then primitives, then screens. A screen may only use semantic or component tokens, never primitives or literals.
-2. Pixel-identical first. The new tiers ship with aliases that resolve to today's light values, so PR 1 changes no pixel in light. The only visible changes before the primitives pass are the contrast and rule repairs in Steward's separate fix PR, and dark itself when PR 4 turns it on. Palette, fonts and dark mode are decided (section 6).
+2. Pixel-identical first. The new tiers ship with aliases that resolve to today's light values, so PR 1 changes no pixel in light. The only visible changes before the primitives pass are the contrast and rule repairs in the separate audit-fix PR, and dark itself when PR 4 turns it on. Palette, fonts and dark mode are decided (section 6).
 3. `tokens.ts` stays the single source. `tokens.css` stays generated. The contrast test reads the same source.
 4. Both themes, always. No colour token ships with one value, and no check passes in only one theme.
 5. The core path stays at 10 clicks and 4 steps. The skeleton golden (`e18905ce…f784`), handoff determinism and TTV stay within noise on every PR.
@@ -89,7 +76,7 @@ Every colour token holds a pair in `tokens.ts`: `{ light, dark }`. The light col
 | `--edge-hairline` | `#E3D9C9` (`--warm-line`) | `#322D26` | Dividers and card outlines that carry no meaning |
 | `--edge-soft` | `#A4C3C0` (`--teal-line`) | `#335450` | Decoration only |
 | `--scrim` | `rgba(31, 27, 22, 0.18)` | `rgba(6, 4, 2, 0.6)` | Modal backdrop |
-| `--danger` (deprecated) | `#A33A2E` | `#E29098` | Third red outside the system. Alias only, no new use. |
+| `--danger` (removed in #80) | `#A33A2E` | `#E29098` | Was a third red outside the system. No longer on main; kept here for the history. |
 
 Teal is the only primary and the only selected colour in both themes. In dark it is lighter (`#55AA9A`, OKLCH 0.68 0.086 180) and its text is dark (`#081613`), because a dark teal fill would not hold 3:1 against a dark page. A selected chip, card or tab has the `--tint` fill, a 2px `--primary` edge and a check or label, so selection never rests on a fill alone. Derived states, with both themes in one declaration:
 
@@ -168,7 +155,7 @@ Script: `../evidence/token-layer/gem-contrast.py` (WCAG 2 ratio on the hex value
 
 - Lowest text ratio on a wash: muted on ruby light 4.60. Lowest mid on paper: citrine 3.63 (matches the sheet). Thin margins: muted on the ruby, garnet, rose quartz and amethyst washes (4.60 to 4.69), and mid on its own light for citrine, rose quartz and pearl (3.23 to 3.33).
 - Forbidden uses that fail by design: ink on citrine mid 4.05 and card on citrine mid 4.04. That is why citrine mid never sits behind type.
-- **Contrast alone would allow some forbidden uses.** Ruby mid as text on card measures 6.53 and white on ruby mid 6.83. The ban on mid as text and as control fill is a system rule, not a ratio limit. I follow the rule. A solid ruby button would be a rule change that Peramanathan would have to make, and I have not proposed it.
+- **Contrast alone would allow some forbidden uses.** Ruby mid as text on card measures 6.53 and white on ruby mid 6.83. The ban on mid as text and as control fill is a system rule, not a ratio limit. I follow the rule. A solid ruby button would be a rule change for the owner to make, and I have not proposed it.
 
 | Teal and neutrals | Ratio | Needs |
 |---|---|---|
@@ -215,7 +202,7 @@ All 12 gems pass every column. Lowest values: ink on a wash 11.14 (emerald), mut
 | Destructive control: ink on wash / hover / pressed | 11.64 / 10.25 / 9.27 | 4.5 |
 | Destructive control: ruby mid border on wash / hover / pressed | 4.00 / 3.52 / 3.19 | 3.0 |
 | Ruby mid border on card / paper | 4.89 / 5.45 | 3.0 |
-| Deprecated `--danger` `#E29098` on card / ruby wash | 6.90 / 5.66 | 4.5 |
+| Removed `--danger` `#E29098` on card / ruby wash | 6.90 / 5.66 | 4.5 |
 | Glow (mid at 26% on dark paper), all 12 | 1.36 to 1.62 | decoration only |
 
 **Failures while tuning, and the fixes** (four; the first three are real, the fourth is a deliberate negative check):
@@ -228,14 +215,14 @@ Two things the dark ratios would permit but the rules forbid, so the lint lock m
 
 ### 2.5 Neutral, periwinkle and coral: what happens
 
-| From the DJ draft | Decision |
+| From the earlier draft | Decision |
 |---|---|
 | Cool neutral base (background, card, muted, accent …) | Dropped. Paper, card, inset, tint, ink and muted are the neutral tier. |
 | Periwinkle primary and ring | Dropped. Teal is primary, selected and ring. |
 | Coral destructive | Dropped. Ruby carries error, stop and destructive meaning, within the gem rules (section 2.9). |
 | Pastel chart colours | Replaced by gem lights and mids (section 2.12). |
 | Kept from the draft | The 4px spacing base, control heights 26/32/38/44, the radius and type scales as proposals, the 3px ring width, and the elevation and motion scales. |
-| Old `--danger` `#A33A2E` | A third red outside the system. Kept as a deprecated alias until the last screen using it moves. No new use. |
+| Old `--danger` `#A33A2E` | A third red outside the system. Removed in #80. |
 
 ### 2.6 Type
 
@@ -254,7 +241,7 @@ The fonts are the three already on main. Nothing new is added, nothing is hosted
 | Dense UI body | `--text-sm` (14px); questions `--text-base`. |
 | Inputs on touch | 16px under `pointer: coarse` so iOS doesn't zoom on focus (ui-sdk docs, "Mobile"). |
 
-Light text on a dark ground looks heavier than dark text on paper. I have not seen the real fonts in dark (the swatch sheet used system fonts), so PR 3's state sheet renders body text in Newsreader, Inter and JetBrains Mono in dark at 14 and 16px, and Sensory can lower the dark body weight only if it looks heavy.
+Light text on a dark ground looks heavier than dark text on paper. I have not seen the real fonts in dark (the swatch sheet used system fonts), so PR 3's state sheet renders body text in Newsreader, Inter and JetBrains Mono in dark at 14 and 16px, and design review can lower the dark body weight only if it looks heavy.
 
 ### 2.7 Spacing, radius, heights
 
@@ -383,7 +370,7 @@ Excalidraw is fixed as the canvas engine, but **it is not on main today** (code 
 | Gems on elements | Yes, directly | Gems are already hex. `strokeColor` takes a gem **mid** (at least 3:1 on paper and card), and `backgroundColor` takes a gem **light**. This follows the gem rules: mid for edges, light for washes. Text on canvas elements is ink. |
 | Teal | Yes, as a literal | Selection and handles, if Excalidraw's own accent can be set (unverified). |
 | Excalidraw's own UI chrome | Partly | Its CSS variables under `.excalidraw` (unverified) can take `--primary`, `--surface`, `--fg`. |
-| Theme | Light canvas, our own colours | **Verified in Excalidraw's source today (9 Dec 2026):** with `theme="dark"`, Excalidraw runs every stroke, fill and text colour through `applyDarkModeFilter`, which is `invert(93%)` then `hue-rotate(180deg)` in code (`packages/common/src/colors.ts`), and since January 2026 it does this per colour instead of with a CSS filter. Passing our dark gem hex into a dark canvas would therefore transform it again. I ran that transform on the light gems: garnet mid `#6E3336` becomes `#DDABAD` (a pastel pink, close to ruby's `#E896A2`), onyx mid `#3A3530` becomes `#C3BEBA` (a pale grey, close to pearl's `#8F877E`), and citrine mid `#8F7A18` becomes `#9B8934`. Hue identity is lost. So the canvas always gets `theme="light"` and our own colours: on a theme change, `updateScene` sets `viewBackgroundColor` and the element colours from `themes.light` or `themes.dark` in `tokens.ts` (exact hex, so a dark gem on the canvas is the same `#7094C8` as everywhere else). Excalidraw's own chrome is themed through CSS variables, or hidden if the board draws its own controls (unverified; the PR that adds Excalidraw checks it). If `theme="light"` with dark colours proves unworkable there, the fallback is Excalidraw's own dark transform with the canvas gem colours accepted as Excalidraw-derived, and Sensory re-reviews them. |
+| Theme | Light canvas, our own colours | **Verified in Excalidraw's source today (9 Dec 2026):** with `theme="dark"`, Excalidraw runs every stroke, fill and text colour through `applyDarkModeFilter`, which is `invert(93%)` then `hue-rotate(180deg)` in code (`packages/common/src/colors.ts`), and since January 2026 it does this per colour instead of with a CSS filter. Passing our dark gem hex into a dark canvas would therefore transform it again. I ran that transform on the light gems: garnet mid `#6E3336` becomes `#DDABAD` (a pastel pink, close to ruby's `#E896A2`), onyx mid `#3A3530` becomes `#C3BEBA` (a pale grey, close to pearl's `#8F877E`), and citrine mid `#8F7A18` becomes `#9B8934`. Hue identity is lost. So the canvas always gets `theme="light"` and our own colours: on a theme change, `updateScene` sets `viewBackgroundColor` and the element colours from `themes.light` or `themes.dark` in `tokens.ts` (exact hex, so a dark gem on the canvas is the same `#7094C8` as everywhere else). Excalidraw's own chrome is themed through CSS variables, or hidden if the board draws its own controls (unverified; the PR that adds Excalidraw checks it). If `theme="light"` with dark colours proves unworkable there, the fallback is Excalidraw's own dark transform with the canvas gem colours accepted as Excalidraw-derived, and design review re-checks them. |
 | Focus ring, control edges, heights | No | The canvas has no DOM controls. Node cards and overlays drawn in the DOM above the canvas use the tokens. |
 | Shadows | No | Canvas elements have no shadow token. |
 | Motion | Partly | `scrollToContent(…, { animate, duration })` takes `--motion-canvas` as a number, and `animate: false` under reduced motion. |
@@ -391,9 +378,9 @@ Excalidraw is fixed as the canvas engine, but **it is not on main today** (code 
 
 ### 2.12 Chart and pastel slots
 
-The DJ draft's five chart colours and its pastel idea map onto gem lights (fills) and gem mids (strokes). I did not find a chart on main, so this is reserved for when one exists.
+The earlier draft's five chart colours and its pastel idea map onto gem lights (fills) and gem mids (strokes). I did not find a chart on main, so this is reserved for when one exists.
 
-| Slot | DJ hue | Gem | Fill (light) | Stroke or marker (mid) |
+| Slot | Draft hue | Gem | Fill (light) | Stroke or marker (mid) |
 |---|---|---|---|---|
 | `chart-1` | cyan | aquamarine | `#C6E3E6` | `#1E6A72` |
 | `chart-2` | pink | rose quartz | `#DFCDD1` | `#9A606C` |
@@ -487,7 +474,7 @@ Dark is decided and ships in the first round. It keeps the warm character: the s
 }
 ```
 
-(The snippet shows four neutrals and one gem; the generated file has every token.) Notes for Steward:
+(The snippet shows four neutrals and one gem; the generated file has every token.) Notes for the build:
 - PR 1 leaves the root at `color-scheme: light`, so no user sees dark yet. Dark is reachable only through `data-theme="dark"`, which the tests and the state sheet set. PR 4 changes the root to `color-scheme: light dark` and turns on the switch.
 - `light-dark()` accepts colours, so shadows use colour tokens (section 2.8), and the destructive wash mixes use `color-mix()` inside it (section 2.2). Percentages cannot go through `light-dark()`, so they are written out per theme.
 - Code that needs a literal (Excalidraw, the burst effects, the lint lock, the tests) reads `themes.light` and `themes.dark`, two plain hex maps that `tokens.ts` exports. A `useResolvedTheme()` hook returns `"light"` or `"dark"` for components that need to choose.
@@ -533,7 +520,7 @@ Same rules as light, written for dark:
 | onyx | `moment.paused` | `#7F7973` (0.58 0.012 68°) | `#332E2A` (0.31 0.010 61°) | `rgba(127,121,115, 0.26)` | 0° |
 | rose quartz | `moment.template-change` | `#C78693` (0.69 0.081 6°) | `#40272C` (0.31 0.038 7°) | `rgba(199,134,147, 0.26)` | 0° |
 
-**Taste check** (I looked at `gems-light-dark.png`, light and dark side by side). The twelve gems still read as twelve gems in dark: sapphire is a clear cornflower blue, emerald a green, amethyst a soft lavender, topaz an amber-orange, peridot an olive-lime, citrine a muted gold, aquamarine a teal-cyan, and the red family (garnet, ruby, rose quartz) steps from brick to coral to dusty pink. Nothing is neon: the highest chroma is ruby at 0.125, the same as light ruby (0.128). The glows are calm halos, not lights. Two honest weak spots, shared with light and covered by labels and shapes (rule 5): garnet, ruby and rose quartz are neighbours in hue, and pearl and onyx are both warm greys, told apart only by lightness (pearl lighter). I rendered the sheet in headless Chrome and did not see it on a phone or a real display.
+**Taste check** (I looked at a swatch sheet of both themes side by side; `../diagrams/gems.png` shows the values on main). The twelve gems still read as twelve gems in dark: sapphire is a clear cornflower blue, emerald a green, amethyst a soft lavender, topaz an amber-orange, peridot an olive-lime, citrine a muted gold, aquamarine a teal-cyan, and the red family (garnet, ruby, rose quartz) steps from brick to coral to dusty pink. Nothing is neon: the highest chroma is ruby at 0.125, the same as light ruby (0.128). The glows are calm halos, not lights. Two honest weak spots, shared with light and covered by labels and shapes (rule 5): garnet, ruby and rose quartz are neighbours in hue, and pearl and onyx are both warm greys, told apart only by lightness (pearl lighter). I rendered the sheet in headless Chrome and did not see it on a phone or a real display.
 
 #### 2.14.4 The theme switch
 
@@ -649,9 +636,9 @@ Each sheet also shows the forced-colors and reduced-motion renderings, plus the 
 
 ## 4. Preflight checks before any screen work
 
-A primitive counts as done only when all of these pass in CI and Sensory signs off on the sheet.
+A primitive counts as done only when all of these pass in CI and design review signs off on the sheet.
 
-1. **State sheet screenshot.** A dev-only route (for example `/?sheet=<primitive>`, left out of the production bundle) renders the full matrix. Playwright saves one PNG per primitive × density × theme (light and dark) at 1280 and 390 wide. Fleet Desk and Sensory compare against the previous PNG.
+1. **State sheet screenshot.** A dev-only route (for example `/?sheet=<primitive>`, left out of the production bundle) renders the full matrix. Playwright saves one PNG per primitive × density × theme (light and dark) at 1280 and 390 wide. Reviewers compare against the previous PNG.
 2. **axe 0, including target-size and colour-contrast.** `@axe-core/playwright` (already a devDependency) with the WCAG 2.2 AA tags, on each sheet and in every state that can be held open, including error states.
 3. **Contrast ratios.** A browser check reads computed colours from each sheet and asserts the section 2.4 table in light and the section 2.4b table in dark. `contrast.test.ts` grows from today's paper, teal and gem checks to both full tables, with the same hex values, read from `themes.light` and `themes.dark`.
 4. **Keyboard paths.** One Playwright test per primitive: Tab in and out, arrows and Home and End where ui-sdk defines them, Escape closes, focus returns to the trigger, and the ring stays visible and unclipped (WCAG 2.4.11).
@@ -696,15 +683,15 @@ The allowlist (`scripts/check-tokens.allow.json`) holds the sprite selectors (`[
 
 This catches both a rule slip the static check cannot see (a `web.css` text rule using `--ui-destructive`, section 2.13) and the 4.23 error text. The dark theme gets the same walk, because a dark mid is lighter and a dark-tuned fill could slip past a ratio test that only looks at light.
 
-## 5. PR plan for Steward (7 PRs, none optional)
+## 5. PR plan (7 PRs, none optional)
 
-Features pause from PR 1 until PR 6 is merged. Each PR body stays about 120 words. The audit fixes F1 to F4 are **not** in this sequence: Steward builds them in a separate PR under Fleet Desk (see the update note at the end of the plan). They use names that exist on main today (`--ink`, `--line-ui`, `--gem-ruby-light`, the stage glow vars), so they need none of PRs 1 to 7 and conflict with none. When PR 1 lands, those names gain dark values and the fixes become dark-correct without a second change.
+Features pause from PR 1 until PR 6 is merged. Each PR body stays about 120 words. The audit fixes F1 to F4 are **not** in this sequence: they are built in a separate PR (see the update note at the end of the plan). They use names that exist on main today (`--ink`, `--line-ui`, `--gem-ruby-light`, the stage glow vars), so they need none of PRs 1 to 7 and conflict with none. When PR 1 lands, those names gain dark values and the fixes become dark-correct without a second change.
 
 ### 5.0 Audit of main (gem audit), claim by claim
 
 I checked each point read only through GitHub tools, at `93c01bd`, with my own ratios (`gem-ratios.txt`).
 
-| # | Claim | Verdict | What I saw and measured | Fixed in ("Fix PR" is Steward's separate PR) |
+| # | Claim | Verdict | What I saw and measured | Fixed in ("Fix PR" is the separate audit-fix PR) |
 |---|---|---|---|---|
 | A1 | Gems are in `tokens.ts`, copied to `tokens.css` as `--gem-*`; nothing maps them to ui-sdk `--ui-*`, so they reach ui-sdk parts only through `data-slot` CSS. | **Confirmed** | `tokens.ts` has `gems`, `gemIds`, `gemGroups`, `cssTokens`. `tokens.css` is identical at `72331b7` and `93c01bd`, and defines `--gem-*` only. Neither `tokens.css` nor the `styles.css` and `motion.css` I read set any `--ui-*`, and `web.css` is not imported. Gems reach parts through rules such as `[data-slot="gap-card"]` and `[data-stage-mark]`. | PR 1 |
 | A2 | `.log-actor` uses garnet and aquamarine mid as text, which breaks the rule. | **Confirmed** | `styles.css` line 931: `.log-actor { color: var(--gem-garnet); font-size: var(--size-micro) }`, plus the agent rule `.log li[data-actor="agent"] .log-actor` with aquamarine. (The agent override came from a code search, since the file was cut at line 936.) Contrast alone passes (garnet 9.16, aquamarine 5.97 on card), so it is a rule breach, not a ratio failure. | Fix PR |
@@ -714,21 +701,21 @@ I checked each point read only through GitHub tools, at `93c01bd`, with my own r
 | A6 | Correct as is: teal focus and selected, the peridot border, the citrine, rose quartz and onyx washes, and the aquamarine ring. | **Confirmed**, with notes | Teal ring 2px on paper 6.77, card 7.52. Peridot 1.5px border on the gap card: 4.59 on its tint fill, 4.70 on paper. Citrine, rose quartz and onyx washes (`motion.css`): ink on them 13.16, 11.24 and 11.47. Aquamarine ring: 5.37 on paper, as an outline only, with ink on its wash 12.66. | none needed |
 | extra | Mid colours on `[data-stage-mark]`, `.build-tick` and `[data-gem]` rules | **Not confirmed either way** | They set `color` to a mid, but those rules use `line-height: 0`, which suggests icon-only elements. I did not read the components. The runtime check (8c) proves it, and these selectors go on the sprite allowlist. | PR 2 |
 
-### 5.1 The fixes, specified (F1 to F4 in Steward's separate PR, F0 in PR 1)
+### 5.1 The fixes, specified (F1 to F4 in the separate audit-fix PR, F0 in PR 1)
 
 Each fix is theme-safe by construction (it uses tokens that carry both themes once PR 1 lands). Acceptance for each also runs in dark from PR 3 on, when the harness exists. Until then the separate PR is checked in light.
 
 The fixes below are written in the new token names. On main today the separate PR uses the old names for the same values: `--fg` is `--ink`, `--danger-wash` is `--gem-ruby-light`, `--edge-control` is `--line-ui`, `--actor-you-mid` is `--gem-garnet`, `--actor-agent-mid` is `--gem-aquamarine`, and `--stage-<name>-glow` is `--gem-<id>-glow`, with a small local stage-to-gem lookup in `App.tsx` for F4 until the typed `stageGem` map arrives in PR 1. PR 1 then renames nothing the fixes depend on, because every old name stays as an alias.
 
 
-**F1 `.log-actor`** (A2). Label text is `--fg` (ink, 16.35 on card) at 12px or larger, replacing the 0.656rem micro size. The actor colour lives only in the existing 8px gem sprite: `--actor-you-mid` (garnet, 9.16 on card) and `--actor-agent-mid` (aquamarine, 5.97). One rule replaces the two `.log-actor` colour rules. A chip variant (ink on `--actor-*-light`, 11.13 and 12.66, with a 1px mid edge) is allowed if Sensory finds the pip too small.
+**F1 `.log-actor`** (A2). Label text is `--fg` (ink, 16.35 on card) at 12px or larger, replacing the 0.656rem micro size. The actor colour lives only in the existing 8px gem sprite: `--actor-you-mid` (garnet, 9.16 on card) and `--actor-agent-mid` (aquamarine, 5.97). One rule replaces the two `.log-actor` colour rules. A chip variant (ink on `--actor-*-light`, 11.13 and 12.66, with a 1px mid edge) is allowed if design review finds the pip too small.
 *Acceptance:* computed `color` of `.log-actor` is `rgb(31, 27, 22)` for both actors; the pip's computed colour is the garnet or aquamarine mid; `mid-as-text-or-fill` is clean; text contrast at least 4.5; the pixel diff of the log strip changes only that text colour and size.
 
 **F2 `[data-error]`** (A3). Text is `--fg` on `--danger-wash` (ruby light): **11.03** against the failing 4.23. `--danger` leaves `motion.css`, and the `deprecated-alias` count drops by one.
 *Acceptance:* computed `color` is ink and the measured ratio is at least 11.0; axe `color-contrast` returns 0 on an error state sheet; planted `#A33A2E` on ruby light fails the runtime check.
 
 **F3 input and textarea edges** (A4). `--edge-control` (`#5E8782`) replaces `--warm-line` on `.wire input`, `.model-line input`, `.model-line [data-slot="input"]` and `[data-slot="note-field"] textarea`. It measures 3.81 against the card fill and 3.43 or 3.52 against the paper or inset behind. Fill, radius and focus ring are unchanged.
-*Acceptance:* each field's computed border colour is `rgb(94, 135, 130)` and at least 3:1 against both fill and parent; `hairline-as-control-edge` is clean; a planted `input` with `--warm-line` fails; Sensory confirms the edge does not look heavy (1px, no wider).
+*Acceptance:* each field's computed border colour is `rgb(94, 135, 130)` and at least 3:1 against both fill and parent; `hairline-as-control-edge` is clean; a planted `input` with `--warm-line` fails; design review confirms the edge does not look heavy (1px, no wider).
 
 **F4 `goStep`** (A5). It passes the destination stage's glow, from the typed `stageGem` map: `var(--stage-<name>-glow)` (for example `var(--stage-building-glow)`), for forward, backward and popstate moves. It never passes `"transparent"` for a stage change.
 *Acceptance:* a unit test spies on the third argument of `commit` and expects the matching `--stage-*-glow` for all five stages through the step trail, a back move and `popstate`; `test:design-motion` shows the glow; under reduced motion it is the existing 80ms fade; handoff sha, goldens and TTV are unchanged.
@@ -740,25 +727,25 @@ The fixes below are written in the new token names. On main today the separate P
 
 ### 5.2 PR sequence
 
-| PR | Scope | Acceptance checks | What Sensory reviews |
+| PR | Scope | Acceptance checks | What design review checks |
 |---|---|---|---|
 | **1. Token tiers, gems, dark values, `--ui-*` mapping. Light unchanged, dark inert.** | Restructure `tokens.ts` into primitive, semantic and component tiers, with `{ light, dark }` on every colour token. The generator writes `light-dark()` plus the `@supports not` hex fallback, and exports `themes.light` and `themes.dark`. Add `gem.<id>.{mid,light,glow}`, the role aliases (`stage.*`, `actor.*`, `moment.*`), `stageGem`, `--surface-raised`, the shadow tone tokens, `--ui-*` (F0), and the font stacks with fallback faces (section 2.6). Root stays `color-scheme: light`; `[data-theme="dark"]` sets `color-scheme: dark`. Aliases for every current name. | Light is pixel-identical at 1280, 390, 360 and 320 against main, for all five stages. Goldens, handoff sha and TTV unchanged. `tokens.test.ts`: every colour token has both values; dark values equal the section 2.14 tables; the `light-dark()` output and the fallback block parse to the same pairs; every role alias resolves to its gem; every old name keeps its light value; F0 acceptance. The checks from `gem-contrast-dark.py` (132 rows; the rows marked info assert the expected failure, for example ink on citrine mid) run as Vitest on `themes.dark`, and the light table runs on `themes.light`. A grep test confirms no user path sets `data-theme="dark"`. Fonts: the three stacks match section 2.6 and no font URL leaves the bundle. | Tier naming, the alias table, the role map, the dark tables against the swatch sheet. Nothing visible moved in light. |
-| **2. Contrast tests for both themes, and the lint lock.** | Extend `contrast.test.ts` to the section 2.4 and 2.4b tables. Add `check-tokens.mjs` with its 9 rules, fixtures, allowlist and the replay check. Move literals in `styles.css` and `motion.css` to tokens or the allowlist. Lands after Steward's audit-fix PR (the lock expects F1 to F3 done). If it lands first, the four known breaches go on the allowlist by exact selector, and a stale-entry test fails when a listed breach disappears. | Lock acceptance (8b) and runtime backstop (8c) green in light and dark. Planted fixtures for `light-dark-outside-tokens` and `missing-dark-value` fail as expected. Pixel diff against main is zero for light. axe 0 including target-size. | The allowlist is short and justified. |
+| **2. Contrast tests for both themes, and the lint lock.** | Extend `contrast.test.ts` to the section 2.4 and 2.4b tables. Add `check-tokens.mjs` with its 9 rules, fixtures, allowlist and the replay check. Move literals in `styles.css` and `motion.css` to tokens or the allowlist. Lands after the audit-fix PR (the lock expects F1 to F3 done). If it lands first, the four known breaches go on the allowlist by exact selector, and a stale-entry test fails when a listed breach disappears. | Lock acceptance (8b) and runtime backstop (8c) green in light and dark. Planted fixtures for `light-dark-outside-tokens` and `missing-dark-value` fail as expected. Pixel diff against main is zero for light. axe 0 including target-size. | The allowlist is short and justified. |
 | **3. State sheet harness, both themes.** | Dev-only sheet route. Playwright `primitives` project, run twice per primitive: `data-theme="light"` and `data-theme="dark"`, plus one run with `emulateMedia({ colorScheme: "dark" })` and no attribute to prove the system path. Screenshots, axe, keyboard, reduced motion, forced colours, agent check and the 8c runtime check, for Button, Field, Input, Radio, Toggle and Dialog, including error states. Body text in the three real fonts at 14 and 16px in dark. | Every sheet renders in both themes. axe 0 in both. 8c green in both. Not in the production bundle (bundle hash check). Screenshots are stored per theme. | Sheet layout in dark, error and selected states, the real fonts in dark. |
-| **4. Theme switch, and dark goes live.** | The inline init script, the two `theme-color` tags, `<meta name="color-scheme">`, root `color-scheme: light dark`, the settings `ToggleGroup`, the palette command, `theme.set`, the `vz-theme` storage and `storage` event, the 200ms fade and the reduced-motion instant swap, print stays light. | **No flash:** with stored `dark` and system light, and stored `light` and system dark, a Playwright init script records `data-theme` and the computed `html` background at every animation frame until `load`, and neither ever changes. With nothing stored and system dark, the first paint is dark. **Switch:** System, Light and Dark each apply and persist after reload; System removes the key; the `storage` event updates a second tab; blocked storage falls back to the session; `vz-theme` does not exist after load or after only viewing the settings, and exists only after an explicit pick; the line "Your choice is remembered on this device" is present under the control. **Fade:** a computed `transition-duration` of 200ms on a switch and 0 under reduced motion, and no transition on load. **Screens:** the five stages at 1280, 390, 360 and 320 in dark, axe 0, the 8c runtime check, and the core path still 10 clicks and 4 steps. Handoff sha, goldens and TTV unchanged. | This is the first time dark is user-visible, so Sensory reviews every stage screen in dark before merge. |
+| **4. Theme switch, and dark goes live.** | The inline init script, the two `theme-color` tags, `<meta name="color-scheme">`, root `color-scheme: light dark`, the settings `ToggleGroup`, the palette command, `theme.set`, the `vz-theme` storage and `storage` event, the 200ms fade and the reduced-motion instant swap, print stays light. | **No flash:** with stored `dark` and system light, and stored `light` and system dark, a Playwright init script records `data-theme` and the computed `html` background at every animation frame until `load`, and neither ever changes. With nothing stored and system dark, the first paint is dark. **Switch:** System, Light and Dark each apply and persist after reload; System removes the key; the `storage` event updates a second tab; blocked storage falls back to the session; `vz-theme` does not exist after load or after only viewing the settings, and exists only after an explicit pick; the line "Your choice is remembered on this device" is present under the control. **Fade:** a computed `transition-duration` of 200ms on a switch and 0 under reduced motion, and no transition on load. **Screens:** the five stages at 1280, 390, 360 and 320 in dark, axe 0, the 8c runtime check, and the core path still 10 clicks and 4 steps. Handoff sha, goldens and TTV unchanged. | This is the first time dark is user-visible, so design review covers every stage screen in dark before merge. |
 | **5. Primitives, part one.** | Button (with the danger wash variant), IconButton, Input and Textarea, Select, Chip and Toggle (plus Segmented), Tabs. Full matrix, all densities, both themes. Component-tier tokens for heights, radii, ring (3px) and edges. Decide whether to import `web.css` inside a layer, with the three `--ui-destructive` text overrides (section 2.13). | Section 4 checks 1 to 10 green for all six, in both themes. No screen file changed except imports. | Every state in the PNGs, light and dark. Taste can block. |
 | **6. Primitives, part two.** | Card and Panel, Toolbar, Dialog and Sheet, Command palette with shortcut help, Toast, Tooltip, plus Progress, Meter and Collapsible sheets, and the Log entry. | Same as PR 5. The palette opens with `mod+k`, `?` lists keys, Escape returns focus. | Density, keyboard paths, elevation in both themes, and motion feel. |
 | **7. Node card, aliases removed.** | Node card primitive on today's board, with the Excalidraw theme mapping if Excalidraw has landed by then (section 2.11 check). Remove aliases no screen uses. | Sheets re-shot in both themes. All section 4 checks green. Core path stays at 10 clicks and 4 steps. If Excalidraw is present: the 12 gems drawn on the canvas read back the exact `themes.*` hex in both themes. | Before and after for each primitive and the Editing view, in both themes. |
 
 Screen work starts after PR 7, one screen per PR, using only semantic and component tokens.
 
-**Migration note for existing screens.** No screen restyling until PRs 5 and 6 pass. Screens keep working through the aliases: `--paper`, `--card`, `--teal`, `--ink`, `--muted`, `--line-ui`, `--warm-line`, `--gem-<id>`, `--r-card`, `--r-frame`, `--dur-*` and the Newsreader, Inter and JetBrains Mono stacks stay mapped until the screen that uses them moves to primitives. Because the screens already take every colour from tokens (0 raw hex in `styles.css` and `motion.css` at `72331b7`), they switch to dark when PR 4 turns it on, with no per-screen change. After a screen's own PR its aliases leave the deprecation table, and a final PR removes the table when it is empty. The only deliberate visual changes before the primitives pass are the contrast and rule repairs in Steward's separate fix PR, and dark itself at PR 4. The three fonts stay self-hosted throughout.
+**Migration note for existing screens.** No screen restyling until PRs 5 and 6 pass. Screens keep working through the aliases: `--paper`, `--card`, `--teal`, `--ink`, `--muted`, `--line-ui`, `--warm-line`, `--gem-<id>`, `--r-card`, `--r-frame`, `--dur-*` and the Newsreader, Inter and JetBrains Mono stacks stay mapped until the screen that uses them moves to primitives. Because the screens already take every colour from tokens (0 raw hex in `styles.css` and `motion.css` at `72331b7`), they switch to dark when PR 4 turns it on, with no per-screen change. After a screen's own PR its aliases leave the deprecation table, and a final PR removes the table when it is empty. The only deliberate visual changes before the primitives pass are the contrast and rule repairs in the separate audit-fix PR, and dark itself at PR 4. The three fonts stay self-hosted throughout.
 
 ---
 
 ## 6. Decisions
 
-None open. Peramanathan answered all three on 9 Dec 2026:
+None open. The owner answered all three on 9 Dec 2026:
 
 | Decision | Answer | Where it lands |
 |---|---|---|
@@ -774,10 +761,10 @@ None open. Peramanathan answered all three on 9 Dec 2026:
 
 **Abuse, spam and rate limits:** N/A. Tokens, primitives and the theme switch take no user input to a server and call no API. The command palette runs local actions only, and `theme.set` changes one local value. If a palette command ever calls a server, it inherits that endpoint's existing limits.
 
-**Backend contract:** none new. The handoff file format and its determinism are untouched: token and theme changes must not change the handoff sha. Exports (a handoff file, any PNG or SVG the app makes) must not depend on the active theme: they use the light set, so a file looks the same wherever it is opened. I did not check whether the app makes image exports today. Whether the session is stored in localStorage or sessionStorage is still Peramanathan's open item from earlier rounds, and this plan does not settle it.
+**Backend contract:** none new. The handoff file format and its determinism are untouched: token and theme changes must not change the handoff sha. Exports (a handoff file, any PNG or SVG the app makes) must not depend on the active theme: they use the light set, so a file looks the same wherever it is opened. I did not check whether the app makes image exports today. Whether the session is stored in localStorage or sessionStorage is still an open item from earlier rounds, and this plan does not settle it.
 
 **GDPR, data and consent:**
-- **Stored theme preference.** `vz-theme` holds one word (`light` or `dark`) in `localStorage`, on the user's device only. It is written only after the user picks Light or Dark in the settings or the palette, never before, and picking System deletes it. It is never sent to a server, never read for analytics and never combined with anything else. It is a functional preference that the user chose, not tracking, so **no consent banner is needed for it**. The EU regulators' guidance on exempt storage (Article 29 Working Party Opinion 04/2012, section 3.6, which I read) names user-interface customisation that the user explicitly requests, such as a language flag, and the same rule covers `localStorage` as well as cookies. One condition from that same section matters: on its own the exemption covers a choice kept for a session or a few hours. To keep the choice for longer, the guidance says a short note next to the control is what makes the user's action informed. So the Theme control carries one line under it, "Your choice is remembered on this device", and the privacy note gets the same sentence. With that line, the stored choice is both exempt and informed. I am not a lawyer, so Fleet Desk or Peramanathan should confirm once. Reading `prefers-color-scheme` is local and stores nothing.
+- **Stored theme preference.** `vz-theme` holds one word (`light` or `dark`) in `localStorage`, on the user's device only. It is written only after the user picks Light or Dark in the settings or the palette, never before, and picking System deletes it. It is never sent to a server, never read for analytics and never combined with anything else. It is a functional preference that the user chose, not tracking, so **no consent banner is needed for it**. The EU regulators' guidance on exempt storage (Article 29 Working Party Opinion 04/2012, section 3.6, which I read) names user-interface customisation that the user explicitly requests, such as a language flag, and the same rule covers `localStorage` as well as cookies. One condition from that same section matters: on its own the exemption covers a choice kept for a session or a few hours. To keep the choice for longer, the guidance says a short note next to the control is what makes the user's action informed. So the Theme control carries one line under it, "Your choice is remembered on this device", and the privacy note gets the same sentence. With that line, the stored choice is both exempt and informed. I am not a lawyer, so the owner should confirm once. Reading `prefers-color-scheme` is local and stores nothing.
 - **Fonts.** Newsreader, Inter and JetBrains Mono are self-hosted today through `@fontsource` files bundled by Vite. They stay that way. No Google Fonts or other third-party font CDN calls, so no IP address leaves to a font host and no consent is needed for fonts. `check-tokens.mjs` also flags `fonts.googleapis.com` and `fonts.gstatic.com` in CSS and HTML.
 - **Excalidraw**, when it lands, may fetch its own canvas fonts and assets from a CDN by default (unverified). Self-host them through its asset path setting before it ships, or ask for consent first.
 - The state sheet route holds no personal data and is excluded from the production bundle.
@@ -787,7 +774,7 @@ None open. Peramanathan answered all three on 9 Dec 2026:
 - **Storage blocked or throwing** (private mode, a locked-down browser): every access is in `try/catch`, the app follows the system, and a manual choice lasts for the session in memory.
 - **System theme changes mid-session:** while on System, the `matchMedia` listener flips the app with the 200ms fade (or instantly under reduced motion).
 - **Font fallback metrics:** `font-display: swap` stays. The three fallback `@font-face` faces use `size-adjust`, `ascent-override` and `descent-override` matched to each web font, so text doesn't shift when the font arrives. CLS stays at 0 on the core path.
-- **No JS:** the app is a React SPA, so without JS there is no UI. A plain `<noscript>` message in system fonts on `--bg` is the target (I did not read `index.html`; Steward to confirm what is there today). It follows the system theme through `color-scheme`, with no script needed.
+- **No JS:** the app is a React SPA, so without JS there is no UI. A plain `<noscript>` message in system fonts on `--bg` is the target (I did not read `index.html`; confirm what is there today). It follows the system theme through `color-scheme`, with no script needed.
 - **Older browsers:** without `light-dark()`, the generated `@supports not` hex block gives the same two themes through `prefers-color-scheme` and `data-theme`. Without `color-mix()` or `oklch()`, the hex fallbacks give the same washes. Brand colours are plain hex, so they never depend on new colour functions. The PR 1 tests prove the two outputs hold identical pairs.
 - **High contrast and forced colours:** the browser's forced colours override both themes. Shadows are off, the focus ring uses `Highlight`, and system colours replace fills and edges. The danger wash button keeps its label and icon, and a gem pip loses its colour, so no meaning rests on hue (rule 5, section 2.3). The runtime checks run once with `forcedColors: "active"`.
 - **Reduced motion:** section 2.10 and the theme fade (section 2.14.4). **No sound** by default.
@@ -798,8 +785,8 @@ None open. Peramanathan answered all three on 9 Dec 2026:
 
 ## Update 9 Dec 2026, 13:21
 
-Audit fixes F1 to F4 (log-actor ink plus pip, error ink on ruby light, --line-ui edges, goStep stage glow) are moving out of PR 2 and PR 3. Steward is building them in a separate PR under Fleet Desk. Sensory reviews them on that PR and pays particular attention to how heavy the --line-ui edges look. PR 1 (the tiers plus the --ui-* mapping) and the check-tokens lock still go ahead. For reference only, not for the repo, there is a DS Manager mirror: https://manager.shadcndesign.com/u/QPuYDGuPGGgXQKQs6AnSdndnREQfF0zq/r/untitled-system/untitled-system.json
+Audit fixes F1 to F4 (log-actor ink plus pip, error ink on ruby light, --line-ui edges, goStep stage glow) are moving out of PR 2 and PR 3. They are built in a separate PR, where review pays particular attention to how heavy the --line-ui edges look. PR 1 (the tiers plus the --ui-* mapping) and the check-tokens lock still go ahead.
 
 ## Update 9 Dec 2026, 13:46 (decisions answered, dark theme specified)
 
-Peramanathan closed all open decisions: warm paper and teal stay, the three current fonts stay (Instrument Sans and Geist Mono are dropped), and dark mode ships in the first round. This revision adds the dark theme (sections 2.2, 2.4b and 2.14), the `light-dark()` token mechanism with a hex fallback, the theme switch (follows the system, manual toggle stored locally, 200ms fade, instant under reduced motion, no sound), a PR sequence of seven mandatory PRs with the switch in PR 4, a decisions section with nothing open, and updated production notes for no flash on load and for the stored preference. The audit-fix note above still stands: F1 to F4 stay in Steward's separate PR.
+The owner closed all open decisions: warm paper and teal stay, the three current fonts stay (Instrument Sans and Geist Mono are dropped), and dark mode ships in the first round. This revision adds the dark theme (sections 2.2, 2.4b and 2.14), the `light-dark()` token mechanism with a hex fallback, the theme switch (follows the system, manual toggle stored locally, 200ms fade, instant under reduced motion, no sound), a PR sequence of seven mandatory PRs with the switch in PR 4, a decisions section with nothing open, and updated production notes for no flash on load and for the stored preference. The audit-fix note above still stands: F1 to F4 stay in the separate audit-fix PR.
