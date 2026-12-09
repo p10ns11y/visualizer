@@ -2,6 +2,7 @@
   color-scheme: light;
   --paper: light-dark(#F3EDE4, #16120D);
   --card: light-dark(#FFF9F0, #221D18);
+  --surface-raised: light-dark(#FFF9F0, #29241F);
   --inset: light-dark(#F6F0E5, #1C1712);
   --tint: light-dark(#E2EEE7, #172F2A);
   --tint-strong: light-dark(#CFE3DA, #1A3832);
@@ -13,7 +14,6 @@
   --ink: light-dark(#1F1B16, #F1ECE4);
   --muted: light-dark(#5E574C, #BBB3A6);
   --disabled: light-dark(#8A8376, #7A736A);
-  --danger: light-dark(#A33A2E, #E29098);
   --on-teal: light-dark(#FFF9F0, #081613);
   --scrim: light-dark(rgba(31, 27, 22, 0.18), rgba(6, 4, 2, 0.6));
   --shadow-tone-1: light-dark(rgba(74, 58, 34, 0.06), rgba(0, 0, 0, 0.3));
@@ -35,7 +35,6 @@
   --gem-pearl-light: light-dark(#E4DCCF, #342E26);
   --gem-pearl-glow: light-dark(rgba(126, 117, 106, 0.32), rgba(167, 157, 144, 0.26));
   --gem-garnet: light-dark(#6E3336, #BC7173);
-  --gem-garnet-light: light-dark(#E2CBCC, #412727);
   --gem-garnet-glow: light-dark(rgba(110, 51, 54, 0.32), rgba(188, 113, 115, 0.26));
   --gem-aquamarine: light-dark(#1E6A72, #56A7B0);
   --gem-aquamarine-light: light-dark(#C6E3E6, #103539);
@@ -52,11 +51,35 @@
   --gem-onyx: light-dark(#3A3530, #7F7973);
   --gem-onyx-light: light-dark(#D6D3CE, #332E2A);
   --gem-onyx-glow: light-dark(rgba(58, 53, 48, 0.32), rgba(127, 121, 115, 0.26));
-  --gem-rose-quartz: light-dark(#9A606C, #C78693);
   --gem-rose-quartz-light: light-dark(#DFCDD1, #40272C);
   --gem-rose-quartz-glow: light-dark(rgba(154, 96, 108, 0.32), rgba(199, 134, 147, 0.26));
+  --stage-asking-mid: var(--gem-sapphire);
+  --stage-asking-light: var(--gem-sapphire-light);
+  --stage-asking-glow: var(--gem-sapphire-glow);
+  --stage-editing-mid: var(--gem-emerald);
+  --stage-editing-light: var(--gem-emerald-light);
+  --stage-editing-glow: var(--gem-emerald-glow);
+  --stage-choosing-tools-mid: var(--gem-amethyst);
+  --stage-choosing-tools-light: var(--gem-amethyst-light);
+  --stage-choosing-tools-glow: var(--gem-amethyst-glow);
+  --stage-building-mid: var(--gem-topaz);
+  --stage-building-light: var(--gem-topaz-light);
+  --stage-building-glow: var(--gem-topaz-glow);
+  --stage-done-mid: var(--gem-pearl);
+  --stage-done-light: var(--gem-pearl-light);
+  --stage-done-glow: var(--gem-pearl-glow);
+  --actor-agent-mid: var(--gem-aquamarine);
+  --actor-agent-light: var(--gem-aquamarine-light);
+  --moment-open-decision-mid: var(--gem-peridot);
+  --moment-open-decision-light: var(--gem-peridot-light);
+  --moment-open-decision-glow: var(--gem-peridot-glow);
+  --moment-first-answer-light: var(--gem-citrine-light);
+  --moment-first-answer-glow: var(--gem-citrine-glow);
+  --moment-template-change-light: var(--gem-rose-quartz-light);
+  --moment-template-change-glow: var(--gem-rose-quartz-glow);
+  --moment-paused-mid: var(--gem-onyx);
+  --moment-paused-light: var(--gem-onyx-light);
   --font-display: "Newsreader", Georgia, serif;
-  --font-question: "Newsreader", Georgia, serif;
   --font-ui: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
   --size-display: 1.5rem;
@@ -64,12 +87,10 @@
   --size-question: 1rem;
   --size-ui: 0.9375rem;
   --size-ui-min: 0.8125rem;
-  --size-mono: 0.72rem;
   --size-mono-min: 0.65625rem;
   --size-micro: 0.656rem;
-  --tracking-micro: 0.14em;
+  --size-log-actor: 0.8rem;
   --weight-regular: 400;
-  --weight-medium: 500;
   --weight-semibold: 600;
   --space-1: 4px;
   --space-2: 8px;
@@ -86,28 +107,13 @@
   --shadow-soft: 0 10px 30px var(--shadow-tone-soft), inset 0 1px 0 var(--shadow-highlight);
   --shadow-bar: 0 -8px 24px var(--shadow-tone-1);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
-  --ease-in: cubic-bezier(0.3, 0, 0.7, 0.4);
   --ease-settle: linear(0, 0.42 12%, 0.86 28%, 1.04 44%, 0.99 60%, 1);
   --dur-press: 120ms;
-  --dur-hover: 160ms;
   --dur-move: 220ms;
   --dur-morph: 280ms;
   --dur-stage: 240ms;
   --dur-reduce: 80ms;
-  --agent-pace: 1.25;
-  --agent-pace-cap: 320ms;
-  --burst-count-first-answer: 3;
-  --burst-size-first-answer: 20px 14px 10px;
-  --burst-count-last-gap: 5;
-  --burst-size-last-gap: 34px 26px 22px 22px 18px;
-  --burst-count-done: 4;
-  --burst-size-done: 28px 20px 16px 12px;
-  --burst-count-agent-touch: 1;
-  --burst-size-agent-touch: 10px;
   --burst-duration: 600ms;
-  --burst-duration-agent: 500ms;
-  --burst-stagger: 40ms;
-  --burst-duration-reduced: 80ms;
 }
 
 :root[data-theme="dark"] {
@@ -118,6 +124,7 @@
   :root {
     --paper: #F3EDE4;
     --card: #FFF9F0;
+    --surface-raised: #FFF9F0;
     --inset: #F6F0E5;
     --tint: #E2EEE7;
     --tint-strong: #CFE3DA;
@@ -129,7 +136,6 @@
     --ink: #1F1B16;
     --muted: #5E574C;
     --disabled: #8A8376;
-    --danger: #A33A2E;
     --on-teal: #FFF9F0;
     --scrim: rgba(31, 27, 22, 0.18);
     --shadow-tone-1: rgba(74, 58, 34, 0.06);
@@ -151,7 +157,6 @@
     --gem-pearl-light: #E4DCCF;
     --gem-pearl-glow: rgba(126, 117, 106, 0.32);
     --gem-garnet: #6E3336;
-    --gem-garnet-light: #E2CBCC;
     --gem-garnet-glow: rgba(110, 51, 54, 0.32);
     --gem-aquamarine: #1E6A72;
     --gem-aquamarine-light: #C6E3E6;
@@ -168,7 +173,6 @@
     --gem-onyx: #3A3530;
     --gem-onyx-light: #D6D3CE;
     --gem-onyx-glow: rgba(58, 53, 48, 0.32);
-    --gem-rose-quartz: #9A606C;
     --gem-rose-quartz-light: #DFCDD1;
     --gem-rose-quartz-glow: rgba(154, 96, 108, 0.32);
   }
@@ -176,6 +180,7 @@
   :root[data-theme="dark"] {
     --paper: #16120D;
     --card: #221D18;
+    --surface-raised: #29241F;
     --inset: #1C1712;
     --tint: #172F2A;
     --tint-strong: #1A3832;
@@ -187,7 +192,6 @@
     --ink: #F1ECE4;
     --muted: #BBB3A6;
     --disabled: #7A736A;
-    --danger: #E29098;
     --on-teal: #081613;
     --scrim: rgba(6, 4, 2, 0.6);
     --shadow-tone-1: rgba(0, 0, 0, 0.3);
@@ -209,7 +213,6 @@
     --gem-pearl-light: #342E26;
     --gem-pearl-glow: rgba(167, 157, 144, 0.26);
     --gem-garnet: #BC7173;
-    --gem-garnet-light: #412727;
     --gem-garnet-glow: rgba(188, 113, 115, 0.26);
     --gem-aquamarine: #56A7B0;
     --gem-aquamarine-light: #103539;
@@ -226,7 +229,6 @@
     --gem-onyx: #7F7973;
     --gem-onyx-light: #332E2A;
     --gem-onyx-glow: rgba(127, 121, 115, 0.26);
-    --gem-rose-quartz: #C78693;
     --gem-rose-quartz-light: #40272C;
     --gem-rose-quartz-glow: rgba(199, 134, 147, 0.26);
   }

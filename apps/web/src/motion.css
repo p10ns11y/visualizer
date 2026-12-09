@@ -14,33 +14,32 @@
 }
 
 .screen:has(#stage-line[data-stage="asking"]) {
-  --stage-glow: var(--gem-sapphire-glow);
-  --stage-light: var(--gem-sapphire-light);
+  --stage-glow: var(--stage-asking-glow);
+  --stage-light: var(--stage-asking-light);
 }
 
 .screen:has(#stage-line[data-stage="editing"]) {
-  --stage-glow: var(--gem-emerald-glow);
-  --stage-light: var(--gem-emerald-light);
+  --stage-glow: var(--stage-editing-glow);
+  --stage-light: var(--stage-editing-light);
 }
 
 .screen:has(#stage-line[data-stage="choosingTools"]) {
-  --stage-glow: var(--gem-amethyst-glow);
-  --stage-light: var(--gem-amethyst-light);
+  --stage-glow: var(--stage-choosing-tools-glow);
+  --stage-light: var(--stage-choosing-tools-light);
 }
 
 .screen:has(#stage-line[data-stage="building"]) {
-  --stage-glow: var(--gem-topaz-glow);
-  --stage-light: var(--gem-topaz-light);
+  --stage-glow: var(--stage-building-glow);
+  --stage-light: var(--stage-building-light);
 }
 
 .screen:has(#stage-line[data-stage="done"]) {
-  --stage-glow: var(--gem-pearl-glow);
-  --stage-light: var(--gem-pearl-light);
+  --stage-glow: var(--stage-done-glow);
+  --stage-light: var(--stage-done-light);
 }
 
 html[data-agent-pace="on"] {
   --dur-press: 150ms;
-  --dur-hover: 200ms;
   --dur-move: 275ms;
   --dur-morph: 320ms;
 }
@@ -104,9 +103,9 @@ label[data-slot="card"]::after,
 
 [data-agent-touch="true"] {
   position: relative;
-  outline: 2px solid var(--gem-aquamarine);
+  outline: 2px solid var(--actor-agent-mid);
   outline-offset: 2px;
-  background-color: var(--gem-aquamarine-light);
+  background-color: var(--actor-agent-light);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -177,12 +176,12 @@ label[data-slot="card"]::after,
   }
 
   [data-slot="preview-frame"][data-moment="citrine"]::before {
-    background: var(--gem-citrine-light);
+    background: var(--moment-first-answer-light);
     animation: moment-glow var(--burst-duration) var(--ease-out);
   }
 
   [data-slot="preview-frame"][data-moment="rose"]::before {
-    background: var(--gem-rose-quartz-light);
+    background: var(--moment-template-change-light);
     animation: moment-glow var(--dur-morph) var(--ease-out);
   }
 
@@ -197,11 +196,11 @@ label[data-slot="card"]::after,
 
   [data-slot="preview-frame"][data-moment="peridot"]::before,
   .handoff-card[data-moment="peridot"] {
-    outline: 1px solid var(--gem-peridot);
+    outline: 1px solid var(--moment-open-decision-mid);
   }
 
   [data-slot="preview-frame"][data-moment="peridot"]::before {
-    background: var(--gem-peridot-light);
+    background: var(--moment-open-decision-light);
     animation: moment-glow var(--burst-duration) var(--ease-out);
   }
 
@@ -210,7 +209,7 @@ label[data-slot="card"]::after,
   }
 
   [data-motion="paused"] [data-slot="preview-frame"]::before {
-    background: var(--gem-onyx-light);
+    background: var(--moment-paused-light);
     opacity: 1;
     animation: moment-glow var(--dur-move) var(--ease-out);
   }
@@ -243,20 +242,20 @@ label[data-slot="card"]::after,
 }
 
 [data-motion="paused"] [data-slot="preview-frame"] {
-  background-color: var(--gem-onyx-light);
+  background-color: var(--moment-paused-light);
 }
 
 [data-slot="gap-card"][data-resolving="true"] {
-  background: var(--gem-peridot-light);
+  background: var(--moment-open-decision-light);
   animation: resolve-wash var(--dur-press) var(--ease-out);
 }
 
 @keyframes resolve-wash {
   from {
-    background-color: var(--gem-peridot-light);
+    background-color: var(--moment-open-decision-light);
   }
   to {
-    background-color: var(--gem-peridot-light);
+    background-color: var(--moment-open-decision-light);
   }
 }
 
@@ -277,7 +276,7 @@ label[data-slot="card"]::after,
   }
 
   [data-motion="paused"] [data-slot="preview-frame"] {
-    background-color: var(--gem-onyx-light);
+    background-color: var(--moment-paused-light);
   }
 
   .build-tick,
@@ -571,7 +570,7 @@ label[data-slot="card"]::after,
     outline-color: transparent;
   }
   40% {
-    outline-color: var(--gem-rose-quartz-glow);
+    outline-color: var(--moment-template-change-glow);
   }
 }
 
@@ -581,7 +580,7 @@ label[data-slot="card"]::after,
     outline-color: transparent;
   }
   40% {
-    outline-color: var(--gem-citrine-glow);
+    outline-color: var(--moment-first-answer-glow);
   }
 }
 
