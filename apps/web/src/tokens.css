@@ -14,7 +14,6 @@
   --ink: light-dark(#1F1B16, #F1ECE4);
   --muted: light-dark(#5E574C, #BBB3A6);
   --disabled: light-dark(#8A8376, #7A736A);
-  --danger: light-dark(#A33A2E, #E29098);
   --on-teal: light-dark(#FFF9F0, #081613);
   --scrim: light-dark(rgba(31, 27, 22, 0.18), rgba(6, 4, 2, 0.6));
   --shadow-tone-1: light-dark(rgba(74, 58, 34, 0.06), rgba(0, 0, 0, 0.3));
@@ -36,7 +35,6 @@
   --gem-pearl-light: light-dark(#E4DCCF, #342E26);
   --gem-pearl-glow: light-dark(rgba(126, 117, 106, 0.32), rgba(167, 157, 144, 0.26));
   --gem-garnet: light-dark(#6E3336, #BC7173);
-  --gem-garnet-light: light-dark(#E2CBCC, #412727);
   --gem-garnet-glow: light-dark(rgba(110, 51, 54, 0.32), rgba(188, 113, 115, 0.26));
   --gem-aquamarine: light-dark(#1E6A72, #56A7B0);
   --gem-aquamarine-light: light-dark(#C6E3E6, #103539);
@@ -53,7 +51,6 @@
   --gem-onyx: light-dark(#3A3530, #7F7973);
   --gem-onyx-light: light-dark(#D6D3CE, #332E2A);
   --gem-onyx-glow: light-dark(rgba(58, 53, 48, 0.32), rgba(127, 121, 115, 0.26));
-  --gem-rose-quartz: light-dark(#9A606C, #C78693);
   --gem-rose-quartz-light: light-dark(#DFCDD1, #40272C);
   --gem-rose-quartz-glow: light-dark(rgba(154, 96, 108, 0.32), rgba(199, 134, 147, 0.26));
   --stage-asking-mid: var(--gem-sapphire);
@@ -138,7 +135,6 @@
     --ink: #1F1B16;
     --muted: #5E574C;
     --disabled: #8A8376;
-    --danger: #A33A2E;
     --on-teal: #FFF9F0;
     --scrim: rgba(31, 27, 22, 0.18);
     --shadow-tone-1: rgba(74, 58, 34, 0.06);
@@ -160,7 +156,6 @@
     --gem-pearl-light: #E4DCCF;
     --gem-pearl-glow: rgba(126, 117, 106, 0.32);
     --gem-garnet: #6E3336;
-    --gem-garnet-light: #E2CBCC;
     --gem-garnet-glow: rgba(110, 51, 54, 0.32);
     --gem-aquamarine: #1E6A72;
     --gem-aquamarine-light: #C6E3E6;
@@ -177,7 +172,6 @@
     --gem-onyx: #3A3530;
     --gem-onyx-light: #D6D3CE;
     --gem-onyx-glow: rgba(58, 53, 48, 0.32);
-    --gem-rose-quartz: #9A606C;
     --gem-rose-quartz-light: #DFCDD1;
     --gem-rose-quartz-glow: rgba(154, 96, 108, 0.32);
   }
@@ -197,7 +191,6 @@
     --ink: #F1ECE4;
     --muted: #BBB3A6;
     --disabled: #7A736A;
-    --danger: #E29098;
     --on-teal: #081613;
     --scrim: rgba(6, 4, 2, 0.6);
     --shadow-tone-1: rgba(0, 0, 0, 0.3);
@@ -219,7 +212,6 @@
     --gem-pearl-light: #342E26;
     --gem-pearl-glow: rgba(167, 157, 144, 0.26);
     --gem-garnet: #BC7173;
-    --gem-garnet-light: #412727;
     --gem-garnet-glow: rgba(188, 113, 115, 0.26);
     --gem-aquamarine: #56A7B0;
     --gem-aquamarine-light: #103539;
@@ -236,7 +228,6 @@
     --gem-onyx: #7F7973;
     --gem-onyx-light: #332E2A;
     --gem-onyx-glow: rgba(127, 121, 115, 0.26);
-    --gem-rose-quartz: #C78693;
     --gem-rose-quartz-light: #40272C;
     --gem-rose-quartz-glow: rgba(199, 134, 147, 0.26);
   }

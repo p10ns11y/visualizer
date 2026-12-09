@@ -210,7 +210,6 @@ const colorPairs = {
   "--ink": { light: "#1F1B16", dark: "#F1ECE4" },
   "--muted": { light: "#5E574C", dark: "#BBB3A6" },
   "--disabled": { light: "#8A8376", dark: "#7A736A" },
-  "--danger": { light: "#A33A2E", dark: "#E29098" },
   "--on-teal": { light: "#FFF9F0", dark: "#081613" },
   "--scrim": { light: "rgba(31, 27, 22, 0.18)", dark: "rgba(6, 4, 2, 0.6)" },
   "--shadow-tone-1": { light: "rgba(74, 58, 34, 0.06)", dark: "rgba(0, 0, 0, 0.3)" },
@@ -218,13 +217,15 @@ const colorPairs = {
   "--shadow-highlight": { light: "#ffffff", dark: "rgba(255, 255, 255, 0.04)" },
 } as const satisfies Record<string, Pair>;
 
-function gemPairs(id: GemId): Record<string, Pair> {
+function gemPairs(id: GemId, drop: readonly string[] = []): Record<string, Pair> {
   const gem = gems[id];
-  return {
+  const pairs: Record<string, Pair> = {
     [`--gem-${id}`]: { light: gem.mid, dark: gem.dark.mid },
     [`--gem-${id}-light`]: { light: gem.light, dark: gem.dark.light },
     [`--gem-${id}-glow`]: { light: gem.glow, dark: gem.dark.glow },
   };
+  for (const name of drop) delete pairs[name];
+  return pairs;
 }
 
 const gemOnlyPairs: Record<string, Pair> = {
@@ -233,13 +234,13 @@ const gemOnlyPairs: Record<string, Pair> = {
   ...gemPairs("amethyst"),
   ...gemPairs("topaz"),
   ...gemPairs("pearl"),
-  ...gemPairs("garnet"),
+  ...gemPairs("garnet", ["--gem-garnet-light"]),
   ...gemPairs("aquamarine"),
   ...gemPairs("peridot"),
   ...gemPairs("citrine"),
   ...gemPairs("ruby"),
   ...gemPairs("onyx"),
-  ...gemPairs("rose-quartz"),
+  ...gemPairs("rose-quartz", ["--gem-rose-quartz"]),
 };
 
 const themePairs: Record<string, Pair> = { ...colorPairs, ...gemOnlyPairs };

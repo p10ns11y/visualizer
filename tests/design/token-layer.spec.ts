@@ -35,7 +35,7 @@ async function resolved(page: Page, expected: Record<string, string>) {
 }
 
 test("the pair table is complete", () => {
-  expect(Object.keys(light)).toHaveLength(56);
+  expect(Object.keys(light)).toHaveLength(53);
   expect(Object.keys(dark)).toEqual(Object.keys(light));
 });
 

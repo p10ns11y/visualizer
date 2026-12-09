@@ -14,8 +14,15 @@ function files(dir: string): string[] {
   });
 }
 
+const devSheets = [join(root, "apps/web/src/ui/gem-swatch.tsx")];
+
 const consumers = [...files(join(root, "apps/web/src")), ...files(join(root, "packages/core/src")), join(root, "apps/web/index.html")].filter(
-  (file) => /\.(css|tsx?|html)$/.test(file) && !/\.test\./.test(file) && file !== tokensCss && !file.endsWith("view/tokens.ts"),
+  (file) =>
+    /\.(css|tsx?|html)$/.test(file) &&
+    !/\.test\./.test(file) &&
+    file !== tokensCss &&
+    !file.endsWith("view/tokens.ts") &&
+    !devSheets.includes(file),
 );
 
 const source = consumers.map((file) => readFileSync(file, "utf8")).join("\n");
@@ -29,6 +36,10 @@ for (const match of source.matchAll(/["'`](--[a-z0-9-]+)["'`]/g)) direct.add(mat
 const dynamic = [...source.matchAll(/var\((--[a-z0-9-]*)\$\{[^}]+\}([a-z0-9-]*)\)/g)].map(
   (match) => new RegExp(`^${match[1]}[a-z0-9-]+${match[2]}$`),
 );
+
+const pendingAdoption: Readonly<Record<string, string>> = {
+  "--gem-citrine": "PR 2 lint lock",
+};
 
 function consumedTokens(): Set<string> {
   const used = new Set([...tokens.keys()].filter((name) => direct.has(name) || dynamic.some((pattern) => pattern.test(name))));
@@ -54,9 +65,23 @@ describe("token consumers", () => {
     expect(dynamic.length).toBeGreaterThan(0);
   });
 
-  it("has a consumer for every defined token", () => {
+  it("has a consumer for every defined token outside the pending-adoption list", () => {
     const used = consumedTokens();
-    expect([...tokens.keys()].filter((name) => !used.has(name))).toEqual([]);
+    expect([...tokens.keys()].filter((name) => !used.has(name) && !(name in pendingAdoption))).toEqual([]);
+  });
+
+  it("fails when a pending-adoption entry already has a consumer", () => {
+    const used = consumedTokens();
+    expect(Object.keys(pendingAdoption).filter((name) => used.has(name))).toEqual([]);
+  });
+
+  it("detects a listed token that gained a consumer", () => {
+    const used = new Set([...consumedTokens(), "--gem-citrine"]);
+    expect(Object.keys(pendingAdoption).filter((name) => used.has(name))).toEqual(["--gem-citrine"]);
+  });
+
+  it("lists only tokens that are defined", () => {
+    expect(Object.keys(pendingAdoption).filter((name) => !tokens.has(name))).toEqual([]);
   });
 
   it("does not treat a token that only another unused token references as used", () => {
