@@ -1,3 +1,4 @@
+import { emptyStart } from "../start/schema.js";
 import { defaultTemplate } from "../ask/templates.js";
 import { answersOf } from "../ask/questions.js";
 import { describe, expect, it } from "vitest";
@@ -14,6 +15,7 @@ function inputs(what?: string): EditInputs {
     tools: emptyTools,
     modelId: "",
     template: defaultTemplate,
+    start: emptyStart,
     steps: trailFor("asking"),
   };
 }

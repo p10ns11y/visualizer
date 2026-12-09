@@ -40,6 +40,8 @@ test("editing and tools keep a filled stage while their views load", async ({ pa
   });
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
+  await page.getByRole("heading", { name: "What do you want to make?", exact: true }).waitFor();
+  await page.getByRole("radio", { name: "Web app", exact: true }).click();
   await page.getByRole("heading", { name: "Visualizer", exact: true }).waitFor();
   await pressStart(page);
   await expect(page.locator("[data-view]")).toHaveAttribute("data-view", "editing");

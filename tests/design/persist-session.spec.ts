@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { narrow, open, pressStart } from "./support.js";
+import { narrow, open, pressStart, expectStartScreen } from "./support.js";
 
 const storedSessionKey = "visualizer:state:v1";
 
@@ -108,12 +108,12 @@ test("Clear session resets in place and Undo restores without a confirmation", a
   await expect.poll(() => storedStage(page)).toBe("done");
   const before = await page.locator("[data-export]").getAttribute("data-export");
   await page.evaluate(() => {
-    document.querySelector("#stage-line")?.setAttribute("data-same-node", "true");
+    document.querySelector("main[data-screen]")?.setAttribute("data-same-node", "true");
   });
   await clearButton(page).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", "asking");
-  await expect(page.locator("#stage-line")).toHaveAttribute("data-same-node", "true");
+  await expectStartScreen(page);
+  await expect(page.locator("main[data-screen]")).toHaveAttribute("data-same-node", "true");
   await expect(status(page)).toHaveText("Session cleared.Undo");
   expect(await storedStage(page)).toBeUndefined();
   expect(await page.evaluate((key) => window.sessionStorage.getItem(key), storedSessionKey)).toBeNull();
@@ -178,9 +178,9 @@ test("the status stays inside the viewport and covers no control", async ({ page
   expect(notice.y + notice.height).toBeLessThanOrEqual(size.height);
   const covered = await page.evaluate((box) => {
     const hits: string[] = [];
-    const controls = document.querySelectorAll("button, [role='radio'], input, a[href], [tabindex='0']");
+    const controls = document.querySelectorAll("button, [role='radio'], [role='textbox'], input, a[href], [tabindex='0']");
     for (const el of controls) {
-      if (el.closest("[data-slot='session-status']") !== null) continue;
+      if (el.closest("[data-slot='session-status']") !== null || el.closest("[inert]") !== null) continue;
       const rect = el.getBoundingClientRect();
       if (rect.width === 0 || rect.height === 0) continue;
       const x = Math.min(rect.right, box.x + box.width) - Math.max(rect.left, box.x);
@@ -212,7 +212,7 @@ test("Escape dismisses the status and the first answer dismisses it", async ({ p
   await expect(undoButton(page)).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(undoButton(page)).toHaveCount(0);
-  await expect(page.locator("#stage-line")).toBeFocused();
+  await expect(page.locator("#start-heading")).toBeFocused();
 
   await open(page);
   await reachDone(page);
@@ -277,7 +277,7 @@ test("a refused write keeps Undo and says Not saved in this browser", async ({ p
   await expect(status(page)).toContainText("Not saved in this browser");
   const before = await page.locator("[data-export]").getAttribute("data-export");
   await clearButton(page).click();
-  await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", "asking");
+  await expectStartScreen(page);
   await expect(undoButton(page)).toBeVisible();
   await undoButton(page).click();
   await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", "done");
@@ -331,8 +331,7 @@ test("a stored done stage with no answers falls back to a fresh asking stage", a
   }, storedSessionKey);
   await page.reload();
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator("#stage-line")).toHaveAttribute("data-stage", "asking");
-  await expect(page.locator("[data-preview]")).toHaveAttribute("data-preview", "empty");
+  await expectStartScreen(page);
   expect(await page.evaluate((key) => window.sessionStorage.getItem(key), storedSessionKey)).toBeNull();
 });
 
@@ -377,7 +376,7 @@ test("a corrupt or unknown stored session is ignored", async ({ page }) => {
   }, storedSessionKey);
   await page.reload();
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator("[data-preview]")).toHaveAttribute("data-preview", "empty");
+  await expectStartScreen(page);
   const first = await page.evaluate((key) => window.sessionStorage.getItem(key), storedSessionKey);
   expect(first).toBeNull();
 
@@ -386,7 +385,7 @@ test("a corrupt or unknown stored session is ignored", async ({ page }) => {
   }, storedSessionKey);
   await page.reload();
   await page.evaluate(() => document.fonts.ready);
-  await expect(page.locator("[data-preview]")).toHaveAttribute("data-preview", "empty");
+  await expectStartScreen(page);
   await expect(page.getByRole("radio", { name: "Web app", exact: true })).not.toBeChecked();
   const second = await page.evaluate((key) => window.sessionStorage.getItem(key), storedSessionKey);
   expect(second).toBeNull();
@@ -438,8 +437,7 @@ test("a second tab starts empty and does not overwrite the first", async ({ page
   const second = await context.newPage();
   await second.goto("/");
   await second.evaluate(() => document.fonts.ready);
-  await expect(second.locator("[data-preview]")).toHaveAttribute("data-preview", "empty");
-  await expect(second.locator("#stage-line")).toHaveAttribute("data-stage", "asking");
+  await expectStartScreen(second);
   const website = second.getByRole("radio", { name: "Website", exact: true });
   if ((await website.count()) === 0) {
     await second.getByRole("button", { name: "Next", exact: true }).click();

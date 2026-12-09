@@ -105,18 +105,16 @@ describe("bridge", () => {
     const release = connectModelContext({});
     expect(release()).toBeUndefined();
     render();
-    const listed = agent.snapshot();
-    expect(liveStage(listed)?.stage).toBe("asking");
-    expect(liveAsk(listed)?.answers).toBe("");
-    expect(liveAsk(listed)?.gaps).toBe("");
+    expect(liveStage(agent.snapshot())).toBeUndefined();
+    expect(liveAsk(agent.snapshot())).toBeUndefined();
     const found = await agent.query({ kind: askMarkName });
     expect(Array.isArray(found)).toBe(true);
     if (!Array.isArray(found)) return;
-    expect(liveAsk(found)?.answers).toBe("");
-    expect(liveAsk(found)?.gaps).toBe("");
+    expect(liveAsk(found)).toBeUndefined();
     act(() => {
       choose("Website");
     });
+    expect(liveStage(agent.snapshot())?.stage).toBe("asking");
     expect(liveAsk(agent.snapshot())?.answers).toBe("what=website");
     expect(liveAsk(agent.snapshot())?.gaps).toBe("hosting");
     expect(document.querySelectorAll("[data-wire] button")).toHaveLength(0);
@@ -136,16 +134,19 @@ describe("bridge", () => {
     expect(registerTool).toHaveBeenCalledTimes(3);
     expect([...tools.keys()].sort()).toEqual(["act", "query", "snapshot"]);
     act(() => {
+      choose("Website");
+    });
+    act(() => {
       choose("Users");
     });
     agent.snapshot();
     const listed = await tools.get("snapshot")?.execute({});
     expect(liveStage(listed as { component: string; stage?: unknown }[])?.stage).toBe("asking");
     expect(liveAsk(listed as { component: string; answers?: unknown; gaps?: unknown }[])?.answers).toBe(
-      "who=users",
+      "what=website,who=users",
     );
     expect(liveAsk(listed as { component: string; answers?: unknown; gaps?: unknown }[])?.gaps).toBe(
-      "auth",
+      "auth,hosting",
     );
     expect(listed).toEqual(agent.snapshot());
     const refused = await tools.get("act")?.execute({

@@ -789,3 +789,19 @@ All are workspace-private and not published: `packages/core/src/decide/cards.ts`
 
 - [x] Record the lookup. Update `docs/CRITICAL-FLOWS.md` where it named a routing card. Leave `README.md`, `docs/ARCHITECTURE-LAYERS.md`, `docs/TEST-SUITE.md`, and both verification skills in place. This step does not change `flowMachine`, `stateVersion`, or a test command. Leave the formal sync commit in place.
 
+## Start screen and the start machine
+
+- **Chosen:** `Context.start.draft` holds the typed text, persisted under the same key and version 1 with a schema default, so older saves load unchanged. `startPhase(context)` derives `empty`, `drafting`, `picked` or `refining`; `startMachine` is a XState v6 model of the same four phases, tested against the derivation with `getShortestPaths`. The start screen shows for `empty` and `drafting`. `TEXT_CHANGED` is a context event in `sessionMachine`, so the flow machine is untouched. A `WORDS` event on What with no held choice lands in `start.draft` instead of being dropped, and the draft carries into In my words when that is picked. The prompt is the `@ui-sdk/react/token-input` component and the cards are the SDK `RadioGroup` with the thumbnail outside the label so names stay exact. The heading `h1` is the focus target when the stage line is hidden. Attachments are left to S2.
+- **Why:** A derived phase keeps one source of truth, and the machine proves every phase is reachable and agrees with it. Typing must not pick a type, so free text stays out of `answers` until In my words is chosen. Only `draft` is stored because nothing else has a consumer yet.
+- **Basis:** `@ui-sdk/react@0.1.0-beta.24` token-input and radio docs read from the installed package, XState `6.0.0-beta.6`, and Sensory's S1 spec (`SENSORY-DESK-spec-S1.md`). Fleet confirmed decisions 1, 2 and 5 on 9 Dec 2026.
+- **Latest trends checked before choosing:** Yes, on 2026-12-09, before the edit. Compared a controlled TokenInput with a plain textarea (the SDK input gives undo, paste and later tokens for S2) and a stored phase field with a derived phase (a stored field could disagree with `answers`). No package was added.
+
+### Head Plan
+
+- [x] Add `start` to Context and the stored session, the derived phase, the verification machine, and `TEXT_CHANGED`.
+- [x] Render the start screen for empty and drafting with the chrome hidden and one Settings button, and fade the bar in when it ends.
+
+### Tail Plan
+
+- [x] Record the lookup. Name the checks in `docs/CRITICAL-FLOWS.md` and `.cursor/skills/verify-visualizer/`. Leave the handoff digests and the TTV baseline in place. Tokens and contrast specs stay with the CSS-lint worker.
+

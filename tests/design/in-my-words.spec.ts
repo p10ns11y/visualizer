@@ -62,6 +62,7 @@ test("axe stays clean at 1280, 390 and 360 with own words open", async ({ page }
 
 test("Start is aria-disabled and described until What is answered", async ({ page }) => {
   await open(page);
+  await page.getByRole("radio", { name: "In my words", exact: true }).first().click();
   const start = page.getByRole("button", { name: "Start", exact: true });
   await expect(start).toHaveAttribute("aria-disabled", "true");
   const describedBy = await start.getAttribute("aria-describedby");
@@ -88,6 +89,7 @@ test("an agent Start is refused until What is set", async ({ page }) => {
     });
   });
   await open(page);
+  await page.getByRole("radio", { name: "In my words", exact: true }).first().click();
   await page.evaluate(async () => {
     const host = window as unknown as {
       __agentTools?: Map<string, { execute: (input: object) => Promise<unknown> }>;
@@ -207,6 +209,7 @@ test("the Start reason stays clear of the steps, hairline, and progress track", 
   ]) {
     await page.setViewportSize(viewport);
     await open(page);
+    await page.getByRole("radio", { name: "In my words", exact: true }).first().click();
     const reason = page.locator("[data-slot='start-reason']");
     await expect(reason).toBeVisible();
     await expect(reason).toHaveText("Answer What to start.");

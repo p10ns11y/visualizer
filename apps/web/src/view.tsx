@@ -4,14 +4,17 @@ import {
   emptyDesign,
   emptyTools,
   listedGaps,
+  onStartScreen,
   openGaps,
   settleDecision,
+  startPhase,
   toolPresets,
   viewFor,
   type Answers,
   type Design,
   type FlowState,
   type QuestionId,
+  type Start,
   type TemplateChoice,
   type ToolChoices,
   type ViewNode,
@@ -22,6 +25,7 @@ import { AskView } from "./ask-view.js";
 import { BuildView } from "./build-view.js";
 import { StageBody } from "./motion/chrome.js";
 import { HandoffView } from "./handoff-view.js";
+import { StartScreen } from "./start-view.js";
 import { StageMark } from "./stage-mark.js";
 import { GemMark } from "./ui/gem-mark.js";
 import { LazyBoundary } from "./error-boundary.js";
@@ -82,7 +86,15 @@ function ViewNodeView({
   loading,
   moment,
   motion,
+  start,
+  onText,
+  settingsOpen,
+  onOpenSettings,
 }: {
+  start: Start;
+  settingsOpen: boolean;
+  onText: (text: string) => void;
+  onOpenSettings: () => void;
   node: ViewNode;
   stage: FlowState["stage"];
   answers: Answers;
@@ -95,7 +107,7 @@ function ViewNodeView({
   onModel: (modelId: string) => void;
   template: TemplateChoice;
   onTemplate: (next: TemplateChoice) => void;
-  onAnswer: (id: QuestionId, value: string) => void;
+  onAnswer: (id: QuestionId, value: string, from?: DOMRect) => void;
   onWords: (id: QuestionId, text: string) => void;
   onDesign: (update: (current: Design) => Design) => void;
   onTools: (next: ToolChoices) => void;
@@ -105,8 +117,19 @@ function ViewNodeView({
 }) {
   switch (node.kind) {
     case "stage-mark":
-      return <StagePip stage={stage} pipSlot={pipSlot} />;
+      return onStartScreen(startPhase({ answers, design, start })) ? null : <StagePip stage={stage} pipSlot={pipSlot} />;
     case "ask":
+      if (onStartScreen(startPhase({ answers, design, start }))) {
+        return (
+          <StartScreen
+            text={start.draft}
+            onAnswer={(value, from) => onAnswer("what", value, from)}
+            onText={onText}
+            settingsOpen={settingsOpen}
+            onOpenSettings={onOpenSettings}
+          />
+        );
+      }
       return (
         <AskView
           answers={answers}
@@ -212,7 +235,15 @@ export function StageView({
   chips = answers,
   loading = false,
   moment = "",
+  start = { draft: "" },
+  onText = () => undefined,
+  settingsOpen = false,
+  onOpenSettings = () => undefined,
 }: {
+  settingsOpen?: boolean;
+  start?: Start;
+  onText?: (text: string) => void;
+  onOpenSettings?: () => void;
   flow: FlowState;
   answers: Answers;
   chips?: Answers;
@@ -224,7 +255,7 @@ export function StageView({
   onModel?: (modelId: string) => void;
   template?: TemplateChoice;
   onTemplate?: (next: TemplateChoice) => void;
-  onAnswer: (id: QuestionId, value: string) => void;
+  onAnswer: (id: QuestionId, value: string, from?: DOMRect) => void;
   onWords?: (id: QuestionId, text: string) => void;
   onDesign?: (update: (current: Design) => Design) => void;
   onTools?: (next: ToolChoices) => void;
@@ -263,6 +294,10 @@ export function StageView({
             onTemplate={onTemplate}
             pipSlot={pipSlot}
             motion={flow.motion}
+            start={start}
+            onText={onText}
+            settingsOpen={settingsOpen}
+            onOpenSettings={onOpenSettings}
           />
         ))}
       </section>

@@ -13,6 +13,7 @@ import {
   flowStages,
   isFreshSession,
   logLine,
+  onStartScreen,
   openGaps,
   questionIds,
   readStoredSession,
@@ -21,6 +22,7 @@ import {
   stageEdge,
   stageLabel,
   stageLine,
+  startPhase,
   trailFor,
   transitionForFlow,
   writeStoredSession,
@@ -43,6 +45,7 @@ import {
   type StoredSession,
 } from "@visualizer/core";
 import { lazy, useCallback, useEffect, useLayoutEffect, useRef, useState, useTransition } from "react";
+import { startHeadingId } from "./start-view.js";
 import { connectModelContext } from "./agent.js";
 import { readActor, trackAgentAct, watchAgentActs } from "./motion/agent-watch.js";
 import { burst, clearBursts } from "./motion/burst.js";
@@ -103,6 +106,10 @@ function loadStoredSession() {
   return readStoredSession(sessionStore());
 }
 
+function focusHeading(stage: HTMLElement | null) {
+  (stage ?? document.getElementById(startHeadingId))?.focus({ preventScroll: true });
+}
+
 export function App() {
   if (import.meta.env.DEV && gemSwatchRequested()) {
     return <LazyBoundary load={loadGemSwatch} view={GemSwatchView ?? undefined} fallback={null} props={{}} />;
@@ -120,7 +127,7 @@ function FlowScreen() {
   if (sessionRef.current === null) sessionRef.current = createSession(stored.current ?? undefined);
   const [view, setView] = useState<SessionState>(sessionRef.current);
   const { flow } = view;
-  const { answers, decisions, design, tools, modelId, template } = view.context;
+  const { answers, decisions, design, tools, modelId, template, start } = view.context;
   const [picked, setPicked] = useState<Answers>({});
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [source, setSource] = useState<FlowActor>("human");
@@ -129,6 +136,7 @@ function FlowScreen() {
   const [morphing, startMorph] = useTransition();
   const [showPulse, setShowPulse] = useState(false);
   const stageRef = useRef<HTMLHeadingElement>(null);
+  const pickOrigin = useRef<DOMRect | null>(null);
   const stageFocus = useRef(false);
   const layerRef = useRef<HTMLDivElement>(null);
   const sawAnswer = useRef(questionIds.some((id) => answers[id] !== undefined));
@@ -163,6 +171,14 @@ function FlowScreen() {
   const resetStep = useStepReset();
   const chips = { ...answers, ...picked };
   const gaps = openGaps(answers, design);
+  const starting = onStartScreen(startPhase({ answers, design, start }));
+  const [wasStarting, setWasStarting] = useState(starting);
+  const [chromeFade, setChromeFade] = useState(false);
+  if (wasStarting !== starting) {
+    setWasStarting(starting);
+    setChromeFade(!starting);
+  }
+  const enter = chromeFade ? "fade" : undefined;
   if (edits.current === null) edits.current = createEditStack(readInputs());
 
   function live(): SessionState {
@@ -206,25 +222,25 @@ function FlowScreen() {
   useEffect(() => connectModelContext(document, trackAgentAct), []);
 
   useLayoutEffect(() => {
-    const session = { flow, answers, decisions, design, tools, modelId, template, steps: stack.current.trail() };
+    const session = { flow, answers, decisions, design, tools, modelId, template, start, steps: stack.current.trail() };
     const ok = writeStoredSession(sessionStore(), session);
     setUnsaved(!ok);
     if (ok && !isFreshSession(session) && writes.current > 0) savedStamp.current += 1;
     writes.current += 1;
-  }, [flow, answers, decisions, design, tools, modelId, template]);
+  }, [flow, answers, decisions, design, tools, modelId, template, start]);
 
   useEffect(() => {
     if (savedStamp.current === 0) return;
     const id = window.setTimeout(() => setSaved(savedStamp.current), savedDelay);
     return () => window.clearTimeout(id);
-  }, [flow, answers, decisions, design, tools, modelId, template]);
+  }, [flow, answers, decisions, design, tools, modelId, template, start]);
 
   useEffect(() => {
     if (notice === "cleared") undoRef.current?.focus({ preventScroll: true });
   }, [notice]);
 
   useEffect(() => {
-    if (restored > 0) stageRef.current?.focus({ preventScroll: true });
+    if (restored > 0) focusHeading(stageRef.current);
   }, [restored]);
 
   useLayoutEffect(() => {
@@ -238,7 +254,7 @@ function FlowScreen() {
     }
     const active = document.activeElement;
     if (active instanceof Element && active.closest("[data-slot='session-status']") !== null) {
-      stageRef.current?.focus({ preventScroll: true });
+      focusHeading(stageRef.current);
     }
   }, [answers, decisions, design, tools]);
 
@@ -279,7 +295,7 @@ function FlowScreen() {
     if (!stageFocus.current) return;
     stageFocus.current = false;
     if (document.querySelector("[data-error-boundary]")) return;
-    stageRef.current?.focus({ preventScroll: true });
+    focusHeading(stageRef.current);
   }, [flow.stage]);
 
   useEffect(() => {
@@ -293,10 +309,12 @@ function FlowScreen() {
     const layer = layerRef.current;
     const chip = document.querySelector("[data-choice][data-selected='true']");
     const frame = document.querySelector("[data-slot='preview-frame']");
-    const from = chip instanceof HTMLElement ? chip : frame instanceof HTMLElement ? frame : null;
+    const element = chip instanceof HTMLElement ? chip : frame instanceof HTMLElement ? frame : null;
+    const from = pickOrigin.current ?? element?.getBoundingClientRect() ?? null;
+    pickOrigin.current = null;
     if (layer === null || from === null) return;
     setMoment("citrine");
-    burst(layer, from.getBoundingClientRect(), "firstAnswer");
+    burst(layer, from, "firstAnswer");
   }, [answers]);
 
   useEffect(() => {
@@ -339,7 +357,7 @@ function FlowScreen() {
     edits.current?.reset(readInputs());
     const active = document.activeElement;
     if (active instanceof Element && active.closest("[data-slot='session-status']") !== null) {
-      stageRef.current?.focus({ preventScroll: true });
+      focusHeading(stageRef.current);
     }
   }, []);
 
@@ -501,7 +519,8 @@ function FlowScreen() {
     );
   }
 
-  function onAnswer(id: QuestionId, value: string) {
+  function onAnswer(id: QuestionId, value: string, from?: DOMRect) {
+    pickOrigin.current = from ?? null;
     const actor = readActor();
     const prior = live();
     const current = prior.context.answers;
@@ -592,6 +611,11 @@ function FlowScreen() {
     if (decided) recordEdit();
   }
 
+  function onText(text: string) {
+    apply({ type: "TEXT_CHANGED", text, by: readActor() });
+    publish();
+  }
+
   function setContext(event: ContextEvent) {
     apply(event);
     commit(() => {
@@ -626,51 +650,55 @@ function FlowScreen() {
   });
 
   return (
-    <main className="screen" data-screen="flow" data-scroll="false" data-loading={showPulse ? "true" : "false"}>
+    <main className="screen" data-screen="flow" data-scroll="false" data-start={starting ? "true" : undefined} data-loading={showPulse ? "true" : "false"}>
       <ForcedThrow />
       <ScreenMark snapshot={JSON.stringify(snap)} />
-      <header className="topbar">
-        <HoldChrome name="title">
-          <h1>Visualizer</h1>
-        </HoldChrome>
-        <span className="pip-slot" ref={setPipSlot} />
-        <h2
-          className="stage"
-          id="stage-line"
-          tabIndex={-1}
-          ref={stageRef}
-          data-stage={flow.stage}
-          data-motion={flow.motion}
-          data-mode={flow.mode}
-        >
-          {stageLine(flow)}
-        </h2>
-        <HoldChrome name="controls">
-          <ControlBar
-            flow={flow}
-            startReason={canStart(answers) ? null : startReason}
-            onEvent={send}
-            onOpenSettings={() => setSettingsOpen(true)}
-          />
-        </HoldChrome>
-        {settingsOpen ? (
-          <LazyBoundary
-            load={loadSettings}
-            view={SettingsDialog}
-            fallback={null}
-            props={{
-              open: settingsOpen,
-              mode: flow.mode,
-              onOpenChange: setSettingsOpen,
-              onToggleMode: () => send({ type: "TOGGLE_MODE" }),
-            }}
-          />
-        ) : null}
-      </header>
-      <div className="subbar">
-        <StepTrail current={flow.stage} line={stack.current.line()} onGo={goStep} />
-        <SaveMark stamp={saved} />
-      </div>
+      {settingsOpen ? (
+        <LazyBoundary
+          load={loadSettings}
+          view={SettingsDialog}
+          fallback={null}
+          props={{
+            open: settingsOpen,
+            mode: flow.mode,
+            onOpenChange: setSettingsOpen,
+            onToggleMode: () => send({ type: "TOGGLE_MODE" }),
+          }}
+        />
+      ) : null}
+      {starting ? null : (
+        <>
+          <header className="topbar" data-enter={enter}>
+            <HoldChrome name="title">
+              <h1>Visualizer</h1>
+            </HoldChrome>
+            <span className="pip-slot" ref={setPipSlot} />
+            <h2
+              className="stage"
+              id="stage-line"
+              tabIndex={-1}
+              ref={stageRef}
+              data-stage={flow.stage}
+              data-motion={flow.motion}
+              data-mode={flow.mode}
+            >
+              {stageLine(flow)}
+            </h2>
+            <HoldChrome name="controls">
+              <ControlBar
+                flow={flow}
+                startReason={canStart(answers) ? null : startReason}
+                onEvent={send}
+                onOpenSettings={() => setSettingsOpen(true)}
+              />
+            </HoldChrome>
+          </header>
+          <div className="subbar" data-enter={enter}>
+            <StepTrail current={flow.stage} line={stack.current.line()} onGo={goStep} />
+            <SaveMark stamp={saved} />
+          </div>
+        </>
+      )}
       <DecisionsProvider value={{ records: decisions, choose: onDecide, note: onDecisionNote, confirm: onConfirmDecision }}>
       <StageView
         flow={flow}
@@ -690,12 +718,18 @@ function FlowScreen() {
         pipSlot={pipSlot}
         loading={showPulse}
         moment={moment}
+        start={start}
+        onText={onText}
+        settingsOpen={settingsOpen}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
       </DecisionsProvider>
-      <HoldChrome name="log">
-        <LogStrip entries={shownActivity(activity, eventLogWindow)} />
-      </HoldChrome>
-      {flow.stage === "asking" || flow.stage === "editing" || flow.stage === "choosingTools" ? (
+      {starting ? null : (
+        <HoldChrome name="log">
+          <LogStrip entries={shownActivity(activity, eventLogWindow)} />
+        </HoldChrome>
+      )}
+      {!starting && (flow.stage === "asking" || flow.stage === "editing" || flow.stage === "choosingTools") ? (
         <QuestionStepBar />
       ) : null}
       <SessionStatus
@@ -706,7 +740,7 @@ function FlowScreen() {
         onDismiss={dismissNotice}
         undoRef={undoRef}
       />
-      <GemLayer ref={layerRef} />
+      {starting ? null : <GemLayer ref={layerRef} />}
     </main>
   );
 }

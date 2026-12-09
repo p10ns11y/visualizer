@@ -6,6 +6,7 @@ import { hasChoice } from "../decide/cards.js";
 import { isEmptyContext, type Context } from "../flow/context.js";
 import { eventLogLimit, FlowStateSchema, type FlowState } from "../flow/schema.js";
 import { StepTrailSchema, type StepTrail } from "../flow/stack.js";
+import { emptyStart, StartSchema } from "../start/schema.js";
 import { toolPresets, type ToolId } from "../tools/presets.js";
 import { createSessionStorage, type ValueStorage } from "@ui-sdk/core";
 import { z } from "zod";
@@ -115,6 +116,7 @@ const StoredSessionSchema = z
     tools: ToolChoicesSchema,
     modelId: z.string(),
     template: TemplateChoiceSchema.default(defaultTemplate),
+    start: StartSchema.default(emptyStart),
     steps: StepTrailSchema.optional().catch(undefined),
   })
   .superRefine((session, context) => {

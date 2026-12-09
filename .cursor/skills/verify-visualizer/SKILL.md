@@ -15,7 +15,7 @@ From the repo root, with no session file:
 node scripts/verify-visualizer.mjs launch
 ```
 
-Launch builds the web package, starts `vite preview` on `127.0.0.1:4183`, and opens a headless Chrome page. Ready means the heading is `Visualizer`, `data-screen` is `flow`, `data-stage` is `asking`, `data-view` is `asking`, `data-scroll` is `false`, the later panel is absent, the question `What are you making?` is on the page, the event log is empty, and the page does not scroll. The command writes `/tmp/verify-visualizer/session.json` with the preview pid, the Chrome pid, and the browser websocket. It leaves Chrome running and disconnects.
+Launch builds the web package, starts `vite preview` on `127.0.0.1:4183`, and opens a headless Chrome page. Ready means the heading is `What do you want to make?`, `data-screen` is `flow`, `data-view` is `asking`, `data-scroll` is `false`, the start screen shows six type cards and one Settings button, the stage line, control bar and event log are absent, and the page does not scroll. The command writes `/tmp/verify-visualizer/session.json` with the preview pid, the Chrome pid, and the browser websocket. It leaves Chrome running and disconnects.
 
 ## Doctor
 
@@ -27,7 +27,7 @@ Doctor is read-only. It checks that both recorded pids are alive, that `GET` of 
 
 ## Drive
 
-Read `.cursor/skills/verify-visualizer/features/README.md` first. The screen has the heading `Visualizer`, the stage line, the current view, Start, Pause, Stop, Clear session, Reset after done, Settings, and the event log. Reload restores the current work. Clear session clears it. The mode toggle is inside Settings. After Start, Stop, or Reset, focus is on the stage line. A resting screen has no gem burst.
+Read `.cursor/skills/verify-visualizer/features/README.md` first. The screen opens on the start screen. Pick a type (for example Website) and the heading becomes `Visualizer`, with the stage line, the current view, Start, Pause, Stop, Clear session, Reset after done, Settings, and the event log. Reload restores the current work. Clear session clears it. The mode toggle is inside Settings. After Start, Stop, or Reset, focus is on the stage line. A resting screen has no gem burst.
 
 ```sh
 node scripts/verify-visualizer.mjs drive flow

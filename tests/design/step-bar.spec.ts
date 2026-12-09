@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { open, reach, stages, pressStart } from "./support.js";
+import { open, reach, stages, pressStart, expectStartScreen } from "./support.js";
 
 const widths = [320, 360, 375, 390, 1280] as const;
 
@@ -116,10 +116,7 @@ test("browser Back after Clear leaves the app in one press", async ({
   await page
     .getByRole("button", { name: "Clear session", exact: true })
     .click();
-  await expect(page.locator("#stage-line")).toHaveAttribute(
-    "data-stage",
-    "asking",
-  );
+  await expectStartScreen(page);
   await expect
     .poll(() =>
       page.evaluate(
@@ -138,10 +135,7 @@ test("Clear, then new work, then one Back returns to asking and the next Back le
   await page
     .getByRole("button", { name: "Clear session", exact: true })
     .click();
-  await expect(page.locator("#stage-line")).toHaveAttribute(
-    "data-stage",
-    "asking",
-  );
+  await expectStartScreen(page);
   await expect
     .poll(() =>
       page.evaluate(

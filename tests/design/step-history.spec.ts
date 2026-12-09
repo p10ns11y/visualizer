@@ -158,6 +158,7 @@ test("Clear then Start then Undo does not restore the old done session", async (
   await toDone(page);
   await page.getByRole("button", { name: "Clear session", exact: true }).click();
   await expect(page.locator("[data-session-cleared]")).toBeVisible();
+  await page.getByRole("radio", { name: "Website", exact: true }).click();
   await pressStart(page);
   await expect(stage(page)).toHaveAttribute("data-stage", "editing");
   await expect(page.getByRole("button", { name: "Undo", exact: true })).toHaveCount(0);
@@ -171,6 +172,7 @@ test("Clear then a return-step click then Undo does not restore the old done ses
   await page.getByRole("button", { name: "Return to done", exact: true }).click();
   await page.getByRole("button", { name: "Clear session", exact: true }).click();
   await expect(page.locator("[data-session-cleared]")).toBeVisible();
+  await page.getByRole("radio", { name: "Website", exact: true }).click();
   await pressStart(page);
   await expect(stage(page)).toHaveAttribute("data-stage", "editing");
   await page.getByRole("button", { name: "Return to asking", exact: true }).click();

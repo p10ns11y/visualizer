@@ -98,6 +98,9 @@ export { applyFlowEvent, createFlow, flowAtStage, flowCan, flowValueKey, readFlo
 export type { FlowConflict, FlowResult } from "./flow/apply.js";
 export { applySession, contextEventTypes, createSession, sessionMachine } from "./flow/session.js";
 export type { ContextEvent, SessionEvent, SessionState } from "./flow/session.js";
+export { onStartScreen, startPhase } from "./start/phase.js";
+export type { StartPhase } from "./start/phase.js";
+export type { Start } from "./start/schema.js";
 export {
   FlowEventSchema,
   FlowLogEntrySchema,

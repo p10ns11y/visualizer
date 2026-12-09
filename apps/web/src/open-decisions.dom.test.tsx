@@ -138,6 +138,7 @@ describe("open decisions on building and done", () => {
   });
 
   it("own words on What leave done without a fleet-routing card", async () => {
+    await choose("website");
     const own = [...document.querySelectorAll("[data-choice]")].find(
       (item) => item.closest("label")?.textContent?.trim() === "In my words",
     );
@@ -199,6 +200,7 @@ describe("open decisions on building and done", () => {
   });
 
   it("moves focus to the settled card when the last open gap is decided", async () => {
+    await choose("website");
     const own = [...document.querySelectorAll("[data-choice]")].find(
       (item) => item.closest("label")?.textContent?.trim() === "In my words",
     );
@@ -233,6 +235,7 @@ describe("open decisions on building and done", () => {
   });
 
   it("own words on What add no fleet-routing name to the warning", async () => {
+    await choose("website");
     const own = [...document.querySelectorAll("[data-choice]")].find(
       (item) => item.closest("label")?.textContent?.trim() === "In my words",
     );
