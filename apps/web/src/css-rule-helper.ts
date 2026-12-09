@@ -1,3 +1,5 @@
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { readFileSync } from "node:fs";
 import { cssTokens } from "@visualizer/core";
 import { expect } from "vitest";
@@ -5,27 +7,21 @@ import { expect } from "vitest";
 export type Rule = { selectors: string[]; body: string };
 
 export function rules(file: string): Rule[] {
-  const css = readFileSync(new URL(file, import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const css = readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), file), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
   const found: Rule[] = [];
-  let depth = 0;
+  const stack: { prelude: string; start: number }[] = [];
   let start = 0;
-  let prelude = "";
   for (let index = 0; index < css.length; index += 1) {
     const char = css[index];
     if (char === "{") {
-      if (depth === 0) {
-        prelude = css.slice(start, index).trim();
-        start = index + 1;
-      }
-      depth += 1;
+      stack.push({ prelude: css.slice(start, index).trim(), start: index + 1 });
+      start = index + 1;
     } else if (char === "}") {
-      depth -= 1;
-      if (depth === 0) {
-        if (!prelude.startsWith("@")) {
-          found.push({ selectors: prelude.split(",").map((part) => part.trim()), body: css.slice(start, index) });
-        }
-        start = index + 1;
+      const rule = stack.pop();
+      if (rule !== undefined && !rule.prelude.startsWith("@") && !stack.some((outer) => outer.prelude.startsWith("@"))) {
+        found.push({ selectors: rule.prelude.split(",").map((part) => part.trim().replace(/\s+/g, " ")), body: css.slice(rule.start, index) });
       }
+      start = index + 1;
     }
   }
   return found;

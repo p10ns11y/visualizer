@@ -37,9 +37,7 @@ const dynamic = [...source.matchAll(/var\((--[a-z0-9-]*)\$\{[^}]+\}([a-z0-9-]*)\
   (match) => new RegExp(`^${match[1]}[a-z0-9-]+${match[2]}$`),
 );
 
-const pendingAdoption: Readonly<Record<string, string>> = {
-  "--gem-citrine": "PR 2 lint lock",
-};
+const pendingAdoption: Readonly<Record<string, string>> = {};
 
 function consumedTokens(): Set<string> {
   const used = new Set([...tokens.keys()].filter((name) => direct.has(name) || dynamic.some((pattern) => pattern.test(name))));
@@ -76,8 +74,9 @@ describe("token consumers", () => {
   });
 
   it("detects a listed token that gained a consumer", () => {
-    const used = new Set([...consumedTokens(), "--gem-citrine"]);
-    expect(Object.keys(pendingAdoption).filter((name) => used.has(name))).toEqual(["--gem-citrine"]);
+    const pending = { "--gem-citrine": "test", "--not-consumed-xyz": "test" };
+    const used = consumedTokens();
+    expect(Object.keys(pending).filter((name) => used.has(name))).toEqual(["--gem-citrine"]);
   });
 
   it("lists only tokens that are defined", () => {

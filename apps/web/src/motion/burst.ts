@@ -1,4 +1,4 @@
-import { burstTokens, gems, type GemId } from "@visualizer/core";
+import { burstTokens, type GemId } from "@visualizer/core";
 import { reducedMotion } from "./reduce.js";
 
 export type BurstMoment = "firstAnswer" | "lastGapClosed" | "done" | "agentTouch";
@@ -22,7 +22,6 @@ function drift(index: number): [number, number] {
 }
 
 function chip(layer: HTMLElement, gem: GemId, size: number, left: number, top: number): HTMLElement {
-  const tone = gems[gem];
   const el = document.createElement("span");
   el.dataset.gemChip = gem;
   el.style.position = "absolute";
@@ -33,7 +32,7 @@ function chip(layer: HTMLElement, gem: GemId, size: number, left: number, top: n
   el.style.marginLeft = `${-size / 2}px`;
   el.style.marginTop = `${-size / 2}px`;
   el.style.pointerEvents = "none";
-  el.innerHTML = `<svg viewBox="0 0 12 12" width="${size}" height="${size}" aria-hidden="true"><polygon points="6,0.7 11,3.5 11,8.5 6,11.3 1,8.5 1,3.5" fill="${tone.mid}"></polygon><polygon points="6,0.7 11,3.5 6,6 1,3.5" fill="${tone.light}"></polygon></svg>`;
+  el.innerHTML = `<svg viewBox="0 0 12 12" width="${size}" height="${size}" aria-hidden="true"><polygon points="6,0.7 11,3.5 11,8.5 6,11.3 1,8.5 1,3.5" fill="var(--gem-${gem})"></polygon><polygon points="6,0.7 11,3.5 6,6 1,3.5" fill="var(--gem-${gem}-light)"></polygon></svg>`;
   layer.append(el);
   return el;
 }

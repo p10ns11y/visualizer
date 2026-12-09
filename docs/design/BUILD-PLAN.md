@@ -80,7 +80,7 @@ The whole motion system in one PR: CSS micro-interactions, View Transitions, gem
 - One `commit()` helper wraps every state setter in `startTransition` so human and agent changes behave the same. No `flushSync` in handlers (lint rule). After a stage change, focus moves to the new stage heading (R2).
 - `GemLayer`, the hexagonal chip, the WAAPI `burst` helper and per-gem glow ([§1.7](DESIGN-SYSTEM.md#17-gem-motion-sprites-glows-blooms)) for `previewFirstLife` (citrine), `gapClear` (peridot), done (pearl) and the agent chip (aquamarine). Once per moment per run, cleared on RESET.
 - Tighten `snapshot` and `query` to the named stable shape in TASTE-SPEC (exact keys, tested). Include `step`, `stage`, `mode`, open gaps, `lastChange.source`.
-- Stamp `actor: "human" | "agent"` from the change `source`. `AgentTouchIndicator`: aquamarine wash, ring and one 10 px chip from `data-agent-touch`, 600 ms hold, `--agent-pace` ×1.25 (cap 320 ms), only after an allowed `act`. Animation for an agent `act` is the same transition as a click, slightly slower.
+- Stamp `actor: "human" | "agent"` from the change `source`. `AgentTouchIndicator`: aquamarine wash, ring and one 10 px chip from `data-agent-touch`, 600 ms hold, agent pace ×1.25 (cap 320 ms), only after an allowed `act`. Animation for an agent `act` is the same transition as a click, slightly slower.
 - Empty, loading and error states (error wash uses ruby-light). Fill spacing and type drift against the token scale.
 - Reduced-motion block from [§2.4](DESIGN-SYSTEM.md#24-reduced-motion-mapping).
 
