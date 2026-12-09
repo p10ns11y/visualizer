@@ -1,14 +1,12 @@
 import { readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { allow, checkCss, checkDeprecated, checkTokenFile, checkTree, checkTs, formatFinding, type Finding } from "./token-lint.js";
-import { cssTokens, themes } from "@visualizer/core";
-
-const plain = Object.fromEntries(Object.entries(cssTokens).filter(([name]) => !(name in themes.light)).map(([name, value]) => [name, String(value)]));
+import { themes } from "@visualizer/core";
 
 function checkFile(root: string, path: string): { file: string; text: string; findings: Finding[] } {
   const file = relative(root, resolve(root, path));
   const text = readFileSync(resolve(root, path), "utf8");
-  if (file.endsWith(".tokens.css")) return { file, text, findings: checkTokenFile(file, text, themes, plain) };
+  if (file.endsWith(".tokens.css")) return { file, text, findings: checkTokenFile(file, text, themes) };
   return { file, text, findings: file.endsWith(".css") ? checkCss(file, text) : checkTs(file, text) };
 }
 

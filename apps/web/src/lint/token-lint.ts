@@ -2,6 +2,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import ts from "typescript";
 import { cssTokens, gems, themes } from "@visualizer/core";
 
 export type Finding = { rule: string; file: string; line: number; selector: string; property: string; value: string };
@@ -48,7 +49,7 @@ function gemColours(): { mid: Map<string, string>; glow: Map<string, string> } {
   return { mid, glow };
 }
 
-export function classifier(extra: Map<string, string> = new Map()) {
+function classifier(extra: Map<string, string> = new Map()) {
   const table = new Map([...extra, ...tokenTable()]);
   const colours = gemColours();
   const resolveName = (name: string, seen = new Set<string>()): string => {
@@ -107,7 +108,7 @@ export function classifier(extra: Map<string, string> = new Map()) {
 
 type Rule = { selectors: string[]; body: string; start: number };
 
-export function cssRules(css: string): Rule[] {
+function cssRules(css: string): Rule[] {
   const clean = css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
   const found: Rule[] = [];
   const stack: { prelude: string; start: number }[] = [];
@@ -149,7 +150,7 @@ function declarations(body: string, offset: number): { property: string; value: 
   return out;
 }
 
-type Allow = { sprites: Record<string, string>; deprecatedScope: string[]; deprecated: Record<string, number> };
+type Allow = { sprites: Record<string, string>; spriteShapes: string[]; deprecatedScope: string[]; deprecated: Record<string, number> };
 
 export const allow: Allow = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../../../scripts/check-tokens.allow.json"), "utf8"));
 
@@ -169,10 +170,13 @@ const hairlineNames = /--(?:edge-hairline|warm-line)(?![a-z0-9-])/;
 const primitive = /(?<![\w-])--p-[a-z0-9-]+/g;
 const lightDarkCall = /light-dark\(/g;
 
-export const spriteSelectors = Object.keys(allow.sprites);
+const spriteAttr = /\[data-sprite(?:=(?:""|"true"|true))?\]/;
 
 function isSprite(selector: string): boolean {
-  return spriteSelectors.some((s) => selector.includes(s));
+  if (Object.keys(allow.sprites).some((s) => selector.includes(s))) return true;
+  if (!spriteAttr.test(selector)) return false;
+  const subject = selector.replace(/\[[^\]]*\]/g, "[]").trim().split(/[\s>+~]+/).pop() ?? "";
+  return shapeTags.has(/^[a-zA-Z][\w-]*/.exec(subject)?.[0].toLowerCase() ?? "");
 }
 
 function lineOf(text: string, index: number): number {
@@ -187,7 +191,7 @@ function rawColourIn(value: string, property: string): string | undefined {
   return undefined;
 }
 
-export function customProps(css: string): Map<string, string> {
+function customProps(css: string): Map<string, string> {
   const props = new Map<string, string>();
   for (const rule of cssRules(css)) {
     for (const decl of declarations(rule.body, rule.start)) {
@@ -226,9 +230,9 @@ export function checkCss(file: string, css: string, classify = classifier(custom
   return findings;
 }
 
-type Tag = { name: string; attrs: string };
+type Tag = { name: string; attrs: string; open: number; end: number; close: number | null; scope: number; parent: Tag | null };
 
-const svgFamily = new Set(["svg", "g", "path", "polygon", "polyline", "circle", "ellipse", "rect", "line", "use", "defs", "mask", "clippath", "lineargradient", "radialgradient", "stop", "symbol"]);
+const shapeTags = new Set(allow.spriteShapes);
 const voidTags = new Set(["br", "hr", "img", "input", "meta", "link"]);
 
 function maskComments(source: string): string {
@@ -253,39 +257,147 @@ function tagEnd(text: string, from: number): number {
   return -1;
 }
 
-function openTagsAt(text: string, index: number): Tag[] {
-  const stack: Tag[] = [];
-  for (let i = 0; i < index; i += 1) {
-    if (text[i] !== "<" || /[\w)\]]/.test(text[i - 1] ?? " ")) continue;
+function literalRanges(text: string): { start: number; end: number }[] {
+  const file = ts.createSourceFile("scan.tsx", text, ts.ScriptTarget.Latest, false, ts.ScriptKind.TSX);
+  const found: { start: number; end: number }[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node) || ts.isTemplateExpression(node)) found.push({ start: node.getStart(file), end: node.end });
+    else ts.forEachChild(node, visit);
+  };
+  visit(file);
+  return found;
+}
+
+function readTags(text: string): Tag[] {
+  const literals = literalRanges(text);
+  const scopeAt = (index: number): number => {
+    let lo = 0;
+    let hi = literals.length - 1;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const lit = literals[mid];
+      if (lit === undefined) break;
+      if (index < lit.start) hi = mid - 1;
+      else if (index >= lit.end) lo = mid + 1;
+      else return mid;
+    }
+    return -1;
+  };
+  const tags: Tag[] = [];
+  const stacks = new Map<number, Tag[]>();
+  for (let i = text.indexOf("<"); i >= 0 && i < text.length; i = text.indexOf("<", i + 1)) {
+    if (/[\w)\]]/.test(text[i - 1] ?? " ")) continue;
     const closing = text[i + 1] === "/";
     const head = /^[A-Za-z][\w.:-]*/.exec(text.slice(i + (closing ? 2 : 1), i + 40));
     if (!head) continue;
     const name = head[0].toLowerCase();
+    const scope = scopeAt(i);
+    const stack = stacks.get(scope) ?? [];
+    stacks.set(scope, stack);
     if (closing) {
       const at = stack.map((t) => t.name).lastIndexOf(name);
-      if (at >= 0) stack.length = at;
+      const match = stack[at];
+      if (match !== undefined) {
+        match.close = i;
+        stack.length = at;
+      }
       continue;
     }
     const end = tagEnd(text, i + 1 + head[0].length);
     if (end < 0) continue;
-    const tag = { name, attrs: text.slice(i + 1 + head[0].length, end) };
-    if (index <= end) return [...stack, tag];
-    if (text[end - 1] !== "/" && !voidTags.has(name)) stack.push(tag);
+    const tag: Tag = { name, attrs: text.slice(i + 1 + head[0].length, end), open: i, end, close: null, scope, parent: stack[stack.length - 1] ?? null };
+    tags.push(tag);
+    if (text[end - 1] === "/" || voidTags.has(name)) tag.close = end;
+    else stack.push(tag);
     i = end;
   }
-  return stack;
+  return tags;
 }
 
-export function isSpriteAt(text: string, index: number): boolean {
-  const chain = openTagsAt(text, index);
-  const marked = (tag: Tag | undefined) => tag !== undefined && /(^|\s)data-sprite(?![\w-])/.test(tag.attrs);
-  for (let i = chain.length - 1; i >= 0; i -= 1) {
-    const tag = chain[i];
-    if (marked(tag)) return true;
-    if (tag?.name === "svg") return marked(chain[i - 1]);
-    if (tag === undefined || !svgFamily.has(tag.name)) return false;
+const unmarked = new Set(["false", "0", "null", "undefined"]);
+
+function attributes(attrs: string): Map<string, string> {
+  const found = new Map<string, string>();
+  let i = 0;
+  while (i < attrs.length) {
+    while (i < attrs.length && /[\s/]/.test(attrs[i] ?? "")) i += 1;
+    if (attrs[i] === "{") {
+      i = skipValue(attrs, i);
+      continue;
+    }
+    const start = i;
+    while (i < attrs.length && !/[\s=/]/.test(attrs[i] ?? "")) i += 1;
+    const name = attrs.slice(start, i);
+    while (/\s/.test(attrs[i] ?? "")) i += 1;
+    let value = "";
+    if (attrs[i] === "=") {
+      i += 1;
+      while (/\s/.test(attrs[i] ?? "")) i += 1;
+      const from = i;
+      i = skipValue(attrs, i);
+      value = attrs.slice(from, i);
+    }
+    if (name !== "") found.set(name, value);
   }
-  return false;
+  return found;
+}
+
+function skipValue(text: string, from: number): number {
+  const open = text[from];
+  if (open === '"' || open === "'") {
+    const close = text.indexOf(open, from + 1);
+    return close < 0 ? text.length : close + 1;
+  }
+  if (open === "{") {
+    let depth = 0;
+    let quote = "";
+    for (let i = from; i < text.length; i += 1) {
+      const ch = text[i];
+      if (quote) {
+        if (ch === quote) quote = "";
+      } else if (ch === '"' || ch === "'" || ch === "`") quote = ch;
+      else if (ch === "{") depth += 1;
+      else if (ch === "}" && (depth -= 1) === 0) return i + 1;
+    }
+    return text.length;
+  }
+  let i = from;
+  while (i < text.length && !/\s/.test(text[i] ?? "")) i += 1;
+  return i;
+}
+
+function marked(tag: Tag): boolean {
+  const raw = attributes(tag.attrs).get("data-sprite");
+  if (raw === undefined) return false;
+  const value = raw.replace(/^\{|\}$/g, "").trim().replace(/^["'`]|["'`]$/g, "").trim();
+  return !unmarked.has(value);
+}
+
+function spriteIndex(text: string): (index: number) => boolean {
+  const tags = text.includes("data-sprite") ? readTags(text) : [];
+  return (index) => {
+    let lo = 0;
+    let hi = tags.length - 1;
+    let own: Tag | undefined;
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1;
+      const tag = tags[mid];
+      if (tag === undefined) break;
+      if (index <= tag.open) hi = mid - 1;
+      else if (index > tag.end) lo = mid + 1;
+      else {
+        own = tag;
+        break;
+      }
+    }
+    for (let tag: Tag | null | undefined = own; tag; tag = tag.parent) {
+      if (!shapeTags.has(tag.name)) return false;
+      if (marked(tag)) return true;
+      const parent = tag.parent;
+      if (parent !== null && (parent.close === null || tag.open > parent.close)) return false;
+    }
+    return false;
+  };
 }
 
 const tsTextOrFill = /\b(color|background|backgroundColor|backgroundImage|caretColor|accentColor|textShadow|fill|stroke)\s*:\s*([^,}\n]+)/g;
@@ -297,7 +409,8 @@ const namedInStyle = /\b(color|background|backgroundColor|borderColor|outlineCol
 export function checkTs(file: string, source: string, classify = classifier()): Finding[] {
   const findings: Finding[] = [];
   const text = source.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
-  const scan = maskComments(source);
+  let spriteAt: ((index: number) => boolean) | undefined;
+  const inSprite = (index: number): boolean => (spriteAt ??= spriteIndex(maskComments(source)))(index);
   const push = (rule: string, index: number, property: string, value: string) =>
     findings.push({ rule, file, line: lineOf(source, index), selector: "(ts)", property, value: value.trim() });
   const check = (property: string, raw: string, index: number) => {
@@ -308,10 +421,9 @@ export function checkTs(file: string, source: string, classify = classifier()): 
     const mid = gemMid || hits.some((h) => h.tone === "mid");
     const glow = gemGlow || hits.some((h) => h.tone === "glow");
     const citrine = (gemMid && /citrine/.test(value)) || hits.some((h) => h.citrine && h.tone === "mid");
-    const sprite = isSpriteAt(scan, index);
-    const fillLike = property === "fill" || property === "stroke";
-    if (mid && !sprite) push("mid-as-text-or-fill", index, property, raw);
-    if (citrine && !(fillLike && sprite)) push("citrine-behind-type", index, property, raw);
+        const fillLike = property === "fill" || property === "stroke";
+    if (mid && !inSprite(index)) push("mid-as-text-or-fill", index, property, raw);
+    if (citrine && !(fillLike && inSprite(index))) push("citrine-behind-type", index, property, raw);
     if (glow && property !== "background" && property !== "backgroundColor") push("glow-as-text-or-outline", index, property, raw);
   };
   for (const m of text.matchAll(tsTextOrFill)) check(m[1] ?? "", m[2] ?? "", m.index ?? 0);
@@ -357,7 +469,7 @@ function props(block: Block | undefined): Map<string, string> {
   return new Map((block ? declarations(block.body, block.start) : []).map((d) => [d.property, d.value]));
 }
 
-export function checkTokenFile(file: string, css: string, themes: { light: Record<string, string>; dark: Record<string, string> }, plain: Record<string, string> = {}): Finding[] {
+export function checkTokenFile(file: string, css: string, themes: { light: Record<string, string>; dark: Record<string, string> }, plain: Record<string, string> = plainColours()): Finding[] {
   const findings: Finding[] = [];
   const add = (property: string, value: string, why: string) => findings.push({ rule: "missing-dark-value", file, line: 1, selector: why, property, value });
   const root = props(blockAfter(css, ":root {"));
@@ -409,7 +521,7 @@ export function checkTree(root = "."): Finding[] {
   return [
     ...files.flatMap(({ file, text }) => (file.endsWith(".css") ? checkCss(file, text, classify) : checkTs(file, text, classify))),
     ...checkDeprecated(scoped),
-    ...checkTokenFile("apps/web/src/tokens.css", tokenFile, themes, plainColours()),
+    ...checkTokenFile("apps/web/src/tokens.css", tokenFile, themes),
   ];
 }
 

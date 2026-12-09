@@ -37,5 +37,22 @@ describe("check-tokens", () => {
     expect(bad.stderr).toContain("raw-colour");
     expect(exec(`${fixtures}/look-alikes/mid-in-border.css`).status).toBe(0);
     expect(exec().status).toBe(0);
+  }, 120_000);
+
+  it("replays main at 93c01bd and reports exactly the known breaches", () => {
+    const dir = `${fixtures}/replay-93c01bd`;
+    const { code, lines } = run([`${dir}/styles.css`, `${dir}/motion.css`], root);
+    expect(code).toBe(1);
+    expect(lines.map((line) => line.split(" { ")[0])).toEqual([
+      `hairline-as-control-edge ${dir}/styles.css:520 [data-slot="note-field"] textarea`,
+      `hairline-as-control-edge ${dir}/styles.css:732 .wire input, .model-line input, .model-line [data-slot="input"]`,
+      `mid-as-text-or-fill ${dir}/styles.css:931 .log-actor`,
+      `mid-as-text-or-fill ${dir}/styles.css:937 .log li[data-actor="agent"] .log-actor`,
+      `raw-colour ${dir}/styles.css:1881 .ask .chip-scroller, .edit .chip-scroller, .tools .chip-scroller`,
+      `raw-colour ${dir}/styles.css:2164 .steps-list`,
+      `raw-colour ${dir}/styles.css:2171 .steps-list`,
+      `deprecated-alias ${dir}/motion.css:264 1 uses, limit 0`,
+      `deprecated-alias ${dir}/motion.css:43 1 uses, limit 0`,
+    ]);
   });
 });

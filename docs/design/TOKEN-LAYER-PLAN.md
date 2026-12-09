@@ -652,7 +652,7 @@ A primitive counts as done only when all of these pass in CI and design review s
 
 This is the DS Manager idea (Restyling, Raw colors, Made-up sizes) built from what the repo already has: Node, `tsx`, Vitest and Playwright. It adds no linter package and installs nothing globally. A Stylelint plugin is possible later as a devDependency, but the checks below need to resolve `var()` chains against `tokens.ts`, which a plain Stylelint value rule does not do.
 
-**8a. `scripts/check-tokens.mjs`** (run as `pnpm check:tokens`, in CI and in `pnpm test`). It imports `gems` and `cssTokens` from `tokens.ts`, builds the set `MID` of every name or value that resolves to a gem mid (`--gem-<id>`, `--gem-<id>-mid`, `--p-gem-*-mid`, `--stage-*-mid`, `--actor-*-mid`, `--moment-*-mid`, and both hex values of each mid, light and dark), then scans `apps/web/src/**/*.{css,ts,tsx}` and `packages/*/src/**/*.{ts,tsx}` except `tokens.ts` and the generated `tokens.css`. Rules:
+**8a. `scripts/check-tokens.mjs`** (run as `pnpm check:tokens`; CI enforces it through `test:critical-flows`, not `pnpm test`, because `apps/web` has no `test` script). It imports `gems` and `cssTokens` from `tokens.ts`, builds the set `MID` of every name or value that resolves to a gem mid (`--gem-<id>`, `--gem-<id>-mid`, `--p-gem-*-mid`, `--stage-*-mid`, `--actor-*-mid`, `--moment-*-mid`, and both hex values of each mid, light and dark), then scans `apps/web/src/**/*.{css,ts,tsx}` and `packages/*/src/**/*.{ts,tsx}` except `tokens.ts` and the generated `tokens.css`. Rules:
 
 | Id | Fails when |
 |---|---|
