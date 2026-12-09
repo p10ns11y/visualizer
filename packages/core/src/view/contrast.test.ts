@@ -126,6 +126,9 @@ describe("dark token contrast", () => {
     near(contrast(ink, card), 14.21);
     near(contrast(ink, dark("--tint-strong")), 10.79);
     near(contrast(muted, card), 8.04);
+    near(contrast(ink, dark("--surface-raised")), 13.07);
+    near(contrast(muted, dark("--surface-raised")), 7.4);
+    near(contrast(dark("--teal"), dark("--surface-raised")), 5.56);
     near(contrast(dark("--teal"), paper), 6.75);
     near(contrast(dark("--teal"), card), 6.05);
     near(contrast(dark("--teal"), dark("--tint-strong")), 4.59);

@@ -585,7 +585,7 @@ function FlowScreen() {
         for (const id of added) pushLine(actor, `settled ${id}`, "settle");
       },
       types,
-      last ? "var(--gem-peridot-glow)" : "transparent",
+      last ? "var(--moment-open-decision-glow)" : "transparent",
       startMorph,
     );
     if (decided) recordEdit();

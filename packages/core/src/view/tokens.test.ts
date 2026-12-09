@@ -11,6 +11,7 @@ const css = readFileSync(join(webSrc, "tokens.css"), "utf8");
 const darkNeutrals = {
   "--paper": "#16120D",
   "--card": "#221D18",
+  "--surface-raised": "#29241F",
   "--inset": "#1C1712",
   "--tint": "#172F2A",
   "--tint-strong": "#1A3832",
@@ -81,7 +82,7 @@ describe("design tokens", () => {
       expect(value, name).not.toBe("");
       expect(themes.dark[name], name).not.toBe("");
     }
-    expect(Object.keys(themes.light)).toHaveLength(19 + gemIds.length * 3);
+    expect(Object.keys(themes.light)).toHaveLength(20 + gemIds.length * 3);
   });
 
   it("carries the planned dark values", () => {

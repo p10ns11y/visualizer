@@ -1,3 +1,5 @@
+import type { FlowStage } from "../flow/schema.js";
+
 export const gemIds = [
   "sapphire",
   "emerald",
@@ -193,13 +195,10 @@ export const burstTokens = {
   reducedMs: 80,
 } as const;
 
-function pxList(values: readonly number[]): string {
-  return values.map((value) => `${value}px`).join(" ");
-}
-
 const colorPairs = {
   "--paper": { light: "#F3EDE4", dark: "#16120D" },
   "--card": { light: "#FFF9F0", dark: "#221D18" },
+  "--surface-raised": { light: "#FFF9F0", dark: "#29241F" },
   "--inset": { light: "#F6F0E5", dark: "#1C1712" },
   "--tint": { light: "#E2EEE7", dark: "#172F2A" },
   "--tint-strong": { light: "#CFE3DA", dark: "#1A3832" },
@@ -245,6 +244,35 @@ const gemOnlyPairs: Record<string, Pair> = {
 
 const themePairs: Record<string, Pair> = { ...colorPairs, ...gemOnlyPairs };
 
+export const stageGem = {
+  asking: "sapphire",
+  editing: "emerald",
+  choosingTools: "amethyst",
+  building: "topaz",
+  done: "pearl",
+} as const satisfies Record<FlowStage, GemId>;
+
+type Tone = "mid" | "light" | "glow";
+
+function kebab(name: string): string {
+  return name.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+}
+
+const roles: readonly (readonly [role: string, gem: GemId, tones: readonly Tone[]])[] = [
+  ...Object.entries(stageGem).map(([stage, gem]) => [`stage-${kebab(stage)}`, gem, ["mid", "light", "glow"]] as const),
+  ["actor-agent", "aquamarine", ["mid", "light"]],
+  ["moment-open-decision", "peridot", ["mid", "light", "glow"]],
+  ["moment-first-answer", "citrine", ["light", "glow"]],
+  ["moment-template-change", "rose-quartz", ["light", "glow"]],
+  ["moment-paused", "onyx", ["mid", "light"]],
+];
+
+const roleTokens: Record<string, string> = Object.fromEntries(
+  roles.flatMap(([role, gem, tones]) =>
+    tones.map((tone) => [`--${role}-${tone}`, `var(--gem-${gem}${tone === "mid" ? "" : `-${tone}`})`]),
+  ),
+);
+
 function side(theme: Theme): Record<string, string> {
   return Object.fromEntries(Object.entries(themePairs).map(([name, pair]) => [name, pair[theme]]));
 }
@@ -260,8 +288,8 @@ function lightColors<T extends Record<string, Pair>>(pairs: T): { [K in keyof T]
 export const cssTokens = {
   ...lightColors(colorPairs),
   ...lightColors(gemOnlyPairs),
+  ...roleTokens,
   "--font-display": '"Newsreader", Georgia, serif',
-  "--font-question": '"Newsreader", Georgia, serif',
   "--font-ui": '"Inter", ui-sans-serif, system-ui, sans-serif',
   "--font-mono": '"JetBrains Mono", ui-monospace, monospace',
   "--size-display": "1.5rem",
@@ -269,12 +297,9 @@ export const cssTokens = {
   "--size-question": "1rem",
   "--size-ui": "0.9375rem",
   "--size-ui-min": "0.8125rem",
-  "--size-mono": "0.72rem",
   "--size-mono-min": "0.65625rem",
   "--size-micro": "0.656rem",
-  "--tracking-micro": "0.14em",
   "--weight-regular": "400",
-  "--weight-medium": "500",
   "--weight-semibold": "600",
   "--space-1": "4px",
   "--space-2": "8px",
@@ -291,28 +316,13 @@ export const cssTokens = {
   "--shadow-soft": "0 10px 30px var(--shadow-tone-soft), inset 0 1px 0 var(--shadow-highlight)",
   "--shadow-bar": "0 -8px 24px var(--shadow-tone-1)",
   "--ease-out": "cubic-bezier(0.16, 1, 0.3, 1)",
-  "--ease-in": "cubic-bezier(0.3, 0, 0.7, 0.4)",
   "--ease-settle": "linear(0, 0.42 12%, 0.86 28%, 1.04 44%, 0.99 60%, 1)",
   "--dur-press": "120ms",
-  "--dur-hover": "160ms",
   "--dur-move": "220ms",
   "--dur-morph": "280ms",
   "--dur-stage": "240ms",
   "--dur-reduce": "80ms",
-  "--agent-pace": "1.25",
-  "--agent-pace-cap": "320ms",
-  "--burst-count-first-answer": String(burstCount.firstAnswer),
-  "--burst-size-first-answer": pxList(burstSize.firstAnswer),
-  "--burst-count-last-gap": String(burstCount.lastGapClosed),
-  "--burst-size-last-gap": pxList(burstSize.lastGapClosed),
-  "--burst-count-done": String(burstCount.done),
-  "--burst-size-done": pxList(burstSize.done),
-  "--burst-count-agent-touch": String(burstCount.agentTouch),
-  "--burst-size-agent-touch": pxList(burstSize.agentTouch),
   "--burst-duration": "600ms",
-  "--burst-duration-agent": "500ms",
-  "--burst-stagger": "40ms",
-  "--burst-duration-reduced": "80ms",
 } as const;
 
 export const cssTokenNames = Object.keys(cssTokens);

@@ -6,7 +6,7 @@ function SwatchCard({ id }: { id: GemId }) {
   return (
     <article className="gem-card" data-gem-card={id}>
       <header>
-        <span className="gem-card-mark" style={{ color: gem.mid }}>
+        <span className="gem-card-mark" style={{ color: `var(--gem-${id})` }}>
           <GemMark size={28} />
         </span>
         <div>
@@ -17,15 +17,15 @@ function SwatchCard({ id }: { id: GemId }) {
       <p className="gem-where">{gem.where}</p>
       <ul>
         <li>
-          <span className="swatch" style={{ background: gem.mid }} />
+          <span className="swatch" style={{ background: `var(--gem-${id})` }} />
           <span>mid {gem.mid}</span>
         </li>
         <li>
-          <span className="swatch" style={{ background: gem.light }} />
+          <span className="swatch" style={{ background: `var(--gem-${id}-light)` }} />
           <span>light {gem.light}</span>
         </li>
         <li>
-          <span className="swatch glow" style={{ background: gem.glow }} />
+          <span className="swatch glow" style={{ background: `var(--gem-${id}-glow)` }} />
           <span>glow {gem.glow}</span>
         </li>
       </ul>
