@@ -929,13 +929,9 @@ label[data-slot="card"]:has(:focus-visible) {
 }
 
 .log-actor {
-  color: var(--gem-garnet);
-  font-size: var(--size-micro);
+  color: var(--ink);
+  font-size: var(--size-log-actor);
   letter-spacing: 0.14em;
-}
-
-.log li[data-actor="agent"] .log-actor {
-  color: var(--gem-aquamarine);
 }
 
 .log:not(:has(li)) {

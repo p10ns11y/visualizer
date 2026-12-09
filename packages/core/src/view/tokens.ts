@@ -292,6 +292,7 @@ export const cssTokens = {
   "--size-ui-min": "0.8125rem",
   "--size-mono-min": "0.65625rem",
   "--size-micro": "0.656rem",
+  "--size-log-actor": "0.8rem",
   "--weight-regular": "400",
   "--weight-semibold": "600",
   "--space-1": "4px",
