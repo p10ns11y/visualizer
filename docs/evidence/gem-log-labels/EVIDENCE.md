@@ -3,7 +3,7 @@
 Base: main 93c01bd. Head: fix/gem-log. Spec: Sensory token-layer plan, fix F1.
 
 ## Change
-`.log-actor` text is `--ink` at 0.75rem (12 px, was 0.656rem). The actor colour stays on the existing 8 px gem pip. The two colour rules (garnet, and the agent override in aquamarine) are removed.
+`.log-actor` text is `--ink` at 0.8rem (12 px, was 0.656rem). The actor colour stays on the existing 8 px gem pip. The two colour rules (garnet, and the agent override in aquamarine) are removed.
 
 ## Ratios on the card (WCAG 2.2)
 | Pair | Before | After |
