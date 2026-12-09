@@ -78,7 +78,7 @@ export type { DecisionInput, Handoff, HandoffDecision, HandoffEnvelope, HandoffI
 export { boilerplate, BoilerplateSchema } from "./edit/boilerplate.js";
 export type { Boilerplate, BoilerplatePart } from "./edit/boilerplate.js";
 export { skeletonHtml } from "./handoff/skeleton.js";
-export { cardSpec, gapCards, hasChoice, routingCards } from "./decide/cards.js";
+export { cardSpec, gapCards, hasChoice } from "./decide/cards.js";
 export type { CardChoice, CardSpec } from "./decide/cards.js";
 export { openDecisionList, openDecisionWarning } from "./decide/open.js";
 export type { OpenDecision } from "./decide/open.js";
@@ -92,7 +92,7 @@ export {
   noteDecision,
 } from "./decide/records.js";
 export type { DecisionRecord, Decisions } from "./decide/records.js";
-export { changedContext, emptyContext, handoffInputOf, isEmptyContext, liveDecisions, restoredFocus, routingCardsVisible } from "./flow/context.js";
+export { changedContext, emptyContext, handoffInputOf, isEmptyContext, liveDecisions, restoredFocus } from "./flow/context.js";
 export type { Context } from "./flow/context.js";
 export { applyFlowEvent, createFlow, flowAtStage, flowCan, flowValueKey, readFlowValue } from "./flow/apply.js";
 export type { FlowConflict, FlowResult } from "./flow/apply.js";

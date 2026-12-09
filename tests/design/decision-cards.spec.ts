@@ -76,7 +76,7 @@ test("decision choices are 44 pixels on every side and a pick is marked by an in
   expect(toggle?.width ?? 0).toBeGreaterThanOrEqual(43.9);
 });
 
-test("axe stays clean at 1280, 390 and 360 with a decided card, its note and the routing list open", async ({ page }) => {
+test("axe stays clean at 1280, 390 and 360 with a decided card and its note", async ({ page }) => {
   for (const viewport of [
     { width: 1280, height: 800 },
     { width: 390, height: 844 },
@@ -93,12 +93,6 @@ test("axe stays clean at 1280, 390 and 360 with a decided card, its note and the
     const results = await new AxeBuilder({ page }).withTags(tags).analyze();
     expect(results.violations, `${viewport.width}x${viewport.height}`).toEqual([]);
   }
-  await open(page);
-  await page.getByRole("radio", { name: "In my words", exact: true }).first().click();
-  await page.getByRole("button", { name: "Routing decisions · 7" }).click();
-  await expect(page.locator(".routing-list [data-slot='decision-card']")).toHaveCount(7);
-  const results = await new AxeBuilder({ page }).withTags(tags).analyze();
-  expect(results.violations, "routing list open").toEqual([]);
 });
 
 test("the keyboard picks a choice with the arrow keys and opens the note with Enter", async ({ page }) => {
@@ -176,7 +170,7 @@ test("an unconfirmed agent pick is left out of the handoff", async ({ page }) =>
   expect(await exportedDecisions(page)).toBeUndefined();
 });
 
-test("a settled card, the routing list and the note fit with no overlap or sideways overflow", async ({ page }) => {
+test("a settled card and the note fit with no overlap or sideways overflow", async ({ page }) => {
   for (const width of [1280, 390, 360, 320]) {
     await page.setViewportSize({ width, height: width === 1280 ? 800 : 740 });
     await settledHosting(page);
@@ -208,15 +202,6 @@ test("a settled card, the routing list and the note fit with no overlap or sidew
       }).length,
     );
     expect(clipped, `${width} clipped text`).toBe(0);
-    await open(page);
-    await page.getByRole("radio", { name: "In my words", exact: true }).first().click();
-    await page.getByRole("button", { name: "Routing decisions · 7" }).click();
-    const list = await page.locator(".routing-list").boundingBox();
-    expect(list).not.toBeNull();
-    expect((list?.x ?? 0) + (list?.width ?? 0)).toBeLessThanOrEqual(width + 1);
-    expect(list?.x ?? 0).toBeGreaterThanOrEqual(-1);
-    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    expect(wide, `${width} routing`).toBeLessThanOrEqual(1);
   }
 });
 
@@ -251,46 +236,18 @@ async function addReachGap(page: Page) {
   await expect(page.locator("[data-gap='hosting']")).toBeVisible();
 }
 
-async function routingTrigger(page: Page) {
-  const toggle = page.getByRole("button", { name: /Routing decisions ·/ });
-  await toggle.scrollIntoViewIfNeeded();
-  return toggle;
-}
-
-async function expectControlsWhileCollapsed(page: Page) {
-  const toggle = await routingTrigger(page);
-  await expect(toggle).toHaveAttribute("aria-expanded", "false");
-  const id = await toggle.getAttribute("aria-controls");
-  expect(id, "aria-controls while collapsed").toBeTruthy();
-  await expect(page.locator(`[id="${id ?? ""}"]`)).toHaveCount(1);
-}
-
-test("the live mockup stays at least 80 px in every routing state, and aria-controls resolves while collapsed", async ({
-  page,
-}) => {
+test("the live mockup stays at least 80 px with own words and with a gap card", async ({ page }) => {
   for (const viewport of previewViewports) {
     await page.setViewportSize(viewport);
     await open(page);
     await answerWhatOwn(page);
-    const collapsedNoGaps = await wireHeight(page);
-    expect(collapsedNoGaps, `${viewport.width} collapsed, no gaps`).toBeGreaterThanOrEqual(80);
-    await expectControlsWhileCollapsed(page);
+    await expect(page.getByRole("button", { name: /Routing decisions/ })).toHaveCount(0);
+    const ownWords = await wireHeight(page);
+    expect(ownWords, `${viewport.width} own words`).toBeGreaterThanOrEqual(80);
 
     await addReachGap(page);
-    const collapsedWithGaps = await wireHeight(page);
-    expect(collapsedWithGaps, `${viewport.width} collapsed, with gaps`).toBeGreaterThanOrEqual(80);
-    await expectControlsWhileCollapsed(page);
-
-    await (await routingTrigger(page)).click();
-    await expect(await routingTrigger(page)).toHaveAttribute("aria-expanded", "true");
-    const gapsPlusList = await wireHeight(page);
-    expect(gapsPlusList, `${viewport.width} gaps plus list open`).toBeGreaterThanOrEqual(80);
-
-    await open(page);
-    await answerWhatOwn(page);
-    await (await routingTrigger(page)).click();
-    await expect(await routingTrigger(page)).toHaveAttribute("aria-expanded", "true");
-    const listOpen = await wireHeight(page);
-    expect(listOpen, `${viewport.width} list open, no gaps`).toBeGreaterThanOrEqual(80);
+    const withGaps = await wireHeight(page);
+    expect(withGaps, `${viewport.width} with gaps`).toBeGreaterThanOrEqual(80);
+    await expect(page.getByRole("button", { name: /Routing decisions/ })).toHaveCount(0);
   }
 });

@@ -137,7 +137,7 @@ describe("open decisions on building and done", () => {
     expect(clear.getAttribute("data-primary")).toBeNull();
   });
 
-  it("shortens the warning to three names and keeps the routing trigger on done", async () => {
+  it("own words on What leave done without a fleet-routing card", async () => {
     const own = [...document.querySelectorAll("[data-choice]")].find(
       (item) => item.closest("label")?.textContent?.trim() === "In my words",
     );
@@ -149,20 +149,16 @@ describe("open decisions on building and done", () => {
     if (!(area instanceof HTMLTextAreaElement)) throw new Error("Missing own words");
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
-      setter?.call(area, "A routing spec");
+      setter?.call(area, "A short brief");
       area.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await click("Stop");
-    const warning = document.querySelector("[data-open-warning]");
-    expect(warning?.textContent).toBe(
-      "7 still open: Bot design owner, Build ask path, Company audit record writer and 4 routing \u00b7 Decide below",
-    );
-    const alert = document.querySelector(".handoff-alert");
-    const trigger = alert?.querySelector(".routing-toggle");
-    expect(trigger?.textContent).toContain("Routing decisions");
-    expect(document.querySelectorAll(".routing-toggle")).toHaveLength(1);
-    expect(trigger?.getAttribute("aria-controls")).not.toBeNull();
-    expect(document.getElementById(trigger?.getAttribute("aria-controls") ?? "")).not.toBeNull();
+    expect(document.querySelector("[data-open-warning]")).toBeNull();
+    expect(document.querySelector(".routing-toggle")).toBeNull();
+    expect(document.body.textContent).not.toContain("Bot design owner");
+    const exported = document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
+    expect(exported).not.toContain("bot-design-owner");
+    expect(exported).toContain('"what": "own"');
   });
 
   it("names each open row: Open stays visible and the button is described by its title and reason", async () => {
@@ -202,7 +198,7 @@ describe("open decisions on building and done", () => {
     expect(document.activeElement).not.toBe(document.body);
   });
 
-  it("moves focus to the warning when decisions are still open after the last card", async () => {
+  it("moves focus to the settled card when the last open gap is decided", async () => {
     const own = [...document.querySelectorAll("[data-choice]")].find(
       (item) => item.closest("label")?.textContent?.trim() === "In my words",
     );
@@ -218,7 +214,10 @@ describe("open decisions on building and done", () => {
       target.focus();
       await act(async () => target.click());
     }
-    expect(document.activeElement).toBe(document.querySelector("[data-open-warning]"));
+    expect(document.querySelector("[data-open-warning]")).toBeNull();
+    expect(document.querySelector(".routing-toggle")).toBeNull();
+    const last = ids.at(-1);
+    expect(document.activeElement).toBe(document.querySelector(`[data-gap='${last}'] [role='radio']`));
   });
 
   it("warns on done after Stop from editing", async () => {
@@ -233,7 +232,7 @@ describe("open decisions on building and done", () => {
     expect(gapIds()).toEqual(["dataSource", "auth", "hosting"]);
   });
 
-  it("counts routing cards in the warning only when What is in my words", async () => {
+  it("own words on What add no fleet-routing name to the warning", async () => {
     const own = [...document.querySelectorAll("[data-choice]")].find(
       (item) => item.closest("label")?.textContent?.trim() === "In my words",
     );
@@ -245,14 +244,13 @@ describe("open decisions on building and done", () => {
     if (!(area instanceof HTMLTextAreaElement)) throw new Error("Missing own words");
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set;
-      setter?.call(area, "A routing spec");
+      setter?.call(area, "A short brief");
       area.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await click("Stop");
-    const warning = document.querySelector("[data-open-warning]")?.textContent ?? "";
-    expect(warning.startsWith("7 still open: Bot design owner")).toBe(true);
-    expect(warning).toContain("and 4 routing");
-    expect(document.querySelector("[data-slot='decision-card']")).not.toBeNull();
+    expect(document.querySelector("[data-open-warning]")).toBeNull();
+    expect(document.querySelector("[data-slot='decision-card']")).toBeNull();
+    expect(document.body.textContent).not.toContain("Bot design owner");
 
     act(() => root.unmount());
     host.remove();

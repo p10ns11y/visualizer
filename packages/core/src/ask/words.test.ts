@@ -113,17 +113,15 @@ describe("handoff with own words", () => {
     const empty = answerQuestion({}, "what", ownChoice);
     const body = JSON.parse(handoff(empty)) as { answers: unknown; open: { id: string }[] };
     expect(body.answers).toEqual({});
-    expect(body.open.map((item) => item.id)).toEqual([
-      "bot-design-owner",
-      "build-ask-path",
-      "company-audit-record-writer",
-      "creative-room-lead",
-      "cross-domain-poster",
-      "plsi-outbound-approval",
-      "x-topic-tracking",
-    ]);
+    expect(body.open).toEqual([]);
     expect(handoff(own("   "))).toBe(handoff(empty));
     expect(JSON.parse(handoff({})).open).toEqual([]);
+  });
+
+  it("free text on What does not set own", () => {
+    expect(setWords({}, "what", "a ledger", "human")).toEqual({});
+    expect(setWords({}, "what", "a ledger", "agent").what?.choice).toBeUndefined();
+    expect(setWords({}, "who", "a team", "human").who?.choice).toBe(ownChoice);
   });
 
   it("matches across text variants of the same words", () => {
@@ -172,15 +170,14 @@ describe("hard-problem fixture", () => {
     expect(digest(buildFixtureHandoff(subset))).toBe(emptyBody);
   });
 
-  it("carries the four texts and the seven cards in the full fixture's hashed body", () => {
+  it("carries the four texts and no fleet-routing cards in the full fixture's hashed body", () => {
     const full = buildFixtureHandoff(fixture);
-    expect(digest(full)).toBe("a4b09a58e5870baf0ea597ba73d70d9972c77980be41e28e7448c95ac4a2a426");
-    const body = JSON.parse(full) as { answers: Record<string, string>; words: Record<string, string>; decisions: { card: string }[] };
+    expect(digest(full)).toBe("a26feb6935c6cace39a6b0ae7b6c233c4c6febd20d297a976a198de60f814749");
+    const body = JSON.parse(full) as { answers: Record<string, string>; words: Record<string, string>; decisions?: { card: string }[] };
     expect(body.answers).toEqual({ what: "own", who: "own", hold: "own", reach: "own" });
     expect(Object.keys(body.words)).toEqual(["what", "who", "hold", "reach"]);
-    expect(body.decisions.map((item) => item.card)).toEqual(body.decisions.map((item) => item.card).sort());
-    expect(body.decisions).toHaveLength(7);
+    expect(body.decisions).toBeUndefined();
     expect(full).toBe(buildFixtureHandoff(structuredClone(fixture)));
-    expect(full).not.toMatch(/"by"|"seq"/);
+    expect(full).not.toMatch(/"by"|"seq"|bot-design-owner|x-topic-tracking/);
   });
 });

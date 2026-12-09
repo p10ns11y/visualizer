@@ -390,10 +390,6 @@ input:focus-visible,
   flex: none;
 }
 
-.questions-foot {
-  display: none;
-}
-
 .questions {
   display: flex;
   flex-direction: column;
@@ -1127,10 +1123,6 @@ label[data-slot="card"]:has(:focus-visible) {
 
 .handoff-alert .handoff-warning {
   flex: 1 1 12rem;
-}
-
-.handoff-alert .routing-toggle[data-place="inline"] {
-  margin-top: 0;
 }
 
 .handoff-actions [data-primary="true"] {
@@ -2290,8 +2282,7 @@ label[data-slot="card"]:has(:focus-visible) {
 }
 
 .decision-proposal button,
-.note-toggle,
-.routing-toggle {
+.note-toggle {
   min-height: 44px;
   min-width: 44px;
   max-width: 100%;
@@ -2303,78 +2294,7 @@ label[data-slot="card"]:has(:focus-visible) {
   margin-top: 0;
 }
 
-.routing {
-  display: grid;
-  gap: var(--space-2);
-  margin-top: var(--space-3);
-  min-width: 0;
-  max-width: 100%;
-}
-
-.routing-list {
-  display: grid;
-  gap: var(--space-3);
-  max-height: min(40vh, 22rem);
-  overflow: auto;
-  padding: var(--space-2);
-  border: 1px solid var(--warm-line);
-  border-radius: var(--r-card);
-  min-width: 0;
-}
-
-.routing-list:focus-visible {
-  outline: 2px solid var(--teal);
-  outline-offset: 2px;
-}
-
-.routing-list [data-slot="decision-card"] + [data-slot="decision-card"] {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--warm-line);
-}
-
-.routing-list [data-slot="decision-card"] {
-  margin-top: 0;
-}
-
-[data-slot="routing-decisions"].routing-shell,
-.routing-shell {
-  display: contents;
-}
-
-.routing-toggle[data-place="chrome"] {
-  display: none;
-}
-
-.routing-toggle[data-place="inline"] {
-  margin-top: var(--space-3);
-}
-
 @media (max-width: 720px) {
-  .ask .routing {
-    margin-top: 0;
-    gap: 0;
-  }
-
-  .routing-toggle[data-place="inline"] {
-    display: none;
-  }
-
-  .routing-toggle[data-place="chrome"] {
-    display: inline-flex;
-    align-items: center;
-    padding: 0 var(--space-2);
-    border-color: transparent;
-    background: transparent;
-    text-decoration: underline;
-    text-underline-offset: 4px;
-  }
-
-  .ask .questions-foot:has(.routing-toggle) {
-    display: flex;
-    align-items: center;
-    min-height: 44px;
-  }
-
   .ask .gap-head:not([hidden]) {
     align-items: center;
     min-height: 44px;
@@ -2383,11 +2303,6 @@ label[data-slot="card"]:has(:focus-visible) {
   .ask .gaps {
     max-height: none;
     overflow-y: visible;
-  }
-
-  .ask .routing-list {
-    max-height: none;
-    overflow: visible;
   }
 
   .edit .gaps,

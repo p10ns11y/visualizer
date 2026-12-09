@@ -5,7 +5,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { GapMotion } from "../motion/chrome.js";
 import { rememberGapRect } from "../motion/gap-rect.js";
 import { reducedMotion } from "../motion/reduce.js";
-import { ConnectedDecisionCard, RoutingDecisions, RoutingTrigger, useRoutingUi } from "./decision-card.js";
+import { ConnectedDecisionCard } from "./decision-card.js";
 
 const washFullMs = 120;
 const washReducedMs = 80;
@@ -52,12 +52,10 @@ export function GapCards({
   gaps,
   answers,
   onSettle,
-  routingTrigger = true,
 }: {
   gaps: readonly { id: DecisionId; label: string; settled: boolean }[];
   answers: Answers;
   onSettle: (id: DecisionId) => void;
-  routingTrigger?: boolean;
 }) {
   const [resolving, setResolving] = useState("");
   const after = useRef<{ next: string | null; from: string } | null>(null);
@@ -84,14 +82,12 @@ export function GapCards({
     return () => window.clearTimeout(timer);
   }, [settledResolving]);
   const open = gaps.filter((gap) => !gap.settled);
-  const routing = useRoutingUi();
-  const showHead = open.length > 0 || (routing?.visible === true && gaps.length > 0);
+  const showHead = open.length > 0;
   return (
     <div className="gap-block">
       <div className="gap-head" hidden={!showHead}>
         <span>Open decisions</span>
         <span>{open.length}</span>
-        {routingTrigger && routing?.visible === true && gaps.length > 0 ? <RoutingTrigger place="chrome" /> : null}
       </div>
       <ul className="gaps" data-gaps="true" aria-label="Open gaps">
       {gaps.map((gap) => (
@@ -135,7 +131,6 @@ export function GapCards({
         </GapMotion>
       ))}
       </ul>
-      {routing === null ? <RoutingDecisions answers={answers} hasGaps={gaps.length > 0} /> : null}
     </div>
   );
 }

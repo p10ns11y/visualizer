@@ -2,8 +2,7 @@ import { emptyDesign, type Design } from "../ask/gaps.js";
 import { defaultTemplate, type TemplateChoice } from "../ask/templates.js";
 import { questionIds, type Answers } from "../ask/questions.js";
 import { hasAnswers } from "../ask/words.js";
-import { gapCards, routingCards } from "../decide/cards.js";
-import { routingCardsVisible } from "../decide/visible.js";
+import { gapCards } from "../decide/cards.js";
 import { confirmedDecisions, emptyDecisions, hasDecisions, type Decisions } from "../decide/records.js";
 import type { HandoffInput } from "../handoff/export.js";
 import type { ToolChoices } from "../tools/presets.js";
@@ -66,26 +65,18 @@ export function changedContext(prior: Context, next: Context): boolean {
 }
 
 const gapCardIds: ReadonlySet<string> = new Set(Object.keys(gapCards));
-const routingCardIds: ReadonlySet<string> = new Set(routingCards.map((card) => card.id));
-
-/** Open spec question (a): when the 7 routing cards show. Defined in `decide/visible`. */
-export { routingCardsVisible };
 
 /**
- * Open spec question (b): which records count in the hashed handoff. The
- * session keeps every record, so a card that returns, or an Undo, restores its
- * choice. Only the handoff filter below drops a record whose card is off
- * screen (a gap card that is not settled, routing cards while What is not
- * "In my words"). This is the single pruning point.
+ * Which records count in the hashed handoff. The session keeps every record,
+ * so a card that returns, or an Undo, restores its choice. Only the handoff
+ * filter below drops a record whose card is off screen (a gap card that is
+ * not settled). This is the single pruning point.
  */
 export function liveDecisions(context: Pick<Context, "answers" | "decisions" | "design">): Decisions {
-  const { answers, decisions, design } = context;
+  const { decisions, design } = context;
   const live: { [card: string]: Decisions[string] } = {};
   for (const [card, record] of Object.entries(decisions)) {
-    const onScreen =
-      (gapCardIds.has(card) && design.settled.some((id) => id === card)) ||
-      (routingCardIds.has(card) && routingCardsVisible(answers));
-    if (onScreen) live[card] = record;
+    if (gapCardIds.has(card) && design.settled.some((id) => id === card)) live[card] = record;
   }
   return Object.keys(live).length === Object.keys(decisions).length ? decisions : live;
 }
