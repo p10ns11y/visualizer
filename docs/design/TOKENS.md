@@ -83,3 +83,9 @@ flowchart LR
 ```
 
 The app types share one set of tokens; no type has its own colour. Slice 1 (removing the routing cards) restyles nothing and does not depend on the token PRs.
+
+## Gems
+
+Twelve jewel tones for stages, actors and moments, each with mid, light and glow values. Mid is for sprites, pips, borders and glows, never text or control fills.
+
+![Visualizer gems](../diagrams/gems.png)
