@@ -317,8 +317,10 @@ export function checkTokenFile(file: string, css: string, themes: { light: Recor
   return findings;
 }
 
+export const skippedPaths = new Set(["packages/surface-registry/src/paper.fixture.ts"]);
+
 const skip = (path: string) =>
-  /\.test\.|\.specs\./.test(path) || path.endsWith("tokens.css") || path.endsWith("view/tokens.ts") || /\.fixture\./.test(path) || path.endsWith("ui/gem-swatch.tsx") || path.includes("/lint/");
+  /\.test\.|\.specs\./.test(path) || path.endsWith("tokens.css") || path.endsWith("view/tokens.ts") || skippedPaths.has(path) || path.endsWith("ui/gem-swatch.tsx") || path.includes("/lint/");
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

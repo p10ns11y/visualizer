@@ -1,6 +1,8 @@
-import { resolve } from "node:path";
+import { join, resolve } from "node:path";
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
-import { allow, checkCss, checkDeprecated, checkTokenFile, checkTree, checkTs, formatFinding } from "./token-lint.js";
+import { allow, checkCss, checkDeprecated, checkTokenFile, checkTree, checkTs, skippedPaths, formatFinding } from "./token-lint.js";
 
 const rules = (css: string) => checkCss("fixture.css", css).map((f) => f.rule);
 
@@ -150,6 +152,45 @@ describe("token lint", () => {
 
     it("keeps every limit at zero or lower than the last review", () => {
       expect(Object.values(allow.deprecated).every((n) => n === 0)).toBe(true);
+    });
+  });
+
+  describe("fixture skip", () => {
+    const plant = (files: Record<string, string>) => {
+      const root = mkdtempSync(join(tmpdir(), "token-lint-"));
+      mkdirSync(resolve(root, "apps/web/src"), { recursive: true });
+      mkdirSync(resolve(root, "packages"), { recursive: true });
+      for (const [file, text] of Object.entries(files)) {
+        mkdirSync(resolve(root, file, ".."), { recursive: true });
+        writeFileSync(resolve(root, file), text);
+      }
+      return root;
+    };
+
+    it("flags a *.fixture.ts and a *.fixture.css under apps/web/src with a mid-as-text violation", () => {
+      const root = plant({
+        "apps/web/src/zz.fixture.ts": 'export const style = { color: "var(--gem-citrine)" };\n',
+        "apps/web/src/zz.fixture.css": ".zz { color: var(--gem-citrine); }\n",
+      });
+      try {
+        const found = checkTree(root).filter((f) => f.file.includes("zz.fixture"));
+        expect([...new Set(found.map((f) => f.file))].sort()).toEqual(["apps/web/src/zz.fixture.css", "apps/web/src/zz.fixture.ts"]);
+        expect(found.map((f) => f.rule)).toContain("mid-as-text-or-fill");
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
+    });
+
+    it("still skips packages/surface-registry/src/paper.fixture.ts", () => {
+      expect([...skippedPaths]).toEqual(["packages/surface-registry/src/paper.fixture.ts"]);
+      const root = plant({
+        "packages/surface-registry/src/paper.fixture.ts": 'export const paper = { color: "var(--gem-citrine)" };\n',
+      });
+      try {
+        expect(checkTree(root).map(formatFinding)).toEqual([]);
+      } finally {
+        rmSync(root, { recursive: true, force: true });
+      }
     });
   });
 });
