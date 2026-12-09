@@ -930,7 +930,7 @@ label[data-slot="card"]:has(:focus-visible) {
 
 .log-actor {
   color: var(--ink);
-  font-size: 0.75rem;
+  font-size: 0.8rem;
   letter-spacing: 0.14em;
 }
 

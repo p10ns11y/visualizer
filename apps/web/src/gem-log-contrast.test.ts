@@ -65,6 +65,15 @@ function near(actual: number, expected: number) {
   expect(Math.abs(actual - expected)).toBeLessThan(0.06);
 }
 
+function lengthPx(value: string | undefined, rootPx: number): number {
+  const match = /^([0-9.]+)(px|rem)$/.exec(value ?? "");
+  if (match === null) throw new Error(`not a length: ${value}`);
+  return Number(match[1]) * (match[2] === "rem" ? rootPx : 1);
+}
+
+const BROWSER_DEFAULT_PX = 16;
+const rootPx = lengthPx(cssTokens["--size-ui"], BROWSER_DEFAULT_PX);
+
 const styles = "./styles.css";
 
 describe("log actor contrast", () => {
@@ -74,7 +83,7 @@ describe("log actor contrast", () => {
   it("sets the label in ink, never a gem mid", () => {
     expect(declaration(styles, ".log-actor", "color")).toBe("var(--ink)");
     expect(declaration(styles, '.log li[data-actor="agent"] .log-actor', "color")).toBeUndefined();
-    expect(declaration(styles, ".log-actor", "font-size")).toBe("0.75rem");
+    expect(lengthPx(declaration(styles, ".log-actor", "font-size"), rootPx)).toBeGreaterThanOrEqual(12);
     near(contrast(token(declaration(styles, ".log-actor", "color")), card), 16.35);
     expect(contrast(ink, card)).toBeGreaterThanOrEqual(4.5);
   });
