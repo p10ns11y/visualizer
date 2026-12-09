@@ -2,8 +2,9 @@ import { adjacencyMapToArray, getAdjacencyMap } from "xstate/graph";
 import { describe, expect, it } from "vitest";
 import { readFlowValue } from "../flow/apply.js";
 import { flowMachine, flowStateIds } from "../flow/machine.js";
-import { flowEventTypes, type FlowEvent } from "../flow/schema.js";
-import { modeNodeId, stageNodeId, transitionFor, type NamedTransition } from "./transition-for.js";
+import { flowEventTypes, flowStages, type FlowEvent } from "../flow/schema.js";
+import { modeNodeId, stageEdge, stageGem, stageNodeId, transitionFor, type NamedTransition } from "./transition-for.js";
+import { gems } from "./tokens.js";
 
 const forward = (gem: NamedTransition["gem"]): NamedTransition => ({
   name: "stageForward",
@@ -115,5 +116,29 @@ describe("transitionFor", () => {
       }
     }
     expect(illegal).toBe(flowStateIds.length * flowStateIds.length * flowEventTypes.length - legal.size);
+  });
+});
+
+describe("stageEdge", () => {
+  const expected = {
+    asking: "sapphire",
+    editing: "emerald",
+    choosingTools: "amethyst",
+    building: "topaz",
+    done: "pearl",
+  } as const;
+
+  it("paints every stage with its own gem glow", () => {
+    for (const stage of flowStages) {
+      expect(stageGem[stage]).toBe(expected[stage]);
+      expect(stageEdge(stage)).toBe(`var(--gem-${expected[stage]}-glow)`);
+      expect(gems[stageGem[stage]].glow).toMatch(/^rgba\(/);
+    }
+  });
+
+  it("never leaves a step transition transparent", () => {
+    for (const stage of flowStages) {
+      expect(stageEdge(stage)).not.toContain("transparent");
+    }
   });
 });

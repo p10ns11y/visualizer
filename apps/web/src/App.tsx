@@ -18,6 +18,7 @@ import {
   readStoredSession,
   recentLog,
   screenSnapshot,
+  stageEdge,
   stageLabel,
   stageLine,
   trailFor,
@@ -496,7 +497,7 @@ function FlowScreen() {
         pushLine(actor, `went to ${stageLabel(reached)}`, "step");
       },
       [backward ? "stageReset" : "stageForward"],
-      "transparent",
+      stageEdge(reached),
     );
   }
 
