@@ -52,7 +52,7 @@ describe("token lint", () => {
 
   it("checks TS style objects", () => {
     expect(checkTs("a.tsx", '<p style={{ color: gems.ruby.mid }} />').map((f) => f.rule)).toContain("mid-as-text-or-fill");
-    expect(checkTs("a.tsx", '<span data-sprite style={{ fill: gems.citrine.mid }} />').map((f) => f.rule)).toEqual([]);
+    expect(checkTs("a.tsx", '<circle data-sprite style={{ fill: gems.citrine.mid }} />').map((f) => f.rule)).toEqual([]);
   });
 
   it("mid-laundering: fails a mid laundered through a glow-named var and used as colour", () => {
@@ -197,9 +197,9 @@ describe("token lint", () => {
     const rulesOf = (source: string) => checkTs("a.tsx", source).map((f) => f.rule);
     const gap = " ".repeat(500);
 
-    it("exempts the element itself, its own svg, and the wrapper around that svg", () => {
+    it("exempts an svg shape and the shapes inside a marked svg, and nothing else", () => {
       expect(rulesOf('<svg data-sprite><path fill="var(--gem-ruby)" /></svg>')).toEqual([]);
-      expect(rulesOf('<span data-sprite><svg><path fill="var(--gem-ruby)" /></svg></span>')).toEqual([]);
+      expect(rulesOf('<span data-sprite><svg><path fill="var(--gem-ruby)" /></svg></span>')).toContain("mid-as-text-or-fill");
       expect(rulesOf('<path data-sprite fill="var(--gem-ruby)" />')).toEqual([]);
       expect(rulesOf("el.innerHTML = `<svg data-sprite viewBox=\"0 0 1 1\"><polygon fill=\"var(--gem-${gem})\"></polygon></svg>`;")).toEqual([]);
     });

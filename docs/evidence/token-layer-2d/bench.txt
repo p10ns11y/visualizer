@@ -1,0 +1,9 @@
+# checkTs on a generated TSX file (rows of svg shapes, a text span and a comparison), checkTree on this repo
+main bc2fd5b:
+{"rows":100,"bytes":31559,"findings":0,"checkTsMs":53,"checkTreeMs":51}
+{"rows":400,"bytes":127559,"findings":0,"checkTsMs":475,"checkTreeMs":52}
+{"rows":1500,"bytes":481559,"findings":0,"checkTsMs":7073,"checkTreeMs":53}
+this branch:
+{"rows":100,"bytes":31559,"findings":0,"checkTsMs":25,"checkTreeMs":63}
+{"rows":400,"bytes":127559,"findings":0,"checkTsMs":54,"checkTreeMs":54}
+{"rows":1500,"bytes":481559,"findings":0,"checkTsMs":120,"checkTreeMs":63}
