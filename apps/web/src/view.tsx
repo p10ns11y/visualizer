@@ -14,6 +14,8 @@ import {
   type Design,
   type FlowState,
   type QuestionId,
+  emptyStart,
+  type AttachmentMeta,
   type Start,
   type TemplateChoice,
   type ToolChoices,
@@ -88,12 +90,16 @@ function ViewNodeView({
   motion,
   start,
   onText,
+  onAttach,
+  onDetach,
   settingsOpen,
   onOpenSettings,
 }: {
   start: Start;
   settingsOpen: boolean;
   onText: (text: string) => void;
+  onAttach: (meta: AttachmentMeta) => void;
+  onDetach: (name: string) => void;
   onOpenSettings: () => void;
   node: ViewNode;
   stage: FlowState["stage"];
@@ -122,9 +128,11 @@ function ViewNodeView({
       if (onStartScreen(startPhase({ answers, design, start }))) {
         return (
           <StartScreen
-            text={start.draft}
+            start={start}
             onAnswer={(value, from) => onAnswer("what", value, from)}
             onText={onText}
+            onAttach={onAttach}
+            onDetach={onDetach}
             settingsOpen={settingsOpen}
             onOpenSettings={onOpenSettings}
           />
@@ -235,14 +243,18 @@ export function StageView({
   chips = answers,
   loading = false,
   moment = "",
-  start = { draft: "" },
+  start = emptyStart,
   onText = () => undefined,
+  onAttach = () => undefined,
+  onDetach = () => undefined,
   settingsOpen = false,
   onOpenSettings = () => undefined,
 }: {
   settingsOpen?: boolean;
   start?: Start;
   onText?: (text: string) => void;
+  onAttach?: (meta: AttachmentMeta) => void;
+  onDetach?: (name: string) => void;
   onOpenSettings?: () => void;
   flow: FlowState;
   answers: Answers;
@@ -296,6 +308,8 @@ export function StageView({
             motion={flow.motion}
             start={start}
             onText={onText}
+            onAttach={onAttach}
+            onDetach={onDetach}
             settingsOpen={settingsOpen}
             onOpenSettings={onOpenSettings}
           />

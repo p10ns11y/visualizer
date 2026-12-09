@@ -6,7 +6,7 @@ import { setWords } from "../ask/words.js";
 import { confirmDecision, decide, noteDecision } from "../decide/records.js";
 import { defaultTemplate, TemplateChoiceSchema } from "../ask/templates.js";
 import { designAfterWhat } from "../edit/design.js";
-import { typeText, type Start } from "../start/schema.js";
+import { attach, detach, typeText, type Start } from "../start/schema.js";
 import { emptyTools, type ToolChoices } from "../tools/presets.js";
 import { applyFlowEvent, createFlow, flowAtStage, storedValue } from "./apply.js";
 import { emptyContext, type Context } from "./context.js";
@@ -27,6 +27,8 @@ export const contextEventSchemas = {
   MODEL: z.object({ modelId: z.string() }),
   TEMPLATE: TemplateChoiceSchema,
   TEXT_CHANGED: z.object({ text: z.string(), by: hand }),
+  ATTACH: z.object({ name: z.string(), mime: z.string(), size: z.number(), by: hand }),
+  DETACH: z.object({ name: z.string(), by: hand }),
   CLEAR: z.object({}),
   RESTORE: z.object({ context: z.custom<Context>() }),
 };
@@ -86,6 +88,8 @@ export const sessionMachine = setup({
   on: {
     ANSWER: ({ context, event }) => ({ context: answerPatch(context, event) }),
     TEXT_CHANGED: ({ context, event }) => ({ context: { start: typeText(context.start, event.text) } }),
+    ATTACH: ({ context, event }) => ({ context: { start: attach(context.start, event) } }),
+    DETACH: ({ context, event }) => ({ context: { start: detach(context.start, event.name) } }),
     WORDS: ({ context, event }) => ({ context: wordsPatch(context, event) }),
     DECIDE: ({ context, event }) => ({ context: { decisions: decide(context.decisions, event.card, event.choice, event.by) } }),
     NOTE: ({ context, event }) => ({ context: { decisions: noteDecision(context.decisions, event.card, event.text, event.by) } }),

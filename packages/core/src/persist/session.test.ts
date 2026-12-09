@@ -137,11 +137,11 @@ describe("stored session", () => {
 
   it("keeps the typed start text, and an older save without it loads into the right phase", () => {
     const storage = memory();
-    const typed = { ...sample(), answers: {}, flow: createFlow(), design: emptyDesign, tools: emptyTools, modelId: "", start: { draft: "a bakery" } };
+    const typed = { ...sample(), answers: {}, flow: createFlow(), design: emptyDesign, tools: emptyTools, modelId: "", start: { ...emptyStart, draft: "a bakery" } };
     expect(isFreshSession(typed)).toBe(false);
     writeStoredSession(storage, typed);
     const loaded = readStoredSession(storage);
-    expect(loaded?.start).toEqual({ draft: "a bakery" });
+    expect(loaded?.start).toEqual({ ...emptyStart, draft: "a bakery" });
     expect(loaded === null ? null : startPhase(loaded)).toBe("drafting");
     writeStoredSession(storage, sample());
     const { start: _start, ...older } = JSON.parse(storage.get() ?? "{}");

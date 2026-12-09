@@ -37,6 +37,7 @@ import {
   type FlowEvent,
   type FlowStage,
   type QuestionId,
+  type AttachmentMeta,
   type ContextEvent,
   type SessionEvent,
   type SessionState,
@@ -291,7 +292,7 @@ function FlowScreen() {
     return () => window.clearTimeout(id);
   }, [morphing]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!stageFocus.current) return;
     stageFocus.current = false;
     if (document.querySelector("[data-error-boundary]")) return;
@@ -720,6 +721,8 @@ function FlowScreen() {
         moment={moment}
         start={start}
         onText={onText}
+        onAttach={(meta) => setContext({ type: "ATTACH", ...meta, by: readActor() })}
+        onDetach={(name) => setContext({ type: "DETACH", name, by: readActor() })}
         settingsOpen={settingsOpen}
         onOpenSettings={() => setSettingsOpen(true)}
       />

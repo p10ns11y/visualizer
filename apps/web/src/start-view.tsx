@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { PromptInput } from "./ui/prompt-input.js";
 import { StarterCards } from "./ui/starter-cards.js";
-import type { WhatKind } from "@visualizer/core";
+import type { AttachmentMeta, Start, WhatKind } from "@visualizer/core";
 
 const blockedMessage = "Pick a type or describe what you want";
 
@@ -20,30 +20,34 @@ function SettingsButton({ open, onOpenSettings }: { open: boolean; onOpenSetting
       onClick={onOpenSettings}
     >
       <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">
-        <circle cx="12" cy="12" r="3.5" fill="none" stroke="currentColor" strokeWidth="1.6" />
         <path
-          d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M18.7 5.3l-2.1 2.1M7.4 16.6l-2.1 2.1"
+          d="M9.97 4.68 L10.31 2.14 L13.69 2.14 L14.03 4.68 L15.75 5.39 L17.77 3.83 L20.17 6.23 L18.61 8.25 L19.32 9.97 L21.86 10.31 L21.86 13.69 L19.32 14.03 L18.61 15.75 L20.17 17.77 L17.77 20.17 L15.75 18.61 L14.03 19.32 L13.69 21.86 L10.31 21.86 L9.97 19.32 L8.25 18.61 L6.23 20.17 L3.83 17.77 L5.39 15.75 L4.68 14.03 L2.14 13.69 L2.14 10.31 L4.68 9.97 L5.39 8.25 L3.83 6.23 L6.23 3.83 L8.25 5.39Z"
           fill="none"
           stroke="currentColor"
-          strokeWidth="1.6"
-          strokeLinecap="round"
+          strokeWidth="1.5"
+          strokeLinejoin="round"
         />
+        <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.5" />
       </svg>
     </button>
   );
 }
 
 export function StartScreen({
-  text,
+  start,
   onAnswer,
   onText,
+  onAttach,
+  onDetach,
   settingsOpen,
   onOpenSettings,
 }: {
   settingsOpen: boolean;
-  text: string;
+  start: Start;
   onAnswer: (value: WhatKind, from: DOMRect) => void;
   onText: (text: string) => void;
+  onAttach: (meta: AttachmentMeta) => void;
+  onDetach: (name: string) => void;
   onOpenSettings: () => void;
 }) {
   const hintId = useId();
@@ -58,7 +62,15 @@ export function StartScreen({
         <p id={hintId} className="start-hint">
           Describe it, or pick a type below.
         </p>
-        <PromptInput text={text} describedBy={hintId} onText={onText} onSubmitBlocked={() => setAnnounce(blockedMessage)} />
+        <PromptInput
+          start={start}
+          describedBy={hintId}
+          onText={onText}
+          onAttach={onAttach}
+          onDetach={onDetach}
+          onNotice={setAnnounce}
+          onSubmitBlocked={() => setAnnounce(blockedMessage)}
+        />
         <StarterCards onChoose={onAnswer} />
         <p role="status" aria-live="polite" className="sr-only">
           {announce}
