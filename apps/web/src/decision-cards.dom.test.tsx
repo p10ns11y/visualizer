@@ -247,6 +247,7 @@ describe("decision cards on the screen", () => {
   it("In my words on What shows no fleet-routing card", async () => {
     expect(document.querySelector("[data-slot='routing-decisions']")).toBeNull();
     expect(document.querySelector(".routing-toggle")).toBeNull();
+    await act(async () => radio("website").click());
     await act(async () => radio("own").click());
     expect(document.querySelector("[data-slot='routing-decisions']")).toBeNull();
     expect(document.querySelector(".routing-toggle")).toBeNull();

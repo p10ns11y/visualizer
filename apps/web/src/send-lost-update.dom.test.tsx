@@ -5,7 +5,7 @@ import { App } from "./App.js";
 
 function button(name: string): HTMLButtonElement {
   const found = [...document.querySelectorAll("button")].find(
-    (candidate) => candidate.textContent === name,
+    (candidate) => candidate.textContent === name || candidate.getAttribute("aria-label") === name,
   );
   if (!(found instanceof HTMLButtonElement)) throw new Error(`Missing ${name}`);
   return found;

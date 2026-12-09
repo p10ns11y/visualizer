@@ -5,6 +5,7 @@ import { createEditStack, type EditInputs } from "../flow/edits.js";
 import { createStepStack, trailFor } from "../flow/stack.js";
 import type { FlowState } from "../flow/schema.js";
 import { emptyTools } from "../tools/presets.js";
+import { emptyStart } from "../start/schema.js";
 import { readStoredSession, writeStoredSession, type SessionStorage } from "../persist/session.js";
 import { type HandoffFixture, buildFixtureHandoff, fixtureDecisions, fixtureInput } from "./fixtures.js";
 import { handoffInputOf } from "../flow/context.js";
@@ -67,6 +68,7 @@ export async function reloadThenExport(fixture: HandoffFixture): Promise<string>
     tools: input.tools,
     modelId: input.modelId ?? "",
     template: defaultTemplate,
+    start: emptyStart,
     steps,
   });
   const loaded = readStoredSession(storage);
@@ -87,6 +89,7 @@ export function undoThenExport(fixture: HandoffFixture): string {
     tools: structuredClone(input.tools),
     modelId: input.modelId ?? "",
     template: defaultTemplate,
+    start: emptyStart,
     steps: stack.trail(),
   };
   const snapshot = structuredClone({ flow, ...filled });
@@ -98,6 +101,7 @@ export function undoThenExport(fixture: HandoffFixture): string {
     tools: emptyTools,
     modelId: "",
     template: defaultTemplate,
+    start: emptyStart,
     steps: trailFor("asking"),
   });
   const undone = edits.undo();

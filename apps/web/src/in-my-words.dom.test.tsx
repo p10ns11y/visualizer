@@ -5,6 +5,7 @@ import { agent } from "./agent.js";
 import { App } from "./App.js";
 
 const stage = () => document.querySelector("#stage-line")?.getAttribute("data-stage");
+const startScreen = () => document.querySelector(".start[data-start]");
 const exported = () => document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
 
 function button(text: string): HTMLButtonElement {
@@ -59,6 +60,16 @@ describe("in my words and the Start reason", () => {
     await act(async () => radio(name).click());
   }
 
+  async function typePrompt(text: string) {
+    const editor = document.querySelector("[data-slot='token-input-editor']");
+    if (!(editor instanceof HTMLElement)) throw new Error("Missing prompt");
+    await act(async () => {
+      editor.focus();
+      editor.append(text);
+      editor.dispatchEvent(new InputEvent("input", { inputType: "insertText", data: text, bubbles: true }));
+    });
+  }
+
   async function type(label: string, text: string) {
     const area = field(label);
     await act(async () => {
@@ -68,7 +79,13 @@ describe("in my words and the Start reason", () => {
     });
   }
 
-  it("offers In my words last on each of the four cards", () => {
+  it("keeps In my words off the start screen, then offers it last on each of the four cards", async () => {
+    const first = [...document.querySelectorAll("[role='radiogroup']")];
+    expect(first).toHaveLength(1);
+    expect([...first[0].querySelectorAll("label[data-slot='card']")].map((card) => card.textContent?.trim())).not.toContain(
+      "In my words",
+    );
+    await pick("Website");
     const groups = [...document.querySelectorAll("[role='radiogroup']")];
     expect(groups).toHaveLength(4);
     for (const group of groups) {
@@ -80,16 +97,20 @@ describe("in my words and the Start reason", () => {
   });
 
   it("opens a Textarea when In my words is picked, and focuses it after a click", async () => {
+    await pick("Website");
     await pick("In my words");
     const area = field("Describe what you are making");
     expect(area.hasAttribute("maxlength")).toBe(false);
     expect(document.activeElement).toBe(area);
-    expect(document.querySelector("[data-log] li")?.textContent).toContain("answered in own words");
+    expect([...document.querySelectorAll("[data-log] li")].some((item) => item.textContent?.includes("answered in own words"))).toBe(true);
     await pick("Web app");
     expect(document.querySelectorAll("textarea")).toHaveLength(0);
   });
 
   it("holds Start with a reason until What has a preset or text, and keeps it focusable", async () => {
+    expect(document.querySelector("[data-slot='control-bar']")).toBeNull();
+    await pick("Website");
+    await pick("In my words");
     const start = button("Start");
     const reason = document.querySelector("[data-slot='start-reason']");
     expect(start.getAttribute("aria-disabled")).toBe("true");
@@ -99,8 +120,6 @@ describe("in my words and the Start reason", () => {
     expect(document.activeElement).toBe(start);
     await act(async () => start.click());
     expect(stage()).toBe("asking");
-    await pick("In my words");
-    expect(button("Start").getAttribute("aria-disabled")).toBe("true");
     await type("Describe what you are making", "  \r\n ");
     expect(button("Start").getAttribute("aria-disabled")).toBe("true");
     await type("Describe what you are making", "A seed-swap board");
@@ -122,7 +141,7 @@ describe("in my words and the Start reason", () => {
       refused = (await agent.act({ steps: [{ ref: "Start", action: "press" }] })) as { ok?: boolean };
     });
     expect(refused?.ok).toBe(false);
-    expect(stage()).toBe("asking");
+    expect(startScreen()).not.toBeNull();
     await pick("Game");
     let allowed: { ok?: boolean } | undefined;
     await act(async () => {
@@ -133,7 +152,9 @@ describe("in my words and the Start reason", () => {
     expect(stage()).toBe("editing");
   });
 
-  it("lets Stop work with no What, and Reset after it", async () => {
+  it("offers no Stop on the start screen, and lets Stop and Reset work once a type is picked", async () => {
+    expect([...document.querySelectorAll("button")].some((item) => item.textContent === "Stop")).toBe(false);
+    await pick("Website");
     expect(button("Stop").getAttribute("aria-disabled")).toBeNull();
     await act(async () => button("Stop").click());
     await settle();
@@ -145,6 +166,7 @@ describe("in my words and the Start reason", () => {
   });
 
   it("quotes the own text back in the preview and keeps long text whole", async () => {
+    await pick("Website");
     await pick("In my words");
     const spec = Array.from({ length: 60 }, (_, index) => `Rule ${index}: keep it exact.`).join("\n");
     await type("Describe what you are making", spec);
@@ -155,6 +177,7 @@ describe("in my words and the Start reason", () => {
   });
 
   it("keeps typed spaces in the box but stores the normalized text", async () => {
+    await pick("Website");
     await pick("In my words");
     await type("Describe what you are making", "café  \n");
     expect(field("Describe what you are making").value).toBe("café  \n");
@@ -162,6 +185,7 @@ describe("in my words and the Start reason", () => {
   });
 
   it("exports own words beside the own choice and restores them after a reload", async () => {
+    await pick("Website");
     await pick("In my words");
     await type("Describe what you are making", "A seed-swap board\r\nfor one street");
     await act(async () => {
@@ -185,13 +209,24 @@ describe("in my words and the Start reason", () => {
   });
 
   it("keeps the default path free of words", async () => {
+    await pick("Web app");
     await act(async () => {
-      for (const name of ["Web app", "Users", "Records", "A page"]) radio(name).click();
+      for (const name of ["Users", "Records", "A page"]) radio(name).click();
     });
     for (let index = 0; index < 4; index += 1) {
       await act(async () => button("Start").click());
       await settle();
     }
     expect(exported()).not.toContain("words");
+  });
+
+  it("keeps text typed on the start screen when In my words is picked after a type", async () => {
+    await typePrompt("a bakery with preorders");
+    expect(startScreen()).not.toBeNull();
+    await pick("Website");
+    expect(startScreen()).toBeNull();
+    await pick("In my words");
+    expect(field("Describe what you are making").value).toBe("a bakery with preorders");
+    expect(button("Start").getAttribute("aria-disabled")).toBeNull();
   });
 });

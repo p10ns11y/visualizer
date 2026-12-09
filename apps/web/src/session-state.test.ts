@@ -19,6 +19,6 @@ describe("session state lives in the machine", () => {
     expect(app.match(/setView\(/g)).toHaveLength(1);
     expect(app).toMatch(/setView\(live\(\)\)/);
     expect(app).toMatch(/commit\(publish, \[\], undefined/);
-    expect(app.match(/\bpublish\(\)/g)).toHaveLength(6);
+    expect(app.match(/\bpublish\(\)/g)).toHaveLength(7);
   });
 });

@@ -5,6 +5,7 @@ import { hasAnswers } from "../ask/words.js";
 import { gapCards } from "../decide/cards.js";
 import { confirmedDecisions, emptyDecisions, hasDecisions, type Decisions } from "../decide/records.js";
 import type { HandoffInput } from "../handoff/export.js";
+import { emptyStart, hasStartInput, type Start } from "../start/schema.js";
 import type { ToolChoices } from "../tools/presets.js";
 import { emptyTools } from "../tools/presets.js";
 
@@ -21,6 +22,7 @@ export type Context = {
   readonly tools: ToolChoices;
   readonly modelId: string;
   readonly template: TemplateChoice;
+  readonly start: Start;
 };
 
 export const emptyContext: Context = {
@@ -30,6 +32,7 @@ export const emptyContext: Context = {
   tools: emptyTools,
   modelId: "",
   template: defaultTemplate,
+  start: emptyStart,
 };
 
 function isBlank(value: string | undefined): boolean {
@@ -37,7 +40,7 @@ function isBlank(value: string | undefined): boolean {
 }
 
 export function isEmptyContext(context: Context): boolean {
-  const { answers, decisions, design, tools, modelId, template } = context;
+  const { answers, decisions, design, tools, modelId, template, start } = context;
   if (hasAnswers(answers) || hasDecisions(decisions)) return false;
   if (design.settled.length > 0) return false;
   if (!isBlank(design.selected) || !isBlank(design.reading)) return false;
@@ -45,6 +48,7 @@ export function isEmptyContext(context: Context): boolean {
   if ((design.pages ?? []).length > 0) return false;
   if (tools.picked.length > 0) return false;
   if (modelId !== "") return false;
+  if (hasStartInput(start)) return false;
   return template.id === defaultTemplate.id && template.use === defaultTemplate.use;
 }
 
@@ -61,6 +65,7 @@ export function changedContext(prior: Context, next: Context): boolean {
   if (prior.design.settled.length > 0 && JSON.stringify(prior.design) !== JSON.stringify(next.design)) return true;
   if (prior.tools.picked.length > 0 && JSON.stringify(prior.tools) !== JSON.stringify(next.tools)) return true;
   if (prior.modelId !== "" && prior.modelId !== next.modelId) return true;
+  if (hasStartInput(prior.start) && JSON.stringify(prior.start) !== JSON.stringify(next.start)) return true;
   return false;
 }
 
@@ -82,7 +87,7 @@ export function liveDecisions(context: Pick<Context, "answers" | "decisions" | "
 }
 
 /** The handoff input for a context: only live, human-confirmed decisions are exported. */
-export function handoffInputOf(context: Context): HandoffInput {
+export function handoffInputOf(context: Omit<Context, "start">): HandoffInput {
   return {
     answers: context.answers,
     decisions: confirmedDecisions(liveDecisions(context)),

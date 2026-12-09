@@ -20,7 +20,7 @@ export function narrow(page: Page): boolean {
 
 const storedSessionKey = "visualizer:state:v1";
 
-export async function open(page: Page) {
+export async function openStart(page: Page) {
   await page.goto("/");
   const hadSession = await page.evaluate((key) => {
     const present = window.sessionStorage.getItem(key) !== null;
@@ -29,13 +29,18 @@ export async function open(page: Page) {
   }, storedSessionKey);
   if (hadSession) await page.reload();
   await page.evaluate(() => document.fonts.ready);
+  await expect(page.getByRole("heading", { name: "What do you want to make?", exact: true })).toBeVisible();
+}
+
+export async function open(page: Page) {
+  await openStart(page);
+  await page.getByRole("radio", { name: "Web app", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Visualizer", exact: true })).toBeVisible();
 }
 
 export async function reach(page: Page, stage: StageName, mode: "simple" | "advanced" = "simple") {
   await open(page);
   const index = stages.indexOf(stage);
-  if (index > 0) await page.getByRole("radio", { name: "Web app", exact: true }).click();
   for (let step = 0; step < index; step += 1) {
     await page.getByRole("button", { name: "Start", exact: true }).click();
     const next = stages[step + 1];
@@ -185,4 +190,10 @@ export async function pressStart(page: Page) {
   const start = page.getByRole("button", { name: "Start", exact: true });
   if ((await start.getAttribute("aria-disabled")) === "true") await chooseWhat(page);
   await start.click();
+}
+
+export async function expectStartScreen(page: Page) {
+  await expect(page.locator(".start[data-start]")).toBeVisible();
+  await expect(page.locator("[data-preview]")).toHaveCount(0);
+  await expect(page.locator("#stage-line")).toHaveCount(0);
 }

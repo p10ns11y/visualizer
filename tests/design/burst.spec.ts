@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { open, pressStart } from "./support.js";
+import { open, openStart, pressStart } from "./support.js";
 
 const allowed = new Set([
   "transform",
@@ -40,13 +40,13 @@ test("first answer chips start at the selected chip", async ({ page }) => {
       return animation;
     };
   });
-  await open(page);
+  await openStart(page);
+  const chip = await page.locator("[data-choice='website']").boundingBox();
   await page.getByRole("radio", { name: "Website", exact: true }).click();
   const origin = await page.locator("[data-gem-chip='citrine']").first().evaluate((node) => ({
     left: Number.parseFloat(node.style.left),
     top: Number.parseFloat(node.style.top),
   }));
-  const chip = await page.locator("[data-choice='website']").boundingBox();
   const label = await page.locator(".preview .micro").boundingBox();
   expect(chip).not.toBeNull();
   expect(label).not.toBeNull();

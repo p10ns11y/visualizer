@@ -7,14 +7,14 @@ This directory is the maintained source for opening Visualizer the way a person 
 - The repo root is the current directory.
 - Chrome is available at `CHROME_PATH` or `/usr/bin/google-chrome`.
 - No session file exists at `/tmp/verify-visualizer/session.json`. Run `node scripts/verify-visualizer.mjs cleanup` if a previous run stopped halfway.
-- Launch builds `@visualizer/web` and serves it at `http://127.0.0.1:4183/`. The page is one screen. The heading is `Visualizer`. The stage and the view start at `asking`.
+- Launch builds `@visualizer/web` and serves it at `http://127.0.0.1:4183/`. The page is one screen. The page opens on the start screen with the heading `What do you want to make?`; after a type is picked the heading is `Visualizer`. The stage and the view start at `asking`.
 - Run `node scripts/verify-visualizer.mjs doctor` and require `ok: true` before driving.
 - Never drive a preview this session did not start.
 
 ## Driving conventions
 
 - Start from a fresh launch.
-- The accessible names are the heading `Visualizer`, the stage line, the current view, Start, Pause, Stop, Settings, and the event log. Advanced is inside Settings.
+- The accessible names are the start heading `What do you want to make?`, the Settings button, the six type cards, then the heading `Visualizer`, the stage line, the current view, Start, Pause, Stop, Settings, and the event log. Advanced is inside Settings.
 - `drive flow` opens Settings, presses Advanced, closes Settings, then presses Stop and Reset, and writes proof files.
 - Cleanup kills the preview pid and the Chrome pid recorded in the session file. It leaves `/opt/cursor/artifacts/verify-visualizer/`.
 

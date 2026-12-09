@@ -83,13 +83,11 @@ async function readScreen(page) {
 
 function assertFrame(ready) {
   if (
-    ready.title !== "Visualizer" ||
     ready.screen !== "flow" ||
     ready.scroll !== "false" ||
     ready.mains !== 1 ||
     ready.pageOverflow ||
-    ready.mainOverflow ||
-    !ready.text.includes("Event log")
+    ready.mainOverflow
   ) {
     throw new Error(`Preview is not one flow screen: ${JSON.stringify(ready)}`);
   }
@@ -98,15 +96,14 @@ function assertFrame(ready) {
 function assertInitial(ready) {
   assertFrame(ready);
   if (
-    ready.stage !== "asking" ||
-    ready.motion !== "live" ||
-    ready.mode !== "simple" ||
+    ready.title !== "What do you want to make?" ||
+    ready.stage !== "" ||
     ready.view !== "asking" ||
     ready.views !== 1 ||
     ready.panel !== "" ||
     ready.log.length !== 0 ||
-    !ready.text.toLowerCase().includes("asking · simple") ||
-    !ready.text.includes("What are you making?")
+    ready.text.includes("Event log") ||
+    !ready.text.includes("Describe it, or pick a type below.")
   ) {
     throw new Error(`Preview is not the opening stage: ${JSON.stringify(ready)}`);
   }
@@ -295,6 +292,8 @@ async function drive(feature) {
     await choose(page, "Users");
     const asked = await readScreen(page);
     if (
+      asked.title !== "Visualizer" ||
+      !asked.text.includes("Event log") ||
       asked.log.length !== 2 ||
       asked.log[0] !== "answered saas" ||
       asked.log[1] !== "answered users" ||
@@ -311,6 +310,7 @@ async function drive(feature) {
     const ready = await readScreen(page);
     assertFrame(ready);
     if (
+      ready.title !== "Visualizer" ||
       ready.stage !== "done" ||
       ready.mode !== "advanced" ||
       ready.view !== "done" ||

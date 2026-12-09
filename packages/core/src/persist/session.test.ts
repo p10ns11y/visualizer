@@ -1,3 +1,5 @@
+import { startPhase } from "../start/phase.js";
+import { emptyStart } from "../start/schema.js";
 import { defaultTemplate } from "../ask/templates.js";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -49,6 +51,7 @@ function sample(): Omit<StoredSession, "version"> {
     tools: { picked: ["react"] },
     modelId: "local-1",
     template: defaultTemplate,
+    start: emptyStart,
   };
 }
 
@@ -109,6 +112,7 @@ describe("stored session", () => {
       tools: emptyTools,
       modelId: "",
       template: defaultTemplate,
+      start: emptyStart,
     };
     expect(isFreshSession(fresh)).toBe(true);
     writeStoredSession(storage, fresh);
@@ -128,6 +132,24 @@ describe("stored session", () => {
     storage.set(JSON.stringify(older));
     expect(readStoredSession(storage)?.template).toEqual({ id: "boilerplate", use: "as-is" });
     storage.set(JSON.stringify({ ...older, template: { id: "inbox", use: "as-is" } }));
+    expect(readStoredSession(storage)).toBeNull();
+  });
+
+  it("keeps the typed start text, and an older save without it loads into the right phase", () => {
+    const storage = memory();
+    const typed = { ...sample(), answers: {}, flow: createFlow(), design: emptyDesign, tools: emptyTools, modelId: "", start: { draft: "a bakery" } };
+    expect(isFreshSession(typed)).toBe(false);
+    writeStoredSession(storage, typed);
+    const loaded = readStoredSession(storage);
+    expect(loaded?.start).toEqual({ draft: "a bakery" });
+    expect(loaded === null ? null : startPhase(loaded)).toBe("drafting");
+    writeStoredSession(storage, sample());
+    const { start: _start, ...older } = JSON.parse(storage.get() ?? "{}");
+    storage.set(JSON.stringify(older));
+    const restored = readStoredSession(storage);
+    expect(restored?.start).toEqual(emptyStart);
+    expect(restored === null ? null : startPhase(restored)).toBe("refining");
+    storage.set(JSON.stringify({ ...older, start: { draft: 1 } }));
     expect(readStoredSession(storage)).toBeNull();
   });
 
@@ -154,6 +176,7 @@ describe("stored session", () => {
       tools: { picked: ["react" as const] },
       modelId: "local-1",
       template: defaultTemplate,
+      start: emptyStart,
     };
     const left = handoffJson(handoffInputOf(first));
     const right = handoffJson(handoffInputOf(second));
@@ -170,6 +193,7 @@ describe("stored session", () => {
       tools: { picked: ["typescript" as const, "react" as const, "vite" as const] },
       modelId: "",
       template: defaultTemplate,
+      start: emptyStart,
     };
     const digest = (value: string) => createHash("sha256").update(value).digest("hex");
     const recorded = "9b2f63a4270a127c4d29935d7af77e73f8ccc2b0d26a31eee15a14584593f6db";

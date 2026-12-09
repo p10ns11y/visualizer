@@ -1,11 +1,12 @@
 import { setup, transition } from "xstate";
 import { z } from "zod";
 import { emptyDesign, type Design } from "../ask/gaps.js";
-import { answerQuestion, questionIds, type Answers } from "../ask/questions.js";
+import { answerQuestion, ownChoice, questionIds } from "../ask/questions.js";
 import { setWords } from "../ask/words.js";
 import { confirmDecision, decide, noteDecision } from "../decide/records.js";
 import { defaultTemplate, TemplateChoiceSchema } from "../ask/templates.js";
 import { designAfterWhat } from "../edit/design.js";
+import { typeText, type Start } from "../start/schema.js";
 import { emptyTools, type ToolChoices } from "../tools/presets.js";
 import { applyFlowEvent, createFlow, flowAtStage, storedValue } from "./apply.js";
 import { emptyContext, type Context } from "./context.js";
@@ -25,6 +26,7 @@ export const contextEventSchemas = {
   TOOLS: z.object({ tools: z.custom<ToolChoices>() }),
   MODEL: z.object({ modelId: z.string() }),
   TEMPLATE: TemplateChoiceSchema,
+  TEXT_CHANGED: z.object({ text: z.string(), by: hand }),
   CLEAR: z.object({}),
   RESTORE: z.object({ context: z.custom<Context>() }),
 };
@@ -49,11 +51,27 @@ export type SessionState = {
   readonly context: Context;
 };
 
-function answered(context: Context, answers: Answers, id: string): Partial<Context> {
+type AnswerEvent = z.infer<typeof contextEventSchemas.ANSWER>;
+
+/** The context patch for an answer. A new What starts a new design. */
+export function answerPatch(context: Pick<Context, "answers" | "design" | "start">, event: AnswerEvent): Partial<Context> {
+  const answers = carryStartText(answerQuestion(context.answers, event.id, event.value, event.by), context.start, event);
   if (answers === context.answers) return {};
   const what = answers.what?.choice;
-  if (id !== "what" || what === context.answers.what?.choice || answers.what === undefined) return { answers };
+  if (event.id !== "what" || what === context.answers.what?.choice || answers.what === undefined) return { answers };
   return { answers, design: designAfterWhat(context.design, what) };
+}
+
+type WordsEvent = z.infer<typeof contextEventSchemas.WORDS>;
+
+export function wordsPatch(context: Pick<Context, "answers" | "start">, event: WordsEvent): Partial<Context> {
+  if (event.id === "what" && context.answers.what === undefined) return { start: typeText(context.start, event.text) };
+  return { answers: setWords(context.answers, event.id, event.text, event.by) };
+}
+
+function carryStartText(answers: Context["answers"], start: Start, event: AnswerEvent) {
+  if (event.id !== "what" || event.value !== ownChoice || answers.what?.note || start.draft === "") return answers;
+  return setWords(answers, "what", start.draft, event.by);
 }
 
 export const sessionMachine = setup({
@@ -66,10 +84,9 @@ export const sessionMachine = setup({
   type: "parallel",
   context: emptyContext,
   on: {
-    ANSWER: ({ context, event }) => ({
-      context: answered(context, answerQuestion(context.answers, event.id, event.value, event.by), event.id),
-    }),
-    WORDS: ({ context, event }) => ({ context: { answers: setWords(context.answers, event.id, event.text, event.by) } }),
+    ANSWER: ({ context, event }) => ({ context: answerPatch(context, event) }),
+    TEXT_CHANGED: ({ context, event }) => ({ context: { start: typeText(context.start, event.text) } }),
+    WORDS: ({ context, event }) => ({ context: wordsPatch(context, event) }),
     DECIDE: ({ context, event }) => ({ context: { decisions: decide(context.decisions, event.card, event.choice, event.by) } }),
     NOTE: ({ context, event }) => ({ context: { decisions: noteDecision(context.decisions, event.card, event.text, event.by) } }),
     CONFIRM: ({ context, event }) => ({ context: { decisions: confirmDecision(context.decisions, event.card) } }),
@@ -104,7 +121,8 @@ function sameContext(a: Context, b: Context): boolean {
     a.design === b.design &&
     a.tools === b.tools &&
     a.modelId === b.modelId &&
-    a.template === b.template
+    a.template === b.template &&
+    a.start === b.start
   );
 }
 
@@ -125,6 +143,7 @@ export function createSession(stored?: Partial<SessionState> & Partial<Context>)
       tools: stored?.tools ?? emptyContext.tools,
       modelId: stored?.modelId ?? emptyContext.modelId,
       template: stored?.template ?? emptyContext.template,
+      start: stored?.start ?? emptyContext.start,
     },
   };
 }

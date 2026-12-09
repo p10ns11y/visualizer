@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { open } from "./support.js";
+import { openStart } from "./support.js";
 
 type HangRow = { top: number; bottom: number; frameBottom: number; overlap: boolean };
 
@@ -43,7 +43,7 @@ test("the hosting exit snapshot does not hang past the grown frame", async ({ pa
       return transition;
     };
   });
-  await open(page);
+  await openStart(page);
   await page.getByRole("radio", { name: "Website", exact: true }).click();
   await expect(page.locator("[data-gap='hosting']")).toBeVisible();
   await page.evaluate(() => {

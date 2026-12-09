@@ -18,6 +18,7 @@ function labelled(text: string): HTMLButtonElement {
 
 const stage = () => document.querySelector("#stage-line")?.getAttribute("data-stage");
 const exported = () => document.querySelector("[data-export]")?.getAttribute("data-export") ?? "";
+const startScreen = () => document.querySelector(".start[data-start]");
 const here = () => document.querySelector("[aria-current='step']")?.textContent;
 
 describe("step history", () => {
@@ -66,8 +67,10 @@ describe("step history", () => {
     for (let index = 0; index < 4; index += 1) await press(labelled("Start"));
   }
 
-  it("marks the step you are on and lists no way back at the start", () => {
+  it("marks the step you are on and lists no way back at the start", async () => {
     render();
+    expect(document.querySelector("[data-slot='step-trail']")).toBeNull();
+    await choose("Website");
     expect(here()).toBe("Asking");
     expect(document.querySelector("[role='progressbar']")?.getAttribute("aria-valuenow")).toBe("1");
     expect(document.querySelector("[role='progressbar']")?.textContent).toContain("Step 1 of 5");
@@ -177,7 +180,7 @@ describe("step history", () => {
 
   it("shows a save mark after a change", async () => {
     render();
-    expect(document.querySelector("[data-slot='save-mark']")?.textContent).toBe("");
+    expect(document.querySelector("[data-slot='save-mark']")).toBeNull();
     await choose("Website");
     expect(document.querySelector("[data-slot='save-mark']")?.textContent).toBe("");
     await act(async () => {
@@ -191,7 +194,8 @@ describe("step history", () => {
     await toDone();
     expect(stage()).toBe("done");
     await press(labelled("Clear session"));
-    expect(stage()).toBe("asking");
+    expect(startScreen()).not.toBeNull();
+    expect(window.location.hash).toBe("#asking");
     expect(document.querySelector("[data-session-cleared]")).not.toBeNull();
     await choose("Website");
     await press(labelled("Start"));
@@ -296,7 +300,7 @@ describe("step history", () => {
   it("undoes a change with Ctrl+Z and with Meta+Z, matching event.code", async () => {
     render();
     await keys({ key: "z", code: "KeyZ", ctrlKey: true });
-    expect(answers()).toBe("");
+    expect(startScreen()).not.toBeNull();
     await choose("Website");
     await choose("Game");
     await keys({ key: "z", code: "KeyZ", ctrlKey: true });
@@ -361,7 +365,7 @@ describe("step history", () => {
     await toDone();
     await press(labelled("Clear session"));
     expect((window.history.state as { index?: number }).index).toBe(0);
-    expect(stage()).toBe("asking");
+    expect(startScreen()).not.toBeNull();
     expect(window.location.hash).toBe("#asking");
   });
 

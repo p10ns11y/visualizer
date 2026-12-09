@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { agent } from "./agent.js";
 import { handoffMarkName } from "./allow.js";
 import { App } from "./App.js";
+import { declaration } from "./css-rule-helper.js";
 import { rememberActivity, shownActivity, type ActivityLine } from "./ui/log-strip.js";
 
 function button(name: string): HTMLButtonElement {
@@ -75,6 +76,14 @@ describe("flow screen", () => {
     expect(screens[0]?.getAttribute("data-scroll")).toBe("false");
     expect(shellScreen.scroll).toBe(false);
     expect(shellScreen.shows).toEqual(["stage", "view", "log"]);
+    expect(document.querySelector("h1")?.textContent).toBe("What do you want to make?");
+    expect(document.querySelector("[data-log]")).toBeNull();
+    expect(document.querySelector("[data-stage]")).toBeNull();
+    expect(document.querySelectorAll("[data-view]")).toHaveLength(1);
+    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("asking");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-mode")).toBe("simple");
+    expect(document.querySelector("[data-view]")?.getAttribute("data-panel")).toBeNull();
+    choose("Website");
     expect(document.querySelector("h1")?.textContent).toBe("Visualizer");
     expect(document.querySelector("[data-stage]")?.textContent).toBe(stageLine({
       stage: "asking",
@@ -82,23 +91,18 @@ describe("flow screen", () => {
       mode: "simple",
     }));
     expect(document.querySelectorAll("[data-log]")).toHaveLength(1);
-    expect(document.querySelectorAll("[data-log] li")).toHaveLength(0);
+    expect(document.querySelectorAll("[data-log] li")).toHaveLength(1);
     expect(document.querySelectorAll("main")).toHaveLength(1);
     expect(document.querySelectorAll("[data-view]")).toHaveLength(1);
-    expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("asking");
-    expect(document.querySelector("[data-view]")?.getAttribute("data-mode")).toBe("simple");
-    expect(document.querySelector("[data-view]")?.getAttribute("data-panel")).toBeNull();
     expect(document.querySelector("[data-stage-mark]")?.getAttribute("data-stage-mark")).toBe("asking");
     expect(document.querySelector("[data-stage-mark]")?.textContent).toBe("");
     expect(document.querySelector("[data-stage]")?.textContent).toBe("asking · simple");
     expect(document.querySelector("[data-view]")?.textContent).not.toContain("asking");
     expect(document.querySelector("[data-ask]")?.textContent).toContain("What are you making?");
-    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
-    expect(document.querySelectorAll("[data-gap]")).toHaveLength(0);
+    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("website");
     expect([...document.querySelectorAll("button")].some((item) => item.textContent === "Advanced")).toBe(
       false,
     );
-    choose("Website");
     await click("Start");
     expect(document.querySelector("[data-stage]")?.getAttribute("data-stage")).toBe("editing");
     expect(document.querySelector("[data-view]")?.getAttribute("data-view")).toBe("editing");
@@ -191,13 +195,88 @@ describe("flow screen", () => {
     expect(shownActivity(stored, eventLogWindow).at(-1)?.text).toBe(`answered ${eventLogLimit + 4}`);
   });
 
+  it("AC-10 empty shows the start screen with only a Settings button from the bar", async () => {
+    render();
+    for (const slot of ["control-bar", "step-trail", "question-stepper", "step-bar", "stage-mark", "log-strip", "progress", "gem-layer"]) {
+      expect(document.querySelector(`[data-slot='${slot}']`), slot).toBeNull();
+    }
+    expect([...document.querySelectorAll("[data-slot='preview-frame']")].every((frame) => frame.closest(".start-thumb"))).toBe(true);
+    expect(document.querySelectorAll("[role='radio']")).toHaveLength(6);
+    expect(document.querySelectorAll("h1")).toHaveLength(1);
+    const outside = [...document.querySelectorAll("button:not([role='radio'])")].filter(
+      (item) => !item.closest("[data-slot='prompt-input']"),
+    );
+    expect(outside).toHaveLength(1);
+    const settings = outside[0];
+    expect(settings?.getAttribute("aria-label")).toBe("Settings");
+    expect(settings?.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(settings?.getAttribute("data-slot")).toBe("settings-button");
+    expect(declaration("./start-view.css", ".start-settings", "width")).toBe("44px");
+    expect(declaration("./start-view.css", ".start-settings", "height")).toBe("44px");
+    if (!(settings instanceof HTMLButtonElement)) throw new Error("Missing Settings");
+    act(() => settings.focus());
+    await act(async () => settings.click());
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
+    expect(settings.getAttribute("aria-expanded")).toBe("true");
+    expect(document.querySelector("[role='dialog']")).not.toBeNull();
+    await act(async () => {
+      (document.activeElement ?? document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    });
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 0));
+    });
+    expect(document.querySelector("[role='dialog']")).toBeNull();
+    expect(document.activeElement).toBe(settings);
+    expect(settings.getAttribute("aria-expanded")).toBe("false");
+    choose("Website");
+    expect(document.querySelector("[data-slot='settings-button']")).toBeNull();
+    expect(document.querySelector("[data-slot='control-bar']")).not.toBeNull();
+    expect([...document.querySelectorAll("button")].filter((item) => item.textContent === "Settings")).toHaveLength(1);
+    expect(document.querySelector(".topbar")?.getAttribute("data-enter")).toBe("fade");
+    expect(declaration("./start-view.css", ".topbar[data-enter=\"fade\"]", "animation")).toBe(
+      "start-chrome-in var(--dur-stage) var(--ease-out) both",
+    );
+    act(() => {
+      root.unmount();
+    });
+    root = createRoot(host);
+    render();
+    expect(document.querySelector(".topbar")?.hasAttribute("data-enter")).toBe(false);
+  });
+
+  it("keeps the start screen and hides the chrome while typing with no type picked", async () => {
+    render();
+    const editor = document.querySelector("[data-slot='token-input-editor']");
+    if (!(editor instanceof HTMLElement)) throw new Error("Missing prompt");
+    const screen = document.querySelector(".start[data-start]");
+    await act(async () => {
+      editor.focus();
+      editor.append("a bakery with preorders");
+      editor.dispatchEvent(new InputEvent("input", { inputType: "insertText", data: "a bakery with preorders", bubbles: true }));
+    });
+    expect(editor.textContent).toBe("a bakery with preorders");
+    expect(document.querySelector(".start[data-start]")).toBe(screen);
+    expect(document.activeElement).toBe(editor);
+    for (const slot of ["control-bar", "step-trail", "question-stepper", "log-strip", "gem-layer"]) {
+      expect(document.querySelector(`[data-slot='${slot}']`), slot).toBeNull();
+    }
+    expect(document.querySelectorAll("[role='radio'][aria-checked='true']")).toHaveLength(0);
+    expect(window.sessionStorage.getItem(storedSessionKey)).toContain("a bakery with preorders");
+    await act(async () => {
+      editor.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    });
+    expect(document.querySelector(".start[data-start]")).toBe(screen);
+  });
+
   it("CF-02 answers change the preview and the gap cards", () => {
     render();
     expect(document.querySelectorAll("main[data-screen]")).toHaveLength(1);
     expect(document.querySelector("main")?.getAttribute("data-scroll")).toBe("false");
-    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
+    expect(document.querySelector("[data-preview]")).toBeNull();
     expect(gapIds()).toEqual([]);
-    expect(document.querySelectorAll("[data-log] li")).toHaveLength(0);
+    expect(document.querySelector("[data-log]")).toBeNull();
     choose("Website");
     expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("website");
     expect(document.querySelector("[data-wire]")?.textContent).toContain("Get started");
@@ -699,13 +778,14 @@ describe("flow screen", () => {
   it("Clear session clears saved state and resets the screen in place", async () => {
     render();
     await reachDone();
-    const heading = document.querySelector("#stage-line");
+    const screen = document.querySelector("main[data-screen]");
     await click("Clear session");
     expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
-    expect(stage()).toBe("asking");
-    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers") ?? "").toBe("");
-    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
-    expect(document.querySelector("#stage-line")).toBe(heading);
+    expect(document.querySelector(".start[data-start]")).not.toBeNull();
+    expect(window.location.hash).toBe("#asking");
+    expect(document.querySelector("[data-answers]")).toBeNull();
+    expect(document.querySelector("[data-preview]")).toBeNull();
+    expect(document.querySelector("main[data-screen]")).toBe(screen);
     expect(find("Clear session")).toBeNull();
   });
 
@@ -743,7 +823,7 @@ describe("flow screen", () => {
       document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     });
     expect(find("Undo")).toBeNull();
-    expect(document.activeElement).toBe(document.querySelector("#stage-line"));
+    expect(document.activeElement).toBe(document.querySelector("#start-heading"));
     expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
   });
 
@@ -768,7 +848,7 @@ describe("flow screen", () => {
       expect(status()).toContain("Not saved in this browser");
       expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
       await click("Clear session");
-      expect(stage()).toBe("asking");
+      expect(document.querySelector(".start[data-start]")).not.toBeNull();
       expect(find("Undo")).not.toBeNull();
       await click("Undo");
       expect(stage()).toBe("done");
@@ -787,7 +867,7 @@ describe("flow screen", () => {
   it("ignores a corrupt or unknown stored session", () => {
     window.sessionStorage.setItem(storedSessionKey, "{not-json");
     render();
-    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
+    expect(document.querySelector(".start[data-start]")).not.toBeNull();
     expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
     act(() => {
       root.unmount();
@@ -798,8 +878,8 @@ describe("flow screen", () => {
       JSON.stringify({ version: 2, answers: { what: "webApp" } }),
     );
     render();
-    expect(document.querySelector("[data-preview]")?.getAttribute("data-preview")).toBe("empty");
-    expect(document.querySelector("[data-answers]")?.getAttribute("data-answers") ?? "").toBe("");
+    expect(document.querySelector(".start[data-start]")).not.toBeNull();
+    expect(document.querySelector("[data-answers]")).toBeNull();
     expect(window.sessionStorage.getItem(storedSessionKey)).toBeNull();
   });
 
