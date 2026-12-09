@@ -518,7 +518,7 @@ label[data-slot="card"]:has(:focus-visible) {
   font-size: var(--size-ui);
   color: var(--ink);
   background: var(--card);
-  border: 1px solid var(--warm-line);
+  border: 1px solid var(--line-ui);
   border-radius: var(--r-frame);
   resize: vertical;
 }
@@ -730,7 +730,7 @@ label[data-slot="card"]:has(:focus-visible) {
   flex: 1;
   min-width: 0;
   min-height: 2rem;
-  border: 1px solid var(--warm-line);
+  border: 1px solid var(--line-ui);
   border-radius: var(--r-chip);
   background: var(--card);
   color: var(--ink);
@@ -929,13 +929,9 @@ label[data-slot="card"]:has(:focus-visible) {
 }
 
 .log-actor {
-  color: var(--gem-garnet);
-  font-size: var(--size-micro);
+  color: var(--ink);
+  font-size: 0.8rem;
   letter-spacing: 0.14em;
-}
-
-.log li[data-actor="agent"] .log-actor {
-  color: var(--gem-aquamarine);
 }
 
 .log:not(:has(li)) {
