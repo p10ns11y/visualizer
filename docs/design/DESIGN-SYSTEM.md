@@ -40,7 +40,6 @@ One signature colour (tint), one action colour (teal), warm neutrals, and twelve
 | `--ink` | `#1F1B16` | Text | on paper 14.71; card 16.35; tint 14.36; tint-strong 12.76 |
 | `--muted` | `#5E574C` | Secondary text, micro-labels | paper 6.13; card 6.82; tint 5.99; inset 6.29; tint-strong 5.32 |
 | `--disabled` | `#8A8376` | Disabled text (exempt) | 3.59 on card |
-| `--danger` | `#A33A2E` | Unused by screens: errors are ink on ruby light with a ruby mid edge | 6.27 on card; ink on ruby light 11.03 |
 
 Rules: teal fills one control per screen (Start). Selected is tint fill + 1.5 px teal outline + dot, never colour alone. Gem mid is never a text or control fill.
 
@@ -63,7 +62,7 @@ Twelve jewel tones, slightly muted so they sit on paper. Each gem has mid (sprit
 | Onyx | `#3A3530` | `#D6D3CE` | `rgba(58,53,48,.32)` | Paused | Quiet frame wash while paused |
 | Rose quartz | `#9A606C` | `#DFCDD1` | `rgba(154,96,108,.32)` | Template change | `previewMorph` wash when `what` changes |
 
-Token names: `--gem-sapphire`, `--gem-sapphire-light`, `--gem-sapphire-glow`, and the same pattern for every gem (rose quartz is `--gem-rose-quartz`).
+Token names: `--gem-sapphire`, `--gem-sapphire-light`, `--gem-sapphire-glow`, and the same pattern for every gem (rose quartz light and glow are `--gem-rose-quartz-light` and `--gem-rose-quartz-glow`).
 
 Contrast (computed from the values above):
 
