@@ -261,8 +261,9 @@ label[data-slot="card"]::after,
 }
 
 [data-error="true"] {
-  color: var(--danger);
+  color: var(--ink);
   background: var(--gem-ruby-light);
+  border: 1px solid var(--gem-ruby);
   border-radius: var(--r-chip);
   padding: 0 var(--space-2);
 }

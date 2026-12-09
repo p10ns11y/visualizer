@@ -40,7 +40,7 @@ One signature colour (tint), one action colour (teal), warm neutrals, and twelve
 | `--ink` | `#1F1B16` | Text | on paper 14.71; card 16.35; tint 14.36; tint-strong 12.76 |
 | `--muted` | `#5E574C` | Secondary text, micro-labels | paper 6.13; card 6.82; tint 5.99; inset 6.29; tint-strong 5.32 |
 | `--disabled` | `#8A8376` | Disabled text (exempt) | 3.59 on card |
-| `--danger` | `#A33A2E` | Error text | 6.27 on card. Related to, but distinct from, ruby |
+| `--danger` | `#A33A2E` | Unused by screens: errors are ink on ruby light with a ruby mid edge | 6.27 on card; ink on ruby light 11.03 |
 
 Rules: teal fills one control per screen (Start). Selected is tint fill + 1.5 px teal outline + dot, never colour alone. Gem mid is never a text or control fill.
 
