@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { checkCss, checkTree, checkTs, formatFinding } from "./token-lint.js";
+import { allow, checkCss, checkDeprecated, checkTokenFile, checkTree, checkTs, formatFinding } from "./token-lint.js";
 
 const rules = (css: string) => checkCss("fixture.css", css).map((f) => f.rule);
 
@@ -51,5 +51,105 @@ describe("token lint", () => {
   it("checks TS style objects", () => {
     expect(checkTs("a.tsx", '<p style={{ color: gems.ruby.mid }} />').map((f) => f.rule)).toContain("mid-as-text-or-fill");
     expect(checkTs("a.tsx", '<span data-gem-chip style={{ fill: gems.citrine.mid }} />').map((f) => f.rule)).toEqual([]);
+  });
+
+  it("mid-laundering: fails a mid laundered through a glow-named var and used as colour", () => {
+    expect(rules(".x { --card-glow: var(--gem-ruby); color: var(--card-glow); }")).toContain("mid-as-text-or-fill");
+    expect(rules(".x { --card-glow: var(--gem-ruby-glow); outline-color: var(--card-glow); }")).toEqual([]);
+  });
+
+  it("scans stroke, text-shadow and accent-color for a mid", () => {
+    expect(rules(".x { stroke: var(--gem-ruby); }")).toContain("mid-as-text-or-fill");
+    expect(rules(".x { text-shadow: 0 0 4px var(--gem-ruby); }")).toContain("mid-as-text-or-fill");
+    expect(rules(".x { accent-color: var(--gem-ruby); }")).toContain("mid-as-text-or-fill");
+    expect(rules(".x { accent-color: var(--teal); }")).toEqual([]);
+  });
+
+  it("scans the fill and stroke attributes on TSX SVG elements", () => {
+    const rulesOf = (source: string) => checkTs("a.tsx", source).map((f) => f.rule);
+    expect(rulesOf('<svg><path fill="var(--gem-ruby)" /></svg>')).toContain("mid-as-text-or-fill");
+    expect(rulesOf('<svg><path stroke={gems.ruby.mid} /></svg>')).toContain("mid-as-text-or-fill");
+    expect(rulesOf('<svg><path fill="var(--gem-citrine)" /></svg>')).toContain("citrine-behind-type");
+    expect(rulesOf('<svg><path fill="#2A6840" /></svg>')).toContain("raw-colour");
+    expect(rulesOf('<svg><path fill="currentColor" stroke="var(--teal)" /></svg>')).toEqual([]);
+    expect(rulesOf('<svg data-gem-chip><path fill="var(--gem-ruby)" /></svg>')).toEqual([]);
+  });
+
+  it("catches a quoted hex in a TS style object", () => {
+    const found = checkTs("a.tsx", '<p style={{ color: "#BCA753" }} />').map((f) => f.rule);
+    expect(found).toContain("raw-colour");
+    expect(found).toContain("citrine-behind-type");
+  });
+
+  it("raw-colour: fails hex, functions and names in CSS, allows tokens and keywords", () => {
+    expect(rules(".x { color: #123456; }")).toEqual(["raw-colour"]);
+    expect(rules(".x { border: 1px solid rgb(1, 2, 3); }")).toEqual(["raw-colour"]);
+    expect(rules(".x { box-shadow: 0 0 2px rgba(0, 0, 0, 0.2); }")).toEqual(["raw-colour"]);
+    expect(rules(".x { background: hsl(10 20% 30%); }")).toEqual(["raw-colour"]);
+    expect(rules(".x { color: oklch(0.5 0.1 20); }")).toEqual(["raw-colour"]);
+    expect(rules(".x { color: tomato; }")).toEqual(["raw-colour"]);
+    expect(rules(".x { color: var(--ink); border-color: transparent; fill: currentColor; clip-path: url(#clip); white-space: nowrap; }")).toEqual([]);
+    expect(checkTs("a.ts", 'const c = "rgba(1, 2, 3, 0.4)";').map((f) => f.rule)).toEqual(["raw-colour"]);
+    expect(checkTs("a.ts", 'const s = { color: "tomato" };').map((f) => f.rule)).toEqual(["raw-colour"]);
+  });
+
+  it("primitive-in-screen: fails a --p- primitive in a screen file", () => {
+    expect(rules(".x { color: var(--p-teal-600); }")).toEqual(["primitive-in-screen"]);
+    expect(checkTs("a.tsx", 'const c = "var(--p-teal-600)";').map((f) => f.rule)).toEqual(["primitive-in-screen"]);
+    expect(rules(".x { color: var(--pad-2); }")).toEqual([]);
+  });
+
+  it("hairline-as-control-edge: fails the hairline as an input, textarea or select edge", () => {
+    expect(rules("input { border: 1px solid var(--warm-line); }")).toEqual(["hairline-as-control-edge"]);
+    expect(rules(".wire textarea:focus { border-color: var(--edge-hairline); }")).toEqual(["hairline-as-control-edge"]);
+    expect(rules('[data-slot="select-trigger"] { outline-color: var(--warm-line); }')).toEqual(["hairline-as-control-edge"]);
+    expect(rules(".card { border: 1px solid var(--warm-line); }")).toEqual([]);
+    expect(rules(".input-note { border: 1px solid var(--warm-line); }")).toEqual([]);
+    expect(rules("input { border: 1px solid var(--line-ui); }")).toEqual([]);
+  });
+
+  it("light-dark-outside-tokens: fails light-dark() outside the token files", () => {
+    expect(rules(".x { color: light-dark(var(--ink), var(--paper)); }")).toContain("light-dark-outside-tokens");
+    expect(checkTs("a.ts", 'const c = "light-dark(a, b)";').map((f) => f.rule)).toContain("light-dark-outside-tokens");
+    expect(rules(".x { color: var(--ink); }")).toEqual([]);
+  });
+
+  describe("missing-dark-value", () => {
+    const themes = { light: { "--a": "#111111" }, dark: { "--a": "#EEEEEE" } };
+    const css = (root: string, light: string, dark: string) =>
+      `:root { ${root} }\n@supports not (color: light-dark(white, black)) {\n  :root { ${light} }\n  :root[data-theme="dark"] { ${dark} }\n}\n`;
+    const good = css("--a: light-dark(#111111, #EEEEEE);", "--a: #111111;", "--a: #EEEEEE;");
+
+    it("passes a complete pair and fallback", () => {
+      expect(checkTokenFile("t.css", good, themes)).toEqual([]);
+    });
+
+    it("fails a colour with no dark value", () => {
+      expect(checkTokenFile("t.css", css("--a: light-dark(#111111, #EEEEEE); --b: #222222;", "--a: #111111;", "--a: #EEEEEE;"), themes).map((f) => f.property)).toEqual(["--b"]);
+    });
+
+    it("fails a missing or different fallback", () => {
+      expect(checkTokenFile("t.css", css("--a: light-dark(#111111, #EEEEEE);", "--a: #111111;", ""), themes)).toHaveLength(1);
+      expect(checkTokenFile("t.css", css("--a: light-dark(#111111, #EEEEEE);", "--a: #999999;", "--a: #EEEEEE;"), themes)).toHaveLength(1);
+    });
+
+    it("fails a theme with a light value and no dark value", () => {
+      expect(checkTokenFile("t.css", good, { light: { "--a": "#111111", "--c": "#333333" }, dark: { "--a": "#EEEEEE" } }).map((f) => f.property)).toEqual(["--c"]);
+    });
+  });
+
+  describe("deprecated-alias", () => {
+    it("fails a use past the allowed count", () => {
+      expect(checkDeprecated([{ file: "a.css", text: ".x { color: var(--danger); }" }], { "--danger": 0 }).map((f) => f.rule)).toEqual(["deprecated-alias"]);
+      expect(checkDeprecated([{ file: "a.css", text: ".x { color: var(--danger); }" }], { "--danger": 1 })).toEqual([]);
+    });
+
+    it("matches whole names only", () => {
+      expect(checkDeprecated([{ file: "a.css", text: ".x { transition: all var(--ease-in-out); }" }], { "--ease-in": 0 })).toEqual([]);
+    });
+
+    it("keeps every limit at zero or lower than the last review", () => {
+      expect(Object.values(allow.deprecated).every((n) => n === 0)).toBe(true);
+    });
   });
 });

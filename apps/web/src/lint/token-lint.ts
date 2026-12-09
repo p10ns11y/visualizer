@@ -2,7 +2,7 @@ import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { gems } from "@visualizer/core";
+import { cssTokens, gems, themes } from "@visualizer/core";
 
 export type Finding = { rule: string; file: string; line: number; selector: string; property: string; value: string };
 
@@ -48,8 +48,8 @@ function gemColours(): { mid: Map<string, string>; glow: Map<string, string> } {
   return { mid, glow };
 }
 
-export function classifier() {
-  const table = tokenTable();
+export function classifier(extra: Map<string, string> = new Map()) {
+  const table = new Map([...extra, ...tokenTable()]);
   const colours = gemColours();
   const resolveName = (name: string, seen = new Set<string>()): string => {
     const value = table.get(name);
@@ -149,14 +149,27 @@ function declarations(body: string, offset: number): { property: string; value: 
   return out;
 }
 
-const textOrFill = new Set(["color", "background", "background-color", "background-image", "caret-color", "text-decoration-color", "-webkit-text-fill-color", "fill"]);
+type Allow = { sprites: Record<string, string>; deprecatedScope: string[]; deprecated: Record<string, number> };
+
+export const allow: Allow = JSON.parse(readFileSync(resolve(dirname(fileURLToPath(import.meta.url)), "../../../../scripts/check-tokens.allow.json"), "utf8"));
+
+const textOrFill = new Set(["color", "background", "background-color", "background-image", "caret-color", "text-decoration-color", "-webkit-text-fill-color", "fill", "stroke", "text-shadow", "accent-color"]);
 const background = /^background/;
 const citrineAllowed = /^(border|outline)|^(box-shadow)$/;
 const glowTextOrEdge = new Set(["color", "caret-color", "text-decoration-color", "-webkit-text-fill-color", "fill", "stroke"]);
-const glowEdge = /^(border|outline)/;
 const launderSuffix = /-(edge|pip|glow|ring|sprite)$/;
+const colourProperty = /^(color|background(-color|-image)?|border(-[a-z]+)*-color|border(-[a-z]+)?|outline(-color)?|fill|stroke|box-shadow|text-shadow|caret-color|accent-color|text-decoration(-color)?|-webkit-text-fill-color|--[a-z0-9-]+)$/;
+const namedColours = new Set(
+  "aliceblue antiquewhite aqua aquamarine azure beige bisque black blanchedalmond blue blueviolet brown burlywood cadetblue chartreuse chocolate coral cornflowerblue cornsilk crimson cyan darkblue darkcyan darkgoldenrod darkgray darkgreen darkgrey darkkhaki darkmagenta darkolivegreen darkorange darkorchid darkred darksalmon darkseagreen darkslateblue darkslategray darkslategrey darkturquoise darkviolet deeppink deepskyblue dimgray dimgrey dodgerblue firebrick floralwhite forestgreen fuchsia gainsboro ghostwhite gold goldenrod gray green greenyellow grey honeydew hotpink indianred indigo ivory khaki lavender lavenderblush lawngreen lemonchiffon lightblue lightcoral lightcyan lightgoldenrodyellow lightgray lightgreen lightgrey lightpink lightsalmon lightseagreen lightskyblue lightslategray lightslategrey lightsteelblue lightyellow lime limegreen linen magenta maroon mediumaquamarine mediumblue mediumorchid mediumpurple mediumseagreen mediumslateblue mediumspringgreen mediumturquoise mediumvioletred midnightblue mintcream mistyrose moccasin navajowhite navy oldlace olive olivedrab orange orangered orchid palegoldenrod palegreen paleturquoise palevioletred papayawhip peachpuff peru pink plum powderblue purple rebeccapurple red rosybrown royalblue saddlebrown salmon sandybrown seagreen seashell sienna silver skyblue slateblue slategray slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen".split(" "),
+);
+const rawColourFn = /(?<![\w-])(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
+const rawHex = /#[0-9a-fA-F]{3,8}(?![\w-])/;
+const controlSelector = /^(?:.*[\s>+~])?(?:input|textarea|select)(?![\w-])|\[data-slot="(?:input|textarea|select-trigger)"\]/;
+const hairlineNames = /--(?:edge-hairline|warm-line)(?![a-z0-9-])/;
+const primitive = /(?<![\w-])--p-[a-z0-9-]+/g;
+const lightDarkCall = /light-dark\(/g;
 
-export const spriteSelectors = ['[data-stage-mark', '.build-tick', '[data-gem=', '.gap-pip'];
+export const spriteSelectors = Object.keys(allow.sprites);
 
 function isSprite(selector: string): boolean {
   return spriteSelectors.some((s) => selector.includes(s));
@@ -166,15 +179,38 @@ function lineOf(text: string, index: number): number {
   return text.slice(0, index).split("\n").length;
 }
 
-export function checkCss(file: string, css: string, classify = classifier()): Finding[] {
+function rawColourIn(value: string, property: string): string | undefined {
+  const bare = value.replace(/url\([^)]*\)/g, "");
+  if (rawHex.test(bare)) return "hex";
+  if (rawColourFn.test(bare)) return "function";
+  if (colourProperty.test(property) && bare.toLowerCase().split(/[\s,()/]+/).some((word) => namedColours.has(word))) return "name";
+  return undefined;
+}
+
+export function customProps(css: string): Map<string, string> {
+  const props = new Map<string, string>();
+  for (const rule of cssRules(css)) {
+    for (const decl of declarations(rule.body, rule.start)) {
+      if (decl.property.startsWith("--")) props.set(decl.property, `${props.get(decl.property) ?? ""} ${decl.value}`.trim());
+    }
+  }
+  return props;
+}
+
+export function checkCss(file: string, css: string, classify = classifier(customProps(css))): Finding[] {
   const findings: Finding[] = [];
   for (const rule of cssRules(css)) {
     for (const decl of declarations(rule.body, rule.start)) {
-      const hits = classify(decl.value);
-      if (hits.length === 0) continue;
       const line = lineOf(css, decl.index);
       const selector = rule.selectors.join(", ");
       const add = (r: string) => findings.push({ rule: r, file, line, selector, property: decl.property, value: decl.value });
+      if (rawColourIn(decl.value, decl.property) !== undefined) add("raw-colour");
+      if (lightDarkCall.test(decl.value)) add("light-dark-outside-tokens");
+      lightDarkCall.lastIndex = 0;
+      if (new RegExp(primitive.source).test(decl.value) || new RegExp(primitive.source).test(decl.property)) add("primitive-in-screen");
+      if (/^(border(-[a-z]+)*|outline(-color)?)$/.test(decl.property) && hairlineNames.test(decl.value) && rule.selectors.some((s) => controlSelector.test(s.replace(/:{1,2}[a-z-]+(\([^)]*\))?/g, "")))) add("hairline-as-control-edge");
+      const hits = classify(decl.value);
+      if (hits.length === 0) continue;
       if (decl.property.startsWith("--")) {
         if (hits.some((h) => h.tone === "mid") && !launderSuffix.test(decl.property)) add("mid-laundering");
         continue;
@@ -182,7 +218,7 @@ export function checkCss(file: string, css: string, classify = classifier()): Fi
       const sprite = rule.selectors[0] !== "@keyframes" && rule.selectors.every(isSprite);
       if (hits.some((h) => h.tone === "mid") && textOrFill.has(decl.property) && !sprite) add("mid-as-text-or-fill");
       const citrine = hits.some((h) => h.citrine && h.tone === "mid");
-      const citrineOk = !background.test(decl.property) && (citrineAllowed.test(decl.property) || (decl.property === "fill" && sprite));
+      const citrineOk = !background.test(decl.property) && (citrineAllowed.test(decl.property) || ((decl.property === "fill" || decl.property === "stroke") && sprite));
       if (citrine && !citrineOk) add("citrine-behind-type");
       if (hits.some((h) => h.tone === "glow") && glowTextOrEdge.has(decl.property)) add("glow-as-text-or-fill");
     }
@@ -190,32 +226,99 @@ export function checkCss(file: string, css: string, classify = classifier()): Fi
   return findings;
 }
 
-const tsTextOrFill = /\b(color|background|backgroundColor|backgroundImage|caretColor|fill|stroke)\s*:\s*([^,}\n]+)/g;
+const tsTextOrFill = /\b(color|background|backgroundColor|backgroundImage|caretColor|accentColor|textShadow|fill|stroke)\s*:\s*([^,}\n]+)/g;
+const svgAttr = /\b(fill|stroke)=(?:"([^"]*)"|'([^']*)'|\{([^}\n]*)\})/g;
+const dynamicMid = /var\(--gem-\$\{[^}]+\}\)/;
+const quotedColour = /(["'`])\s*(#[0-9a-fA-F]{3,8}|(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch)\([^"'`)]*\))\s*\1/g;
+const namedInStyle = /\b(color|background|backgroundColor|borderColor|outlineColor|fill|stroke|caretColor|accentColor)(?:\s*:\s*|=)(["'])([a-zA-Z]+)\2/g;
 
 export function checkTs(file: string, source: string, classify = classifier()): Finding[] {
   const findings: Finding[] = [];
   const text = source.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
-  for (const m of text.matchAll(tsTextOrFill)) {
-    const property = m[1] ?? "";
-    const value = m[2] ?? "";
-    const gemMid = /\.mid\b/.test(value) && /\b(gems?|tone)\b/.test(value);
+  const push = (rule: string, index: number, property: string, value: string) =>
+    findings.push({ rule, file, line: lineOf(source, index), selector: "(ts)", property, value: value.trim() });
+  const check = (property: string, raw: string, index: number) => {
+    const value = raw.replace(/["'`]/g, "");
+    const gemMid = (/\.mid\b/.test(value) && /\b(gems?|tone)\b/.test(value)) || dynamicMid.test(value);
     const gemGlow = /\.glow\b/.test(value) && /\b(gems?|tone)\b/.test(value);
     const hits = classify(value);
     const mid = gemMid || hits.some((h) => h.tone === "mid");
     const glow = gemGlow || hits.some((h) => h.tone === "glow");
-    const citrine = /citrine/.test(value) && (gemMid || hits.some((h) => h.citrine));
-    const line = lineOf(source, m.index ?? 0);
-    const add = (rule: string) => findings.push({ rule, file, line, selector: "(ts)", property, value: value.trim() });
-    const sprite = /data-gem|sprite|chip|swatch|mark/i.test(text.slice(Math.max(0, (m.index ?? 0) - 400), m.index ?? 0));
-    if (mid && !sprite) add("mid-as-text-or-fill");
-    if (citrine && !(property === "fill" && sprite)) add("citrine-behind-type");
-    if (glow && property !== "background" && property !== "backgroundColor") add("glow-as-text-or-outline");
+    const citrine = (gemMid && /citrine/.test(value)) || hits.some((h) => h.citrine && h.tone === "mid");
+    const sprite = /data-gem|sprite|chip|swatch|mark/i.test(text.slice(Math.max(0, index - 1000), index));
+    const fillLike = property === "fill" || property === "stroke";
+    if (mid && !sprite) push("mid-as-text-or-fill", index, property, raw);
+    if (citrine && !(fillLike && sprite)) push("citrine-behind-type", index, property, raw);
+    if (glow && property !== "background" && property !== "backgroundColor") push("glow-as-text-or-outline", index, property, raw);
+  };
+  for (const m of text.matchAll(tsTextOrFill)) check(m[1] ?? "", m[2] ?? "", m.index ?? 0);
+  for (const m of text.matchAll(svgAttr)) check(m[1] ?? "", m[2] ?? m[3] ?? m[4] ?? "", m.index ?? 0);
+  for (const m of text.matchAll(quotedColour)) push("raw-colour", m.index ?? 0, "(string)", m[2] ?? "");
+  for (const m of text.matchAll(namedInStyle)) {
+    if (namedColours.has((m[3] ?? "").toLowerCase())) push("raw-colour", m.index ?? 0, m[1] ?? "", m[3] ?? "");
+  }
+  for (const m of text.matchAll(lightDarkCall)) push("light-dark-outside-tokens", m.index ?? 0, "(ts)", "light-dark(");
+  for (const m of text.matchAll(primitive)) push("primitive-in-screen", m.index ?? 0, "(ts)", m[0]);
+  return findings;
+}
+
+export function checkDeprecated(files: { file: string; text: string }[], limits = allow.deprecated): Finding[] {
+  const findings: Finding[] = [];
+  for (const [name, limit] of Object.entries(limits)) {
+    const re = new RegExp(`(?<![\\w-])${name}(?![\\w-])`, "g");
+    const uses = files.flatMap(({ file, text }) => [...text.matchAll(re)].map((m) => ({ file, line: lineOf(text, m.index ?? 0) })));
+    if (uses.length > limit) {
+      const first = uses[limit] ?? uses[0];
+      findings.push({ rule: "deprecated-alias", file: first?.file ?? "", line: first?.line ?? 0, selector: `${uses.length} uses, limit ${limit}`, property: "var", value: name });
+    }
   }
   return findings;
 }
 
+type Block = { body: string; start: number };
+
+function blockAfter(css: string, marker: string, from = 0): Block | undefined {
+  const at = css.indexOf(marker, from);
+  if (at < 0) return undefined;
+  const open = css.indexOf("{", at);
+  let depth = 0;
+  for (let i = open; i < css.length; i += 1) {
+    if (css[i] === "{") depth += 1;
+    if (css[i] === "}") depth -= 1;
+    if (depth === 0) return { body: css.slice(open + 1, i), start: open + 1 };
+  }
+  return undefined;
+}
+
+function props(block: Block | undefined): Map<string, string> {
+  return new Map((block ? declarations(block.body, block.start) : []).map((d) => [d.property, d.value]));
+}
+
+export function checkTokenFile(file: string, css: string, themes: { light: Record<string, string>; dark: Record<string, string> }, plain: Record<string, string> = {}): Finding[] {
+  const findings: Finding[] = [];
+  const add = (property: string, value: string, why: string) => findings.push({ rule: "missing-dark-value", file, line: 1, selector: why, property, value });
+  const root = props(blockAfter(css, ":root {"));
+  const supports = css.indexOf("@supports not");
+  const fallbackLight = props(blockAfter(css, ":root {", supports));
+  const fallbackDark = props(blockAfter(css, `:root[${"data-" + "theme"}="dark"] {`, supports));
+  for (const [name, value] of root) {
+    const pair = /^light-dark\((.*)\)$/s.exec(value);
+    if (!pair) {
+      if (name.startsWith("--") && (rawHex.test(value) || rawColourFn.test(value)) && !(name in plain)) add(name, value, "colour with no dark value");
+      continue;
+    }
+    const [light = "", dark = ""] = splitTop(pair[1] ?? "");
+    if (themes.light[name] !== light || themes.dark[name] !== dark) add(name, value, "pair differs from the theme source");
+    if (fallbackLight.get(name) !== light) add(name, value, "fallback light value missing or different");
+    if (fallbackDark.get(name) !== dark) add(name, value, "fallback dark value missing or different");
+  }
+  for (const name of Object.keys(themes.light)) if (!(name in themes.dark)) add(name, themes.light[name] ?? "", "light value without a dark value");
+  for (const name of Object.keys(themes.dark)) if (!(name in themes.light)) add(name, themes.dark[name] ?? "", "dark value without a light value");
+  return findings;
+}
+
 const skip = (path: string) =>
-  /\.test\.|\.specs\./.test(path) || path.endsWith("tokens.css") || path.endsWith("view/tokens.ts") || path.endsWith("ui/gem-swatch.tsx") || path.includes("/lint/");
+  /\.test\.|\.specs\./.test(path) || path.endsWith("tokens.css") || path.endsWith("view/tokens.ts") || /\.fixture\./.test(path) || path.endsWith("ui/gem-swatch.tsx") || path.includes("/lint/");
 
 function walk(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -226,14 +329,27 @@ function walk(dir: string): string[] {
 }
 
 export function checkTree(root = "."): Finding[] {
-  const classify = classifier();
   const files = [...walk(join(root, "apps/web/src")), ...walk(join(root, "packages"))]
     .map((f) => relative(root, f))
-    .filter((f) => /\.(css|tsx?)$/.test(f) && !skip(f));
-  return files.flatMap((file) => {
-    const source = readFileSync(join(root, file), "utf8");
-    return file.endsWith(".css") ? checkCss(file, source, classify) : checkTs(file, source, classify);
-  });
+    .filter((f) => /\.(css|tsx?)$/.test(f) && !skip(f))
+    .map((file) => ({ file, text: readFileSync(join(root, file), "utf8") }));
+  const aliases = new Map<string, string>();
+  for (const { file, text } of files) {
+    if (!file.endsWith(".css")) continue;
+    for (const [name, value] of customProps(text)) aliases.set(name, `${aliases.get(name) ?? ""} ${value}`.trim());
+  }
+  const classify = classifier(aliases);
+  const scoped = files.filter(({ file }) => allow.deprecatedScope.some((dir) => file.startsWith(`${dir}/`)));
+  const tokenFile = readFileSync(tokensCss, "utf8");
+  return [
+    ...files.flatMap(({ file, text }) => (file.endsWith(".css") ? checkCss(file, text, classify) : checkTs(file, text, classify))),
+    ...checkDeprecated(scoped),
+    ...checkTokenFile("apps/web/src/tokens.css", tokenFile, themes, plainColours()),
+  ];
+}
+
+function plainColours(): Record<string, string> {
+  return Object.fromEntries(Object.entries(cssTokens).filter(([name]) => !(name in themes.light)).map(([name, value]) => [name, String(value)]));
 }
 
 export function formatFinding(f: Finding): string {
