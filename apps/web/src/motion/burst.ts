@@ -32,7 +32,7 @@ function chip(layer: HTMLElement, gem: GemId, size: number, left: number, top: n
   el.style.marginLeft = `${-size / 2}px`;
   el.style.marginTop = `${-size / 2}px`;
   el.style.pointerEvents = "none";
-  el.innerHTML = `<svg viewBox="0 0 12 12" width="${size}" height="${size}" aria-hidden="true"><polygon points="6,0.7 11,3.5 11,8.5 6,11.3 1,8.5 1,3.5" fill="var(--gem-${gem})"></polygon><polygon points="6,0.7 11,3.5 6,6 1,3.5" fill="var(--gem-${gem}-light)"></polygon></svg>`;
+  el.innerHTML = `<svg data-sprite viewBox="0 0 12 12" width="${size}" height="${size}" aria-hidden="true"><polygon points="6,0.7 11,3.5 11,8.5 6,11.3 1,8.5 1,3.5" fill="var(--gem-${gem})"></polygon><polygon points="6,0.7 11,3.5 6,6 1,3.5" fill="var(--gem-${gem}-light)"></polygon></svg>`;
   layer.append(el);
   return el;
 }

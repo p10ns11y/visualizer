@@ -13,6 +13,7 @@
     "test:design": "playwright test --project=wide --project=narrow --project=clips",
     "test:design-motion": "playwright test --project=motion",
     "tokens:write": "tsx scripts/write-tokens.ts",
+    "check:tokens": "tsx scripts/check-tokens.mjs",
     "build": "pnpm --filter @visualizer/web build",
     "dev": "pnpm --filter @visualizer/web dev",
     "test:handoff": "node scripts/handoff/check-determinism.mjs",
