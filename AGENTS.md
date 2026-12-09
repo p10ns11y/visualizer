@@ -19,7 +19,9 @@ Read `agent-patterns/<lib>.md` first. Only if that note does not answer, run `sc
 
 ## ui-sdk
 
-Before using ui-sdk, follow the ui-sdk skill if it is installed, and read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading (it is large, so do not read it whole), and read `rendering.md` next to it.
+Before using ui-sdk, follow the ui-sdk skill in `.agents/skills/ui-sdk`, and read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading (it is large, so do not read it whole), and read `rendering.md` next to it.
+
+Do not import `@ui-sdk/core/web.css`. Do not add Tailwind, and do not reorder the stylesheets. Do not add the `@ui-sdk/core/layer.css` import the skill suggests.
 
 ## One step at a time
 
