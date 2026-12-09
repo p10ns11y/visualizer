@@ -2,7 +2,7 @@ import { join, resolve } from "node:path";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { describe, expect, it } from "vitest";
-import { allow, checkCss, checkDeprecated, checkTokenFile, checkTree, checkTs, skippedPaths, formatFinding } from "./token-lint.js";
+import { allow, checkCss, checkDeprecated, checkTokenFile, checkTree, checkTs, formatFinding } from "./token-lint.js";
 
 const rules = (css: string) => checkCss("fixture.css", css).map((f) => f.rule);
 
@@ -52,7 +52,7 @@ describe("token lint", () => {
 
   it("checks TS style objects", () => {
     expect(checkTs("a.tsx", '<p style={{ color: gems.ruby.mid }} />').map((f) => f.rule)).toContain("mid-as-text-or-fill");
-    expect(checkTs("a.tsx", '<span data-gem-chip style={{ fill: gems.citrine.mid }} />').map((f) => f.rule)).toEqual([]);
+    expect(checkTs("a.tsx", '<span data-sprite style={{ fill: gems.citrine.mid }} />').map((f) => f.rule)).toEqual([]);
   });
 
   it("mid-laundering: fails a mid laundered through a glow-named var and used as colour", () => {
@@ -74,7 +74,7 @@ describe("token lint", () => {
     expect(rulesOf('<svg><path fill="var(--gem-citrine)" /></svg>')).toContain("citrine-behind-type");
     expect(rulesOf('<svg><path fill="#2A6840" /></svg>')).toContain("raw-colour");
     expect(rulesOf('<svg><path fill="currentColor" stroke="var(--teal)" /></svg>')).toEqual([]);
-    expect(rulesOf('<svg data-gem-chip><path fill="var(--gem-ruby)" /></svg>')).toEqual([]);
+    expect(rulesOf('<svg data-sprite><path fill="var(--gem-ruby)" /></svg>')).toEqual([]);
   });
 
   it("catches a quoted hex in a TS style object", () => {
@@ -182,7 +182,6 @@ describe("token lint", () => {
     });
 
     it("still skips packages/surface-registry/src/paper.fixture.ts", () => {
-      expect([...skippedPaths]).toEqual(["packages/surface-registry/src/paper.fixture.ts"]);
       const root = plant({
         "packages/surface-registry/src/paper.fixture.ts": 'export const paper = { color: "var(--gem-citrine)" };\n',
       });
@@ -191,6 +190,39 @@ describe("token lint", () => {
       } finally {
         rmSync(root, { recursive: true, force: true });
       }
+    });
+  });
+
+  describe("structural sprite exemption", () => {
+    const rulesOf = (source: string) => checkTs("a.tsx", source).map((f) => f.rule);
+    const gap = " ".repeat(500);
+
+    it("exempts the element itself, its own svg, and the wrapper around that svg", () => {
+      expect(rulesOf('<svg data-sprite><path fill="var(--gem-ruby)" /></svg>')).toEqual([]);
+      expect(rulesOf('<span data-sprite><svg><path fill="var(--gem-ruby)" /></svg></span>')).toEqual([]);
+      expect(rulesOf('<path data-sprite fill="var(--gem-ruby)" />')).toEqual([]);
+      expect(rulesOf("el.innerHTML = `<svg data-sprite viewBox=\"0 0 1 1\"><polygon fill=\"var(--gem-${gem})\"></polygon></svg>`;")).toEqual([]);
+    });
+
+    it("fails a non-sprite fill 500 characters after a data-sprite element", () => {
+      expect(rulesOf(`<span data-sprite />${gap}<svg><path fill="var(--gem-ruby)" /></svg>`)).toContain("mid-as-text-or-fill");
+      expect(rulesOf(`<span data-sprite></span>${gap}<svg><path stroke="var(--gem-ruby)" /></svg>`)).toContain("mid-as-text-or-fill");
+      expect(rulesOf(`<span data-gem-chip />${gap}<svg><path fill="var(--gem-ruby)" /></svg>`)).toContain("mid-as-text-or-fill");
+    });
+
+    it("fails a colour 900 characters after the word mark in a comment", () => {
+      const filler = "x".repeat(900);
+      expect(rulesOf(`// sprite mark chip swatch ${filler}\nconst s = { color: "var(--gem-ruby)" };`)).toContain("mid-as-text-or-fill");
+      expect(rulesOf(`/* mark ${filler} */\nconst s = { color: "var(--gem-ruby)" };`)).toContain("mid-as-text-or-fill");
+    });
+
+    it("does not let a sprite marker in a comment exempt a fill", () => {
+      expect(rulesOf('// <svg data-sprite>\n<svg><path fill="var(--gem-ruby)" /></svg>')).toContain("mid-as-text-or-fill");
+    });
+
+    it("does not exempt a sibling of the sprite or a non-svg child of it", () => {
+      expect(rulesOf('<div data-sprite><p style={{ color: "var(--gem-ruby)" }} /></div>')).toContain("mid-as-text-or-fill");
+      expect(rulesOf('<div><svg data-sprite /><svg><path fill="var(--gem-ruby)" /></svg></div>')).toContain("mid-as-text-or-fill");
     });
   });
 });

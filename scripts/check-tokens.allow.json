@@ -1,5 +1,6 @@
 {
   "sprites": {
+    "[data-sprite]": "any element marked as a sprite; sprites hold no text",
     "[data-stage-mark": "stage marks paint the gem mid as a shape fill",
     ".build-tick": "build ticks paint the gem mid as a shape fill",
     "[data-gem=": "gem chips paint the gem mid as a shape fill",
