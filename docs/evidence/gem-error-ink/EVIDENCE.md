@@ -13,7 +13,7 @@ Base: main 93c01bd. Head: fix/gem-error. Spec: Sensory token-layer plan, fix F2.
 | Ruby mid edge on ruby-light | none | 4.40 |
 | `.error-panel p` ink on paper | 14.71 | 14.71 (unchanged) |
 
-Computed after: color rgb(31, 27, 22), background rgb(228, 201, 205), border rgb(154, 58, 72) 1px. The pill is 24 px tall (was 22 px) because of the border.
+Computed after: color rgb(31, 27, 22), background rgb(228, 201, 205), border rgb(154, 58, 72) 1px. The pill is 22.4 px tall (was 20.4 px) because of the border.
 
 ## Checks
 Suite 224 passed, 43 skipped (main: 224). Core 165, web 126 (2 new), axe 0, check.mjs 0 violations, 7-size done-every-height pass. Handoff byte-identical to main. TTV 10 interleaved pairs: head 1931.5 ms, main 1933.5 ms, 10 clicks, 4 steps.
