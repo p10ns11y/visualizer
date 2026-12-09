@@ -226,6 +226,68 @@ export function checkCss(file: string, css: string, classify = classifier(custom
   return findings;
 }
 
+type Tag = { name: string; attrs: string };
+
+const svgFamily = new Set(["svg", "g", "path", "polygon", "polyline", "circle", "ellipse", "rect", "line", "use", "defs", "mask", "clippath", "lineargradient", "radialgradient", "stop", "symbol"]);
+const voidTags = new Set(["br", "hr", "img", "input", "meta", "link"]);
+
+function maskComments(source: string): string {
+  return source
+    .replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "))
+    .replace(/(^|[^:"'`\\])\/\/[^\n]*/g, (m, lead: string) => lead + m.slice(lead.length).replace(/[^\n]/g, " "));
+}
+
+function tagEnd(text: string, from: number): number {
+  let quote = "";
+  let braces = 0;
+  for (let i = from; i < text.length; i += 1) {
+    const ch = text[i];
+    if (quote) {
+      if (ch === quote) quote = "";
+    } else if (ch === '"' || ch === "'" || (braces > 0 && ch === "`")) quote = ch;
+    else if (ch === "{") braces += 1;
+    else if (ch === "}") braces -= 1;
+    else if (ch === ">" && braces === 0) return i;
+    else if (ch === "<" && braces === 0 && i > from) return -1;
+  }
+  return -1;
+}
+
+function openTagsAt(text: string, index: number): Tag[] {
+  const stack: Tag[] = [];
+  for (let i = 0; i < index; i += 1) {
+    if (text[i] !== "<" || /[\w)\]]/.test(text[i - 1] ?? " ")) continue;
+    const closing = text[i + 1] === "/";
+    const head = /^[A-Za-z][\w.:-]*/.exec(text.slice(i + (closing ? 2 : 1), i + 40));
+    if (!head) continue;
+    const name = head[0].toLowerCase();
+    if (closing) {
+      const at = stack.map((t) => t.name).lastIndexOf(name);
+      if (at >= 0) stack.length = at;
+      continue;
+    }
+    const end = tagEnd(text, i + 1 + head[0].length);
+    if (end < 0) continue;
+    const tag = { name, attrs: text.slice(i + 1 + head[0].length, end) };
+    if (index <= end) return [...stack, tag];
+    if (text[end - 1] !== "/" && !voidTags.has(name)) stack.push(tag);
+    i = end;
+  }
+  return stack;
+}
+
+export function isSpriteAt(text: string, index: number): boolean {
+  const chain = openTagsAt(text, index);
+  const marked = (tag: Tag | undefined) => tag !== undefined && /(^|\s)data-sprite(?![\w-])/.test(tag.attrs);
+  for (let i = chain.length - 1; i >= 0; i -= 1) {
+    const tag = chain[i];
+    if (marked(tag)) return true;
+    if (tag?.name === "svg") return marked(chain[i - 1]);
+    if (tag === undefined || !svgFamily.has(tag.name)) return false;
+  }
+  return false;
+}
+
 const tsTextOrFill = /\b(color|background|backgroundColor|backgroundImage|caretColor|accentColor|textShadow|fill|stroke)\s*:\s*([^,}\n]+)/g;
 const svgAttr = /\b(fill|stroke)=(?:"([^"]*)"|'([^']*)'|\{([^}\n]*)\})/g;
 const dynamicMid = /var\(--gem-\$\{[^}]+\}\)/;
@@ -235,6 +297,7 @@ const namedInStyle = /\b(color|background|backgroundColor|borderColor|outlineCol
 export function checkTs(file: string, source: string, classify = classifier()): Finding[] {
   const findings: Finding[] = [];
   const text = source.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, " "));
+  const scan = maskComments(source);
   const push = (rule: string, index: number, property: string, value: string) =>
     findings.push({ rule, file, line: lineOf(source, index), selector: "(ts)", property, value: value.trim() });
   const check = (property: string, raw: string, index: number) => {
@@ -245,7 +308,7 @@ export function checkTs(file: string, source: string, classify = classifier()): 
     const mid = gemMid || hits.some((h) => h.tone === "mid");
     const glow = gemGlow || hits.some((h) => h.tone === "glow");
     const citrine = (gemMid && /citrine/.test(value)) || hits.some((h) => h.citrine && h.tone === "mid");
-    const sprite = /data-gem|sprite|chip|swatch|mark/i.test(text.slice(Math.max(0, index - 1000), index));
+    const sprite = isSpriteAt(scan, index);
     const fillLike = property === "fill" || property === "stroke";
     if (mid && !sprite) push("mid-as-text-or-fill", index, property, raw);
     if (citrine && !(fillLike && sprite)) push("citrine-behind-type", index, property, raw);
@@ -317,7 +380,7 @@ export function checkTokenFile(file: string, css: string, themes: { light: Recor
   return findings;
 }
 
-export const skippedPaths = new Set(["packages/surface-registry/src/paper.fixture.ts"]);
+const skippedPaths = new Set(["packages/surface-registry/src/paper.fixture.ts"]);
 
 const skip = (path: string) =>
   /\.test\.|\.specs\./.test(path) || path.endsWith("tokens.css") || path.endsWith("view/tokens.ts") || skippedPaths.has(path) || path.endsWith("ui/gem-swatch.tsx") || path.includes("/lint/");
