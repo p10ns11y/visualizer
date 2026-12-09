@@ -754,3 +754,21 @@ Source commit `197d709`. Lookups dated 2026-11-29. The package folder is `packag
 ## Internal modules (decision cards)
 
 All are workspace-private and not published: `packages/core/src/decide/cards.ts` (catalog), `decide/records.ts` (records), `flow/context.ts` (context preservation: Context, handoffInputOf, liveDecisions, routingCardsVisible), `apps/web/src/ui/decision-card.tsx` and `ui/decisions.tsx`. `routingCardsVisible` is the one switch for when the routing cards show; `liveDecisions` is the one filter for which records enter the hash.
+
+## ui-sdk reading path
+
+- **Chosen:** Stay on `@ui-sdk/react` and `@ui-sdk/core` `0.1.0-beta.24`, with the existing pnpm override. React stays on `19.3.1`. The app stays on Vite. Do not import `@ui-sdk/core/web.css`. Do not add Tailwind and do not reorder stylesheets. Add the ui-sdk reading note to `AGENTS.md`. Install the `ui-sdk` skill into `.agents/skills/ui-sdk` with `npx skills@latest add vercel-labs/ui --skill ui-sdk`, because the skills CLI installs Cursor project skills into `.agents/skills`. The lock is `skills-lock.json`.
+- **Why:** The packages and the React 19 Vite app are already in place. `scripts/write-tokens.ts` still writes the screen tokens into `apps/web/src/tokens.css`, and `apps/web/src/styles.css` still owns overflow, including `.screen { overflow: hidden }`. The app has no Tailwind package and no `@import "tailwindcss"`, so the Tailwind import order has nothing to replace. The missing setup is the reading path and a project copy of the skill.
+- **Basis:** Lookup on 2026-12-09, before the note. `npm view @ui-sdk/react dist-tags` and `npm view @ui-sdk/core dist-tags` both reported `latest` and `beta` as `0.1.0-beta.24` (react modified `2026-12-03T11:17:44.854Z`). [React installation](https://ui-sdk.dev/docs/react/installation) says the components are unstyled, and that `@ui-sdk/core/web.css` is a default look imported once from `main.tsx` in a Vite app, or after Tailwind together with `layer.css` when Tailwind is in use. The installed `dist/web.css` is 3498 lines, entirely inside `@layer ui-sdk`. It sets `color-scheme: light dark` and a parallel `--ui-*` token set on `:root`, and it sets overflow on several `[data-slot]` parts. The app sets no `color-scheme` of its own. [Skills](https://ui-sdk.dev/docs/agents/skills) documents `npx skills@latest add vercel-labs/ui --skill ui-sdk`. [skills CLI](https://github.com/vercel-labs/skills/blob/main/docs/commands.md) documents a project install. `npm view skills version` returned `1.10.1`, and `npx skills@latest --version` printed `1.10.1`. The command copied the skill from `vercel-labs/ui` at `c0159a7b85296523d00d1b33225af871ec8062c1` into `.agents/skills/ui-sdk`. Cursor's project skills directory in that CLI is `.agents/skills`.
+- **Latest trends checked before choosing:** Yes, on 2026-12-09, before the edit. Compared importing the starter stylesheet with leaving it out. The token writer and the screen overflow rules are still in place, and the starter file would add `color-scheme: light dark` plus a second token set. Compared the Tailwind layer order with the app's plain CSS entry. No Tailwind import exists, so that order was not applied. Compared a newer ui-sdk release with the pin: `0.1.0-beta.24` is both `latest` and `beta`. No package was added. pnpm printed an upgrade notice to `12.28.0`. This step stays on the pinned `10.33.4`.
+
+### Head Plan
+
+- [x] Leave the pinned packages, the Vite app, and the stylesheets as they are.
+- [x] Add the ui-sdk reading note to `AGENTS.md`.
+- [x] Install the project skill and record `skills-lock.json`.
+
+### Tail Plan
+
+- [x] Record the lookup. Leave `README.md`, `docs/CRITICAL-FLOWS.md`, `docs/ARCHITECTURE-LAYERS.md`, `docs/TEST-SUITE.md`, and both verification skills in place. This step does not change a flow, a boundary, or a test command. Leave the formal sync commit in place.
+
