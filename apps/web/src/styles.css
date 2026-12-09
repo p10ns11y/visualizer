@@ -1867,7 +1867,7 @@ label[data-slot="card"]:has(:focus-visible) {
     scroll-snap-type: x mandatory;
     scrollbar-width: none;
     touch-action: pan-x;
-    mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 20px), transparent);
+    mask-image: linear-gradient(90deg, transparent, canvastext 12px, canvastext calc(100% - 20px), transparent);
   }
 
   .ask .chip-scroller::-webkit-scrollbar,
@@ -2153,15 +2153,15 @@ label[data-slot="card"]:has(:focus-visible) {
   -webkit-mask-image: linear-gradient(
     to right,
     transparent 0,
-    #000 var(--fade-start),
-    #000 calc(100% - var(--fade-end)),
+    canvastext var(--fade-start),
+    canvastext calc(100% - var(--fade-end)),
     transparent 100%
   );
   mask-image: linear-gradient(
     to right,
     transparent 0,
-    #000 var(--fade-start),
-    #000 calc(100% - var(--fade-end)),
+    canvastext var(--fade-start),
+    canvastext calc(100% - var(--fade-end)),
     transparent 100%
   );
 }

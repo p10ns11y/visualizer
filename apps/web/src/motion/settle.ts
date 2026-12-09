@@ -16,7 +16,7 @@ export function settleNode(node: HTMLElement): void {
   const animation = node.animate(
     [
       { transform: "scale(1.02)", outlineColor: "transparent" },
-      { transform: "scale(1.04)", outlineColor: "rgba(42, 104, 64, 0.32)", offset: 0.44 },
+      { transform: "scale(1.04)", outlineColor: "var(--gem-emerald-glow)", offset: 0.44 },
       { transform: "scale(1)", outlineColor: "transparent" },
     ],
     { duration: 200, easing: settleEase, fill: "both" },

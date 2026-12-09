@@ -231,7 +231,7 @@ The fonts are the three already on main. Nothing new is added, nothing is hosted
 | Token | Value |
 |---|---|
 | `--font-display` | `"Newsreader", "Newsreader Fallback", Georgia, "Times New Roman", serif`. Weight 500. Display and the questions only. |
-| `--font-sans` | `"Inter", "Inter Fallback", system-ui, -apple-system, "Segoe UI", sans-serif`. Weights 400, 500, 600. The UI. |
+| `--font-ui` | `"Inter", "Inter Fallback", system-ui, -apple-system, "Segoe UI", sans-serif`. Weights 400, 500, 600. The UI. |
 | `--font-mono` | `"JetBrains Mono", "JetBrains Mono Fallback", ui-monospace, "SF Mono", Menlo, Consolas, monospace`. Weights 400, 500. Code, keys and ids. |
 | Hosting | Self-hosted from `@fontsource/newsreader`, `@fontsource/inter` and `@fontsource/jetbrains-mono` (5.3.0 today), bundled by Vite, Latin subset, `font-display: swap`. No Google Fonts or other CDN. |
 | Fallback faces | `Newsreader Fallback`, `Inter Fallback` and `JetBrains Mono Fallback` are local `@font-face` faces (`src: local("Georgia")`, `local("Arial")`, `local("Courier New")`) with `size-adjust`, `ascent-override` and `descent-override` set to match each web font, so the swap moves no text (section 7). |
@@ -333,13 +333,12 @@ Ruby mid cannot be a button fill or a text colour, so destructive meaning comes 
 
 | Token | Value | Use | Maps from today |
 |---|---|---|---|
-| `--motion-fast` | 100ms | press, hover, colour | `--dur-press` 120, `--dur-hover` 160 |
+| `--motion-fast` | 100ms | press, hover, colour | `--dur-press` 120 |
 | `--motion-base` | 160ms | popover, tooltip, toast in | new |
 | `--motion-slow` | 240ms | panel, stage change | `--dur-move` 220, `--dur-stage` 240 |
 | `--motion-canvas` | 280ms | fit and zoom | `--dur-morph` 280 |
 | `--ease-standard` | cubic-bezier(0.2, 0, 0, 1) | default | new |
 | `--ease-out` | cubic-bezier(0.16, 1, 0.3, 1) | enter | kept |
-| `--ease-in` | cubic-bezier(0.3, 0, 0.7, 0.4) | exit | kept |
 | `--ease-settle` | kept as is | celebrate moments only (bursts) | kept, never on controls |
 
 ```css
