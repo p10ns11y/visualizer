@@ -1,0 +1,46 @@
+flowchart TB
+  classDef light fill:#FFF9F0,stroke:#5E8782,color:#1F1B16
+  classDef dark fill:#221D18,stroke:#658E89,color:#F1ECE4
+  classDef teal fill:#0F5C50,stroke:#0F5C50,color:#FFF9F0
+  classDef note fill:#F3EDE4,stroke:#BCA753,color:#1F1B16
+  SRC["tokens.ts: one source, { light, dark } per colour"]:::teal
+  subgraph TIERS["Tiers"]
+    direction LR
+    P["Primitive --p-*: paper, teal, ink, 12 gems (mid, light wash, glow)"]:::note
+    S["Semantic --role: --bg --surface --fg --primary --ring --edge-control --tint --gem-* --stage-*"]:::note
+    C["Component: --button-* --input-edge --log-pip-*"]:::note
+    U["ui-sdk --ui-* (mapped at semantic tier)"]:::note
+    P --> S --> C
+    S --> U
+  end
+  subgraph LIGHT["Light"]
+    L1["paper #F3EDE4 · card #FFF9F0 · ink #1F1B16"]:::light
+    L2["teal #0F5C50 · edge-control #5E8782"]:::light
+  end
+  subgraph DARK["Dark"]
+    D1["paper #16120D · card #221D18 · raised #29241F · ink #F1ECE4"]:::dark
+    D2["teal #55AA9A with text #081613 · edge-control #658E89"]:::dark
+  end
+  subgraph SWITCH["Theme switch, token PR 4"]
+    direction LR
+    W0["PRs 1 to 3: root color-scheme light; dark only via data-theme=dark in tests"]:::note
+    W1["PR 4: root color-scheme 'light dark', follows the system"]:::note
+    W2["Switch: data-theme light or dark overrides; hex fallback without light-dark(); print stays light"]:::note
+    W0 --> W1 --> W2
+  end
+  subgraph START["Starting screen, issue #79 (S1 to S10)"]
+    A["Six app-type cards: website · web app · SaaS · game · Three.js · mobile (shared tokens, no per-type colour)"]:::light
+    A1["Rest: --surface + --edge-control · Selected: --tint + 2px --primary edge + check · Focus: --ring"]:::light
+    A2["Prompt input: --surface, --edge-control, linked tokens in --tint · Canvas progress: stage gem wash and glow"]:::light
+    A --> A1
+    A --> A2
+  end
+  SRC --> TIERS
+  S --> LIGHT
+  S --> DARK
+  LIGHT --> SWITCH
+  DARK --> SWITCH
+  S --> START
+  SWITCH -. "dark appears on the starting screen with no screen change" .-> START
+  R["Both themes: gem mid never a text fill · citrine mid never behind type · slice 1 (routing-card removal) restyles nothing"]:::note
+  START --- R
