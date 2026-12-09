@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cssTokens, gemIds, gems } from "./tokens.js";
+import { cssTokens, gemIds, gems, themes } from "./tokens.js";
 
 const white = "#FFFFFF";
 
@@ -112,3 +112,46 @@ describe("token contrast", () => {
     near(Math.max(...mutedOnLight), 5.48);
   });
 });
+
+describe("dark token contrast", () => {
+  const dark = (name: string): string => themes.dark[name] ?? "";
+  const paper = dark("--paper");
+  const card = dark("--card");
+  const inset = dark("--inset");
+  const ink = dark("--ink");
+  const muted = dark("--muted");
+
+  it("holds ink, muted and teal on the dark grounds", () => {
+    near(contrast(ink, paper), 15.85);
+    near(contrast(ink, card), 14.21);
+    near(contrast(ink, dark("--tint-strong")), 10.79);
+    near(contrast(muted, card), 8.04);
+    near(contrast(dark("--teal"), paper), 6.75);
+    near(contrast(dark("--teal"), card), 6.05);
+    near(contrast(dark("--teal"), dark("--tint-strong")), 4.59);
+    near(contrast(dark("--on-teal"), dark("--teal")), 6.7);
+    near(contrast(dark("--on-teal"), dark("--teal-hover")), 8.38);
+    for (const ground of [paper, card, inset]) expect(contrast(dark("--line-ui"), ground)).toBeGreaterThanOrEqual(3);
+    near(contrast(dark("--line-ui"), paper), 5.13);
+  });
+
+  it("holds the gem rules in dark and keeps citrine off type", () => {
+    for (const id of gemIds) {
+      const mid = dark(`--gem-${id}`);
+      const wash = dark(`--gem-${id}-light`);
+      expect(contrast(ink, wash), id).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(muted, wash), id).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(mid, paper), id).toBeGreaterThanOrEqual(3);
+      expect(contrast(mid, card), id).toBeGreaterThanOrEqual(3);
+      expect(contrast(mid, wash), id).toBeGreaterThanOrEqual(3);
+    }
+    near(contrast(dark("--gem-sapphire"), paper), 6);
+    near(contrast(dark("--gem-garnet"), card), 4.57);
+    near(contrast(dark("--gem-ruby"), card), 4.89);
+    near(contrast(dark("--gem-onyx"), card), 3.89);
+    near(contrast(ink, dark("--gem-citrine")), 2.03);
+    expect(contrast(ink, dark("--gem-citrine"))).toBeLessThan(4.5);
+    near(contrast(dark("--on-teal"), dark("--gem-citrine")), 7.8);
+  });
+});
+

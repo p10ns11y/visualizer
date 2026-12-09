@@ -58,8 +58,8 @@ export type { ToolChoices, ToolId } from "./tools/presets.js";
 export { buildPlate } from "./view/build-plate.js";
 export type { BuildPart, BuildPlate } from "./view/build-plate.js";
 export { flowGraphPairs, missingViewCoverage, viewFor, viewMap } from "./view/map.js";
-export { burstTokens, cssTokenNames, cssTokens, gemGroups, gemIds, gems, tokenCss } from "./view/tokens.js";
-export type { Gem, GemId } from "./view/tokens.js";
+export { burstTokens, cssTokenNames, cssTokens, gemGroups, gemIds, gems, themes, tokenCss } from "./view/tokens.js";
+export type { Gem, GemId, GemTone, Theme } from "./view/tokens.js";
 export type { ViewNode, ViewSpec } from "./view/map.js";
 export {
   HandoffDecisionSchema,
