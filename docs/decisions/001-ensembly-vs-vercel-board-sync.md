@@ -1,7 +1,7 @@
 # 001 — Ensembly as the shared log, not a `@vercel/board` SQLite mirror
 
 - **Date:** 2026-11-27
-- **Status:** Proposed / Open Sync Design
+- **Status:** Parked: outside the rebuild scope (10 Dec 2026, see [handoff decisions](../handoff/08-decisions.md)). Was: Proposed / Open Sync Design
 
 ## Decision
 

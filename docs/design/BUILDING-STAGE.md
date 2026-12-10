@@ -1,5 +1,7 @@
 # Building stage
 
+> Rebuild: [docs/handoff/06-design-system.md](../handoff/06-design-system.md) is the current reference. Where this file disagrees with it or with `tokens.ts`, those win.
+
 For the implementer. 3 Dec 2026. The plate is the design that already exists. Tokens and the stage transition stay in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) and [TASTE-SPEC.md](TASTE-SPEC.md).
 
 ## References

@@ -1,5 +1,7 @@
 # Visualizer: token layer and primitives plan
 
+> Rebuild: [docs/handoff/06-design-system.md](../handoff/06-design-system.md) is the current reference. Where this file disagrees with it or with `tokens.ts`, those win.
+
 > This is the plan. `apps/web/src/tokens.css` on main is the truth for what exists today; where the two differ, main wins. Token names below such as `--p-*`, `--bg`, `--surface`, `--fg`, `--primary`, `--ring`, `--edge-control`, `--button-*` and `--ui-*` are planned for token PRs 2 to 6 and are not on main yet.
 
 **Status: revision 3 (palette, fonts and dark mode decided).** Token PR 1 (#76) and 1b (#80) are merged; PRs 2 to 6 follow this plan, and the theme switch goes live in PR 4.

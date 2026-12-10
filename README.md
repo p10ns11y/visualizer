@@ -37,6 +37,7 @@ The dev server listens on `127.0.0.1:5173`.
 
 ## Docs
 
+- [Single-shot rebuild handoff](docs/handoff/README.md)
 - [Architecture layers](docs/ARCHITECTURE-LAYERS.md)
 - [Critical flows](docs/CRITICAL-FLOWS.md)
 - [Test suite](docs/TEST-SUITE.md)
@@ -47,4 +48,4 @@ The dev server listens on `127.0.0.1:5173`.
 
 - [`adaptate`](https://github.com/p10ns11y/adaptate) — `@adaptate/core` and `@adaptate/utils`. Local reading copy: `scripts/fetch-ref.sh adaptate`.
 - [UI SDK](https://ui-sdk.dev) — `@ui-sdk/react` and `@ui-sdk/core` `0.1.0-beta.24`, the components on the screen.
-- [XState](https://xstate.js.org) 6 (`xstate@6.0.0-beta.5`) — the flow graph. Local reading copy: `scripts/fetch-ref.sh xstate`.
+- [XState](https://xstate.js.org) 6 (`xstate@6.0.0-beta.6`) — the flow graph. Local reading copy: `scripts/fetch-ref.sh xstate`.

@@ -1,0 +1,63 @@
+# 8. Decisions and drops
+
+## Decisions and why
+
+**RB** marks a reversible best guess: one follow-up change can overturn it.
+
+| Id | Decision | Why |
+| :--- | :--- | :--- |
+| D1 | XState v6 (latest beta at build time; the repo is on `6.0.0-beta.6`) owns the stage and motion | The flow and back-and-forth handled the complexity well in the first build |
+| D2 | `startPhase` is a pure function, not a machine | PR #88 deleted `startMachine`; a derived phase cannot drift after a restore |
+| D3 | The SDK core is the only path to state; the app, UI SDK, WebMCP, MCP, ACP and `-p` are adapters | One source of truth; every agent path inherits the same behaviour; all application code in one place |
+| D4 | P0 is a thin slice proving SDK, UI SDK, WebMCP and MCP together | Get the spine right before any feature, so no work is wasted |
+| D5 | One npm package whose CLI is also the MCP server, run with `npx` | Same pattern as `npx shadcn@latest mcp`; local, no key |
+| D6 | Package `@p10ns11y/visualizer`, command `visualizer` (RB) | `visualizer` on npm is taken (v3.1.0) |
+| D7 | Config is one local file; no API key | The SDK is a designed API layer, not a hosted service |
+| D8 | ACP starts only from the local process; the harness may be local or reachable | Hosting ACP is hard because it spawns a harness |
+| D9 | Live status in v1: Vercel only; the SI bot over ACP stays read-only (RB) | Smallest useful slice; no provider keys in the Visualizer |
+| D10 | No mode switch in v1 (RB) | Advanced mode is parked; subtract first |
+| D11 | Browser and MCP sessions stay separate in v1 (RB) | Avoids a sync layer; WebMCP covers agents in the browser |
+| D12 | Canvas engine: Excalidraw, light theme with exact token colours | Fixed in the token plan (§2.11) |
+| D13 | ui-sdk for behaviour, shadcn for the look, Tailwind ban lifted | Owner decision, 9 Dec 2026 |
+| D14 | Export stays model-free and network-free; the handoff gains an optional `sheets` key (RB) | Determinism; default bytes unchanged |
+| D15 | Liturgy stays, but reads every state machine through the XState graph export, keeps the hand-written intent oracle, and becomes a required check (RB) | See the verdict below; required means branch protection on `main` |
+| D16 | Hosted tier later: stateless, deterministic, CPU-only, no login, a few free runs per machine | No model calls means no identity to protect |
+
+## What we dropped and why
+
+| Dropped | Why |
+| :--- | :--- |
+| Question stepper, step trail, control bar as the main surface | The canvas-first board replaces them (#79 code impact rows 6 and 18) |
+| Seven fleet-routing cards | Removed in #83; free text never sets "In my words" |
+| `startMachine` | Replaced by `startPhase` in #88 |
+| Simple and advanced mode region | Advanced mode is parked (D10) |
+| "Structure it" model call (#79 S9) and linked prompt tokens (S8) | Parked with advanced mode; no endpoint, no browser secret |
+| Headless MCP over Streamable HTTP with a write token (decision 004) | Replaced by stdio MCP from the npm CLI (D5) |
+| Hand-written component registry (`packages/surface-registry`) | A2UI 1.0 catalog plus `SkillGenerator` from `@a2ui/agent` can replace it when agent-described surfaces arrive; CopilotKit and its Gemini runtime are skipped |
+| Ensembly shared log, Neo4j memory, Chopin adapter, fleet catalog (decisions 001–003, 005) | Not part of the rebuild scope |
+| Per-PR screenshot evidence in git | CI artifacts instead; 801 files under `docs/evidence` |
+| Broad Playwright matrix | A lean critical-path set with `data-lcv` marks |
+
+## Liturgy verdict
+
+Partly worked; did not scale.
+
+```mermaid
+flowchart LR
+  L["148 CI runs, 28 Nov to 9 Dec: 141 pass, 7 fail"] --> F["All 7 failures were setup or lockfile; 0 transition findings"]
+  L --> S["Coverage frozen at flowMachine, 18 states and 60 edges, since 3 Dec"]
+  C["Code roughly tripled"] -.-> S
+  R["startMachine kept outside it, then removed"] -.-> S
+  N["Not a required check: no branch protection"] -.-> L
+```
+
+| Evidence | Meaning |
+| :--- | :--- |
+| #30 | Its oracle was copied from the machine, so a wrong machine passed; rewritten as hand-written intent edges |
+| #39 | Reset dropped the chosen mode and liturgy passed, because the oracle had the same mistake |
+| #29, #54 | Pause and Back bugs lay outside what it checks |
+| #85, #88 | The new start logic was built beside it, never checked by it |
+
+D15 keeps the idea only with the three fixes; if they are not built, drop it.
+
+Next: [9. Voice coverage](09-voice-coverage.md).

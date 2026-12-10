@@ -1,7 +1,7 @@
 # 002 Chopin interop via an MCP adapter
 
 - **Date:** 2026-11-27
-- **Status:** Proposed
+- **Status:** Parked: outside the rebuild scope (10 Dec 2026, see [handoff decisions](../handoff/08-decisions.md)). Was: Proposed
 
 ## Decision
 

@@ -1,5 +1,7 @@
 # Visualizer design and flow build plan
 
+> Rebuild: [docs/handoff/06-design-system.md](../handoff/06-design-system.md) is the current reference. Where this file disagrees with it or with `tokens.ts`, those win.
+
 For the implementer. Implements [TASTE-SPEC.md](TASTE-SPEC.md) and [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md) in three reviewable PRs (D1–D3) on top of main `a86b576` (v0 asking, edit and tools, handoff, and liturgy already merged). A design review covers each PR. 28 Nov 2026 (Europe/Stockholm). This replaces the earlier eight-PR split.
 
 ## Direction in four lines

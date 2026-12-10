@@ -1,5 +1,7 @@
 # Agent rules
 
+The clean-slate rebuild follows [docs/handoff](docs/handoff/README.md); where it differs from a rule here, the handoff wins for the rebuild.
+
 ## Head Plan and Tail Plan
 
 Every change starts with two plans, and both are checked off before the change is called done.
@@ -21,7 +23,7 @@ Read `agent-patterns/<lib>.md` first. Only if that note does not answer, run `sc
 
 Before using ui-sdk, follow the ui-sdk skill in `.agents/skills/ui-sdk`, and read `node_modules/@ui-sdk/react/docs/llms.txt`. To build a new component, also search `node_modules/@ui-sdk/react/docs/core.md` by heading (it is large, so do not read it whole), and read `rendering.md` next to it.
 
-Do not import `@ui-sdk/core/web.css`. Do not add Tailwind, and do not reorder the stylesheets. Do not add the `@ui-sdk/core/layer.css` import the skill suggests.
+Do not import `@ui-sdk/core/web.css`. Tailwind is allowed only as shadcn's base, so shadcn's ui-sdk components can be used as they are (decision of 9 Dec 2026); it reads the token names and adds no colours of its own. Do not reorder the stylesheets. Do not add the `@ui-sdk/core/layer.css` import the skill suggests.
 
 ## One step at a time
 
@@ -55,4 +57,4 @@ Use `/maintain-verification-skill` when the verification map drifts from the scr
 
 Read `agent-patterns/<lib>.md` first. Only if that note does not answer, run `scripts/fetch-ref.sh <lib>`. Never edit files under `repos/`. Never import from `repos/`. Application code keeps importing `xstate`, `@adaptate/core`, and `@adaptate/utils`.
 
-`scripts/fetch-ref.sh` pins `xstate` to tag `xstate@6.0.0-beta.5` and `adaptate` to branch `main`. The clones live under `${XDG_CACHE_HOME:-$HOME/.cache}/visualizer-refs/` and are linked from `repos/<lib>`. Upstream XState `main` is XState 5. A newer v6 tag is a pin change in that script. CI does not run the script and does not need `repos/`.
+The installed `xstate` is `6.0.0-beta.6`. `scripts/fetch-ref.sh` pins the reading copy to tag `xstate@6.0.0-beta.5` and `adaptate` to branch `main`. The clones live under `${XDG_CACHE_HOME:-$HOME/.cache}/visualizer-refs/` and are linked from `repos/<lib>`. Upstream XState `main` is XState 5. A newer v6 tag is a pin change in that script. CI does not run the script and does not need `repos/`.

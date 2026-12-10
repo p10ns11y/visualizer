@@ -1,5 +1,7 @@
 # Visualizer v0 taste spec
 
+> Rebuild: [docs/handoff/06-design-system.md](../handoff/06-design-system.md) is the current reference. Where this file disagrees with it or with `tokens.ts`, those win.
+
 For the implementer. Revised 28 Nov 2026, 22:20 (Europe/Stockholm): paper palette, twelve named gems, gem-tinted motion rather than star glyphs, one question at a time on narrow. Tokens, primitives and the transition choreography live in [DESIGN-SYSTEM.md](DESIGN-SYSTEM.md); the PR order is in [BUILD-PLAN.md](BUILD-PLAN.md); sources are in [refs/README.md](refs/README.md).
 
 The asking layout is wide and narrow (390 px, one question at a time). Editing and choosing tools use that same narrow column: the mockup scales into the leftover height, and the move hint and the tool controls stay on the screen. The last-gap picture is a peridot wash. The gem picture is a swatch of all twelve. Those pictures are not stored in this repo.

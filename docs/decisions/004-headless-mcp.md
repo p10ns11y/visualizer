@@ -1,7 +1,7 @@
 # 004 Headless MCP for outside SI agents
 
 - **Date:** 2026-11-27
-- **Status:** Accepted
+- **Status:** Superseded: MCP now runs over stdio from the npm CLI (10 Dec 2026, see [handoff decisions](../handoff/08-decisions.md)). Was: Accepted
 
 ## Decision
 

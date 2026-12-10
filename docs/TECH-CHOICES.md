@@ -842,3 +842,10 @@ stateDiagram-v2
 ### Tail Plan
 
 - [x] Record the lookup. Update `docs/CRITICAL-FLOWS.md` and `.cursor/skills/verify-visualizer/`. Leave `flowMachine`, the handoff digests and the TTV baseline in place. Tokens and contrast specs stay with the CSS-lint worker.
+
+## Single-shot rebuild handoff
+
+- **Chosen:** One docs pack, `docs/handoff/`, as the single input for a clean-slate rebuild, with a removal plan instead of deletions.
+- **Why:** The same pack goes to three builders; older docs carried outdated and conflicting decisions.
+- **Basis:** Lookups on 2026-12-10: `npm view visualizer` (taken, 3.1.0), `npm view xstate dist-tags` (beta `6.0.0-beta.12`), `npm view @agentclientprotocol/sdk` (2.14.0), and the A2UI 1.0 setup page at a2ui.open.bot/start.
+- **Latest trends checked before choosing:** Yes, for distribution: compared an npx CLI that doubles as the MCP server (shadcn), per-server packages, Docker images and a hosted remote endpoint.

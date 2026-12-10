@@ -1,7 +1,7 @@
 # 003 Ensembly pulse alignment audit
 
 - **Date:** 2026-11-27
-- **Status:** The three drifts below are resolved in the Canon 1 slice. The comparison itself is unchanged.
+- **Status:** Parked: outside the rebuild scope (10 Dec 2026, see [handoff decisions](../handoff/08-decisions.md)). Was: The three drifts below are resolved in the Canon 1 slice. The comparison itself is unchanged.
 
 ## What was compared
 

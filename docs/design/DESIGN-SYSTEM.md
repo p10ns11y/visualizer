@@ -1,5 +1,7 @@
 # Visualizer design system and interactive flow
 
+> Rebuild: [docs/handoff/06-design-system.md](../handoff/06-design-system.md) is the current reference. Where this file disagrees with it or with `tokens.ts`, those win.
+
 For the implementer. 28 Nov 2026, 22:20 (Europe/Stockholm), against main `a86b576`. Taste and layouts: [TASTE-SPEC.md](TASTE-SPEC.md). PR order: [BUILD-PLAN.md](BUILD-PLAN.md). Sources: [refs/README.md](refs/README.md). Gem swatches are the twelve token colours.
 
 Guidance used: the `modern-web-guidance` guides `motion`, `same-document-transitions`, `animate-element-entry-exit`, `animate-to-intrinsic-sizes`, `carousel`, `dialog`, `scrollability-affordance-hints` and `performance` ([package](https://www.npmjs.com/package/modern-web-guidance)), the [ui-sdk.dev](https://ui-sdk.dev/docs) docs, the [React 19.3 release](https://react.dev/blog/2026/09/09/react-19-3) and [Motion's docs](https://motion.dev/docs). Browser support notes come from those guides.
@@ -106,7 +108,7 @@ Fallbacks: `Georgia, serif`; `ui-sans-serif, system-ui, sans-serif`; `ui-monospa
 | `--dur-press` | 120 ms | Press, focus ring |
 | `--dur-move` | 220 ms | Select, gap, log, control state, step slide, gem bloom |
 | `--dur-morph` | 280 ms | Preview morph, sheet in |
-| `--dur-stage` | 380 ms | Stage change: the only value over about 300 ms |
+| `--dur-stage` | 240 ms | Stage change (value in `tokens.ts`) |
 | `--dur-reduce` | 80 ms | Opacity or colour only under reduced motion |
 
 ## 1.7 Gem motion (sprites, glows, blooms)

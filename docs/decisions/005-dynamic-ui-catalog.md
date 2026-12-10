@@ -1,7 +1,7 @@
 # 005 Dynamic catalog under the XState owner
 
 - **Date:** 2026-11-27
-- **Status:** Accepted
+- **Status:** Superseded: the fleet catalog is dropped; an A2UI catalog comes later (10 Dec 2026, see [handoff decisions](../handoff/08-decisions.md)). Was: Accepted
 
 ## Decision
 

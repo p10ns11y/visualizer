@@ -1,0 +1,96 @@
+# 6. Design system
+
+Order: tokens, then components, then screens. No screen is styled on its own. Source of truth stays `packages/core/src/view/tokens.ts`; `pnpm tokens:write` generates `tokens.css` with `light-dark()` values and a hex fallback.
+
+```mermaid
+flowchart LR
+  T["tokens.ts: every colour is light and dark"] -->|"tokens:write"| CSS["tokens.css custom properties"]
+  CSS --> TW["Tailwind theme and shadcn variables map to the same names"]
+  TW --> C["Components: ui-sdk and shadcn"]
+  C --> S["Screens"]
+  T --> JS["Motion helpers and tests read the same numbers"]
+  LINT["Token lint and contrast tests"] --> T
+```
+
+## Colour
+
+| Token | Light | Dark | Role |
+| :--- | :--- | :--- | :--- |
+| `--paper` | `#F3EDE4` | `#16120D` | Page |
+| `--card` | `#FFF9F0` | `#221D18` | Cards, frame, bars |
+| `--inset` | `#F6F0E5` | `#1C1712` | Inset panels, log strip |
+| `--tint` | `#E2EEE7` | `#172F2A` | Selected fill, quiet chips |
+| `--teal` | `#0F5C50` | `#55AA9A` | The only primary and selected accent; focus outline |
+| `--on-teal` | `#FFF9F0` | `#081613` | Text on teal |
+| `--line-ui` | `#5E8782` | `#658E89` | Edge of interactive controls (3:1) |
+| `--warm-line` | `#E3D9C9` | `#322D26` | Decorative 1 px border |
+| `--ink` | `#1F1B16` | `#F1ECE4` | Text |
+| `--muted` | `#5E574C` | `#BBB3A6` | Secondary text |
+
+## Gems
+
+Twelve jewel tones for stages, actors and moments. Mid paints sprites, pips, borders and glows; light is a wash that can hold ink; glow is the halo.
+
+| Gem | Meaning | Light mid / light | Dark mid / light |
+| :--- | :--- | :--- | :--- |
+| Sapphire | Stage: asking | `#3A5680` / `#CAD4E2` | `#7094C8` / `#223043` |
+| Emerald | Stage: editing | `#2A6840` / `#C9E3D3` | `#65AA7B` / `#1C3624` |
+| Amethyst | Stage: choosing tools | `#6A4A78` / `#DACDDF` | `#A985B9` / `#37293E` |
+| Topaz | Stage: building | `#8F5A22` / `#E7D7C6` | `#C78E56` / `#3F2A16` |
+| Pearl | Stage: done | `#7E756A` / `#E4DCCF` | `#A79D90` / `#342E26` |
+| Garnet | Actor: you | `#6E3336` / `#E2CBCC` | `#BC7173` / `#412727` |
+| Aquamarine | Actor: agent | `#1E6A72` / `#C6E3E6` | `#56A7B0` / `#103539` |
+| Peridot | Open decision | `#5F702C` / `#DDE3C9` | `#94A860` / `#2B3318` |
+| Citrine | First answer | `#8F7A18` / `#E9E2C4` | `#BCA753` / `#362F10` |
+| Ruby | Stop and error | `#9A3A48` / `#E4C9CD` | `#D06D78` / `#432528` |
+| Onyx | Paused | `#3A3530` / `#D6D3CE` | `#7F7973` / `#332E2A` |
+| Rose quartz | Template change | `#9A606C` / `#DFCDD1` | `#C78693` / `#40272C` |
+
+The original reference sheet shows the intended palette; where it differs, `tokens.ts` is what ships.
+
+![Gems reference sheet](../diagrams/gems-reference.png)
+
+![Gems as shipped, light and dark](../diagrams/gems.png)
+
+### Rules
+
+- Teal fills one control per screen.
+- Gem mid is never text or a control fill. Citrine is never behind type.
+- Selected is never colour alone: a thicker edge, an inset ring or a check goes with it.
+- Ink and muted on every surface and gem light wash: 4.5:1 or more, both themes. Control edges: 3:1.
+
+## Type
+
+| Token | Family | Use |
+| :--- | :--- | :--- |
+| `--font-display` | Newsreader | Product name, questions |
+| `--font-ui` | Inter | The UI |
+| `--font-mono` | JetBrains Mono | Ids, counts, keys, log |
+
+Self-hosted through `@fontsource`, Latin subset, `font-display: swap`. Sizes: display 1.5 rem (1.375 rem narrow), question 1 rem, UI 0.9375 rem. No text below 12 px. Instrument Sans is an open question, not a decision.
+
+## Space, radius, elevation
+
+| Token | Value |
+| :--- | :--- |
+| `--space-1` … `--space-7` | 4, 8, 12, 16, 20, 24, 32 px (4 px grid) |
+| Screen padding | 24 px wide, 12 px narrow |
+| `--r-chip` / `--r-card` / `--r-frame` | 999 / 16 / 20 px |
+| Targets | 44 px or more at 720 px and below |
+| `--shadow-soft` | Frame, rail and sheet only |
+
+## Motion
+
+| Token | Value |
+| :--- | :--- |
+| `--ease-out` | `cubic-bezier(0.16, 1, 0.3, 1)` |
+| `--ease-settle` | `linear(0, 0.42 12%, 0.86 28%, 1.04 44%, 0.99 60%, 1)` |
+| `--dur-press` / `--dur-move` / `--dur-morph` / `--dur-stage` | 120 / 220 / 280 / 240 ms |
+| `--dur-reduce` | 80 ms, opacity or colour only |
+| Bursts | 600 ms (agent 500 ms), 40 ms stagger |
+
+## Components
+
+ui-sdk (`@ui-sdk/react`) for behaviour and agent actions; shadcn for the look, with the Tailwind ban lifted so shadcn's ui-sdk components can be used as they are. Every component reads tokens, never raw colours (token lint). Dark mode follows the system, with a light or dark override in Settings.
+
+Next: [7. Build prompts](07-build-prompts.md).
