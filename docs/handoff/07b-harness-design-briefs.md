@@ -48,7 +48,7 @@ UI, UX and components are left open so each harness thinks independently. Nothin
 | The acceptance results (AC-01 to AC-19) and the P0 contract test | Same bar for all three |
 | A list of token gaps found, proposed as additions, never as overrides | Keeps one design system across the remix |
 | A verdict on the two options above: Qwen-SVG editable SVG on the canvas, and the A2UI-to-shadcn renderer tried | Feeds D20 and the canvas decision |
-| For each of D21 to D27: the option taken; if not the recommendation, the evidence |
+| For each of D21 to D27: the option taken; if not the recommendation, the evidence | Lets the comparison line the builds up on the decision rows |
 | The alias table and gap-rule table used, and the shared neutral fixture output, committed next to the handoff hashes | Keeps handoff bytes comparable |
 | A findings table for the shared library (shadcn + ui-sdk, A2UI and AG-UI, adaptate): what worked, what broke, proposed changes | Feeds the shared foundation |
 
