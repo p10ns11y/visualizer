@@ -16,7 +16,7 @@ flowchart LR
 
 ## How the builder decides
 
-Check each candidate against the preserved external example links below. Code those examples show as needed stays. Code they do not represent, and that the new design does not need, is a deletion candidate. Deletion still waits for the owner's go.
+Check each candidate against the preserved external example links below, first the ui-sdk and vercel-labs/ui examples. Code those examples show as needed stays. Code they do not represent, and that the new design does not need, is a deletion candidate. Deletion still waits for the owner's go.
 
 | Example | Link | What it shows as needed |
 | :--- | :--- | :--- |
@@ -25,16 +25,37 @@ Check each candidate against the preserved external example links below. Code th
 | A2UI spec and basic catalog | <https://a2ui.org/specification/v1.0-a2ui/>, <https://a2ui.org/specification/v0.9.1-basic-catalog-implementation-guide/> | Message shapes and the catalog props `surface-registry` already follows |
 | json-render A2UI notes | <https://json-render.dev/docs/a2ui>, <https://json-render.dev/docs/registry> | A registry-backed renderer for agent-described UI |
 | shadcn A2UI renderers (options) | <https://www.npmjs.com/package/a2ui-shadcn>, <https://www.npmjs.com/package/@anycms/a2ui-react-shadcn>, <https://a2ui-sdk.js.org/> | Rendering A2UI through shadcn components |
-| ui-sdk | <https://github.com/vercel-labs/ui>, [operate example](https://github.com/vercel-labs/ui/blob/d55a1d82/apps/docs/components/home-operate.tsx), [agent benchmark](https://github.com/vercel-labs/ui/blob/main/benchmarks/agent/README.md) | Behaviour primitives and agent operation of the UI |
+| vercel-labs/ui (ui-sdk source) | <https://github.com/vercel-labs/ui> | Behaviour primitives and agent operation of the UI; see the design references below |
 | adaptate | <https://github.com/p10ns11y/adaptate>, <https://adaptate-site.vercel.app> | Boundary parsing and stream validation |
 | live-engine | <https://github.com/p10ns11y/plugins/tree/main/live-engine> | How each build prompt runs |
 | Ensembly (setup-prompt distribution) | <https://github.com/thecuriousts/ensembly> | Partners install by giving their harness a setup prompt |
 | Vercel deployment status | <https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url> | The read-only status the Connections sheet shows in v1 |
-| "Vercel Loopsy bot" (transcription unclear) | Named on the call, link not found | Not used to decide anything until a link is confirmed |
+| "Vercel Loopsy bot" (transcription unclear) | Named on the call, link not found | Neither the refs README nor the transcript ties it to vercel-labs/ui, so that match is not confirmed |
+
+Design and example references, from [`docs/design/refs/README.md`](https://github.com/p10ns11y/visualizer/tree/main/docs/design/refs) (notes are that README's own). The ui-sdk and vercel-labs/ui examples are the main keep-or-delete reference for the pruning pass.
+
+| Reference | Link | Note from the refs README |
+| :--- | :--- | :--- |
+| ui-sdk.dev home | <https://ui-sdk.dev> | Large grotesque headline, hairline boxes, `/wait-what` callout, numbered diagram callouts; behaviors shown as live controls (Color Picker, Tabs, Toolbar, Timeline). Owns micro-labels, hairlines, numbered callouts |
+| ui-sdk.dev docs | <https://ui-sdk.dev/docs> | Three-column docs shell, tracked mono section labels, "Copy Prompt" blocks |
+| ui-sdk.dev agents | <https://ui-sdk.dev/docs/agents> | Agent pages sit beside Permissions, Observe Changes, History and Undo, WebMCP |
+| History and Undo | <https://ui-sdk.dev/docs/agents/connect-an-agent/history-and-undo> | `createHistory(agent)` records value changes with `source`; `undoSource("agent")` reverts only the agent; `elementOf(ref)` points at a control |
+| Observe Changes | <https://ui-sdk.dev/docs/agents/connect-an-agent/observe-changes> | `agent.subscribe` reports `source` (mouse, keyboard, agent, programmatic) for the log's human/agent mark |
+| React Tabs | <https://ui-sdk.dev/docs/react/components/tabs> | Preview / Code switch with a reset control; "Keyboard navigation" checklist per component |
+| UI SDK home, "Operate" block | <https://github.com/vercel-labs/ui/blob/d55a1d82/apps/docs/components/home-operate.tsx> | Paced agent steps: set the active ring, wait about 650 ms, then `act`; list changed labels afterwards |
+| Agent benchmark screen | <https://github.com/vercel-labs/ui/blob/main/benchmarks/agent/README.md> | Settings screen with tabs, a confirm dialog and an accordion that an agent drives in 2 calls |
+| uisdk-ideas (kapishdima) | <https://github.com/kapishdima/uisdk-ideas> | Every field the agent changed is tinted and the header says "Changed by the agent"; one Undo for the whole agent run; `data-agent-confirm` asks first; `data-agent-secret` fields are never read back |
+| v0 | <https://v0.dev> | Question-led start, starter chips, a real page inside a frame |
+| Framer site generator | <https://www.framer.com/> | Left rail + live viewport frame; agent activity beside the work; one saturated action (the Framer site itself: not used) |
+| Linear | <https://linear.app> | Density, scarce colour, rounded product frame |
+| Bolt | <https://bolt.new> | One accent on the primary action; kind chips |
+| Lovable | <https://lovable.dev> | Soft elevation under one focal surface |
+| Figma | <https://www.figma.com> | Not used (marketing hero, cookie dialog) |
+| Arc | <https://arc.net> | Not used (farewell page) |
 
 ## Kept, not candidates
 
-This pack; `packages/liturgy/**` (re-grounded in P2, see D15 in [8](08-decisions.md)); `packages/surface-registry/**` (seed of the A2UI catalog); `docs/diagrams/gems-reference.png`, `docs/diagrams/gems.png`, `docs/design/TOKENS.md`, `CREDITS.md`, `agent-patterns/*`, `.agents/skills/ui-sdk/**`, `skills-lock.json`; the keepers that move into the P0 tree: `packages/core/src/view/tokens.ts`, `scripts/write-tokens.ts`, `scripts/check-tokens.mjs` with its allow list and fixtures, `packages/core/src/start/{phase,schema}.ts`, `packages/core/src/persist/session.ts`, `packages/core/src/flow/intent-oracle.ts`, `packages/core/src/handoff/{export,skeleton,walk,paths}.ts`, `apps/web/src/allow.ts`, `apps/web/src/agent.ts`; and `scripts/check-pr-body.sh`, `scripts/check-pr-body-test.sh`, `scripts/fetch-ref.sh`, `scripts/test-mbt.ts`, `scripts/verify-formal.ts`, `scripts/verify-mermaid.ts`, `scripts/handoff/check-determinism.mjs`, `scripts/ttv/**`.
+This pack; `packages/liturgy/**` (re-grounded in P2, see D15 in [8](08-decisions.md)); `packages/surface-registry/**` (seed of the A2UI catalog); `docs/diagrams/gems-reference.png`, `docs/diagrams/gems.png`, `docs/design/TOKENS.md`, `docs/design/refs/README.md` (the example source), `CREDITS.md`, `agent-patterns/*`, `.agents/skills/ui-sdk/**`, `skills-lock.json`; the keepers that move into the P0 tree: `packages/core/src/view/tokens.ts`, `scripts/write-tokens.ts`, `scripts/check-tokens.mjs` with its allow list and fixtures, `packages/core/src/start/{phase,schema}.ts`, `packages/core/src/persist/session.ts`, `packages/core/src/flow/intent-oracle.ts`, `packages/core/src/handoff/{export,skeleton,walk,paths}.ts`, `apps/web/src/allow.ts`, `apps/web/src/agent.ts`; and `scripts/check-pr-body.sh`, `scripts/check-pr-body-test.sh`, `scripts/fetch-ref.sh`, `scripts/test-mbt.ts`, `scripts/verify-formal.ts`, `scripts/verify-mermaid.ts`, `scripts/handoff/check-determinism.mjs`, `scripts/ttv/**`.
 
 ## First change in the pass
 
@@ -56,7 +77,6 @@ Replace `packages/core/src/handoff/fixtures/hard-problem.json` and `hard-problem
 | `docs/ARCHITECTURE-LAYERS.md`, `docs/CRITICAL-FLOWS.md`, `docs/TEST-SUITE.md` | 3 | Duplicates of [5](05-mechanics.md), [3](03-feature-specs.md) and [7](07-build-prompts.md); rewrite after P9 rather than delete if still useful |
 | `docs/decisions/001` to `007` | 7 | Superseded or out of scope (see [8](08-decisions.md)); keep any an example link still needs |
 | `docs/design/BUILD-PLAN.md`, `TASTE-SPEC.md`, `BUILDING-STAGE.md`, `DESIGN-SYSTEM.md`, `TOKEN-LAYER-PLAN.md` | 5 | Plans for the old screens; [6](06-design-system.md) carries what still holds |
-| `docs/design/refs/README.md` | 1 | Reference lock for v0; its ui-sdk links are preserved above |
 | `docs/diagrams/asking-handoff.svg`, `fallback-tiers.svg`, `shared-state.svg` | 3 | Old flow diagrams |
 | `docs/diagrams/design-tokens.{mmd,png,svg}` | 3 | Regenerate from `tokens.ts` |
 

@@ -40,11 +40,32 @@ flowchart LR
 | A2UI spec and basic catalog | <https://a2ui.org/specification/v1.0-a2ui/>, <https://a2ui.org/specification/v0.9.1-basic-catalog-implementation-guide/> | Message shapes and the catalog props `surface-registry` already follows |
 | json-render A2UI notes | <https://json-render.dev/docs/a2ui>, <https://json-render.dev/docs/registry> | A registry-backed renderer for agent-described UI |
 | shadcn A2UI renderers (options) | <https://www.npmjs.com/package/a2ui-shadcn>, <https://www.npmjs.com/package/@anycms/a2ui-react-shadcn>, <https://a2ui-sdk.js.org/> | Rendering A2UI through shadcn components |
-| ui-sdk | <https://github.com/vercel-labs/ui>, [operate example](https://github.com/vercel-labs/ui/blob/d55a1d82/apps/docs/components/home-operate.tsx), [agent benchmark](https://github.com/vercel-labs/ui/blob/main/benchmarks/agent/README.md) | Behaviour primitives and agent operation of the UI |
+| vercel-labs/ui (ui-sdk source) | <https://github.com/vercel-labs/ui> | Behaviour primitives and agent operation of the UI; see the design references below |
 | adaptate | <https://github.com/p10ns11y/adaptate>, <https://adaptate-site.vercel.app> | Boundary parsing and stream validation |
 | live-engine | <https://github.com/p10ns11y/plugins/tree/main/live-engine> | How each build prompt runs |
 | Ensembly (setup-prompt distribution) | <https://github.com/thecuriousts/ensembly> | Partners install by giving their harness a setup prompt |
 | Vercel deployment status | <https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url> | The read-only status the Connections sheet shows in v1 |
-| "Vercel Loopsy bot" (transcription unclear) | Named on the call, link not found | Not used to decide anything until a link is confirmed |
+| "Vercel Loopsy bot" (transcription unclear) | Named on the call, link not found | Neither the refs README nor the transcript ties it to vercel-labs/ui, so that match is not confirmed |
+
+Design and example references, from [`docs/design/refs/README.md`](https://github.com/p10ns11y/visualizer/tree/main/docs/design/refs) (notes are that README's own). The ui-sdk and vercel-labs/ui examples are the main keep-or-delete reference for the pruning pass.
+
+| Reference | Link | Note from the refs README |
+| :--- | :--- | :--- |
+| ui-sdk.dev home | <https://ui-sdk.dev> | Large grotesque headline, hairline boxes, `/wait-what` callout, numbered diagram callouts; behaviors shown as live controls (Color Picker, Tabs, Toolbar, Timeline). Owns micro-labels, hairlines, numbered callouts |
+| ui-sdk.dev docs | <https://ui-sdk.dev/docs> | Three-column docs shell, tracked mono section labels, "Copy Prompt" blocks |
+| ui-sdk.dev agents | <https://ui-sdk.dev/docs/agents> | Agent pages sit beside Permissions, Observe Changes, History and Undo, WebMCP |
+| History and Undo | <https://ui-sdk.dev/docs/agents/connect-an-agent/history-and-undo> | `createHistory(agent)` records value changes with `source`; `undoSource("agent")` reverts only the agent; `elementOf(ref)` points at a control |
+| Observe Changes | <https://ui-sdk.dev/docs/agents/connect-an-agent/observe-changes> | `agent.subscribe` reports `source` (mouse, keyboard, agent, programmatic) for the log's human/agent mark |
+| React Tabs | <https://ui-sdk.dev/docs/react/components/tabs> | Preview / Code switch with a reset control; "Keyboard navigation" checklist per component |
+| UI SDK home, "Operate" block | <https://github.com/vercel-labs/ui/blob/d55a1d82/apps/docs/components/home-operate.tsx> | Paced agent steps: set the active ring, wait about 650 ms, then `act`; list changed labels afterwards |
+| Agent benchmark screen | <https://github.com/vercel-labs/ui/blob/main/benchmarks/agent/README.md> | Settings screen with tabs, a confirm dialog and an accordion that an agent drives in 2 calls |
+| uisdk-ideas (kapishdima) | <https://github.com/kapishdima/uisdk-ideas> | Every field the agent changed is tinted and the header says "Changed by the agent"; one Undo for the whole agent run; `data-agent-confirm` asks first; `data-agent-secret` fields are never read back |
+| v0 | <https://v0.dev> | Question-led start, starter chips, a real page inside a frame |
+| Framer site generator | <https://www.framer.com/> | Left rail + live viewport frame; agent activity beside the work; one saturated action (the Framer site itself: not used) |
+| Linear | <https://linear.app> | Density, scarce colour, rounded product frame |
+| Bolt | <https://bolt.new> | One accent on the primary action; kind chips |
+| Lovable | <https://lovable.dev> | Soft elevation under one focal surface |
+| Figma | <https://www.figma.com> | Not used (marketing hero, cookie dialog) |
+| Arc | <https://arc.net> | Not used (farewell page) |
 
 Repo history cited: [#14](https://github.com/p10ns11y/visualizer/pull/14), [#29](https://github.com/p10ns11y/visualizer/pull/29), [#30](https://github.com/p10ns11y/visualizer/pull/30), [#39](https://github.com/p10ns11y/visualizer/pull/39), [#54](https://github.com/p10ns11y/visualizer/pull/54), [#79](https://github.com/p10ns11y/visualizer/issues/79), [#85](https://github.com/p10ns11y/visualizer/pull/85), [#88](https://github.com/p10ns11y/visualizer/pull/88), [#89](https://github.com/p10ns11y/visualizer/issues/89), [#91](https://github.com/p10ns11y/visualizer/pull/91).
