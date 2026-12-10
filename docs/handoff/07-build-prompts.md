@@ -2,6 +2,8 @@
 
 Run one prompt per pass. Do not start the next until the current one's verification command exits 0 on CI. Every prompt gets this pack as context and follows the same rules: subtract first, deletable seams, near-zero comments, normal commits.
 
+Run each prompt the way the [live-engine skill](https://github.com/p10ns11y/plugins/tree/main/live-engine) describes: the prompt is the one live working set; stay in focus mode; add no extra specialists; verify claims and run the verification command before anything irreversible (merge, delete, publish); then compact before the next prompt.
+
 ```mermaid
 flowchart TB
   P0["P0 Thin slice: SDK + UI SDK + WebMCP + MCP"] --> P1["P1 Design system"]
