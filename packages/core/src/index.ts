@@ -100,7 +100,8 @@ export { applySession, contextEventTypes, createSession, sessionMachine } from "
 export type { ContextEvent, SessionEvent, SessionState } from "./flow/session.js";
 export { onStartScreen, startPhase } from "./start/phase.js";
 export type { StartPhase } from "./start/phase.js";
-export type { Start } from "./start/schema.js";
+export { attachAccept, attachmentLimit, emptyStart, refuseAttachment } from "./start/schema.js";
+export type { AttachRefusal, Attachment, AttachmentMeta, Start } from "./start/schema.js";
 export {
   FlowEventSchema,
   FlowLogEntrySchema,

@@ -1,4 +1,24 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page } from "@playwright/test";
+
+const axeTags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
+
+export async function animationsIdle(page: Page) {
+  await expect
+    .poll(async () => page.evaluate(() => document.getAnimations().filter((item) => item.playState === "running").length))
+    .toBe(0);
+}
+
+/** Every axe run waits until no animation is running, so a fade in progress cannot fail contrast. */
+export async function analyze(page: Page, skip: string[] = []) {
+  await animationsIdle(page);
+  return new AxeBuilder({ page }).withTags(axeTags).disableRules(skip).analyze();
+}
+
+export async function expectClean(page: Page, label?: string, skip: string[] = []) {
+  const results = await analyze(page, skip);
+  expect(results.violations, label).toEqual([]);
+}
 
 export const stages = ["asking", "editing", "choosingTools", "building", "done"] as const;
 

@@ -111,6 +111,105 @@
   pointer-events: none;
 }
 
+.start-files {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.start-file {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-2) 0 var(--space-3);
+  background: var(--inset);
+  border: 1px solid var(--line-ui);
+  border-radius: var(--r-card);
+  color: var(--ink);
+  max-width: 100%;
+}
+
+.start-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.start-file-meta {
+  flex: none;
+  font-size: var(--size-micro);
+  color: var(--muted);
+}
+
+.start-file button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-card);
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.start-file button:hover {
+  background: var(--card);
+}
+
+.start-refused {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--inset);
+  border: 1px solid var(--line-ui);
+  border-radius: var(--r-card);
+  color: var(--ink);
+  font-size: var(--size-ui);
+}
+
+.start-tools {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.start-tools button {
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid var(--line-ui);
+  border-radius: var(--r-card);
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  cursor: pointer;
+}
+
+.start-tools button:hover {
+  background: var(--inset);
+}
+
+.start-tools button[aria-pressed="true"] {
+  background: var(--tint);
+  border: 1.5px solid var(--teal);
+}
+
+.start-tools button:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+
+.start-privacy {
+  margin: var(--space-2) 0 0;
+  font-size: var(--size-micro);
+  color: var(--muted);
+}
+
 .start .starter-cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -206,9 +305,10 @@
 }
 
 .start-thumb .wire {
-  zoom: 0.4;
-  width: 250%;
-  height: 250%;
+  font-family: sans-serif;
+  zoom: 0.32;
+  width: 312.5%;
+  height: 312.5%;
   box-shadow: none;
   overflow: hidden;
 }
@@ -289,6 +389,12 @@
 
   .start-thumb {
     height: 72px;
+  }
+
+  .start-thumb .wire {
+    zoom: 0.24;
+    width: 416.7%;
+    height: 416.7%;
   }
 }
 

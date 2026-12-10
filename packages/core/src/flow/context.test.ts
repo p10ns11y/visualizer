@@ -27,7 +27,7 @@ describe("context", () => {
     expect(isEmptyContext(make({ tools: toggleTool(emptyContext.tools, "react") }))).toBe(false);
     expect(isEmptyContext(make({ modelId: "local" }))).toBe(false);
     expect(isEmptyContext(make({ template: { id: "boilerplate", use: "trim" } }))).toBe(false);
-    expect(isEmptyContext(make({ start: { draft: "a bakery" } }))).toBe(false);
+    expect(isEmptyContext(make({ start: { draft: "a bakery", attachments: [] } }))).toBe(false);
   });
 
   it("reports a change only when it overwrites something already held", () => {
@@ -38,7 +38,7 @@ describe("context", () => {
     expect(changedContext(held, make({ ...held, decisions: decide(held.decisions, "hosting", "own-server") }))).toBe(true);
     expect(changedContext(held, make({ ...held, decisions: {} }))).toBe(true);
     expect(changedContext(held, make({ ...held, decisions: decide(held.decisions, "layout", "grid") }))).toBe(false);
-    const typed = make({ start: { draft: "a bakery" } });
+    const typed = make({ start: { draft: "a bakery", attachments: [] } });
     expect(changedContext(emptyContext, typed)).toBe(false);
     expect(changedContext(typed, emptyContext)).toBe(true);
   });

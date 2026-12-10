@@ -1,8 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { open } from "./support.js";
+import { expectClean, open } from "./support.js";
 
-const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 
 test("choice cards are at least 44 pixels on every side", async ({ page }) => {
   await open(page);
@@ -50,13 +48,7 @@ test("axe stays clean at 1280, 390 and 360 with own words open", async ({ page }
     const field = page.getByLabel("Describe what you are making");
     await expect(field).toBeVisible();
     await field.fill("A seed-swap board for one street.");
-    await expect
-      .poll(async () =>
-        page.evaluate(() => document.getAnimations().filter((item) => item.playState === "running").length),
-      )
-      .toBe(0);
-    const results = await new AxeBuilder({ page }).withTags(tags).analyze();
-    expect(results.violations, `${viewport.width}x${viewport.height}`).toEqual([]);
+    await expectClean(page, `${viewport.width}x${viewport.height}`);
   }
 });
 

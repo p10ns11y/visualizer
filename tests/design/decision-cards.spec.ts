@@ -1,8 +1,6 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { narrow, open, overlaps, type Box } from "./support.js";
+import { expectClean, narrow, open, overlaps, type Box } from "./support.js";
 
-const tags = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 const hostingQuestion = "Where is it served?";
 
 async function toEditingWebsite(page: Page) {
@@ -87,11 +85,7 @@ test("axe stays clean at 1280, 390 and 360 with a decided card and its note", as
     await page.getByRole("radio", { name: "Own server", exact: true }).click();
     await page.getByRole("button", { name: "Add a note", exact: true }).click();
     await page.getByLabel("Note").fill("Behind the VPN.");
-    await expect
-      .poll(async () => page.evaluate(() => document.getAnimations().filter((item) => item.playState === "running").length))
-      .toBe(0);
-    const results = await new AxeBuilder({ page }).withTags(tags).analyze();
-    expect(results.violations, `${viewport.width}x${viewport.height}`).toEqual([]);
+    await expectClean(page, `${viewport.width}x${viewport.height}`);
   }
 });
 

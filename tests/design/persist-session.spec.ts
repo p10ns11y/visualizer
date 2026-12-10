@@ -250,6 +250,24 @@ test("the status expires after about nine seconds and pauses on hover", async ({
   await expect(undoButton(page)).toHaveCount(0);
 });
 
+test("the stage heading holds focus in the same commit that shows the stage", async ({ page }) => {
+  await open(page);
+  await choose(page, "Web app");
+  await choose(page, "Users");
+  await page.evaluate(() => {
+    const line = document.querySelector("#stage-line");
+    (window as unknown as { focusAtDone: Promise<string> }).focusAtDone = new Promise((resolve) => {
+      new MutationObserver(() => {
+        if (line?.getAttribute("data-stage") === "done") resolve(document.activeElement?.tagName ?? "");
+      }).observe(line as Element, { attributes: true });
+    });
+  });
+  const stop = page.getByRole("button", { name: "Stop", exact: true });
+  if ((page.viewportSize()?.width ?? 1280) < 390) await stop.dispatchEvent("click");
+  else await stop.click();
+  expect(await page.evaluate(() => (window as unknown as { focusAtDone: Promise<string> }).focusAtDone)).toBe("H2");
+});
+
 test("the status waits while Undo has keyboard focus", async ({ page }) => {
   await open(page);
   await reachDone(page);

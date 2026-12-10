@@ -1,6 +1,5 @@
-import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { openStart } from "./support.js";
+import { expectClean, openStart } from "./support.js";
 
 const sizes = [
   { width: 1280, height: 800 },
@@ -48,13 +47,7 @@ for (const size of sizes) {
     expect((editor?.y ?? 0) + (editor?.height ?? 0)).toBeLessThanOrEqual(size.height);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
-    await expect
-      .poll(async () => page.evaluate(() => document.getAnimations().filter((item) => item.playState === "running").length))
-      .toBe(0);
-    const results = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"])
-      .analyze();
-    expect(results.violations).toEqual([]);
+    await expectClean(page, `${size.width}x${size.height}`);
   });
 }
 

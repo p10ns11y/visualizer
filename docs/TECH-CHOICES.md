@@ -791,7 +791,7 @@ All are workspace-private and not published: `packages/core/src/decide/cards.ts`
 
 ## Start screen and the start machine
 
-- **Chosen:** `Context.start.draft` holds the typed text, persisted under the same key and version 1 with a schema default, so older saves load unchanged. `startPhase(context)` derives `empty`, `drafting`, `picked` or `refining`; `startMachine` is a XState v6 model of the same four phases, tested against the derivation with `getShortestPaths`. The start screen shows for `empty` and `drafting`. `TEXT_CHANGED` is a context event in `sessionMachine`, so the flow machine is untouched. A `WORDS` event on What with no held choice lands in `start.draft` instead of being dropped, and the draft carries into In my words when that is picked. The prompt is the `@ui-sdk/react/token-input` component and the cards are the SDK `RadioGroup` with the thumbnail outside the label so names stay exact. The heading `h1` is the focus target when the stage line is hidden. Attachments are left to S2.
+- **Chosen:** `Context.start.draft` holds the typed text, persisted under the same key and version 1 with a schema default, so older saves load unchanged. `startPhase(context)` derives `empty`, `drafting`, `picked` or `refining`; `startMachine` was a XState v6 model of the same four phases (removed in S2, see "One input slot"). The start screen shows for `empty` and `drafting`. `TEXT_CHANGED` is a context event in `sessionMachine`, so the flow machine is untouched. A `WORDS` event on What with no held choice lands in `start.draft` instead of being dropped, and the draft carries into In my words when that is picked. The prompt is the `@ui-sdk/react/token-input` component and the cards are the SDK `RadioGroup` with the thumbnail outside the label so names stay exact. The heading `h1` is the focus target when the stage line is hidden. Attachments are left to S2.
 - **Why:** A derived phase keeps one source of truth, and the machine proves every phase is reachable and agrees with it. Typing must not pick a type, so free text stays out of `answers` until In my words is chosen. Only `draft` is stored because nothing else has a consumer yet.
 - **Basis:** `@ui-sdk/react@0.1.0-beta.24` token-input and radio docs read from the installed package, XState `6.0.0-beta.6`, and Sensory's S1 spec (`SENSORY-DESK-spec-S1.md`). Fleet confirmed decisions 1, 2 and 5 on 9 Dec 2026.
 - **Latest trends checked before choosing:** Yes, on 2026-12-09, before the edit. Compared a controlled TokenInput with a plain textarea (the SDK input gives undo, paste and later tokens for S2) and a stored phase field with a derived phase (a stored field could disagree with `answers`). No package was added.
@@ -805,3 +805,40 @@ All are workspace-private and not published: `packages/core/src/decide/cards.ts`
 
 - [x] Record the lookup. Name the checks in `docs/CRITICAL-FLOWS.md` and `.cursor/skills/verify-visualizer/`. Leave the handoff digests and the TTV baseline in place. Tokens and contrast specs stay with the CSS-lint worker.
 
+## One input slot: attach, dictate, and the start machine's deletion
+
+- **Chosen:** `Context.start` gains `attachments`, a list of `{name, mime, size, lost}` with a schema default, so key `visualizer:state:v1` and version 1 are unchanged and older saves load as before. `ATTACH {name, mime, size, by}` and `DETACH {name, by}` are context events in `sessionMachine`; `TEXT_CHANGED` is the only event dictation uses. `refuseAttachment` is the one rule for the picker and the event: types `text/*`, `image/*`, `audio/*`, `.pdf`, `.md`, `.json` (OD-06), one file per name, and at most `attachmentLimit` (10, one constant) files. There is no size cap because no bytes are read. After a stored session is read, every file is `lost`; attaching the same name again replaces it. Files only add to the one `PromptInput`; a file-only input is `drafting` and picks no type. Dictation uses the browser's speech recognition when present, enters final results only, and shows a one-line privacy note (OD-07 default); the button is not rendered otherwise. Fleet confirmed the cap, no size cap and `DETACH` on 9 Dec 2026.
+- **`startMachine` deleted.** The app only ever used `startPhase(context)`. The machine computed each target by calling `startPhase` on the next context, so it could not disagree with it and no code consumed it. Wiring the app to it would have made the phase a stored or duplicated state that can drift from `answers`. The derived function stays the one source of truth, and `phase.test.ts` now searches the real `applySession` events breadth-first instead.
+- **Events and phases:**
+
+```mermaid
+stateDiagram-v2
+  [*] --> empty
+  empty --> drafting: TEXT_CHANGED or ATTACH with input
+  drafting --> empty: input cleared by TEXT_CHANGED or DETACH
+  drafting --> picked: ANSWER what
+  empty --> picked: ANSWER what
+  picked --> refining: ANSWER or DESIGN after what
+  empty --> empty: CLEAR
+  drafting --> empty: CLEAR
+  picked --> empty: CLEAR
+  refining --> empty: CLEAR
+```
+
+- **Hidden invariants, each tested** (`attach.test.ts`, `phase.test.ts`): the phase is a function of the context alone (replay and `RESTORE` agree); every reachable context has unique attachment names, accepted types, at most 10 files and a draft of at most 4000 characters; `drafting` holds exactly when there is input and no pick, and no start event picks a type or changes the flow; `attach` and `detach` that change nothing return the same object; `reloaded` is idempotent; every reachable phase can return to `empty` with `CLEAR`. No counterexample was found. The default handoff does not read `start`, so its bytes are unchanged.
+- **Bugs became properties:** WORDS on What with no held choice stays in `start.draft` for any text (S1 bug), now a 200-case seeded property. The stage-heading focus race below is a deterministic Playwright test.
+- **Race (persist-session "status waits while Undo has keyboard focus"):** the stage-change focus move to the heading ran in a passive effect, after the commit that already showed the stage. A control focused in between lost focus to the heading, so Enter did nothing and Undo never opened (7 of 120 runs under load). It now runs in a layout effect in the same commit. The test `the stage heading holds focus in the same commit that shows the stage` fails 5 of 5 before and passes after.
+- **CLS:** main showed 2e-7 to 8e-7 at 721 to 1440 wide. The shifting nodes were small text boxes in the start-card thumbnails, resized by the Inter web font swapping in at about 200 ms. The decorative thumbnails (hidden and inert) now use the generic sans-serif family, so nothing in them resizes and CLS is exactly 0 at all seven sizes.
+- **Speed (honest):** per keystroke, `applySession` takes 0.21 ms, `startPhase` 0.015 ms and the stored-session write 0.05 ms (2000 runs, in-memory storage). That is about 0.3 ms against a 16.7 ms frame, so about 50 times of headroom and no 100 times change exists in this path. The one candidate, writing storage once per idle burst, would save under 0.1 ms per key and risks losing text on a crash, so it was not made.
+- **Basis:** `@ui-sdk/react@0.1.0-beta.24` file-input and toggle docs read from the installed package, Sensory's S2 spec, issue #79 (E-05, E-11, E-14, OD-06, OD-07). No package was added; `fast-check` is not in the repo, so the properties use a seeded generator.
+- **Latest trends checked before choosing:** Yes, on 2026-12-09, before the edit. Compared keeping bytes in memory with metadata only (bytes would need a size cap and cannot survive reload) and the SDK `FileInput` list with our own list (the SDK list holds `File` objects, which the stored session cannot).
+
+### Head Plan
+
+- [x] Add `ATTACH`/`DETACH`, the attach rule, the reload mark and the session tests.
+- [x] Add Attach and Dictate to the one `PromptInput`, with the live region and the refusal line.
+- [x] Delete `startMachine`; fix the gear, the thumbnail pill, the axe waits and the focus race.
+
+### Tail Plan
+
+- [x] Record the lookup. Update `docs/CRITICAL-FLOWS.md` and `.cursor/skills/verify-visualizer/`. Leave `flowMachine`, the handoff digests and the TTV baseline in place. Tokens and contrast specs stay with the CSS-lint worker.
