@@ -31,24 +31,28 @@ flowchart LR
 
 ## Gems
 
-Twelve jewel tones for stages, actors and moments. Mid paints sprites, pips, borders and glows; light is a wash that can hold ink; glow is the halo.
+Twelve jewel tones, used as a palette only. Mid paints sprites, pips, borders and glows; light is a wash that can hold ink; glow is the halo. Names, hex values and token identifiers are exactly as in `tokens.ts`.
 
-| Gem | Meaning | Light mid / light | Dark mid / light |
+| Gem | Token identifiers | Light mid / light | Dark mid / light |
 | :--- | :--- | :--- | :--- |
-| Sapphire | Stage: asking | `#3A5680` / `#CAD4E2` | `#7094C8` / `#223043` |
-| Emerald | Stage: editing | `#2A6840` / `#C9E3D3` | `#65AA7B` / `#1C3624` |
-| Amethyst | Stage: choosing tools | `#6A4A78` / `#DACDDF` | `#A985B9` / `#37293E` |
-| Topaz | Stage: building | `#8F5A22` / `#E7D7C6` | `#C78E56` / `#3F2A16` |
-| Pearl | Stage: done | `#7E756A` / `#E4DCCF` | `#A79D90` / `#342E26` |
-| Garnet | Actor: you | `#6E3336` / `#E2CBCC` | `#BC7173` / `#412727` |
-| Aquamarine | Actor: agent | `#1E6A72` / `#C6E3E6` | `#56A7B0` / `#103539` |
-| Peridot | Open decision | `#5F702C` / `#DDE3C9` | `#94A860` / `#2B3318` |
-| Citrine | First answer | `#8F7A18` / `#E9E2C4` | `#BCA753` / `#362F10` |
-| Ruby | Stop and error | `#9A3A48` / `#E4C9CD` | `#D06D78` / `#432528` |
-| Onyx | Paused | `#3A3530` / `#D6D3CE` | `#7F7973` / `#332E2A` |
-| Rose quartz | Template change | `#9A606C` / `#DFCDD1` | `#C78693` / `#40272C` |
+| Sapphire | `--gem-sapphire`, `-light`, `-glow` | `#3A5680` / `#CAD4E2` | `#7094C8` / `#223043` |
+| Emerald | `--gem-emerald`, `-light`, `-glow` | `#2A6840` / `#C9E3D3` | `#65AA7B` / `#1C3624` |
+| Amethyst | `--gem-amethyst`, `-light`, `-glow` | `#6A4A78` / `#DACDDF` | `#A985B9` / `#37293E` |
+| Topaz | `--gem-topaz`, `-light`, `-glow` | `#8F5A22` / `#E7D7C6` | `#C78E56` / `#3F2A16` |
+| Pearl | `--gem-pearl`, `-light`, `-glow` | `#7E756A` / `#E4DCCF` | `#A79D90` / `#342E26` |
+| Garnet | `--gem-garnet`, `-glow` | `#6E3336` / `#E2CBCC` | `#BC7173` / `#412727` |
+| Aquamarine | `--gem-aquamarine`, `-light`, `-glow` | `#1E6A72` / `#C6E3E6` | `#56A7B0` / `#103539` |
+| Peridot | `--gem-peridot`, `-light`, `-glow` | `#5F702C` / `#DDE3C9` | `#94A860` / `#2B3318` |
+| Citrine | `--gem-citrine`, `-light`, `-glow` | `#8F7A18` / `#E9E2C4` | `#BCA753` / `#362F10` |
+| Ruby | `--gem-ruby`, `-light`, `-glow` | `#9A3A48` / `#E4C9CD` | `#D06D78` / `#432528` |
+| Onyx | `--gem-onyx`, `-light`, `-glow` | `#3A3530` / `#D6D3CE` | `#7F7973` / `#332E2A` |
+| Rose quartz | `--gem-rose-quartz-light`, `-glow` | `#9A606C` / `#DFCDD1` | `#C78693` / `#40272C` |
 
-The original reference sheet shows the intended palette; where it differs, `tokens.ts` is what ships. The "Stage" gem names are legacy token names from the old stage model; the rebuild drives the screen with `startPhase`. Keep the token identifiers.
+Mapping rule: each build maps gems to its own features, transitions, machine states and phases (`startPhase` etc.), and records the mapping as a table in its hand-back ([7b](07b-harness-design-briefs.md)).
+
+Legacy identifiers: `tokens.ts` and the generated `tokens.css` also carry role aliases from the old app, such as `--stage-asking-*`, `--stage-editing-*`, `--stage-choosing-tools-*`, `--stage-building-*` and `--stage-done-*`, and the motion token `--dur-stage`. These are legacy identifiers, not flow steps. Keep the identifiers and values; do not read them as a required flow.
+
+The original reference sheet shows the intended palette; where it differs, `tokens.ts` is what ships.
 
 ![Gems reference sheet](../diagrams/gems-reference.png)
 
@@ -91,7 +95,7 @@ Self-hosted through `@fontsource`, Latin subset, `font-display: swap`. Sizes: di
 | `--dur-reduce` | 80 ms, opacity or colour only |
 | Bursts | 600 ms (agent 500 ms), 40 ms stagger |
 
-`--dur-stage` is a legacy token name; the rebuild uses `startPhase`. Keep the identifier.
+`--dur-stage` is a legacy identifier, not a flow step (see Gems above). Keep the identifier.
 
 ## Components
 

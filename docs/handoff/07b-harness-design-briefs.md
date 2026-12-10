@@ -47,6 +47,7 @@ UI, UX and components are left open so each harness thinks independently. Nothin
 | One agent-described surface rendered from the catalog, and one decision-help round | Proves the A2UI and AG-UI integration |
 | The acceptance results (AC-01 to AC-20) and the P0 contract test | Same bar for all three |
 | A list of token gaps found, proposed as additions, never as overrides | Keeps one design system across the remix |
+| A gem mapping table: which gem each feature, transition, machine state and phase uses ([6](06-design-system.md) Gems) | Compares how builds colour the flow, without a fixed step order |
 | A verdict on the two options above: Qwen-SVG editable SVG on the canvas, and the A2UI-to-shadcn renderer tried | Feeds D20 and the canvas decision |
 | For each of D21 to D27: the option taken; if not the recommendation, the evidence | Lets the comparison line the builds up on the decision rows |
 | The alias table and gap-rule table used, and the shared neutral fixture output, committed next to the handoff hashes | Keeps handoff bytes comparable |
