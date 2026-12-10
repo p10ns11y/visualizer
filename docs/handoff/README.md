@@ -60,6 +60,8 @@ The ui-sdk, vercel-labs/ui and other examples below are reference for the rebuil
 | Ensembly (setup-prompt distribution) | <https://github.com/thecuriousts/ensembly> | Partners install by giving their harness a setup prompt |
 | Vercel deployment status | <https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url> | The read-only status the Connections sheet shows in v1 |
 | Vercel bot example (name uncertain) | Link not found | Not used for any decision until a link is confirmed; not tied to vercel-labs/ui |
+| Grok Build design mode, Annotate | <https://x.com/build/status/2115159585548021814> | Agents take visual prompts: edits to elements, drawing on the page, and review at several screen sizes. Use: tweaking features after the first build. The owner marks up the built Visualizer, and the agent turns the marks into changes. It is not part of the first-build flow. |
+| Grok Build /visualize | <https://x.com/build/status/2105012114200887434> | Charts and diagrams drawn from data, shown inline in chat. Use: an example for showing data inline only. It does not shape the main prompt-to-canvas-to-handoff flow. |
 
 Design and example references, from [`docs/design/refs/README.md`](https://github.com/p10ns11y/visualizer/tree/main/docs/design/refs) (notes are that README's own).
 
