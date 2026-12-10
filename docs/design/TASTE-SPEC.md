@@ -39,7 +39,7 @@ While editing or choosing tools is still loading, one quiet line sits in that st
 | Wide | All four questions in the left rail card, as chips. Prompt in sans 15 px, chips 36 px high |
 | Narrow (≤720 px) | **One question at a time.** Its label and chips sit on one line; the line scrolls sideways when it does not fit and never wraps. The label is sticky at the left, a soft fade marks the cut edge, chips are 44 px high with scroll-snap. A sticky bottom bar holds **Prev**, a step indicator (`1/4` with four pips) and **Next**, each 44 px, with arrow keys and horizontal swipe |
 
-Chip states: rest (card fill, `#5E8782` border), hover (tint), press (scale 0.98), selected (tint fill, 1.5 px teal border, teal text and a dot, so selection is not colour-only; a brief bloom in the current stage gem), disabled (muted, warm border), focus (2 px teal ring, 2 px offset). A pressed tool chip uses that same selected state. Keyboard: arrows move, Home/End jump, Enter and Space select; on narrow, arrows past the end go to the next question.
+Chip states: rest (card fill, `#5E8782` border), hover (tint), press (scale 0.98), selected (tint fill, 1.5 px teal border, teal text and a dot, so selection is not colour-only; a bloom in the gem the build mapped to the current state), disabled (muted, warm border), focus (2 px teal ring, 2 px offset). A pressed tool chip uses that same selected state. Keyboard: arrows move, Home/End jump, Enter and Space select; on narrow, arrows past the end go to the next question.
 
 ## Preview frame
 
@@ -80,7 +80,7 @@ Wide 1280×800                                   Narrow 390×844
                                                 └────────────────────┘
 ```
 
-The stage mark (`◆` above) is a 10 px faceted chip in the current stage gem (sapphire while asking).
+The stage mark (`◆` above) is a 10 px faceted chip in the gem the build mapped to the current state.
 
 ## Micro-interactions
 
@@ -90,7 +90,7 @@ Durations and easings come from the motion tokens in DESIGN-SYSTEM. Everything s
 |--------|---------|----------|----------|
 | `chipHover` | Pointer over a chip | Fill to tint, lift 1 px | 160 ms |
 | `chipPress` | Pointer down, Enter, Space | Scale 0.98 | 120 ms |
-| `chipSelect` | Selection changes (human or agent) | Paints in the same frame; the tint pill settles in; a bloom in the current stage gem fades | 220 ms |
+| `chipSelect` | Selection changes (human or agent) | Paints in the same frame; the tint pill settles in; a bloom in the gem the build mapped to the current state fades | 220 ms |
 | `stepSlide` | Next/Prev, arrow past the end, swipe (narrow) | The question line slides 24 px and cross-fades, with a quiet stage-gem wash | 220 ms |
 | `previewMorph` | `what` changes | Frame chrome holds; inner content cross-fades with a rose-quartz wash, new tree lays in | 280 ms |
 | `previewFirstLife` | First answer | Silhouette fills with content, scale 0.98 → 1; citrine glow and three chips | 280 ms |

@@ -78,7 +78,7 @@ flowchart LR
   CARDS --> SEL["Selected: --tint fill, 2px --teal edge, check"]
   CARDS --> FOC["Focus: teal outline (planned --ring)"]
   SC --> INPUT["Prompt input: --card, --line-ui, tokens in --tint"]
-  SC --> PROG["Progress on canvas: stage gem light wash and glow"]
+  SC --> PROG["Progress on canvas: gem light wash and glow (gem per the build's mapping)"]
   PR4["Token PR 4 (planned)"] -. "dark appears with no screen change" .-> SC
 ```
 
@@ -86,7 +86,7 @@ The app types share one set of tokens; no type has its own colour. Slice 1 (remo
 
 ## Gems
 
-Twelve jewel tones for stages, actors and moments. Each has a mid, a light wash and a glow, in light and dark, except garnet (no light wash) and rose quartz (no mid) on main. Mid is for sprites, pips, borders and glows, never text or control fills. The values are those of `tokens.ts` and `tokens.css`.
+Twelve jewel tones, used as a palette only; each build maps them to its own features, transitions, states and phases. Each has a mid, a light wash and a glow, in light and dark, except garnet (no light wash) and rose quartz (no mid) on main. Mid is for sprites, pips, borders and glows, never text or control fills. The values are those of `tokens.ts` and `tokens.css`.
 
 The original reference sheet below shows the intended gem palette; where its values differ, the light-and-dark sheet and tokens.ts are what ships.
 
