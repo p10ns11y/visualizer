@@ -1,50 +1,23 @@
 # Visualizer
 
-One screen. The flow graph owns the stage and the mode. Done hands the answers, the design, and the tool choices over to copy or download. Reload keeps the current work in this tab. Clear session, at done, clears it and offers Undo.
+The Visualizer is the layer before the build. A person, or an SI agent, shows an idea instead of describing it: diagrams, freehand strokes, system design and UI mockups on a canvas. The Visualizer finds the gaps, asks only the questions those gaps need, and hands over a deterministic, gap-filled spec that any implementer can build from.
 
-![Fallback tiers](docs/diagrams/fallback-tiers.svg)
+**Start here:** [docs/handoff/README.md](docs/handoff/README.md).
 
-Tier 1 is the [liturgy crate](packages/liturgy).
-
-![Flow from asking to the handoff](docs/diagrams/asking-handoff.svg)
-
-![One shared state](docs/diagrams/shared-state.svg)
-
-```mermaid
-flowchart LR
-  asking -->|Start| editing
-  editing -->|Start| choosingTools[choosing tools]
-  choosingTools -->|Start| building
-  building -->|Start| doneStage[done]
-  doneStage -->|Reset| asking
-  asking -->|Pause| paused[Paused]
-  paused -->|Start| asking
-  asking -->|Stop| doneStage
-  simpleMode[Simple] -->|Toggle| advancedMode[Advanced]
-  advancedMode -->|Toggle| simpleMode
-```
-
-The main script is 637 kB. Six Latin font files, 139 kB, load beside it.
-
-## Run
-
-```sh
-pnpm install
-pnpm dev
-```
-
-The dev server listens on `127.0.0.1:5173`.
+`main` now holds the handoff pack and the current docs it cites, and nothing else. The old prototype code (the app, the packages, the scripts and the tests) lives on the [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype). It is reference material to read, not code to reuse. The build starts from this clean `main`.
 
 ## Docs
 
-- [Architecture layers](docs/ARCHITECTURE-LAYERS.md)
-- [Critical flows](docs/CRITICAL-FLOWS.md)
-- [Test suite](docs/TEST-SUITE.md)
-- [Tech choices](docs/TECH-CHOICES.md)
-- [Liturgy](packages/liturgy/README.md)
+| Path | What it holds |
+| :--- | :--- |
+| [docs/handoff/](docs/handoff/README.md) | The handoff pack: problem, outcomes, specs, mechanics, design system, build prompts, decisions and credits |
+| [docs/decisions/](docs/decisions/005-dynamic-ui-catalog.md) | Accepted decisions [005](docs/decisions/005-dynamic-ui-catalog.md) (dynamic UI catalog) and [007](docs/decisions/007-local-library-refs.md) (local library refs) |
+| [docs/design/](docs/design/TOKENS.md) | [TOKENS.md](docs/design/TOKENS.md), [DESIGN-SYSTEM.md](docs/design/DESIGN-SYSTEM.md), [TOKEN-LAYER-PLAN.md](docs/design/TOKEN-LAYER-PLAN.md) and the [design references](docs/design/refs/README.md) |
+| [docs/diagrams/](docs/diagrams/) | The token diagram and the gem palette images |
+| [docs/TECH-CHOICES.md](docs/TECH-CHOICES.md) | Provenance of the tech choices |
+| [agent-patterns/adaptate.md](agent-patterns/adaptate.md) | How adaptate validates boundary input |
+| [CREDITS.md](CREDITS.md) | Credits at the repo root |
 
-## References
+## Checks
 
-- [`adaptate`](https://github.com/p10ns11y/adaptate) — `@adaptate/core` and `@adaptate/utils`. Local reading copy: `scripts/fetch-ref.sh adaptate`.
-- [UI SDK](https://ui-sdk.dev) — `@ui-sdk/react` and `@ui-sdk/core` `0.1.0-beta.24`, the components on the screen.
-- [XState](https://xstate.js.org) 6 (`xstate@6.0.0-beta.5`) — the flow graph. Local reading copy: `scripts/fetch-ref.sh xstate`.
+The only check is the mermaid check: `pnpm install && pnpm docs:mermaid`. It parses every mermaid diagram in this README and in `docs/`.

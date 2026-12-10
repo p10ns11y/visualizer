@@ -1,6 +1,10 @@
 # Visualizer design system and interactive flow
 
-For the implementer. 28 Nov 2026, 22:20 (Europe/Stockholm), against main `a86b576`. Taste and layouts: [TASTE-SPEC.md](TASTE-SPEC.md). PR order: [BUILD-PLAN.md](BUILD-PLAN.md). Sources: [refs/README.md](refs/README.md). Gem swatches are the twelve token colours.
+> Code paths named in this file, such as `packages/core` and `apps/web`, are on the [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype). They are reference reading, not code to reuse: the build starts from a clean `main`.
+
+> Rebuild: [docs/handoff/06-design-system.md](../handoff/06-design-system.md) is the current reference. Where this file disagrees with it or with `tokens.ts`, those win.
+
+For the implementer. 28 Nov 2026, 22:20 (Europe/Stockholm), against main `a86b576`. Taste and layouts: [TASTE-SPEC.md (prototype)](https://github.com/p10ns11y/visualizer/blob/prototype/docs/design/TASTE-SPEC.md). PR order: [BUILD-PLAN.md (prototype)](https://github.com/p10ns11y/visualizer/blob/prototype/docs/design/BUILD-PLAN.md). Sources: [refs/README.md](refs/README.md). Gem swatches are the twelve token colours.
 
 Guidance used: the `modern-web-guidance` guides `motion`, `same-document-transitions`, `animate-element-entry-exit`, `animate-to-intrinsic-sizes`, `carousel`, `dialog`, `scrollability-affordance-hints` and `performance` ([package](https://www.npmjs.com/package/modern-web-guidance)), the [ui-sdk.dev](https://ui-sdk.dev/docs) docs, the [React 19.3 release](https://react.dev/blog/2026/09/09/react-19-3) and [Motion's docs](https://motion.dev/docs). Browser support notes come from those guides.
 
@@ -45,15 +49,15 @@ Rules: teal fills one control per screen (Start). Selected is tint fill + 1.5 px
 
 ## 1.3 Gem palette
 
-Twelve jewel tones, slightly muted so they sit on paper. Each gem has mid (sprite, pip, border, halo source), light (wash that may hold text) and glow (`rgba(mid, 0.32)`). Colour carries meaning; it is not decorative noise. The twelve colours are the gem tokens.
+Twelve jewel tones, slightly muted so they sit on paper. Each gem has mid (sprite, pip, border, halo source), light (wash that may hold text) and glow (`rgba(mid, 0.32)`). The twelve colours are the gem tokens: twelve jewel tones, used as a palette only; each build maps them to its own features, transitions, states and phases.
 
 | Gem | Mid | Light | Glow | Meaning | Where it shows |
 |-----|-----|-------|------|---------|----------------|
-| Sapphire | `#3A5680` | `#CAD4E2` | `rgba(58,86,128,.32)` | Stage: asking | Stage-mark pip, view-transition edge, chip bloom and step slide while asking |
-| Emerald | `#2A6840` | `#C9E3D3` | `rgba(42,104,64,.32)` | Stage: editing | View-transition edge, settle glow after an edit move |
-| Amethyst | `#6A4A78` | `#DACDDF` | `rgba(106,74,120,.32)` | Stage: choosing tools | View-transition edge, tool-chip bloom |
-| Topaz | `#8F5A22` | `#E7D7C6` | `rgba(143,90,34,.32)` | Stage: building | View-transition edge, progress-tick glow |
-| Pearl | `#7E756A` | `#E4DCCF` | `rgba(126,117,106,.32)` | Stage: done | View-transition edge, done flourish (sprites and glow) |
+| Sapphire | `#3A5680` | `#CAD4E2` | `rgba(58,86,128,.32)` | Build's own mapping | Stage-mark pip, view-transition edge, chip bloom and step slide |
+| Emerald | `#2A6840` | `#C9E3D3` | `rgba(42,104,64,.32)` | Build's own mapping | View-transition edge, settle glow after an edit move |
+| Amethyst | `#6A4A78` | `#DACDDF` | `rgba(106,74,120,.32)` | Build's own mapping | View-transition edge, tool-chip bloom |
+| Topaz | `#8F5A22` | `#E7D7C6` | `rgba(143,90,34,.32)` | Build's own mapping | View-transition edge, progress-tick glow |
+| Pearl | `#7E756A` | `#E4DCCF` | `rgba(126,117,106,.32)` | Build's own mapping | View-transition edge, done flourish (sprites and glow) |
 | Garnet | `#6E3336` | `#E2CBCC` | `rgba(110,51,54,.32)` | Actor: you | Log mark for YOU |
 | Aquamarine | `#1E6A72` | `#C6E3E6` | `rgba(30,106,114,.32)` | Actor: agent | Log mark for AGENT, agent-touch wash, ring and one sprite |
 | Peridot | `#5F702C` | `#DDE3C9` | `rgba(95,112,44,.32)` | Open decision | Gap-card border, resolve wash, last-gap glow and sprites |
@@ -106,7 +110,7 @@ Fallbacks: `Georgia, serif`; `ui-sans-serif, system-ui, sans-serif`; `ui-monospa
 | `--dur-press` | 120 ms | Press, focus ring |
 | `--dur-move` | 220 ms | Select, gap, log, control state, step slide, gem bloom |
 | `--dur-morph` | 280 ms | Preview morph, sheet in |
-| `--dur-stage` | 380 ms | Stage change: the only value over about 300 ms |
+| `--dur-stage` | 240 ms | Stage change (value in `tokens.ts`) |
 | `--dur-reduce` | 80 ms | Opacity or colour only under reduced motion |
 
 ## 1.7 Gem motion (sprites, glows, blooms)
@@ -128,9 +132,9 @@ Blooms and washes (CSS, not sprites), always the gem of the meaning:
 
 | Motion | Gem | Effect |
 |--------|-----|--------|
-| `chipSelect`, `stepSlide` | Current stage gem (sapphire while asking, and so on) | A radial wash scales 0.6 → 1.15 and fades, 220 ms, `opacity` and `transform` only |
+| `chipSelect`, `stepSlide` | The gem the build mapped to the current state | A radial wash scales 0.6 → 1.15 and fades, 220 ms, `opacity` and `transform` only |
 | `gapResolve`, `gapClear` | Peridot | The card fills with `--gem-peridot-light` and the frame takes a peridot hairline and glow; then the card leaves |
-| `stageForward` / `stageDone` / `stageReset` | Destination stage gem | View-transition group edge is tinted with that gem's glow |
+| `stageForward` / `stageDone` / `stageReset` | The gem the build mapped to the destination state | View-transition group edge is tinted with that gem's glow |
 | `stageJump` | Ruby | Same, ruby edge |
 | `previewMorph` | Rose quartz | Inner wash while `what` changes |
 | `previewFirstLife` | Citrine | Frame glow + 3 chips |

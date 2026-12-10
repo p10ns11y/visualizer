@@ -2,6 +2,7 @@
 
 - **Date:** 2026-11-27
 - **Status:** Accepted
+- **Catalog seed:** `packages/surface-registry` (A2UI v0.9.1) is the starting A2UI catalog; A2UI is core. The prototype's copy on the [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype/packages/surface-registry) is reference reading; the build recreates it from that reference and A2UI v0.9.1.
 
 ## Decision
 

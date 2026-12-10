@@ -1,3 +1,0 @@
-- In my words + Stop reaches Done with the seven routing cards still open. The warning names three and counts four routing; the routing trigger sits beside it.
-- The handoff JSON has an open array, so the agent can see the gaps.
-- The Model prompt is visible while the field is empty. Copy and Download come first, filled, and are in view on a 320x568 phone.

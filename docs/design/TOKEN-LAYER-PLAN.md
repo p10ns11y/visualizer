@@ -1,5 +1,9 @@
 # Visualizer: token layer and primitives plan
 
+> Code paths named in this file, such as `packages/core` and `apps/web`, are on the [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype). They are reference reading, not code to reuse: the build starts from a clean `main`.
+
+> Rebuild: [docs/handoff/06-design-system.md](../handoff/06-design-system.md) is the current reference. Where this file disagrees with it or with `tokens.ts`, those win.
+
 > This is the plan. `apps/web/src/tokens.css` on main is the truth for what exists today; where the two differ, main wins. Token names below such as `--p-*`, `--bg`, `--surface`, `--fg`, `--primary`, `--ring`, `--edge-control`, `--button-*` and `--ui-*` are planned for token PRs 2 to 6 and are not on main yet.
 
 **Status: revision 3 (palette, fonts and dark mode decided).** Token PR 1 (#76) and 1b (#80) are merged; PRs 2 to 6 follow this plan, and the theme switch goes live in PR 4.
@@ -105,7 +109,7 @@ The dark mix is lighter-touch (10% and 18%) because mixing a bright dark-theme m
 
 ### 2.3 Gems: the semantic tier
 
-**Where they live today.** `packages/core/src/view/tokens.ts` holds `gemIds`, `gems` (each with `id`, `name`, `meaning`, `where`, `mid`, `light`, `glow`), `gemGroups` (stages, actors, moments) and `cssTokens`, which writes `--gem-<id>`, `--gem-<id>-light` and `--gem-<id>-glow`. `tokens.css` is generated from it. Glow is mid at 32% alpha, written as an `rgba()` string.
+**Where they live today.** `packages/core/src/view/tokens.ts` holds `gemIds`, `gems` (each with `id`, `name`, `meaning`, `where`, `mid`, `light`, `glow`), `gemGroups` (legacy group labels: stages, actors, moments) and `cssTokens`, which writes `--gem-<id>`, `--gem-<id>-light` and `--gem-<id>-glow`. `tokens.css` is generated from it. Glow is mid at 32% alpha, written as an `rgba()` string.
 
 | Tier | Names | Notes |
 |---|---|---|
@@ -696,7 +700,7 @@ I checked each point read only through GitHub tools, at `93c01bd`, with my own r
 | A2 | `.log-actor` uses garnet and aquamarine mid as text, which breaks the rule. | **Confirmed** | `styles.css` line 931: `.log-actor { color: var(--gem-garnet); font-size: var(--size-micro) }`, plus the agent rule `.log li[data-actor="agent"] .log-actor` with aquamarine. (The agent override came from a code search, since the file was cut at line 936.) Contrast alone passes (garnet 9.16, aquamarine 5.97 on card), so it is a rule breach, not a ratio failure. | Fix PR |
 | A3 | `motion.css` `[data-error]` is `#A33A2E` on ruby light at 4.23:1, which fails AA. | **Confirmed** | `motion.css` line 263: `[data-error="true"] { color: var(--danger); background: var(--gem-ruby-light) }`. `#A33A2E` on `#E4C9CD` measures **4.23**. On card it measures 6.27, so only the wash fails it. | Fix PR |
 | A4 | Input and textarea edges use `--warm-line` at about 1.2:1. | **Confirmed** | `.wire input`, `.model-line input`, `.model-line [data-slot="input"]` and `[data-slot="note-field"] textarea` use `1px solid var(--warm-line)`. `#E3D9C9` measures **1.33** on card, **1.20** on paper and **1.23** on inset. (Part of `styles.css` past line 936 was cut by the tool output limit, so other fields may exist.) | Fix PR |
-| A5 | `goStep` in `App.tsx` passes `transparent`, so no destination stage gem shows. | **Confirmed** | `App.tsx` line 482 onward: `goStep` calls `commit(…, [backward ? "stageReset" : "stageForward"], "transparent")`. `.wire`'s `button` rule at line 39 also uses `--warm-line`, which is allowed because a label names the button. The sibling `apply()` passes `var(--gem-${named.gem}-glow)` when a gem is named. I did not read `motion/commit.ts`, so the visual effect of the third argument is inferred from `apply()`. | Fix PR |
+| A5 | `goStep` in `App.tsx` passes `transparent`, so no gem for the destination state shows. | **Confirmed** | `App.tsx` line 482 onward: `goStep` calls `commit(…, [backward ? "stageReset" : "stageForward"], "transparent")`. `.wire`'s `button` rule at line 39 also uses `--warm-line`, which is allowed because a label names the button. The sibling `apply()` passes `var(--gem-${named.gem}-glow)` when a gem is named. I did not read `motion/commit.ts`, so the visual effect of the third argument is inferred from `apply()`. | Fix PR |
 | A6 | Correct as is: teal focus and selected, the peridot border, the citrine, rose quartz and onyx washes, and the aquamarine ring. | **Confirmed**, with notes | Teal ring 2px on paper 6.77, card 7.52. Peridot 1.5px border on the gap card: 4.59 on its tint fill, 4.70 on paper. Citrine, rose quartz and onyx washes (`motion.css`): ink on them 13.16, 11.24 and 11.47. Aquamarine ring: 5.37 on paper, as an outline only, with ink on its wash 12.66. | none needed |
 | extra | Mid colours on `[data-stage-mark]`, `.build-tick` and `[data-gem]` rules | **Not confirmed either way** | They set `color` to a mid, but those rules use `line-height: 0`, which suggests icon-only elements. I did not read the components. The runtime check (8c) proves it, and these selectors go on the sprite allowlist. | PR 2 |
 

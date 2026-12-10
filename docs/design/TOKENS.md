@@ -1,6 +1,8 @@
 # Design tokens: light, dark and the theme switch
 
-Source of truth: `packages/core/src/view/tokens.ts`. Every colour token holds `{ light, dark }`. `pnpm tokens:write` generates `apps/web/src/tokens.css` from it, with `light-dark()` values and a hex fallback for browsers without it. Rules are in `DESIGN-SYSTEM.md`. [`TOKEN-LAYER-PLAN.md`](TOKEN-LAYER-PLAN.md) is the plan for the token PRs; where it differs from `tokens.css` on main, main is right. Planned names are marked as planned below.
+> Code paths named in this file, such as `packages/core` and `apps/web`, are on the [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype). They are reference reading, not code to reuse: the build starts from a clean `main`.
+
+The tables on this page record the token names and values. The prototype's [`packages/core/src/view/tokens.ts`](https://github.com/p10ns11y/visualizer/blob/prototype/packages/core/src/view/tokens.ts) is reference reading, not code to reuse; the build writes a new `tokens.ts` from these tables. Every colour token holds `{ light, dark }`. `pnpm tokens:write` generates `apps/web/src/tokens.css` from it, with `light-dark()` values and a hex fallback for browsers without it. Rules are in `DESIGN-SYSTEM.md`. [`TOKEN-LAYER-PLAN.md`](TOKEN-LAYER-PLAN.md) is the plan for the token PRs; where it differs from `tokens.css` on main, main is right. Planned names are marked as planned below.
 
 ![Design token overview](../diagrams/design-tokens.svg)
 
@@ -78,7 +80,7 @@ flowchart LR
   CARDS --> SEL["Selected: --tint fill, 2px --teal edge, check"]
   CARDS --> FOC["Focus: teal outline (planned --ring)"]
   SC --> INPUT["Prompt input: --card, --line-ui, tokens in --tint"]
-  SC --> PROG["Progress on canvas: stage gem light wash and glow"]
+  SC --> PROG["Progress on canvas: gem light wash and glow (gem per the build's mapping)"]
   PR4["Token PR 4 (planned)"] -. "dark appears with no screen change" .-> SC
 ```
 
@@ -86,7 +88,7 @@ The app types share one set of tokens; no type has its own colour. Slice 1 (remo
 
 ## Gems
 
-Twelve jewel tones for stages, actors and moments. Each has a mid, a light wash and a glow, in light and dark, except garnet (no light wash) and rose quartz (no mid) on main. Mid is for sprites, pips, borders and glows, never text or control fills. The values are those of `tokens.ts` and `tokens.css`.
+Twelve jewel tones, used as a palette only; each build maps them to its own features, transitions, states and phases. Each has a mid, a light wash and a glow, in light and dark, except garnet (no light wash) and rose quartz (no mid) on main. Mid is for sprites, pips, borders and glows, never text or control fills. The values are those of `tokens.ts` and `tokens.css`.
 
 The original reference sheet below shows the intended gem palette; where its values differ, the light-and-dark sheet and tokens.ts are what ships.
 

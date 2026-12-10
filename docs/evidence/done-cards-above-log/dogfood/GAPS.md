@@ -1,1 +1,0 @@
-- In my words + Stop reaches Done. Copy is first, filled, and in view. The warning names three routing cards and counts the rest. The routing trigger sits beside it.

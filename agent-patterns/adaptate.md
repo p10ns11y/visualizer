@@ -2,7 +2,7 @@
 
 Read this note first (`@adaptate/core` and `@adaptate/utils` `3.0.0`, tree `repos/adaptate` at `main`). Only if this note does not answer, run `scripts/fetch-ref.sh adaptate`. Do not run a broad search in `repos/`. Import the packages. Never edit files under `repos/`. Never import from `repos/adaptate`.
 
-The call site in this repo is `packages/core/src/shell.ts`. The implementations are `repos/adaptate/packages/core/src/result.ts`, `repos/adaptate/packages/core/src/index.ts`, `repos/adaptate/packages/core/src/stream.ts`, `repos/adaptate/packages/core/src/verify.ts`, and `repos/adaptate/packages/utils/src/openapi.ts`. Tests are `repos/adaptate/packages/core/src/__tests__/result.test.ts` and `verify.test.ts`.
+The prototype's call site is [`packages/core/src/shell.ts`](https://github.com/p10ns11y/visualizer/blob/prototype/packages/core/src/shell.ts) on the prototype branch, reference reading only. The implementations are `repos/adaptate/packages/core/src/result.ts`, `repos/adaptate/packages/core/src/index.ts`, `repos/adaptate/packages/core/src/stream.ts`, `repos/adaptate/packages/core/src/verify.ts`, and `repos/adaptate/packages/utils/src/openapi.ts`. Tests are `repos/adaptate/packages/core/src/__tests__/result.test.ts` and `verify.test.ts`.
 
 ## `parse` and `parseAsync`
 

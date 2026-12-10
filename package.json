@@ -4,38 +4,17 @@
   "type": "module",
   "packageManager": "pnpm@10.33.4",
   "scripts": {
-    "typecheck": "pnpm -r --if-present typecheck",
-    "test": "pnpm -r --if-present test",
-    "test:critical-flows": "pnpm --filter @visualizer/core test:critical-flows && pnpm --filter @visualizer/web test:critical-flows",
-    "test:mbt": "tsx scripts/test-mbt.ts",
-    "verify:formal": "tsx scripts/verify-formal.ts",
-    "docs:mermaid": "tsx scripts/verify-mermaid.ts",
-    "test:design": "playwright test --project=wide --project=narrow --project=clips",
-    "test:design-motion": "playwright test --project=motion",
-    "tokens:write": "tsx scripts/write-tokens.ts",
-    "check:tokens": "tsx scripts/check-tokens.mjs",
-    "build": "pnpm --filter @visualizer/web build",
-    "dev": "pnpm --filter @visualizer/web dev",
-    "test:handoff": "node scripts/handoff/check-determinism.mjs",
-    "test:ttv": "node scripts/ttv/check-budget.mjs"
+    "docs:mermaid": "tsx scripts/verify-mermaid.ts"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
       "esbuild"
-    ],
-    "overrides": {
-      "@ui-sdk/core": "0.1.0-beta.24",
-      "@ui-sdk/react": "0.1.0-beta.24",
-      "tinypool": "2.2.0"
-    }
+    ]
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.65.1",
     "@types/node": "^22.17.2",
     "jsdom": "31.0.1",
     "mermaid": "12.4.0",
-    "puppeteer-core": "25.19.0",
     "tsx": "^4.20.3",
     "typescript": "^5.9.2"
   }
