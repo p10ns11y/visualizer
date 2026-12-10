@@ -20,6 +20,7 @@ Who we borrowed from, and for what. One line each. The full link list is in the 
 | XState v6 | <https://github.com/statelyai/xstate> | Flow state and model-based test paths |
 | ui-sdk example patterns: choice cards, held Start (pinned `8285d34`) | <https://github.com/vercel-labs/ui/blob/8285d3442736d1a6d26a31c2f34d5672a5e254be/examples/components/radio/react/choice-card.tsx>, <https://github.com/vercel-labs/ui/blob/8285d3442736d1a6d26a31c2f34d5672a5e254be/examples/components/button/react/focusable-when-disabled.tsx>, <https://ui-sdk.dev/docs/react/components/radio#choice-card> | Option cards and a Start button that stays reachable while disabled; see root [CREDITS.md](../../CREDITS.md) |
 | Vercel deployment API | <https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url> | The read-only status the Connections sheet shows in v1 |
+| Gems theme inspiration: "Ullam Urugudhaiya" from *Etharkkum Thunindhavan* (music: D. Imman; Sun Pictures) | [video](https://www.youtube.com/watch?v=MKc6VIlTlMI) | The inspiration for the gems theme ([6. Design system](06-design-system.md) Gems) |
 | Design references folder | [`docs/design/refs/README.md`](https://github.com/p10ns11y/visualizer/tree/main/docs/design/refs) | The external example source for the pruning pass and the design |
 
 The external examples from the design references folder, with that README's own notes, are in the [pruning plan](REMOVAL-PLAN.md#how-the-builder-decides). Pattern credits for the ui-sdk examples are in the root [CREDITS.md](../../CREDITS.md).

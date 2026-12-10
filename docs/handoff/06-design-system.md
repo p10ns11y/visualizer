@@ -31,6 +31,8 @@ flowchart LR
 
 ## Gems
 
+Gems theme inspiration: "Ullam Urugudhaiya" from *Etharkkum Thunindhavan* (music: D. Imman; Sun Pictures), [video](https://www.youtube.com/watch?v=MKc6VIlTlMI).
+
 Twelve jewel tones, used as a palette only. Mid paints sprites, pips, borders and glows; light is a wash that can hold ink; glow is the halo. Names, hex values and token identifiers are exactly as in `tokens.ts`.
 
 | Gem | Token identifiers | Light mid / light | Dark mid / light |
