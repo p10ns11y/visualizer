@@ -31,6 +31,11 @@ UI, UX and components are left open so each harness thinks independently. Nothin
 - Design the UI, UX and components as one whole system on shadcn plus ui-sdk. shadcn is not installed in the repo yet; it is planned in the docs. Community renderers map A2UI onto shadcn, and `packages/surface-registry` is the catalog contract.
 - Show how the design works end to end with the canvas-first flow, the A2UI and AG-UI layer, and the mechanics in [5](05-mechanics.md): input to canvas, hinted questions, agents acting, decision help, and handoff.
 
+## Options each build evaluates (not decisions)
+
+- **Qwen-SVG on the canvas:** evaluate whether agents should write editable SVG onto the Excalidraw canvas instead of opaque images, using [Qwen-SVG](https://github.com/QwenLM/Qwen-SVG) ([announcement](https://x.com/Alibaba_Qwen/status/2130971078004724007), [blog](https://qwen.ai/blog?id=qwen-svg), [tech report](https://github.com/QwenLM/Qwen-SVG/blob/main/Qwen-SVG-tech-report.pdf)). It generates images, motion and audio as readable code. Optional; it prescribes nothing.
+- **A2UI-to-shadcn renderer:** each build evaluates `a2ui-shadcn`, `@anycms/a2ui-react-shadcn`, `@a2ui-sdk/react`, or a thin renderer of our own, and reports back (D20).
+
 ## What each harness hands back
 
 | Item | Why it is needed for the comparison |
@@ -41,6 +46,7 @@ UI, UX and components are left open so each harness thinks independently. Nothin
 | One agent-described surface rendered from the catalog, and one decision-help round | Proves the A2UI and AG-UI integration |
 | The acceptance results (AC-01 to AC-18) and the P0 contract test | Same bar for all three |
 | A list of token gaps found, proposed as additions, never as overrides | Keeps one design system across the remix |
+| A verdict on the two options above: Qwen-SVG editable SVG on the canvas, and the A2UI-to-shadcn renderer tried | Feeds D20 and the canvas decision |
 | A findings table for the shared library (shadcn + ui-sdk, A2UI and AG-UI, adaptate): what worked, what broke, proposed changes | Feeds the shared foundation |
 
 Next: [8. Decisions and drops](08-decisions.md).

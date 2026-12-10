@@ -69,7 +69,7 @@ The original reference sheet shows the intended palette; where it differs, `toke
 | `--font-ui` | Inter | The UI |
 | `--font-mono` | JetBrains Mono | Ids, counts, keys, log |
 
-Self-hosted through `@fontsource`, Latin subset, `font-display: swap`. Sizes: display 1.5 rem (1.375 rem narrow), question 1 rem, UI 0.9375 rem. No text below 12 px. Instrument Sans is an open question, not a decision.
+Self-hosted through `@fontsource`, Latin subset, `font-display: swap`. Sizes: display 1.5 rem (1.375 rem narrow), question 1 rem, UI 0.9375 rem. No text below 12 px. Fonts stay Newsreader, Inter and JetBrains Mono; the Instrument Sans question is closed (10 Dec).
 
 ## Space, radius, elevation
 

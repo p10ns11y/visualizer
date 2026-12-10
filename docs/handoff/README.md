@@ -43,6 +43,7 @@ flowchart LR
 | vercel-labs/ui (ui-sdk source) | <https://github.com/vercel-labs/ui> | Behaviour primitives and agent operation of the UI; see the design references below |
 | adaptate | <https://github.com/p10ns11y/adaptate>, <https://adaptate-site.vercel.app> | Boundary parsing and stream validation |
 | live-engine | <https://github.com/p10ns11y/plugins/tree/main/live-engine> | How each build prompt runs |
+| Qwen-SVG (Qwen) | <https://x.com/Alibaba_Qwen/status/2130971078004724007>, <https://qwen.ai/blog?id=qwen-svg>, <https://github.com/QwenLM/Qwen-SVG>, [tech report](https://github.com/QwenLM/Qwen-SVG/blob/main/Qwen-SVG-tech-report.pdf) | Generates images, motion and audio as readable, editable code: shapes as `<path>`, text as `<text>`, motion as transforms, audio as cosine coefficients decoded in the browser |
 | Ensembly (setup-prompt distribution) | <https://github.com/thecuriousts/ensembly> | Partners install by giving their harness a setup prompt |
 | Vercel deployment status | <https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url> | The read-only status the Connections sheet shows in v1 |
 | "Vercel Loopsy bot" (transcription unclear) | Named on the call, link not found | Neither the refs README nor the transcript ties it to vercel-labs/ui, so that match is not confirmed |
