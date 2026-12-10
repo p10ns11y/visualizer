@@ -62,7 +62,7 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 
 - **Goal:** Set up the tokens in the new workspace so every screen uses one source of colour, type and motion.
 - **Context:** The look is fixed: tokens first, then components, then screens (O5). ui-sdk gives behaviour and shadcn gives the look (D13). Building tokens before screens stops each screen from inventing its own colours.
-- **Inputs:** [6. Design system](06-design-system.md); the token names and values in [6](06-design-system.md) and `docs/design/TOKENS.md`. The old `packages/core/src/view/tokens.ts` and `scripts/check-tokens.mjs` are on the deletion list.
+- **Inputs:** [6. Design system](06-design-system.md); the token names and values in [6](06-design-system.md) and `docs/design/TOKENS.md`. The prototype's [`packages/core/src/view/tokens.ts`](https://github.com/p10ns11y/visualizer/blob/prototype/packages/core/src/view/tokens.ts) and [`scripts/check-tokens.mjs`](https://github.com/p10ns11y/visualizer/blob/prototype/scripts/check-tokens.mjs) are reference reading, not code to reuse.
 - **Build:**
   - Write `tokens.ts` and its generator from the token tables in [6](06-design-system.md).
   - Map Tailwind and shadcn variables onto the token names.
@@ -75,7 +75,7 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 
 - **Goal:** Build the state machine and the checks that keep it honest.
 - **Context:** XState v6 owns the flow state (D1). `startPhase` is a pure function derived from context, so it cannot drift after a restore (D2). Liturgy stays, re-grounded so it catches real design flaws (D15, O6). Model-based tests read paths from the machine itself (D18).
-- **Inputs:** [5. Mechanics](05-mechanics.md), State; the state model in [5](05-mechanics.md). The old `startPhase`, `persist/session.ts` and `flow/intent-oracle.ts` in `packages/core` are on the prototype branch as reference only.
+- **Inputs:** [5. Mechanics](05-mechanics.md), State; the state model in [5](05-mechanics.md). The prototype's `startPhase`, `persist/session.ts` and `flow/intent-oracle.ts` in [`packages/core`](https://github.com/p10ns11y/visualizer/tree/prototype/packages/core) are reference reading, not code to reuse.
 - **Build:**
   - `boardMachine` on the latest XState v6 beta, with the regions flow, assist and acp, and no mode region.
   - `startPhase`, and a `Context` with `sheets`.
@@ -113,7 +113,7 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 
 - **Goal:** Turn the idea into hinted questions and settled decisions.
 - **Context:** Extraction finds the gaps and asks about them one at a time, so the person is guided without reading instructions (O1). The question set is an open decision with a recommendation (D24); the sidebar on the first question is D22.
-- **Inputs:** F4 and F5. The old `ask/*` and `decide/*` in `packages/core` are on the deletion list.
+- **Inputs:** F4 and F5. The prototype's [`packages/core`](https://github.com/p10ns11y/visualizer/tree/prototype/packages/core) `ask/*` and `decide/*` are reference reading, not code to reuse.
 - **Build:**
   - The folding sidebar, with SDK, MCP and ACP entries.
   - The questions who, hold and reach, one at a time.
@@ -126,7 +126,7 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 
 - **Goal:** Export a deterministic handoff that any implementer can build from.
 - **Context:** The handoff is the product's output: the same inputs give the same bytes (O2). Export uses no model and no network (D14). A neutral fixture, written new, keeps public fixtures free of internal names.
-- **Inputs:** F6. The old `handoff/*` modules and fixtures in `packages/core` are on the prototype branch as reference only.
+- **Inputs:** F6. The prototype's `handoff/*` modules and fixtures in [`packages/core`](https://github.com/p10ns11y/visualizer/tree/prototype/packages/core) are reference reading, not code to reuse.
 - **Build:** Write the neutral fixture in `docs/handoff/fixtures/`, with no internal team or bot names. The handoff export with the optional `sheets` key, Copy, Download and the skeleton file; a committed SHA-256 per fixture.
 - **Done when:** AC-05 and AC-06 pass.
 - **Verify:** `pnpm test:handoff`
@@ -147,12 +147,12 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 ## P7a A2UI and AG-UI
 
 - **Goal:** Let agents describe UI surfaces that the Visualizer renders and acts on.
-- **Context:** A2UI and AG-UI are core: agents describe surfaces from the catalog, so every agent-described surface goes through the bridge and the SDK. `packages/surface-registry` is the catalog seed (decision 005, Accepted). adaptate validates every boundary (D17). The renderer (D20) and the catalog version (D27) are open; each build evaluates them and reports back.
-- **Inputs:** [5. Mechanics](05-mechanics.md), A2UI and AG-UI; D17, D20, D27; `packages/surface-registry`.
+- **Context:** A2UI and AG-UI are core: agents describe surfaces from the catalog, so every agent-described surface goes through the bridge and the SDK. [`packages/surface-registry`](https://github.com/p10ns11y/visualizer/tree/prototype/packages/surface-registry) on the prototype branch is the catalog seed (decision 005, Accepted): reference reading for the build, which recreates it from that reference and A2UI v0.9.1. adaptate validates every boundary (D17). The renderer (D20) and the catalog version (D27) are open; each build evaluates them and reports back.
+- **Inputs:** [5. Mechanics](05-mechanics.md), A2UI and AG-UI; D17, D20, D27; the prototype's [`packages/surface-registry`](https://github.com/p10ns11y/visualizer/tree/prototype/packages/surface-registry) as reference reading.
 - **Build:**
   - The AG-UI bridge in `packages/sdk/src/bridge/`: the ACP client and the browser agent adapter translate their streams into AG-UI events.
   - A2UI surface JSON validated with adaptate (`parse` and the stream validators).
-  - The `catalog.json` export from `packages/surface-registry` (catalog version per D27, default v0.9.1).
+  - Recreate `packages/surface-registry` from the prototype reference and A2UI v0.9.1, with its `catalog.json` export (catalog version per D27, default v0.9.1).
   - A renderer per D20 that draws shadcn components with our tokens, in the sidebar or on the canvas.
   - Actions go through SDK operations (D3).
   - Unknown or invalid components are rejected with `UNKNOWN_NAME` or `INVALID_PROPS` and logged.

@@ -2,7 +2,7 @@
 
 Three harnesses build from this pack: a Grok Build cloud agent, Claude and Gemini. We compare the results and remix them.
 
-The Visualizer is the testing ground for the shared UI foundation (see [6](06-design-system.md)). The three builds are competing design experiments on that foundation, so they explore different UI, UX and component ideas within the same fixed base. Each reports findings back to the shared library, the way the adaptate findings table in `packages/surface-registry/docs/DESIGN.md` does. Plans, links and the files that carry them are listed once in [6. Design system](06-design-system.md).
+The Visualizer is the testing ground for the shared UI foundation (see [6](06-design-system.md)). The three builds are competing design experiments on that foundation, so they explore different UI, UX and component ideas within the same fixed base. Each reports findings back to the shared library, the way the adaptate findings table in the prototype's [`packages/surface-registry/docs/DESIGN.md`](https://github.com/p10ns11y/visualizer/blob/prototype/packages/surface-registry/docs/DESIGN.md) does. Plans, links and the files that carry them are listed once in [6. Design system](06-design-system.md).
 
 ```mermaid
 flowchart LR
@@ -29,7 +29,7 @@ These are given. A build follows them as written.
 
 UI, UX and components are left open so each harness thinks for itself. No component or layout is prescribed here.
 
-- Design the UI, UX and components as one whole system on shadcn plus ui-sdk. shadcn is not installed in the repo yet; it is planned in the docs. Community renderers map A2UI onto shadcn, and `packages/surface-registry` is the catalog contract.
+- Design the UI, UX and components as one whole system on shadcn plus ui-sdk. shadcn is not installed in the repo yet; it is planned in the docs. Community renderers map A2UI onto shadcn, and `packages/surface-registry` is the catalog contract. The build recreates it from the prototype's [`packages/surface-registry`](https://github.com/p10ns11y/visualizer/tree/prototype/packages/surface-registry) (reference reading) and A2UI v0.9.1.
 - Show the design end to end with the canvas-first flow, the A2UI and AG-UI layer and the mechanics in [5](05-mechanics.md): input to canvas, hinted questions, agents acting, decision help and handoff.
 
 ## Options each build evaluates

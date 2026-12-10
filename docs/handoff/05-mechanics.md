@@ -99,7 +99,7 @@ flowchart LR
   SV --> V
 ```
 
-`@adaptate/core` and `@adaptate/utils` 3.0.0 are kept tech: the repo already calls `parse` from `@adaptate/core/result` in `packages/core/src/shell.ts` and in `packages/surface-registry` (`registry.ts`), and `agent-patterns/adaptate.md` documents the stream validators. Every boundary input passes through `parse` and gets a Result; nothing reaches state unparsed.
+`@adaptate/core` and `@adaptate/utils` 3.0.0 are kept tech: the prototype called `parse` from `@adaptate/core/result` in [`packages/core/src/shell.ts`](https://github.com/p10ns11y/visualizer/blob/prototype/packages/core/src/shell.ts) and in [`packages/surface-registry`](https://github.com/p10ns11y/visualizer/tree/prototype/packages/surface-registry) (`registry.ts`), and [agent-patterns/adaptate.md](../../agent-patterns/adaptate.md) documents the stream validators. The prototype files are reference reading, not code to reuse. Every boundary input passes through `parse` and gets a Result; nothing reaches state unparsed.
 
 ## Agents drive the UI from the first prompt
 
@@ -130,7 +130,7 @@ flowchart LR
   SK -.-> AGT
 ```
 
-Seed: `packages/surface-registry` already holds five components (Text, Button, Card, TextField, Column) with props following the A2UI Basic Catalog v0.9.1, `lookup` (component and parsed props, or `UNKNOWN_NAME` / `INVALID_PROPS`), `assertRegistry`, its own `tokens.css` and `feel.css`, and agent-only and human-only event marks. It grows into the catalog layer: each shadcn + ui-sdk component gains an entry, and `catalog.json` is exported from it.
+Seed: the prototype's [`packages/surface-registry`](https://github.com/p10ns11y/visualizer/tree/prototype/packages/surface-registry) holds five components (Text, Button, Card, TextField, Column) with props following the A2UI Basic Catalog v0.9.1, `lookup` (component and parsed props, or `UNKNOWN_NAME` / `INVALID_PROPS`), `assertRegistry`, its own `tokens.css` and `feel.css`, and agent-only and human-only event marks. It is reference reading, not code to reuse: the build recreates it as `packages/surface-registry` from that reference and A2UI v0.9.1. It grows into the catalog layer: each shadcn + ui-sdk component gains an entry, and `catalog.json` is exported from it.
 
 Renderer options to evaluate, not decisions: `a2ui-shadcn` (A2UI v0.9, community), `@anycms/a2ui-react-shadcn` (A2UI v1.0, community), `@a2ui-sdk/react` (community, built on shadcn), or a thin renderer of our own over `lookup`. Whichever wins renders shadcn components styled by our tokens. shadcn is not installed in the repo yet (no `components.json`, no Radix dependencies); P1 adds it.
 

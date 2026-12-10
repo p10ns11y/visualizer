@@ -1,8 +1,10 @@
 # Visualizer design system and interactive flow
 
+> Code paths named in this file, such as `packages/core` and `apps/web`, are on the [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype). They are reference reading, not code to reuse: the build starts from a clean `main`.
+
 > Rebuild: [docs/handoff/06-design-system.md](../handoff/06-design-system.md) is the current reference. Where this file disagrees with it or with `tokens.ts`, those win.
 
-For the implementer. 28 Nov 2026, 22:20 (Europe/Stockholm), against main `a86b576`. Taste and layouts: [TASTE-SPEC.md](TASTE-SPEC.md). PR order: [BUILD-PLAN.md](BUILD-PLAN.md). Sources: [refs/README.md](refs/README.md). Gem swatches are the twelve token colours.
+For the implementer. 28 Nov 2026, 22:20 (Europe/Stockholm), against main `a86b576`. Taste and layouts: [TASTE-SPEC.md (prototype)](https://github.com/p10ns11y/visualizer/blob/prototype/docs/design/TASTE-SPEC.md). PR order: [BUILD-PLAN.md (prototype)](https://github.com/p10ns11y/visualizer/blob/prototype/docs/design/BUILD-PLAN.md). Sources: [refs/README.md](refs/README.md). Gem swatches are the twelve token colours.
 
 Guidance used: the `modern-web-guidance` guides `motion`, `same-document-transitions`, `animate-element-entry-exit`, `animate-to-intrinsic-sizes`, `carousel`, `dialog`, `scrollability-affordance-hints` and `performance` ([package](https://www.npmjs.com/package/modern-web-guidance)), the [ui-sdk.dev](https://ui-sdk.dev/docs) docs, the [React 19.3 release](https://react.dev/blog/2026/09/09/react-19-3) and [Motion's docs](https://motion.dev/docs). Browser support notes come from those guides.
 

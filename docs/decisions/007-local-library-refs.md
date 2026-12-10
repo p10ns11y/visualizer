@@ -1,8 +1,10 @@
 # 007 Local library refs
 
+> Code paths named in this file, such as `packages/core` and `apps/web`, are on the [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype). They are reference reading, not code to reuse: the build starts from a clean `main`.
+
 - **Date:** 2026-11-28
 - **Status:** Accepted
-- **Supersedes:** [006](006-vendor-library-source.md)
+- **Supersedes:** [006 (prototype)](https://github.com/p10ns11y/visualizer/blob/prototype/docs/decisions/006-vendor-library-source.md)
 
 ## Decision
 

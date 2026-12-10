@@ -16,7 +16,7 @@ Every point from the owner review of 10 Dec 2026, the one voice source for this 
 | 10 | XState for state | D1 in [8](08-decisions.md); [5](05-mechanics.md) |
 | 11 | UI SDK for behaviour | D13; [6](06-design-system.md) Components |
 | 12 | WebMCP for tools and components in the browser | F8; WebMCP tool table in [5](05-mechanics.md) |
-| 13 | A2UI and AG-UI for dynamic elements, not used yet | In the build: A2UI and AG-UI in [5](05-mechanics.md), P7a, catalog seeded from `packages/surface-registry` |
+| 13 | A2UI and AG-UI for dynamic elements, not used yet | In the build: A2UI and AG-UI in [5](05-mechanics.md), P7a, catalog seeded from `packages/surface-registry`, recreated from the prototype's [`packages/surface-registry`](https://github.com/p10ns11y/visualizer/tree/prototype/packages/surface-registry) (reference reading) and A2UI v0.9.1 |
 | 14 | The self-improvement loop: the limited Visualizer used to improve itself | Liturgy verdict in [8](08-decisions.md); the build-prompt loop in [7](07-build-prompts.md) |
 | 15 | Result: a strong technical foundation; flow and back-and-forth handled complexity neatly; the UI fell short | D1, D2 in [8](08-decisions.md); UI rebuilt in P1, P3–P5 |
 | 16 | The liturgy checks state machine design flaws and runs in CI | Liturgy verdict in [8](08-decisions.md) |
@@ -45,7 +45,7 @@ Every point from the owner review of 10 Dec 2026, the one voice source for this 
 | 39 | Hosted may not get ACP | D8; Distribution in [5](05-mechanics.md) |
 | 40 | Hosted is stateless; the only cost is CPU | Deferred: D16 |
 | 41 | Hosting cost within the free quota; a few free runs per machine | Deferred: D16 |
-| 42 | Delete everything except docs, diagrams, references and technical choices | Stands: the default is to delete the current app source and keep docs, diagrams, references and decisions. His call on 10 Dec kept liturgy and set pruning as the first build step. P0a and the [pruning plan](REMOVAL-PLAN.md); deletion waits for the owner's go |
+| 42 | Delete everything except docs, diagrams, references and technical choices | Done: when this branch is merged, `main` holds this pack and the current docs it cites. The old prototype code is kept on the [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype) as reference reading, not code to reuse. There is no pruning step in the build (D19) |
 | 43 | Extract what worked technically; keep liturgy only if it worked and scaled as the Visualizer improved itself | Superseded 10 Dec: liturgy stays, re-grounded (D15, AC-19, P2) |
 | 44 | Extract the technical decisions: what worked, what did not, frameworks and tools | [8](08-decisions.md) both tables |
 | 45 | Produce end-state artifacts as if it shipped: design doc, design system, starter boilerplate or template | [3](03-feature-specs.md), [6](06-design-system.md), P0 starter skeleton |
@@ -58,7 +58,7 @@ Every point from the owner review of 10 Dec 2026, the one voice source for this 
 | 52 | Clean, clear, coherent, correct, accurate, precise, no bloat | Whole pack |
 | 53 | More diagrams; one clear top-to-bottom flow | Every section ends with a Next link; diagram-led |
 | 54 | Three builds (ours, Claude, Gemini), then a remix | [README](README.md) |
-| 55 | Clean slate; keep the references and documents but revise them: remove duplicates, outdated decisions and conflicts, latest decision wins | Doc revisions in this change; the pruning pass is that clean slate for the app source ([pruning plan](REMOVAL-PLAN.md)) |
+| 55 | Clean slate; keep the references and documents but revise them: remove duplicates, outdated decisions and conflicts, latest decision wins | Done: `main` is a clean slate of the handoff pack and the current docs it cites; stale docs stay on the [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype). The external example links are in [References](README.md#references) |
 | 56 | A single-shot doc, partner-ready today | This pack |
 | 57 | Frontier standard | [2](02-outcomes-and-acceptance.md) acceptance criteria |
 
@@ -68,7 +68,7 @@ Later owner decisions, 10 Dec, after the review (they win over items 42, 43 and 
 
 | # | Point | Where |
 | :--- | :--- | :--- |
-| L1 | Pruning pass first, then build; the default is to delete all of the current app source, keeping docs, the external example links, liturgy and `packages/surface-registry` | P0a; [pruning plan](REMOVAL-PLAN.md); D19 |
+| L1 | Build from a clean `main`, then build; the old prototype code is kept on the prototype branch as reference reading. Liturgy stays required and is re-grounded; surface-registry stays the starting A2UI catalog | D19; [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype) |
 | L2 | Liturgy stays and must catch real design flaws in CI, with a failing-spec queue and a seeded known flaw | D15; AC-19; P2 |
 
-Next: [Pruning plan](REMOVAL-PLAN.md).
+The external example links are in [References](README.md#references).

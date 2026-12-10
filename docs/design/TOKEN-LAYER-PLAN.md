@@ -1,5 +1,7 @@
 # Visualizer: token layer and primitives plan
 
+> Code paths named in this file, such as `packages/core` and `apps/web`, are on the [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype). They are reference reading, not code to reuse: the build starts from a clean `main`.
+
 > Rebuild: [docs/handoff/06-design-system.md](../handoff/06-design-system.md) is the current reference. Where this file disagrees with it or with `tokens.ts`, those win.
 
 > This is the plan. `apps/web/src/tokens.css` on main is the truth for what exists today; where the two differ, main wins. Token names below such as `--p-*`, `--bg`, `--surface`, `--fg`, `--primary`, `--ring`, `--edge-control`, `--button-*` and `--ui-*` are planned for token PRs 2 to 6 and are not on main yet.

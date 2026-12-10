@@ -1,6 +1,8 @@
 # Design tokens: light, dark and the theme switch
 
-Source of truth: `packages/core/src/view/tokens.ts`. Every colour token holds `{ light, dark }`. `pnpm tokens:write` generates `apps/web/src/tokens.css` from it, with `light-dark()` values and a hex fallback for browsers without it. Rules are in `DESIGN-SYSTEM.md`. [`TOKEN-LAYER-PLAN.md`](TOKEN-LAYER-PLAN.md) is the plan for the token PRs; where it differs from `tokens.css` on main, main is right. Planned names are marked as planned below.
+> Code paths named in this file, such as `packages/core` and `apps/web`, are on the [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype). They are reference reading, not code to reuse: the build starts from a clean `main`.
+
+The tables on this page record the token names and values. The prototype's [`packages/core/src/view/tokens.ts`](https://github.com/p10ns11y/visualizer/blob/prototype/packages/core/src/view/tokens.ts) is reference reading, not code to reuse; the build writes a new `tokens.ts` from these tables. Every colour token holds `{ light, dark }`. `pnpm tokens:write` generates `apps/web/src/tokens.css` from it, with `light-dark()` values and a hex fallback for browsers without it. Rules are in `DESIGN-SYSTEM.md`. [`TOKEN-LAYER-PLAN.md`](TOKEN-LAYER-PLAN.md) is the plan for the token PRs; where it differs from `tokens.css` on main, main is right. Planned names are marked as planned below.
 
 ![Design token overview](../diagrams/design-tokens.svg)
 
