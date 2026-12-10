@@ -15,8 +15,8 @@ Every point from the 10 Dec 2026 14:08 call (29m 56s), the one voice source for 
 | 9 | Figure everything out first, then hand over to the implementer, like the sprint book | [1](01-problem.md) Origin |
 | 10 | XState for state | D1 in [8](08-decisions.md); [5](05-mechanics.md) |
 | 11 | UI SDK for behaviour | D13; [6](06-design-system.md) Components |
-| 12 | WebMCP for tools and components in the browser | F8; [5](05-mechanics.md) layers |
-| 13 | A2UI and AG-UI for dynamic elements, not used yet | Deferred: [3](03-feature-specs.md) Parked; registry drop in [8](08-decisions.md) |
+| 12 | WebMCP for tools and components in the browser | F8; WebMCP tool table in [5](05-mechanics.md) |
+| 13 | A2UI and AG-UI for dynamic elements, not used yet | In the build: A2UI and AG-UI in [5](05-mechanics.md), catalog seeded from `packages/surface-registry` |
 | 14 | The self-improvement loop: the limited Visualizer used to improve itself | Liturgy verdict in [8](08-decisions.md); the build-prompt loop in [7](07-build-prompts.md) |
 | 15 | Result: a strong technical foundation; flow and back-and-forth handled complexity neatly; the UI fell short | D1, D2 in [8](08-decisions.md); UI rebuilt in P1, P3–P5 |
 | 16 | The liturgy checks state machine design flaws and runs in CI | Liturgy verdict in [8](08-decisions.md) |
@@ -24,12 +24,12 @@ Every point from the 10 Dec 2026 14:08 call (29m 56s), the one voice source for 
 | 18 | Imagined end screenshots led to a design storm that locked the target look and behaviour | F1–F4; [4](04-sheets.md) (issue #89 frames) |
 | 19 | Nuances found along the way; some things may be skipped | RB marks in [8](08-decisions.md); [3](03-feature-specs.md) Parked |
 | 20 | Expose MCP tools and a server so other harnesses use it without opening the app | F8; MCP table in [5](05-mechanics.md); P7 |
-| 21 | Agents can run the actual UI through UI SDK and WebMCP | F8; AC-07 |
-| 22 | People may use a model to hand off directly or for decision making | F8 ACP decision help; F5 agent suggestions |
+| 21 | Agents can run the actual UI through UI SDK and WebMCP | Agents drive the UI in [5](05-mechanics.md); F8; AC-07 |
+| 22 | People may use a model to hand off directly or for decision making | Handoff over ACP and decision help in [5](05-mechanics.md); F5 |
 | 23 | ACP from the person's chosen harness (Grok, Claude, Gemini) | F8; ACP sequence in [5](05-mechanics.md); P8 |
 | 24 | ACP need not be local: anywhere it is reachable | D8; AC-11 |
 | 25 | One prompt mode, `-p`, with a prompt or a reference | F8; `-p` sequence in [5](05-mechanics.md); AC-09 |
-| 26 | Three handoff doors: ACP, prompt mode, in-app decision help from a local harness | F8; [4](04-sheets.md) Connections |
+| 26 | Three handoff doors: ACP, prompt mode, in-app decision help from a local harness | Flow, `-p`, ACP and decision help in [5](05-mechanics.md) |
 | 27 | An SDK: the core of what the UI does, programmatically | D3; SDK surface in [5](05-mechanics.md) |
 | 28 | Languages: JavaScript, Python or others | JavaScript in P0; Python deferred: [3](03-feature-specs.md) Parked |
 | 29 | Calls such as `visualizer.prompt` and `visualizer.canvas` | SDK surface in [5](05-mechanics.md) |
@@ -37,8 +37,8 @@ Every point from the 10 Dec 2026 14:08 call (29m 56s), the one voice source for 
 | 31 | Prove SDK, MCP, UI SDK and WebMCP together in a small app first, so no tokens are wasted | D4; P0 |
 | 32 | It must scale, with all application code in one place | D3; P0 starter skeleton |
 | 33 | CLI: `visualizer start mcp`, `visualizer start sdk` | CLI in [5](05-mechanics.md); P7 |
-| 34 | Or click to start inside the app | F4 sidebar Start button |
-| 35 | How the SDK server starts when there is no provider cloud or API key | D7; CLI section in [5](05-mechanics.md) |
+| 34 | Or click to start inside the app | MCP Start button in [5](05-mechanics.md) Starting it locally; F4 |
+| 35 | How the SDK server starts when there is no provider cloud or API key | Starting it locally and config in [5](05-mechanics.md); D7 |
 | 36 | One command may bring up both MCP and SDK | `visualizer start` in [5](05-mechanics.md) |
 | 37 | Deploy like Ensembly (a setup prompt partners run) or as a hosted service | Distribution in [5](05-mechanics.md); D5, D16 |
 | 38 | Hosted needs no OAuth or login: deterministic, no LLM | Deferred: D16 |
@@ -62,6 +62,6 @@ Every point from the 10 Dec 2026 14:08 call (29m 56s), the one voice source for 
 | 56 | A single-shot doc, partner-ready today | This pack |
 | 57 | Frontier standard | [2](02-outcomes-and-acceptance.md) acceptance criteria |
 
-Deferred: 13, 28 (Python), 38, 40, 41. Dropped: none.
+57 items: 53 placed in the build, 4 deferred (28 Python, 38, 40, 41), none dropped.
 
 Next: [Removal plan](REMOVAL-PLAN.md).
