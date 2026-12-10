@@ -1,10 +1,18 @@
 # 7. Build prompts, in strict order
 
-Run one prompt per pass. Do not start the next until the current one's verification command exits 0 on CI. Every prompt gets this pack as context and follows the same rules: subtract first, deletable seams, near-zero comments, normal commits.
+Build in the order below, one prompt per pass. Each prompt builds on the one before it, so start the next prompt when the current one's verification command passes on CI. Each prompt gets this whole pack as context.
 
-Failing-spec queue: a known flaw or missing behaviour enters as a spec marked expected-to-fail (`test.fails` in Vitest). Each PR makes one pass that turns one spec green and removes its mark. Liturgy checks every machine and the queued specs against the hand-written intent oracle, so a new flaw shows up as a red spec, never a silent pass.
+**Rules for every prompt**
 
-Run each prompt the way the [live-engine skill](https://github.com/p10ns11y/plugins/tree/main/live-engine) describes: the prompt is the one live working set; stay in focus mode; add no extra specialists; verify claims and run the verification command before anything irreversible (merge, delete, publish); then compact before the next prompt.
+- Subtract first: reuse what the repo has before you add code.
+- Keep seams deletable, so a part can be replaced without touching the rest.
+- Write almost no comments; make the code and tests explain it.
+- Use normal commits.
+- Run each prompt the [live-engine](https://github.com/p10ns11y/plugins/tree/main/live-engine) way: the prompt is the one live working set, stay in focus mode, add no extra specialists, check claims and run the verification command before anything you cannot undo (merge, delete, publish), then compact before the next prompt.
+
+**Failing-spec queue.** A known flaw or a missing behaviour goes in as a spec marked expected-to-fail (`test.fails` in Vitest). Each PR turns one such spec green and removes its mark. Liturgy checks every machine and the queued specs against the hand-written intent oracle (D15). So a new flaw turns a spec red, where it can be seen.
+
+**Order.** Prune first (P0a, D19). Then prove the spine from SDK to agents (P0, D4). Then tokens, state, screens, handoff, agents and polish.
 
 ```mermaid
 flowchart TB
@@ -23,17 +31,30 @@ flowchart TB
 
 ## P0a Pruning pass
 
-- **Inputs:** [Pruning plan](REMOVAL-PLAN.md) and its example links.
-- **Build:** Add the neutral fixture first; the old internal-name fixtures are deletion candidates, deleted only after the owner's go. Then decide what to delete by checking the preserved external example links: code those examples show as needed stays; code they do not represent, and that the new design does not need, is a deletion candidate. Delete just enough (outdated calls, duplicates, dead code), keep liturgy and `surface-registry`, and list every candidate with a reason. Nothing is deleted until the owner's go.
-- **Acceptance:** the candidate list is approved; after deletion, typecheck, tests and liturgy still pass.
+- **Goal:** Trim the existing repo to what the new design needs, before any new code.
+- **Context:** The rebuild starts from the current repo, not from zero (D19). The old repo holds dead screens, duplicate docs and fixtures with internal names. Cutting first keeps the build small and keeps public files free of internal names.
+- **Inputs:** [Pruning plan](REMOVAL-PLAN.md), with its example links.
+- **Build:**
+  1. Add the neutral fixture first. The old internal-name fixtures stay in place as deletion candidates until the owner says go.
+  2. Judge each candidate against the preserved external example links, ui-sdk and vercel-labs/ui first. Code those examples show as needed stays. Code they do not show, and that the new design does not need, is a deletion candidate.
+  3. Delete just enough: outdated calls, duplicates, dead code. Keep liturgy and `surface-registry`.
+  4. List every candidate with a reason. Delete after the owner's go.
+- **Done when:** the owner has approved the candidate list, and after deletion `pnpm typecheck`, `pnpm test` and `pnpm liturgy` still pass.
 - **Verify:** `pnpm typecheck && pnpm test && pnpm liturgy`
 
 ## P0 Thin slice
 
-- **Inputs:** [5. Mechanics](05-mechanics.md) layers and SDK surface.
-- **Build:** A pnpm workspace with `packages/sdk` (core), `packages/ui` (UI SDK), `packages/cli` (bin `visualizer`, package `@p10ns11y/visualizer`) and `apps/web`. A tiny app with one sheet and one sticky note: `createVisualizer()`, `canvas.sheet("app").add(note)` and `handoff()` in the core; a React component over it built on ui-sdk; WebMCP `snapshot` and `act` registered through `@ui-sdk/react/agent`; `visualizer start mcp` exposing `sheet_add` and `handoff` over stdio. This doubles as the starter template.
-- **Acceptance:** adding the note through the UI, through WebMCP and through an MCP client gives byte-identical `handoff()` output.
-- **Starter skeleton** (every later prompt grows this tree; nothing is added outside it):
+- **Goal:** Prove that the SDK core, the UI SDK, WebMCP and MCP give the same result.
+- **Context:** The SDK core is the only path to state; the app and every agent surface are adapters over it (D3). A thin slice tests that spine before any feature work, so later prompts build on a proven base (D4). The slice also serves as the starter template for all three builds.
+- **Inputs:** [5. Mechanics](05-mechanics.md), Layers and SDK surface.
+- **Build:**
+  - A pnpm workspace with `packages/sdk` (core), `packages/ui` (UI SDK), `packages/cli` (bin `visualizer`, package `@p10ns11y/visualizer`) and `apps/web`.
+  - A tiny app with one sheet and one sticky note: `createVisualizer()`, `canvas.sheet("app").add(note)` and `handoff()` in the core.
+  - A React component over the core, built on ui-sdk.
+  - WebMCP `snapshot` and `act`, registered through `@ui-sdk/react/agent`.
+  - `visualizer start mcp`, exposing `sheet_add` and `handoff` over stdio.
+- **Done when:** adding the note through the UI, through WebMCP and through an MCP client gives byte-identical `handoff()` output.
+- **Starter skeleton** (every later prompt grows this tree; add nothing outside it):
 
 ```text
 package.json            pnpm workspace, scripts: typecheck test test:contract test:cli test:handoff test:mbt verify:formal liturgy test:e2e check:tokens docs:mermaid build
@@ -53,72 +74,128 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 
 ## P1 Design system
 
-- **Inputs:** [6. Design system](06-design-system.md), `packages/core/src/view/tokens.ts` and `scripts/check-tokens.mjs` from the current repo.
-- **Build:** Port `tokens.ts` and the generator; map Tailwind and shadcn variables onto the token names; add the token lint and contrast tests; light, dark and the Settings override.
-- **Acceptance:** AC-12, AC-13.
+- **Goal:** Move the shipped tokens into the new workspace so every screen uses one source of colour, type and motion.
+- **Context:** The look is fixed: tokens first, then components, then screens (O5). ui-sdk gives behaviour and shadcn gives the look (D13). Building tokens before screens stops each screen from inventing its own colours.
+- **Inputs:** [6. Design system](06-design-system.md); `packages/core/src/view/tokens.ts` and `scripts/check-tokens.mjs` from the current repo.
+- **Build:**
+  - Port `tokens.ts` and its generator.
+  - Map Tailwind and shadcn variables onto the token names.
+  - Add the token lint and the contrast tests.
+  - Support light, dark and the Settings override.
+- **Done when:** AC-12 and AC-13 pass.
 - **Verify:** `pnpm test && pnpm check:tokens`
 
 ## P2 State core
 
-- **Inputs:** [5. Mechanics](05-mechanics.md) state section; `startPhase`, `persist/session.ts` and `flow/intent-oracle.ts` from the current repo.
-- **Build:** `boardMachine` on the latest XState v6 beta (regions flow, assist, acp; no mode region), `startPhase`, `Context` with `sheets`, versioned session storage, the hand-written intent oracle, and liturgy re-grounded: it reads every machine through the XState graph export and checks the failing-spec queue against the oracle. Seed the #39 flaw (reset drops the chosen choice) as an expected-to-fail spec.
-- **Acceptance:** every state reachable, no deadlock, every transition covered, oracle equals each machine, AC-16, AC-19 (liturgy fails on the seeded flaw).
+- **Goal:** Build the state machine and the checks that keep it honest.
+- **Context:** XState v6 owns the flow state (D1). `startPhase` is a pure function derived from context, so it cannot drift after a restore (D2). Liturgy stays, re-grounded so it catches real design flaws (D15, O6). Model-based tests read paths from the machine itself (D18).
+- **Inputs:** [5. Mechanics](05-mechanics.md), State; `startPhase`, `persist/session.ts` and `flow/intent-oracle.ts` from the current repo.
+- **Build:**
+  - `boardMachine` on the latest XState v6 beta, with the regions flow, assist and acp, and no mode region.
+  - `startPhase`, and a `Context` with `sheets`.
+  - Versioned session storage.
+  - The hand-written intent oracle.
+  - Liturgy re-grounded: it reads every machine through the XState graph export and checks the failing-spec queue against the oracle.
+  - The #39 flaw (reset drops the chosen choice) seeded as an expected-to-fail spec.
+- **Done when:** every state is reachable, there is no deadlock, every transition is covered, the oracle equals each machine, and AC-16 and AC-19 pass (liturgy fails on the seeded flaw).
 - **Verify:** `pnpm test && pnpm test:mbt && pnpm verify:formal && pnpm liturgy`
 
 ## P3 Start board
 
-- **Inputs:** [3. Feature specs](03-feature-specs.md) F1, F10; the App sheet in [4. Sheets](04-sheets.md).
-- **Build:** Empty board, six starter cards with the Web group, the docked input with Dictate and Attach, Settings, the 240 ms chrome fade.
-- **Acceptance:** AC-01, AC-02.
+- **Goal:** Show the empty board a person sees first.
+- **Context:** The product is canvas first: the prompt lands on a near-empty board, and free text never picks a type (O1). A quiet first paint keeps the person focused on one input and six cards.
+- **Inputs:** [3. Feature specs](03-feature-specs.md) F1 and F10; the App sheet in [4. Sheets](04-sheets.md); the empty-canvas recommendation (D23).
+- **Build:** The empty board, six starter cards with the Web group, the docked input with Dictate and Attach, Settings, and the 240 ms chrome fade.
+- **Done when:** AC-01 and AC-02 pass.
 - **Verify:** `pnpm test && pnpm test:e2e -- start`
 
 ## P4 Canvas and sheets
 
-- **Inputs:** F2, F3; the four sheet diagrams.
-- **Build:** Excalidraw canvas, corner pill tabs (App, System, Connections, +), pen, arrows, sticky notes, text, keyboard paths; the App sheet starts from the picked type's wireframe.
-- **Acceptance:** every item can be added, moved and removed by keyboard; sheets round-trip through a reload.
+- **Goal:** Give the person a canvas and sheets to show the idea.
+- **Context:** People show layout, flow and system shape that words miss, so the canvas carries the idea (see [1. Problem](01-problem.md)). Excalidraw is the canvas engine, in the light theme with exact token colours (D12).
+- **Inputs:** F2 and F3; the four sheet diagrams in [4. Sheets](04-sheets.md).
+- **Build:**
+  - The Excalidraw canvas.
+  - Corner pill tabs: App, System, Connections, +.
+  - Pen, arrows, sticky notes and text.
+  - Keyboard paths for every tool.
+  - The App sheet starts from the picked type's wireframe.
+- **Done when:** every item can be added, moved and removed by keyboard, and sheets round-trip through a reload.
 - **Verify:** `pnpm test && pnpm test:e2e -- canvas`
 
 ## P5 Sidebar, questions, decision cards
 
-- **Inputs:** F4, F5; `ask/*` and `decide/*` from the current repo.
-- **Build:** The folding sidebar with SDK, MCP and ACP entries; who, hold and reach one at a time; gap rules; decision records with agent suggestions and Confirm.
-- **Acceptance:** AC-03, AC-04; agent picks stay `by: agent` until Confirm (AC-07 runs in P7).
+- **Goal:** Turn the idea into hinted questions and settled decisions.
+- **Context:** Extraction finds the gaps and asks about them one at a time, so the person is guided without reading instructions (O1). The question set is an open decision with a recommendation (D24); the sidebar on the first question is D22.
+- **Inputs:** F4 and F5; `ask/*` and `decide/*` from the current repo.
+- **Build:**
+  - The folding sidebar, with SDK, MCP and ACP entries.
+  - The questions who, hold and reach, one at a time.
+  - The gap rules.
+  - Decision records, with agent suggestions and Confirm.
+- **Done when:** AC-03 and AC-04 pass, and agent picks stay `by: agent` until Confirm (AC-07 is checked in P7).
 - **Verify:** `pnpm test && pnpm test:e2e -- decide`
 
 ## P6 Handoff
 
+- **Goal:** Export a deterministic handoff that any implementer can build from.
+- **Context:** The handoff is the product's output: the same inputs give the same bytes (O2). Export uses no model and no network (D14). The neutral fixture from P0a keeps public fixtures free of internal names.
 - **Inputs:** F6; `handoff/*` and its fixtures from the current repo, with the neutral fixture added in P0a.
-- **Build:** The handoff export with the optional `sheets` key, Copy, Download and the skeleton file; committed SHA-256 per fixture.
-- **Acceptance:** AC-05, AC-06.
+- **Build:** The handoff export with the optional `sheets` key, Copy, Download and the skeleton file; a committed SHA-256 per fixture.
+- **Done when:** AC-05 and AC-06 pass.
 - **Verify:** `pnpm test:handoff`
 
 ## P7 Agent surfaces, CLI, `-p`
 
-- **Inputs:** F8; the CLI table and `-p` sequence in [5. Mechanics](05-mechanics.md).
-- **Build:** Full WebMCP tool set with the allow list, the MCP tools table, `start`, `start sdk`, `start mcp`, `mcp init --client`, and `-p` with `--pick` and `--answer`.
-- **Acceptance:** AC-07, AC-08, AC-09, AC-10.
+- **Goal:** Let agents and scripts do everything a person can do, through the same SDK operations.
+- **Context:** Agents reach every human action: WebMCP in the browser, SDK or MCP outside it (O3). One npm package whose CLI is also the MCP server keeps the install to one command with no key (D5, O4). Browser and MCP sessions stay separate in v1 (D11).
+- **Inputs:** F8; the CLI table and the `-p` sequence in [5. Mechanics](05-mechanics.md).
+- **Build:**
+  - The full WebMCP tool set, with the allow list.
+  - The MCP tools table.
+  - `start`, `start sdk`, `start mcp`, `mcp init --client`.
+  - `-p` with `--pick` and `--answer`.
+- **Done when:** AC-07, AC-08, AC-09 and AC-10 pass.
 - **Verify:** `pnpm test:contract && pnpm test:cli`
 
 ## P7a A2UI and AG-UI
 
-- **Inputs:** [5. Mechanics](05-mechanics.md) A2UI and AG-UI, validation (D17), renderer (D20) and catalog version (D27); `packages/surface-registry`.
-- **Build:** The AG-UI bridge (the ACP client and the browser agent adapter translate their streams into AG-UI events); A2UI surface JSON validated with adaptate (`parse` and the stream validators); the `catalog.json` export from `packages/surface-registry` (catalog version per D27, default v0.9.1); a renderer per D20 that draws shadcn components with our tokens in the sidebar or on the canvas. Actions go only through SDK operations. Unknown or invalid components are rejected with `UNKNOWN_NAME` or `INVALID_PROPS` and logged.
-- **Acceptance:** AC-20.
+- **Goal:** Let agents describe UI surfaces that the Visualizer renders and acts on.
+- **Context:** A2UI and AG-UI are core: agents describe surfaces from the catalog, so every agent-described surface goes through the bridge and the SDK. `packages/surface-registry` is the catalog seed (decision 005, Accepted). adaptate validates every boundary (D17). The renderer (D20) and the catalog version (D27) are open; each build evaluates them and reports back.
+- **Inputs:** [5. Mechanics](05-mechanics.md), A2UI and AG-UI; D17, D20, D27; `packages/surface-registry`.
+- **Build:**
+  - The AG-UI bridge in `packages/sdk/src/bridge/`: the ACP client and the browser agent adapter translate their streams into AG-UI events.
+  - A2UI surface JSON validated with adaptate (`parse` and the stream validators).
+  - The `catalog.json` export from `packages/surface-registry` (catalog version per D27, default v0.9.1).
+  - A renderer per D20 that draws shadcn components with our tokens, in the sidebar or on the canvas.
+  - Actions go through SDK operations (D3).
+  - Unknown or invalid components are rejected with `UNKNOWN_NAME` or `INVALID_PROPS` and logged.
+- **Done when:** AC-20 passes.
 - **Verify:** `pnpm test -- a2ui && pnpm test:contract`
 
 ## P8 ACP and Connections status
 
-- **Inputs:** F8, F9; the ACP sequence; `@agentclientprotocol/sdk`.
-- **Build:** Harness list from local config, spawn on pick, System sheet sent as context, read-only Vercel status per node on the Connections sheet, decision help as agent suggestions.
-- **Acceptance:** AC-11; status never writes to a provider.
+- **Goal:** Let a person hand the work to their own harness, and see live status per node.
+- **Context:** ACP lets an agent use its own harness (O3), and it starts from the local process (D8). Live status in v1 is Vercel only, read-only, so the Visualizer stores no provider keys (D9).
+- **Inputs:** F8 and F9; the ACP sequence in [5. Mechanics](05-mechanics.md); `@agentclientprotocol/sdk`.
+- **Build:**
+  - The harness list from local config; spawn on pick.
+  - The System sheet sent as context.
+  - Read-only Vercel status per node on the Connections sheet.
+  - Decision help as agent suggestions.
+- **Done when:** AC-11 passes, and status never writes to a provider.
 - **Verify:** `pnpm test -- acp`
 
 ## P9 Lean e2e, accessibility, budgets, docs
 
+- **Goal:** Guard the critical paths with a small test set, and bring the docs in line.
+- **Context:** A small, high-quality test set guards the critical paths, and liturgy catches design flaws in CI (O6). Accessibility and reduced motion are part of the shipped design (O5).
 - **Inputs:** [2. Outcomes and acceptance](02-outcomes-and-acceptance.md).
-- **Build:** Propose `data-lcv` marks in a table first and keep only the critical paths: start to pick, canvas edit, decide, handoff, agent run, reload. Axe, keyboard, reduced-motion and time-to-value checks. README and the docs updated to match.
-- **Acceptance:** AC-14, AC-15, AC-17, AC-18; every AC above green.
+- **Build:**
+  - Propose `data-lcv` marks in a table first. Keep only the critical paths: start to pick, canvas edit, decide, handoff, agent run, reload.
+  - Axe, keyboard, reduced-motion and time-to-value checks.
+  - Update README and the docs to match.
+- **Done when:** AC-14, AC-15, AC-17 and AC-18 pass, and every AC above is green.
 - **Verify:** `pnpm test:e2e && pnpm docs:mermaid && pnpm build`
 
 Next: [7b. Harness design briefs](07b-harness-design-briefs.md).
