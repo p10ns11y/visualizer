@@ -35,6 +35,7 @@ UI, UX and components are left open so each harness thinks independently. Nothin
 
 - **Qwen-SVG on the canvas:** evaluate whether agents should write editable SVG onto the Excalidraw canvas instead of opaque images, using [Qwen-SVG](https://github.com/QwenLM/Qwen-SVG) ([announcement](https://x.com/Alibaba_Qwen/status/2130971078004724007), [blog](https://qwen.ai/blog?id=qwen-svg), [tech report](https://github.com/QwenLM/Qwen-SVG/blob/main/Qwen-SVG-tech-report.pdf)). It generates images, motion and audio as readable code. Optional; it prescribes nothing.
 - **A2UI-to-shadcn renderer:** each build evaluates `a2ui-shadcn`, `@anycms/a2ui-react-shadcn`, `@a2ui-sdk/react`, or a thin renderer of our own, and reports back (D20).
+- **Open decisions D21 to D27** ([8](08-decisions.md), "Open decisions: recommended, builder may differ"): each build takes the recommendation, or picks another option, or proposes a stronger one. If it does not take the recommendation, it records the choice plus its evidence (a test, a measurement, a walkthrough clip, or a cited reference) in its hand-back.
 
 ## What each harness hands back
 
@@ -44,9 +45,11 @@ UI, UX and components are left open so each harness thinks independently. Nothin
 | The component inventory as an A2UI catalog extending surface-registry, each entry mapped to shadcn and ui-sdk parts | Lets the remix pick components across builds |
 | Screens or recordings of each `startPhase` and flow state, light and dark, wide and narrow | Side-by-side visual comparison |
 | One agent-described surface rendered from the catalog, and one decision-help round | Proves the A2UI and AG-UI integration |
-| The acceptance results (AC-01 to AC-18) and the P0 contract test | Same bar for all three |
+| The acceptance results (AC-01 to AC-19) and the P0 contract test | Same bar for all three |
 | A list of token gaps found, proposed as additions, never as overrides | Keeps one design system across the remix |
 | A verdict on the two options above: Qwen-SVG editable SVG on the canvas, and the A2UI-to-shadcn renderer tried | Feeds D20 and the canvas decision |
+| For each of D21 to D27: the option taken; if not the recommendation, the evidence |
+| The alias table and gap-rule table used, and the shared neutral fixture output, committed next to the handoff hashes | Keeps handoff bytes comparable |
 | A findings table for the shared library (shadcn + ui-sdk, A2UI and AG-UI, adaptate): what worked, what broke, proposed changes | Feeds the shared foundation |
 
 Next: [8. Decisions and drops](08-decisions.md).

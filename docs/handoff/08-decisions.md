@@ -43,6 +43,24 @@
 
 Kept: `packages/surface-registry` stays as the starting A2UI component catalog; an A2UI 1.0 catalog plus `SkillGenerator` from `@a2ui/agent` can extend it. CopilotKit and its Gemini runtime are skipped. (Earlier wording listed it as dropped; closed 10 Dec.)
 
+## Open decisions: recommended, builder may differ
+
+Owner's call, 10 Dec: every open decision carries a recommendation, and the builder may choose it or take a different strong option by showing evidence.
+
+**Rule.** Each build takes the recommendation, or picks another option, or proposes a stronger one. If it does not take the recommendation, it records the choice plus its evidence (a test, a measurement, a walkthrough clip, or a cited reference) in its hand-back. The hand-backs are then compared on these decision rows.
+
+**Extraction.** To keep the handoff bytes comparable, each build ships the alias table and gap-rule table it used, plus the output of the shared neutral fixture, committed next to its handoff hashes.
+
+| Id | Decision | Options | Recommended default | Why | Evidence needed to differ |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| D21 | Extraction source | (a) a committed alias table and gap-rule table in `packages/sdk`, tested on one neutral fixture; (b) rules per type written in code; (c) a model call | (a) | Local and deterministic; the same prompt gives the same questions and the same handoff bytes (O2) | Same neutral fixture through both builds, with byte-identical questions and handoff, plus the shipped tables |
+| D22 | Sidebar on the first question | (a) opens on pick; (b) stays closed with a badge on the toggle; (c) opens only from the toggle | (a) | The picked phase says "first question in the sidebar"; opening it shows that question without a hunt | A walkthrough clip of first pick to first answer showing fewer steps or less confusion |
+| D23 | Empty canvas | (a) blank board, starter cards and the docked input; (b) placeholder wireframe; (c) example sketch | (a) | Matches AC-01 first paint; nothing suggests a type before the person picks one | A first-paint capture and a time-to-first-pick measurement against (a) |
+| D24 | Question set | (a) a fixed table per type (who, hold, reach); (b) generated from gap rules | (a) | Fixed wording keeps questions and handoff bytes the same across builds | The per-type table shipped, and a fixture showing the generated questions match or beat the fixed ones |
+| D25 | Errors | (a) inline message for file rejection; a CLI message and a toast when the port is taken; (b) sidebar log; (c) silent | (a) | The message appears where the action happened | A test or clip showing the person notices and fixes the error as well as with (a) |
+| D26 | Missing config | (a) built-in defaults (127.0.0.1:4317, no harnesses); (b) require `visualizer.config.json` | (a) | One command starts with no setup and no key (O4) | A smoke test showing the start still needs no key and no manual file |
+| D27 | A2UI catalog version | (a) v0.9.1, as seeded in `surface-registry`; (b) v1.0 | (a) | The seed already follows the v0.9.1 basic catalog props | A catalog diff and one rendered agent-described surface showing what v1.0 adds |
+
 ## Liturgy verdict
 
 Why it was built: a deterministic T1 runtime under the flow graph that matches the machine and flags seeded faults (duplicate event, dead end, unreachable state, missing view, wrong target, dropped transition), then checks against an independent intent oracle (PR #14, `docs/evidence/liturgy-eval-1.md`, PR #30). Was #79 shaped around it: yes, on record. #79 resolved R-09 ("a new pre-handoff stage would break Liturgy views, oracle, choreography and fixtures") with no new stage and a separate `startMachine`, and OD-05 defaulted to not reading `startMachine` in Liturgy.
