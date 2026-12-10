@@ -2,6 +2,8 @@
 
 ## Decisions and why
 
+A2UI/AG-UI is core and non-negotiable; builds choose only the renderer and catalog version (D27), never whether A2UI is in.
+
 **RB** marks a reversible best guess: one follow-up change can overturn it.
 
 | Id | Decision | Why |
@@ -37,11 +39,12 @@
 | Simple and advanced mode region | Advanced mode is parked (D10) |
 | "Structure it" model call (#79 S9) and linked prompt tokens (S8) | Parked with advanced mode; no endpoint, no browser secret |
 | Headless MCP over Streamable HTTP with a write token (decision 004) | Replaced by stdio MCP from the npm CLI (D5) |
-| Ensembly shared log, Neo4j memory, Chopin adapter, fleet catalog (decisions 001–003, 005) | Not part of the rebuild scope |
+| Ensembly shared log, Neo4j memory, Chopin adapter (decisions 001–003) | Not part of the rebuild scope |
+| Old fleet catalog sample in decision 005 | Only the sample fleet map is retired; 005 stays Accepted, and `packages/surface-registry` (A2UI v0.9.1) is the starting A2UI catalog |
 | Per-PR screenshot evidence in git | CI artifacts instead; 801 files under `docs/evidence` |
 | Broad Playwright matrix | A lean critical-path set with `data-lcv` marks |
 
-Kept: `packages/surface-registry` stays as the starting A2UI component catalog; an A2UI 1.0 catalog plus `SkillGenerator` from `@a2ui/agent` can extend it. CopilotKit and its Gemini runtime are skipped. (Earlier wording listed it as dropped; closed 10 Dec.)
+Kept: `packages/surface-registry` stays as the starting A2UI component catalog; an A2UI 1.0 catalog plus `SkillGenerator` from `@a2ui/agent` can extend it. CopilotKit and its Gemini runtime are skipped. A2UI/AG-UI is core and non-negotiable; builds choose only the renderer and catalog version (D27), never whether A2UI is in.
 
 ## Open decisions: recommended, builder may differ
 

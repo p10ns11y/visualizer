@@ -131,7 +131,7 @@ Seed: `packages/surface-registry` already holds five components (Text, Button, C
 
 Renderer options to evaluate, not decisions: `a2ui-shadcn` (A2UI v0.9, community), `@anycms/a2ui-react-shadcn` (A2UI v1.0, community), `@a2ui-sdk/react` (community, built on shadcn), or a thin renderer of our own over `lookup`. Whichever wins renders shadcn components styled by our tokens. shadcn is not installed in the repo yet (no `components.json`, no Radix dependencies); P1 adds it.
 
-AG-UI is not in the repo yet. It plugs in at the bridge: the ACP client and the browser agent adapter translate their streams into AG-UI events, and the bridge hands any A2UI payload to `lookup`.
+AG-UI is core and part of this build. It plugs in at the bridge: the ACP client and the browser agent adapter translate their streams into AG-UI events, and the bridge hands any A2UI payload to `lookup`.
 
 Surfaces render only from the catalog and act only through SDK operations, so there is no second path to state. No CopilotKit or Gemini runtime (RB on the exact event mapping).
 

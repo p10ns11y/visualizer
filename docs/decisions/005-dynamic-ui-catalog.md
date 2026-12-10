@@ -1,7 +1,8 @@
 # 005 Dynamic catalog under the XState owner
 
 - **Date:** 2026-11-27
-- **Status:** Superseded: the fleet catalog is dropped; an A2UI catalog comes later (10 Dec 2026, see [handoff decisions](../handoff/08-decisions.md)). Was: Accepted
+- **Status:** Accepted
+- **Catalog seed:** `packages/surface-registry` (A2UI v0.9.1) is the starting A2UI catalog; A2UI is core.
 
 ## Decision
 
