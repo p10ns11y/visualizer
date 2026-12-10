@@ -10,7 +10,8 @@ flowchart LR
   S --> M["5 Mechanics"]
   M --> D["6 Design system"]
   D --> B["7 Build prompts"]
-  B --> X["8 Decisions and drops"]
+  B --> HB["7b Harness design briefs"]
+  HB --> X["8 Decisions and drops"]
   X --> V["9 Voice coverage"]
 ```
 
@@ -23,6 +24,7 @@ flowchart LR
 | 5 | [05-mechanics.md](05-mechanics.md) | State, SDK layers, MCP, ACP, `-p` |
 | 6 | [06-design-system.md](06-design-system.md) | Tokens, gems, type, spacing, motion |
 | 7 | [07-build-prompts.md](07-build-prompts.md) | Prompts in strict order |
+| 7b | [07b-harness-design-briefs.md](07b-harness-design-briefs.md) | What each builder designs and hands back |
 | 8 | [08-decisions.md](08-decisions.md) | Decisions, drops, the liturgy verdict |
 | 9 | [09-voice-coverage.md](09-voice-coverage.md) | Every point from the 10 Dec call, mapped |
 | — | [REMOVAL-PLAN.md](REMOVAL-PLAN.md) | Files a clean-slate rebuild would not carry |

@@ -102,4 +102,4 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 - **Acceptance:** AC-14, AC-15, AC-17, AC-18; every AC above green.
 - **Verify:** `pnpm test:e2e && pnpm docs:mermaid && pnpm build`
 
-Next: [8. Decisions and drops](08-decisions.md).
+Next: [7b. Harness design briefs](07b-harness-design-briefs.md).
