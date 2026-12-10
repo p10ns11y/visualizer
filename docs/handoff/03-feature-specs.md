@@ -20,7 +20,7 @@ flowchart TB
 - Six cards in this order, one radio group: Website, Web app, SaaS, Game, Three.js, Mobile. A "Web" group label sits over the first three. iOS and Android fold into Mobile. There is no Animation card.
 - The input takes typed, pasted and dictated text and file attachments. Files keep metadata only (name, type, size): at most 10, accepted `text/*`, `image/*`, `audio/*`, `.pdf`, `.md`, `.json`. Bytes never leave the browser; after a reload each file reads "lost". Dictate shows only where the browser has speech recognition and enters final results only.
 - Free text never picks a type. A person or an agent picks.
-- Stage chrome (stage line, log, controls) stays hidden until a type is picked, then fades in over 240 ms, opacity only.
+- Board chrome (stage line, log, controls) stays hidden until a type is picked, then fades in over 240 ms, opacity only.
 
 ## F2 Sheets and tabs
 
@@ -80,6 +80,5 @@ flowchart TB
 - Advanced mode: structured prompt fragments linked to cards, and a live in-browser render.
 - A "Structure it" model call on the input.
 - The hosted tier, Docker image and Python SDK.
-- A2UI surfaces described by agents.
 
 Next: [4. Sheets](04-sheets.md).

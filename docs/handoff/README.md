@@ -1,5 +1,7 @@
 # Visualizer: single-shot handoff
 
+**Credits:** [00-credits.md](00-credits.md): who we borrowed from and for what.
+
 One pack to rebuild the Visualizer in one pass, starting with a pruning pass over the existing repo. The same pack goes to three builders (ours, Claude, Gemini) and the results are remixed. Read top to bottom; each file ends where the next begins. Where this pack and an older doc disagree, this pack wins.
 
 ```mermaid
@@ -30,6 +32,12 @@ flowchart LR
 | — | [REMOVAL-PLAN.md](REMOVAL-PLAN.md) | The pruning pass: how the builder decides what to delete, and the candidates |
 
 **Best guess** marks a reversible default that the owner can overturn with one follow-up change. Everything else is read from this repo, issue #79, issue #89, or merged PRs #85, #88 and #90.
+
+## Before the builds: a short sprint pass
+
+Before the three builds start, a short agentic-sprint pass runs on the starting-screen handoff to stress-test it: 10–15 minutes, essence only (map, sketch, decision list; no interviews). It is a test of the skill's effectiveness and stays short. It closes the registry-dropped and "stage" wording gaps.
+
+Credit: the sprint structure is adapted from *Sprint* by Jake Knapp, with John Zeratsky and Braden Kowitz. Book photo: pending, Peramanathan to re-send.
 
 ## References
 

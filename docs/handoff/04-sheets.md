@@ -26,7 +26,7 @@ flowchart TB
 | :--- | :--- |
 | Empty | Board, cards, input, Settings. Nothing else. |
 | Drafting | Same, with text or files in the input. No type picked. |
-| Picked | Stage chrome fades in; the App sheet shows the type's wireframe; the first question waits in the sidebar. |
+| Picked | Board chrome fades in; the App sheet shows the type's wireframe; the first question waits in the sidebar. |
 | Refining | Answers and settled cards accumulate; progress reads as a count. |
 
 ## System sheet (services, storage, deployment)

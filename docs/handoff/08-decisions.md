@@ -37,10 +37,11 @@
 | Simple and advanced mode region | Advanced mode is parked (D10) |
 | "Structure it" model call (#79 S9) and linked prompt tokens (S8) | Parked with advanced mode; no endpoint, no browser secret |
 | Headless MCP over Streamable HTTP with a write token (decision 004) | Replaced by stdio MCP from the npm CLI (D5) |
-| Hand-written component registry (`packages/surface-registry`) | A2UI 1.0 catalog plus `SkillGenerator` from `@a2ui/agent` can replace it when agent-described surfaces arrive; CopilotKit and its Gemini runtime are skipped |
 | Ensembly shared log, Neo4j memory, Chopin adapter, fleet catalog (decisions 001–003, 005) | Not part of the rebuild scope |
 | Per-PR screenshot evidence in git | CI artifacts instead; 801 files under `docs/evidence` |
 | Broad Playwright matrix | A lean critical-path set with `data-lcv` marks |
+
+Kept: `packages/surface-registry` stays as the starting A2UI component catalog; an A2UI 1.0 catalog plus `SkillGenerator` from `@a2ui/agent` can extend it. CopilotKit and its Gemini runtime are skipped. (Earlier wording listed it as dropped; closed 10 Dec.)
 
 ## Liturgy verdict
 

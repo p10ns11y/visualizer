@@ -18,7 +18,7 @@ Each line is one check. A build is done when every check passes on CI.
 
 | Id | Outcome | Check | How it is verified |
 | :--- | :--- | :--- | :--- |
-| AC-01 | O1 | First paint shows only the board, six starter cards, the docked input and one Settings button. No stage line, log, stepper or sidebar content is in the DOM. | DOM test at 1280 and 390 wide |
+| AC-01 | O1 | First paint shows only the board, six starter cards, the docked input and one Settings button. No board chrome (stage line, log, controls), stepper or sidebar content is in the DOM. | DOM test at 1280 and 390 wide |
 | AC-02 | O1 | Typing, pasting, dictating and attaching all end in the one input; free text never picks an app type. | Unit test per input path |
 | AC-03 | O1 | Picking a type reveals the next question only; progress reads as a count ("2 of 4 answered"), never a percent. | DOM test |
 | AC-04 | O1 | Every open gap shows as a card; Done lists open gaps by name and still allows Copy and Download. | DOM test plus handoff test |
