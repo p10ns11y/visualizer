@@ -2,27 +2,8 @@ name: liturgy
 
 on:
   push:
-    paths:
-      - "packages/liturgy/**"
-      - ".github/workflows/liturgy.yml"
-      - "packages/core/src/flow/**"
-      - "packages/core/src/view/**"
-      - "scripts/export-liturgy-flow.ts"
-      - "docs/evidence/liturgy-eval-1.md"
-      - "pnpm-lock.yaml"
-      - "packages/core/package.json"
-      - "rust-toolchain.toml"
+    branches: [main]
   pull_request:
-    paths:
-      - "packages/liturgy/**"
-      - ".github/workflows/liturgy.yml"
-      - "packages/core/src/flow/**"
-      - "packages/core/src/view/**"
-      - "scripts/export-liturgy-flow.ts"
-      - "docs/evidence/liturgy-eval-1.md"
-      - "pnpm-lock.yaml"
-      - "packages/core/package.json"
-      - "rust-toolchain.toml"
 
 jobs:
   J_liturgy:
