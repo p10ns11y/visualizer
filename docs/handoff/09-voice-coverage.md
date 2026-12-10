@@ -45,7 +45,7 @@ Every point from the owner review of 10 Dec 2026, the one voice source for this 
 | 39 | Hosted may not get ACP | D8; Distribution in [5](05-mechanics.md) |
 | 40 | Hosted is stateless; the only cost is CPU | Deferred: D16 |
 | 41 | Hosting cost within the free quota; a few free runs per machine | Deferred: D16 |
-| 42 | Delete everything except docs, diagrams, references and technical choices | Superseded 10 Dec by the pruning pass: P0a and the [pruning plan](REMOVAL-PLAN.md); deletion waits for the owner's go |
+| 42 | Delete everything except docs, diagrams, references and technical choices | Stands: the default is to delete the current app source and keep docs, diagrams, references and decisions. His call on 10 Dec kept liturgy and set pruning as the first build step. P0a and the [pruning plan](REMOVAL-PLAN.md); deletion waits for the owner's go |
 | 43 | Extract what worked technically; keep liturgy only if it worked and scaled as the Visualizer improved itself | Superseded 10 Dec: liturgy stays, re-grounded (D15, AC-19, P2) |
 | 44 | Extract the technical decisions: what worked, what did not, frameworks and tools | [8](08-decisions.md) both tables |
 | 45 | Produce end-state artifacts as if it shipped: design doc, design system, starter boilerplate or template | [3](03-feature-specs.md), [6](06-design-system.md), P0 starter skeleton |
@@ -58,7 +58,7 @@ Every point from the owner review of 10 Dec 2026, the one voice source for this 
 | 52 | Clean, clear, coherent, correct, accurate, precise, no bloat | Whole pack |
 | 53 | More diagrams; one clear top-to-bottom flow | Every section ends with a Next link; diagram-led |
 | 54 | Three builds (ours, Claude, Gemini), then a remix | [README](README.md) |
-| 55 | Clean slate; keep the references and documents but revise them: remove duplicates, outdated decisions and conflicts, latest decision wins | Doc revisions in this change; the pruning pass replaces the clean slate ([pruning plan](REMOVAL-PLAN.md)) |
+| 55 | Clean slate; keep the references and documents but revise them: remove duplicates, outdated decisions and conflicts, latest decision wins | Doc revisions in this change; the pruning pass is that clean slate for the app source ([pruning plan](REMOVAL-PLAN.md)) |
 | 56 | A single-shot doc, partner-ready today | This pack |
 | 57 | Frontier standard | [2](02-outcomes-and-acceptance.md) acceptance criteria |
 
@@ -68,7 +68,7 @@ Later owner decisions, 10 Dec, after the review (they win over items 42, 43 and 
 
 | # | Point | Where |
 | :--- | :--- | :--- |
-| L1 | Prune just enough (outdated calls, duplicates, dead code), then build; decide by the preserved example links | P0a; [pruning plan](REMOVAL-PLAN.md); D19 |
+| L1 | Pruning pass first, then build; the default is to delete all of the current app source, keeping docs, the external example links, liturgy and `packages/surface-registry` | P0a; [pruning plan](REMOVAL-PLAN.md); D19 |
 | L2 | Liturgy stays and must catch real design flaws in CI, with a failing-spec queue and a seeded known flaw | D15; AC-19; P2 |
 
 Next: [Pruning plan](REMOVAL-PLAN.md).

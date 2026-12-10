@@ -2,7 +2,7 @@
 
 **Credits:** [00-credits.md](00-credits.md): who we borrowed from and for what.
 
-One pack to rebuild the Visualizer in one pass, starting with a pruning pass over the existing repo. The same pack goes to three builders (ours, Claude, Gemini) and the results are remixed. Read top to bottom; each file ends where the next begins. Where this pack and an older doc disagree, this pack wins.
+One pack to rebuild the Visualizer in one pass, starting with a pruning pass that deletes the current app source and keeps docs, the external example links, liturgy and `packages/surface-registry`. The same pack goes to three builders (ours, Claude, Gemini) and the results are remixed. Read top to bottom; each file ends where the next begins. Where this pack and an older doc disagree, this pack wins.
 
 ```mermaid
 flowchart LR
@@ -32,7 +32,7 @@ flowchart LR
 | 7b | [07b-harness-design-briefs.md](07b-harness-design-briefs.md) | What each builder designs and hands back |
 | 8 | [08-decisions.md](08-decisions.md) | Decisions, drops, the liturgy verdict |
 | 9 | [09-voice-coverage.md](09-voice-coverage.md) | Every point from the owner review of 10 Dec, mapped |
-| — | [REMOVAL-PLAN.md](REMOVAL-PLAN.md) | The pruning pass: how the builder decides what to delete, and the candidates |
+| — | [REMOVAL-PLAN.md](REMOVAL-PLAN.md) | The pruning pass: the keep list, the deletion list and the external example links |
 
 **RB** marks a reversible best guess: a default the owner can overturn with one follow-up change. Everything else is read from this repo, issue #79, issue #89, or merged PRs #85, #88 and #90.
 

@@ -26,7 +26,7 @@ A2UI/AG-UI is core and non-negotiable; builds choose only the renderer and catal
 | D16 | Hosted tier later: stateless, deterministic, CPU-only, no login, a few free runs per machine | No model calls means no identity to protect |
 | D17 | adaptate 3.0.0 validates every boundary: A2UI and AG-UI messages, catalog props, SDK inputs, tool arguments, streamed agent output | Already in use in `shell.ts` and `surface-registry`; one Result type everywhere |
 | D18 | Model-based tests: `getSimplePaths` and `getAdjacencyMap` from `xstate/graph` via `pnpm test:mbt`, plus `pnpm verify:formal` | Paths come from the machine itself, so every transition is covered without a frozen list; the runner calls the real transition functions; `@xstate/test` with fast-check was compared and not added (`docs/TECH-CHOICES.md`, "Flow graph", "Model-based testing and adaptate", "Formal verification") |
-| D19 | Pruning pass first (P0a), not a clean slate; deletion decided against the preserved example links | Owner decision, 10 Dec; supersedes "delete everything except docs, diagrams and decisions" |
+| D19 | Pruning pass first (P0a); the default is to delete all of the current app source, keeping docs, the external example links, the liturgy layer, `packages/surface-registry` and the repo config CI and the docs tooling need | His call on 10 Dec kept liturgy and set pruning as the first build step; the default is still to delete the app source |
 | D20 | Each of the three builds evaluates the A2UI-to-shadcn renderers (`a2ui-shadcn`, `@anycms/a2ui-react-shadcn`, `@a2ui-sdk/react`, or a thin one of our own) and reports back | Decision process, 10 Dec; no renderer chosen yet |
 
 ## What we dropped and why

@@ -1,26 +1,29 @@
 # Pruning plan
 
-The rebuild does not start from a clean slate. Its first step, P0a in [7](07-build-prompts.md), is a pruning pass: the builder deletes just enough from the existing repo (outdated calls, duplicates, dead code) and only then starts building. This supersedes the earlier "delete everything except docs, diagrams and decisions" plan (owner decision, 10 Dec). Nothing is deleted in this change, and the pruning pass deletes nothing until the owner's go.
+The rebuild starts with a pruning pass, P0a in [7](07-build-prompts.md). The default is to delete all of the current app source. The keep list below names what stays; everything else goes on the deletion list, one row per path with a reason.
+
+His call on 10 Dec kept the liturgy layer and set pruning as the first build step. The default is still to delete the app source. The docs, diagrams, references and decisions stay, and so do the links to external examples, so the builder can refer to them when rebuilding.
+
+Nothing is deleted in this change. The pruning pass deletes nothing until the owner's go, and then deletes in one normal commit.
 
 ```mermaid
-flowchart LR
-  C["Candidate path"] --> E{"Shown as needed by a preserved example link?"}
-  E -->|yes| K["Keep"]
-  E -->|no| N{"Needed by the new design (this pack)?"}
-  N -->|yes| K
-  N -->|no| D["Deletion candidate: listed with a reason"]
+flowchart TB
+  P["Every path in the repo"] --> K{"On the keep list?"}
+  K -->|"yes"| KEEP["Keep: docs/, external example links, liturgy layer, packages/surface-registry, repo config for CI and docs tooling"]
+  K -->|"no"| D["Deletion list: one row per path, with a reason"]
   D --> G{"Owner's go"}
-  G -->|yes| X["Delete in one normal commit"]
-  G -->|no| K
+  G -->|"yes"| X["Delete in one normal commit"]
+  G -->|"no"| W["Wait: nothing is deleted"]
+  X --> R["Rebuild from this pack, using the external examples as reference"]
 ```
 
 ## How the builder decides
 
 This is the one copy of the external example links. [README](README.md#references) and [credits](00-credits.md) link here.
 
-Check each candidate against the preserved external example links below, first the ui-sdk and vercel-labs/ui examples. Code those examples show as needed stays. Code they do not represent, and that the new design does not need, is a deletion candidate. Deletion still waits for the owner's go.
+The ui-sdk, vercel-labs/ui and other examples below are reference for the rebuild. They help the builder see how a feature can look and behave. They are not a reason to keep old code: the keep list decides what stays, and the rest goes on the deletion list. Deletion waits for the owner's go.
 
-| Example | Link | What it shows as needed |
+| Example | Link | What it shows |
 | :--- | :--- | :--- |
 | Chopin, GitHub Next (the spec tool we compare against) | <https://githubnext.com/projects/chopin/>, <https://github.com/githubnext/chopin>, [architecture](https://github.com/githubnext/chopin/blob/main/docs/architecture.md) | Prompt to spec and plan; we go further to a gap-free handoff |
 | A2UI start | <https://a2ui.open.bot/start> | A2UI 1.0 setup: catalog, renderer, `SkillGenerator` |
@@ -35,7 +38,7 @@ Check each candidate against the preserved external example links below, first t
 | Vercel deployment status | <https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url> | The read-only status the Connections sheet shows in v1 |
 | Vercel bot example (name uncertain) | Link not found | Not used for any decision until a link is confirmed; not tied to vercel-labs/ui |
 
-Design and example references, from [`docs/design/refs/README.md`](https://github.com/p10ns11y/visualizer/tree/main/docs/design/refs) (notes are that README's own). The ui-sdk and vercel-labs/ui examples are the main keep-or-delete reference for the pruning pass.
+Design and example references, from [`docs/design/refs/README.md`](https://github.com/p10ns11y/visualizer/tree/main/docs/design/refs) (notes are that README's own). They are reference for the rebuild, not a reason to keep old code.
 
 | Reference | Link | Note from the refs README |
 | :--- | :--- | :--- |
@@ -56,32 +59,54 @@ Design and example references, from [`docs/design/refs/README.md`](https://githu
 | Figma | <https://www.figma.com> | Not used (marketing hero, cookie dialog) |
 | Arc | <https://arc.net> | Not used (farewell page) |
 
-## Kept, not candidates
+## Keep list
 
-This pack; `packages/liturgy/**` (re-grounded in P2, see D15 in [8](08-decisions.md)); `packages/surface-registry/**` (seed of the A2UI catalog); `docs/diagrams/gems-reference.png`, `docs/diagrams/gems.png`, `docs/design/TOKENS.md`, `docs/design/refs/README.md` (the example source), `docs/design/TOKEN-LAYER-PLAN.md` and `docs/design/DESIGN-SYSTEM.md` (cited by this pack: D12, F3, [6](06-design-system.md), [7b](07b-harness-design-briefs.md)), `docs/decisions/005-dynamic-ui-catalog.md` and `docs/decisions/007-local-library-refs.md` (both Accepted), `CREDITS.md`, `agent-patterns/*`, `.agents/skills/ui-sdk/**`, `skills-lock.json`; the keepers that move into the P0 tree: `packages/core/src/view/tokens.ts`, `scripts/write-tokens.ts`, `scripts/check-tokens.mjs` with its allow list and fixtures, `packages/core/src/start/{phase,schema}.ts`, `packages/core/src/persist/session.ts`, `packages/core/src/flow/intent-oracle.ts`, `packages/core/src/handoff/{export,skeleton,walk,paths}.ts`, `apps/web/src/allow.ts`, `apps/web/src/agent.ts`; and `scripts/check-pr-body.sh`, `scripts/check-pr-body-test.sh`, `scripts/fetch-ref.sh`, `scripts/test-mbt.ts`, `scripts/verify-formal.ts`, `scripts/verify-mermaid.ts`, `scripts/handoff/check-determinism.mjs`, `scripts/ttv/**`.
+| Path | Why it stays |
+| :--- | :--- |
+| `docs/**` | All docs: this pack (`docs/handoff/`), `docs/decisions/` (including 005 and 007, both Accepted), `docs/design/` with `docs/design/refs/README.md` (the example source), `docs/diagrams/`, `docs/evidence/`, and `docs/TECH-CHOICES.md` as the provenance log |
+| Root docs: `README.md`, `CREDITS.md`, `AGENTS.md`, `agent-patterns/*.md` | Documentation at the repo root |
+| External example links | The tables above, kept so the builder can refer to them when rebuilding |
+| `packages/liturgy/**` | The liturgy layer, kept and re-grounded to be useful (D15) |
+| `scripts/export-liturgy-flow.ts` | Liturgy script: the `J_liturgy_eval` job runs it |
+| `.github/workflows/liturgy.yml` | The liturgy CI job |
+| `rust-toolchain.toml` | Pins the Rust version the liturgy job builds with |
+| `packages/surface-registry/**` | The starting A2UI catalog; decision 005 (Accepted) names it. A2UI/AG-UI is core |
+| `.gitignore` | Repo config |
+| `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml` | Repo config that CI and the docs tooling run on |
+| `.github/workflows/*.yml` | CI workflows, including the mermaid check in `ci.yml` |
+| `scripts/verify-mermaid.ts` | The mermaid check (`pnpm docs:mermaid`) |
+
+Note on liturgy: `scripts/export-liturgy-flow.ts` imports the old machine from `packages/core` (`flow/machine.ts`, `flow/intent-oracle.ts` and others). Before `packages/core` is deleted, point that script at the new machine, or move the files it reads into `packages/liturgy`. The deletion commit also updates the CI steps that run app tests (`typecheck`, `test`, `test:critical-flows`, `test:mbt`, `verify:formal`, `build`, the design and ttv jobs), so CI stays green on the kept parts.
 
 ## First change in the pass
 
-Add the neutral fixture first. The old fixtures, `packages/core/src/handoff/fixtures/hard-problem.json` and `hard-problem-full.json`, and `docs/evidence/ci-guards/hard-problem*.json` (`.json` and `.sha256`), are deletion candidates, deleted only after the owner's go. They contain internal team and bot names a public repo should not carry. The committed digests change when they are replaced.
+Add the neutral fixture first, in `docs/handoff/fixtures/`, so it survives the deletion. The old fixtures, `packages/core/src/handoff/fixtures/hard-problem.json` and `hard-problem-full.json`, and `docs/evidence/ci-guards/hard-problem*.json` (`.json` and `.sha256`), contain internal team and bot names a public repo should not carry. The `packages/core` copies go with `packages/core`. The `docs/evidence` copies are inside `docs/`, which stays; list them for the owner and remove them only on his go.
 
-## Deletion candidates
+## Deletion list
+
+Default: delete. Each path below is current app source or tooling for it. Delete all of them in one normal commit after the owner's go.
 
 | Path | Files | Reason |
 | :--- | ---: | :--- |
-| `docs/evidence/**` | 801 | Per-PR screenshots and logs; CI artifacts replace them |
-| Inside `apps/web/**` (93 files) | some | Dead screens of the old flow: question stepper, step trail, control bar as main surface, fleet-routing cards; keepers above stay |
-| Inside `packages/core/**` (76 files) | some | Outdated calls and duplicates of the stage model and the removed `startMachine`; keepers above stay |
-| `tests/design/**` | 32 | Replaced by the lean `data-lcv` set (P9) |
-| `.cursor/skills/verify-visualizer/**`, `.cursor/skills/formal-verify-visualizer/**` | 4 | Describe the old screens and machine; regenerate after P9 |
+| `packages/core/**` | 76 | Current app source: flow, start, ask, decide, handoff, persistence, view and tokens. Includes the old fixtures `src/handoff/fixtures/hard-problem*.json` (internal names) |
+| `apps/web/**` | 93 | Current app: screens, UI components, motion and lint of the old flow |
+| `tests/design/**` | 32 | Playwright tests of the current app's screens |
+| `playwright.config.ts` | 1 | Runs `tests/design` |
+| `tsconfig.base.json`, `tsconfig.design.json` | 2 | TypeScript config of the current app and its design tests |
+| `eslint.config.js` | 1 | Lint config of the current app |
+| `scripts/write-tokens.ts`, `scripts/check-tokens.mjs`, `scripts/check-tokens.allow.json`, `scripts/check-tokens.fixtures/**` | 18 | Token generator and lint tied to `packages/core` and `apps/web`; the token values are recorded in `docs/design/TOKENS.md` |
+| `scripts/test-mbt.ts` | 1 | Model-based tests of the old machine in `packages/core`; the rebuild writes its own from the XState graph export (D18) |
+| `scripts/verify-formal.ts` | 1 | Formal check of the old machine in `packages/core` |
+| `scripts/verify-visualizer.mjs`, `scripts/vendor-paths.ts` | 2 | Tied to the old machine and app layout |
+| `scripts/ttv/**` | 3 | Time-to-value check of the current app |
+| `scripts/handoff/check-determinism.mjs` | 1 | Handoff check of the current app |
+| `scripts/capture-d1.mjs`, `scripts/capture-d2.mjs`, `scripts/capture-screenshots.mjs` | 3 | One-off evidence capture of the old screens |
+| `scripts/check-dogfood.sh`, `scripts/check-dogfood-test.sh` | 2 | PR Dogfood check tied to the old workflow |
+| `scripts/check-pr-body.sh`, `scripts/check-pr-body-test.sh` | 2 | PR body check tied to the old workflow |
+| `scripts/fetch-ref.sh` | 1 | Helper for the old workflow |
+| `.cursor/skills/verify-visualizer/**`, `.cursor/skills/formal-verify-visualizer/**` | 4 | Skills that describe the old screens and machine |
+| `.agents/skills/ui-sdk/**`, `skills-lock.json` | 10 | Installed ui-sdk skill for the current app; the ui-sdk examples are linked above |
 | `specs/README.md` | 1 | S5 step-navigation specs belong to the old stepper |
-| `scripts/capture-d1.mjs`, `scripts/capture-d2.mjs`, `scripts/capture-screenshots.mjs` | 3 | One-off evidence capture |
-| `scripts/export-liturgy-flow.ts`, `scripts/verify-visualizer.mjs`, `scripts/vendor-paths.ts` | 3 | Tied to the old machine and app layout; liturgy reads the XState graph export instead (P2) |
-| `scripts/check-dogfood.sh`, `scripts/check-dogfood-test.sh` | 2 | Keep if the Dogfood rule stays |
-| `docs/ARCHITECTURE-LAYERS.md`, `docs/CRITICAL-FLOWS.md`, `docs/TEST-SUITE.md` | 3 | Duplicates of [5](05-mechanics.md), [3](03-feature-specs.md) and [7](07-build-prompts.md); rewrite after P9 rather than delete if still useful |
-| `docs/decisions/001` to `004`, `006` | 5 | Parked or superseded, see [8](08-decisions.md); keep any an example link still needs |
-| `docs/design/BUILD-PLAN.md`, `TASTE-SPEC.md`, `BUILDING-STAGE.md` | 3 | Plans for the old screens; [6](06-design-system.md) carries what still holds |
-| `docs/diagrams/asking-handoff.svg`, `fallback-tiers.svg`, `shared-state.svg` | 3 | Old flow diagrams |
-| `docs/diagrams/design-tokens.{mmd,png,svg}` | 3 | Regenerate from `tokens.ts` |
-| `packages/core/src/handoff/fixtures/hard-problem*.json` | 2 | Internal names; neutral fixture replaces them (after the go) |
+| `repos/.gitkeep` | 1 | Empty placeholder for read-only reference trees |
+| `.vscode/settings.json` | 1 | Editor settings that hide `repos/` |
 
-`docs/TECH-CHOICES.md` stays as the provenance log; new entries append to it.

@@ -4,7 +4,7 @@ Build in the order below, one prompt per pass. Each prompt builds on the one bef
 
 **Rules for every prompt**
 
-- Subtract first: reuse what the repo has before you add code.
+- Subtract first: write the smallest code that meets the prompt, and copy no code from the old app source.
 - Keep seams deletable, so a part can be replaced without touching the rest.
 - Write almost no comments; make the code and tests explain it.
 - Use normal commits.
@@ -31,16 +31,16 @@ flowchart TB
 
 ## P0a Pruning pass
 
-- **Goal:** Trim the existing repo to what the new design needs, before any new code.
-- **Context:** The rebuild starts from the current repo, not from zero (D19). The old repo holds dead screens, duplicate docs and fixtures with internal names. Cutting first keeps the build small and keeps public files free of internal names.
+- **Goal:** Clear out the current app source before any new code, keeping only what the keep list names.
+- **Context:** The pruning pass is the first build step (D19). His call on 10 Dec kept liturgy and set pruning first; the default is still to delete the app source. What stays: `docs/`, the external example links, the liturgy layer, `packages/surface-registry` and the repo config CI and the docs tooling need. The external examples are reference for the rebuild, not a reason to keep old code.
 - **Inputs:** [Pruning plan](REMOVAL-PLAN.md), with its example links.
 - **Build:**
   1. Add the neutral fixture first. The old internal-name fixtures stay in place as deletion candidates until the owner says go.
-  2. Judge each candidate against the preserved external example links, ui-sdk and vercel-labs/ui first. Code those examples show as needed stays. Code they do not show, and that the new design does not need, is a deletion candidate.
-  3. Delete just enough: outdated calls, duplicates, dead code. Keep liturgy and `surface-registry`.
-  4. List every candidate with a reason. Delete after the owner's go.
-- **Done when:** the owner has approved the candidate list, and after deletion `pnpm typecheck`, `pnpm test` and `pnpm liturgy` still pass.
-- **Verify:** `pnpm typecheck && pnpm test && pnpm liturgy`
+  2. Check the keep list and the deletion list in the pruning plan against the repo tree. Every path not on the keep list goes on the deletion list, with a reason.
+  3. Before deleting `packages/core`, point `scripts/export-liturgy-flow.ts` at the new machine, or move the files it reads into `packages/liturgy`. Update the CI steps that run app tests.
+  4. Delete the deletion list in one normal commit after the owner's go.
+- **Done when:** the owner has approved the deletion list; after deletion only the keep list remains, and `pnpm docs:mermaid` and the liturgy CI job pass.
+- **Verify:** `pnpm docs:mermaid`, plus the liturgy CI job (`J_liturgy`, `J_liturgy_eval`)
 
 ## P0 Thin slice
 
@@ -74,11 +74,11 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 
 ## P1 Design system
 
-- **Goal:** Move the shipped tokens into the new workspace so every screen uses one source of colour, type and motion.
+- **Goal:** Set up the tokens in the new workspace so every screen uses one source of colour, type and motion.
 - **Context:** The look is fixed: tokens first, then components, then screens (O5). ui-sdk gives behaviour and shadcn gives the look (D13). Building tokens before screens stops each screen from inventing its own colours.
-- **Inputs:** [6. Design system](06-design-system.md); `packages/core/src/view/tokens.ts` and `scripts/check-tokens.mjs` from the current repo.
+- **Inputs:** [6. Design system](06-design-system.md); the token names and values in [6](06-design-system.md) and `docs/design/TOKENS.md`. The old `packages/core/src/view/tokens.ts` and `scripts/check-tokens.mjs` are on the deletion list.
 - **Build:**
-  - Port `tokens.ts` and its generator.
+  - Write `tokens.ts` and its generator from the token tables in [6](06-design-system.md).
   - Map Tailwind and shadcn variables onto the token names.
   - Add the token lint and the contrast tests.
   - Support light, dark and the Settings override.
@@ -89,7 +89,7 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 
 - **Goal:** Build the state machine and the checks that keep it honest.
 - **Context:** XState v6 owns the flow state (D1). `startPhase` is a pure function derived from context, so it cannot drift after a restore (D2). Liturgy stays, re-grounded so it catches real design flaws (D15, O6). Model-based tests read paths from the machine itself (D18).
-- **Inputs:** [5. Mechanics](05-mechanics.md), State; `startPhase`, `persist/session.ts` and `flow/intent-oracle.ts` from the current repo.
+- **Inputs:** [5. Mechanics](05-mechanics.md), State; the state model in [5](05-mechanics.md). The old `startPhase`, `persist/session.ts` and `flow/intent-oracle.ts` in `packages/core` are on the deletion list.
 - **Build:**
   - `boardMachine` on the latest XState v6 beta, with the regions flow, assist and acp, and no mode region.
   - `startPhase`, and a `Context` with `sheets`.
@@ -127,7 +127,7 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 
 - **Goal:** Turn the idea into hinted questions and settled decisions.
 - **Context:** Extraction finds the gaps and asks about them one at a time, so the person is guided without reading instructions (O1). The question set is an open decision with a recommendation (D24); the sidebar on the first question is D22.
-- **Inputs:** F4 and F5; `ask/*` and `decide/*` from the current repo.
+- **Inputs:** F4 and F5. The old `ask/*` and `decide/*` in `packages/core` are on the deletion list.
 - **Build:**
   - The folding sidebar, with SDK, MCP and ACP entries.
   - The questions who, hold and reach, one at a time.
@@ -140,7 +140,7 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 
 - **Goal:** Export a deterministic handoff that any implementer can build from.
 - **Context:** The handoff is the product's output: the same inputs give the same bytes (O2). Export uses no model and no network (D14). The neutral fixture from P0a keeps public fixtures free of internal names.
-- **Inputs:** F6; `handoff/*` and its fixtures from the current repo, with the neutral fixture added in P0a.
+- **Inputs:** F6; the neutral fixture added in P0a. The old `handoff/*` modules and fixtures in `packages/core` are on the deletion list.
 - **Build:** The handoff export with the optional `sheets` key, Copy, Download and the skeleton file; a committed SHA-256 per fixture.
 - **Done when:** AC-05 and AC-06 pass.
 - **Verify:** `pnpm test:handoff`
