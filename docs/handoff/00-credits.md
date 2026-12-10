@@ -1,6 +1,6 @@
 # 0. Credits
 
-Who we borrowed from, and for what. One line each. The [References](README.md#references) block keeps the full link list.
+Who we borrowed from, and for what. One line each. The full link list is in the [pruning plan](REMOVAL-PLAN.md#how-the-builder-decides).
 
 | Borrowed from | Link | For what |
 | :--- | :--- | :--- |
@@ -18,6 +18,7 @@ Who we borrowed from, and for what. One line each. The [References](README.md#re
 | Qwen-SVG (Qwen) | <https://x.com/Alibaba_Qwen/status/2130971078004724007>, <https://qwen.ai/blog?id=qwen-svg>, <https://github.com/QwenLM/Qwen-SVG>, [tech report](https://github.com/QwenLM/Qwen-SVG/blob/main/Qwen-SVG-tech-report.pdf) | Optional: agents writing editable SVG onto the canvas instead of opaque images |
 | Ensembly | <https://github.com/thecuriousts/ensembly> | Distribution by giving a partner's harness a setup prompt |
 | XState v6 | <https://github.com/statelyai/xstate> | Flow state and model-based test paths |
+| ui-sdk example patterns: choice cards, held Start (pinned `8285d34`) | <https://github.com/vercel-labs/ui/blob/8285d3442736d1a6d26a31c2f34d5672a5e254be/examples/components/radio/react/choice-card.tsx>, <https://github.com/vercel-labs/ui/blob/8285d3442736d1a6d26a31c2f34d5672a5e254be/examples/components/button/react/focusable-when-disabled.tsx>, <https://ui-sdk.dev/docs/react/components/radio#choice-card> | Option cards and a Start button that stays reachable while disabled; see root [CREDITS.md](../../CREDITS.md) |
 | Vercel deployment API | <https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url> | The read-only status the Connections sheet shows in v1 |
 | Design references folder | [`docs/design/refs/README.md`](https://github.com/p10ns11y/visualizer/tree/main/docs/design/refs) | The external example source for the pruning pass and the design |
 

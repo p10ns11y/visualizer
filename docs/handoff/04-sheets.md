@@ -40,7 +40,7 @@ flowchart LR
       HTTP["Local server on 127.0.0.1: app files and SDK endpoint"]
       MCPS["MCP server over stdio"]
       ACPC["ACP client"]
-      BRIDGE["AG-UI bridge"]
+      BRIDGE["AG-UI bridge (packages/sdk/src/bridge/)"]
     end
     BROWSER["Browser: web app + UI SDK + A2UI renderer + WebMCP"]
     STORE["sessionStorage visualizer:state:v1"]
@@ -66,7 +66,8 @@ flowchart LR
   BA["Browser agent"] -->|"WebMCP tools"| UI["Web app"]
   MCPS --> SDK["SDK core"]
   UI --> SDK
-  BOT -->|"AG-UI events"| BR["AG-UI bridge"]
+  BOT -->|"AG-UI events"| BR["AG-UI bridge (packages/sdk/src/bridge/)"]
+  BA -->|"AG-UI events"| BR
   BR --> RN["A2UI renderer"]
   RN --> UI
   SDK -->|"ACP, local only"| BOT["SI bot in the person's harness"]

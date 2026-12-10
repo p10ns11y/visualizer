@@ -82,5 +82,6 @@ Add the neutral fixture first. The old fixtures, `packages/core/src/handoff/fixt
 | `docs/design/BUILD-PLAN.md`, `TASTE-SPEC.md`, `BUILDING-STAGE.md` | 3 | Plans for the old screens; [6](06-design-system.md) carries what still holds |
 | `docs/diagrams/asking-handoff.svg`, `fallback-tiers.svg`, `shared-state.svg` | 3 | Old flow diagrams |
 | `docs/diagrams/design-tokens.{mmd,png,svg}` | 3 | Regenerate from `tokens.ts` |
+| `packages/core/src/handoff/fixtures/hard-problem*.json` | 2 | Internal names; neutral fixture replaces them (after the go) |
 
 `docs/TECH-CHOICES.md` stays as the provenance log; new entries append to it.

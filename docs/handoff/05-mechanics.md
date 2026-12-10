@@ -118,7 +118,7 @@ The Visualizer is the testing ground for the shared UI foundation (see [6. Desig
 
 ```mermaid
 flowchart LR
-  AGT["Agent: harness over ACP or browser agent"] -->|"AG-UI events"| BR["Bridge in the app"]
+  AGT["Agent: harness over ACP or browser agent"] -->|"AG-UI events"| BR["AG-UI bridge (packages/sdk bridge/)"]
   BR -->|"A2UI surface JSON (catalog version per D27, default v0.9.1)"| VAL["Validate against catalog.json"]
   VAL -->|"known components"| RN["Renderer: catalog to our shadcn components with our tokens"]
   RN --> R["Sidebar surface or canvas item"]

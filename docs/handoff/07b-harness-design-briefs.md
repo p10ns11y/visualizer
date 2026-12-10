@@ -2,7 +2,7 @@
 
 Three harnesses build from this pack: a Grok Build cloud agent, Claude and Gemini. The results are compared and remixed.
 
-The Visualizer is also the testing ground for the shared UI foundation: shadcn plus ui-sdk, the A2UI and AG-UI integration, and adaptate validation. The three builds are competing design experiments on that foundation; each reports findings back to the shared library, the way the adaptate findings table in `packages/surface-registry/docs/DESIGN.md` does.
+The three builds are competing design experiments on the shared UI foundation (see [6](06-design-system.md)); each reports findings back to the shared library, the way the adaptate findings table in `packages/surface-registry/docs/DESIGN.md` does.
 
 Plans, links and the files that carry them are listed once in [6. Design system](06-design-system.md).
 
