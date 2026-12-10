@@ -1,5 +1,7 @@
 # 6. Design system
 
+The Visualizer is also the testing ground for the shared UI foundation: shadcn plus ui-sdk, the A2UI and AG-UI integration, and adaptate validation. Plans and use already in the repo: [`packages/surface-registry/docs/DESIGN.md`](../../packages/surface-registry/docs/DESIGN.md) (target shape: two packages, `core` and `registry`, only `registry` shipped; A2UI Basic Catalog v0.9.1 props; theme as custom properties; agent and human-only marks; an adaptate findings table), [`packages/surface-registry/README.md`](../../packages/surface-registry/README.md), [`docs/decisions/005-dynamic-ui-catalog.md`](../decisions/005-dynamic-ui-catalog.md), [`docs/TECH-CHOICES.md`](../TECH-CHOICES.md), [`agent-patterns/adaptate.md`](../../agent-patterns/adaptate.md), [`apps/web/src/lint/token-lint.ts`](../../apps/web/src/lint/token-lint.ts), [`docs/design/TOKEN-LAYER-PLAN.md`](../design/TOKEN-LAYER-PLAN.md) and [`docs/design/DESIGN-SYSTEM.md`](../design/DESIGN-SYSTEM.md).
+
 Order: tokens, then components, then screens. No screen is styled on its own. Source of truth stays `packages/core/src/view/tokens.ts`; `pnpm tokens:write` generates `tokens.css` with `light-dark()` values and a hex fallback.
 
 ```mermaid
@@ -91,6 +93,6 @@ Self-hosted through `@fontsource`, Latin subset, `font-display: swap`. Sizes: di
 
 ## Components
 
-ui-sdk (`@ui-sdk/react`) for behaviour and agent actions; shadcn for the look, with the Tailwind ban lifted so shadcn's ui-sdk components can be used as they are. Every component reads tokens, never raw colours (token lint). Dark mode follows the system, with a light or dark override in Settings.
+ui-sdk (`@ui-sdk/react`) for behaviour and agent actions; shadcn for the look, with the Tailwind ban lifted so shadcn's ui-sdk components can be used as they are. Every component reads tokens, never raw colours (token lint, `apps/web/src/lint/token-lint.ts`). shadcn is not installed yet; it is planned in the docs. Dark mode follows the system, with a light or dark override in Settings.
 
 Next: [7. Build prompts](07-build-prompts.md).

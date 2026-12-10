@@ -21,6 +21,8 @@ flowchart LR
 
 ## State (XState v6)
 
+Why XState: the first build's lock required an XState railway; no other state-machine library was compared (`docs/TECH-CHOICES.md`, "XState v6 upgrade"). Why model-based tests: a finite machine lets `getSimplePaths` and `getAdjacencyMap` cover every transition from the machine itself, and `verify:formal` checks reachability and no deadlock on the functions the app calls (`docs/TECH-CHOICES.md`, "Flow graph", "Formal verification", "Model-based testing and adaptate").
+
 ```mermaid
 stateDiagram-v2
   [*] --> composing
@@ -108,6 +110,8 @@ flowchart LR
 `act` refuses read-only marks. Agent picks stay `by: agent` until a person presses Confirm. A UI SDK agent marks the change source for 760 ms, so the log names the actor.
 
 ## A2UI and AG-UI
+
+The Visualizer is also the testing ground for the shared UI foundation: shadcn plus ui-sdk, the A2UI and AG-UI integration, and adaptate validation. Findings from each build go back to the shared library ([`packages/surface-registry/docs/DESIGN.md`](../../packages/surface-registry/docs/DESIGN.md)).
 
 ```mermaid
 flowchart LR

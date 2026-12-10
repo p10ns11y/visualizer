@@ -6,7 +6,7 @@
 
 | Id | Decision | Why |
 | :--- | :--- | :--- |
-| D1 | XState v6 (latest beta at build time; the repo is on `6.0.0-beta.6`) owns the stage and motion | The flow and back-and-forth handled the complexity well in the first build |
+| D1 | XState v6 (latest beta at build time; the repo is on `6.0.0-beta.6`) owns the flow state | Original reason: the product lock already required an XState railway; v6 beta followed the v6 authoring contract (`docs/TECH-CHOICES.md`, "XState v6 upgrade"). Alternatives: not recorded ("other state-machine libraries were not compared"); v5 `latest` and v6 beta were compared on 28 Nov ("Flow graph"). Outcome: the flow handled the complexity well |
 | D2 | `startPhase` is a pure function, not a machine | PR #88 deleted `startMachine`; a derived phase cannot drift after a restore |
 | D3 | The SDK core is the only path to state; the app, UI SDK, WebMCP, MCP, ACP and `-p` are adapters | One source of truth; every agent path inherits the same behaviour; all application code in one place |
 | D4 | P0 is a thin slice proving SDK, UI SDK, WebMCP and MCP together | Get the spine right before any feature, so no work is wasted |
@@ -21,6 +21,7 @@
 | D13 | ui-sdk for behaviour, shadcn for the look, Tailwind ban lifted | Owner decision, 9 Dec 2026 |
 | D14 | Export stays model-free and network-free; the handoff gains an optional `sheets` key (RB) | Determinism; default bytes unchanged |
 | D15 | Liturgy stays, but reads every state machine through the XState graph export, keeps the hand-written intent oracle, and becomes a required check (RB) | See the verdict below; required means branch protection on `main` |
+| D18 | Model-based tests: `getSimplePaths` and `getAdjacencyMap` from `xstate/graph` via `pnpm test:mbt`, plus `pnpm verify:formal` | Paths come from the machine itself, so every transition is covered without a frozen list; the runner calls the real transition functions; `@xstate/test` with fast-check was compared and not added (`docs/TECH-CHOICES.md`, "Flow graph", "Model-based testing and adaptate", "Formal verification") |
 | D17 | adaptate 3.0.0 validates every boundary: A2UI and AG-UI messages, catalog props, SDK inputs, tool arguments, streamed agent output | Already in use in `shell.ts` and `surface-registry`; one Result type everywhere |
 | D16 | Hosted tier later: stateless, deterministic, CPU-only, no login, a few free runs per machine | No model calls means no identity to protect |
 
@@ -40,6 +41,8 @@
 | Broad Playwright matrix | A lean critical-path set with `data-lcv` marks |
 
 ## Liturgy verdict
+
+Why it was built: a deterministic T1 runtime under the flow graph that matches the machine and flags seeded faults (duplicate event, dead end, unreachable state, missing view, wrong target, dropped transition), then checks against an independent intent oracle (PR #14, `docs/evidence/liturgy-eval-1.md`, PR #30). Was #79 shaped around it: yes, on record. #79 resolved R-09 ("a new pre-handoff stage would break Liturgy views, oracle, choreography and fixtures") with no new stage and a separate `startMachine`, and OD-05 defaulted to not reading `startMachine` in Liturgy.
 
 Partly worked; did not scale.
 

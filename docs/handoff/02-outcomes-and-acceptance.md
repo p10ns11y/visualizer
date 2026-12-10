@@ -10,6 +10,7 @@
 | O4 | It runs on the person's machine with one command, no account and no API key. |
 | O5 | It looks and moves like the shipped design system, in light and dark, at WCAG AA. |
 | O6 | A small, high-quality test set guards only the critical paths. |
+| O7 | Each build reports findings on the shared UI foundation (shadcn + ui-sdk, A2UI and AG-UI, adaptate) back to the shared library. |
 
 ## Acceptance criteria
 
