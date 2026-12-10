@@ -80,6 +80,22 @@ flowchart TB
 
 The SDK core is the only path to state; every surface is a thin, deletable adapter. JavaScript first; Python later.
 
+## Validation: adaptate
+
+```mermaid
+flowchart LR
+  A["A2UI and AG-UI messages"] --> V["adaptate parse over Standard Schema"]
+  P["Catalog props"] --> V
+  S["SDK inputs"] --> V
+  T["MCP and WebMCP tool arguments"] --> V
+  V -->|"Result ok"| OPS["SDK operations"]
+  V -->|"Result error"| REJ["Reject with the issue list"]
+  ST["Streamed agent output"] --> SV["createStreamValidator, isSettled, verifyStream"]
+  SV --> V
+```
+
+`@adaptate/core` and `@adaptate/utils` 3.0.0 are kept tech: the repo already calls `parse` from `@adaptate/core/result` in `packages/core/src/shell.ts` and in `packages/surface-registry` (`registry.ts`, `catalog.ts`), and `agent-patterns/adaptate.md` documents the stream validators. Every boundary input passes through `parse` and gets a Result; nothing reaches state unparsed.
+
 ## Agents drive the UI from the first prompt
 
 | WebMCP tool | Input | Effect |

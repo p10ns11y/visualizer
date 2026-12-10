@@ -21,6 +21,7 @@
 | D13 | ui-sdk for behaviour, shadcn for the look, Tailwind ban lifted | Owner decision, 9 Dec 2026 |
 | D14 | Export stays model-free and network-free; the handoff gains an optional `sheets` key (RB) | Determinism; default bytes unchanged |
 | D15 | Liturgy stays, but reads every state machine through the XState graph export, keeps the hand-written intent oracle, and becomes a required check (RB) | See the verdict below; required means branch protection on `main` |
+| D17 | adaptate 3.0.0 validates every boundary: A2UI and AG-UI messages, catalog props, SDK inputs, tool arguments, streamed agent output | Already in use in `shell.ts` and `surface-registry`; one Result type everywhere |
 | D16 | Hosted tier later: stateless, deterministic, CPU-only, no login, a few free runs per machine | No model calls means no identity to protect |
 
 ## What we dropped and why

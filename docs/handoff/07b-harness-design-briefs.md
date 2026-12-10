@@ -18,6 +18,7 @@ flowchart LR
 - The basic design system tokens ([6](06-design-system.md)): colour, gems, type, spacing, radius, motion and their rules.
 - The canvas-first flow, the state model and the A2UI and AG-UI core layer ([5](05-mechanics.md)).
 - The acceptance criteria ([2](02-outcomes-and-acceptance.md)).
+- The shared stack every harness uses: XState v6, the SDK core, ui-sdk, shadcn, WebMCP, A2UI and AG-UI, and adaptate (`@adaptate/core` and `@adaptate/utils` 3.0.0) for every boundary parse and streamed agent output.
 
 ## Open on purpose
 
