@@ -87,6 +87,18 @@ Self-hosted through `@fontsource`, Latin subset, `font-display: swap`. Sizes: di
 | Targets | 44 px or more at 720 px and below |
 | `--shadow-soft` | Frame, rail and sheet only |
 
+### Layout proportions (D29, D28)
+
+| Token | Value |
+| :--- | :--- |
+| `--layout-canvas` | about 62% of the width on desktop (golden ratio) |
+| `--layout-sidebar` | about 38% of the width on desktop |
+| `--sidebar-min` | about 320 px |
+| `--sidebar-max` | a maximum width on wide screens, set by the build and recorded in its hand-back |
+| Narrow breakpoint | 720 px: at and below it the sidebar is a bottom sheet |
+
+Both panes can be resized. The golden ratio is a design rule of thumb, not a proven usability gain; the minimum widths matter more than the exact ratio. On a phone (D28) the user can answer the questions, review the canvas and the handoff, approve, and make small tweaks; building on the full canvas, multi-select and fine edits are desktop-only in v1.
+
 ## Motion
 
 | Token | Value |

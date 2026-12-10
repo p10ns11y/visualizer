@@ -61,7 +61,7 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 ## P1 Design system
 
 - **Goal:** Set up the tokens in the new workspace so every screen uses one source of colour, type and motion.
-- **Context:** The look is fixed: tokens first, then components, then screens (O5). ui-sdk gives behaviour and shadcn gives the look (D13). Building tokens before screens stops each screen from inventing its own colours.
+- **Context:** The look is fixed: tokens first, then components, then screens (O5). ui-sdk gives behaviour and shadcn gives the look (D13). Building tokens before screens stops each screen from inventing its own colours. The layout proportions are open decisions with recommendations: the desktop split is golden ratio, canvas about 62% and sidebar about 38%, with a sidebar minimum of about 320 px (D29).
 - **Inputs:** [6. Design system](06-design-system.md); the token names and values in [6](06-design-system.md) and `docs/design/TOKENS.md`. The prototype's [`packages/core/src/view/tokens.ts`](https://github.com/p10ns11y/visualizer/blob/prototype/packages/core/src/view/tokens.ts) and [`scripts/check-tokens.mjs`](https://github.com/p10ns11y/visualizer/blob/prototype/scripts/check-tokens.mjs) are reference reading, not code to reuse.
 - **Build:**
   - Write `tokens.ts` and its generator from the token tables in [6](06-design-system.md).
@@ -98,7 +98,7 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 ## P4 Canvas and sheets
 
 - **Goal:** Give the person a canvas and sheets to show the idea.
-- **Context:** People show layout, flow and system shape that words miss, so the canvas carries the idea (see [1. Problem](01-problem.md)). Excalidraw is the canvas engine, in the light theme with exact token colours (D12).
+- **Context:** People show layout, flow and system shape that words miss, so the canvas carries the idea (see [1. Problem](01-problem.md)). Excalidraw is the canvas engine, in the light theme with exact token colours (D12). On a phone the user can review the canvas, approve, and make small tweaks; building on the full canvas, multi-select and fine edits are desktop-only in v1 (D28). The desktop split is golden ratio, canvas about 62% and sidebar about 38% (D29).
 - **Inputs:** F2 and F3; the four sheet diagrams in [4. Sheets](04-sheets.md).
 - **Build:**
   - The Excalidraw canvas.
@@ -112,7 +112,7 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 ## P5 Sidebar, questions, decision cards
 
 - **Goal:** Turn the idea into hinted questions and settled decisions.
-- **Context:** Extraction finds the gaps and asks about them one at a time, so the person is guided without reading instructions (O1). The question set is an open decision with a recommendation (D24); the sidebar on the first question is D22.
+- **Context:** Extraction finds the gaps and asks about them one at a time, so the person is guided without reading instructions (O1). The question set is an open decision with a recommendation (D24); the sidebar on the first question is D22. The desktop split and the sidebar width are D29; the limited mobile scope is D28: on a phone the user can answer the questions, review and approve, and make small tweaks.
 - **Inputs:** F4 and F5. The prototype's [`packages/core`](https://github.com/p10ns11y/visualizer/tree/prototype/packages/core) `ask/*` and `decide/*` are reference reading, not code to reuse.
 - **Build:**
   - The folding sidebar, with SDK, MCP and ACP entries.
@@ -175,7 +175,7 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 ## P9 Lean e2e, accessibility, budgets, docs
 
 - **Goal:** Guard the critical paths with a small test set, and bring the docs in line.
-- **Context:** A small, high-quality test set guards the critical paths, and liturgy catches design flaws in CI (O6). Accessibility and reduced motion are part of the shipped design (O5).
+- **Context:** A small, high-quality test set guards the critical paths, and liturgy catches design flaws in CI (O6). Accessibility and reduced motion are part of the shipped design (O5). Check the limited mobile scope at 390 px (D28, AC-21) and the desktop split (D29, AC-22).
 - **Inputs:** [2. Outcomes and acceptance](02-outcomes-and-acceptance.md).
 - **Build:**
   - Propose `data-lcv` marks in a table first. Keep only the critical paths: start to pick, canvas edit, decide, handoff, agent run, reload.

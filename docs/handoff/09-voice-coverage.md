@@ -64,11 +64,13 @@ Every point from the owner review of 10 Dec 2026, the one voice source for this 
 
 57 items: 53 placed in the build, 4 deferred (28 Python, 38, 40, 41), none dropped.
 
-Later owner decisions, 10 Dec, after the review (they win over items 42, 43 and 55):
+Later owner decisions and answers, 10 Dec, after the review (they win over items 42, 43 and 55):
 
 | # | Point | Where |
 | :--- | :--- | :--- |
 | L1 | Build from a clean `main`, then build; the old prototype code is kept on the prototype branch as reference reading. Liturgy stays required and is re-grounded; surface-registry stays the starting A2UI catalog | D19; [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype) |
 | L2 | Liturgy stays and must catch real design flaws in CI, with a failing-spec queue and a seeded known flaw | D15; AC-19; P2 |
+| L3 | Mobile scope: limited mobile, not skipped. On a phone the user can answer the questions, review the canvas and the handoff, approve, and make small tweaks, including the Annotate-style tweak loop after the first build. Building on the full canvas, multi-select and fine edits are desktop-only in v1 | D28; AC-21; F3, F4 in [3](03-feature-specs.md) |
+| L4 | Desktop layout: a golden-ratio default split, canvas about 62% and sidebar about 38%; sidebar minimum about 320 px and a maximum width on wide screens; both panes resizable | D29; AC-22; [6](06-design-system.md) Layout proportions |
 
 The external example links are in [References](README.md#references).

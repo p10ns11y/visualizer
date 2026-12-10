@@ -32,6 +32,7 @@ flowchart TB
 
 - Freehand pen strokes, shapes for sketches, arrows that connect items, sticky notes and text, alongside each other on any sheet.
 - Select, move and delete with the pointer and with the keyboard. Every item has a keyboard path.
+- Mobile scope (D28): on a phone the user can review the canvas, approve, and make small tweaks, including the Annotate-style tweak loop after the first build. Building on the full canvas, multi-select and fine edits are desktop-only in v1.
 - The App sheet starts from the picked type's wireframe template; the System sheet from an empty services, storage and deployment frame.
 - Engine: Excalidraw, the canvas engine fixed in `docs/design/TOKEN-LAYER-PLAN.md` §2.11 (not on main yet). It always runs `theme="light"` and takes exact colours from `themes.light` or `themes.dark`. Strokes are stored as data, so they round-trip through the session and the handoff.
 
@@ -39,6 +40,7 @@ flowchart TB
 
 - Closed on first paint, so the screen is all canvas. Opens when a type is picked (D22), from its toggle, or when an item is focused; Escape closes it and returns focus to the toggle. At 720 px and below it is a bottom sheet.
 - Holds the focused question, hints and tweaks in free text.
+- Desktop layout (D29): the default split is canvas about 62% and sidebar about 38%. The sidebar has a minimum width of about 320 px and a maximum width on wide screens, and both panes can be resized. On a phone the user can answer the questions in the bottom sheet (D28).
 - Folded entries **SDK**, **MCP** and **ACP** at the bottom show how to connect each one: the command to run, the local address, and a Start button when the app is served by the local `visualizer` process.
 
 ## F5 Questions and decision cards
