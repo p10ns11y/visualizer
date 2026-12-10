@@ -71,4 +71,4 @@ Later owner decisions, 10 Dec, after the call (they win over items 42, 43 and 55
 | L1 | Prune just enough (outdated calls, duplicates, dead code), then build; decide by the preserved example links | P0a; [pruning plan](REMOVAL-PLAN.md); D19 |
 | L2 | Liturgy stays and must catch real design flaws in CI, with a failing-spec queue and a seeded known flaw | D15; AC-19; P2 |
 
-Next: [Removal plan](REMOVAL-PLAN.md).
+Next: [Pruning plan](REMOVAL-PLAN.md).
