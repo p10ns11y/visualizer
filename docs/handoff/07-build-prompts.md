@@ -12,12 +12,11 @@ Build in the order below, one prompt per pass. Each prompt builds on the one bef
 
 **Failing-spec queue.** A known flaw or a missing behaviour goes in as a spec marked expected-to-fail (`test.fails` in Vitest). Each PR turns one such spec green and removes its mark. Liturgy checks every machine and the queued specs against the hand-written intent oracle (D15). So a new flaw turns a spec red, where it can be seen.
 
-**Order.** Prune first (P0a, D19). Then prove the spine from SDK to agents (P0, D4). Then tokens, state, screens, handoff, agents and polish.
+**Order.** Start from a clean `main`, which holds this pack and the current docs it cites (D19). Prove the spine from SDK to agents first (P0, D4). Then tokens, state, screens, handoff, agents and polish.
 
 ```mermaid
 flowchart TB
-  P0a["P0a Pruning pass"] --> P0["P0 Thin slice: SDK + UI SDK + WebMCP + MCP"]
-  P0 --> P1["P1 Design system"]
+  P0["P0 Thin slice: SDK + UI SDK + WebMCP + MCP"] --> P1["P1 Design system"]
   P1 --> P2["P2 State core"]
   P2 --> P3["P3 Start board"]
   P3 --> P4["P4 Canvas and sheets"]
@@ -29,23 +28,10 @@ flowchart TB
   P8 --> P9["P9 Lean e2e, accessibility, budgets, docs"]
 ```
 
-## P0a Pruning pass
-
-- **Goal:** Clear out the current app source before any new code, keeping only what the keep list names.
-- **Context:** The pruning pass is the first build step (D19). His call on 10 Dec kept liturgy and set pruning first; the default is still to delete the app source. What stays: `docs/`, the external example links, the liturgy layer, `packages/surface-registry` and the repo config CI and the docs tooling need. The external examples are reference for the rebuild, not a reason to keep old code.
-- **Inputs:** [Pruning plan](REMOVAL-PLAN.md), with its example links.
-- **Build:**
-  1. Add the neutral fixture first. The old internal-name fixtures stay in place as deletion candidates until the owner says go.
-  2. Check the keep list and the deletion list in the pruning plan against the repo tree. Every path not on the keep list goes on the deletion list, with a reason.
-  3. Before deleting `packages/core`, point `scripts/export-liturgy-flow.ts` at the new machine, or move the files it reads into `packages/liturgy`. Update the CI steps that run app tests.
-  4. Delete the deletion list in one normal commit after the owner's go.
-- **Done when:** the owner has approved the deletion list; after deletion only the keep list remains, and `pnpm docs:mermaid` and the liturgy CI job pass.
-- **Verify:** `pnpm docs:mermaid`, plus the liturgy CI job (`J_liturgy`, `J_liturgy_eval`)
-
 ## P0 Thin slice
 
 - **Goal:** Prove that the SDK core, the UI SDK, WebMCP and MCP give the same result.
-- **Context:** The SDK core is the only path to state; the app and every agent surface are adapters over it (D3). A thin slice tests that spine before any feature work, so later prompts build on a proven base (D4). The slice also serves as the starter template for all three builds.
+- **Context:** The SDK core is the only path to state; the app and every agent surface are adapters over it (D3). A thin slice tests that spine before any feature work, so later prompts build on a proven base (D4). The slice also serves as the starter template for all three builds. The build starts from a clean `main`, so there is no old code to carry over: write every part new. The old code on the [`prototype` branch](https://github.com/p10ns11y/visualizer/tree/prototype) is reference material to read, not code to reuse.
 - **Inputs:** [5. Mechanics](05-mechanics.md), Layers and SDK surface.
 - **Build:**
   - A pnpm workspace with `packages/sdk` (core), `packages/ui` (UI SDK), `packages/cli` (bin `visualizer`, package `@p10ns11y/visualizer`) and `apps/web`.
@@ -89,7 +75,7 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 
 - **Goal:** Build the state machine and the checks that keep it honest.
 - **Context:** XState v6 owns the flow state (D1). `startPhase` is a pure function derived from context, so it cannot drift after a restore (D2). Liturgy stays, re-grounded so it catches real design flaws (D15, O6). Model-based tests read paths from the machine itself (D18).
-- **Inputs:** [5. Mechanics](05-mechanics.md), State; the state model in [5](05-mechanics.md). The old `startPhase`, `persist/session.ts` and `flow/intent-oracle.ts` in `packages/core` are on the deletion list.
+- **Inputs:** [5. Mechanics](05-mechanics.md), State; the state model in [5](05-mechanics.md). The old `startPhase`, `persist/session.ts` and `flow/intent-oracle.ts` in `packages/core` are on the prototype branch as reference only.
 - **Build:**
   - `boardMachine` on the latest XState v6 beta, with the regions flow, assist and acp, and no mode region.
   - `startPhase`, and a `Context` with `sheets`.
@@ -139,9 +125,9 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 ## P6 Handoff
 
 - **Goal:** Export a deterministic handoff that any implementer can build from.
-- **Context:** The handoff is the product's output: the same inputs give the same bytes (O2). Export uses no model and no network (D14). The neutral fixture from P0a keeps public fixtures free of internal names.
-- **Inputs:** F6; the neutral fixture added in P0a. The old `handoff/*` modules and fixtures in `packages/core` are on the deletion list.
-- **Build:** The handoff export with the optional `sheets` key, Copy, Download and the skeleton file; a committed SHA-256 per fixture.
+- **Context:** The handoff is the product's output: the same inputs give the same bytes (O2). Export uses no model and no network (D14). A neutral fixture, written new, keeps public fixtures free of internal names.
+- **Inputs:** F6. The old `handoff/*` modules and fixtures in `packages/core` are on the prototype branch as reference only.
+- **Build:** Write the neutral fixture in `docs/handoff/fixtures/`, with no internal team or bot names. The handoff export with the optional `sheets` key, Copy, Download and the skeleton file; a committed SHA-256 per fixture.
 - **Done when:** AC-05 and AC-06 pass.
 - **Verify:** `pnpm test:handoff`
 
