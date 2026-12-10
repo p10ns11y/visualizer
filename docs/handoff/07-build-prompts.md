@@ -2,11 +2,14 @@
 
 Run one prompt per pass. Do not start the next until the current one's verification command exits 0 on CI. Every prompt gets this pack as context and follows the same rules: subtract first, deletable seams, near-zero comments, normal commits.
 
+Failing-spec queue: a known flaw or missing behaviour enters as a spec marked expected-to-fail (`test.fails` in Vitest). Each PR makes one pass that turns one spec green and removes its mark. Liturgy checks every machine and the queued specs against the hand-written intent oracle, so a new flaw shows up as a red spec, never a silent pass.
+
 Run each prompt the way the [live-engine skill](https://github.com/p10ns11y/plugins/tree/main/live-engine) describes: the prompt is the one live working set; stay in focus mode; add no extra specialists; verify claims and run the verification command before anything irreversible (merge, delete, publish); then compact before the next prompt.
 
 ```mermaid
 flowchart TB
-  P0["P0 Thin slice: SDK + UI SDK + WebMCP + MCP"] --> P1["P1 Design system"]
+  P0a["P0a Pruning pass"] --> P0["P0 Thin slice: SDK + UI SDK + WebMCP + MCP"]
+  P0 --> P1["P1 Design system"]
   P1 --> P2["P2 State core"]
   P2 --> P3["P3 Start board"]
   P3 --> P4["P4 Canvas and sheets"]
@@ -16,6 +19,13 @@ flowchart TB
   P7 --> P8["P8 ACP and Connections status"]
   P8 --> P9["P9 Lean e2e, accessibility, budgets, docs"]
 ```
+
+## P0a Pruning pass
+
+- **Inputs:** [Pruning plan](REMOVAL-PLAN.md) and its example links.
+- **Build:** Replace the internal-name fixtures with a neutral one. Then decide what to delete by checking the preserved external example links: code those examples show as needed stays; code they do not represent, and that the new design does not need, is a deletion candidate. Delete just enough (outdated calls, duplicates, dead code), keep liturgy and `surface-registry`, and list every candidate with a reason. Nothing is deleted until the owner's go.
+- **Acceptance:** the candidate list is approved; after deletion, typecheck, tests and liturgy still pass.
+- **Verify:** `pnpm typecheck && pnpm test && pnpm liturgy`
 
 ## P0 Thin slice
 
@@ -49,8 +59,8 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 ## P2 State core
 
 - **Inputs:** [5. Mechanics](05-mechanics.md) state section; `startPhase`, `persist/session.ts` and `flow/intent-oracle.ts` from the current repo.
-- **Build:** `flowMachine` on the latest XState v6 beta (stage and motion, no mode region), `startPhase`, `Context` with `sheets`, versioned session storage, the hand-written intent oracle, and the liturgy check reading every machine through the XState graph export.
-- **Acceptance:** every state reachable, no deadlock, every transition covered, oracle equals each machine, AC-16.
+- **Build:** `boardMachine` on the latest XState v6 beta (regions flow, assist, acp; no mode region), `startPhase`, `Context` with `sheets`, versioned session storage, the hand-written intent oracle, and liturgy re-grounded: it reads every machine through the XState graph export and checks the failing-spec queue against the oracle. Seed the #39 flaw (reset drops the chosen choice) as an expected-to-fail spec.
+- **Acceptance:** every state reachable, no deadlock, every transition covered, oracle equals each machine, AC-16, AC-19 (liturgy fails on the seeded flaw).
 - **Verify:** `pnpm test && pnpm test:mbt && pnpm verify:formal && pnpm liturgy`
 
 ## P3 Start board

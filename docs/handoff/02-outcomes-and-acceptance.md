@@ -9,7 +9,7 @@
 | O3 | Agents reach every human action: in the browser through WebMCP, outside it through the SDK or MCP, and with their own harness through ACP. |
 | O4 | It runs on the person's machine with one command, no account and no API key. |
 | O5 | It looks and moves like the shipped design system, in light and dark, at WCAG AA. |
-| O6 | A small, high-quality test set guards only the critical paths. |
+| O6 | A small, high-quality test set guards only the critical paths, and liturgy catches real design flaws in CI. |
 | O7 | Each build reports findings on the shared UI foundation (shadcn + ui-sdk, A2UI and AG-UI, adaptate) back to the shared library. |
 
 ## Acceptance criteria
@@ -36,5 +36,6 @@ Each line is one check. A build is done when every check passes on CI.
 | AC-16 | O1 | Reload restores the session; a corrupt or unknown stored payload is discarded and the board starts empty. | Unit test plus one browser test |
 | AC-17 | O6 | The e2e set covers only the critical paths in [7. Build prompts](07-build-prompts.md), each anchored on a `data-lcv` mark. | Review of the e2e list |
 | AC-18 | All | Every Mermaid fence in `README.md` and `docs/**` parses. | `pnpm docs:mermaid` |
+| AC-19 | O6 | Liturgy reads every machine and the failing-spec queue against the hand-written oracle and fails on real design flaws across CI runs. Proof: with a seeded known flaw (the #39 reset bug) liturgy is red; with the fix it is green. Each expected-to-fail spec turns green in its own PR. | CI run on the seeded-flaw branch plus `pnpm liturgy` |
 
 Next: [3. Feature specs](03-feature-specs.md).

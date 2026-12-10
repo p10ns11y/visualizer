@@ -20,7 +20,8 @@
 | D12 | Canvas engine: Excalidraw, light theme with exact token colours | Fixed in the token plan (§2.11) |
 | D13 | ui-sdk for behaviour, shadcn for the look, Tailwind ban lifted | Owner decision, 9 Dec 2026 |
 | D14 | Export stays model-free and network-free; the handoff gains an optional `sheets` key (RB) | Determinism; default bytes unchanged |
-| D15 | Liturgy stays, but reads every state machine through the XState graph export, keeps the hand-written intent oracle, and becomes a required check (RB) | See the verdict below; required means branch protection on `main` |
+| D15 | Liturgy stays and is re-grounded to be useful: it reads every machine through the XState graph export and the failing-spec queue against the hand-written oracle, must fail on a seeded known flaw (#39), and becomes a required check (AC-19). Superseded 10 Dec: "keep only with three fixes, otherwise drop" | Owner decision, 10 Dec; it has to catch real design flaws in CI, not sound-check one fixed machine. Required means branch protection on `main` |
+| D19 | Pruning pass first (P0a), not a clean slate; deletion decided against the preserved example links | Owner decision, 10 Dec; supersedes "delete everything except docs, diagrams and decisions" |
 | D18 | Model-based tests: `getSimplePaths` and `getAdjacencyMap` from `xstate/graph` via `pnpm test:mbt`, plus `pnpm verify:formal` | Paths come from the machine itself, so every transition is covered without a frozen list; the runner calls the real transition functions; `@xstate/test` with fast-check was compared and not added (`docs/TECH-CHOICES.md`, "Flow graph", "Model-based testing and adaptate", "Formal verification") |
 | D17 | adaptate 3.0.0 validates every boundary: A2UI and AG-UI messages, catalog props, SDK inputs, tool arguments, streamed agent output | Already in use in `shell.ts` and `surface-registry`; one Result type everywhere |
 | D16 | Hosted tier later: stateless, deterministic, CPU-only, no login, a few free runs per machine | No model calls means no identity to protect |
@@ -62,6 +63,6 @@ flowchart LR
 | #29, #54 | Pause and Back bugs lay outside what it checks |
 | #85, #88 | The new start logic was built beside it, never checked by it |
 
-D15 keeps the idea only with the three fixes; if they are not built, drop it.
+D15 keeps liturgy and re-grounds it: every machine through the graph export, the failing-spec queue against the hand-written oracle, a seeded #39 flaw that must turn it red, and a required check (AC-19).
 
 Next: [9. Voice coverage](09-voice-coverage.md).

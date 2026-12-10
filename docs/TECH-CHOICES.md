@@ -845,7 +845,7 @@ stateDiagram-v2
 
 ## Single-shot rebuild handoff
 
-- **Chosen:** One docs pack, `docs/handoff/`, as the single input for a clean-slate rebuild, with a removal plan instead of deletions.
+- **Chosen:** One docs pack, `docs/handoff/`, as the single input for the rebuild, with a pruning plan instead of deletions. Updated 10 Dec: the rebuild starts with a pruning pass, not a clean slate, and liturgy stays.
 - **Why:** The same pack goes to three builders; older docs carried outdated and conflicting decisions.
 - **Basis:** Lookups on 2026-12-10: `npm view visualizer` (taken, 3.1.0), `npm view xstate dist-tags` (beta `6.0.0-beta.12`), `npm view @agentclientprotocol/sdk` (2.14.0), and the A2UI 1.0 setup page at a2ui.open.bot/start.
 - **Latest trends checked before choosing:** Yes, for distribution: compared an npx CLI that doubles as the MCP server (shadcn), per-server packages, Docker images and a hosted remote endpoint.

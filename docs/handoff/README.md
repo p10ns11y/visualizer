@@ -1,6 +1,6 @@
 # Visualizer: single-shot handoff
 
-One pack to rebuild the Visualizer from a clean slate in one pass. The same pack goes to three builders (ours, Claude, Gemini) and the results are remixed. Read top to bottom; each file ends where the next begins. Where this pack and an older doc disagree, this pack wins.
+One pack to rebuild the Visualizer in one pass, starting with a pruning pass over the existing repo. The same pack goes to three builders (ours, Claude, Gemini) and the results are remixed. Read top to bottom; each file ends where the next begins. Where this pack and an older doc disagree, this pack wins.
 
 ```mermaid
 flowchart LR
@@ -27,6 +27,24 @@ flowchart LR
 | 7b | [07b-harness-design-briefs.md](07b-harness-design-briefs.md) | What each builder designs and hands back |
 | 8 | [08-decisions.md](08-decisions.md) | Decisions, drops, the liturgy verdict |
 | 9 | [09-voice-coverage.md](09-voice-coverage.md) | Every point from the 10 Dec call, mapped |
-| — | [REMOVAL-PLAN.md](REMOVAL-PLAN.md) | Files a clean-slate rebuild would not carry |
+| — | [REMOVAL-PLAN.md](REMOVAL-PLAN.md) | The pruning pass: how the builder decides what to delete, and the candidates |
 
 **Best guess** marks a reversible default that the owner can overturn with one follow-up change. Everything else is read from this repo, issue #79, issue #89, or merged PRs #85, #88 and #90.
+
+## References
+
+| Example | Link | What it shows as needed |
+| :--- | :--- | :--- |
+| Chopin, GitHub Next (the spec tool we compare against) | <https://githubnext.com/projects/chopin/>, <https://github.com/githubnext/chopin>, [architecture](https://github.com/githubnext/chopin/blob/main/docs/architecture.md) | Prompt to spec and plan; we go further to a gap-free handoff |
+| A2UI start | <https://a2ui.open.bot/start> | A2UI 1.0 setup: catalog, renderer, `SkillGenerator` |
+| A2UI spec and basic catalog | <https://a2ui.org/specification/v1.0-a2ui/>, <https://a2ui.org/specification/v0.9.1-basic-catalog-implementation-guide/> | Message shapes and the catalog props `surface-registry` already follows |
+| json-render A2UI notes | <https://json-render.dev/docs/a2ui>, <https://json-render.dev/docs/registry> | A registry-backed renderer for agent-described UI |
+| shadcn A2UI renderers (options) | <https://www.npmjs.com/package/a2ui-shadcn>, <https://www.npmjs.com/package/@anycms/a2ui-react-shadcn>, <https://a2ui-sdk.js.org/> | Rendering A2UI through shadcn components |
+| ui-sdk | <https://github.com/vercel-labs/ui>, [operate example](https://github.com/vercel-labs/ui/blob/d55a1d82/apps/docs/components/home-operate.tsx), [agent benchmark](https://github.com/vercel-labs/ui/blob/main/benchmarks/agent/README.md) | Behaviour primitives and agent operation of the UI |
+| adaptate | <https://github.com/p10ns11y/adaptate>, <https://adaptate-site.vercel.app> | Boundary parsing and stream validation |
+| live-engine | <https://github.com/p10ns11y/plugins/tree/main/live-engine> | How each build prompt runs |
+| Ensembly (setup-prompt distribution) | <https://github.com/thecuriousts/ensembly> | Partners install by giving their harness a setup prompt |
+| Vercel deployment status | <https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url> | The read-only status the Connections sheet shows in v1 |
+| "Vercel Loopsy bot" (transcription unclear) | Named on the call, link not found | Not used to decide anything until a link is confirmed |
+
+Repo history cited: [#14](https://github.com/p10ns11y/visualizer/pull/14), [#29](https://github.com/p10ns11y/visualizer/pull/29), [#30](https://github.com/p10ns11y/visualizer/pull/30), [#39](https://github.com/p10ns11y/visualizer/pull/39), [#54](https://github.com/p10ns11y/visualizer/pull/54), [#79](https://github.com/p10ns11y/visualizer/issues/79), [#85](https://github.com/p10ns11y/visualizer/pull/85), [#88](https://github.com/p10ns11y/visualizer/pull/88), [#89](https://github.com/p10ns11y/visualizer/issues/89), [#91](https://github.com/p10ns11y/visualizer/pull/91).

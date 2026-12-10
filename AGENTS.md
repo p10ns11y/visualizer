@@ -1,6 +1,6 @@
 # Agent rules
 
-The clean-slate rebuild follows [docs/handoff](docs/handoff/README.md); where it differs from a rule here, the handoff wins for the rebuild.
+The rebuild (a pruning pass, then the build) follows [docs/handoff](docs/handoff/README.md); where it differs from a rule here, the handoff wins for the rebuild.
 
 ## Head Plan and Tail Plan
 
