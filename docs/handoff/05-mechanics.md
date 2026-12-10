@@ -83,7 +83,7 @@ flowchart TB
   CORE --> P
 ```
 
-The SDK core is the only path to state; every surface, the A2UI renderer included, is a thin adapter. JavaScript first; Python later.
+The SDK core is the only path to state; every surface, the A2UI renderer included, is a thin adapter. JavaScript ships first, Python follows.
 
 ## Validation: adaptate
 
