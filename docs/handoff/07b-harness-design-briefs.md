@@ -4,7 +4,7 @@ Three harnesses build from this pack: a Grok Build cloud agent, Claude and Gemin
 
 The Visualizer is also the testing ground for the shared UI foundation: shadcn plus ui-sdk, the A2UI and AG-UI integration, and adaptate validation. The three builds are competing design experiments on that foundation; each reports findings back to the shared library, the way the adaptate findings table in `packages/surface-registry/docs/DESIGN.md` does.
 
-Plans and use already in the repo: [`packages/surface-registry/docs/DESIGN.md`](../../packages/surface-registry/docs/DESIGN.md) (target shape: two packages, `core` and `registry`, only `registry` shipped; A2UI Basic Catalog v0.9.1 props; theme as custom properties; agent and human-only marks; an adaptate findings table), [`packages/surface-registry/README.md`](../../packages/surface-registry/README.md), [`docs/decisions/005-dynamic-ui-catalog.md`](../decisions/005-dynamic-ui-catalog.md), [`docs/TECH-CHOICES.md`](../TECH-CHOICES.md), [`agent-patterns/adaptate.md`](../../agent-patterns/adaptate.md), [`apps/web/src/lint/token-lint.ts`](../../apps/web/src/lint/token-lint.ts), [`docs/design/TOKEN-LAYER-PLAN.md`](../design/TOKEN-LAYER-PLAN.md) and [`docs/design/DESIGN-SYSTEM.md`](../design/DESIGN-SYSTEM.md).
+Plans, links and the files that carry them are listed once in [6. Design system](06-design-system.md).
 
 ```mermaid
 flowchart LR
@@ -45,7 +45,7 @@ UI, UX and components are left open so each harness thinks independently. Nothin
 | The component inventory as an A2UI catalog extending surface-registry, each entry mapped to shadcn and ui-sdk parts | Lets the remix pick components across builds |
 | Screens or recordings of each `startPhase` and flow state, light and dark, wide and narrow | Side-by-side visual comparison |
 | One agent-described surface rendered from the catalog, and one decision-help round | Proves the A2UI and AG-UI integration |
-| The acceptance results (AC-01 to AC-19) and the P0 contract test | Same bar for all three |
+| The acceptance results (AC-01 to AC-20) and the P0 contract test | Same bar for all three |
 | A list of token gaps found, proposed as additions, never as overrides | Keeps one design system across the remix |
 | A verdict on the two options above: Qwen-SVG editable SVG on the canvas, and the A2UI-to-shadcn renderer tried | Feeds D20 and the canvas decision |
 | For each of D21 to D27: the option taken; if not the recommendation, the evidence | Lets the comparison line the builds up on the decision rows |

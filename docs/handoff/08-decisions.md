@@ -8,7 +8,7 @@ A2UI/AG-UI is core and non-negotiable; builds choose only the renderer and catal
 
 | Id | Decision | Why |
 | :--- | :--- | :--- |
-| D1 | XState v6 (latest beta at build time; the repo is on `6.0.0-beta.6`) owns the flow state | Original reason: the product lock already required an XState railway; v6 beta followed the v6 authoring contract (`docs/TECH-CHOICES.md`, "XState v6 upgrade"). Alternatives: not recorded ("other state-machine libraries were not compared"); v5 `latest` and v6 beta were compared on 28 Nov ("Flow graph"). Outcome: the flow handled the complexity well |
+| D1 | XState v6 (latest beta at build time; the repo is on `6.0.0-beta.6`) owns the flow state | Original reason: the product lock already required XState as the flow engine; v6 beta followed the v6 authoring contract (`docs/TECH-CHOICES.md`, "XState v6 upgrade"). Alternatives: not recorded ("other state-machine libraries were not compared"); v5 `latest` and v6 beta were compared on 28 Nov ("Flow graph"). Outcome: the flow handled the complexity well |
 | D2 | `startPhase` is a pure function, not a machine | PR #88 deleted `startMachine`; a derived phase cannot drift after a restore |
 | D3 | The SDK core is the only path to state; the app, UI SDK, WebMCP, MCP, ACP and `-p` are adapters | One source of truth; every agent path inherits the same behaviour; all application code in one place |
 | D4 | P0 is a thin slice proving SDK, UI SDK, WebMCP and MCP together | Get the spine right before any feature, so no work is wasted |
@@ -22,12 +22,12 @@ A2UI/AG-UI is core and non-negotiable; builds choose only the renderer and catal
 | D12 | Canvas engine: Excalidraw, light theme with exact token colours | Fixed in the token plan (§2.11) |
 | D13 | ui-sdk for behaviour, shadcn for the look, Tailwind ban lifted | Owner decision, 9 Dec 2026 |
 | D14 | Export stays model-free and network-free; the handoff gains an optional `sheets` key (RB) | Determinism; default bytes unchanged |
-| D15 | Liturgy stays and is re-grounded to be useful: it reads every machine through the XState graph export and the failing-spec queue against the hand-written oracle, must fail on a seeded known flaw (#39), and becomes a required check (AC-19). Superseded 10 Dec: "keep only with three fixes, otherwise drop" | Owner decision, 10 Dec; it has to catch real design flaws in CI, not sound-check one fixed machine. Required means branch protection on `main` |
+| D15 | Liturgy stays and is re-grounded to be useful: it reads every machine through the XState graph export and the failing-spec queue against the hand-written oracle, must fail on a seeded known flaw (#39), and is a required check (AC-19; `J_liturgy` is required on protected `main` since 10 Dec). Superseded 10 Dec: "keep only with three fixes, otherwise drop" | Owner decision, 10 Dec; it has to catch real design flaws in CI, not sound-check one fixed machine. `main` is protected: `verify`, `check` and `J_liturgy` are required (10 Dec) |
+| D16 | Hosted tier later: stateless, deterministic, CPU-only, no login, a few free runs per machine | No model calls means no identity to protect |
+| D17 | adaptate 3.0.0 validates every boundary: A2UI and AG-UI messages, catalog props, SDK inputs, tool arguments, streamed agent output | Already in use in `shell.ts` and `surface-registry`; one Result type everywhere |
+| D18 | Model-based tests: `getSimplePaths` and `getAdjacencyMap` from `xstate/graph` via `pnpm test:mbt`, plus `pnpm verify:formal` | Paths come from the machine itself, so every transition is covered without a frozen list; the runner calls the real transition functions; `@xstate/test` with fast-check was compared and not added (`docs/TECH-CHOICES.md`, "Flow graph", "Model-based testing and adaptate", "Formal verification") |
 | D19 | Pruning pass first (P0a), not a clean slate; deletion decided against the preserved example links | Owner decision, 10 Dec; supersedes "delete everything except docs, diagrams and decisions" |
 | D20 | Each of the three builds evaluates the A2UI-to-shadcn renderers (`a2ui-shadcn`, `@anycms/a2ui-react-shadcn`, `@a2ui-sdk/react`, or a thin one of our own) and reports back | Decision process, 10 Dec; no renderer chosen yet |
-| D18 | Model-based tests: `getSimplePaths` and `getAdjacencyMap` from `xstate/graph` via `pnpm test:mbt`, plus `pnpm verify:formal` | Paths come from the machine itself, so every transition is covered without a frozen list; the runner calls the real transition functions; `@xstate/test` with fast-check was compared and not added (`docs/TECH-CHOICES.md`, "Flow graph", "Model-based testing and adaptate", "Formal verification") |
-| D17 | adaptate 3.0.0 validates every boundary: A2UI and AG-UI messages, catalog props, SDK inputs, tool arguments, streamed agent output | Already in use in `shell.ts` and `surface-registry`; one Result type everywhere |
-| D16 | Hosted tier later: stateless, deterministic, CPU-only, no login, a few free runs per machine | No model calls means no identity to protect |
 
 ## What we dropped and why
 
@@ -40,11 +40,10 @@ A2UI/AG-UI is core and non-negotiable; builds choose only the renderer and catal
 | "Structure it" model call (#79 S9) and linked prompt tokens (S8) | Parked with advanced mode; no endpoint, no browser secret |
 | Headless MCP over Streamable HTTP with a write token (decision 004) | Replaced by stdio MCP from the npm CLI (D5) |
 | Ensembly shared log, Neo4j memory, Chopin adapter (decisions 001–003) | Not part of the rebuild scope |
-| Old fleet catalog sample in decision 005 | Only the sample fleet map is retired; 005 stays Accepted, and `packages/surface-registry` (A2UI v0.9.1) is the starting A2UI catalog |
 | Per-PR screenshot evidence in git | CI artifacts instead; 801 files under `docs/evidence` |
 | Broad Playwright matrix | A lean critical-path set with `data-lcv` marks |
 
-Kept: `packages/surface-registry` stays as the starting A2UI component catalog; an A2UI 1.0 catalog plus `SkillGenerator` from `@a2ui/agent` can extend it. CopilotKit and its Gemini runtime are skipped. A2UI/AG-UI is core and non-negotiable; builds choose only the renderer and catalog version (D27), never whether A2UI is in.
+Kept: `packages/surface-registry` stays as the starting A2UI component catalog (A2UI v0.9.1); an A2UI 1.0 catalog plus `SkillGenerator` from `@a2ui/agent` can extend it. Decision 005 stays Accepted: only its sample fleet map is retired. CopilotKit and its Gemini runtime are skipped.
 
 ## Open decisions: recommended, builder may differ
 
@@ -76,7 +75,7 @@ flowchart LR
   L --> S["Coverage frozen at flowMachine, 18 states and 60 edges, since 3 Dec"]
   C["Code roughly tripled"] -.-> S
   R["startMachine kept outside it, then removed"] -.-> S
-  N["Not a required check: no branch protection"] -.-> L
+  N["Not a required check until 10 Dec: no branch protection"] -.-> L
 ```
 
 | Evidence | Meaning |
@@ -88,10 +87,13 @@ flowchart LR
 
 D15 keeps liturgy and re-grounds it: every machine through the graph export, the failing-spec queue against the hand-written oracle, a seeded #39 flaw that must turn it red, and a required check (AC-19).
 
-
 ## Open questions
 
-- Branch protection on `main` is being enabled now with `verify` and `check` required. Liturgy becomes a required check after a PR makes it run on every PR (D15).
-- Closed 10 Dec: Instrument Sans. Fonts stay Newsreader, Inter and JetBrains Mono.
+- Renderer: not chosen yet; each build evaluates the options (D20).
+
+## Settled on 10 Dec
+
+- Branch protection on `main` is on: `verify`, `check` and `J_liturgy` are required (D15).
+- Instrument Sans: fonts stay Newsreader, Inter and JetBrains Mono.
 
 Next: [9. Voice coverage](09-voice-coverage.md).

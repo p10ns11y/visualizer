@@ -16,7 +16,6 @@ flowchart LR
 
 It began as a fallback for when the usual SI assistant is out of reach (usage limits, lost access). Mail and inbox checks can be done by hand, and job applications already run as a flow on another harness with a browser agent, so what remained was coding. Coding with other harnesses showed the gap: prompting alone is not enough to start a complex, creative product with many new tools. A good first prompt would need pages of technical writing with a lawyer's precision; ordinary prompting expects people to iterate instead. GitHub Next's Chopin ([project](https://githubnext.com/projects/chopin/), [repo](https://github.com/githubnext/chopin)) turns a prompt into a detailed plan with an optional decision model, but stops at the spec. The Visualizer ends in a deterministic handoff with every gap filled: plan everything first, then hand it to the implementing model, as in a design sprint.
 
-
 ```mermaid
 timeline
   title How the shape was reached

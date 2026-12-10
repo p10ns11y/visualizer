@@ -16,6 +16,8 @@ flowchart LR
 
 ## How the builder decides
 
+This is the one copy of the external example links. [README](README.md#references) and [credits](00-credits.md) link here.
+
 Check each candidate against the preserved external example links below, first the ui-sdk and vercel-labs/ui examples. Code those examples show as needed stays. Code they do not represent, and that the new design does not need, is a deletion candidate. Deletion still waits for the owner's go.
 
 | Example | Link | What it shows as needed |
@@ -31,7 +33,7 @@ Check each candidate against the preserved external example links below, first t
 | Qwen-SVG (Qwen) | <https://x.com/Alibaba_Qwen/status/2130971078004724007>, <https://qwen.ai/blog?id=qwen-svg>, <https://github.com/QwenLM/Qwen-SVG>, [tech report](https://github.com/QwenLM/Qwen-SVG/blob/main/Qwen-SVG-tech-report.pdf) | Generates images, motion and audio as readable, editable code: shapes as `<path>`, text as `<text>`, motion as transforms, audio as cosine coefficients decoded in the browser |
 | Ensembly (setup-prompt distribution) | <https://github.com/thecuriousts/ensembly> | Partners install by giving their harness a setup prompt |
 | Vercel deployment status | <https://vercel.com/docs/rest-api/deployments/get-a-deployment-by-id-or-url> | The read-only status the Connections sheet shows in v1 |
-| "Vercel Loopsy bot" (transcription unclear) | Named on the call, link not found | Neither the refs README nor the transcript ties it to vercel-labs/ui, so that match is not confirmed |
+| Vercel bot example (name uncertain) | Link not found | Not used for any decision until a link is confirmed; not tied to vercel-labs/ui |
 
 Design and example references, from [`docs/design/refs/README.md`](https://github.com/p10ns11y/visualizer/tree/main/docs/design/refs) (notes are that README's own). The ui-sdk and vercel-labs/ui examples are the main keep-or-delete reference for the pruning pass.
 
@@ -56,11 +58,11 @@ Design and example references, from [`docs/design/refs/README.md`](https://githu
 
 ## Kept, not candidates
 
-This pack; `packages/liturgy/**` (re-grounded in P2, see D15 in [8](08-decisions.md)); `packages/surface-registry/**` (seed of the A2UI catalog); `docs/diagrams/gems-reference.png`, `docs/diagrams/gems.png`, `docs/design/TOKENS.md`, `docs/design/refs/README.md` (the example source), `CREDITS.md`, `agent-patterns/*`, `.agents/skills/ui-sdk/**`, `skills-lock.json`; the keepers that move into the P0 tree: `packages/core/src/view/tokens.ts`, `scripts/write-tokens.ts`, `scripts/check-tokens.mjs` with its allow list and fixtures, `packages/core/src/start/{phase,schema}.ts`, `packages/core/src/persist/session.ts`, `packages/core/src/flow/intent-oracle.ts`, `packages/core/src/handoff/{export,skeleton,walk,paths}.ts`, `apps/web/src/allow.ts`, `apps/web/src/agent.ts`; and `scripts/check-pr-body.sh`, `scripts/check-pr-body-test.sh`, `scripts/fetch-ref.sh`, `scripts/test-mbt.ts`, `scripts/verify-formal.ts`, `scripts/verify-mermaid.ts`, `scripts/handoff/check-determinism.mjs`, `scripts/ttv/**`.
+This pack; `packages/liturgy/**` (re-grounded in P2, see D15 in [8](08-decisions.md)); `packages/surface-registry/**` (seed of the A2UI catalog); `docs/diagrams/gems-reference.png`, `docs/diagrams/gems.png`, `docs/design/TOKENS.md`, `docs/design/refs/README.md` (the example source), `docs/design/TOKEN-LAYER-PLAN.md` and `docs/design/DESIGN-SYSTEM.md` (cited by this pack: D12, F3, [6](06-design-system.md), [7b](07b-harness-design-briefs.md)), `docs/decisions/005-dynamic-ui-catalog.md` and `docs/decisions/007-local-library-refs.md` (both Accepted), `CREDITS.md`, `agent-patterns/*`, `.agents/skills/ui-sdk/**`, `skills-lock.json`; the keepers that move into the P0 tree: `packages/core/src/view/tokens.ts`, `scripts/write-tokens.ts`, `scripts/check-tokens.mjs` with its allow list and fixtures, `packages/core/src/start/{phase,schema}.ts`, `packages/core/src/persist/session.ts`, `packages/core/src/flow/intent-oracle.ts`, `packages/core/src/handoff/{export,skeleton,walk,paths}.ts`, `apps/web/src/allow.ts`, `apps/web/src/agent.ts`; and `scripts/check-pr-body.sh`, `scripts/check-pr-body-test.sh`, `scripts/fetch-ref.sh`, `scripts/test-mbt.ts`, `scripts/verify-formal.ts`, `scripts/verify-mermaid.ts`, `scripts/handoff/check-determinism.mjs`, `scripts/ttv/**`.
 
 ## First change in the pass
 
-Replace `packages/core/src/handoff/fixtures/hard-problem.json` and `hard-problem-full.json`, and `docs/evidence/ci-guards/hard-problem*.json`, with one neutral fixture. They contain internal team and bot names a public repo should not carry. The committed digests change with them.
+Add the neutral fixture first. The old fixtures, `packages/core/src/handoff/fixtures/hard-problem.json` and `hard-problem-full.json`, and `docs/evidence/ci-guards/hard-problem*.json` (`.json` and `.sha256`), are deletion candidates, deleted only after the owner's go. They contain internal team and bot names a public repo should not carry. The committed digests change when they are replaced.
 
 ## Deletion candidates
 
@@ -76,8 +78,8 @@ Replace `packages/core/src/handoff/fixtures/hard-problem.json` and `hard-problem
 | `scripts/export-liturgy-flow.ts`, `scripts/verify-visualizer.mjs`, `scripts/vendor-paths.ts` | 3 | Tied to the old machine and app layout; liturgy reads the XState graph export instead (P2) |
 | `scripts/check-dogfood.sh`, `scripts/check-dogfood-test.sh` | 2 | Keep if the Dogfood rule stays |
 | `docs/ARCHITECTURE-LAYERS.md`, `docs/CRITICAL-FLOWS.md`, `docs/TEST-SUITE.md` | 3 | Duplicates of [5](05-mechanics.md), [3](03-feature-specs.md) and [7](07-build-prompts.md); rewrite after P9 rather than delete if still useful |
-| `docs/decisions/001` to `007` | 7 | Superseded or out of scope (see [8](08-decisions.md)); keep any an example link still needs |
-| `docs/design/BUILD-PLAN.md`, `TASTE-SPEC.md`, `BUILDING-STAGE.md`, `DESIGN-SYSTEM.md`, `TOKEN-LAYER-PLAN.md` | 5 | Plans for the old screens; [6](06-design-system.md) carries what still holds |
+| `docs/decisions/001` to `004`, `006` | 5 | Parked or superseded, see [8](08-decisions.md); keep any an example link still needs |
+| `docs/design/BUILD-PLAN.md`, `TASTE-SPEC.md`, `BUILDING-STAGE.md` | 3 | Plans for the old screens; [6](06-design-system.md) carries what still holds |
 | `docs/diagrams/asking-handoff.svg`, `fallback-tiers.svg`, `shared-state.svg` | 3 | Old flow diagrams |
 | `docs/diagrams/design-tokens.{mmd,png,svg}` | 3 | Regenerate from `tokens.ts` |
 

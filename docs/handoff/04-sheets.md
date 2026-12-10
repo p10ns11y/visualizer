@@ -40,8 +40,9 @@ flowchart LR
       HTTP["Local server on 127.0.0.1: app files and SDK endpoint"]
       MCPS["MCP server over stdio"]
       ACPC["ACP client"]
+      BRIDGE["AG-UI bridge"]
     end
-    BROWSER["Browser: web app + UI SDK + WebMCP"]
+    BROWSER["Browser: web app + UI SDK + A2UI renderer + WebMCP"]
     STORE["sessionStorage visualizer:state:v1"]
     CFG["Local config file"]
     HARNESS["Person's harness"]
@@ -50,6 +51,8 @@ flowchart LR
   CLI --> PROC
   CFG --> SDK
   HTTP --> BROWSER
+  SDK --> BRIDGE
+  BRIDGE -->|"validated A2UI surfaces"| BROWSER
   BROWSER --> STORE
   ACPC -->|"spawns"| HARNESS
   LATER["Later: hosted tier, stateless, CPU-only, no login"] -.-> SDK
@@ -63,6 +66,9 @@ flowchart LR
   BA["Browser agent"] -->|"WebMCP tools"| UI["Web app"]
   MCPS --> SDK["SDK core"]
   UI --> SDK
+  BOT -->|"AG-UI events"| BR["AG-UI bridge"]
+  BR --> RN["A2UI renderer"]
+  RN --> UI
   SDK -->|"ACP, local only"| BOT["SI bot in the person's harness"]
   BOT -->|"reads"| SYS["System sheet"]
   BOT -->|"person's connectors, read-only"| VC["Vercel (v1 only)"]

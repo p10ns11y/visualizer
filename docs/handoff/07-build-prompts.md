@@ -16,14 +16,15 @@ flowchart TB
   P4 --> P5["P5 Sidebar, questions, decision cards"]
   P5 --> P6["P6 Handoff"]
   P6 --> P7["P7 Agent surfaces, CLI, -p"]
-  P7 --> P8["P8 ACP and Connections status"]
+  P7 --> P7a["P7a A2UI and AG-UI"]
+  P7a --> P8["P8 ACP and Connections status"]
   P8 --> P9["P9 Lean e2e, accessibility, budgets, docs"]
 ```
 
 ## P0a Pruning pass
 
 - **Inputs:** [Pruning plan](REMOVAL-PLAN.md) and its example links.
-- **Build:** Replace the internal-name fixtures with a neutral one. Then decide what to delete by checking the preserved external example links: code those examples show as needed stays; code they do not represent, and that the new design does not need, is a deletion candidate. Delete just enough (outdated calls, duplicates, dead code), keep liturgy and `surface-registry`, and list every candidate with a reason. Nothing is deleted until the owner's go.
+- **Build:** Add the neutral fixture first; the old internal-name fixtures are deletion candidates, deleted only after the owner's go. Then decide what to delete by checking the preserved external example links: code those examples show as needed stays; code they do not represent, and that the new design does not need, is a deletion candidate. Delete just enough (outdated calls, duplicates, dead code), keep liturgy and `surface-registry`, and list every candidate with a reason. Nothing is deleted until the owner's go.
 - **Acceptance:** the candidate list is approved; after deletion, typecheck, tests and liturgy still pass.
 - **Verify:** `pnpm typecheck && pnpm test && pnpm liturgy`
 
@@ -37,8 +38,9 @@ flowchart TB
 ```text
 package.json            pnpm workspace, scripts: typecheck test test:contract test:cli test:handoff test:mbt verify:formal liturgy test:e2e check:tokens docs:mermaid build
 pnpm-workspace.yaml     packages/*, apps/*
-packages/sdk/src/       index.ts (createVisualizer) · flow/ · start/ · sheets/ · ask/ · decide/ · handoff/ · persist/ · view/tokens.ts
-packages/ui/src/        components over the SDK, ui-sdk + shadcn, agent.ts (WebMCP registration, allow list)
+packages/sdk/src/       index.ts (createVisualizer) · flow/ · start/ · sheets/ · ask/ · decide/ · handoff/ · persist/ · bridge/ (AG-UI events to adaptate-validated A2UI surface JSON) · view/tokens.ts
+packages/surface-registry/  A2UI catalog seed: lookup, assertRegistry, catalog.json export
+packages/ui/src/        components over the SDK, ui-sdk + shadcn, agent.ts (WebMCP registration, allow list), a2ui/ (renderer)
 packages/cli/src/       bin.ts (start, start sdk, start mcp, mcp init, -p) · mcp.ts · acp.ts · server.ts
 packages/liturgy/       machine checks over the XState graph export plus the intent oracle
 apps/web/src/           main.tsx · App.tsx · tokens.css (generated)
@@ -81,12 +83,12 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 
 - **Inputs:** F4, F5; `ask/*` and `decide/*` from the current repo.
 - **Build:** The folding sidebar with SDK, MCP and ACP entries; who, hold and reach one at a time; gap rules; decision records with agent suggestions and Confirm.
-- **Acceptance:** AC-03, AC-04, AC-07 (agent picks stay `by: agent`).
+- **Acceptance:** AC-03, AC-04; agent picks stay `by: agent` until Confirm (AC-07 runs in P7).
 - **Verify:** `pnpm test && pnpm test:e2e -- decide`
 
 ## P6 Handoff
 
-- **Inputs:** F6; `handoff/*` and its fixtures from the current repo, with a neutral fixture in place of the hard-problem ones.
+- **Inputs:** F6; `handoff/*` and its fixtures from the current repo, with the neutral fixture added in P0a.
 - **Build:** The handoff export with the optional `sheets` key, Copy, Download and the skeleton file; committed SHA-256 per fixture.
 - **Acceptance:** AC-05, AC-06.
 - **Verify:** `pnpm test:handoff`
@@ -97,6 +99,13 @@ visualizer.config.json  host, port, ACP harness commands (local, no keys)
 - **Build:** Full WebMCP tool set with the allow list, the MCP tools table, `start`, `start sdk`, `start mcp`, `mcp init --client`, and `-p` with `--pick` and `--answer`.
 - **Acceptance:** AC-07, AC-08, AC-09, AC-10.
 - **Verify:** `pnpm test:contract && pnpm test:cli`
+
+## P7a A2UI and AG-UI
+
+- **Inputs:** [5. Mechanics](05-mechanics.md) A2UI and AG-UI, validation (D17), renderer (D20) and catalog version (D27); `packages/surface-registry`.
+- **Build:** The AG-UI bridge (the ACP client and the browser agent adapter translate their streams into AG-UI events); A2UI surface JSON validated with adaptate (`parse` and the stream validators); the `catalog.json` export from `packages/surface-registry` (catalog version per D27, default v0.9.1); a renderer per D20 that draws shadcn components with our tokens in the sidebar or on the canvas. Actions go only through SDK operations. Unknown or invalid components are rejected with `UNKNOWN_NAME` or `INVALID_PROPS` and logged.
+- **Acceptance:** AC-20.
+- **Verify:** `pnpm test -- a2ui && pnpm test:contract`
 
 ## P8 ACP and Connections status
 

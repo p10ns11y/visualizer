@@ -37,5 +37,6 @@ Each line is one check. A build is done when every check passes on CI.
 | AC-17 | O6 | The e2e set covers only the critical paths in [7. Build prompts](07-build-prompts.md), each anchored on a `data-lcv` mark. | Review of the e2e list |
 | AC-18 | All | Every Mermaid fence in `README.md` and `docs/**` parses. | `pnpm docs:mermaid` |
 | AC-19 | O6 | Liturgy reads every machine and the failing-spec queue against the hand-written oracle and fails on real design flaws across CI runs. Proof: with a seeded known flaw (the #39 reset bug) liturgy is red; with the fix it is green. Each expected-to-fail spec turns green in its own PR. | CI run on the seeded-flaw branch plus `pnpm liturgy` |
+| AC-20 | O7 | An AG-UI event carrying an A2UI surface is validated by adaptate, rendered from `catalog.json`, and every action goes through SDK operations; invalid or unknown components are rejected. | Contract test: AG-UI event fixtures (valid, unknown component, invalid props) against the SDK |
 
 Next: [3. Feature specs](03-feature-specs.md).

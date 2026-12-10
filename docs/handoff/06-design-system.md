@@ -48,7 +48,7 @@ Twelve jewel tones for stages, actors and moments. Mid paints sprites, pips, bor
 | Onyx | Paused | `#3A3530` / `#D6D3CE` | `#7F7973` / `#332E2A` |
 | Rose quartz | Template change | `#9A606C` / `#DFCDD1` | `#C78693` / `#40272C` |
 
-The original reference sheet shows the intended palette; where it differs, `tokens.ts` is what ships.
+The original reference sheet shows the intended palette; where it differs, `tokens.ts` is what ships. The "Stage" gem names are legacy token names from the old stage model; the rebuild drives the screen with `startPhase`. Keep the token identifiers.
 
 ![Gems reference sheet](../diagrams/gems-reference.png)
 
@@ -90,6 +90,8 @@ Self-hosted through `@fontsource`, Latin subset, `font-display: swap`. Sizes: di
 | `--dur-press` / `--dur-move` / `--dur-morph` / `--dur-stage` | 120 / 220 / 280 / 240 ms |
 | `--dur-reduce` | 80 ms, opacity or colour only |
 | Bursts | 600 ms (agent 500 ms), 40 ms stagger |
+
+`--dur-stage` is a legacy token name; the rebuild uses `startPhase`. Keep the identifier.
 
 ## Components
 

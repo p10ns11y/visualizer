@@ -12,8 +12,9 @@ flowchart LR
   EX --> HQ["Hinted questions + ranked type cards"]
   HQ --> SB["Folding sidebar: questioner"]
   SB <-->|"focus links"| CV
-  AG["Agents: WebMCP, A2UI surfaces, ACP help"] --> SB
-  AG --> CV
+  AG["Agents: WebMCP, A2UI surfaces, ACP help"] --> OPS["SDK operations"]
+  OPS --> SB
+  OPS --> CV
   SB --> GP["Gaps settled"]
   CV --> GP
   GP --> HO["Handoff: Copy · Download · -p · ACP"]
@@ -21,7 +22,7 @@ flowchart LR
 
 ## State (XState v6)
 
-Why XState: the first build's lock required an XState railway; no other state-machine library was compared (`docs/TECH-CHOICES.md`, "XState v6 upgrade"). Why model-based tests: a finite machine lets `getSimplePaths` and `getAdjacencyMap` cover every transition from the machine itself, and `verify:formal` checks reachability and no deadlock on the functions the app calls (`docs/TECH-CHOICES.md`, "Flow graph", "Formal verification", "Model-based testing and adaptate").
+Why XState: the product lock already required XState as the flow engine; no other state-machine library was compared (`docs/TECH-CHOICES.md`, "XState v6 upgrade"). Why model-based tests: a finite machine lets `getSimplePaths` and `getAdjacencyMap` cover every transition from the machine itself, and `verify:formal` checks reachability and no deadlock on the functions the app calls (`docs/TECH-CHOICES.md`, "Flow graph", "Formal verification", "Model-based testing and adaptate").
 
 ```mermaid
 stateDiagram-v2
@@ -67,6 +68,7 @@ flowchart TB
   CAT["Component catalog: A2UI catalog.json, seeded by surface-registry, mapped to our shadcn components"]
   UISDK["UI SDK: React over the core"]
   A2["A2UI renderer: agent-described surfaces as shadcn components with our tokens"]
+  BR["AG-UI bridge: events to adaptate-validated A2UI surface JSON"]
   APP["Web app"]
   WEB["WebMCP: snapshot, act, query + SDK tools"]
   MCP["MCP server, stdio"]
@@ -74,13 +76,14 @@ flowchart TB
   P["-p prompt mode"]
   CORE --> UISDK --> APP --> WEB
   CAT --> UISDK
+  CORE --> BR --> A2
   CAT --> A2 --> APP
   CORE --> MCP
   CORE --> ACP
   CORE --> P
 ```
 
-The SDK core is the only path to state; every surface is a thin, deletable adapter. JavaScript first; Python later.
+The SDK core is the only path to state; every surface, the A2UI renderer included, is a thin adapter. JavaScript first; Python later.
 
 ## Validation: adaptate
 
@@ -96,7 +99,7 @@ flowchart LR
   SV --> V
 ```
 
-`@adaptate/core` and `@adaptate/utils` 3.0.0 are kept tech: the repo already calls `parse` from `@adaptate/core/result` in `packages/core/src/shell.ts` and in `packages/surface-registry` (`registry.ts`, `catalog.ts`), and `agent-patterns/adaptate.md` documents the stream validators. Every boundary input passes through `parse` and gets a Result; nothing reaches state unparsed.
+`@adaptate/core` and `@adaptate/utils` 3.0.0 are kept tech: the repo already calls `parse` from `@adaptate/core/result` in `packages/core/src/shell.ts` and in `packages/surface-registry` (`registry.ts`), and `agent-patterns/adaptate.md` documents the stream validators. Every boundary input passes through `parse` and gets a Result; nothing reaches state unparsed.
 
 ## Agents drive the UI from the first prompt
 
@@ -111,12 +114,12 @@ flowchart LR
 
 ## A2UI and AG-UI
 
-The Visualizer is also the testing ground for the shared UI foundation: shadcn plus ui-sdk, the A2UI and AG-UI integration, and adaptate validation. Findings from each build go back to the shared library ([`packages/surface-registry/docs/DESIGN.md`](../../packages/surface-registry/docs/DESIGN.md)).
+The Visualizer is the testing ground for the shared UI foundation (see [6. Design system](06-design-system.md)). Findings from each build go back to the shared library.
 
 ```mermaid
 flowchart LR
   AGT["Agent: harness over ACP or browser agent"] -->|"AG-UI events"| BR["Bridge in the app"]
-  BR -->|"A2UI 1.0 surface JSON"| VAL["Validate against catalog.json"]
+  BR -->|"A2UI surface JSON (catalog version per D27, default v0.9.1)"| VAL["Validate against catalog.json"]
   VAL -->|"known components"| RN["Renderer: catalog to our shadcn components with our tokens"]
   RN --> R["Sidebar surface or canvas item"]
   VAL -->|"unknown or invalid"| X["Reject, log it"]
@@ -133,7 +136,7 @@ Renderer options to evaluate, not decisions: `a2ui-shadcn` (A2UI v0.9, community
 
 AG-UI is core and part of this build. It plugs in at the bridge: the ACP client and the browser agent adapter translate their streams into AG-UI events, and the bridge hands any A2UI payload to `lookup`.
 
-Surfaces render only from the catalog and act only through SDK operations, so there is no second path to state. No CopilotKit or Gemini runtime (RB on the exact event mapping).
+Surfaces render only from the catalog and act only through SDK operations, so there is no second path to state. The exact event mapping is RB. No CopilotKit or Gemini runtime.
 
 ## SDK surface (proposal)
 

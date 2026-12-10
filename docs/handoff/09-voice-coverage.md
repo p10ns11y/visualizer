@@ -1,6 +1,6 @@
 # 9. Voice coverage
 
-Every point from the 10 Dec 2026 14:08 call (29m 56s), the one voice source for this pack, mapped to where it lives. Nothing is left unmapped.
+Every point from the owner review of 10 Dec 2026, the one voice source for this pack, mapped to where it lives. Nothing is left unmapped.
 
 | # | Point | Where |
 | :--- | :--- | :--- |
@@ -16,7 +16,7 @@ Every point from the 10 Dec 2026 14:08 call (29m 56s), the one voice source for 
 | 10 | XState for state | D1 in [8](08-decisions.md); [5](05-mechanics.md) |
 | 11 | UI SDK for behaviour | D13; [6](06-design-system.md) Components |
 | 12 | WebMCP for tools and components in the browser | F8; WebMCP tool table in [5](05-mechanics.md) |
-| 13 | A2UI and AG-UI for dynamic elements, not used yet | In the build: A2UI and AG-UI in [5](05-mechanics.md), catalog seeded from `packages/surface-registry` |
+| 13 | A2UI and AG-UI for dynamic elements, not used yet | In the build: A2UI and AG-UI in [5](05-mechanics.md), P7a, catalog seeded from `packages/surface-registry` |
 | 14 | The self-improvement loop: the limited Visualizer used to improve itself | Liturgy verdict in [8](08-decisions.md); the build-prompt loop in [7](07-build-prompts.md) |
 | 15 | Result: a strong technical foundation; flow and back-and-forth handled complexity neatly; the UI fell short | D1, D2 in [8](08-decisions.md); UI rebuilt in P1, P3–P5 |
 | 16 | The liturgy checks state machine design flaws and runs in CI | Liturgy verdict in [8](08-decisions.md) |
@@ -46,7 +46,7 @@ Every point from the 10 Dec 2026 14:08 call (29m 56s), the one voice source for 
 | 40 | Hosted is stateless; the only cost is CPU | Deferred: D16 |
 | 41 | Hosting cost within the free quota; a few free runs per machine | Deferred: D16 |
 | 42 | Delete everything except docs, diagrams, references and technical choices | Superseded 10 Dec by the pruning pass: P0a and the [pruning plan](REMOVAL-PLAN.md); deletion waits for the owner's go |
-| 43 | Extract what worked technically; keep liturgy only if it worked and scaled under RSI | Superseded 10 Dec: liturgy stays, re-grounded (D15, AC-19, P2) |
+| 43 | Extract what worked technically; keep liturgy only if it worked and scaled as the Visualizer improved itself | Superseded 10 Dec: liturgy stays, re-grounded (D15, AC-19, P2) |
 | 44 | Extract the technical decisions: what worked, what did not, frameworks and tools | [8](08-decisions.md) both tables |
 | 45 | Produce end-state artifacts as if it shipped: design doc, design system, starter boilerplate or template | [3](03-feature-specs.md), [6](06-design-system.md), P0 starter skeleton |
 | 46 | A Page with Canvas: prompts in execution order, the UI canvas, design system references | The Page mirrors this pack; [7](07-build-prompts.md), [6](06-design-system.md) |
@@ -64,7 +64,7 @@ Every point from the 10 Dec 2026 14:08 call (29m 56s), the one voice source for 
 
 57 items: 53 placed in the build, 4 deferred (28 Python, 38, 40, 41), none dropped.
 
-Later owner decisions, 10 Dec, after the call (they win over items 42, 43 and 55):
+Later owner decisions, 10 Dec, after the review (they win over items 42, 43 and 55):
 
 | # | Point | Where |
 | :--- | :--- | :--- |

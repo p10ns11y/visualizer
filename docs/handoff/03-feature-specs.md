@@ -37,7 +37,7 @@ flowchart TB
 
 ## F4 Sidebar
 
-- Closed on first paint, so the screen is all canvas. Opens from its toggle or when an item is focused; Escape closes it and returns focus to the toggle. At 720 px and below it is a bottom sheet.
+- Closed on first paint, so the screen is all canvas. Opens when a type is picked (D22), from its toggle, or when an item is focused; Escape closes it and returns focus to the toggle. At 720 px and below it is a bottom sheet.
 - Holds the focused question, hints and tweaks in free text.
 - Folded entries **SDK**, **MCP** and **ACP** at the bottom show how to connect each one: the command to run, the local address, and a Start button when the app is served by the local `visualizer` process.
 
@@ -50,7 +50,7 @@ flowchart TB
 ## F6 Handoff
 
 - Done shows one JSON: `model`, `answers`, `words`, `decisions`, `open`, `design`, `template`, `tools`, and `sheets`.
-- `model` is `"unset"` until a model id is named. `words`, `decisions` and `sheets` are omitted when empty, so a default path stays byte-identical. `sheets` is new (best guess): items in stable order, coordinates rounded to whole pixels.
+- `model` is `"unset"` until a model id is named. `words`, `decisions` and `sheets` are omitted when empty, so a default path stays byte-identical. `sheets` is new (RB): items in stable order, coordinates rounded to whole pixels.
 - Copy and Download come first; "Download skeleton" gives one HTML file built from the same data, byte for byte the same every time.
 - Export makes no model call and no network call.
 
@@ -64,12 +64,13 @@ flowchart TB
 - **WebMCP** in the browser: `snapshot`, `act` and `query`. `act` accepts component actions only (`press`, `select`, `setValue`, `toggle`, `setOpen` and the rest of the UI SDK list) and refuses read-only marks.
 - **MCP** for outside harnesses: the same operations as the SDK, over stdio.
 - **ACP** to start the person's own harness (Grok, Claude, Gemini or any harness that speaks ACP), local or anywhere the machine can reach. In the app, the person can ask that harness for help on a decision; its answer lands as an agent suggestion that needs Confirm.
-- **`-p` prompt mode**: one-shot from a prompt or a reference file, prints the handoff JSON and exits. With open gaps it exits 2 and prints them (best guess).
+- **A2UI surfaces over AG-UI**: agents describe surfaces from the catalog; they render in the sidebar or canvas and act only through SDK operations. A2UI/AG-UI is core.
+- **`-p` prompt mode**: one-shot from a prompt or a reference file, prints the handoff JSON and exits. With open gaps it exits 2 and prints them (RB).
 
 ## F9 Connections live status
 
 - The Connections sheet shows how the System sheet's parts link.
-- An SI bot started over ACP reads the System sheet and reports live status per node through the person's own connectors (for example a Vercel deployment state). v1 supports Vercel only. The Visualizer stores no provider key; status is read-only (reversible best guess).
+- An SI bot started over ACP reads the System sheet and reports live status per node through the person's own connectors (for example a Vercel deployment state). v1 supports Vercel only. The Visualizer stores no provider key; status is read-only (RB).
 
 ## F10 Theme
 
