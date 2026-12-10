@@ -62,9 +62,9 @@ Extraction is local and deterministic, so the same prompt gives the same questio
 ```mermaid
 flowchart TB
   CORE["SDK core: machine, schemas, extraction, gap rules, sheets, handoff (no DOM, no network)"]
-  CAT["Component catalog: A2UI 1.0 catalog.json exported from our shadcn + ui-sdk components"]
+  CAT["Component catalog: A2UI catalog.json, seeded by surface-registry, mapped to our shadcn components"]
   UISDK["UI SDK: React over the core"]
-  A2["A2UI renderer: agent-described surfaces, catalog components only"]
+  A2["A2UI renderer: agent-described surfaces as shadcn components with our tokens"]
   APP["Web app"]
   WEB["WebMCP: snapshot, act, query + SDK tools"]
   MCP["MCP server, stdio"]
@@ -97,7 +97,8 @@ The SDK core is the only path to state; every surface is a thin, deletable adapt
 flowchart LR
   AGT["Agent: harness over ACP or browser agent"] -->|"AG-UI events"| BR["Bridge in the app"]
   BR -->|"A2UI 1.0 surface JSON"| VAL["Validate against catalog.json"]
-  VAL -->|"known components"| R["Render in sidebar or as a canvas item"]
+  VAL -->|"known components"| RN["Renderer: catalog to our shadcn components with our tokens"]
+  RN --> R["Sidebar surface or canvas item"]
   VAL -->|"unknown or invalid"| X["Reject, log it"]
   R -->|"person acts"| OPS["SDK operations"]
   REG["surface-registry: lookup, assertRegistry"] --> CAT["catalog.json from our components"]
@@ -107,6 +108,8 @@ flowchart LR
 ```
 
 Seed: `packages/surface-registry` already holds five components (Text, Button, Card, TextField, Column) with props following the A2UI Basic Catalog v0.9.1, `lookup` (component and parsed props, or `UNKNOWN_NAME` / `INVALID_PROPS`), `assertRegistry`, its own `tokens.css` and `feel.css`, and agent-only and human-only event marks. It grows into the catalog layer: each shadcn + ui-sdk component gains an entry, and `catalog.json` is exported from it.
+
+Renderer options to evaluate, not decisions: `a2ui-shadcn` (A2UI v0.9, community), `@anycms/a2ui-react-shadcn` (A2UI v1.0, community), `@a2ui-sdk/react` (community, built on shadcn), or a thin renderer of our own over `lookup`. Whichever wins renders shadcn components styled by our tokens. shadcn is not installed in the repo yet (no `components.json`, no Radix dependencies); P1 adds it.
 
 AG-UI is not in the repo yet. It plugs in at the bridge: the ACP client and the browser agent adapter translate their streams into AG-UI events, and the bridge hands any A2UI payload to `lookup`.
 
