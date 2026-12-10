@@ -66,10 +66,10 @@ flowchart LR
 
 D15 keeps liturgy and re-grounds it: every machine through the graph export, the failing-spec queue against the hand-written oracle, a seeded #39 flaw that must turn it red, and a required check (AC-19).
 
-Next: [9. Voice coverage](09-voice-coverage.md).
 
 ## Open questions
 
 - Branch protection on `main` is being enabled now with `verify` and `check` required. Liturgy becomes a required check after a PR makes it run on every PR (D15).
 - Closed 10 Dec: Instrument Sans. Fonts stay Newsreader, Inter and JetBrains Mono.
 
+Next: [9. Voice coverage](09-voice-coverage.md).
