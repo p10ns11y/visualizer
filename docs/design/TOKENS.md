@@ -88,7 +88,7 @@ The app types share one set of tokens; no type has its own colour. Slice 1 (remo
 
 Twelve jewel tones for stages, actors and moments. Each has a mid, a light wash and a glow, in light and dark, except garnet (no light wash) and rose quartz (no mid) on main. Mid is for sprites, pips, borders and glows, never text or control fills. The values are those of `tokens.ts` and `tokens.css`.
 
-The reference sheet below is the source of the gem palette: names, meanings, mid, light and glow values, and the contrast rules.
+The original reference sheet below shows the intended gem palette; where its values differ, the light-and-dark sheet and tokens.ts are what ships.
 
 ![Visualizer gems reference sheet](../diagrams/gems-reference.png)
 
