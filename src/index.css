@@ -1,0 +1,236 @@
+@import "@ui-sdk/core/layer.css";
+@import "tailwindcss";
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light dark;
+
+  --paper: light-dark(#F3EDE4, #16120D);
+  --card: light-dark(#FFF9F0, #221D18);
+  --surface-raised: light-dark(#FFFDF9, #29241F);
+  --inset: light-dark(#F6F0E5, #1C1712);
+  --tint: light-dark(#E2EEE7, #172F2A);
+  --tint-strong: light-dark(#CEE2D7, #1D3E37);
+  --teal: light-dark(#0F5C50, #55AA9A);
+  --teal-hover: light-dark(#0B4A40, #64BEAD);
+  --on-teal: light-dark(#FFF9F0, #081613);
+  --line-ui: light-dark(#5E8782, #658E89);
+  --teal-line: light-dark(#A4C3C0, #335450);
+  --warm-line: light-dark(#E3D9C9, #322D26);
+  --ink: light-dark(#1F1B16, #F1ECE4);
+  --muted: light-dark(#5E574C, #BBB3A6);
+  --disabled: light-dark(#8A8376, #7A736A);
+  --scrim: light-dark(rgba(31, 27, 22, 0.18), rgba(6, 4, 2, 0.6));
+  --shadow-tone-1: light-dark(rgba(74, 58, 34, 0.06), rgba(0, 0, 0, 0.3));
+  --shadow-tone-soft: light-dark(rgba(74, 58, 34, 0.07), rgba(0, 0, 0, 0.3));
+  --shadow-highlight: light-dark(#ffffff, rgba(255, 255, 255, 0.04));
+
+  /* Gems */
+  --gem-sapphire: light-dark(#3A5680, #7094C8);
+  --gem-sapphire-light: light-dark(#CAD4E2, #223043);
+  --gem-sapphire-glow: light-dark(rgba(58, 86, 128, 0.32), rgba(112, 148, 200, 0.26));
+
+  --gem-emerald: light-dark(#2A6840, #65AA7B);
+  --gem-emerald-light: light-dark(#C9E3D3, #1C3624);
+  --gem-emerald-glow: light-dark(rgba(42, 104, 64, 0.32), rgba(101, 170, 123, 0.26));
+
+  --gem-amethyst: light-dark(#6A4A78, #A985B9);
+  --gem-amethyst-light: light-dark(#DACDDF, #37293E);
+  --gem-amethyst-glow: light-dark(rgba(106, 74, 120, 0.32), rgba(169, 133, 185, 0.26));
+
+  --gem-topaz: light-dark(#8F5A22, #C78E56);
+  --gem-topaz-light: light-dark(#E7D7C6, #3F2A16);
+  --gem-topaz-glow: light-dark(rgba(143, 90, 34, 0.32), rgba(199, 142, 86, 0.26));
+
+  --gem-pearl: light-dark(#7E756A, #A79D90);
+  --gem-pearl-light: light-dark(#E4DCCF, #342E26);
+  --gem-pearl-glow: light-dark(rgba(126, 117, 106, 0.32), rgba(167, 157, 144, 0.26));
+
+  --gem-garnet: light-dark(#6E3336, #BC7173);
+  --gem-garnet-glow: light-dark(rgba(110, 51, 54, 0.32), rgba(188, 113, 115, 0.26));
+
+  --gem-aquamarine: light-dark(#1E6A72, #56A7B0);
+  --gem-aquamarine-light: light-dark(#C6E3E6, #103539);
+  --gem-aquamarine-glow: light-dark(rgba(30, 106, 114, 0.32), rgba(86, 167, 176, 0.26));
+
+  --gem-peridot: light-dark(#5F702C, #94A860);
+  --gem-peridot-light: light-dark(#DDE3C9, #2B3318);
+  --gem-peridot-glow: light-dark(rgba(95, 112, 44, 0.32), rgba(148, 168, 96, 0.26));
+
+  --gem-citrine: light-dark(#8F7A18, #BCA753);
+  --gem-citrine-light: light-dark(#E9E2C4, #362F10);
+  --gem-citrine-glow: light-dark(rgba(143, 122, 24, 0.32), rgba(188, 167, 83, 0.26));
+
+  --gem-ruby: light-dark(#9A3A48, #D06D78);
+  --gem-ruby-light: light-dark(#E4C9CD, #432528);
+  --gem-ruby-glow: light-dark(rgba(154, 58, 72, 0.32), rgba(208, 109, 120, 0.26));
+
+  --gem-onyx: light-dark(#3A3530, #7F7973);
+  --gem-onyx-light: light-dark(#D6D3CE, #332E2A);
+  --gem-onyx-glow: light-dark(rgba(58, 53, 48, 0.32), rgba(127, 121, 115, 0.26));
+
+  --gem-rose-quartz-light: light-dark(#DFCDD1, #40272C);
+  --gem-rose-quartz-glow: light-dark(rgba(154, 96, 108, 0.32), rgba(199, 134, 147, 0.26));
+
+  /* Role aliases */
+  --stage-asking-mid: var(--gem-sapphire);
+  --stage-asking-light: var(--gem-sapphire-light);
+  --stage-editing-mid: var(--gem-emerald);
+  --stage-editing-light: var(--gem-emerald-light);
+  --stage-done-mid: var(--gem-pearl);
+  --stage-done-light: var(--gem-pearl-light);
+  --actor-agent-mid: var(--gem-aquamarine);
+  --actor-agent-light: var(--gem-aquamarine-light);
+  --moment-open-decision-mid: var(--gem-peridot);
+  --moment-open-decision-light: var(--gem-peridot-light);
+  --moment-first-answer-light: var(--gem-citrine-light);
+  --moment-template-change-light: var(--gem-rose-quartz-light);
+
+  /* Typography */
+  --font-display: "Newsreader", Georgia, serif;
+  --font-ui: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Radii & Motion */
+  --r-chip: 999px;
+  --r-card: 16px;
+  --r-frame: 20px;
+  --shadow-soft: 0 10px 30px var(--shadow-tone-soft), inset 0 1px 0 var(--shadow-highlight);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-press: 120ms;
+  --dur-move: 220ms;
+  --dur-morph: 280ms;
+  --dur-stage: 240ms;
+  --dur-reduce: 80ms;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
+@supports not (color: light-dark(white, black)) {
+  :root {
+    --paper: #F3EDE4;
+    --card: #FFF9F0;
+    --surface-raised: #FFFDF9;
+    --inset: #F6F0E5;
+    --tint: #E2EEE7;
+    --tint-strong: #CEE2D7;
+    --teal: #0F5C50;
+    --teal-hover: #0B4A40;
+    --on-teal: #FFF9F0;
+    --line-ui: #5E8782;
+    --teal-line: #A4C3C0;
+    --warm-line: #E3D9C9;
+    --ink: #1F1B16;
+    --muted: #5E574C;
+    --disabled: #8A8376;
+  }
+  :root[data-theme="dark"] {
+    --paper: #16120D;
+    --card: #221D18;
+    --surface-raised: #29241F;
+    --inset: #1C1712;
+    --tint: #172F2A;
+    --tint-strong: #1D3E37;
+    --teal: #55AA9A;
+    --teal-hover: #64BEAD;
+    --on-teal: #081613;
+    --line-ui: #658E89;
+    --teal-line: #335450;
+    --warm-line: #322D26;
+    --ink: #F1ECE4;
+    --muted: #BBB3A6;
+    --disabled: #7A736A;
+  }
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+  background-color: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-ui {
+  font-family: var(--font-ui);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Board chrome fade in over 240ms opacity only (F1) */
+@keyframes chrome-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.chrome-enter {
+  animation: chrome-fade-in var(--dur-stage) var(--ease-out) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    transition-property: opacity, color, background-color, border-color !important;
+    animation-duration: 0.01ms !important;
+    animation-name: none !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+  .no-reduce-transform {
+    transform: none !important;
+  }
+}
+
+/* Excalidraw subtle host styling to blend cleanly with Visualizer paper & dark mode */
+.visualizer-excalidraw .excalidraw {
+  --color-primary: var(--teal);
+  --color-primary-darker: var(--teal-hover);
+  --color-surface-canvas: var(--paper);
+  --island-bg-color: var(--card);
+  --color-surface-low: var(--inset);
+  --color-surface-mid: var(--inset);
+  --color-surface-high: var(--surface-raised);
+  --icon-fill-color: var(--ink);
+  --text-primary-color: var(--ink);
+  --button-hover-bg: var(--tint);
+  --default-border-color: var(--warm-line);
+}
+
+@media (max-width: 720px) {
+  .visualizer-excalidraw .excalidraw .App-bottom-bar,
+  .visualizer-excalidraw .excalidraw .HintViewer {
+    display: none !important;
+  }
+  [data-testid="start-board"] button,
+  [data-testid="folding-sidebar"] button,
+  [data-testid="folding-sidebar"] summary,
+  [data-testid="folding-sidebar"] input,
+  [data-testid="visualizer-canvas"] [role="tablist"] button,
+  [data-testid="visualizer-canvas"] [role="toolbar"] button,
+  [data-lcv] {
+    min-height: 44px;
+  }
+}

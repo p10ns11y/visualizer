@@ -1,11 +1,26 @@
-<div align="center">
+# Visualizer
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+Canvas-first architecture & spec handoff tool: turn a free-form prompt and three focused questions into reactive Excalidraw sheets and a deterministic handoff JSON without network or LLM calls at export.
 
-  <h1>Built with AI Studio</h2>
+## Flow & Local Agent Surfaces
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+```mermaid
+flowchart LR
+  Start[Start Board & Docked Input] --> Pick[Pick App Type]
+  Pick --> Canvas[Reactive Excalidraw Canvas]
+  Pick --> Sidebar[Folding Question Sidebar]
+  Sidebar -->|Review & Handoff| Review[Review Panel]
+  Review -->|Copy / Download / Send ACP| Done[Done & Open Gaps]
+  Done -->|Reset to Edit| Canvas
+  WebMCP[In-browser WebMCP & UI-SDK] --> Canvas
+  CLI[CLI -p & stdio MCP] --> Handoff[Deterministic Handoff JSON]
+```
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
+## Quick Commands
 
-</div>
+```bash
+npm run dev
+npm test
+npm run docs:mermaid
+npx visualizer -p "a bakery order web app" --answer who=users,hold=db,reach=both --decide gap:auth=magic,gap:deploy=vercel
+```
