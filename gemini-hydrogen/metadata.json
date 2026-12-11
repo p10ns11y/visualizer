@@ -1,0 +1,6 @@
+{
+  "name": "Visualizer",
+  "description": "Canvas-first product specification and deterministic handoff builder.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
