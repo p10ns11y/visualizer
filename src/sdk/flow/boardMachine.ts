@@ -12,6 +12,7 @@ import type {
   A2uiSurfacePayload,
   ActorSource,
   AppType,
+  AppViewMode,
   AssistOption,
   AttachmentMeta,
   QuestionId,
@@ -34,6 +35,9 @@ export function createInitialContext(): VisualizerContext {
     decisions: {},
     sheets: [],
     activeSheetId: 'sheet-app',
+    appViewMode: 'board',
+    htmlOnCanvas: false,
+    customPreviewHtml: null,
     focusedItemId: null,
     focusedQuestionId: 'who',
     seqCounter: 0,
@@ -200,6 +204,10 @@ export const boardMachine = setup({
       FOCUS_QUESTION: types<{ questionId: QuestionId }>(),
       FOCUS_ITEM: types<{ itemId: string | null }>(),
       SWITCH_SHEET: types<{ sheetId: string }>(),
+      SET_APP_VIEW_MODE: types<{ mode: AppViewMode; by?: ActorSource }>(),
+      SET_HTML_ON_CANVAS: types<{ enabled: boolean; by?: ActorSource }>(),
+      SET_CUSTOM_PREVIEW_HTML: types<{ html: string | null; by?: ActorSource }>(),
+      RENDER_A2UI_SURFACE: types<{ surface: A2uiSurfacePayload; cardId?: string; by?: ActorSource }>(),
       ADD_SHEET: types<{ title?: string; by?: ActorSource }>(),
       UPSERT_SHEET_ITEM: types<{ sheetId: string; item: SheetItem; by?: ActorSource }>(),
       REPLACE_SHEET_ITEMS: types<{ sheetId: string; items: SheetItem[] }>(),
@@ -274,6 +282,9 @@ export const boardMachine = setup({
           activeSheetId: appSheet.id,
           focusedQuestionId: firstQ.id,
           focusedItemId: firstQ.linkedItemId ?? null,
+          assistCardId: null,
+          assistSurface: null,
+          assistError: null,
           ...appendLog(context, 'PICK_TYPE', by, event.appType),
         };
       },
@@ -456,6 +467,28 @@ export const boardMachine = setup({
       // F2: Switching a sheet changes no flow state and writes no log line.
       context: ({ event }) => ({ activeSheetId: event.sheetId, focusedItemId: null }),
     },
+    SET_APP_VIEW_MODE: {
+      context: ({ context, event }) => ({
+        appViewMode: event.mode,
+        activeSheetId: context.sheets.some((s) => s.id === 'sheet-app') ? 'sheet-app' : context.activeSheetId,
+      }),
+    },
+    SET_HTML_ON_CANVAS: {
+      context: ({ event }) => ({
+        htmlOnCanvas: event.enabled,
+      }),
+    },
+    SET_CUSTOM_PREVIEW_HTML: {
+      context: ({ context, event }) => ({
+        customPreviewHtml: event.html,
+        ...appendLog(
+          context,
+          'PREVIEW_HTML',
+          event.by ?? 'human',
+          event.html === null ? 'reset to synthesized' : `${event.html.length} chars`,
+        ),
+      }),
+    },
     ADD_SHEET: {
       context: ({ context, event }) => {
         const idx = context.sheets.filter((s) => s.kind === 'freehand').length + 1;
@@ -631,6 +664,15 @@ export const boardMachine = setup({
                 ...appendLog(context, 'ASK_HELP', event.by ?? 'human', event.cardId),
               }),
             },
+            RENDER_A2UI_SURFACE: {
+              target: 'options',
+              context: ({ context, event }) => ({
+                assistCardId: event.cardId ?? context.assistCardId ?? `q:${context.focusedQuestionId}`,
+                assistSurface: event.surface,
+                assistError: null,
+                ...appendLog(context, 'A2UI_SURFACE', event.by ?? 'agent', event.surface.surfaceId),
+              }),
+            },
           },
         },
         asking: {
@@ -671,6 +713,24 @@ export const boardMachine = setup({
         },
         options: {
           on: {
+            ASK_HELP: {
+              target: 'asking',
+              context: ({ context, event }) => ({
+                assistCardId: event.cardId,
+                assistSurface: null,
+                assistError: null,
+                ...appendLog(context, 'ASK_HELP', event.by ?? 'human', event.cardId),
+              }),
+            },
+            RENDER_A2UI_SURFACE: {
+              target: 'options',
+              context: ({ context, event }) => ({
+                assistCardId: event.cardId ?? context.assistCardId,
+                assistSurface: event.surface,
+                assistError: null,
+                ...appendLog(context, 'A2UI_SURFACE', event.by ?? 'agent', event.surface.surfaceId),
+              }),
+            },
             DECIDE: {
               target: 'idle',
               context: ({ context, event }) => {
@@ -683,19 +743,28 @@ export const boardMachine = setup({
                 const nextAnswers = event.cardId.startsWith('q:')
                   ? { ...context.answers, [event.cardId.slice(2)]: event.choice }
                   : context.answers;
+                const nextDecisions = {
+                  ...context.decisions,
+                  [event.cardId]: {
+                    card: event.cardId,
+                    choice: event.choice,
+                    note: event.note ?? '',
+                    by,
+                    seq,
+                    confirmed: by === 'human',
+                  },
+                };
+                const sheets = syncSheetsWithContext(context.sheets, {
+                  pickedType: context.pickedType,
+                  promptText: context.promptText,
+                  answers: nextAnswers,
+                  words: context.words,
+                  decisions: nextDecisions,
+                });
                 return {
                   answers: nextAnswers,
-                  decisions: {
-                    ...context.decisions,
-                    [event.cardId]: {
-                      card: event.cardId,
-                      choice: event.choice,
-                      note: event.note ?? '',
-                      by,
-                      seq,
-                      confirmed: by === 'human',
-                    },
-                  },
+                  decisions: nextDecisions,
+                  sheets,
                   assistCardId: null,
                   assistSurface: null,
                   ...appendLog(context, 'DECIDE', by, `${event.cardId}=${event.choice}`),
