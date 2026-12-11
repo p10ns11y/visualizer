@@ -4,8 +4,10 @@ import { buildHandoff } from './handoff/export';
 import { clearSessionStorage, loadSession, saveSession } from './persist/session';
 import { deriveGapCards, QUESTION_TABLE, startPhase } from './start/extraction';
 import type {
+  A2uiSurfacePayload,
   ActorSource,
   AppType,
+  AppViewMode,
   AttachmentMeta,
   FlowStateValue,
   HandoffPayload,
@@ -40,6 +42,7 @@ export interface VisualizerSdk {
   focusQuestion: (questionId: QuestionId) => void;
   focusItem: (itemId: string | null) => void;
   askHelp: (cardId: string, by?: ActorSource) => void;
+  renderA2uiSurface: (surface: A2uiSurfacePayload, cardId?: string, by?: ActorSource) => void;
   addAssistNote: (label: string, by?: ActorSource) => void;
   dismissAssist: () => void;
   sendAcp: (harness?: string) => void;
@@ -50,6 +53,9 @@ export interface VisualizerSdk {
   resetFlow: () => void;
   setModel: (model: string) => void;
   setTheme: (theme: 'system' | 'light' | 'dark') => void;
+  setAppViewMode: (mode: AppViewMode, by?: ActorSource) => void;
+  setHtmlOnCanvas: (enabled: boolean, by?: ActorSource) => void;
+  setCustomPreviewHtml: (html: string | null, by?: ActorSource) => void;
   clearSession: () => VisualizerContext;
   restoreSnapshot: (ctx: VisualizerContext) => void;
   canvas: {
@@ -88,6 +94,9 @@ export function createVisualizer(options?: { storage?: Storage }): VisualizerSdk
         decisions: restored.decisions,
         sheets: restored.sheets,
         activeSheetId: restored.activeSheetId,
+        appViewMode: restored.appViewMode ?? 'board',
+        htmlOnCanvas: restored.htmlOnCanvas ?? false,
+        customPreviewHtml: restored.customPreviewHtml ?? null,
         focusedQuestionId: restored.focusedQuestionId,
         seqCounter: restored.seqCounter,
       },
@@ -141,7 +150,12 @@ export function createVisualizer(options?: { storage?: Storage }): VisualizerSdk
     prompt: (text, by) => actor.send({ type: 'PROMPT', text, by }),
     attach: (files) => actor.send({ type: 'ATTACH', files }),
     removeAttachment: (id) => actor.send({ type: 'REMOVE_ATTACHMENT', id }),
-    pick: (appType, by) => actor.send({ type: 'PICK_TYPE', appType, by }),
+    pick: (appType, by) => {
+      if (toSnapshot().assist !== 'idle') {
+        actor.send({ type: 'DISMISS' });
+      }
+      actor.send({ type: 'PICK_TYPE', appType, by });
+    },
     answer: (questionId, value, by) => actor.send({ type: 'ANSWER', questionId, value, by }),
     setWords: (questionId, words, by) => actor.send({ type: 'SET_WORDS', questionId, words, by }),
     decide: (cardId, choice, note, by) => actor.send({ type: 'DECIDE', cardId, choice, note, by }),
@@ -149,6 +163,8 @@ export function createVisualizer(options?: { storage?: Storage }): VisualizerSdk
     focusQuestion: (questionId) => actor.send({ type: 'FOCUS_QUESTION', questionId }),
     focusItem: (itemId) => actor.send({ type: 'FOCUS_ITEM', itemId }),
     askHelp: (cardId, by) => actor.send({ type: 'ASK_HELP', cardId, by }),
+    renderA2uiSurface: (surface, cardId, by) =>
+      actor.send({ type: 'RENDER_A2UI_SURFACE', surface, cardId, by }),
     addAssistNote: (label, by) => actor.send({ type: 'ADD_TO_CANVAS', label, by }),
     dismissAssist: () => actor.send({ type: 'DISMISS' }),
     sendAcp: (harness) => actor.send({ type: 'SEND_ACP', harness }),
@@ -159,6 +175,9 @@ export function createVisualizer(options?: { storage?: Storage }): VisualizerSdk
     resetFlow: () => actor.send({ type: 'RESET' }),
     setModel: (model) => actor.send({ type: 'SET_MODEL', model }),
     setTheme: (theme) => actor.send({ type: 'SET_THEME', theme }),
+    setAppViewMode: (mode, by) => actor.send({ type: 'SET_APP_VIEW_MODE', mode, by }),
+    setHtmlOnCanvas: (enabled, by) => actor.send({ type: 'SET_HTML_ON_CANVAS', enabled, by }),
+    setCustomPreviewHtml: (html, by) => actor.send({ type: 'SET_CUSTOM_PREVIEW_HTML', html, by }),
     clearSession: () => {
       const previous = structuredClone(actor.getSnapshot().context);
       clearSessionStorage(storage);

@@ -2,19 +2,41 @@ import React from 'react';
 import { Excalidraw, FONT_FAMILY, convertToExcalidrawElements } from '@excalidraw/excalidraw';
 import '@excalidraw/excalidraw/index.css';
 import { Button } from '@ui-sdk/react/button';
-import { ArrowRight, Plus, RotateCcw, Settings, Square, StickyNote, Trash2 } from 'lucide-react';
-import type { Sheet, SheetItem, VercelNodeStatus } from '../sdk/types';
+import {
+  AppWindow,
+  ArrowRight,
+  Cable,
+  Code2,
+  GitFork,
+  Layers,
+  Plus,
+  RotateCcw,
+  Settings,
+  Square,
+  StickyNote,
+  Trash2,
+} from 'lucide-react';
+import type { ActorSource, AppViewMode, Sheet, SheetItem, VercelNodeStatus } from '../sdk/types';
 import { themes } from '../sdk/view/tokens';
+import { AppCodeView, AppPreviewView, CanvasHtmlWidget } from './AppPreviewStage';
 
 interface ExcalidrawCanvasProps {
   sheets: Sheet[];
   activeSheetId: string;
+  appViewMode: AppViewMode;
+  htmlOnCanvas: boolean;
+  previewHtml: string;
+  isCustomHtml: boolean;
+  handoffJson: string;
   focusedItemId: string | null;
   resolvedTheme: 'light' | 'dark';
   vercelStatuses: VercelNodeStatus[];
   sidebarOpen: boolean;
   isNarrow: boolean;
   onSwitchSheet: (sheetId: string) => void;
+  onSetAppViewMode: (mode: AppViewMode, by?: ActorSource) => void;
+  onSetHtmlOnCanvas: (enabled: boolean, by?: ActorSource) => void;
+  onChangeCustomHtml: (html: string | null, by?: ActorSource) => void;
   onAddSheet: () => void;
   onAddItem: (item: Omit<SheetItem, 'id'>) => void;
   onMoveItem: (itemId: string, x: number, y: number) => void;
@@ -27,8 +49,36 @@ interface ExcalidrawCanvasProps {
 }
 
 function gemFill(gem: string | undefined, palette: Record<string, string>): string {
-  if (!gem) return palette['--card'];
-  return palette[`--gem-${gem}-light`] ?? palette['--card'];
+  // AC-13: Citrine never sits behind text; fall back to topaz-light if ever requested.
+  const safeGem = gem === 'citrine' ? 'topaz' : gem;
+  if (!safeGem) return palette['--card'];
+  return palette[`--gem-${safeGem}-light`] ?? palette['--card'];
+}
+
+function sheetSubtitle(sheet: Sheet | undefined): string {
+  switch (sheet?.kind) {
+    case 'app':
+      return 'The tool · What they came to do';
+    case 'system':
+      return 'Runtime · Storage & Deploy';
+    case 'connections':
+      return 'Live graph · WebMCP, SDK & ACP';
+    default:
+      return 'Freehand · Open sketch';
+  }
+}
+
+function SheetIcon({ kind }: { kind: Sheet['kind'] }) {
+  switch (kind) {
+    case 'app':
+      return <AppWindow className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />;
+    case 'system':
+      return <GitFork className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />;
+    case 'connections':
+      return <Cable className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />;
+    default:
+      return <Layers className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />;
+  }
 }
 
 function toExcalidrawElements(
@@ -78,7 +128,7 @@ function toExcalidrawElements(
       height: Math.round(minHeight),
       strokeColor: isFocused ? palette['--teal'] : palette['--line-ui'],
       backgroundColor:
-        item.kind === 'note' ? gemFill(item.gem ?? 'citrine', palette) : gemFill(item.gem, palette),
+        item.kind === 'note' ? gemFill(item.gem ?? 'topaz', palette) : gemFill(item.gem, palette),
       fillStyle: 'solid' as const,
       strokeWidth: isFocused ? 3 : 1.5,
       roundness: { type: 3 },
@@ -101,12 +151,20 @@ function toExcalidrawElements(
 export const ExcalidrawCanvas: React.FC<ExcalidrawCanvasProps> = ({
   sheets,
   activeSheetId,
+  appViewMode,
+  htmlOnCanvas,
+  previewHtml,
+  isCustomHtml,
+  handoffJson,
   focusedItemId,
   resolvedTheme,
   vercelStatuses,
   sidebarOpen,
   isNarrow,
   onSwitchSheet,
+  onSetAppViewMode,
+  onSetHtmlOnCanvas,
+  onChangeCustomHtml,
   onAddSheet,
   onAddItem,
   onMoveItem,
@@ -119,6 +177,9 @@ export const ExcalidrawCanvas: React.FC<ExcalidrawCanvasProps> = ({
 }) => {
   const palette = themes[resolvedTheme];
   const activeSheet = sheets.find((s) => s.id === activeSheetId) ?? sheets[0];
+  const isAppSheet = activeSheet?.kind === 'app';
+  const effectiveViewMode: AppViewMode = isAppSheet ? appViewMode : 'board';
+
   const containerRef = React.useRef<HTMLDivElement>(null);
   const excalidrawApiRef = React.useRef<{
     updateScene: (scene: { elements: unknown[]; appState?: Record<string, unknown> }) => void;
@@ -135,7 +196,7 @@ export const ExcalidrawCanvas: React.FC<ExcalidrawCanvasProps> = ({
   );
 
   React.useEffect(() => {
-    if (!excalidrawApiRef.current || !activeSheet) return;
+    if (effectiveViewMode !== 'board' || !excalidrawApiRef.current || !activeSheet) return;
     const hash = JSON.stringify({
       sheetId: activeSheet.id,
       focusedItemId,
@@ -152,10 +213,11 @@ export const ExcalidrawCanvas: React.FC<ExcalidrawCanvasProps> = ({
         currentItemBackgroundColor: palette['--card'],
       },
     });
-  }, [activeSheet, elements, focusedItemId, palette, resolvedTheme]);
+  }, [activeSheet, effectiveViewMode, elements, focusedItemId, palette, resolvedTheme]);
 
-  // Keep canvas diagram framed when switching sheets or resizing between desktop/mobile
+  // Keep canvas diagram framed when switching sheets or returning to Board mode
   React.useEffect(() => {
+    if (effectiveViewMode !== 'board') return;
     const el = containerRef.current;
     if (!el) return;
     let raf = 0;
@@ -180,7 +242,7 @@ export const ExcalidrawCanvas: React.FC<ExcalidrawCanvasProps> = ({
       cancelAnimationFrame(raf);
       observer?.disconnect();
     };
-  }, [activeSheetId, isNarrow, resolvedTheme]);
+  }, [activeSheetId, effectiveViewMode, isNarrow, resolvedTheme]);
 
   const handleSceneChange = (
     sceneElements: readonly { id: string; x: number; y: number; isDeleted?: boolean }[],
@@ -229,7 +291,7 @@ export const ExcalidrawCanvas: React.FC<ExcalidrawCanvasProps> = ({
       at: { x, y },
       width: kind === 'arrow' ? undefined : 200,
       height: kind === 'arrow' ? undefined : 96,
-      gem: kind === 'note' ? 'citrine' : 'sapphire',
+      gem: kind === 'note' ? 'topaz' : 'sapphire',
     });
   };
 
@@ -237,10 +299,55 @@ export const ExcalidrawCanvas: React.FC<ExcalidrawCanvasProps> = ({
     <div
       data-testid="visualizer-canvas"
       data-sheet={activeSheet?.id}
+      data-app-view={effectiveViewMode}
       className="relative h-full w-full flex flex-col bg-[var(--paper)] chrome-enter overflow-hidden"
     >
-      {/* Top Bar over Canvas: Sheet pill tabs + Settings / Sidebar toggle */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 border-b border-[var(--warm-line)] bg-[var(--card)] z-10">
+      {/* Top Bar over Canvas: Left contextual title + Board/Code/Preview switcher | Right Sheet tabs + actions */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 border-b border-[var(--warm-line)] bg-[var(--card)] z-10">
+        {/* Left: Contextual tagline + Board / Code / Preview pill group (App tab) */}
+        <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+          <span className="text-xs font-medium text-[var(--muted)] truncate">
+            {sheetSubtitle(activeSheet)}
+          </span>
+
+          {isAppSheet && (
+            <div
+              role="group"
+              aria-label="App view mode"
+              className="inline-flex items-center gap-1 p-0.5 rounded-full bg-[var(--inset)] border border-[var(--warm-line)]"
+            >
+              {(
+                [
+                  { id: 'board', label: 'Board' },
+                  { id: 'code', label: 'Code' },
+                  { id: 'preview', label: 'Preview' },
+                ] as const
+              ).map((mode) => {
+                const active = effectiveViewMode === mode.id;
+                return (
+                  <Button
+                    key={mode.id}
+                    type="button"
+                    aria-pressed={active}
+                    data-lcv={`app-view-${mode.id}`}
+                    onClick={(_e, details) =>
+                      onSetAppViewMode(mode.id, details.source === 'agent' ? 'agent' : 'human')
+                    }
+                    className={`${isNarrow ? 'min-h-[40px] px-3' : 'min-h-[30px] px-3'} rounded-full text-xs font-medium transition-colors whitespace-nowrap cursor-pointer border ${
+                      active
+                        ? 'bg-[var(--tint)] border-[var(--teal)] text-[var(--ink)] border-2'
+                        : 'bg-transparent border-transparent text-[var(--ink)] hover:bg-[var(--card)]'
+                    }`}
+                  >
+                    {mode.label}
+                  </Button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Right: Icon-paired Sheet pill tabs + Add sheet + Sidebar toggle + Reset + Settings */}
         <div className="flex items-center gap-1.5 flex-wrap">
           <div role="tablist" aria-label="Canvas sheets" className="flex items-center gap-1.5 flex-wrap">
             {sheets.map((sheet) => {
@@ -253,56 +360,58 @@ export const ExcalidrawCanvas: React.FC<ExcalidrawCanvasProps> = ({
                   aria-selected={active}
                   data-lcv={`sheet-tab-${sheet.kind}`}
                   onClick={() => onSwitchSheet(sheet.id)}
-                  className={`${isNarrow ? 'min-h-[44px]' : 'min-h-[36px]'} px-3 py-1 rounded-full text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                  className={`inline-flex items-center gap-1.5 ${isNarrow ? 'min-h-[44px]' : 'min-h-[34px]'} px-3 py-1 rounded-full text-[13px] font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
                     active
                       ? 'bg-[var(--tint)] border-[var(--teal)] text-[var(--ink)] border-2'
-                      : 'bg-[var(--inset)] border-[var(--warm-line)] text-[var(--muted)] hover:text-[var(--ink)]'
+                      : 'bg-[var(--card)] border-[var(--line-ui)] text-[var(--ink)] hover:bg-[var(--inset)]'
                   }`}
                 >
-                  {sheet.title}
+                  <SheetIcon kind={sheet.kind} />
+                  <span>{sheet.title}</span>
                 </Button>
               );
             })}
           </div>
+
           <Button
             type="button"
             aria-label="Add freehand sheet"
             data-lcv="add-sheet"
             onClick={onAddSheet}
-            className={`inline-flex items-center justify-center ${isNarrow ? 'min-w-[44px] min-h-[44px]' : 'min-w-[36px] min-h-[36px]'} rounded-full border border-[var(--warm-line)] bg-[var(--inset)] text-[var(--ink)] hover:border-[var(--line-ui)] transition-colors cursor-pointer`}
+            className={`inline-flex items-center justify-center ${isNarrow ? 'min-w-[44px] min-h-[44px]' : 'min-w-[34px] min-h-[34px]'} rounded-full border border-[var(--line-ui)] bg-[var(--card)] text-[var(--ink)] hover:bg-[var(--inset)] transition-colors cursor-pointer`}
           >
             <Plus className="w-4 h-4" aria-hidden="true" />
           </Button>
-        </div>
 
-        <div className="flex items-center gap-2">
           {!sidebarOpen && (
             <Button
               type="button"
               data-lcv="sidebar-toggle"
               onClick={onToggleSidebar}
-              className={`${isNarrow ? 'min-h-[44px]' : 'min-h-[36px]'} px-3 rounded-lg border border-[var(--line-ui)] bg-[var(--card)] text-[13px] font-medium text-[var(--ink)] hover:bg-[var(--tint)] transition-colors cursor-pointer whitespace-nowrap`}
+              className={`${isNarrow ? 'min-h-[44px]' : 'min-h-[34px]'} px-3 rounded-full border border-[var(--line-ui)] bg-[var(--card)] text-xs font-medium text-[var(--ink)] hover:bg-[var(--tint)] transition-colors cursor-pointer whitespace-nowrap`}
             >
               Open Questions
             </Button>
           )}
+
           <Button
             type="button"
             aria-label="Reset session"
             data-lcv="reset-session"
             onClick={onResetSession}
-            className={`inline-flex items-center gap-1.5 ${isNarrow ? 'min-h-[44px] px-3' : 'min-h-[36px] px-2.5'} rounded-full border border-[var(--warm-line)] bg-[var(--inset)] text-xs font-medium text-[var(--ink)] hover:border-[var(--line-ui)] transition-colors cursor-pointer whitespace-nowrap`}
+            className={`inline-flex items-center gap-1 ${isNarrow ? 'min-h-[44px] px-3' : 'min-h-[34px] px-2.5'} rounded-full border border-[var(--warm-line)] bg-[var(--inset)] text-xs font-medium text-[var(--ink)] hover:border-[var(--line-ui)] transition-colors cursor-pointer whitespace-nowrap`}
             title="Reset back to Start Board (9s Undo)"
           >
             <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Reset</span>
           </Button>
+
           <Button
             type="button"
             aria-label="Settings"
             data-lcv="open-settings"
             onClick={onOpenSettings}
-            className={`inline-flex items-center justify-center ${isNarrow ? 'min-w-[44px] min-h-[44px]' : 'min-w-[36px] min-h-[36px]'} rounded-full border border-[var(--warm-line)] bg-[var(--inset)] text-[var(--ink)] hover:border-[var(--line-ui)] transition-colors cursor-pointer`}
+            className={`inline-flex items-center justify-center ${isNarrow ? 'min-w-[44px] min-h-[44px]' : 'min-w-[34px] min-h-[34px]'} rounded-full border border-[var(--warm-line)] bg-[var(--inset)] text-[var(--ink)] hover:border-[var(--line-ui)] transition-colors cursor-pointer`}
           >
             <Settings className="w-4 h-4" aria-hidden="true" />
           </Button>
@@ -334,125 +443,180 @@ export const ExcalidrawCanvas: React.FC<ExcalidrawCanvasProps> = ({
         </div>
       )}
 
-      {/* Main Excalidraw Canvas (always theme="light", driven by exact token colors per D12) */}
-      <div ref={containerRef} className="relative flex-1 min-h-0 visualizer-excalidraw">
-        <Excalidraw
-          key={`${activeSheet?.id}-${resolvedTheme}`}
-          theme="light"
-          viewModeEnabled={isNarrow}
-          initialData={{
-            elements: elements as never,
-            scrollToContent: true,
-            appState: {
-              viewBackgroundColor: palette['--paper'],
-              currentItemStrokeColor: palette['--ink'],
-              currentItemBackgroundColor: palette['--card'],
-              currentItemFontFamily: FONT_FAMILY.Helvetica,
-            },
-          }}
-          excalidrawAPI={(api) => {
-            excalidrawApiRef.current = api as never;
-          }}
-          onChange={(els, state) => handleSceneChange(els as never, state as never)}
-          UIOptions={{
-            canvasActions: {
-              changeViewBackgroundColor: false,
-              export: false,
-              loadScene: false,
-              saveToActiveFile: false,
-              toggleTheme: false,
-            },
-          }}
-        />
-      </div>
+      {/* Main Stage: Board (Excalidraw + optional Live HTML in Canvas) | Code | Preview */}
+      {effectiveViewMode === 'code' ? (
+        <div className="flex-1 min-h-0">
+          <AppCodeView
+            html={previewHtml}
+            handoffJson={handoffJson}
+            isCustomHtml={isCustomHtml}
+            onChangeHtml={(next, by) => onChangeCustomHtml(next, by)}
+            onResetHtml={() => onChangeCustomHtml(null, 'human')}
+            onSwitchMode={(m) => onSetAppViewMode(m, 'human')}
+            onToggleHtmlOnCanvas={() => onSetHtmlOnCanvas(!htmlOnCanvas, 'human')}
+            htmlOnCanvas={htmlOnCanvas}
+          />
+        </div>
+      ) : effectiveViewMode === 'preview' ? (
+        <div className="flex-1 min-h-0">
+          <AppPreviewView
+            html={previewHtml}
+            isCustomHtml={isCustomHtml}
+            htmlOnCanvas={htmlOnCanvas}
+            onToggleHtmlOnCanvas={() => onSetHtmlOnCanvas(!htmlOnCanvas, 'human')}
+            onSwitchMode={(m) => onSetAppViewMode(m, 'human')}
+          />
+        </div>
+      ) : (
+        <div ref={containerRef} className="relative flex-1 min-h-0 visualizer-excalidraw">
+          <Excalidraw
+            key={`${activeSheet?.id}-${resolvedTheme}`}
+            theme="light"
+            viewModeEnabled={isNarrow}
+            initialData={{
+              elements: elements as never,
+              scrollToContent: true,
+              appState: {
+                viewBackgroundColor: palette['--paper'],
+                currentItemStrokeColor: palette['--ink'],
+                currentItemBackgroundColor: palette['--card'],
+                currentItemFontFamily: FONT_FAMILY.Helvetica,
+              },
+            }}
+            excalidrawAPI={(api) => {
+              excalidrawApiRef.current = api as never;
+            }}
+            onChange={(els, state) => handleSceneChange(els as never, state as never)}
+            UIOptions={{
+              canvasActions: {
+                changeViewBackgroundColor: false,
+                export: false,
+                loadScene: false,
+                saveToActiveFile: false,
+                toggleTheme: false,
+              },
+            }}
+          />
 
-      {/* Keyboard-accessible sheet item toolbar & item pills (AC-15 keyboard paths + mobile quick tweak) */}
-      <div className="px-3 py-2 bg-[var(--card)] border-t border-[var(--warm-line)] flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-1.5 flex-wrap" role="toolbar" aria-label="Canvas items">
-          {!isNarrow && (
-            <>
-              <Button
-                type="button"
-                onClick={() => handleKeyboardQuickAdd('box')}
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-[var(--warm-line)] bg-[var(--inset)] text-xs font-medium text-[var(--ink)] hover:border-[var(--line-ui)] cursor-pointer"
-              >
-                <Square className="w-3.5 h-3.5" aria-hidden="true" />
-                Box
-              </Button>
+          {/* Embedded Live HTML in Canvas overlay (draggable & sandboxed) */}
+          {htmlOnCanvas && (
+            <CanvasHtmlWidget
+              html={previewHtml}
+              isCustomHtml={isCustomHtml}
+              onClose={() => onSetHtmlOnCanvas(false, 'human')}
+              onOpenCode={() => onSetAppViewMode('code', 'human')}
+              onOpenPreview={() => onSetAppViewMode('preview', 'human')}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Keyboard-accessible sheet item toolbar & HTML-in-canvas toggle (Board view) */}
+      {effectiveViewMode === 'board' && (
+        <div className="px-3 py-2 bg-[var(--card)] border-t border-[var(--warm-line)] flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5 flex-wrap" role="toolbar" aria-label="Canvas items">
+            {!isNarrow && (
+              <>
+                <Button
+                  type="button"
+                  onClick={() => handleKeyboardQuickAdd('box')}
+                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-[var(--warm-line)] bg-[var(--inset)] text-xs font-medium text-[var(--ink)] hover:border-[var(--line-ui)] cursor-pointer"
+                >
+                  <Square className="w-3.5 h-3.5" aria-hidden="true" />
+                  Box
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => handleKeyboardQuickAdd('note')}
+                  data-lcv="add-canvas-note"
+                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-[var(--warm-line)] bg-[var(--inset)] text-xs font-medium text-[var(--ink)] hover:border-[var(--line-ui)] cursor-pointer"
+                >
+                  <StickyNote className="w-3.5 h-3.5" aria-hidden="true" />
+                  Note
+                </Button>
+                <Button
+                  type="button"
+                  onClick={() => handleKeyboardQuickAdd('arrow')}
+                  className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-[var(--warm-line)] bg-[var(--inset)] text-xs font-medium text-[var(--ink)] hover:border-[var(--line-ui)] cursor-pointer"
+                >
+                  <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  Arrow
+                </Button>
+              </>
+            )}
+
+            <Button
+              type="button"
+              aria-pressed={htmlOnCanvas}
+              data-lcv="toggle-html-canvas"
+              onClick={(_e, details) =>
+                onSetHtmlOnCanvas(!htmlOnCanvas, details.source === 'agent' ? 'agent' : 'human')
+              }
+              className={`inline-flex items-center gap-1 ${isNarrow ? 'min-h-[44px] px-3' : 'min-h-[34px] px-2.5'} rounded-lg border text-xs font-medium cursor-pointer transition-colors ${
+                htmlOnCanvas
+                  ? 'border-[var(--teal)] bg-[var(--tint)] text-[var(--ink)]'
+                  : 'border-[var(--warm-line)] bg-[var(--inset)] text-[var(--ink)] hover:border-[var(--line-ui)]'
+              }`}
+            >
+              <Code2 className="w-3.5 h-3.5 text-[var(--teal)]" aria-hidden="true" />
+              <span>{htmlOnCanvas ? 'Hide HTML' : 'HTML on Board'}</span>
+            </Button>
+
+            {isNarrow && (
               <Button
                 type="button"
                 onClick={() => handleKeyboardQuickAdd('note')}
-                data-lcv="add-canvas-note"
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-[var(--warm-line)] bg-[var(--inset)] text-xs font-medium text-[var(--ink)] hover:border-[var(--line-ui)] cursor-pointer"
+                data-lcv="mobile-tweak-note"
+                className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-lg border border-[var(--line-ui)] bg-[var(--inset)] text-xs font-medium text-[var(--ink)] cursor-pointer"
               >
                 <StickyNote className="w-3.5 h-3.5" aria-hidden="true" />
-                Note
+                Add tweak note
               </Button>
+            )}
+
+            {focusedItemId && (
               <Button
                 type="button"
-                onClick={() => handleKeyboardQuickAdd('arrow')}
-                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-[var(--warm-line)] bg-[var(--inset)] text-xs font-medium text-[var(--ink)] hover:border-[var(--line-ui)] cursor-pointer"
+                onClick={() => onRemoveItem(focusedItemId)}
+                aria-label="Delete focused item"
+                className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-[var(--gem-ruby)] bg-[var(--gem-ruby-light)] text-xs font-medium text-[var(--ink)] cursor-pointer"
               >
-                <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-                Arrow
+                <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
+                Remove
               </Button>
-            </>
-          )}
+            )}
+          </div>
 
-          {isNarrow && (
-            <Button
-              type="button"
-              onClick={() => handleKeyboardQuickAdd('note')}
-              data-lcv="mobile-tweak-note"
-              className="inline-flex items-center gap-1 min-h-[44px] px-3 rounded-lg border border-[var(--line-ui)] bg-[var(--inset)] text-xs font-medium text-[var(--ink)] cursor-pointer"
-            >
-              <StickyNote className="w-3.5 h-3.5" aria-hidden="true" />
-              Add tweak note
-            </Button>
-          )}
-
-          {focusedItemId && (
-            <Button
-              type="button"
-              onClick={() => onRemoveItem(focusedItemId)}
-              aria-label="Delete focused item"
-              className="inline-flex items-center gap-1 min-h-[34px] px-2.5 rounded-lg border border-[var(--gem-ruby)] bg-[var(--gem-ruby-light)] text-xs font-medium text-[var(--ink)] cursor-pointer"
-            >
-              <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
-              Remove
-            </Button>
-          )}
+          {/* Keyboard focus list for sheet items so pointer + keyboard always stay in sync */}
+          <div className="flex items-center gap-1.5 overflow-x-auto max-w-full">
+            {(activeSheet?.items ?? []).slice(0, 6).map((item) => {
+              const focused = item.id === focusedItemId;
+              return (
+                <Button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onFocusItem(focused ? null : item.id)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowRight') onMoveItem(item.id, item.at.x + 16, item.at.y);
+                    if (e.key === 'ArrowLeft') onMoveItem(item.id, item.at.x - 16, item.at.y);
+                    if (e.key === 'ArrowDown') onMoveItem(item.id, item.at.x, item.at.y + 16);
+                    if (e.key === 'ArrowUp') onMoveItem(item.id, item.at.x, item.at.y - 16);
+                    if (e.key === 'Delete' || e.key === 'Backspace') onRemoveItem(item.id);
+                  }}
+                  className={`px-2 py-1 rounded text-xs truncate max-w-[140px] border cursor-pointer ${
+                    focused
+                      ? 'border-[var(--teal)] bg-[var(--tint)] text-[var(--ink)] font-medium'
+                      : 'border-[var(--warm-line)] bg-[var(--inset)] text-[var(--muted)] hover:text-[var(--ink)]'
+                  }`}
+                  title="Click to focus, arrow keys to nudge, Delete to remove"
+                >
+                  {item.label}
+                </Button>
+              );
+            })}
+          </div>
         </div>
-
-        {/* Keyboard focus list for sheet items so pointer + keyboard always stay in sync */}
-        <div className="flex items-center gap-1.5 overflow-x-auto max-w-full">
-          {(activeSheet?.items ?? []).slice(0, 6).map((item) => {
-            const focused = item.id === focusedItemId;
-            return (
-              <Button
-                key={item.id}
-                type="button"
-                onClick={() => onFocusItem(focused ? null : item.id)}
-                onKeyDown={(e) => {
-                  if (e.key === 'ArrowRight') onMoveItem(item.id, item.at.x + 16, item.at.y);
-                  if (e.key === 'ArrowLeft') onMoveItem(item.id, item.at.x - 16, item.at.y);
-                  if (e.key === 'ArrowDown') onMoveItem(item.id, item.at.x, item.at.y + 16);
-                  if (e.key === 'ArrowUp') onMoveItem(item.id, item.at.x, item.at.y - 16);
-                  if (e.key === 'Delete' || e.key === 'Backspace') onRemoveItem(item.id);
-                }}
-                className={`px-2 py-1 rounded text-xs truncate max-w-[140px] border cursor-pointer ${
-                  focused
-                    ? 'border-[var(--teal)] bg-[var(--tint)] text-[var(--ink)] font-medium'
-                    : 'border-[var(--warm-line)] bg-[var(--inset)] text-[var(--muted)] hover:text-[var(--ink)]'
-                }`}
-                title="Click to focus, arrow keys to nudge, Delete to remove"
-              >
-                {item.label}
-              </Button>
-            );
-          })}
-        </div>
-      </div>
+      )}
     </div>
   );
 };

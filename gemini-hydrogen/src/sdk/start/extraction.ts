@@ -495,7 +495,13 @@ export function deriveGapCards(
             : 'Reach & viewport',
       description: q.prompt,
       questionId: q.id,
-      status: existing?.confirmed || answered ? 'settled' : 'open',
+      status: existing
+        ? existing.confirmed
+          ? 'settled'
+          : 'open'
+        : answered
+          ? 'settled'
+          : 'open',
       suggestedChoice: existing?.choice ?? answered,
       suggestedNote: existing?.note,
     });

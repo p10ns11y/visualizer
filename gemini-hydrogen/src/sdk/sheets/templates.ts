@@ -139,7 +139,7 @@ function baseAppTemplate(type: AppType): { items: SheetItem[]; insightAt: { x: n
         items: [
           { id: 'app-hero', kind: 'box', label: 'Hero & Editorial Title', at: { x: 80, y: 60 }, width: 420, height: 110, linkedQuestionId: 'who', gem: 'rose-quartz' },
           { id: 'app-content', kind: 'box', label: 'Story Sections & Proof', at: { x: 80, y: 215 }, width: 420, height: 135, linkedQuestionId: 'hold', gem: 'sapphire' },
-          { id: 'app-cta', kind: 'note', label: 'Primary CTA & Contact', at: { x: 540, y: 120 }, width: 220, height: 110, linkedQuestionId: 'reach', gem: 'citrine' },
+          { id: 'app-cta', kind: 'note', label: 'Primary CTA & Contact', at: { x: 540, y: 120 }, width: 220, height: 110, linkedQuestionId: 'reach', gem: 'topaz' },
           { id: 'app-arrow-1', kind: 'arrow', label: 'Scrolls to', at: { x: 290, y: 174 }, width: 2, height: 36, toId: 'app-content' },
         ],
       };
@@ -170,7 +170,7 @@ function baseAppTemplate(type: AppType): { items: SheetItem[]; insightAt: { x: n
         insightWidth: 670,
         items: [
           { id: 'app-viewport', kind: 'box', label: 'WebGL 3D Viewport & Lights', at: { x: 70, y: 60 }, width: 440, height: 240, linkedQuestionId: 'who', gem: 'amethyst' },
-          { id: 'app-hud', kind: 'note', label: 'Camera Presets & Scene State', at: { x: 540, y: 70 }, width: 220, height: 110, linkedQuestionId: 'hold', gem: 'citrine' },
+          { id: 'app-hud', kind: 'note', label: 'Camera Presets & Scene State', at: { x: 540, y: 70 }, width: 220, height: 110, linkedQuestionId: 'hold', gem: 'topaz' },
           { id: 'app-controls', kind: 'note', label: 'Orbit / Pinch Budget', at: { x: 540, y: 200 }, width: 220, height: 95, linkedQuestionId: 'reach', gem: 'aquamarine' },
         ],
       };

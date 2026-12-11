@@ -4,7 +4,9 @@ import { Button } from '@ui-sdk/react/button';
 import { uiSdkAgent } from './agent/uiSdkAgent';
 import { registerVisualizerWebMcp } from './agent/webmcp';
 import { createVisualizer, type VisualizerSnapshot } from './sdk';
-import type { ActorSource, VisualizerContext } from './sdk/types';
+import { canonicalHandoffJson } from './sdk/handoff/export';
+import { buildInteractivePreviewHtml } from './sdk/handoff/previewHtml';
+import type { ActorSource, AppType, AppViewMode, VisualizerContext } from './sdk/types';
 import { layoutTokens, type Theme } from './sdk/view/tokens';
 import { ExcalidrawCanvas } from './ui/ExcalidrawCanvas';
 import { FoldingSidebar } from './ui/FoldingSidebar';
@@ -57,7 +59,10 @@ function useIsNarrow(): boolean {
 export default function App() {
   const sdk = React.useMemo(() => createVisualizer(), []);
   const [snap, setSnap] = React.useState<VisualizerSnapshot>(() => sdk.getSnapshot());
-  const [sidebarOpen, setSidebarOpen] = React.useState<boolean>(() => sdk.getSnapshot().context.pickedType !== null);
+  const [sidebarOpen, setSidebarOpen] = React.useState<boolean>(
+    () => sdk.getSnapshot().context.pickedType !== null,
+  );
+  const prevPickedTypeRef = React.useRef<AppType | null>(sdk.getSnapshot().context.pickedType);
   const [settingsOpen, setSettingsOpen] = React.useState(false);
   const [sidebarWidthPx, setSidebarWidthPx] = React.useState<number>(() => {
     if (typeof window === 'undefined') return 460;
@@ -77,9 +82,11 @@ export default function App() {
   React.useEffect(() => {
     const unsub = sdk.subscribe((next) => {
       setSnap(next);
-      if (next.context.pickedType !== null) {
-        setSidebarOpen((prev) => prev || true);
+      // Only auto-open sidebar on initial null -> pickedType transition (fixes sidebar close persistence)
+      if (prevPickedTypeRef.current === null && next.context.pickedType !== null) {
+        setSidebarOpen(true);
       }
+      prevPickedTypeRef.current = next.context.pickedType;
       if (next.phase !== 'empty') {
         setUndoContext(null);
         if (undoTimerRef.current) {
@@ -160,21 +167,55 @@ export default function App() {
     context?: Record<string, unknown>,
     by: ActorSource = 'agent',
   ) => {
+    const customNote =
+      context && typeof context.customNote === 'string' ? context.customNote.trim() : '';
+
     if (actionName === 'assist_decide' && context) {
-      sdk.decide(
-        String(context.cardId ?? 'q:who'),
-        String(context.choice ?? ''),
-        String(context.note ?? ''),
-        'agent',
-      );
+      const baseNote = String(context.note ?? '');
+      const mergedNote = customNote ? `${baseNote}${baseNote ? ' — ' : ''}${customNote}` : baseNote;
+      sdk.decide(String(context.cardId ?? 'q:who'), String(context.choice ?? ''), mergedNote, 'agent');
     } else if (actionName === 'assist_add_note' && context) {
-      sdk.addAssistNote(String(context.label ?? 'Agent note'), by);
+      const baseLabel = String(context.label ?? 'Agent note');
+      const mergedLabel = customNote ? `${baseLabel} (${customNote})` : baseLabel;
+      sdk.addAssistNote(mergedLabel, by);
+    } else if (actionName === 'assist_switch_view' && context) {
+      const mode = String(context.mode ?? 'preview');
+      if (mode === 'board' || mode === 'code' || mode === 'preview') {
+        sdk.setAppViewMode(mode as AppViewMode, by);
+      }
+    } else if (actionName === 'assist_toggle_html') {
+      const enabled =
+        context && typeof context.enabled === 'boolean'
+          ? context.enabled
+          : !snap.context.htmlOnCanvas;
+      sdk.setAppViewMode('board', by);
+      sdk.setHtmlOnCanvas(enabled, by);
+    } else if (actionName === 'assist_inject_html' && context) {
+      const html = typeof context.html === 'string' ? context.html : null;
+      sdk.setCustomPreviewHtml(html, by);
+      sdk.setHtmlOnCanvas(true, by);
     } else if (actionName === 'assist_dismiss') {
       sdk.dismissAssist();
     }
   };
 
   const handoffData = React.useMemo(() => sdk.handoff(), [sdk, snap]);
+  const canonicalJson = React.useMemo(
+    () => canonicalHandoffJson(handoffData.handoff),
+    [handoffData.handoff],
+  );
+  const synthesizedPreviewHtml = React.useMemo(
+    () => buildInteractivePreviewHtml(snap.context, resolvedTheme),
+    [
+      snap.context.pickedType,
+      snap.context.promptText,
+      snap.context.answers,
+      snap.context.words,
+      snap.context.sheets,
+      resolvedTheme,
+    ],
+  );
+  const effectivePreviewHtml = snap.context.customPreviewHtml ?? synthesizedPreviewHtml;
   const showStartBoard = snap.context.pickedType === null;
 
   return (
@@ -201,19 +242,26 @@ export default function App() {
             <ExcalidrawCanvas
               sheets={snap.context.sheets}
               activeSheetId={snap.context.activeSheetId}
+              appViewMode={snap.context.appViewMode}
+              htmlOnCanvas={snap.context.htmlOnCanvas}
+              previewHtml={effectivePreviewHtml}
+              isCustomHtml={snap.context.customPreviewHtml !== null}
+              handoffJson={canonicalJson}
               focusedItemId={snap.context.focusedItemId}
               resolvedTheme={resolvedTheme}
               vercelStatuses={snap.context.vercelStatuses}
               sidebarOpen={sidebarOpen}
               isNarrow={isNarrow}
               onSwitchSheet={(id) => sdk.canvas.switchSheet(id)}
+              onSetAppViewMode={(mode, by) => sdk.setAppViewMode(mode, by)}
+              onSetHtmlOnCanvas={(enabled, by) => sdk.setHtmlOnCanvas(enabled, by)}
+              onChangeCustomHtml={(html, by) => sdk.setCustomPreviewHtml(html, by)}
               onAddSheet={() => sdk.canvas.addSheet(undefined, 'human')}
               onAddItem={(item) => sdk.canvas.sheet(snap.context.activeSheetId).add(item, 'human')}
               onMoveItem={(id, x, y) => sdk.canvas.sheet(snap.context.activeSheetId).move(id, x, y)}
               onRemoveItem={(id) => sdk.canvas.sheet(snap.context.activeSheetId).remove(id)}
               onFocusItem={(id) => {
                 sdk.focusItem(id);
-                if (id && !sidebarOpen) setSidebarOpen(true);
               }}
               onToggleSidebar={() => setSidebarOpen((o) => !o)}
               onOpenSettings={() => setSettingsOpen(true)}

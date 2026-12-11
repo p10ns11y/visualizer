@@ -85,7 +85,14 @@ export function buildAssistSurfaceEvent(cardId: string, options: AssistOption[])
       component: 'Column',
       props: {
         id: 'assist-root',
-        children: ['assist-heading', ...options.map((o) => `card-${o.id}`), 'assist-dismiss-btn'],
+        children: [
+          'assist-heading',
+          'assist-custom-note',
+          ...options.map((o) => `card-${o.id}`),
+          'assist-preview-btn',
+          'assist-pin-html-btn',
+          'assist-dismiss-btn',
+        ],
         justify: 'start',
         align: 'stretch',
       },
@@ -95,8 +102,18 @@ export function buildAssistSurfaceEvent(cardId: string, options: AssistOption[])
       component: 'Text',
       props: {
         id: 'assist-heading',
-        text: 'Harness suggestions (A2UI surface)',
+        text: 'Harness suggestions (A2UI v0.9.1 dynamic surface)',
         variant: 'h3',
+      },
+    },
+    {
+      id: 'assist-custom-note',
+      component: 'TextField',
+      props: {
+        id: 'assist-custom-note',
+        label: 'Optional constraint or note (bound live to actions below)',
+        value: { path: '/customNote' },
+        variant: 'shortText',
       },
     },
   ];
@@ -151,7 +168,12 @@ export function buildAssistSurfaceEvent(cardId: string, options: AssistOption[])
           action: {
             event: {
               name: 'assist_decide',
-              context: { cardId, choice: opt.choiceValue, note: opt.rationale },
+              context: {
+                cardId,
+                choice: opt.choiceValue,
+                note: opt.rationale,
+                customNote: { path: '/customNote' },
+              },
             },
           },
         },
@@ -171,7 +193,10 @@ export function buildAssistSurfaceEvent(cardId: string, options: AssistOption[])
           action: {
             event: {
               name: 'assist_add_note',
-              context: { label: `${opt.title}: ${opt.rationale}` },
+              context: {
+                label: `${opt.title}: ${opt.rationale}`,
+                customNote: { path: '/customNote' },
+              },
             },
           },
         },
@@ -180,6 +205,36 @@ export function buildAssistSurfaceEvent(cardId: string, options: AssistOption[])
   }
 
   nodes.push(
+    {
+      id: 'assist-preview-lbl',
+      component: 'Text',
+      props: { id: 'assist-preview-lbl', text: 'Open live HTML Preview', variant: 'body' },
+    },
+    {
+      id: 'assist-preview-btn',
+      component: 'Button',
+      props: {
+        id: 'assist-preview-btn',
+        child: 'assist-preview-lbl',
+        variant: 'default',
+        action: { event: { name: 'assist_switch_view', context: { mode: 'preview' } } },
+      },
+    },
+    {
+      id: 'assist-pin-html-lbl',
+      component: 'Text',
+      props: { id: 'assist-pin-html-lbl', text: 'Pin live HTML on Board', variant: 'body' },
+    },
+    {
+      id: 'assist-pin-html-btn',
+      component: 'Button',
+      props: {
+        id: 'assist-pin-html-btn',
+        child: 'assist-pin-html-lbl',
+        variant: 'default',
+        action: { event: { name: 'assist_toggle_html', context: { enabled: true } } },
+      },
+    },
     {
       id: 'assist-dismiss-lbl',
       component: 'Text',

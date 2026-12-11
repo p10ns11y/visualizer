@@ -2,6 +2,8 @@ import { parse } from '@adaptate/core/result';
 import { zodToOpenAPISchema } from '@adaptate/utils';
 import { z } from 'zod';
 import type { VisualizerSdk } from '../sdk';
+import { validateAgUiSurfaceEvent } from '../sdk/bridge/agui';
+import { buildInteractivePreviewHtml } from '../sdk/handoff/previewHtml';
 import { appTypes, questionIds } from '../sdk/types';
 
 export const ALLOWED_ACT_VERBS = [
@@ -17,7 +19,7 @@ export const ALLOWED_ACT_VERBS = [
   'remove',
 ] as const;
 
-export const READ_ONLY_MARKS = ['start', 'ask', 'board', 'handoff'] as const;
+export const READ_ONLY_MARKS = ['start', 'ask', 'board', 'handoff', 'preview'] as const;
 
 export interface UiSdkAgentQuery {
   text?: string;
@@ -121,6 +123,28 @@ const sheetAddInputSchema = z.object({
   x: z.number().default(120),
   y: z.number().default(120),
 });
+const switchSheetInputSchema = z.object({
+  sheetId: z.string().min(1),
+});
+const addSheetInputSchema = z.object({
+  title: z.string().optional(),
+});
+const setAppViewInputSchema = z.object({
+  mode: z.enum(['board', 'code', 'preview']),
+  htmlOnCanvas: z.boolean().optional(),
+});
+const setPreviewHtmlInputSchema = z.object({
+  html: z.string().nullable(),
+  pinOnBoard: z.boolean().optional(),
+  openMode: z.enum(['board', 'code', 'preview']).optional(),
+});
+const askHelpInputSchema = z.object({
+  cardId: z.string().min(1).default('q:who'),
+});
+const a2uiRenderInputSchema = z.object({
+  event: z.unknown(),
+  cardId: z.string().optional(),
+});
 const decideInputSchema = z.object({
   cardId: z.string().min(1),
   choice: z.string().min(1),
@@ -143,7 +167,7 @@ export function buildVisualizerWebMcpTools(
     {
       name: 'snapshot',
       description:
-        'Read Visualizer phase, flow state, active sheet, open gaps, and mounted @ui-sdk/react UI component refs.',
+        'Read Visualizer phase, flow state, active sheet, App view mode (board/code/preview), HTML-on-canvas status, open gaps, and mounted @ui-sdk/react UI component refs.',
       readOnlyHint: true,
       inputSchema: zodToOpenAPISchema(emptySchema),
       execute: () => {
@@ -156,6 +180,10 @@ export function buildVisualizerWebMcpTools(
           flow: snap.flow,
           pickedType: snap.context.pickedType,
           activeSheetId: snap.context.activeSheetId,
+          appViewMode: snap.context.appViewMode,
+          htmlOnCanvas: snap.context.htmlOnCanvas,
+          hasCustomPreviewHtml: snap.context.customPreviewHtml !== null,
+          assistSurfaceId: snap.context.assistSurface?.surfaceId ?? null,
           focusedItemId: snap.context.focusedItemId,
           focusedQuestionId: snap.context.focusedQuestionId,
           answeredCount: snap.answeredCount,
@@ -175,7 +203,7 @@ export function buildVisualizerWebMcpTools(
     {
       name: 'query',
       description:
-        'Query read-only domain marks (start, ask, board, handoff) or mounted @ui-sdk/react components by text/kind/within.',
+        'Query read-only domain marks (start, ask, board, preview, handoff) or mounted @ui-sdk/react components by text/kind/within.',
       readOnlyHint: true,
       inputSchema: zodToOpenAPISchema(unifiedQuerySchema),
       execute: async (raw) => {
@@ -198,9 +226,30 @@ export function buildVisualizerWebMcpTools(
               focusedQuestionId: snap.context.focusedQuestionId,
               answers: snap.context.answers,
               words: snap.context.words,
+              assistSurface: snap.context.assistSurface,
             };
           }
-          if (q.mark === 'board') return { ok: true, sheets: snap.context.sheets };
+          if (q.mark === 'board') {
+            return {
+              ok: true,
+              activeSheetId: snap.context.activeSheetId,
+              appViewMode: snap.context.appViewMode,
+              htmlOnCanvas: snap.context.htmlOnCanvas,
+              sheets: snap.context.sheets,
+            };
+          }
+          if (q.mark === 'preview') {
+            const theme = snap.context.themeOverride === 'dark' ? 'dark' : 'light';
+            const html =
+              snap.context.customPreviewHtml ?? buildInteractivePreviewHtml(snap.context, theme);
+            return {
+              ok: true,
+              appViewMode: snap.context.appViewMode,
+              htmlOnCanvas: snap.context.htmlOnCanvas,
+              isCustom: snap.context.customPreviewHtml !== null,
+              html,
+            };
+          }
           return { ok: true, ...sdk.handoff() };
         }
         const resolvedAgent = resolveUiAgent(uiAgent);
@@ -257,6 +306,15 @@ export function buildVisualizerWebMcpTools(
             return { ok: true, note: 'Agent pick stays unconfirmed until human presses Confirm.' };
           }
         }
+        if (ref === 'appView' && action === 'select' && (value === 'board' || value === 'code' || value === 'preview')) {
+          sdk.setAppViewMode(value, 'agent');
+          return { ok: true, appViewMode: value };
+        }
+        if (ref === 'htmlOnCanvas' && action === 'toggle') {
+          const next = !sdk.getSnapshot().context.htmlOnCanvas;
+          sdk.setHtmlOnCanvas(next, 'agent');
+          return { ok: true, htmlOnCanvas: next };
+        }
         if (ref === 'review' && action === 'press') {
           sdk.review();
           return { ok: true };
@@ -304,6 +362,30 @@ export function buildVisualizerWebMcpTools(
       },
     },
     {
+      name: 'switch_sheet',
+      description: 'Switch active canvas sheet (sheet-app, sheet-system, sheet-connections, or freehand id).',
+      inputSchema: zodToOpenAPISchema(switchSheetInputSchema),
+      execute: (raw) => {
+        const parsed = parse(switchSheetInputSchema as never, raw);
+        if (!parsed.ok) return { ok: false, code: 'INVALID_INPUT' };
+        const { sheetId } = parsed.value as z.infer<typeof switchSheetInputSchema>;
+        sdk.canvas.switchSheet(sheetId);
+        return { ok: true, activeSheetId: sheetId };
+      },
+    },
+    {
+      name: 'add_sheet',
+      description: 'Add a new freehand canvas sheet and switch to it.',
+      inputSchema: zodToOpenAPISchema(addSheetInputSchema),
+      execute: (raw) => {
+        const parsed = parse(addSheetInputSchema as never, raw);
+        if (!parsed.ok) return { ok: false, code: 'INVALID_INPUT' };
+        const { title } = parsed.value as z.infer<typeof addSheetInputSchema>;
+        sdk.canvas.addSheet(title, 'agent');
+        return { ok: true, activeSheetId: sdk.getSnapshot().context.activeSheetId };
+      },
+    },
+    {
       name: 'sheet_add',
       description: 'Add a box, note, arrow, or text item to a canvas sheet.',
       inputSchema: zodToOpenAPISchema(sheetAddInputSchema),
@@ -316,6 +398,74 @@ export function buildVisualizerWebMcpTools(
       },
     },
     {
+      name: 'set_app_view',
+      description: 'Switch the App tab between board, code, and preview, and optionally pin/unpin live HTML on the Board canvas.',
+      inputSchema: zodToOpenAPISchema(setAppViewInputSchema),
+      execute: (raw) => {
+        const parsed = parse(setAppViewInputSchema as never, raw);
+        if (!parsed.ok) return { ok: false, code: 'INVALID_INPUT' };
+        const { mode, htmlOnCanvas } = parsed.value as z.infer<typeof setAppViewInputSchema>;
+        sdk.setAppViewMode(mode, 'agent');
+        if (htmlOnCanvas !== undefined) {
+          sdk.setHtmlOnCanvas(htmlOnCanvas, 'agent');
+        }
+        return {
+          ok: true,
+          appViewMode: mode,
+          htmlOnCanvas: sdk.getSnapshot().context.htmlOnCanvas,
+        };
+      },
+    },
+    {
+      name: 'set_preview_html',
+      description:
+        'Provide custom sandboxed HTML for the App Code, Preview, and HTML-in-Canvas views (or pass null to restore automatic synthesis).',
+      inputSchema: zodToOpenAPISchema(setPreviewHtmlInputSchema),
+      execute: (raw) => {
+        const parsed = parse(setPreviewHtmlInputSchema as never, raw);
+        if (!parsed.ok) return { ok: false, code: 'INVALID_INPUT' };
+        const { html, pinOnBoard, openMode } = parsed.value as z.infer<typeof setPreviewHtmlInputSchema>;
+        sdk.setCustomPreviewHtml(html, 'agent');
+        if (pinOnBoard !== undefined) sdk.setHtmlOnCanvas(pinOnBoard, 'agent');
+        if (openMode !== undefined) sdk.setAppViewMode(openMode, 'agent');
+        return {
+          ok: true,
+          isCustom: html !== null,
+          htmlOnCanvas: sdk.getSnapshot().context.htmlOnCanvas,
+          appViewMode: sdk.getSnapshot().context.appViewMode,
+        };
+      },
+    },
+    {
+      name: 'ask_help',
+      description: 'Trigger local/ACP harness suggestions and render a dynamic A2UI v0.9.1 surface for a card.',
+      inputSchema: zodToOpenAPISchema(askHelpInputSchema),
+      execute: (raw) => {
+        const parsed = parse(askHelpInputSchema as never, raw);
+        if (!parsed.ok) return { ok: false, code: 'INVALID_INPUT' };
+        const { cardId } = parsed.value as z.infer<typeof askHelpInputSchema>;
+        sdk.askHelp(cardId, 'agent');
+        return { ok: true, cardId };
+      },
+    },
+    {
+      name: 'a2ui_render',
+      description:
+        'Validate an AG-UI A2UI_SURFACE event against the A2UI v0.9.1 catalog and render it dynamically in the Visualizer sidebar.',
+      inputSchema: zodToOpenAPISchema(a2uiRenderInputSchema),
+      execute: (raw) => {
+        const parsed = parse(a2uiRenderInputSchema as never, raw);
+        if (!parsed.ok) return { ok: false, code: 'INVALID_INPUT' };
+        const { event, cardId } = parsed.value as z.infer<typeof a2uiRenderInputSchema>;
+        const validation = validateAgUiSurfaceEvent(event);
+        if (!validation.ok) {
+          return { ok: false, code: validation.code, detail: validation.detail };
+        }
+        sdk.renderA2uiSurface(validation.surface, cardId, 'agent');
+        return { ok: true, surfaceId: validation.surface.surfaceId };
+      },
+    },
+    {
       name: 'decide',
       description: 'Record a decision suggestion on a gap card (stays unconfirmed until a human confirms).',
       inputSchema: zodToOpenAPISchema(decideInputSchema),
@@ -325,6 +475,15 @@ export function buildVisualizerWebMcpTools(
         const { cardId, choice, note } = parsed.value as z.infer<typeof decideInputSchema>;
         sdk.decide(cardId, choice, note, 'agent');
         return { ok: true, by: 'agent', confirmed: false };
+      },
+    },
+    {
+      name: 'reset_flow',
+      description: 'Return from handedOff to composing while keeping existing answers and sheets.',
+      inputSchema: zodToOpenAPISchema(emptySchema),
+      execute: () => {
+        sdk.resetFlow();
+        return { ok: true, flow: sdk.getSnapshot().flow };
       },
     },
     {

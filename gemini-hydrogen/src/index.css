@@ -188,6 +188,20 @@ body,
   animation: chrome-fade-in var(--dur-stage) var(--ease-out) forwards;
 }
 
+@keyframes mosaic-breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(0, -4px, 0);
+  }
+}
+
+.mosaic-tile-float {
+  animation: mosaic-breathe 6.5s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -199,6 +213,7 @@ body,
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
   }
+  .mosaic-tile-float,
   .no-reduce-transform {
     transform: none !important;
   }

@@ -343,7 +343,15 @@ export const FoldingSidebar: React.FC<FoldingSidebarProps> = ({
         {/* Validated A2UI surface rendered from AG-UI bridge (AC-20) */}
         {assist === 'options' && assistSurface && (
           <section aria-label="Agent surface options" className="space-y-2">
-            <A2uiSurfaceRenderer surface={assistSurface} onAction={onA2uiAction} />
+            <A2uiSurfaceRenderer
+              surface={assistSurface}
+              initialDataModel={{
+                '/prompt': promptText,
+                '/pickedType': pickedType,
+                '/topics': promptSignals.topics.join(', '),
+              }}
+              onAction={onA2uiAction}
+            />
           </section>
         )}
         {assistError && (

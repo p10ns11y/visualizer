@@ -115,6 +115,7 @@ export interface VercelNodeStatus {
 export type FlowStateValue = 'composing' | 'reviewing' | 'handedOff';
 export type AssistStateValue = 'idle' | 'asking' | 'options';
 export type AcpStateValue = 'idle' | 'connecting' | 'sending' | 'sent' | 'failed';
+export type AppViewMode = 'board' | 'code' | 'preview';
 
 export interface VisualizerContext {
   model: string;
@@ -128,6 +129,9 @@ export interface VisualizerContext {
   decisions: Record<string, DecisionRecord>;
   sheets: Sheet[];
   activeSheetId: string;
+  appViewMode: AppViewMode;
+  htmlOnCanvas: boolean;
+  customPreviewHtml: string | null;
   focusedItemId: string | null;
   focusedQuestionId: QuestionId;
   seqCounter: number;

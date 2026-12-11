@@ -60,6 +60,9 @@ const persistedEnvelopeSchema = z.strictObject({
   decisions: z.record(z.string(), decisionSchema),
   sheets: z.array(sheetSchema),
   activeSheetId: z.string(),
+  appViewMode: z.enum(['board', 'code', 'preview']).optional(),
+  htmlOnCanvas: z.boolean().optional(),
+  customPreviewHtml: z.string().nullable().optional(),
   focusedQuestionId: z.enum(['who', 'hold', 'reach']),
   seqCounter: z.number().int().nonnegative(),
 });
@@ -80,6 +83,9 @@ export function serializeSession(ctx: VisualizerContext, flow: 'composing' | 're
     decisions: ctx.decisions,
     sheets: ctx.sheets,
     activeSheetId: ctx.activeSheetId,
+    appViewMode: ctx.appViewMode,
+    htmlOnCanvas: ctx.htmlOnCanvas,
+    customPreviewHtml: ctx.customPreviewHtml,
     focusedQuestionId: ctx.focusedQuestionId,
     seqCounter: ctx.seqCounter,
   };

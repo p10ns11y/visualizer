@@ -5,8 +5,11 @@ import { createVisualizer } from './index';
 import { buildAssistSurfaceEvent, validateAgUiSurfaceEvent } from './bridge/agui';
 import { runLiturgyCheck } from './flow/intentOracle';
 import { buildHtmlSkeleton, canonicalHandoffJson } from './handoff/export';
+import { buildInteractivePreviewHtml, ensureSandboxedCsp } from './handoff/previewHtml';
 import { loadSession, SESSION_STORAGE_KEY } from './persist/session';
+import { buildAppSheetForType } from './sheets/templates';
 import { extractPromptSignals, rankAppTypes, startPhase } from './start/extraction';
+import { appTypes } from './types';
 import { contrastRatio, gemIds, gems, themes } from './view/tokens';
 import { registerVisualizerWebMcp } from '../agent/webmcp';
 
@@ -459,5 +462,150 @@ test('Reactive canvas: live prompt edits, answers, and custom words update label
 
   sdk.dispose();
 });
+
+test('AC-07 & AC-13 fixes: unconfirmed agent picks stay open until confirmed, assist DECIDE syncs sheets, zero citrine behind text', async () => {
+  // AC-13: no built-in template places citrine behind text
+  for (const t of appTypes) {
+    const sheet = buildAppSheetForType(t, { promptText: 'sample prompt' });
+    for (const item of sheet.items) {
+      assert.notEqual(item.gem, 'citrine', `${t} template item ${item.id} must not use citrine behind text`);
+    }
+  }
+
+  // AC-07: unconfirmed agent answer keeps q:who open until human confirms
+  const sdk = createVisualizer({ storage: createMemoryStorage() });
+  sdk.prompt('team workspace saas', 'human');
+  sdk.pick('saas', 'human');
+  sdk.answer('who', 'team', 'agent');
+  assert.ok(sdk.handoff().open.includes('q:who'), 'Unconfirmed agent pick must stay open');
+  sdk.confirmDecision('q:who');
+  assert.equal(sdk.handoff().open.includes('q:who'), false, 'Confirmed pick must settle gap');
+
+  // assist.options.on.DECIDE must reactively sync sheets
+  sdk.askHelp('q:hold', 'human');
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(sdk.getSnapshot().assist, 'options');
+  sdk.decide('q:hold', 'db', 'Postgres', 'human');
+  const sysSheet = sdk.getSnapshot().context.sheets.find((s) => s.id === 'sheet-system');
+  assert.ok(sysSheet?.items.find((i) => i.id === 'sys-storage')?.label.includes('Multi-tenant database'));
+  sdk.dispose();
+});
+
+test('Deterministic HTML preview synthesis covers all 6 types with XSS escaping and strict CSP sandbox', () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (() => {
+    throw new Error('No fetch allowed during HTML preview synthesis');
+  }) as typeof fetch;
+
+  try {
+    for (const t of appTypes) {
+      const sdk = createVisualizer({ storage: createMemoryStorage() });
+      sdk.prompt('Track <script>alert(1)</script> orbital telemetry', 'human');
+      sdk.pick(t, 'human');
+      const html = buildInteractivePreviewHtml(sdk.getSnapshot().context, 'light');
+      assert.ok(html.includes('Content-Security-Policy'), `${t} preview must include CSP`);
+      assert.equal(html.includes('<script>alert(1)</script>'), false, `${t} preview must escape raw script tags`);
+      assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+      sdk.dispose();
+    }
+
+    const customWithCsp = ensureSandboxedCsp('<div>Hello canvas</div>');
+    assert.ok(customWithCsp.includes('Content-Security-Policy'));
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('WebMCP future-complete tools: Board/Code/Preview modes, HTML-in-canvas, sheet switching, and dynamic a2ui_render', async () => {
+  const storage = createMemoryStorage();
+  const sdk = createVisualizer({ storage });
+  const { host, cleanup } = registerVisualizerWebMcp(sdk);
+
+  await host.invoke('prompt', { text: 'Cozy pixel farming game' });
+  await host.invoke('pick', { type: 'game' });
+
+  const viewRes = (await host.invoke('set_app_view', { mode: 'preview', htmlOnCanvas: true })) as {
+    ok: boolean;
+    appViewMode: string;
+    htmlOnCanvas: boolean;
+  };
+  assert.equal(viewRes.ok, true);
+  assert.equal(viewRes.appViewMode, 'preview');
+  assert.equal(viewRes.htmlOnCanvas, true);
+
+  const htmlRes = (await host.invoke('set_preview_html', {
+    html: '<main><h1>Custom HTML in Canvas</h1></main>',
+    pinOnBoard: true,
+    openMode: 'board',
+  })) as { ok: boolean; isCustom: boolean; appViewMode: string };
+  assert.equal(htmlRes.ok, true);
+  assert.equal(htmlRes.isCustom, true);
+  assert.equal(htmlRes.appViewMode, 'board');
+
+  const previewQuery = (await host.invoke('query', { mark: 'preview' })) as {
+    ok: boolean;
+    isCustom: boolean;
+    html: string;
+  };
+  assert.equal(previewQuery.ok, true);
+  assert.equal(previewQuery.isCustom, true);
+  assert.ok(previewQuery.html.includes('Custom HTML in Canvas'));
+
+  const addSheetRes = (await host.invoke('add_sheet', { title: 'Wireframes' })) as {
+    ok: boolean;
+    activeSheetId: string;
+  };
+  assert.equal(addSheetRes.ok, true);
+  assert.equal(addSheetRes.activeSheetId, 'sheet-freehand-1');
+
+  await host.invoke('switch_sheet', { sheetId: 'sheet-app' });
+  assert.equal(sdk.getSnapshot().context.activeSheetId, 'sheet-app');
+
+  // Dynamic A2UI surface validation via WebMCP a2ui_render
+  const validSurfaceRes = (await host.invoke('a2ui_render', {
+    cardId: 'q:who',
+    event: {
+      type: 'A2UI_SURFACE',
+      surfaceId: 'agent-custom-1',
+      rootId: 'r1',
+      nodes: [
+        { id: 'r1', component: 'Column', props: { id: 'r1', children: ['t1', 'f1'], justify: 'start', align: 'stretch' } },
+        { id: 't1', component: 'Text', props: { id: 't1', text: { path: '/prompt' }, variant: 'body' } },
+        { id: 'f1', component: 'TextField', props: { id: 'f1', label: 'Constraint', value: { path: '/customNote' }, variant: 'shortText' } },
+      ],
+    },
+  })) as { ok: boolean; surfaceId: string };
+  assert.equal(validSurfaceRes.ok, true);
+  assert.equal(validSurfaceRes.surfaceId, 'agent-custom-1');
+  assert.equal(sdk.getSnapshot().assist, 'options');
+
+  const invalidSurfaceRes = (await host.invoke('a2ui_render', {
+    event: {
+      type: 'A2UI_SURFACE',
+      surfaceId: 'bad-1',
+      rootId: 'x1',
+      nodes: [{ id: 'x1', component: 'DangerousIframe', props: { id: 'x1' } }],
+    },
+  })) as { ok: boolean; code: string };
+  assert.equal(invalidSurfaceRes.ok, false);
+  assert.equal(invalidSurfaceRes.code, 'UNKNOWN_NAME');
+
+  // Switching starter type must dismiss stale A2UI assist surface
+  await host.invoke('pick', { type: 'threejs' });
+  assert.equal(sdk.getSnapshot().assist, 'idle');
+  assert.equal(sdk.getSnapshot().context.assistSurface, null);
+
+  cleanup();
+  sdk.dispose();
+
+  // Verify sessionStorage restores appViewMode, htmlOnCanvas, and customPreviewHtml
+  const sdkRestored = createVisualizer({ storage });
+  const rSnap = sdkRestored.getSnapshot();
+  assert.equal(rSnap.context.appViewMode, 'board');
+  assert.equal(rSnap.context.htmlOnCanvas, true);
+  assert.ok(rSnap.context.customPreviewHtml?.includes('Custom HTML in Canvas'));
+  sdkRestored.dispose();
+});
+
 
 
