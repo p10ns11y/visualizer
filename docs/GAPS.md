@@ -1,0 +1,38 @@
+# Gaps
+
+The handoff pack does not name every string, rule, or limit. Each item below is either a default this build uses, which you can overturn, or something left unbuilt.
+
+## Fixed while building
+
+| Gap | Default used |
+| --- | --- |
+| Question wording and presets | Who is it for? Users, A team, Just me, The public. What will it hold? Nothing yet, Files, Records. How will people reach it? A page, An install. “In my words” is a note. A note with no preset stores the choice `words`. An empty note does not answer the question. |
+| Which gaps exist | A web app or SaaS that holds records opens one card: “Do people need an account?” Email, No account, Later. Changing the type clears that decision. `decide("auth", …)` is accepted even when the card is not open. |
+| What the count is counting | Four slots: the type, who, hold, and reach. Each open rule adds one to the total. A picked type and an answer for who, before a gap exists, is “2 of 4 answered”. |
+| Prompt length | 4,000 characters. |
+| Sidebar width | About 38% of the window, at least 320px and at most 440px. On a narrow screen the questions sit in the column above the text field, and they scroll inside that panel. On a wide screen the actions stay pinned at the bottom of the sidebar. |
+| Dock placeholder | The field is named “Describe the idea”. The visible placeholder on both the opening screen and the board is “What are you making?”. On the board the field stays a short composer, about 520px wide and one line tall. |
+| Continue | Enter and the arrow open the board. A prompt that is one of the six examples opens that example. Any other prompt keeps its words and picks the type those words name, or Website when they name none. Shift+Enter adds a line. Typing alone still does not pick a type. |
+| Board plus | On the board the plus offers Upload files only. The opening screen still offers a link, GitHub, the camera, and a type. |
+| Cards after a pick | They stay, in the same two groups, and compact into a row so the canvas has room. |
+| Runnable templates | The gallery shows two templates, Website and Web app. Website opens Studio page: a header, a hero, and three sections, for the public, holding nothing, reached as a page. Web app opens Tool: a navigation column and the work, for users, holding files, reached as a page. Board, Code, and Preview read those same frames. |
+| Boilerplates | Two system designs. Static host is Studio pages, a Photo bucket, and a Visit form, for the public, holding nothing, reached as a page. Records service is a Records API, a Record store, and Sessions, for a team, holding records, signed in by email. Opening one draws those names on the App, System, and Connections sheets. |
+| Worked examples | The chips under the prompt open a full example, not a blank type. Kiln & Co. is the website, Monthbook the web app, Deskline the SaaS, Rooftop the game, Turntable the Three.js scene, and Pocket the mobile screen. Each one fills the prompt, the answers, the canvas, and the system. Once it is settled, those answers stay on screen as choices, so the audience, what it holds, how people reach it, and the account can be changed. The sentence under “In my words” can be rewritten. |
+| Empty first paint | No wordmark. The product name is the document title. |
+| Canvas tools | Excalidraw’s own pen, shapes, arrows, and text. Its file, export, theme, and image actions are hidden. Each type’s frames share one grid. Changing the type clears the previous frames on the App sheet. A drawing on the canvas replaces that sheet only, and it does not rewrite the prompt, the answers, or the flow. |
+| Example then another type | Opening a worked example fills the prompt, the answers, the words, and frames marked as that example. Choosing a different type drops those frames, answers, and words. The prompt stays. A type change that was not seeded by an example keeps the answers and clears the account decision. |
+| Theme | System, light, and dark. The choice is written onto the document before the canvas reads its colors, and the canvas uses the same appearance. Dark lifts the controls off the paper, uses a brighter ink and a visible edge, and sets body type in Inter at 16px with Newsreader for titles. |
+| Ask | A local stand-in. It suggests the first option, with no model and no harness. Confirm is the one filled control while a suggestion is waiting. |
+| Model id | A field in Settings. Blank stays `unset`. |
+| Stage colors | Pearl empty, topaz drafting, aquamarine picked, sapphire refining, citrine as a pip border while reviewing, emerald handed off, amethyst for an agent suggestion, garnet reserved for a failed harness. Gem color is never the only selected state, and citrine is never behind type. |
+
+## Left open
+
+- The board plus does not suggest feature requests yet. It only uploads files.
+- shadcn is not installed. ui-sdk is the behaviour of the controls, and a second component library would restyle the same buttons.
+- The A2UI catalog and the surface registry are not built.
+- ACP does not spawn a harness. Connections says that live status waits for one, and Vercel is read-only. Nothing is fetched.
+- Liturgy is not built. The board’s flow, assist, and connection regions are an XState machine, and every region plus every event is checked against it.
+- A Python SDK, a hosted tier, advanced mode, and Qwen-SVG stay parked, as the handoff parks them.
+- WebMCP is the ui-sdk tool registration. There is no second tool list.
+- The npm package is not published. The name `visualizer` is already taken.

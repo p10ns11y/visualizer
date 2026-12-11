@@ -1,0 +1,66 @@
+import { parse } from "@adaptate/core/result";
+import { z } from "zod";
+import { APP_TYPES } from "./catalog";
+import { emptySnapshot, type Snapshot } from "./types";
+
+export const SnapshotSchema = z.object({
+  version: z.literal(1),
+  text: z.string().max(4000),
+  attachments: z
+    .array(z.object({ name: z.string(), type: z.string(), size: z.number(), lost: z.boolean() }))
+    .max(10),
+  type: z.enum(APP_TYPES).optional(),
+  answers: z.object({
+    who: z.object({ choice: z.string(), by: z.enum(["human", "agent"]) }).optional(),
+    hold: z.object({ choice: z.string(), by: z.enum(["human", "agent"]) }).optional(),
+    reach: z.object({ choice: z.string(), by: z.enum(["human", "agent"]) }).optional(),
+  }),
+  words: z.object({
+    who: z.string().optional(),
+    hold: z.string().optional(),
+    reach: z.string().optional(),
+  }),
+  decisions: z.array(
+    z.object({
+      card: z.string(),
+      choice: z.string(),
+      note: z.string().optional(),
+      by: z.enum(["human", "agent"]),
+      seq: z.number(),
+    }),
+  ),
+  suggestions: z.record(z.string(), z.object({ choice: z.string(), by: z.literal("agent") })),
+  items: z.array(
+    z.object({
+      id: z.string(),
+      sheet: z.string(),
+      kind: z.enum(["note", "text", "shape", "arrow", "stroke"]),
+      text: z.string().optional(),
+      x: z.number(),
+      y: z.number(),
+      w: z.number().optional(),
+      h: z.number().optional(),
+    }),
+  ),
+  activeSheet: z.string(),
+  freehand: z.array(z.object({ id: z.string(), title: z.string() })),
+  model: z.string(),
+  flow: z.enum(["composing", "reviewing", "handedOff"]),
+  assist: z.enum(["idle", "asking", "options"]),
+  acp: z.enum(["idle", "connecting", "sending", "sent", "failed"]),
+  log: z.array(z.object({ event: z.string(), seq: z.number() })),
+  seq: z.number(),
+});
+
+export const SESSION_KEY = "visualizer:state:v1";
+
+export function restoreSession(raw: unknown): Snapshot | undefined {
+  const parsed = parse(SnapshotSchema, raw);
+  if (!parsed.ok) return undefined;
+  const value = parsed.value;
+  return {
+    ...emptySnapshot(),
+    ...value,
+    attachments: value.attachments.map((file) => ({ ...file, lost: true })),
+  };
+}
