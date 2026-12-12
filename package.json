@@ -6,19 +6,24 @@
   "scripts": {
     "dev": "pnpm --filter @p10ns11y/web dev",
     "build": "pnpm --filter @p10ns11y/web build && pnpm --filter @p10ns11y/visualizer build",
-    "test": "pnpm --filter @p10ns11y/sdk test && pnpm --filter @p10ns11y/web test && pnpm --filter @p10ns11y/visualizer test",
+    "test": "pnpm --filter @p10ns11y/sdk test && pnpm --filter @p10ns11y/runner test && pnpm --filter @p10ns11y/web test && pnpm --filter @p10ns11y/visualizer test",
     "test:handoff": "pnpm --filter @p10ns11y/sdk test",
     "typecheck": "pnpm -r --if-present typecheck",
     "start": "pnpm --filter @p10ns11y/visualizer start",
-    "docs:mermaid": "tsx scripts/verify-mermaid.ts"
+    "docs:mermaid": "tsx scripts/verify-mermaid.ts",
+    "lint": "biome lint",
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
   },
   "pnpm": {
-    "onlyBuiltDependencies": ["esbuild"],
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ],
     "overrides": {
       "@ui-sdk/core": "0.1.0-beta.25"
     }
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.10",
     "@types/node": "^22.17.2",
     "jsdom": "31.0.1",
     "mermaid": "12.4.0",
