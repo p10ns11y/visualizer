@@ -1,0 +1,25 @@
+{
+  "name": "@p10ns11y/visualizer",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "visualizer": "./dist/bin.js"
+  },
+  "scripts": {
+    "build": "esbuild src/bin.ts --bundle --platform=node --format=esm --outfile=dist/bin.js --banner:js='#!/usr/bin/env node'",
+    "start": "node dist/bin.js",
+    "test": "vitest run --environment node",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@p10ns11y/sdk": "workspace:*",
+    "@p10ns11y/runner": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^24.10.0",
+    "esbuild": "^0.25.12",
+    "vitest": "^3.2.4",
+    "typescript": "^5.9.3"
+  }
+}

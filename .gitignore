@@ -4,6 +4,7 @@ dist
 .vite
 coverage
 *.tsbuildinfo
+*.log
 .DS_Store
 playwright-report
 test-results

@@ -1,0 +1,189 @@
+import fc from "fast-check";
+import type { Adapter, Capabilities, Mode, Sink } from "./adapter";
+import { APPROVAL_KINDS, type AgUiEvent } from "./events";
+import { ACP_SESSION } from "./acp-session.fixture";
+import { ReplayAdapter } from "./replay";
+import { Runner, type LogEntry } from "./runner";
+import { isOpen, pending, reduce, startSession } from "./session";
+
+const script = [...ACP_SESSION];
+
+async function replayRunner(options: { mode?: Mode; capabilities?: Capabilities } = {}) {
+  const adapter = new ReplayAdapter(script, options.capabilities);
+  const log: LogEntry[] = [];
+  const runner = new Runner(adapter, { mode: options.mode, log: (entry) => log.push(entry) });
+  const events: AgUiEvent["type"][] = [];
+  runner.subscribe((event) => events.push(event.type));
+  await runner.start();
+  return { runner, events, log };
+}
+
+describe("runner over a recorded ACP session", () => {
+  it("LR-05: a new session starts in Supervised", async () => {
+    const { runner } = await replayRunner();
+    expect(runner.session.mode).toBe("supervised");
+  });
+
+  it("LR-02: streams messages and tool calls as AG-UI events", async () => {
+    const { runner, events } = await replayRunner();
+    await runner.prompt("tidy the readme");
+    expect(events.slice(0, 6)).toEqual([
+      "RUN_STARTED",
+      "TEXT_MESSAGE_START",
+      "TEXT_MESSAGE_CONTENT",
+      "TEXT_MESSAGE_CONTENT",
+      "TEXT_MESSAGE_END",
+      "TOOL_CALL_START",
+    ]);
+    expect(runner.session.messages[0]?.text).toBe("I'll read the README first.");
+    expect(runner.session.tools[0]).toMatchObject({ title: "Read README.md", kind: "read", status: "done" });
+  });
+
+  it("LR-06: in Supervised an edit waits for yes, then runs", async () => {
+    const { runner } = await replayRunner();
+    await runner.prompt("tidy the readme");
+    expect(pending(runner.session).map((a) => a.title)).toEqual(["Edit README.md"]);
+    expect(runner.session.tools.some((t) => t.id === "tool-2")).toBe(false);
+    expect(runner.answer("perm-7", true)).toBe(true);
+    expect(runner.session.tools.find((t) => t.id === "tool-2")?.status).toBe("done");
+    expect(runner.session.status).toBe("finished");
+    expect(runner.session.messages.at(-1)?.text).toBe("Done.");
+  });
+
+  it("LR-06: a no stops that action and the agent is told", async () => {
+    const { runner } = await replayRunner();
+    await runner.prompt("tidy the readme");
+    expect(runner.answer("perm-7", false)).toBe(true);
+    expect(runner.session.approvals[0]).toMatchObject({ state: "declined", by: "person" });
+    expect(runner.session.tools.some((t) => t.id === "tool-2")).toBe(false);
+    expect(runner.session.status).toBe("finished");
+    expect(runner.answer("perm-7", true)).toBe(false);
+  });
+
+  it("LR-07: a pending request closes when the session is stopped", async () => {
+    const { runner } = await replayRunner();
+    await runner.prompt("tidy the readme");
+    await runner.stop();
+    expect(runner.session.status).toBe("stopped");
+    expect(runner.session.approvals[0]).toMatchObject({ state: "cancelled", by: "end" });
+  });
+
+  it("LR-07: a pending request closes when the agent exits or the turn ends", () => {
+    for (const reason of ["exited", "done"] as const) {
+      let session = startSession({ label: "x", modes: ["supervised"] });
+      session = reduce(session, { type: "RUN_STARTED", runId: "r" });
+      session = reduce(session, { type: "APPROVAL_REQUEST", requestId: "a", kind: "command", title: "rm -rf build", detail: "" });
+      session = reduce(session, { type: "RUN_FINISHED", runId: "r", reason });
+      expect(pending(session)).toEqual([]);
+      expect(session.approvals[0]?.state).toBe("cancelled");
+    }
+  });
+
+  it("LR-08: a mode the adapter cannot enforce is not offered", async () => {
+    const { runner } = await replayRunner({ mode: "full", capabilities: { label: "Narrow", modes: ["supervised"] } });
+    expect(runner.session.offered).toEqual(["supervised"]);
+    expect(runner.session.mode).toBe("supervised");
+    expect(runner.mode("full")).toBe(false);
+  });
+
+  it("Auto-accept edits lets the edit through and answers the agent itself", async () => {
+    const { runner } = await replayRunner({ mode: "autoEdits" });
+    await runner.prompt("tidy the readme");
+    expect(runner.session.approvals[0]).toMatchObject({ state: "allowed", by: "mode" });
+    expect(runner.session.status).toBe("finished");
+  });
+
+  it("LR-03: invalid events and surfaces are rejected and logged; the session stays usable", async () => {
+    const { runner, log } = await replayRunner();
+    const before = runner.session;
+    runner.ingest({ type: "TOOL_CALL_START", toolCallId: "t" });
+    runner.ingest({ type: "A2UI_SURFACE", surfaceId: "s", rootId: "r", nodes: [{ id: "r", component: "Iframe", props: {} }] });
+    runner.ingest("not an event");
+    expect(runner.rejected).toBe(3);
+    expect(runner.session).toBe(before);
+    expect(log.every((entry) => entry.level === "warn")).toBe(true);
+    await runner.prompt("still works");
+    expect(runner.session.status).toBe("running");
+  });
+
+  it("LR-04: the session depends on events and capabilities, not the agent's name", async () => {
+    const a = await replayRunner({ capabilities: { label: "Gemini", modes: ["supervised", "autoEdits", "full"] } });
+    const b = await replayRunner({ capabilities: { label: "Something else", modes: ["supervised", "autoEdits", "full"] } });
+    await a.runner.prompt("x");
+    await b.runner.prompt("x");
+    expect(a.runner.session).toEqual(b.runner.session);
+  });
+});
+
+class SilentAdapter implements Adapter {
+  readonly capabilities: Capabilities = { label: "silent", modes: ["supervised", "autoEdits", "full"] };
+  answers: [string, boolean][] = [];
+  async start(_: Sink) {}
+  async prompt() {}
+  answer(requestId: string, allow: boolean) {
+    this.answers.push([requestId, allow]);
+  }
+  async stop() {}
+}
+
+const eventArb: fc.Arbitrary<AgUiEvent> = fc.oneof(
+  fc.constant<AgUiEvent>({ type: "RUN_STARTED", runId: "r" }),
+  fc.record({
+    type: fc.constant("APPROVAL_REQUEST" as const),
+    requestId: fc.constantFrom("a", "b", "c", "d"),
+    kind: fc.constantFrom(...APPROVAL_KINDS),
+    title: fc.constant("act"),
+    detail: fc.constant(""),
+  }),
+  fc.record({ type: fc.constant("APPROVAL_RESOLVED" as const), requestId: fc.constantFrom("a", "b", "c", "d"), outcome: fc.constantFrom("allowed" as const, "declined" as const) }),
+  fc.record({ type: fc.constant("RUN_FINISHED" as const), runId: fc.constant("r"), reason: fc.constantFrom("done" as const, "stopped" as const, "exited" as const) }),
+);
+
+describe("session invariants", () => {
+  it("no request is pending once a turn has ended", () => {
+    fc.assert(
+      fc.property(fc.array(eventArb, { maxLength: 60 }), (events) => {
+        const session = events.reduce(reduce, startSession({ label: "x", modes: ["supervised", "autoEdits", "full"] }));
+        return isOpen(session) || pending(session).length === 0;
+      }),
+    );
+  });
+
+  it("in Supervised nothing but a read is allowed without the person", () => {
+    fc.assert(
+      fc.property(fc.array(eventArb, { maxLength: 60 }), (events) => {
+        const session = events.reduce(reduce, startSession({ label: "x", modes: ["supervised"] }));
+        return session.approvals.every((a) => a.state !== "allowed" || a.by === "person" || a.kind === "read");
+      }),
+    );
+  });
+
+  it("the runner answers the agent at most once per request, and only for allowed ones it did not ask about", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(eventArb, { maxLength: 40 }), fc.constantFrom<Mode>("supervised", "autoEdits", "full"), async (events, mode) => {
+        const adapter = new SilentAdapter();
+        const runner = new Runner(adapter, { mode });
+        await runner.start();
+        for (const event of events) runner.ingest(event);
+        const ids = adapter.answers.map(([id]) => id);
+        return new Set(ids).size === ids.length && adapter.answers.every(([, allow]) => allow);
+      }),
+    );
+  });
+});
+
+describe("ACP translation", () => {
+  it("a tool's title follows the agent's later, more specific title", async () => {
+    const { createAcpTranslator } = await import("./acp-translate");
+    const t = createAcpTranslator(() => "s");
+    const note = (update: object) => ({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });
+    t.fromAgent(note({ sessionUpdate: "tool_call", toolCallId: "c1", title: "Terminal", kind: "execute" }));
+    t.fromAgent(note({ sessionUpdate: "tool_call_update", toolCallId: "c1", title: "`ls -la`" }));
+    const end = t.fromAgent(note({ sessionUpdate: "tool_call_update", toolCallId: "c1", status: "completed" }));
+    expect(end.events).toEqual([{ type: "TOOL_CALL_END", toolCallId: "c1", status: "done", title: "`ls -la`" }]);
+    let session = startSession({ label: "t", modes: ["supervised"] });
+    session = reduce(session, { type: "TOOL_CALL_START", toolCallId: "c1", title: "Terminal", kind: "command" });
+    session = reduce(session, end.events[0] as AgUiEvent);
+    expect(session.tools[0]).toMatchObject({ title: "`ls -la`", status: "done" });
+  });
+});

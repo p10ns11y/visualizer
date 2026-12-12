@@ -36,7 +36,7 @@ flowchart LR
 
 ## Before the builds: a short sprint pass
 
-Before the three builds start, a short agentic-sprint pass runs on the starting-screen handoff to stress-test it: 10–15 minutes, essence only (map, sketch, decision list; no interviews). It is a test of the skill's effectiveness and stays short. It closes the wording gaps: surface registry kept, "stage" now board chrome.
+Before the three builds start, a short [agentic-sprint](https://github.com/p10ns11y/plugins/blob/main/bot/agentic-sprint/SKILL.md) pass runs on the starting-screen handoff to stress-test it: 10–15 minutes, essence only (map, sketch, decision list; no interviews). It is a test of the skill's effectiveness and stays short. It closes the wording gaps: surface registry kept, "stage" now board chrome.
 
 Credit: the sprint structure is adapted from *Sprint* by Jake Knapp, with John Zeratsky and Braden Kowitz. Book photo: pending.
 
