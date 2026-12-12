@@ -106,3 +106,4 @@ Stately found four sequences that broke a rule. Each is now a test in `packages/
 | 16 | App sheet | Reload deletes example boxes, shapes, screens and pictures | Only leaked template labels are dropped |
 | 17 | Start | Back keeps only the prompt; the board is lost | Projects list on the start screen |
 | 18 | Mermaid dialog | Excalidraw purple and italic links | Gem tokens reach Excalidraw's modal container |
+| 19 | Add menu | Opens upward past the top of the window and scrolls | Opens below when there is room; unfinished sources and the duplicate type list removed |

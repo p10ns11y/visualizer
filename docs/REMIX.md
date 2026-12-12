@@ -34,7 +34,7 @@ flowchart LR
 - `packages/runner`: ACP adapters for Gemini and Claude and a replay adapter, served over loopback SSE with Supervised, Auto-accept edits and Full access modes. Session rules are property-tested, formally proved with Aristotle, model-checked with Stately, and covered by a fast-check model-based test.
 - Device roles, voice commands with a spoken yes for risky ops, and a 44 px touch floor.
 - The board box: commands become pills, and `/` lists them (pattern from [ui-sdk-demos](https://github.com/kostyniuk/ui-sdk-demos)).
-- Projects on the start screen, a product-flow animation, and Screen, Image, Diagram and Laser canvas tools.
+- A start screen after Google AI Studio: a hideable projects list, a product-flow animation, and floating cards for easy-to-miss features. Screen, Image, Diagram and Laser canvas tools.
 
 ## Roles
 

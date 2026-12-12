@@ -26,6 +26,9 @@ The handoff pack does not name every string, rule, or limit. Each item below is 
 | Theme | System, light, and dark. The choice is written onto the document before the canvas reads its colors, and the canvas uses the same appearance. Dark lifts the controls off the paper, uses a brighter ink and a visible edge, and sets body type in Inter at 16px with Newsreader for titles. |
 | Ask | A local stand-in. It suggests the first option, with no model and no harness. Confirm is the one filled control while a suggestion is waiting. A real agent runs from the Agent panel instead. |
 | Model id | A field in Settings. Blank stays `unset`. |
+| Agent over ACP | `visualizer start` spawns Claude (`@agentclientprotocol/claude-agent-acp`) or Gemini (`gemini --experimental-acp`) from the Agent panel, or replays a recorded run. Supervised asks before every edit; Auto-accept edits and Full access ask less. One turn at a time; Stop stays stopped; a failed start returns an error and leaves nothing running. Board pictures go to agents that accept images. |
+| Add menu | Upload files and Camera, opening below the box when there is room. The type list lives in the Templates cards, not in the menu. |
+| Start screen | Six small cards float beside the prompt and act out what people miss: voice, ask-first, local only, pen, pictures to agents, undo. Narrower, they sit in a row under How it works. They stay still when the system asks for reduced motion. |
 | Stage colors | Pearl empty, topaz drafting, aquamarine picked, sapphire refining, citrine as a pip border while reviewing, emerald handed off, amethyst for an agent suggestion, garnet reserved for a failed harness. Gem color is never the only selected state, and citrine is never behind type. |
 
 ## Left open
@@ -33,7 +36,8 @@ The handoff pack does not name every string, rule, or limit. Each item below is 
 - The board plus does not suggest feature requests yet. It only uploads files.
 - shadcn is not installed as a library. Its classes style ui-sdk controls, and the gem palette fills its variable names.
 - The surface catalog (`packages/sdk/src/surfaces.ts`) checks Text, Button, Card, Column, Approval and ToolCall. A full A2UI registry is not built.
-- ACP spawns Claude or Gemini from the Agent panel. Connections still shows no live status, and Vercel is read-only.
+- Connections shows no live status for the agent, and Vercel is read-only.
+- Add from a link and Import from GitHub are hidden. They only saved a name; they come back once they read the page or repo.
 - Agent edits to the board are not marked or undoable on their own yet.
 - Liturgy is not built. The board’s flow, assist, and connection regions are an XState machine, and every region plus every event is checked against it.
 - A Python SDK, a hosted tier, advanced mode, and Qwen-SVG stay parked, as the handoff parks them.
