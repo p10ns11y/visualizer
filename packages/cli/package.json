@@ -13,7 +13,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@p10ns11y/sdk": "workspace:*"
+    "@p10ns11y/sdk": "workspace:*",
+    "@p10ns11y/runner": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^24.10.0",

@@ -3,9 +3,9 @@ import { createServer } from "node:http";
 import { createInterface } from "node:readline";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { createVisualizer, isQuestionId, runPrompt } from "@p10ns11y/sdk";
-
-type Json = Record<string, unknown>;
+import { runPrompt } from "@p10ns11y/sdk";
+import { ACP_AGENTS, ACP_SESSION, AcpAdapter, ReplayAdapter, checkRequest, createRunnerRoutes, type AdapterFactory } from "@p10ns11y/runner";
+import { freshState, mcpLine } from "./mcp";
 
 function readFlag(argv: string[], name: string): string | undefined {
   const index = argv.indexOf(name);
@@ -36,73 +36,6 @@ export function promptFromArgv(argv: string[]): { code: number; stdout: string }
   });
 }
 
-function toolResult(id: unknown, payload: unknown) {
-  return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: JSON.stringify(payload) }] } };
-}
-
-export function mcpResponse(message: Json, visualizer: ReturnType<typeof createVisualizer>): Json | undefined {
-  const id = message.id;
-  const method = message.method;
-  if (method === "initialize") {
-    return {
-      jsonrpc: "2.0",
-      id,
-      result: {
-        protocolVersion: "2024-11-05",
-        capabilities: { tools: {} },
-        serverInfo: { name: "visualizer", version: "0.0.1" },
-      },
-    };
-  }
-  if (method === "notifications/initialized") return undefined;
-  if (method === "tools/list") {
-    return {
-      jsonrpc: "2.0",
-      id,
-      result: {
-        tools: [
-          {
-            name: "handoff",
-            description: "Build a handoff from a prompt, a type, and answers.",
-            inputSchema: { type: "object" },
-          },
-          {
-            name: "sheet_add",
-            description: "Add a note to a sheet.",
-            inputSchema: { type: "object" },
-          },
-        ],
-      },
-    };
-  }
-  if (method === "tools/call") {
-    const params = (message.params ?? {}) as { name?: string; arguments?: Record<string, unknown> };
-    const args = params.arguments ?? {};
-    if (params.name === "sheet_add") {
-      const sheet = typeof args.sheet === "string" ? args.sheet : "app";
-      const text = typeof args.text === "string" ? args.text : "";
-      const x = typeof args.x === "number" ? args.x : 0;
-      const y = typeof args.y === "number" ? args.y : 0;
-      visualizer.canvas.sheet(sheet).add({ kind: "note", text, at: { x, y } });
-      return toolResult(id, { ok: true });
-    }
-    if (params.name === "handoff") {
-      if (typeof args.text === "string") visualizer.prompt(args.text);
-      if (typeof args.pick === "string") visualizer.pick(args.pick);
-      const answers = args.answers;
-      if (answers && typeof answers === "object") {
-        for (const [key, value] of Object.entries(answers)) {
-          if (isQuestionId(key) && typeof value === "string") visualizer.answer(key, value);
-        }
-      }
-      return toolResult(id, visualizer.handoff());
-    }
-    return { jsonrpc: "2.0", id, error: { code: -32601, message: "Unknown tool" } };
-  }
-  if (id !== undefined) return { jsonrpc: "2.0", id, error: { code: -32601, message: "Unknown method" } };
-  return undefined;
-}
-
 const TYPES: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
   ".js": "text/javascript; charset=utf-8",
@@ -117,49 +50,74 @@ export function webRoot(): string {
   return resolve(fileURLToPath(new URL("../../../apps/web/dist", import.meta.url)));
 }
 
+export function runnerAgents(cwd: string): Record<string, AdapterFactory> {
+  return {
+    replay: () => new ReplayAdapter([...ACP_SESSION]),
+    gemini: () => new AcpAdapter(ACP_AGENTS.gemini, cwd),
+  };
+}
+
+function header(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+export function createWebServer(root: string, port: number, cwd = process.cwd()) {
+  const routes = createRunnerRoutes(runnerAgents(cwd), (entry) => process.stderr.write(`${JSON.stringify(entry)}\n`));
+  const server = createServer(async (request, response) => {
+    const verdict = checkRequest(
+      {
+        method: request.method ?? "GET",
+        host: header(request.headers.host),
+        origin: header(request.headers.origin),
+        fetchSite: header(request.headers["sec-fetch-site"]),
+        contentType: header(request.headers["content-type"]),
+      },
+      port,
+    );
+    if (!verdict.ok) {
+      response.writeHead(verdict.status, { "content-type": "text/plain" });
+      response.end(verdict.reason);
+      return;
+    }
+    const url = new URL(request.url ?? "/", "http://127.0.0.1");
+    if (await routes.handle(request, response, url.pathname)) return;
+    serveFile(root, url.pathname, request.method ?? "GET", response);
+  });
+  return { server, routes };
+}
+
+function serveFile(root: string, pathname: string, method: string, response: import("node:http").ServerResponse): void {
+  const relative = normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, "");
+  const file = resolve(root, relative === "/" ? "index.html" : relative.slice(1));
+  const rootPrefix = root.endsWith(sep) ? root : root + sep;
+  const found = file.startsWith(rootPrefix) && existsSync(file) && statSync(file).isFile();
+  const target = found ? file : join(root, "index.html");
+  response.writeHead(200, { "content-type": found ? (TYPES[extname(file)] ?? "application/octet-stream") : TYPES[".html"] });
+  if (method === "HEAD") {
+    response.end();
+    return;
+  }
+  createReadStream(target).pipe(response);
+}
+
 export function serveWeb(root = webRoot(), port = 4317): void {
   if (!existsSync(join(root, "index.html"))) {
     process.stdout.write("Build the web app first: pnpm build\n");
     process.exit(1);
   }
-  const server = createServer((request, response) => {
-    const site = request.headers["sec-fetch-site"];
-    const writing = request.method !== "GET" && request.method !== "HEAD";
-    if (writing && site && site !== "same-origin" && site !== "none") {
-      response.writeHead(403);
-      response.end();
-      return;
-    }
-    const url = new URL(request.url ?? "/", "http://127.0.0.1");
-    const relative = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, "");
-    const file = resolve(root, relative === "/" ? "index.html" : relative.slice(1));
-    const rootPrefix = root.endsWith(sep) ? root : root + sep;
-    if (!file.startsWith(rootPrefix) || !existsSync(file) || !statSync(file).isFile()) {
-      const fallback = join(root, "index.html");
-      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      createReadStream(fallback).pipe(response);
-      return;
-    }
-    response.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream" });
-    if (request.method === "HEAD") {
-      response.end();
-      return;
-    }
-    createReadStream(file).pipe(response);
-  });
+  const { server } = createWebServer(root, port);
   server.listen(port, "127.0.0.1", () => {
     process.stdout.write(`Visualizer is on http://127.0.0.1:${port}\n`);
   });
 }
 
 function serveMcp() {
-  const visualizer = createVisualizer();
+  let state = freshState();
   const lines = createInterface({ input: process.stdin });
   lines.on("line", (line) => {
-    if (!line.trim()) return;
-    const message = JSON.parse(line) as Json;
-    const response = mcpResponse(message, visualizer);
-    if (response) process.stdout.write(`${JSON.stringify(response)}\n`);
+    const turn = mcpLine(state, line);
+    state = turn.state;
+    if (turn.reply) process.stdout.write(`${JSON.stringify(turn.reply)}\n`);
   });
 }
 
@@ -173,9 +131,11 @@ if (import.meta.url === invoked) {
   } else if (argv[0] === "start" && argv[1] === "mcp") {
     serveMcp();
   } else if (argv[0] === "start") {
-    serveWeb();
+    const port = Number(readFlag(argv, "--port") ?? 4317);
+    serveWeb(webRoot(), Number.isInteger(port) && port > 0 && port < 65536 ? port : 4317);
   } else {
     process.stdout.write("visualizer -p \"<prompt>\" [--pick webApp] [--answer who=users] [--decide auth=email]\n");
+    process.stdout.write("visualizer start [--port 4317]\n");
     process.stdout.write("visualizer start mcp\n");
   }
 }
