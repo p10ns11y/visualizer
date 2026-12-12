@@ -10,6 +10,7 @@ import {
   activeGaps,
   openIds,
   progress,
+  type Handoff,
   type QuestionId,
   type Snapshot,
 } from "@p10ns11y/sdk";
@@ -72,6 +73,44 @@ function labelFor(card: string, choice: string): string {
     return QUESTIONS[card].options.find((option) => option.value === choice)?.label ?? choice;
   }
   return GAP_RULES.find((gap) => gap.id === card)?.options.find((option) => option.value === choice)?.label ?? choice;
+}
+
+const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+// What a person checks before an agent builds from it: the plain words first, the JSON on request.
+export function HandoffSummary({ handoff }: { handoff: Handoff }) {
+  const answers = Object.entries(handoff.answers).filter(([id]) => id !== "what");
+  const rows: [string, string][] = [
+    ["Type", isAppType(handoff.template) ? TYPE_LABEL[handoff.template] : "Not chosen"],
+    ...answers.map(([id, choice]): [string, string] => [isQuestionId(id) ? QUESTIONS[id].prompt : id, labelFor(id, choice)]),
+    ...(handoff.decisions ?? []).map((decision): [string, string] => [
+      GAP_RULES.find((gap) => gap.id === decision.card)?.prompt ?? decision.card,
+      labelFor(decision.card, decision.choice),
+    ]),
+  ];
+  const sheets = handoff.sheets ?? [];
+  const screens = handoff.screens ?? [];
+  return (
+    <div className="grid gap-3 rounded-lg border p-3 text-sm" data-lcv="must-show">
+      <dl className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1">
+        {rows.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-muted-foreground">{label}</dt>
+            <dd className="text-right font-medium">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p>
+        {sheets.length ? sheets.map((sheet) => `${sheet.title}: ${plural(sheet.items.length, "item")}`).join(" · ") : "Nothing drawn yet."}
+        {screens.length ? ` ${plural(screens.length, "screen")}: ${screens.map((screen) => screen.title).join(", ")}.` : ""}
+      </p>
+      <p className={handoff.open.length ? "text-destructive" : "text-muted-foreground"}>
+        {handoff.open.length
+          ? `Still open: ${handoff.open.map((id) => GAP_RULES.find((gap) => gap.id === id)?.prompt ?? id).join(", ")}`
+          : "Nothing left open."}
+      </p>
+    </div>
+  );
 }
 
 export function Sidebar(props: Props) {
@@ -181,11 +220,13 @@ export function Sidebar(props: Props) {
         </section>
       ) : null}
       {state.flow === "handedOff" && exported ? (
-        <section className="grid gap-4">
-          <h2 className="text-2xl leading-tight tracking-tight">Handoff</h2>
-          <pre className="max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5" data-lcv="must-show">
-            {readableJson(exported.json)}
-          </pre>
+        <section className="grid gap-4" aria-label="Handoff">
+          <h2 className="text-2xl leading-tight tracking-tight">Handed off</h2>
+          <HandoffSummary handoff={exported.handoff} />
+          <details className="text-sm">
+            <summary className="cursor-pointer font-medium">View JSON</summary>
+            <pre className="mt-2 max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5">{readableJson(exported.json)}</pre>
+          </details>
         </section>
       ) : null}
       </div>
@@ -200,8 +241,8 @@ export function Sidebar(props: Props) {
           <Button
             variant="outline"
             size="icon"
-            aria-label="Copy"
-            title="Copy"
+            aria-label="Copy JSON"
+            title="Copy JSON"
             data-lcv-event="copy"
             data-lcv-from={state.flow}
             data-lcv-to-success={state.flow}
@@ -213,7 +254,7 @@ export function Sidebar(props: Props) {
           </Button>
         ) : null}
         {exported ? (
-          <Button variant="outline" size="icon" aria-label="Download" title="Download" onClick={() => props.onDownload("handoff.json", exported.json)}>
+          <Button variant="outline" size="icon" aria-label="Download JSON" title="Download JSON" onClick={() => props.onDownload("handoff.json", exported.json)}>
             <DownloadIcon />
           </Button>
         ) : null}
@@ -275,7 +316,7 @@ export function Sidebar(props: Props) {
         ) : null}
         {state.flow === "handedOff" && exported ? (
           <Button onClick={() => props.onCopy(exported.json)}>
-            Copy
+            Copy JSON
           </Button>
         ) : null}
       </div>
