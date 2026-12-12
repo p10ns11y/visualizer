@@ -18,7 +18,7 @@ type Frame = { type: "SNAPSHOT" | "EVENT"; agent?: string; label?: string; sessi
 
 export type Phase = "checking" | "offline" | "choose" | "ready" | "running" | "asking" | "ended";
 
-/** One value for the whole panel, so no two controls can disagree about where the run is. */
+// One value for the whole panel, so no two controls can disagree about where the run is.
 export function runnerPhase(online: boolean | null, session: RunnerSession | null): Phase {
   if (online === null) return "checking";
   if (!online) return "offline";
@@ -126,7 +126,7 @@ export function RunnerPanel({ handoff }: { handoff: string }) {
   return (
     <section className="flex h-full w-full min-w-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-foreground/10" aria-label="Local agent" data-lcv="runner" data-phase={phase}>
       <header className="grid gap-1">
-        <h2 className="text-lg font-semibold tracking-tight">{label || "Local agent"}</h2>
+        <h2 className="text-2xl leading-tight tracking-tight">{label || "Local agent"}</h2>
         <p className="text-sm text-muted-foreground" role="status">
           {note || sentence(phase, session)}
         </p>

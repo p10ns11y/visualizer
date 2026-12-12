@@ -163,7 +163,7 @@ function stageLabel(uiState: Phase | Flow): string {
   }
 }
 
-/** These events already show as the stage; repeating them in the log reads as "Reviewing Review". */
+// These events already show as the stage; repeating them in the log reads as "Reviewing Review".
 const STAGE_EVENTS: ReadonlySet<string> = new Set(["REVIEW", "HANDOFF", "EDIT", "RESET"]);
 
 function logLabel(event: string): string {
@@ -191,8 +191,8 @@ function logLabel(event: string): string {
   }
 }
 
-/** Excalidraw paints on a canvas, so it needs real colours: shadcn neutral background and foreground. */
-const CANVAS = { light: { ink: "#0a0a0a", paper: "#ffffff" }, dark: { ink: "#fafafa", paper: "#0a0a0a" } } as const;
+// Excalidraw's dark theme inverts the canvas, so it always gets the light gem card and ink.
+const CANVAS = { ink: "#1f1b16", paper: "#fff9f0" } as const;
 
 function isNarrow(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(max-width: 720px)").matches;
@@ -454,7 +454,7 @@ export function App() {
     else advanceIdea(event.currentTarget.value);
   }
 
-  /** On the board the box takes commands; anything that is not a command becomes a note on this sheet. */
+  // On the board the box takes commands; anything that is not a command becomes a note on this sheet.
   function submitDraft() {
     const text = draft.trim();
     if (!text) return;
@@ -854,7 +854,7 @@ export function App() {
   const canDictate = "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
   const appearance = resolvedAppearance();
   void schemeEpoch;
-  const { ink, paper } = CANVAS[appearance];
+  const { ink, paper } = CANVAS;
 
   function withoutExamples(snapshot: Snapshot): Snapshot {
     return { ...snapshot, items: snapshot.items.filter((item) => !item.id.startsWith("ex-")) };
@@ -877,7 +877,7 @@ export function App() {
   function typeChoices(list: AppType[], gallery: boolean) {
     return (
       <ChoiceGroup
-        className={gallery ? "grid-cols-2" : "flex gap-2 overflow-x-auto pb-0.5"}
+        className={gallery ? "grid-cols-2" : "flex flex-row gap-2 overflow-x-auto pb-0.5"}
         value={state.type ?? null}
         onChoose={(value, by) => {
           setFace("board");
@@ -926,9 +926,12 @@ export function App() {
             >
               <ChevronLeftIcon />
             </Button>
-            <div className="flex h-8 items-center gap-1 rounded-lg border bg-card pr-0.5 pl-2.5" data-chrome>
-              <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
-              <span className="pl-1 text-sm font-medium">{stageLabel(uiState)}</span>
+            <div
+              className="flex h-8 items-center gap-1 rounded-full border border-phase bg-phase-wash pr-0.5 pl-3 text-phase transition-colors duration-200 ease-(--ease-gem) [&_button]:text-phase [&_button[aria-expanded=true]]:bg-card"
+              data-chrome
+            >
+              <span className="size-2 rounded-full bg-phase ring-4 ring-phase/20" aria-hidden="true" />
+              <span className="pl-1 font-mono text-xs">{stageLabel(uiState)}</span>
               {lastEvent && !STAGE_EVENTS.has(lastEvent) ? (
                 <Badge variant="secondary" className="ml-1">
                   {logLabel(lastEvent)}
@@ -966,7 +969,7 @@ export function App() {
         <main className="-mx-3 flex min-h-0 flex-1 flex-col items-center gap-10 overflow-y-auto px-3 pt-[12vh] pb-8">
           <div className="flex w-full max-w-2xl flex-col items-center gap-6">
             <div className="grid gap-2 text-center">
-              <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">What are you making?</h1>
+              <h1 className="text-4xl tracking-tight text-balance sm:text-5xl">What are you making?</h1>
               <p className="text-muted-foreground">Describe it in a sentence, or start from an example.</p>
             </div>
             {ideaDock(true)}
@@ -975,7 +978,8 @@ export function App() {
                 <Button
                   key={example.type}
                   variant="outline"
-                  className="h-auto gap-2 py-1.5 pr-3 pl-2"
+                  data-gem={TYPE_GEM[example.type]}
+                  className="h-auto gap-2 rounded-full bg-card py-1.5 pr-4 pl-2 [&_svg]:text-gem"
                   aria-label={`${example.name}, ${TYPE_LABEL[example.type]}`}
                   title={example.idea}
                   onClick={() => commit(applyWorkedExample(state, example.type))}
@@ -991,17 +995,18 @@ export function App() {
           </div>
           <section ref={typesRef} aria-label="App type" className="grid w-full max-w-3xl gap-6 sm:grid-cols-2">
             <div className="grid content-start gap-2">
-              <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Templates</h2>
+              <h2 className="font-mono text-xs text-muted-foreground uppercase">Templates</h2>
               {typeChoices(["website", "webApp"], true)}
             </div>
             <div className="grid content-start gap-2">
-              <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Boilerplates</h2>
+              <h2 className="font-mono text-xs text-muted-foreground uppercase">Boilerplates</h2>
               <div className="grid grid-cols-2 gap-1.5">
                 {BOILERPLATES.map((plate) => (
                   <button
                     key={plate.id}
                     type="button"
-                    className="flex flex-col gap-2 rounded-lg border bg-background p-2 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+                    data-gem={TYPE_GEM[plate.type]}
+                    className="flex flex-col gap-3 rounded-2xl border bg-card p-3 text-left text-sm outline-none transition-[border-color,box-shadow] duration-200 ease-(--ease-gem) hover:border-gem hover:shadow-soft focus-visible:ring-3 focus-visible:ring-ring/50"
                     aria-labelledby={`plate-${plate.id}`}
                     onClick={() => startBoilerplate(plate)}
                   >
@@ -1229,6 +1234,15 @@ function Mark({ children }: { children: ReactNode }) {
   );
 }
 
+const TYPE_GEM: Record<AppType, string> = {
+  website: "aquamarine",
+  webApp: "sapphire",
+  saas: "emerald",
+  game: "topaz",
+  three: "amethyst",
+  mobile: "garnet",
+};
+
 function TypeIcon({ type }: { type: AppType }) {
   switch (type) {
     case "website":
@@ -1320,13 +1334,14 @@ function TypeCard({ type, gallery }: { type: AppType; gallery: boolean }) {
   return (
     <Radio
       value={type}
+      data-gem={TYPE_GEM[type]}
       aria-labelledby={`type-${type}-name`}
       aria-describedby={`type-${type}-line`}
       className={cn(
-        "group/type flex shrink-0 rounded-lg border bg-background text-left text-sm outline-none transition-colors",
-        "hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-        "data-checked:border-primary data-checked:bg-primary/5",
-        gallery ? "flex-col gap-2 p-2" : "h-9 items-center gap-2 px-3",
+        "group/type flex h-auto w-auto shrink-0 border border-border bg-card text-left text-sm text-foreground outline-none transition-colors duration-200 ease-(--ease-gem) [&_svg]:text-gem",
+        "hover:border-gem focus-visible:ring-3 focus-visible:ring-ring/50",
+        "data-checked:border-gem data-checked:bg-gem-wash",
+        gallery ? "flex-col gap-3 rounded-2xl p-3 hover:shadow-soft" : "h-9 items-center gap-2 rounded-full px-3",
       )}
     >
       {gallery ? <Thumb type={type} /> : <TypeIcon type={type} />}
@@ -1342,10 +1357,10 @@ function TypeCard({ type, gallery }: { type: AppType; gallery: boolean }) {
   );
 }
 
-/** Skeleton frame: a muted box with foreground-tinted blocks, all on the 4px grid. */
+// Skeleton frame: a muted box with foreground-tinted blocks, all on the 4px grid.
 function Frame({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span aria-hidden="true" className={cn("flex aspect-[16/10] w-full flex-col gap-1 rounded-md bg-muted p-2 *:rounded-sm *:bg-foreground/10", className)}>
+    <span aria-hidden="true" className={cn("flex aspect-[16/10] w-full flex-col gap-1 rounded-lg bg-gem-wash p-2 *:rounded-sm *:bg-gem/25", className)}>
       {children}
     </span>
   );

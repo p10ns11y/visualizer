@@ -7,10 +7,6 @@ import { cn } from "@/lib/utils";
 
 type Option<T extends string> = { value: T; label: string };
 
-/**
- * One choice from a few. ui-sdk owns the behaviour (radio group, one tab stop,
- * arrow keys, sliding indicator); the classes are the shadcn tabs-list look.
- */
 export function Segmented<T extends string>({
   label,
   value,
@@ -32,13 +28,13 @@ export function Segmented<T extends string>({
         if (next) onChange(next as T);
       }}
       className={cn(
-        "relative isolate inline-grid h-8 auto-cols-fr grid-flow-col items-center rounded-lg bg-muted p-0.5",
+        "relative isolate inline-grid h-8 auto-cols-fr grid-flow-col items-center gap-0 rounded-lg border-0 bg-muted p-0.5",
         className,
       )}
     >
       <SegmentedControlIndicator
         className={cn(
-          "absolute -z-10 rounded-md bg-background shadow-sm dark:bg-input/30",
+          "absolute -z-10 rounded-md border-0 bg-card shadow-sm",
           "top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left)",
           "h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width)",
           "transition-[left,width] duration-200 data-[activation-direction=none]:transition-none",

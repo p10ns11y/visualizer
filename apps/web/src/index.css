@@ -1,17 +1,40 @@
-@layer ui-sdk;
-
+@import "@ui-sdk/core/layer.css";
 @import "tailwindcss";
+@import "@ui-sdk/core/web.css" layer(components);
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/geist";
-@import "@fontsource-variable/geist-mono";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/newsreader";
+@import "@fontsource-variable/jetbrains-mono";
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-    --font-heading: var(--font-sans);
-    --font-sans: 'Geist Variable', sans-serif;
-    --font-mono: 'Geist Mono Variable', ui-monospace, monospace;
+    --font-heading: 'Newsreader Variable', 'Iowan Old Style', serif;
+    --font-sans: 'Inter Variable', 'Segoe UI', sans-serif;
+    --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+    --shadow-soft: 0 12px 40px rgb(31 27 22 / 8%);
+    --ease-gem: cubic-bezier(0.16, 1, 0.3, 1);
+    --color-gem: var(--gem);
+    --color-gem-wash: var(--gem-wash);
+    --color-phase: var(--phase-edge);
+    --color-phase-wash: var(--phase-wash);
+    --color-gem-pearl: var(--gem-pearl);
+    --color-gem-pearl-light: var(--gem-pearl-light);
+    --color-gem-topaz: var(--gem-topaz);
+    --color-gem-topaz-light: var(--gem-topaz-light);
+    --color-gem-aquamarine: var(--gem-aquamarine);
+    --color-gem-aquamarine-light: var(--gem-aquamarine-light);
+    --color-gem-sapphire: var(--gem-sapphire);
+    --color-gem-sapphire-light: var(--gem-sapphire-light);
+    --color-gem-citrine: var(--gem-citrine);
+    --color-gem-citrine-light: var(--gem-citrine-light);
+    --color-gem-emerald: var(--gem-emerald);
+    --color-gem-emerald-light: var(--gem-emerald-light);
+    --color-gem-amethyst: var(--gem-amethyst);
+    --color-gem-amethyst-light: var(--gem-amethyst-light);
+    --color-gem-garnet: var(--gem-garnet);
+    --color-gem-garnet-light: var(--gem-garnet-light);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -52,74 +75,155 @@
     --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * The gem theme, spoken in shadcn's variable names. Components only ever use
+ * the shadcn names (bg-card, text-muted-foreground, ring) or the gem names
+ * (bg-gem-wash, text-phase); the hex values live here and nowhere else.
+ */
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.145 0 0);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.145 0 0);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.145 0 0);
-    --primary: oklch(0.205 0 0);
-    --primary-foreground: oklch(0.985 0 0);
-    --secondary: oklch(0.97 0 0);
-    --secondary-foreground: oklch(0.205 0 0);
-    --muted: oklch(0.97 0 0);
-    --muted-foreground: oklch(0.556 0 0);
-    --accent: oklch(0.97 0 0);
-    --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.922 0 0);
-    --input: oklch(0.922 0 0);
-    --ring: oklch(0.708 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
+    --paper: #f3ede4;
+    --background: var(--paper);
+    --foreground: #1f1b16;
+    --card: #fff9f0;
+    --card-foreground: #1f1b16;
+    --popover: #fff9f0;
+    --popover-foreground: #1f1b16;
+    --primary: #0f5c50;
+    --primary-foreground: #fff9f0;
+    --secondary: #f6f0e5;
+    --secondary-foreground: #1f1b16;
+    --muted: #f6f0e5;
+    --muted-foreground: #5e574c;
+    --accent: #e2eee7;
+    --accent-foreground: #0f5c50;
+    --destructive: #6e3336;
+    --border: #e3d9c9;
+    --input: #e3d9c9;
+    --ring: #5e8782;
+    --chart-1: #1e6a72;
+    --chart-2: #3a5680;
+    --chart-3: #2a6840;
+    --chart-4: #8f5a22;
+    --chart-5: #6a4a78;
     --radius: 0.625rem;
-    --sidebar: oklch(0.985 0 0);
-    --sidebar-foreground: oklch(0.145 0 0);
-    --sidebar-primary: oklch(0.205 0 0);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.97 0 0);
-    --sidebar-accent-foreground: oklch(0.205 0 0);
-    --sidebar-border: oklch(0.922 0 0);
-    --sidebar-ring: oklch(0.708 0 0);
+    --sidebar: #fff9f0;
+    --sidebar-foreground: #1f1b16;
+    --sidebar-primary: #0f5c50;
+    --sidebar-primary-foreground: #fff9f0;
+    --sidebar-accent: #e2eee7;
+    --sidebar-accent-foreground: #0f5c50;
+    --sidebar-border: #e3d9c9;
+    --sidebar-ring: #5e8782;
+
+    --gem-pearl: #7e756a;
+    --gem-pearl-light: #e4dccf;
+    --gem-topaz: #8f5a22;
+    --gem-topaz-light: #e7d7c6;
+    --gem-aquamarine: #1e6a72;
+    --gem-aquamarine-light: #c6e3e6;
+    --gem-sapphire: #3a5680;
+    --gem-sapphire-light: #cad4e2;
+    --gem-citrine: #8f7a18;
+    --gem-citrine-light: #e9e2c4;
+    --gem-emerald: #2a6840;
+    --gem-emerald-light: #c9e3d3;
+    --gem-amethyst: #6a4a78;
+    --gem-amethyst-light: #dacddf;
+    --gem-garnet: #6e3336;
+    --gem-garnet-light: #edd4d4;
 }
 
 .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.205 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.205 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.922 0 0);
-    --primary-foreground: oklch(0.205 0 0);
-    --secondary: oklch(0.269 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.269 0 0);
-    --muted-foreground: oklch(0.708 0 0);
-    --accent: oklch(0.269 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
-    --border: oklch(1 0 0 / 10%);
-    --input: oklch(1 0 0 / 15%);
-    --ring: oklch(0.556 0 0);
-    --chart-1: oklch(0.87 0 0);
-    --chart-2: oklch(0.556 0 0);
-    --chart-3: oklch(0.439 0 0);
-    --chart-4: oklch(0.371 0 0);
-    --chart-5: oklch(0.269 0 0);
-    --sidebar: oklch(0.205 0 0);
-    --sidebar-foreground: oklch(0.985 0 0);
-    --sidebar-primary: oklch(0.488 0.243 264.376);
-    --sidebar-primary-foreground: oklch(0.985 0 0);
-    --sidebar-accent: oklch(0.269 0 0);
-    --sidebar-accent-foreground: oklch(0.985 0 0);
-    --sidebar-border: oklch(1 0 0 / 10%);
-    --sidebar-ring: oklch(0.556 0 0);
+    --paper: #14110e;
+    --background: var(--paper);
+    --foreground: #f7f3ec;
+    --card: #241e18;
+    --card-foreground: #f7f3ec;
+    --popover: #241e18;
+    --popover-foreground: #f7f3ec;
+    --primary: #7dcebb;
+    --primary-foreground: #06211c;
+    --secondary: #312a23;
+    --secondary-foreground: #f7f3ec;
+    --muted: #312a23;
+    --muted-foreground: #d5cbbd;
+    --accent: #1e4038;
+    --accent-foreground: #7dcebb;
+    --destructive: #bc7173;
+    --border: #6e6558;
+    --input: #6e6558;
+    --ring: #9ec9bd;
+    --chart-1: #56a7b0;
+    --chart-2: #7094c8;
+    --chart-3: #65aa7b;
+    --chart-4: #c78e56;
+    --chart-5: #a985b9;
+    --sidebar: #241e18;
+    --sidebar-foreground: #f7f3ec;
+    --sidebar-primary: #7dcebb;
+    --sidebar-primary-foreground: #06211c;
+    --sidebar-accent: #1e4038;
+    --sidebar-accent-foreground: #7dcebb;
+    --sidebar-border: #6e6558;
+    --sidebar-ring: #9ec9bd;
+
+    --gem-pearl: #a79d90;
+    --gem-pearl-light: #342e26;
+    --gem-topaz: #c78e56;
+    --gem-topaz-light: #3f2a16;
+    --gem-aquamarine: #56a7b0;
+    --gem-aquamarine-light: #103539;
+    --gem-sapphire: #7094c8;
+    --gem-sapphire-light: #223043;
+    --gem-citrine: #bca753;
+    --gem-citrine-light: #362f10;
+    --gem-emerald: #65aa7b;
+    --gem-emerald-light: #1c3624;
+    --gem-amethyst: #a985b9;
+    --gem-amethyst-light: #37293e;
+    --gem-garnet: #bc7173;
+    --gem-garnet-light: #3a2426;
 }
+
+/* web.css reads --ui-*; point them at the same palette so both agree. */
+:root {
+    color-scheme: light;
+    --ui-background: var(--card);
+    --ui-foreground: var(--foreground);
+    --ui-muted: var(--muted);
+    --ui-muted-foreground: var(--muted-foreground);
+    --ui-border: var(--border);
+    --ui-input: var(--ring);
+    --ui-primary: var(--primary);
+    --ui-primary-foreground: var(--primary-foreground);
+    --ui-destructive: var(--destructive);
+    --ui-ring: var(--ring);
+    --ui-ring-border: var(--ring);
+    --ui-overlay: color-mix(in srgb, var(--paper) 70%, transparent);
+    --ui-shadow: var(--shadow-soft);
+    --ui-radius: var(--radius);
+    --ui-font-size: 0.875rem;
+    --ui-font-sans: var(--font-sans);
+    --ui-font-mono: var(--font-mono);
+}
+:root.dark { color-scheme: dark; }
+
+/* One gem per app type; set data-gem and use bg-gem-wash / text-gem / border-gem. */
+[data-gem] { --gem: var(--gem-pearl); --gem-wash: var(--gem-pearl-light); }
+[data-gem="aquamarine"] { --gem: var(--gem-aquamarine); --gem-wash: var(--gem-aquamarine-light); }
+[data-gem="sapphire"] { --gem: var(--gem-sapphire); --gem-wash: var(--gem-sapphire-light); }
+[data-gem="emerald"] { --gem: var(--gem-emerald); --gem-wash: var(--gem-emerald-light); }
+[data-gem="topaz"] { --gem: var(--gem-topaz); --gem-wash: var(--gem-topaz-light); }
+[data-gem="amethyst"] { --gem: var(--gem-amethyst); --gem-wash: var(--gem-amethyst-light); }
+[data-gem="garnet"] { --gem: var(--gem-garnet); --gem-wash: var(--gem-garnet-light); }
+
+/* One gem per stage of the board; the chrome reads text-phase / bg-phase-wash. */
+:root { --phase-edge: var(--gem-pearl); --phase-wash: var(--gem-pearl-light); }
+[data-phase="drafting"] { --phase-edge: var(--gem-topaz); --phase-wash: var(--gem-topaz-light); }
+[data-phase="picked"] { --phase-edge: var(--gem-aquamarine); --phase-wash: var(--gem-aquamarine-light); }
+[data-phase="refining"] { --phase-edge: var(--gem-sapphire); --phase-wash: var(--gem-sapphire-light); }
+[data-flow="reviewing"] { --phase-edge: var(--gem-citrine); --phase-wash: var(--gem-citrine-light); }
+[data-flow="handedOff"] { --phase-edge: var(--gem-emerald); --phase-wash: var(--gem-emerald-light); }
 
 @layer base {
   * {
@@ -129,7 +233,14 @@
     @apply bg-background text-foreground;
     }
   html {
-    @apply font-sans;
+    @apply font-sans antialiased;
+    letter-spacing: -0.011em;
+    }
+  html.dark {
+    letter-spacing: 0.012em;
+    }
+  h1, h2 {
+    @apply font-heading font-normal;
     }
   html, body, #root {
     height: 100%;

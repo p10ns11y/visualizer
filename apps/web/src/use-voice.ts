@@ -30,10 +30,10 @@ function speak(text: string): void {
 type Options = {
   state: Snapshot;
   selection: string[];
-  /** A command changed the board. */
+  // A command changed the board.
   onState: (next: Snapshot, previous: Snapshot) => void;
   onUndo: () => void;
-  /** Every reply, spoken or typed, goes to the one status line. */
+  // Every reply, spoken or typed, goes to the one status line.
   onSay: (text: string) => void;
 };
 
@@ -42,13 +42,13 @@ export type VoiceCommands = {
   listening: boolean;
   pending: boolean;
   toggle: () => void;
-  /** True when `text` is a command the board can take now; anything else is plain text. */
+  // True when `text` is a command the board can take now; anything else is plain text.
   recognises: (text: string, base?: Snapshot) => boolean;
   run: (text: string, base?: Snapshot) => void;
   answer: (yes: boolean) => void;
 };
 
-/** Spoken and typed commands share one confirm state, dropped when the board changes some other way. */
+// Spoken and typed commands share one confirm state, dropped when the board changes some other way.
 export function useVoiceCommands({ state, selection, onState, onUndo, onSay }: Options): VoiceCommands {
   const [voice, setVoice] = useState<VoiceState>({});
   const [listening, setListening] = useState(false);

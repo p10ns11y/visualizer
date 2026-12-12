@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 
 export type By = "human" | "agent";
 
-/** A radio group whose change reports who made it: the person, or the page agent. */
+// A radio group whose change reports who made it: the person, or the page agent.
 export function ChoiceGroup({
   value,
   onChoose,
@@ -29,7 +29,7 @@ export function ChoiceGroup({
   );
 }
 
-/** One option as a full-width row: the whole row is the radio, so its text is its name. */
+// One option as a full-width row: the whole row is the radio, so its text is its name.
 export function ChoiceItem({
   className,
   children,
@@ -38,9 +38,9 @@ export function ChoiceItem({
   return (
     <Radio
       className={cn(
-        "group/choice flex min-h-9 w-full items-center gap-2.5 rounded-lg border bg-background px-3 py-2 text-left text-sm outline-none transition-colors",
+        "group/choice flex h-auto min-h-9 w-full items-center justify-start gap-2.5 rounded-lg border border-border bg-card px-3 py-2 text-left text-sm text-foreground outline-none transition-colors",
         "hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-        "data-checked:border-primary data-checked:bg-primary/5",
+        "data-checked:border-primary data-checked:bg-accent",
         className,
       )}
       {...props}

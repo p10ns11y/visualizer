@@ -92,7 +92,7 @@ export function Sidebar(props: Props) {
       </p>
       {question ? (
         <section className="grid gap-4">
-          <h2 className="text-lg font-semibold tracking-tight" data-lcv="must-show">
+          <h2 className="text-2xl leading-tight tracking-tight" data-lcv="must-show">
             {question.prompt}
           </h2>
           <ChoiceGroup
@@ -111,7 +111,7 @@ export function Sidebar(props: Props) {
       ) : null}
       {!question && state.type && state.flow === "composing" ? (
         <section className="grid gap-4">
-          <h2 className="text-lg font-semibold tracking-tight">Settled</h2>
+          <h2 className="text-2xl leading-tight tracking-tight">Settled</h2>
           {QUESTION_IDS.map((id) => (
             <ChoiceList
               key={id}
@@ -166,7 +166,7 @@ export function Sidebar(props: Props) {
       ) : null}
       {state.flow === "reviewing" ? (
         <section className="grid gap-4">
-          <h2 className="text-lg font-semibold tracking-tight">{open.length ? "Still open" : "Ready to hand off"}</h2>
+          <h2 className="text-2xl leading-tight tracking-tight">{open.length ? "Still open" : "Ready to hand off"}</h2>
           {open.length ? (
             <ul className="grid list-disc gap-1 pl-5 text-sm">
               {open.map((id) => (
@@ -182,7 +182,7 @@ export function Sidebar(props: Props) {
       ) : null}
       {state.flow === "handedOff" && exported ? (
         <section className="grid gap-4">
-          <h2 className="text-lg font-semibold tracking-tight">Handoff</h2>
+          <h2 className="text-2xl leading-tight tracking-tight">Handoff</h2>
           <pre className="max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5" data-lcv="must-show">
             {readableJson(exported.json)}
           </pre>
