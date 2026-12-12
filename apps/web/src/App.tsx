@@ -53,6 +53,7 @@ import { ProductFlow } from "./product-flow";
 import { ProjectsSidebar } from "./projects-sidebar";
 import { RunnerPanel } from "./runner-panel";
 import { useVoiceCommands } from "./use-voice";
+import { registerBoardTools } from "./webmcp";
 import { frameLabels, RunView } from "./run-view";
 import { Settings, type ThemeChoice } from "./settings";
 import { Sidebar } from "./sidebar";
@@ -334,6 +335,39 @@ export function App() {
     },
     onSay: setStatus,
   });
+  // The browser's own agent gets the board's commands through WebMCP (see webmcp.ts).
+  const stateRef = useRef(state);
+  stateRef.current = state;
+  const [agentAsk, setAgentAsk] = useState<{ sentence: string; answer: (yes: boolean) => void } | null>(null);
+  useEffect(
+    () =>
+      registerBoardTools({
+        read: () => stateRef.current,
+        apply: (next, previous, said) => {
+          stateRef.current = next;
+          quietUndo.current = true;
+          setUndo(previous);
+          setState(next);
+          setStatus(`Browser agent: ${said}`);
+        },
+        ask: (sentence, signal) =>
+          new Promise<boolean>((resolve) => {
+            if (signal?.aborted) {
+              resolve(false);
+              return;
+            }
+            const finish = (yes: boolean) => {
+              signal?.removeEventListener("abort", cancel);
+              setAgentAsk(null);
+              resolve(yes);
+            };
+            const cancel = () => finish(false);
+            signal?.addEventListener("abort", cancel, { once: true });
+            setAgentAsk({ sentence, answer: finish });
+          }),
+      }),
+    [],
+  );
   const phase = startPhase(state);
   const uiState = state.flow === "composing" ? phase : state.flow;
   const types = orderedTypes(state.text);
@@ -701,6 +735,17 @@ export function App() {
                 Yes
               </Button>
               <Button variant="outline" size="sm" onClick={() => voice.answer(false)}>
+                No
+              </Button>
+            </span>
+          ) : null}
+          {agentAsk ? (
+            <span className="inline-flex flex-wrap items-center gap-1.5" data-name="agent-ask">
+              <span>{agentAsk.sentence}</span>
+              <Button size="sm" onClick={() => agentAsk.answer(true)}>
+                Yes
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => agentAsk.answer(false)}>
                 No
               </Button>
             </span>
