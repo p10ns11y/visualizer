@@ -186,6 +186,8 @@ const ran = (status: RunnerSession["status"], pending = false): RunnerSession =>
   approvals: pending ? [{ requestId: "p", kind: "edit", title: "Edit", detail: "", state: "pending" }] : [],
 });
 
+const state = (snapshot: object) => ({ type: "STATE_SNAPSHOT", snapshot });
+
 describe("runner panel", () => {
   it.each([
     [null, null, "checking"],
@@ -216,12 +218,14 @@ describe("runner panel", () => {
     );
     render(<RunnerPanel handoff="{}" />);
     await screen.findByRole("button", { name: "Start Replay" });
-    frames[0]?.onmessage?.({ data: JSON.stringify({ type: "SNAPSHOT", agent: "replay", label: "Replay", session: ran("finished") }) });
+    frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "replay", label: "Replay", session: ran("finished") })) });
+    // Plain AG-UI events between snapshots change nothing on their own.
+    frames[0]?.onmessage?.({ data: JSON.stringify({ type: "RUN_FINISHED", threadId: "replay-1", runId: "r" }) });
     expect(await screen.findByRole("button", { name: "Run again" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Send the handoff" })).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: "Permission mode" })).toBeNull();
-    frames[0]?.onmessage?.({ data: JSON.stringify({ type: "SNAPSHOT" }) });
+    frames[0]?.onmessage?.({ data: JSON.stringify(state({})) });
     expect(await screen.findByRole("button", { name: "Start Replay" })).toBeTruthy();
     vi.unstubAllGlobals();
   });
@@ -270,7 +274,7 @@ describe("runner panel", () => {
         { surfaceId: "bad", rootId: "root", nodes: [{ id: "root", component: "Iframe", props: {} }] },
       ],
     };
-    frames[0]?.onmessage?.({ data: JSON.stringify({ type: "SNAPSHOT", agent: "replay", label: "Replay", session }) });
+    frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "replay", label: "Replay", session })) });
     expect(await screen.findByText("Plan: add a cache")).toBeTruthy();
     expect(document.querySelector('[data-surface="bad"]')).toBeNull();
     await user.click(screen.getByRole("button", { name: "Allow: Write cache.ts" }));
@@ -296,7 +300,7 @@ describe("runner panel", () => {
     const user = userEvent.setup();
     render(<RunnerPanel handoff="{}" />);
     await screen.findByRole("button", { name: "Start Replay" });
-    frames[0]?.onmessage?.({ data: JSON.stringify({ type: "SNAPSHOT", agent: "replay", label: "Replay", session: ran("finished") }) });
+    frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "replay", label: "Replay", session: ran("finished") })) });
     const picker = await screen.findByRole("radiogroup", { name: "Agent" });
     await user.click(within(picker).getByRole("radio", { name: "Claude" }));
     const start = fetchMock.mock.calls.find(([path]) => path === "/runner/start");

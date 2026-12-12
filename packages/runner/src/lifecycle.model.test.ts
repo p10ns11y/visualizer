@@ -16,7 +16,7 @@ async function post(real: Real, path: string, body: unknown = {}) {
   return reply.reply.status;
 }
 
-function lastFrame(real: Real): { type: string; session?: { status: string } } {
+function lastFrame(real: Real): { type: string; snapshot?: { session?: { status: string } } } {
   return JSON.parse(real.frames.at(-1)?.replace(/^data: /, "") ?? "{}");
 }
 
@@ -96,8 +96,8 @@ class Settle implements fc.AsyncCommand<Model, Real> {
     // PanelShowsCurrentRun
     const frame = lastFrame(real);
     const session = real.routes.runner?.session;
-    if (!session) expect(frame).toEqual({ type: "SNAPSHOT" });
-    else if (frame.session) expect(frame.session.status).toBe(session.status);
+    if (!session) expect(frame).toEqual({ type: "STATE_SNAPSHOT", snapshot: {} });
+    else if (frame.snapshot?.session) expect(frame.snapshot.session.status).toBe(session.status);
   }
   toString = () => "settle";
 }

@@ -17,7 +17,8 @@ export type RunnerSession = {
   // Surfaces the agent sent itself (A2UI_SURFACE), already checked by the runner.
   surfaces?: Surface[];
 };
-type Frame = { type: "SNAPSHOT" | "EVENT"; agent?: string; label?: string; session?: RunnerSession };
+// /runner/events is an AG-UI stream. The panel draws from STATE_SNAPSHOT, which follows every event.
+type Frame = { type: string; snapshot?: { agent?: string; label?: string; session?: RunnerSession } };
 
 export type Phase = "checking" | "offline" | "choose" | "ready" | "running" | "asking" | "ended";
 
@@ -122,13 +123,10 @@ export function RunnerPanel({
         source = new EventSource("/runner/events");
         source.onmessage = (message) => {
           const frame = JSON.parse(message.data) as Frame;
-          if (frame.type === "SNAPSHOT") {
-            setSession(frame.session ?? null);
-            setAgent(frame.agent);
-            setLabel(frame.label ?? "");
-          } else if (frame.session) {
-            setSession(frame.session);
-          }
+          if (frame.type !== "STATE_SNAPSHOT" || !frame.snapshot) return;
+          setSession(frame.snapshot.session ?? null);
+          setAgent(frame.snapshot.agent);
+          setLabel(frame.snapshot.label ?? "");
         };
       })
       .catch(() => {

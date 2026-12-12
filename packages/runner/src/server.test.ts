@@ -97,10 +97,20 @@ describe("runner routes on loopback", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     stream.destroy();
 
-    const types = frames.join("").split("\n\n").filter(Boolean).map((frame) => JSON.parse(frame.replace(/^data: /, "")).event?.type);
-    expect(types).toContain("APPROVAL_REQUEST");
-    expect(types).toContain("APPROVAL_RESOLVED");
-    expect(types.at(-1)).toBe("RUN_FINISHED");
+    const events = frames.join("").split("\n\n").filter(Boolean).map((frame) => JSON.parse(frame.replace(/^data: /, "")));
+    const names = events.map((event) => (event.type === "CUSTOM" ? event.name : event.type));
+    expect(names[0]).toBe("STATE_SNAPSHOT");
+    expect(names).toContain("approval_request");
+    expect(names).toContain("approval_resolved");
+    expect(names).not.toContain("SNAPSHOT");
+    expect(names).not.toContain("EVENT");
+    // Standard AG-UI fields, so a stock AG-UI client can attach.
+    const started = events.find((event) => event.type === "RUN_STARTED");
+    expect(started).toMatchObject({ threadId: "replay-1", runId: expect.any(String) });
+    expect(events.find((event) => event.type === "TOOL_CALL_START")).toMatchObject({ toolCallId: expect.any(String), toolCallName: expect.any(String) });
+    expect(events.find((event) => event.type === "TEXT_MESSAGE_START")).toMatchObject({ role: "assistant" });
+    expect(names.filter((name) => name !== "STATE_SNAPSHOT").at(-1)).toBe("RUN_FINISHED");
+    expect(events.at(-1)).toMatchObject({ type: "STATE_SNAPSHOT", snapshot: { agent: "replay", session: { status: "finished" } } });
   });
 
   it("refuses a prompt and a mode change after the run ends, then clears", async () => {

@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 import { MODES, type Adapter, type Mode } from "./adapter";
+import { toAgUi, type AgUiFrame } from "./agui";
 import { Runner, type LogEntry } from "./runner";
 import { isOpen } from "./session";
 
@@ -46,15 +47,32 @@ export type RunnerRoutes = {
 export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: (entry: LogEntry) => void = () => {}): RunnerRoutes {
   let runner: Runner | undefined;
   let agent: string | undefined;
+  let threadId = "";
+  let threads = 0;
   const streams = new Set<ServerResponse>();
 
-  function broadcast(payload: unknown): void {
-    const frame = `data: ${JSON.stringify(payload)}\n\n`;
-    for (const stream of streams) stream.write(frame);
+  function frameOf(payload: AgUiFrame): string {
+    return `data: ${JSON.stringify(payload)}\n\n`;
+  }
+
+  function broadcast(...payloads: AgUiFrame[]): void {
+    for (const payload of payloads) {
+      const frame = frameOf(payload);
+      for (const stream of streams) stream.write(frame);
+    }
+  }
+
+  function state(): Record<string, unknown> {
+    return runner ? { threadId, agent, label: runner.label, session: runner.session, rejected: runner.rejected } : {};
+  }
+
+  // The stream carries AG-UI events. STATE_SNAPSHOT is the catch-up frame: sent on connect and after each event.
+  function stateFrame(): AgUiFrame {
+    return { type: "STATE_SNAPSHOT", snapshot: state() };
   }
 
   function snapshot() {
-    return runner ? { type: "SNAPSHOT", agent, label: runner.label, session: runner.session, rejected: runner.rejected } : { type: "SNAPSHOT" };
+    return { type: "SNAPSHOT", ...state() };
   }
 
   async function post(path: string, body: unknown): Promise<[number, unknown]> {
@@ -65,10 +83,12 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       if (!factory) return [404, { error: `No agent named ${input.data.agent}`, agents: Object.keys(agents) }];
       await runner?.stop();
       const next = new Runner(factory(), { mode: input.data.mode as Mode | undefined, log });
-      next.subscribe((event, session) => {
-        if (runner === next) broadcast({ type: "EVENT", event, session, rejected: next.rejected });
+      const thread = `${input.data.agent}-${++threads}`;
+      next.subscribe((event) => {
+        if (runner === next) broadcast(...toAgUi(event, thread), stateFrame());
       });
       runner = next;
+      threadId = thread;
       agent = input.data.agent;
       try {
         await next.start();
@@ -78,18 +98,18 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
           agent = undefined;
         }
         await next.stop();
-        broadcast(snapshot());
+        broadcast(stateFrame());
         return [502, { error: error instanceof Error ? error.message : "The agent did not start" }];
       }
       if (runner !== next) return [409, { error: "Another start replaced this one." }];
-      broadcast(snapshot());
+      broadcast(stateFrame());
       return [200, snapshot()];
     }
     if (path === "/runner/clear") {
       await runner?.stop();
       runner = undefined;
       agent = undefined;
-      broadcast(snapshot());
+      broadcast(stateFrame());
       return [200, snapshot()];
     }
     if (!runner) return [409, { error: "Start a session first" }];
@@ -111,7 +131,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       if (!input.success) return [400, { error: "mode is required" }];
       if (runner.session.status !== "idle") return [409, { error: "Choose the mode before sending the handoff." }];
       const ok = runner.mode(input.data.mode);
-      broadcast(snapshot());
+      broadcast(stateFrame());
       return ok ? [200, snapshot()] : [409, { error: "This agent cannot enforce that mode", offered: runner.session.offered }];
     }
     if (path === "/runner/stop") {
@@ -129,7 +149,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       if (!path.startsWith("/runner/")) return false;
       if (request.method === "GET" && path === "/runner/events") {
         response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
-        response.write(`data: ${JSON.stringify(snapshot())}\n\n`);
+        response.write(frameOf(stateFrame()));
         streams.add(response);
         request.on("close", () => streams.delete(response));
         return true;

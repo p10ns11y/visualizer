@@ -35,9 +35,11 @@ In a browser with WebMCP (`document.modelContext`), the board registers the same
 flowchart LR
   B["Board (apps/web)"] -->|"handoff + board pictures"| S["visualizer start<br/>127.0.0.1 only"]
   S -->|"ACP over stdio"| A["Claude / Gemini"]
-  S -->|"SSE events"| B
+  S -->|"AG-UI events over SSE"| B
   B -->|"Allow / Decline"| S
 ```
+
+`GET /runner/events` is an AG-UI stream, so any AG-UI client can attach. It sends the core events (`RUN_STARTED`, `TEXT_MESSAGE_*`, `TOOL_CALL_START`/`END`, `RUN_FINISHED`, `RUN_ERROR`) with a `threadId`. A `STATE_SNAPSHOT` with the whole session comes first and after each event. Approvals and A2UI surfaces have no core event, so they come as `CUSTOM` named `approval_request`, `approval_resolved` and `a2ui_surface`. `tool_call_status` says whether a tool call ended done or failed.
 
 ## Layout
 

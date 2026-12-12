@@ -88,7 +88,7 @@ describe("runner lifecycle over a real child process (Stately counterexamples)",
     await routes.handle(request("POST", {}), response().res, "/runner/clear");
     await sleep(300);
     const last = JSON.parse(stream.frames.at(-1)?.replace(/^data: /, "") ?? "{}");
-    expect(last).toEqual({ type: "SNAPSHOT" });
+    expect(last).toEqual({ type: "STATE_SNAPSHOT", snapshot: {} });
     await routes.close();
   });
 
