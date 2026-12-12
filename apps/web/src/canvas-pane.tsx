@@ -12,7 +12,9 @@ type Props = {
   ink: string;
   paper: string;
   appearance: "light" | "dark";
+  penMode?: boolean;
   onItems: (items: SheetItem[]) => void;
+  onSelection?: (ids: string[]) => void;
 };
 
 function userSkeletons(items: SheetItem[], sheet: string): Skeleton[] {
@@ -81,8 +83,9 @@ function templateEcho(element: { id: string }): boolean {
   return record.customData?.template === true;
 }
 
-export function CanvasPane({ sheet, type, items, ink, paper, appearance, onItems }: Props) {
+export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode = false, onItems, onSelection }: Props) {
   const seen = useRef("");
+  const picked = useRef("");
   const elements = convertToExcalidrawElements(
     [...templateFor(sheet, type, items), ...userSkeletons(items, sheet)].map((shape) => toSkeleton(shape, ink)),
     { regenerateIds: false },
@@ -91,7 +94,7 @@ export function CanvasPane({ sheet, type, items, ink, paper, appearance, onItems
   return (
     <div className="canvas-host">
       <Excalidraw
-        key={`${sheet}-${type ?? "none"}-${paper}-${appearance}`}
+        key={`${sheet}-${type ?? "none"}-${paper}-${appearance}-${penMode ? "pen" : "mouse"}`}
         theme={appearance}
         handleKeyboardGlobally={false}
         UIOptions={{
@@ -108,7 +111,7 @@ export function CanvasPane({ sheet, type, items, ink, paper, appearance, onItems
         }}
         initialData={{
           elements,
-          appState: { viewBackgroundColor: paper },
+          appState: { viewBackgroundColor: paper, penMode, penDetected: penMode },
         }}
         excalidrawAPI={(api) => {
           const fit = () => {
@@ -122,7 +125,13 @@ export function CanvasPane({ sheet, type, items, ink, paper, appearance, onItems
           window.setTimeout(fit, 80);
           window.setTimeout(fit, 280);
         }}
-        onChange={(next) => {
+        onChange={(next, appState) => {
+          const ids = Object.keys(appState.selectedElementIds ?? {}).filter((id) => appState.selectedElementIds[id]).sort();
+          const pickedSerial = ids.join(",");
+          if (pickedSerial !== picked.current) {
+            picked.current = pickedSerial;
+            onSelection?.(ids);
+          }
           const exported: SheetItem[] = next
             .filter((element) => !element.isDeleted && !templateEcho(element))
             .map((element) => {

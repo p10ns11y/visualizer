@@ -27,6 +27,7 @@ function WebsitePreview({ labels }: { labels: string[] }) {
       <section className="run-hero">{hero}</section>
       <div className="run-sections">
         {sections.map((label, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: labels can repeat and the list never reorders.
           <section key={`${label}-${index}`}>{label}</section>
         ))}
       </div>
@@ -41,6 +42,7 @@ function ToolPreview({ labels }: { labels: string[] }) {
       <aside>{nav}</aside>
       <div className="run-main">
         {main.map((label, index) => (
+          // biome-ignore lint/suspicious/noArrayIndexKey: labels can repeat and the list never reorders.
           <section key={`${label}-${index}`}>{label}</section>
         ))}
       </div>

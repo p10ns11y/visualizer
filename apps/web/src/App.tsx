@@ -19,6 +19,7 @@ import {
   applyUnpick,
   applyWords,
   emptySnapshot,
+  handoffOf,
   isWebType,
   matchedType,
   orderedTypes,
@@ -37,6 +38,9 @@ import { createPortal } from "react-dom";
 import { BOILERPLATES, type Boilerplate, type BoilerplateId } from "./boilerplates";
 import { WORKED_EXAMPLES, applyInfra, applyRunnable, applyWorkedExample, exampleMatchingPrompt } from "./examples";
 import { CanvasPane } from "./canvas-pane";
+import { useDeviceRole } from "./roles";
+import { RunnerPanel } from "./runner-panel";
+import { VoiceBar } from "./voice-bar";
 import { frameLabels, RunView } from "./run-view";
 import { Settings, type ThemeChoice } from "./settings";
 import { Sidebar } from "./sidebar";
@@ -245,6 +249,9 @@ export function App() {
   const [narrow, setNarrow] = useState(isNarrow);
   const [sidebarPx, setSidebarPx] = useState(() => clampSidebar(Math.round(window.innerWidth * 0.38)));
   const [undo, setUndo] = useState<Snapshot | null>(null);
+  const role = useDeviceRole();
+  const [selection, setSelection] = useState<string[]>([]);
+  const [agentOpen, setAgentOpen] = useState(false);
   const [face, setFace] = useState<"board" | "code" | "preview">("board");
   const toggleRef = useRef<HTMLButtonElement>(null);
   const typesRef = useRef<HTMLElement>(null);
@@ -306,6 +313,7 @@ export function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [sidebarOpen, addOpen]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new pane changes the menu's size, so it must be placed again.
   useEffect(() => {
     if (!addOpen) return undefined;
     const place = () => {
@@ -348,7 +356,7 @@ export function App() {
       .getUserMedia({ video: { facingMode: "environment" } })
       .then((next) => {
         if (cancelled) {
-          next.getTracks().forEach((track) => track.stop());
+          for (const track of next.getTracks()) track.stop();
           return;
         }
         stream = next;
@@ -359,7 +367,7 @@ export function App() {
       .catch(() => setAddNote("Camera permission was blocked. Choose a photo instead."));
     return () => {
       cancelled = true;
-      stream?.getTracks().forEach((track) => track.stop());
+      for (const track of stream?.getTracks() ?? []) track.stop();
       if (video) video.srcObject = null;
     };
   }, [addOpen, addPane]);
@@ -377,7 +385,7 @@ export function App() {
   }
 
   function focusLeadingType(text: string) {
-    const label = TYPE_LABEL[orderedTypes(text)[0]];
+    const label = TYPE_LABEL[orderedTypes(text)[0] ?? "website"];
     const card = [...(typesRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])].find((node) =>
       node.textContent?.includes(label),
     );
@@ -897,6 +905,19 @@ export function App() {
                 <path d="M10 4v16" fill="none" stroke="currentColor" strokeWidth="1.5" />
               </svg>
             </Button>
+            <Button
+              className="icon-button"
+              aria-label="Local agent"
+              aria-pressed={agentOpen}
+              onClick={() => {
+                setAgentOpen((open) => !open);
+                setSidebarOpen(true);
+              }}
+            >
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                <path d="M5 7l5 5-5 5M12 17h7" />
+              </svg>
+            </Button>
           </div>
           </div>
         ) : (
@@ -1025,6 +1046,8 @@ export function App() {
                 ink={ink}
                 paper={paper}
                 appearance={appearance}
+                penMode={role === "tablet"}
+                onSelection={setSelection}
                 onItems={(items) => {
                   const sheet = state.activeSheet;
                   const drawn = items.filter((item) => !item.id.startsWith("ex-"));
@@ -1038,6 +1061,7 @@ export function App() {
             )}
           </section>
           {sidebarOpen && !narrow ? (
+            // biome-ignore lint/a11y/useSemanticElements: a focusable window splitter needs role="separator" on a div; <hr> cannot take focus.
             <div
               className="separator"
               role="separator"
@@ -1066,6 +1090,7 @@ export function App() {
           ) : null}
           {sidebarOpen ? (
             <div className="sidebar-slot" style={{ width: narrow ? undefined : sidebarPx }}>
+              {agentOpen ? <RunnerPanel handoff={handoffOf(state).json} /> : (
               <Sidebar
                 state={state}
                 onAnswer={(id, choice, by) => commit(applyAnswer(state, id, choice, by))}
@@ -1099,9 +1124,25 @@ export function App() {
                 }}
                 onDownload={download}
               />
+              )}
             </div>
           ) : null}
         </div>
+      ) : null}
+      {state.type ? (
+        <VoiceBar
+          state={state}
+          selection={selection}
+          onState={(next, previous) => {
+            setUndo(previous);
+            setState(next);
+          }}
+          onUndo={() => {
+            if (!undo) return;
+            setState(undo);
+            setUndo(null);
+          }}
+        />
       ) : null}
       {state.type ? ideaDock(false) : null}
     </div>
