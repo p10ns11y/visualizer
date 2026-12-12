@@ -24,7 +24,7 @@ flowchart LR
 
 - A zod schema per catalog component, checked with adaptate `parse`, with typed error codes. This is now `packages/sdk/src/surfaces.ts`.
 - MCP that answers bad JSON with `-32700` and keeps running, and builds each tool's `inputSchema` from zod.
-- One ops table that feeds MCP, the CLI and voice, so there is no second tool list.
+- One ops table that feeds MCP, the CLI, voice and WebMCP, so there is no second tool list.
 - A hand-written list of allowed transitions, checked against the machine (`transitions.test.ts`).
 
 **Left behind from #94.** The separate app and bun lockfile, the unused `@google/genai`, `express` and `dotenv`, a `/sdk/act` route with no origin check, a dev server on `0.0.0.0`, and the 883-line machine that held every concern.

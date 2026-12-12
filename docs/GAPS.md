@@ -29,6 +29,7 @@ The handoff pack does not name every string, rule, or limit. Each item below is 
 | Agent over ACP | `visualizer start` spawns Claude (`@agentclientprotocol/claude-agent-acp`) or Gemini (`gemini --experimental-acp`) from the Agent panel, or replays a recorded run. Supervised asks before every edit; Auto-accept edits and Full access ask less. One turn at a time; Stop stays stopped; a failed start returns an error and leaves nothing running. Board pictures go to agents that accept images. |
 | Add menu | Upload files and Camera, opening below the box when there is room. The type list lives in the Templates cards, not in the menu. |
 | Start screen | Six small cards float beside the prompt and act out what people miss: voice, ask-first, local only, pen, pictures to agents, undo. Narrower, they sit in a row under How it works. They stay still when the system asks for reduced motion. |
+| WebMCP | The browser's own agent gets `board_handoff` (read) and one `board_*` tool per op, from the same table as MCP, the CLI and voice. Hand off, reset and delete show Yes / No in the page and wait; MCP refuses them instead. What the agent did shows on the status line as "Browser agent: …" with Undo. ui-sdk's generic snapshot / query / act stay, and leave any `data-agent-confirm` control to the person. |
 | Stage colors | Pearl empty, topaz drafting, aquamarine picked, sapphire refining, citrine as a pip border while reviewing, emerald handed off, amethyst for an agent suggestion, garnet reserved for a failed harness. Gem color is never the only selected state, and citrine is never behind type. |
 
 ## Left open
@@ -41,5 +42,5 @@ The handoff pack does not name every string, rule, or limit. Each item below is 
 - Agent edits to the board are not marked or undoable on their own yet.
 - Liturgy is not built. The board’s flow, assist, and connection regions are an XState machine, and every region plus every event is checked against it.
 - A Python SDK, a hosted tier, advanced mode, and Qwen-SVG stay parked, as the handoff parks them.
-- WebMCP is the ui-sdk tool registration. There is no second tool list.
+- WebMCP has no on/off switch. It registers only in a browser that offers `document.modelContext`, and does nothing elsewhere.
 - The npm package is not published. The name `visualizer` is already taken.

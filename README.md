@@ -27,6 +27,8 @@ pnpm exec visualizer start
 
 `visualizer start mcp` speaks MCP on standard input and output. There is no port and no API key. The browser session and the MCP session do not share state.
 
+In a browser with WebMCP (`document.modelContext`), the board registers the same commands as MCP for the browser's own agent: `board_handoff`, `board_sheet_add`, `board_review`, `board_hand_off` and the rest. Hand off, reset and delete wait for your Yes in the page.
+
 `visualizer start` also serves the local agent runner on loopback. Open the Agent panel, pick Claude or Gemini (ACP) or Replay, and send the handoff. The agent asks before it edits, unless you choose another mode.
 
 ```mermaid
