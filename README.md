@@ -27,11 +27,22 @@ pnpm exec visualizer start
 
 `visualizer start mcp` speaks MCP on standard input and output. There is no port and no API key. The browser session and the MCP session do not share state.
 
+`visualizer start` also serves the local agent runner on loopback. Open the Agent panel, pick Claude or Gemini (ACP) or Replay, and send the handoff. The agent asks before it edits, unless you choose another mode.
+
+```mermaid
+flowchart LR
+  B["Board (apps/web)"] -->|"handoff + board pictures"| S["visualizer start<br/>127.0.0.1 only"]
+  S -->|"ACP over stdio"| A["Claude / Gemini"]
+  S -->|"SSE events"| B
+  B -->|"Allow / Decline"| S
+```
+
 ## Layout
 
 - `packages/sdk` holds the state, the questions, the gap rules, and the handoff.
 - `apps/web` is the board.
-- `packages/cli` is the `visualizer` command and the MCP server.
+- `packages/runner` starts an agent over ACP (or replays one), and streams its events to the board.
+- `packages/cli` is the `visualizer` command, the MCP server and the runner server.
 - Choices the handoff left open are written in [docs/GAPS.md](docs/GAPS.md).
 
 ## Docs
@@ -42,6 +53,8 @@ pnpm exec visualizer start
 | [docs/decisions/](docs/decisions/005-dynamic-ui-catalog.md) | Accepted decisions [005](docs/decisions/005-dynamic-ui-catalog.md) (dynamic UI catalog) and [007](docs/decisions/007-local-library-refs.md) (local library refs) |
 | [docs/design/](docs/design/TOKENS.md) | [TOKENS.md](docs/design/TOKENS.md), [DESIGN-SYSTEM.md](docs/design/DESIGN-SYSTEM.md), [TOKEN-LAYER-PLAN.md](docs/design/TOKEN-LAYER-PLAN.md) and the [design references](docs/design/refs/README.md) |
 | [docs/diagrams/](docs/diagrams/) | The token diagram and the gem palette images |
+| [docs/REMIX.md](docs/REMIX.md) | How this build remixed the Grok Build board (#95) and the Gemini Hydrogen app (#94) |
+| [docs/design/UI-STATES.md](docs/design/UI-STATES.md) | Every UI state machine, and the bugs found by walking them |
 | [docs/GAPS.md](docs/GAPS.md) | Defaults chosen while building the board, and what is still open |
 | [docs/TECH-CHOICES.md](docs/TECH-CHOICES.md) | Provenance of the tech choices |
 | [agent-patterns/adaptate.md](agent-patterns/adaptate.md) | How adaptate validates boundary input |
@@ -49,4 +62,4 @@ pnpm exec visualizer start
 
 ## Checks
 
-`pnpm install && pnpm docs:mermaid` parses every mermaid diagram in this README and in `docs/`. `pnpm test` runs the SDK, the board, and the CLI.
+`pnpm install && pnpm docs:mermaid` parses every mermaid diagram in this README and in `docs/`. `pnpm test` runs the SDK, the runner, the board, and the CLI. `pnpm check` adds typecheck and Biome lint.

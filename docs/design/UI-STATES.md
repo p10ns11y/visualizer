@@ -58,6 +58,32 @@ stateDiagram-v2
   pending --> idle: board changed elsewhere / dropped
 ```
 
+## Board box
+
+```mermaid
+stateDiagram-v2
+  [*] --> empty
+  empty --> words: typing
+  words --> pill: a command and a space
+  empty --> menu: slash
+  menu --> pill: pick one
+  menu --> words: Esc
+  pill --> words: Backspace on the pill
+  words --> empty: Enter adds a note
+  pill --> empty: Enter runs it
+```
+
+## Runner lifecycle (model-checked)
+
+Stately found four sequences that broke a rule. Each is now a test in `packages/runner/src/acp.test.ts`, and `lifecycle.model.test.ts` runs random command sequences against the same rules.
+
+| Rule | Broken by | Fix |
+|---|---|---|
+| A stopped run stays stopped | stop, then the process exits | `#stopping` makes exit report `stopped` |
+| The panel shows the current run | a new start while the old run still emits | broadcast only from the current runner |
+| One turn at a time | prompt while running | `409` until the agent is done |
+| A failed start leaves nothing behind | start fails | runner stopped and cleared, `502` |
+
 ## Bugs found
 
 | # | Where | Bug | Fix |
@@ -74,3 +100,9 @@ stateDiagram-v2
 | 10 | Command confirm | Yes/No stays up after the board changes elsewhere | Dropped when the board changes |
 | 11 | Top bar | "Reviewing Review", "Handed off Handoff" | Log label hidden when it repeats the stage |
 | 12 | Touch | A blanket 44 px `!important` floor bloats every button | Sizes from `@media (pointer: coarse)` tokens |
+| 13 | Agent panel | Can't switch agents once one is picked | Agent switcher in ready and ended |
+| 14 | Agent panel | Event stream left open after the panel closes | Closed flag in the effect |
+| 15 | Canvas | A small freehand sheet opens at 3000% | Fit capped at 100% |
+| 16 | App sheet | Reload deletes example boxes, shapes, screens and pictures | Only leaked template labels are dropped |
+| 17 | Start | Back keeps only the prompt; the board is lost | Projects list on the start screen |
+| 18 | Mermaid dialog | Excalidraw purple and italic links | Gem tokens reach Excalidraw's modal container |
