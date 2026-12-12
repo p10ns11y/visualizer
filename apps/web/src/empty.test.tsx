@@ -88,8 +88,7 @@ describe("first paint", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole("button", { name: "Monthbook, Web app" }));
-    const field = screen.getByRole("textbox", { name: "Describe the idea" }) as HTMLTextAreaElement;
-    expect(field.value.startsWith("Monthbook is a web app")).toBe(true);
+    expect(screen.getByRole("textbox", { name: "Tell the board" })).toBeTruthy();
     expect(screen.getByText("5 of 5 answered")).toBeTruthy();
     expect(screen.getByDisplayValue("Just me, planning one month.")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Email" }).getAttribute("aria-checked")).toBe("true");
@@ -125,7 +124,7 @@ describe("first paint", () => {
     render(<App />);
     await user.click(screen.getByRole("radio", { name: "Web app" }));
     expect(screen.getByRole("button", { name: "Add" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Continue" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Attach" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Back to the start" }));
     expect(document.querySelector("[data-chrome]")).toBeNull();
@@ -143,15 +142,15 @@ describe("first paint", () => {
     expect(screen.getByRole("radio", { name: "Nothing yet" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("radio", { name: "A page" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByText("Studio · One product · The work · The offer · The visit")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await user.click(screen.getByRole("radio", { name: "Preview" }));
     expect(screen.getByRole("region", { name: "Preview" })).toBeTruthy();
     expect(screen.getByText("One product")).toBeTruthy();
     expect(screen.getByText("The visit")).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Code" }));
+    await user.click(screen.getByRole("radio", { name: "Code" }));
     const source = document.querySelector(".run-code")?.textContent ?? "";
     expect(source).toContain("<header>Studio</header>");
     expect(source).toContain("<section>The visit</section>");
-    await user.click(screen.getByRole("button", { name: "Board" }));
+    await user.click(screen.getByRole("radio", { name: "Board" }));
     expect(screen.getByTestId("canvas")).toBeTruthy();
     await user.click(screen.getByRole("radio", { name: "Game" }));
     expect(screen.getByText("Who is it for?")).toBeTruthy();

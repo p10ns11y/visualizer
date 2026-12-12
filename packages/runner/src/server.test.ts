@@ -103,6 +103,22 @@ describe("runner routes on loopback", () => {
     expect(types.at(-1)).toBe("RUN_FINISHED");
   });
 
+  it("refuses a prompt and a mode change after the run ends, then clears", async () => {
+    expect(routes.runner?.session.status).toBe("finished");
+    expect((await call(port, "POST", "/runner/prompt", { text: "again" })).status).toBe(409);
+    expect((await call(port, "POST", "/runner/mode", { mode: "supervised" })).status).toBe(409);
+    const cleared = await call(port, "POST", "/runner/clear", {});
+    expect(cleared.status).toBe(200);
+    expect(JSON.parse(cleared.body)).toEqual({ type: "SNAPSHOT" });
+    expect(routes.runner).toBeUndefined();
+  });
+
+  it("names the agent so the page can run it again", async () => {
+    const started = await call(port, "POST", "/runner/start", { agent: "replay" });
+    expect(JSON.parse(started.body)).toMatchObject({ agent: "replay", session: { status: "idle" } });
+    expect((await call(port, "POST", "/runner/mode", { mode: "supervised" })).status).toBe(200);
+  });
+
   it("refuses a cross-site write before it reaches the runner", async () => {
     const reply = await call(port, "POST", "/runner/start", { agent: "replay" }, { origin: "https://evil.example", "content-type": "text/plain" });
     expect(reply.status).toBe(403);

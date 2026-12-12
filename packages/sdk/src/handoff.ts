@@ -46,7 +46,7 @@ export function exportHandoff(state: Snapshot, open: string[]): Handoff {
   }
   const words: Record<string, string> = {};
   for (const [key, value] of Object.entries(state.words)) {
-    if (value && value.trim()) words[key] = value.trim();
+    if (value?.trim()) words[key] = value.trim();
   }
   const decisions = state.decisions
     .slice()

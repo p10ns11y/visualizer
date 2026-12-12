@@ -28,7 +28,6 @@ import {
   type AppType,
   type Flow,
   type Phase,
-  type SheetItem,
   type Snapshot,
 } from "@p10ns11y/sdk";
 import { Button } from "@ui-sdk/react/button";
@@ -40,7 +39,7 @@ import { WORKED_EXAMPLES, applyInfra, applyRunnable, applyWorkedExample, example
 import { CanvasPane } from "./canvas-pane";
 import { useDeviceRole } from "./roles";
 import { RunnerPanel } from "./runner-panel";
-import { VoiceBar } from "./voice-bar";
+import { useVoiceCommands } from "./use-voice";
 import { frameLabels, RunView } from "./run-view";
 import { Settings, type ThemeChoice } from "./settings";
 import { Sidebar } from "./sidebar";
@@ -147,6 +146,9 @@ function stageLabel(uiState: Phase | Flow): string {
   }
 }
 
+/** These events already show as the stage; repeating them in the log reads as "Reviewing Review". */
+const STAGE_EVENTS: ReadonlySet<string> = new Set(["REVIEW", "HANDOFF", "EDIT", "RESET"]);
+
 function logLabel(event: string): string {
   switch (event) {
     case "REVIEW":
@@ -244,16 +246,19 @@ export function App() {
     return initial;
   });
   const [schemeEpoch, setSchemeEpoch] = useState(0);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [panel, setPanel] = useState<"none" | "questions" | "agent">("none");
+  const sidebarOpen = panel !== "none";
+  const agentOpen = panel === "agent";
   const [status, setStatus] = useState("");
   const [narrow, setNarrow] = useState(isNarrow);
   const [sidebarPx, setSidebarPx] = useState(() => clampSidebar(Math.round(window.innerWidth * 0.38)));
   const [undo, setUndo] = useState<Snapshot | null>(null);
   const role = useDeviceRole();
   const [selection, setSelection] = useState<string[]>([]);
-  const [agentOpen, setAgentOpen] = useState(false);
   const [face, setFace] = useState<"board" | "code" | "preview">("board");
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const quietUndo = useRef(false);
+  const [draft, setDraft] = useState("");
   const typesRef = useRef<HTMLElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -266,9 +271,25 @@ export function App() {
   const [addDraft, setAddDraft] = useState("");
   const [addNote, setAddNote] = useState("");
   const [menuBox, setMenuBox] = useState<CSSProperties>({});
+  const voice = useVoiceCommands({
+    state,
+    selection,
+    onState: (next, previous) => {
+      quietUndo.current = true;
+      setUndo(previous);
+      setState(next);
+    },
+    onUndo: () => {
+      if (!undo) return;
+      setState(undo);
+      setUndo(null);
+    },
+    onSay: setStatus,
+  });
   const phase = startPhase(state);
   const uiState = state.flow === "composing" ? phase : state.flow;
   const types = orderedTypes(state.text);
+  const lastEvent = state.log.at(-1)?.event;
   const canRun = state.items.some((item) => item.id.startsWith("ex-run-"));
   const sheets = ["app", "system", "connections", ...state.freehand.map((sheet) => sheet.id)];
 
@@ -290,8 +311,7 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
-    if (state.type) setSidebarOpen(true);
-    else setSidebarOpen(false);
+    setPanel(state.type ? "questions" : "none");
   }, [state.type]);
 
   useEffect(() => {
@@ -306,7 +326,7 @@ export function App() {
     if (!sidebarOpen) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || addOpen) return;
-      setSidebarOpen(false);
+      setPanel("none");
       toggleRef.current?.focus();
     };
     window.addEventListener("keydown", onKey);
@@ -374,7 +394,8 @@ export function App() {
 
   useEffect(() => {
     if (!undo) return undefined;
-    undoRef.current?.focus();
+    if (quietUndo.current) quietUndo.current = false;
+    else undoRef.current?.focus();
     const timer = window.setTimeout(() => setUndo(null), 9000);
     return () => window.clearTimeout(timer);
   }, [undo]);
@@ -418,7 +439,16 @@ export function App() {
   function enterIdea(event: ReactKeyboardEvent<HTMLTextAreaElement>) {
     if (event.key !== "Enter" || event.shiftKey) return;
     event.preventDefault();
-    advanceIdea(event.currentTarget.value);
+    if (state.type) submitDraft();
+    else advanceIdea(event.currentTarget.value);
+  }
+
+  /** On the board the box takes commands; anything that is not a command becomes a note on this sheet. */
+  function submitDraft() {
+    const text = draft.trim();
+    if (!text) return;
+    voice.run(voice.recognises(text) ? text : `note ${text}`);
+    setDraft("");
   }
 
   function continueIdea() {
@@ -462,11 +492,11 @@ export function App() {
           </button>
           <textarea
             className="dock-input"
-            aria-label="Describe the idea"
-            placeholder="What are you making?"
-            value={state.text}
+            aria-label={studio ? "Describe the idea" : "Tell the board"}
+            placeholder={studio ? "What are you making?" : "Add a note, or say “review”"}
+            value={studio ? state.text : draft}
             rows={1}
-            onChange={(event) => commit(applyPrompt(state, event.target.value))}
+            onChange={(event) => (studio ? commit(applyPrompt(state, event.target.value)) : setDraft(event.target.value))}
             onKeyDown={enterIdea}
           />
           <input
@@ -494,38 +524,32 @@ export function App() {
             }}
           />
           <div className="dock-actions">
-            {canDictate ? (
+            {!studio && voice.canListen ? (
+              <Button className={voice.listening ? "icon-button listening" : "icon-button"} type="button" aria-label="Talk" aria-pressed={voice.listening} onClick={voice.toggle}>
+                <MicIcon />
+              </Button>
+            ) : canDictate ? (
               <Button className="icon-button" type="button" aria-label="Dictate" onClick={dictate}>
                 <MicIcon />
               </Button>
             ) : null}
-            <Button className="icon-button send" type="button" aria-label="Continue" onClick={continueIdea}>
+            <Button className="icon-button send" type="button" aria-label={studio ? "Continue" : "Send"} onClick={studio ? continueIdea : submitDraft}>
               <ArrowIcon />
             </Button>
-            {narrow && state.type ? (
-              <Button
-                className="quiet"
-                type="button"
-                onClick={() => {
-                  const text = state.text.trim() || "Tweak";
-                  const item: SheetItem = {
-                    id: `tweak-${state.seq + 1}`,
-                    sheet: state.activeSheet,
-                    kind: "note",
-                    text,
-                    x: 32,
-                    y: 32,
-                  };
-                  commit(applySetItems(state, state.activeSheet, [...state.items, item]));
-                }}
-              >
-                Add a note
-              </Button>
-            ) : null}
           </div>
         </div>
         <p className="status" role="status">
           {status}
+          {!studio && voice.pending ? (
+            <span className="confirm">
+              <Button className="primary" onClick={() => voice.answer(true)}>
+                Yes
+              </Button>
+              <Button className="quiet" onClick={() => voice.answer(false)}>
+                No
+              </Button>
+            </span>
+          ) : null}
           {undo ? (
             <Button
               ref={undoRef}
@@ -892,13 +916,13 @@ export function App() {
           <div className="chrome" data-chrome>
             <span className="pip" aria-hidden="true" />
             <span className="stage">{stageLabel(uiState)}</span>
-            {state.log.length > 0 ? <span className="log">{logLabel(state.log[state.log.length - 1]?.event ?? "")}</span> : null}
+            {lastEvent && !STAGE_EVENTS.has(lastEvent) ? <span className="log">{logLabel(lastEvent)}</span> : null}
             <Button
               ref={toggleRef}
               className="icon-button"
               aria-label="Questions"
-              aria-expanded={sidebarOpen}
-              onClick={() => setSidebarOpen((open) => !open)}
+              aria-expanded={panel === "questions"}
+              onClick={() => setPanel((open) => (open === "questions" ? "none" : "questions"))}
             >
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
                 <rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
@@ -908,11 +932,8 @@ export function App() {
             <Button
               className="icon-button"
               aria-label="Local agent"
-              aria-pressed={agentOpen}
-              onClick={() => {
-                setAgentOpen((open) => !open);
-                setSidebarOpen(true);
-              }}
+              aria-expanded={agentOpen}
+              onClick={() => setPanel((open) => (open === "agent" ? "none" : "agent"))}
             >
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
                 <path d="M5 7l5 5-5 5M12 17h7" />
@@ -994,12 +1015,12 @@ export function App() {
           <section className="canvas-pane" data-lcv="preview" aria-label={face === "board" || !canRun ? "Canvas" : face === "code" ? "Code" : "Preview"}>
             <div className="canvas-head">
               <div className="canvas-lead">
-                <p className="canvas-caption">{captionFor(state.activeSheet, state.items)}</p>
+                <p className="canvas-caption" title={captionFor(state.activeSheet, state.items)}>{captionFor(state.activeSheet, state.items)}</p>
                 {canRun && (state.type === "website" || state.type === "webApp") ? (
-                  <div className="view-switch" role="tablist" aria-label="How to look at this template">
-                    <Button className="quiet" aria-pressed={face === "board"} onClick={() => setFace("board")}>Board</Button>
-                    <Button className="quiet" aria-pressed={face === "code"} onClick={() => setFace("code")}>Code</Button>
-                    <Button className="quiet" aria-pressed={face === "preview"} onClick={() => setFace("preview")}>Preview</Button>
+                  <div className="view-switch segmented" role="radiogroup" aria-label="How to look at this template">
+                    <Button className="quiet" role="radio" aria-checked={face === "board"} onClick={() => setFace("board")}>Board</Button>
+                    <Button className="quiet" role="radio" aria-checked={face === "code"} onClick={() => setFace("code")}>Code</Button>
+                    <Button className="quiet" role="radio" aria-checked={face === "preview"} onClick={() => setFace("preview")}>Preview</Button>
                   </div>
                 ) : null}
               </div>
@@ -1128,21 +1149,6 @@ export function App() {
             </div>
           ) : null}
         </div>
-      ) : null}
-      {state.type ? (
-        <VoiceBar
-          state={state}
-          selection={selection}
-          onState={(next, previous) => {
-            setUndo(previous);
-            setState(next);
-          }}
-          onUndo={() => {
-            if (!undo) return;
-            setState(undo);
-            setUndo(null);
-          }}
-        />
       ) : null}
       {state.type ? ideaDock(false) : null}
     </div>

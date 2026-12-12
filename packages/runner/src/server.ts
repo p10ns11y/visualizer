@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 import { MODES, type Adapter, type Mode } from "./adapter";
 import { Runner, type LogEntry } from "./runner";
+import { isOpen } from "./session";
 
 export type AdapterFactory = () => Adapter;
 
@@ -37,6 +38,7 @@ export type RunnerRoutes = {
 
 export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: (entry: LogEntry) => void = () => {}): RunnerRoutes {
   let runner: Runner | undefined;
+  let agent: string | undefined;
   const streams = new Set<ServerResponse>();
 
   function broadcast(payload: unknown): void {
@@ -45,7 +47,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
   }
 
   function snapshot() {
-    return runner ? { type: "SNAPSHOT", label: runner.label, session: runner.session, rejected: runner.rejected } : { type: "SNAPSHOT" };
+    return runner ? { type: "SNAPSHOT", agent, label: runner.label, session: runner.session, rejected: runner.rejected } : { type: "SNAPSHOT" };
   }
 
   async function post(path: string, body: unknown): Promise<[number, unknown]> {
@@ -58,7 +60,15 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       const next = new Runner(factory(), { mode: input.data.mode as Mode | undefined, log });
       next.subscribe((event, session) => broadcast({ type: "EVENT", event, session, rejected: next.rejected }));
       runner = next;
+      agent = input.data.agent;
       await next.start();
+      broadcast(snapshot());
+      return [200, snapshot()];
+    }
+    if (path === "/runner/clear") {
+      await runner?.stop();
+      runner = undefined;
+      agent = undefined;
       broadcast(snapshot());
       return [200, snapshot()];
     }
@@ -66,6 +76,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
     if (path === "/runner/prompt") {
       const input = Prompt.safeParse(body);
       if (!input.success) return [400, { error: "text is required" }];
+      if (!isOpen(runner.session)) return [409, { error: "This run has ended. Run it again to send more." }];
       void runner.prompt(input.data.text).catch((error: unknown) => log({ level: "warn", msg: "prompt failed", detail: String(error) }));
       return [202, { ok: true }];
     }
@@ -77,6 +88,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
     if (path === "/runner/mode") {
       const input = ModeBody.safeParse(body);
       if (!input.success) return [400, { error: "mode is required" }];
+      if (runner.session.status !== "idle") return [409, { error: "Choose the mode before sending the handoff." }];
       const ok = runner.mode(input.data.mode);
       broadcast(snapshot());
       return ok ? [200, snapshot()] : [409, { error: "This agent cannot enforce that mode", offered: runner.session.offered }];

@@ -1,0 +1,76 @@
+# UI states
+
+This file maps every state machine in the web app: the explicit ones and the ones hidden in `useState`. Each bug below was reproduced in the browser at 1170 × 1217.
+
+## Board (explicit, `packages/sdk/src/machine.ts`)
+
+```mermaid
+stateDiagram-v2
+  state flow {
+    [*] --> composing
+    composing --> reviewing: REVIEW [type picked]
+    reviewing --> composing: EDIT
+    reviewing --> handedOff: HANDOFF
+    handedOff --> composing: EDIT / RESET
+  }
+```
+
+## Side panel (was two booleans, now one state)
+
+Before the fix, `sidebarOpen × agentOpen` gave four combinations for three real states. The fourth, (closed, agent), stayed hidden: the next Questions press reopened the agent panel, not the questions.
+
+```mermaid
+stateDiagram-v2
+  [*] --> none: no type
+  none --> questions: pick type / Questions
+  questions --> none: Questions / Esc
+  questions --> agent: Agent
+  agent --> questions: Questions
+  agent --> none: Agent / Esc
+```
+
+## Runner panel (client view of the server session)
+
+```mermaid
+stateDiagram-v2
+  [*] --> checking
+  checking --> offline: /runner/agents fails
+  checking --> choose: agents listed, no session
+  choose --> ready: Start
+  ready --> running: Send the handoff
+  running --> asking: approval request
+  asking --> running: Allow / Decline
+  running --> ended: finished / stopped / exited
+  ended --> ready: Run again
+  ended --> choose: Clear
+```
+
+Mode controls show only in `ready`. A mode cannot change while a run is going or after it has ended.
+
+## Command confirm (voice and typed)
+
+```mermaid
+stateDiagram-v2
+  [*] --> idle
+  idle --> pending: gated op (hand off, reset, delete)
+  pending --> idle: yes / applies
+  pending --> idle: no / cancelled
+  pending --> idle: board changed elsewhere / dropped
+```
+
+## Bugs found
+
+| # | Where | Bug | Fix |
+|---|---|---|---|
+| 1 | Side panel | Questions can't be reached while the agent panel is open, and `aria-expanded` is wrong | One `panel` state |
+| 2 | Runner | "Send the handoff" is enabled after a run ends and does nothing | Ended state offers Run again and Clear |
+| 3 | Runner | Mode can change after a run ends | Modes only in `ready` |
+| 4 | Runner | A finished run survives a reload with no way to clear it | `POST /runner/clear` |
+| 5 | Runner | Mode buttons wrap to two lines | One segmented row, short labels |
+| 6 | Runner | The raw status word ("finished") is shown | Plain sentence per state |
+| 7 | Canvas head | The caption is crushed to 0 px and the sheet tabs cover Board/Code/Preview | Lead and tabs share a grid; tabs scroll sideways |
+| 8 | Inputs | Two text boxes, two mics, two status lines | Commands go through the one idea box |
+| 9 | Inputs | Undo shows under the idea box, apart from the reply it undoes | One status line with Undo |
+| 10 | Command confirm | Yes/No stays up after the board changes elsewhere | Dropped when the board changes |
+| 11 | Top bar | "Reviewing Review", "Handed off Handoff" | Log label hidden when it repeats the stage |
+| 12 | Touch | A blanket 44 px `!important` floor bloats every button | Sizes from `@media (pointer: coarse)` tokens |

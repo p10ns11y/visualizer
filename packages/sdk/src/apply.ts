@@ -156,7 +156,7 @@ export function applyWords(state: Snapshot, id: string, text: string): ApplyResu
 
 export function applyDecide(state: Snapshot, card: string, choice: string, by: Actor): ApplyResult {
   const gap = gapById(card);
-  if (!gap || !gap.options.some((option) => option.value === choice)) {
+  if (!gap?.options.some((option) => option.value === choice)) {
     return { state, error: "That decision is not one of the choices." };
   }
   if (by === "agent") {

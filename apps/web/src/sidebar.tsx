@@ -206,14 +206,18 @@ export function Sidebar(props: Props) {
       ) : null}
       {state.flow === "reviewing" ? (
         <section>
-          <h2 className="question">Open</h2>
-          <ul>
-            {open.map((id) => (
-              <li key={id} data-lcv="must-show">
-                {id}
-              </li>
-            ))}
-          </ul>
+          <h2 className="question">{open.length ? "Still open" : "Ready to hand off"}</h2>
+          {open.length ? (
+            <ul>
+              {open.map((id) => (
+                <li key={id} data-lcv="must-show">
+                  {GAP_RULES.find((gap) => gap.id === id)?.prompt ?? id}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="status">Every question has an answer. Hand off, or go back to change something.</p>
+          )}
         </section>
       ) : null}
       {state.flow === "handedOff" && exported ? (
