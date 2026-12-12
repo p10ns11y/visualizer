@@ -385,7 +385,84 @@ export function FeatureFloats() {
   );
 }
 
-const GEMS = ["sapphire", "emerald", "amethyst", "topaz", "pearl", "garnet", "aquamarine", "peridot", "citrine", "ruby", "onyx", "rosequartz"];
+// Each stone in the cut or form it is known for, drawn on a 24 × 24 grid: body, facet lines, a highlight.
+type Cut = { body: string; facets?: string; shine: string; solid?: boolean };
+const CUTS: Record<string, Cut> = {
+  // Sapphire: oval facet cut.
+  sapphire: {
+    body: "M12 2C17 2 20 6.5 20 12S17 22 12 22 4 17.5 4 12 7 2 12 2z",
+    facets: "M12 7c2.4 0 4 2.2 4 5s-1.6 5-4 5-4-2.2-4-5 1.6-5 4-5zM12 2v5M12 17v5M4 12h4M16 12h4",
+    shine: "M6.5 8c.8-2.5 2.8-4.5 5-4.5L10 7z",
+  },
+  // Emerald: the step cut named after it, a rectangle with clipped corners.
+  emerald: {
+    body: "M7 3h10l4 4v10l-4 4H7l-4-4V7z",
+    facets: "M9 6h6l3 3v6l-3 3H9l-3-3V9zM7 3l2 3M17 3l-2 3M21 7l-3 2M21 17l-3-2M17 21l-2-3M7 21l2-3M3 17l3-2M3 7l3 2",
+    shine: "M8 4h4l-1 2H9z",
+  },
+  // Amethyst: a crystal point, as it grows.
+  amethyst: {
+    body: "M8 22V9l4-7 4 7v13z",
+    facets: "M12 2v20M8 9l4 3 4-3",
+    shine: "M9 10l3-6.5V11z",
+  },
+  // Topaz: pear cut.
+  topaz: {
+    body: "M12 2C15 6 20 10.5 20 15a8 8 0 0 1-16 0C4 10.5 9 6 12 2z",
+    facets: "M12 8c2 2.5 4 4.5 4 7a4 4 0 0 1-8 0c0-2.5 2-4.5 4-7zM12 2v6M4 15h4M16 15h4M12 23v-4",
+    shine: "M6.5 13c.5-2.5 2.5-5 4.5-7.5L10 11z",
+  },
+  // Pearl: a sphere with its soft sheen, no facets.
+  pearl: {
+    body: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18z",
+    facets: "M5.5 15.5c3 3.5 9.5 3.5 13 0",
+    shine: "M7.5 8.5c1-2 3-3 5-2.5-1.5.5-3 1.8-3.8 3.5z",
+  },
+  // Garnet: the twelve-sided crystal it forms in.
+  garnet: {
+    body: "M12 2l9 5v10l-9 5-9-5V7z",
+    facets: "M3 7l9 5 9-5M12 12v10M7.5 4.5L12 7l4.5-2.5M12 7v5",
+    shine: "M4 8l7 4V7.5z",
+  },
+  // Aquamarine: a long six-sided column.
+  aquamarine: {
+    body: "M7 4l5-2.5L17 4v16l-5 2.5L7 20z",
+    facets: "M7 4l5 2.5L17 4M12 6.5v16",
+    shine: "M8 6l2.5 1.2v12L8 18z",
+  },
+  // Peridot: cushion cut.
+  peridot: {
+    body: "M6.5 2h11A4.5 4.5 0 0 1 22 6.5v11a4.5 4.5 0 0 1-4.5 4.5h-11A4.5 4.5 0 0 1 2 17.5v-11A4.5 4.5 0 0 1 6.5 2z",
+    facets: "M8 8h8v8H8zM3.5 3.5L8 8M20.5 3.5L16 8M20.5 20.5L16 16M3.5 20.5L8 16M12 2v6M12 16v6M2 12h6M16 12h6",
+    shine: "M5 3.5h4.5L8 7H4z",
+  },
+  // Citrine: trillion, a soft triangle.
+  citrine: {
+    body: "M12 2.5c4 6 7 11 9.5 17-6 1.8-13 1.8-19 0 2.5-6 5.5-11 9.5-17z",
+    facets: "M12 9l4 8H8zM12 2.5V9M21.5 19.5L16 17M2.5 19.5L8 17",
+    shine: "M11 5.5L7 13.5l3-1.5z",
+  },
+  // Ruby: round brilliant, seen from above.
+  ruby: {
+    body: "M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20z",
+    facets: "M9 7h6l2 2v6l-2 2H9l-2-2V9zM12 2L9 7M12 2l3 5M22 12l-5-3M22 12l-5 3M12 22l3-5M12 22l-3-5M2 12l5 3M2 12l5-3",
+    shine: "M5.5 6.5L9 7 7 9z",
+  },
+  // Onyx: a polished cabochon with its pale bands.
+  onyx: {
+    body: "M12 4c6 0 10 3.5 10 8s-4 8-10 8S2 16.5 2 12s4-8 10-8z",
+    facets: "M3 10c5 2.5 13 2.5 18 0M3.5 14.5c5 2.5 12 2.5 17 0",
+    shine: "M6.5 7.5c2-1.3 5-1.8 7.5-1.3-2.5.3-5 1-6.5 2.3z",
+    solid: true,
+  },
+  // Rose quartz: a tumbled heart, milky rather than cut.
+  rosequartz: {
+    body: "M12 21C5 16 2 12.5 2 8.5A5 5 0 0 1 12 6a5 5 0 0 1 10 2.5C22 12.5 19 16 12 21z",
+    facets: "M15.5 9.5c1.3 1 1.7 2.6 1 4M13 15.5c.8.3 1.6.2 2.3-.3",
+    shine: "M5 7.5c1-2 3.2-2.6 4.8-1.6-1.6.2-3 1.2-3.6 3z",
+  },
+};
+const GEMS = Object.keys(CUTS);
 // [left %, top %, size px, drift seconds]; spread so most sit in the open paper, a few pass under the cards.
 const SPECKS: [number, number, number, number][] = [
   [22, 7, 22, 19],
@@ -402,12 +479,13 @@ const SPECKS: [number, number, number, number][] = [
   [96, 12, 13, 16],
 ];
 
-// Small cut gems, one of each of the twelve, drifting and turning slowly behind the start screen.
+// Twelve small stones, one of each gem in its own shape, drifting and turning slowly behind the start screen.
 export function GemDust() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
       {GEMS.map((gem, i) => {
         const [left, top, size, seconds] = SPECKS[i] ?? [50, 50, 10, 20];
+        const cut = CUTS[gem] as Cut;
         return (
           <span
             key={gem}
@@ -423,12 +501,14 @@ export function GemDust() {
               animationDelay: `${-i * 2.3}s`,
             }}
           >
-            <svg width={size * 1.2} height={size} viewBox="0 0 24 20" className="drop-shadow-[0_1px_2px_rgb(31_27_22/12%)]" aria-hidden="true">
-              <path d="M5 1h14l5 6-12 13L0 7z" className="fill-gem-wash stroke-current" strokeWidth={1.2} strokeLinejoin="round" />
-              <path d="M0 7h24M5 1l3 6 4-6 4 6 3-6M8 7l4 13 4-13" className="fill-none stroke-current opacity-60" strokeWidth={0.8} strokeLinejoin="round" />
-              <path d="M5 1 8 7H0z" className="fill-white opacity-60" />
+            <svg width={size} height={size} viewBox="0 0 24 24" className="drop-shadow-[0_1px_2px_rgb(31_27_22/12%)]" aria-hidden="true">
+              <path d={cut.body} className={`${cut.solid ? "fill-current" : "fill-gem-wash"} stroke-current`} strokeWidth={1.2} strokeLinejoin="round" />
+              {cut.facets ? (
+                <path d={cut.facets} className={`fill-none ${cut.solid ? "stroke-gem-wash" : "stroke-current"} opacity-55`} strokeWidth={0.8} strokeLinejoin="round" strokeLinecap="round" />
+              ) : null}
+              <path d={cut.shine} className="fill-white opacity-60" />
               <path
-                d="M17 3l.8 1.7L19.5 5.5l-1.7.8L17 8l-.8-1.7-1.7-.8 1.7-.8z"
+                d="M18.5 3l.7 1.5 1.5.7-1.5.7-.7 1.5-.7-1.5-1.5-.7 1.5-.7z"
                 className="fill-white motion-safe:animate-[gem-glint_var(--drift)_ease-in-out_infinite]"
                 style={{ animationDelay: `${-i * 1.1}s` }}
               />
