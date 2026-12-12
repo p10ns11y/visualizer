@@ -1169,15 +1169,29 @@ export function App() {
                     </div>
                   </div>
                 )
-              ) : narrow ? (
-                <ul className="grid min-h-0 flex-1 content-start gap-2 overflow-auto p-3 text-sm">
-                  {sheetNotes.length === 0 ? <li className="text-muted-foreground">Notes you add on this sheet show up here.</li> : null}
-                  {sheetNotes.map((item) => (
-                    <li key={item.id} className="rounded-lg border bg-background px-3 py-2">
-                      {item.text}
-                    </li>
-                  ))}
-                </ul>
+              ) : narrow && role !== "tablet" ? (
+                // A phone sees the sketch it left, read-only, and tweaks it through the box and the questions.
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <CanvasPane
+                    sheet={state.activeSheet}
+                    type={state.type}
+                    items={state.items}
+                    ink={ink}
+                    paper={paper}
+                    appearance={appearance}
+                    readOnly
+                    files={state.files}
+                    onItems={() => {}}
+                  />
+                  <ul className="grid max-h-40 shrink-0 content-start gap-2 overflow-auto border-t p-3 text-sm" aria-label="Notes on this sheet">
+                    {sheetNotes.length === 0 ? <li className="text-muted-foreground">Notes you add on this sheet show up here.</li> : null}
+                    {sheetNotes.map((item) => (
+                      <li key={item.id} className="rounded-lg border bg-background px-3 py-2">
+                        {item.text}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               ) : (
                 <CanvasPane
                   sheet={state.activeSheet}
@@ -1187,6 +1201,7 @@ export function App() {
                   paper={paper}
                   appearance={appearance}
                   penMode={role === "tablet"}
+                  fitWidth={role === "tablet"}
                   onSelection={setSelection}
                   files={state.files}
                   onFiles={(fresh) => setState((current) => ({ ...current, files: { ...current.files, ...fresh } }))}

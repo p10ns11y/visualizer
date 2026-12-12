@@ -7,6 +7,7 @@ import type { BoardFile, SheetItem } from "@p10ns11y/sdk";
 import { FrameIcon, ImageIcon, PointerIcon, WorkflowIcon } from "lucide-react";
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { tabletView } from "./fit";
 import { templateFor, type Skeleton } from "./templates";
 
 type Props = {
@@ -17,6 +18,10 @@ type Props = {
   paper: string;
   appearance: "light" | "dark";
   penMode?: boolean;
+  // Tablet: open at a readable zoom that fills the width.
+  fitWidth?: boolean;
+  // Phone: show the sketch to pan and zoom, with no drawing tools and no edits.
+  readOnly?: boolean;
   files?: Record<string, BoardFile>;
   onItems: (items: SheetItem[]) => void;
   // New pictures dropped or picked onto the canvas; called before onItems.
@@ -111,7 +116,7 @@ const TOOLS = [
   { label: "Laser", hint: "Point at things while you show the board.", icon: PointerIcon, tool: "laser" },
 ] as const;
 
-export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode = false, files = {}, onItems, onFiles, onSelection }: Props) {
+export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode = false, fitWidth = false, readOnly = false, files = {}, onItems, onFiles, onSelection }: Props) {
   const seen = useRef("");
   const picked = useRef("");
   const known = useRef(new Set(Object.keys(files)));
@@ -137,6 +142,7 @@ export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode
       <Excalidraw
         key={`${sheet}-${type ?? "none"}-${paper}-${appearance}-${penMode ? "pen" : "mouse"}`}
         theme={appearance}
+        viewModeEnabled={readOnly}
         handleKeyboardGlobally={false}
         UIOptions={{
           canvasActions: {
@@ -159,6 +165,7 @@ export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode
           api.current = canvas;
           const api_ = canvas;
           // Fit big boards into view, but never blow a small sketch up past 100%.
+          // On a tablet, fill the width at a readable zoom instead of shrinking a tall sketch to fit.
           const fit = () => {
             const content = api_.getSceneElements().filter((element) => !element.isDeleted);
             if (content.length === 0) return;
@@ -168,6 +175,11 @@ export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode
             const right = Math.max(...content.map((e) => Math.max(e.x, e.x + e.width)));
             const top = Math.min(...content.map((e) => Math.min(e.y, e.y + e.height)));
             const bottom = Math.max(...content.map((e) => Math.max(e.y, e.y + e.height)));
+            if (fitWidth) {
+              const view = tabletView({ width, height }, { left, top, right, bottom }, { top: canvasOffsets.top, side: canvasOffsets.left });
+              api_.updateScene({ appState: { zoom: { value: view.zoom as NormalizedZoomValue }, scrollX: view.scrollX, scrollY: view.scrollY } });
+              return;
+            }
             const fitsAtFull = right - left <= (width - 32) * 0.86 && bottom - top <= (height - 112) * 0.86;
             if (fitsAtFull) api_.updateScene({ appState: { zoom: { value: 1 as NormalizedZoomValue } } });
             api_.scrollToContent(content, { fitToViewport: !fitsAtFull, viewportZoomFactor: 0.86, animate: false, canvasOffsets });
@@ -176,6 +188,7 @@ export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode
           window.setTimeout(fit, 280);
         }}
         onChange={(next, appState, binary) => {
+          if (readOnly) return;
           const fresh: Record<string, BoardFile> = {};
           for (const element of next) {
             if (element.type !== "image" || element.isDeleted || !element.fileId || known.current.has(element.fileId)) continue;
@@ -218,14 +231,14 @@ export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode
         }}
       />
     </div>
-      <div className="absolute right-3 bottom-14 z-10 flex flex-col gap-1 rounded-xl bg-card/90 p-1 shadow-soft ring-1 ring-foreground/10 backdrop-blur" role="toolbar" aria-label="Board tools">
+      {readOnly ? null : <div className="absolute right-3 bottom-14 z-10 flex flex-col gap-1 rounded-xl bg-card/90 p-1 shadow-soft ring-1 ring-foreground/10 backdrop-blur" role="toolbar" aria-label="Board tools">
         {TOOLS.map(({ label, hint, icon: Icon, tool }) => (
           <Button key={tool} type="button" variant="ghost" size="sm" className="h-8 justify-start gap-2 px-2 text-xs" title={hint} onClick={() => pickTool(tool)}>
             <Icon />
             {label}
           </Button>
         ))}
-      </div>
+      </div>}
     </div>
   );
 }

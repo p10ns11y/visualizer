@@ -264,6 +264,17 @@
   & [data-slot="segmented-control"] {
     min-height: 48px;
   }
+  /* Excalidraw's tools, Undo, Redo and zoom: its size variables, and a floor for the rules that hard-code 2rem or less. */
+  & .canvas-host .excalidraw {
+    --default-button-size: 44px;
+    --lg-button-size: 44px;
+    --default-icon-size: 1.25rem;
+    --lg-icon-size: 1.25rem;
+    & :is(.ToolIcon__icon, .zoom-button, .undo-redo-buttons button, .dropdown-menu-button) {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
 }
 
 /* Excalidraw, painted with the shadcn tokens. */

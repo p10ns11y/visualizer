@@ -9,7 +9,9 @@ import { routeOf } from "./board-box";
 import { RunnerPanel, runnerPhase, sessionSurface, type RunnerSession } from "./runner-panel";
 
 vi.mock("./canvas-pane", () => ({
-  CanvasPane: (props: { penMode?: boolean }) => <div data-testid="canvas" data-pen={String(props.penMode)} />,
+  CanvasPane: (props: { penMode?: boolean; fitWidth?: boolean; readOnly?: boolean }) => (
+    <div data-testid="canvas" data-pen={String(props.penMode)} data-fit-width={String(props.fitWidth)} data-read-only={String(props.readOnly)} />
+  ),
 }));
 
 describe("deviceRole", () => {
@@ -87,7 +89,53 @@ describe("mobile continues a flow started elsewhere", () => {
     const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;
     expect(stored.items.map((item) => item.text)).toContain("shorter checkout");
   });
+
+  it("shows the sketch it left, read-only, with the notes under it", () => {
+    vi.stubGlobal("matchMedia", media(["(max-width: 720px)"]));
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
+    render(<App />);
+    expect(screen.getByTestId("canvas").dataset.readOnly).toBe("true");
+    expect(screen.getByRole("list", { name: "Notes on this sheet" })).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
 });
+
+describe("tablet canvas", () => {
+  beforeEach(() => sessionStorage.clear());
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
+  });
+
+  it("opens at a readable zoom that fills the width, with the pen on", () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 820 });
+    vi.stubGlobal("matchMedia", media(["(pointer: coarse)"]));
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
+    render(<App />);
+    const canvas = screen.getByTestId("canvas");
+    expect(canvas.dataset.fitWidth).toBe("true");
+    expect(canvas.dataset.pen).toBe("true");
+  });
+
+  it("keeps the full canvas in split view, where the layout is narrow", () => {
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 680 });
+    vi.stubGlobal("matchMedia", media(["(pointer: coarse)", "(max-width: 720px)"]));
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
+    render(<App />);
+    expect(screen.getByTestId("canvas").dataset.readOnly).not.toBe("true");
+  });
+
+  it("sizes Excalidraw's own tools, Undo, Redo and zoom to 44px on touch roles", () => {
+    const css = readFileSync(join(__dirname, "index.css"), "utf8");
+    expect(css).toMatch(/--lg-button-size: 44px/);
+    expect(css).toMatch(/--default-button-size: 44px/);
+    expect(css).toMatch(/\.zoom-button, \.undo-redo-buttons button/);
+  });
+});
+
+function media(matching: string[]) {
+  return (query: string) => ({ matches: matching.includes(query), media: query, addEventListener() {}, removeEventListener() {} });
+}
 
 describe("voice confirmation on screen", () => {
   beforeEach(() => sessionStorage.clear());
