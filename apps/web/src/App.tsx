@@ -1245,7 +1245,7 @@ export function App() {
               className={cn("flex min-h-0 shrink-0 max-md:h-[42vh] max-md:w-full", full && "flex-1 max-md:h-auto")}
               style={{ width: narrow || full ? undefined : sidebarPx }}
             >
-              {agentOpen ? <RunnerPanel handoff={handoffOf(state).json} images={boardImages(state)} full={agentFull} onFull={setAgentFull} /> : (
+              {agentOpen ? <RunnerPanel handoff={handoffOf(state).json} images={boardImages(state)} full={agentFull} deviceRole={role} onFull={setAgentFull} /> : (
               <Sidebar
                 state={state}
                 onAnswer={(id, choice, by) => commit(applyAnswer(state, id, choice, by))}

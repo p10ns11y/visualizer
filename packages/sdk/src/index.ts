@@ -50,10 +50,12 @@ export {
   spokenLabel,
   supports,
   validateSurface,
+  variantFor,
   type ComponentName,
   type DeviceRole,
   type Surface,
   type SurfaceError,
   type SurfaceNode,
   type SurfaceResult,
+  type Variant,
 } from "./surfaces";

@@ -1,4 +1,4 @@
-import { CATALOG, COMPONENT_NAMES, DEVICE_ROLES, MIN_TARGET_PX, spokenLabel, supports, validateSurface } from "./surfaces";
+import { CATALOG, COMPONENT_NAMES, DEVICE_ROLES, MIN_TARGET_PX, spokenLabel, supports, validateSurface, variantFor } from "./surfaces";
 
 const approval = {
   type: "A2UI_SURFACE",
@@ -28,6 +28,10 @@ describe("surface catalog for every device role", () => {
     if (!ask) throw new Error("missing node");
     expect(spokenLabel(ask)).toBe("The agent asks to edit: Edit src/app.ts. Say yes to allow or no to decline.");
     expect(supports(ask, "mobile")).toBe(true);
+  });
+
+  it("gives mobile the compact variant and every other role the full one", () => {
+    expect(DEVICE_ROLES.map(variantFor)).toEqual(DEVICE_ROLES.map((role) => (role === "mobile" ? "compact" : "full")));
   });
 });
 

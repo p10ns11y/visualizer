@@ -114,3 +114,10 @@ export function spokenLabel(node: SurfaceNode): string {
 export function supports(node: SurfaceNode, role: DeviceRole): boolean {
   return CATALOG[node.component].roles.includes(role);
 }
+
+// Mobile draws the compact variant: no secondary detail, actions full width.
+export type Variant = "compact" | "full";
+
+export function variantFor(role: DeviceRole): Variant {
+  return role === "mobile" ? "compact" : "full";
+}

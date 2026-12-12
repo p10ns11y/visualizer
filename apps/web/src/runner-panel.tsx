@@ -1,7 +1,7 @@
 import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
-import { validateSurface, type Surface } from "@p10ns11y/sdk";
+import { validateSurface, type DeviceRole, type Surface } from "@p10ns11y/sdk";
 import { useEffect, useMemo, useState } from "react";
 import { SurfaceView, type SurfaceAction } from "./surface-view";
 
@@ -97,11 +97,13 @@ export function RunnerPanel({
   handoff,
   images = [],
   full = false,
+  deviceRole = "desktop",
   onFull,
 }: {
   handoff: string;
   images?: PromptImage[];
   full?: boolean;
+  deviceRole?: DeviceRole;
   onFull?: (full: boolean) => void;
 }) {
   const [online, setOnline] = useState<boolean | null>(null);
@@ -214,10 +216,10 @@ export function RunnerPanel({
           ) : null}
           {fromAgent.map((agentSurface) => (
             <div key={agentSurface.surfaceId} className="min-w-0" data-surface={agentSurface.surfaceId}>
-              <SurfaceView surface={agentSurface} onAction={approve} />
+              <SurfaceView surface={agentSurface} deviceRole={deviceRole} onAction={approve} />
             </div>
           ))}
-          {surface ? <div className="min-w-0"><SurfaceView surface={surface} onAction={approve} /></div> : null}
+          {surface ? <div className="min-w-0"><SurfaceView surface={surface} deviceRole={deviceRole} onAction={approve} /></div> : null}
         </>
       ) : null}
 
