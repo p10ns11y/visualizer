@@ -35,6 +35,14 @@
     --color-gem-amethyst-light: var(--gem-amethyst-light);
     --color-gem-garnet: var(--gem-garnet);
     --color-gem-garnet-light: var(--gem-garnet-light);
+    --color-gem-peridot: var(--gem-peridot);
+    --color-gem-peridot-light: var(--gem-peridot-light);
+    --color-gem-ruby: var(--gem-ruby);
+    --color-gem-ruby-light: var(--gem-ruby-light);
+    --color-gem-onyx: var(--gem-onyx);
+    --color-gem-onyx-light: var(--gem-onyx-light);
+    --color-gem-rosequartz: var(--gem-rosequartz);
+    --color-gem-rosequartz-light: var(--gem-rosequartz-light);
     --color-sidebar-ring: var(--sidebar-ring);
     --color-sidebar-border: var(--sidebar-border);
     --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -131,6 +139,15 @@
     --gem-amethyst-light: #dacddf;
     --gem-garnet: #6e3336;
     --gem-garnet-light: #edd4d4;
+    --gem-peridot: #5f702c;
+    --gem-peridot-light: #dde3c9;
+    --gem-ruby: #9a3a48;
+    --gem-ruby-light: #e4c9cd;
+    --gem-onyx: #3a3530;
+    --gem-onyx-light: #d6d3ce;
+    /* The sheet declares no mid for rose quartz; this is its glow colour at full strength. */
+    --gem-rosequartz: #9a606c;
+    --gem-rosequartz-light: #dfcdd1;
 }
 
 .dark {
@@ -183,6 +200,14 @@
     --gem-amethyst-light: #37293e;
     --gem-garnet: #bc7173;
     --gem-garnet-light: #3a2426;
+    --gem-peridot: #94a860;
+    --gem-peridot-light: #2b3318;
+    --gem-ruby: #d06d78;
+    --gem-ruby-light: #432528;
+    --gem-onyx: #7f7973;
+    --gem-onyx-light: #332e2a;
+    --gem-rosequartz: #c78693;
+    --gem-rosequartz-light: #40272c;
 }
 
 /* web.css reads --ui-*; point them at the same palette so both agree. */
@@ -216,6 +241,12 @@
 [data-gem="topaz"] { --gem: var(--gem-topaz); --gem-wash: var(--gem-topaz-light); }
 [data-gem="amethyst"] { --gem: var(--gem-amethyst); --gem-wash: var(--gem-amethyst-light); }
 [data-gem="garnet"] { --gem: var(--gem-garnet); --gem-wash: var(--gem-garnet-light); }
+[data-gem="citrine"] { --gem: var(--gem-citrine); --gem-wash: var(--gem-citrine-light); }
+[data-gem="peridot"] { --gem: var(--gem-peridot); --gem-wash: var(--gem-peridot-light); }
+[data-gem="ruby"] { --gem: var(--gem-ruby); --gem-wash: var(--gem-ruby-light); }
+[data-gem="onyx"] { --gem: var(--gem-onyx); --gem-wash: var(--gem-onyx-light); }
+[data-gem="rosequartz"] { --gem: var(--gem-rosequartz); --gem-wash: var(--gem-rosequartz-light); }
+[data-gem="pearl"] { --gem: var(--gem-pearl); --gem-wash: var(--gem-pearl-light); }
 
 /* One gem per stage of the board; the chrome reads text-phase / bg-phase-wash. */
 :root { --phase-edge: var(--gem-pearl); --phase-wash: var(--gem-pearl-light); }
@@ -446,6 +477,27 @@
   0%, 50% { stroke-dashoffset: 100; opacity: 1; }
   64%, 82% { stroke-dashoffset: 0; opacity: 1; }
   94%, 100% { stroke-dashoffset: 0; opacity: 0; }
+}
+@keyframes scene-pick {
+  0%, 40% { transform: translateY(0); }
+  48%, 58% { transform: translateY(11px); }
+  66%, 100% { transform: translateY(0); }
+}
+@keyframes scene-halt {
+  0% { offset-distance: 0%; }
+  40%, 100% { offset-distance: 55%; }
+}
+@keyframes scene-laser {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: -28; }
+}
+@keyframes gem-glint {
+  0%, 70%, 100% { opacity: 0; }
+  78% { opacity: 1; }
+}
+@keyframes gem-float {
+  from { transform: translate(0, 0) rotate(0deg); }
+  to { transform: translate(var(--dx), var(--dy)) rotate(var(--spin)); }
 }
 @keyframes scene-tip {
   0%, 60% { opacity: 0; }

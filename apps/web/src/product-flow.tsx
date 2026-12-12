@@ -105,7 +105,7 @@ const STEPS: Step[] = [
 
 export function ProductFlow() {
   return (
-    <section aria-label="How it works" className="product-flow w-full max-w-4xl" style={{ ["--loop" as string]: LOOP }}>
+    <section aria-label="How it works" className="product-flow relative w-full max-w-4xl" style={{ ["--loop" as string]: LOOP }}>
       <h2 className="mb-3 text-center font-mono text-xs tracking-wide text-muted-foreground uppercase">How it works</h2>
       <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {STEPS.map((step, i) => (

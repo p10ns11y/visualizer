@@ -47,7 +47,7 @@ import { WORKED_EXAMPLES, applyInfra, applyRunnable, applyWorkedExample, example
 import { CanvasPane } from "./canvas-pane";
 import { useDeviceRole } from "./roles";
 import { CURRENT_KEY, keeps, loadProjects, removeProject, saveProjects, titleOf, upsertProject, type Project } from "./projects";
-import { FeatureFloats } from "./feature-floats";
+import { FeatureFloats, GemDust } from "./feature-floats";
 import { ProductFlow } from "./product-flow";
 import { ProjectsSidebar } from "./projects-sidebar";
 import { RunnerPanel } from "./runner-panel";
@@ -1032,8 +1032,9 @@ export function App() {
         {projects.length > 0 ? (
           <ProjectsSidebar projects={projects} gem={(type) => TYPE_GEM[type as AppType] ?? "pearl"} onOpen={openProject} onNew={leaveProject} onRemove={forgetProject} />
         ) : null}
-        <main className="@container relative -mx-3 flex min-h-0 flex-1 flex-col items-center gap-10 overflow-y-auto px-3 pt-[12vh] pb-8">
-          <div className="flex w-full max-w-2xl flex-col items-center gap-6">
+        <main className="@container relative -mx-3 flex min-h-0 flex-1 flex-col items-center gap-10 overflow-x-hidden overflow-y-auto px-3 pt-[12vh] pb-8">
+          <GemDust />
+          <div className="relative flex w-full max-w-2xl flex-col items-center gap-6">
             <div className="grid gap-2 text-center">
               <h1 className="text-4xl tracking-tight text-balance sm:text-5xl">What are you making?</h1>
               <p className="text-muted-foreground">Describe it in a sentence, or start from an example.</p>
@@ -1061,7 +1062,7 @@ export function App() {
           </div>
           <ProductFlow />
           <FeatureFloats />
-          <section ref={typesRef} aria-label="App type" className="grid w-full max-w-3xl gap-6 sm:grid-cols-2">
+          <section ref={typesRef} aria-label="App type" className="relative grid w-full max-w-3xl gap-6 sm:grid-cols-2">
             <div className="grid content-start gap-2">
               <h2 className="font-mono text-xs text-muted-foreground uppercase">Templates</h2>
               {typeChoices(["website", "webApp"], true)}

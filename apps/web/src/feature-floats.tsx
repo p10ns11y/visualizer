@@ -1,12 +1,13 @@
-// Little sketched scenes drawn straight on the paper of the start screen, each acting out one thing
-// people tend to miss. No card around them: a soft wash of the feature's gem sits behind the drawing.
-// On a wide main area they drift in the margins beside the prompt; narrower, they sit in a row.
+// Twelve sketched scenes drawn straight on the paper of the start screen, each acting out one thing
+// people tend to miss, each in one of the twelve gems. No card around them: a soft wash of the gem sits
+// behind the drawing. On a wide main area they sit quietly along both edges at different depths;
+// narrower, the first six sit in a row. Real gems drift behind the whole screen.
 // Motion runs only when the person allows it (motion-safe); otherwise each scene shows its finished picture.
 
-import { HandIcon, PenIcon } from "lucide-react";
+import { HandIcon, MousePointer2Icon, PenIcon } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
 
-type Float = { title: string; line: string; gem: string; side: "left" | "right"; top: string; tilt: number; art: ReactNode };
+type Float = { title: string; line: string; gem: string; art: ReactNode };
 
 // Pair with the RUN class, so the animation only plays under motion-safe.
 const RUN = "motion-safe:[animation:var(--run)]";
@@ -47,15 +48,15 @@ function Rider({ path, name, anchor, children }: { path: string; name: string; a
 
 const PEN_PATH = "M10 44 C22 18 32 18 40 40 S58 56 70 32 S92 12 102 34 S124 50 140 26";
 const PHOTO_PATH = "M14 40 C40 4 92 4 122 30";
+const POINTER_PATH = "M150 60 C120 56 104 40 96 34";
+const STOP_PATH = "M10 34 H150";
+const LASER_PATH = "M18 46 C30 10 70 8 80 30 S120 56 142 18";
 
 const FLOATS: Float[] = [
   {
     title: "Talk to it",
     line: "Say “note to System, cache” and it lands there.",
     gem: "topaz",
-    side: "left",
-    top: "0%",
-    tilt: -2,
     art: (
       <Scene>
         <path d="M6 12q0-8 8-8h38q8 0 8 8v14q0 8-8 8H28l-9 8v-8h-5q-8 0-8-8z" className={LINE} strokeWidth={1.5} />
@@ -86,9 +87,6 @@ const FLOATS: Float[] = [
     title: "Asks before it acts",
     line: "An agent waits for your yes before it writes.",
     gem: "emerald",
-    side: "right",
-    top: "1%",
-    tilt: 2,
     art: (
       <Scene>
         <path d="M14 6h26l10 10v42H14z M40 6v10h10" className={LINE} strokeWidth={1.5} />
@@ -117,9 +115,6 @@ const FLOATS: Float[] = [
     title: "Stays on your machine",
     line: "No account, no key. The agent runs on 127.0.0.1.",
     gem: "sapphire",
-    side: "left",
-    top: "35%",
-    tilt: 1.5,
     art: (
       <Scene>
         <rect x={34} y={4} width={84} height={46} rx={4} className={LINE} strokeWidth={1.5} />
@@ -140,9 +135,6 @@ const FLOATS: Float[] = [
     title: "Draw with a pen",
     line: "On a tablet the pen draws and a finger pans.",
     gem: "aquamarine",
-    side: "right",
-    top: "36%",
-    tilt: -1.5,
     art: (
       <Scene
         over={
@@ -164,9 +156,6 @@ const FLOATS: Float[] = [
     title: "Pictures go along",
     line: "Photos on the board reach agents that can see.",
     gem: "amethyst",
-    side: "left",
-    top: "68%",
-    tilt: -1,
     art: (
       <Scene
         over={
@@ -191,9 +180,6 @@ const FLOATS: Float[] = [
     title: "Undo is one tap",
     line: "Your last change, typed or spoken, goes back in one tap.",
     gem: "garnet",
-    side: "right",
-    top: "69%",
-    tilt: 1,
     art: (
       <Scene>
         <rect x={8} y={24} width={70} height={32} rx={2} className="fill-none stroke-current opacity-30" strokeWidth={1} strokeDasharray="2 3" />
@@ -207,41 +193,249 @@ const FLOATS: Float[] = [
       </Scene>
     ),
   },
+  {
+    title: "Type / for commands",
+    line: "A slash lists what you can do here, and a command becomes a pill.",
+    gem: "citrine",
+    art: (
+      <Scene>
+        <rect x={4} y={4} width={104} height={18} rx={9} className={LINE} strokeWidth={1.25} />
+        <text x={14} y={16} className="fill-current font-mono text-[9px]">/</text>
+        <path d="M20 8v10" className={`${LINE} motion-safe:animate-[flow-blink_1s_steps(1)_infinite]`} strokeWidth={1} />
+        <g className={RUN} style={run("scene-drop")}>
+          <rect x={10} y={26} width={80} height={36} rx={4} className="fill-gem-wash stroke-current" strokeWidth={1} />
+          <rect x={12} y={28} width={76} height={10} rx={2} className={`fill-current opacity-20 ${RUN}`} style={run("scene-pick")} />
+          {["review", "hand off", "note to"].map((word, i) => (
+            <text key={word} x={16} y={36 + i * 11} className="fill-current font-mono text-[7px]">{word}</text>
+          ))}
+        </g>
+        <g className={RUN} style={run("scene-tip")}>
+          <rect x={114} y={6} width={42} height={14} rx={7} className="fill-current" />
+          <text x={135} y={16} textAnchor="middle" className="fill-gem-wash font-mono text-[7px]">review</text>
+        </g>
+      </Scene>
+    ),
+  },
+  {
+    title: "Mermaid turns into shapes",
+    line: "Paste a diagram as text and it lands as boxes you can move.",
+    gem: "peridot",
+    art: (
+      <Scene>
+        <g className={RUN} style={run("scene-ask")}>
+          {["graph LR", "A --> B", "B --> C"].map((line, i) => (
+            <text key={line} x={4} y={18 + i * 12} className="fill-current font-mono text-[7px]">{line}</text>
+          ))}
+        </g>
+        <path d="M48 32h12m-4-4 4 4-4 4" className={`${LINE} opacity-60`} strokeWidth={1.25} />
+        {[66, 98, 130].map((x, i) => (
+          <rect key={x} x={x} y={i === 1 ? 40 : 18} width={24} height={16} rx={3} className={`${LINE} ${RUN}`} strokeWidth={1.5} {...INK} style={run("scene-write", i * 0.2)} />
+        ))}
+        <path d="M90 28l8 14 M122 46l8-14" className={`${LINE} ${RUN}`} strokeWidth={1.25} {...INK} style={run("scene-write", 0.7)} />
+      </Scene>
+    ),
+  },
+  {
+    title: "One plain handoff",
+    line: "Everything you settled goes out as one file any coding agent reads.",
+    gem: "pearl",
+    art: (
+      <Scene>
+        <path d="M10 6h28l8 8v44H10z M38 6v8h8" className={LINE} strokeWidth={1.5} />
+        <text x={28} y={38} textAnchor="middle" className="fill-current font-mono text-[11px]">{"{ }"}</text>
+        {[14, 32, 50].map((y, i) => (
+          <g key={y}>
+            <path d={`M50 32C80 32 96 ${y} 126 ${y}`} className={`${LINE} opacity-60 motion-safe:animate-[scene-dash_1s_linear_infinite]`} strokeWidth={1.25} strokeDasharray="3 4" />
+            <circle cx={134} cy={y} r={6} className={`fill-gem-wash stroke-current ${SELF} ${RUN}`} strokeWidth={1.25} style={run("scene-see", i * 0.4)} />
+          </g>
+        ))}
+      </Scene>
+    ),
+  },
+  {
+    title: "Browser agents ask too",
+    line: "Where the browser offers WebMCP, an agent can work the board, and still asks you first.",
+    gem: "onyx",
+    art: (
+      <Scene
+        over={
+          <Rider path={POINTER_PATH} name="scene-pen" anchor="0% 0%">
+            <MousePointer2Icon className="size-3.5 fill-gem-wash" strokeWidth={1.5} />
+          </Rider>
+        }
+      >
+        <rect x={4} y={4} width={124} height={56} rx={4} className={LINE} strokeWidth={1.5} />
+        <path d="M4 14h124" className={LINE} strokeWidth={1} />
+        {[10, 16, 22].map((x) => (
+          <circle key={x} cx={x} cy={9} r={1.5} className="fill-current opacity-60" />
+        ))}
+        <rect x={70} y={26} width={48} height={14} rx={7} className={`${LINE} opacity-70`} strokeWidth={1.25} />
+        <text x={94} y={36} textAnchor="middle" className="fill-current font-mono text-[7px]">hand off</text>
+        <g className={RUN} style={run("scene-tip")}>
+          <rect x={12} y={22} width={50} height={26} rx={3} className="fill-gem-wash stroke-current" strokeWidth={1} />
+          <text x={37} y={33} textAnchor="middle" className="fill-current text-[7px]">Allow this?</text>
+          <text x={37} y={43} textAnchor="middle" className="fill-current font-mono text-[6px]">yes · no</text>
+        </g>
+      </Scene>
+    ),
+  },
+  {
+    title: "Stop means stop",
+    line: "Once you stop an agent, nothing it sends after that counts.",
+    gem: "ruby",
+    art: (
+      <Scene
+        over={
+          <Rider path={STOP_PATH} name="scene-halt" anchor="50% 50%">
+            <span className="block size-3 rounded-full bg-current" />
+          </Rider>
+        }
+      >
+        <path d={STOP_PATH} className={`${LINE} opacity-30`} strokeWidth={1.25} strokeDasharray="2 4" />
+        <path d="M10 34H90" className={`${LINE} ${RUN}`} strokeWidth={2} {...INK} style={run("scene-ink")} />
+        <g className={RUN} style={run("flow-pop", 3.2, "ease-out")}>
+          <rect x={96} y={8} width={16} height={16} rx={3} className="fill-current" />
+          <rect x={101} y={13} width={6} height={6} rx={1} className="fill-gem-wash" />
+        </g>
+        <text x={120} y={58} className="fill-current font-mono text-[7px] uppercase">stopped</text>
+      </Scene>
+    ),
+  },
+  {
+    title: "Point with a laser",
+    line: "Talking someone through a sketch? A laser trail fades as you go.",
+    gem: "rosequartz",
+    art: (
+      <Scene>
+        <rect x={6} y={18} width={30} height={22} rx={3} className={`${LINE} opacity-50`} strokeWidth={1.25} />
+        <rect x={64} y={6} width={30} height={22} rx={3} className={`${LINE} opacity-50`} strokeWidth={1.25} />
+        <rect x={120} y={36} width={30} height={22} rx={3} className={`${LINE} opacity-50`} strokeWidth={1.25} />
+        <path
+          d={LASER_PATH}
+          className={`${LINE} [filter:drop-shadow(0_0_3px_var(--gem))] ${RUN}`}
+          strokeWidth={2.5}
+          pathLength={100}
+          strokeDasharray="28 100"
+          style={run("scene-laser", 0, "linear", "3s")}
+        />
+      </Scene>
+    ),
+  },
 ];
+
+// Placement on a wide screen: [side, how far in from the edge (0 edge … 1 touching the cards), top, depth].
+const SPOTS: ["left" | "right", number, number, number][] = [
+  ["left", 0.15, 2, 0.95],
+  ["right", 0.35, 3, 0.9],
+  ["left", 0.55, 19, 0.8],
+  ["right", 0.05, 18, 0.85],
+  ["left", 0.05, 35, 0.9],
+  ["right", 0.5, 34, 0.8],
+  ["left", 0.45, 52, 0.78],
+  ["right", 0.15, 51, 0.92],
+  ["left", 0.1, 68, 0.88],
+  ["right", 0.55, 67, 0.78],
+  ["left", 0.5, 84, 0.8],
+  ["right", 0.1, 84, 0.86],
+];
+
+// The cards in the middle are 56rem wide and a scene is 10rem, so (100% - 56rem) / 2 - 10rem is the free margin.
+const inset = (f: number) => `calc(max(0px, (100% - 56rem) / 2 - 10rem) * ${f} + 0.5rem)`;
 
 export function FeatureFloats() {
   return (
     <section
       aria-label="Easy to miss"
-      className="feature-floats grid w-full max-w-4xl grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 lg:grid-cols-3 @5xl:pointer-events-none @5xl:absolute @5xl:inset-x-0 @5xl:top-8 @5xl:block @5xl:h-[27rem] @5xl:max-w-none"
+      className="feature-floats grid w-full max-w-4xl grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 lg:grid-cols-3 @7xl:pointer-events-none @7xl:absolute @7xl:inset-x-0 @7xl:top-4 @7xl:block @7xl:h-[max(calc(100%-2rem),50rem)] @7xl:max-w-none"
       style={{ ["--loop" as string]: "8s" }}
     >
-      <h2 className="col-span-full text-center font-mono text-[11px] tracking-wide text-muted-foreground uppercase @5xl:sr-only">Easy to miss</h2>
-      {FLOATS.map((float, i) => (
-        <figure
-          key={float.title}
-          data-gem={float.gem}
-          className="relative isolate grid w-44 gap-2 @5xl:absolute motion-safe:animate-[float-drift_7s_ease-in-out_infinite]"
-          style={{
-            [float.side]: "1rem",
-            top: float.top,
-            animationDelay: `${-i * 1.3}s`,
-            ["--tilt" as string]: `${float.tilt}deg`,
-          }}
-        >
-          {/* The gem wash the scene sits in, soft enough to read as part of the paper. */}
-          <span
-            className={`pointer-events-none absolute -inset-x-6 -inset-y-5 -z-10 rounded-[50%] bg-gem-wash opacity-60 blur-2xl ${RUN}`}
-            style={run("scene-glow", -i * 0.7, "ease-in-out", "6s")}
-            aria-hidden="true"
-          />
-          {float.art}
-          <figcaption className="grid gap-0.5 pl-1">
-            <span className="font-heading text-lg leading-tight italic">{float.title}</span>
-            <span className="text-xs leading-snug text-muted-foreground">{float.line}</span>
-          </figcaption>
-        </figure>
-      ))}
+      <h2 className="col-span-full text-center font-mono text-[11px] tracking-wide text-muted-foreground uppercase @7xl:sr-only">Easy to miss</h2>
+      {FLOATS.map((float, i) => {
+        const [side, f, top, depth] = SPOTS[i] ?? ["left", 0, 0, 1];
+        return (
+          <figure
+            key={float.title}
+            data-gem={float.gem}
+            className={`group relative isolate w-40 gap-2 @7xl:absolute @7xl:[left:var(--l)] @7xl:[right:var(--r)] @7xl:[top:var(--t)] @7xl:[scale:var(--s)] @7xl:opacity-[var(--o)] motion-safe:animate-[float-drift_9s_ease-in-out_infinite] ${i < 6 ? "grid" : "hidden @7xl:grid"}`}
+            style={{
+              ["--l" as string]: side === "left" ? inset(f) : "auto",
+              ["--r" as string]: side === "right" ? inset(f) : "auto",
+              ["--t" as string]: `${top}%`,
+              ["--s" as string]: depth,
+              ["--o" as string]: (depth - 0.3).toFixed(2),
+              animationDelay: `${-i * 1.7}s`,
+              ["--tilt" as string]: `${(i % 2 ? 1 : -1) * (1 + (i % 3) * 0.5)}deg`,
+            }}
+          >
+            {/* The gem wash the scene sits in, soft enough to read as part of the paper. */}
+            <span
+              className={`pointer-events-none absolute -inset-x-5 -inset-y-4 -z-10 rounded-[50%] bg-gem-wash opacity-50 blur-2xl ${RUN}`}
+              style={run("scene-glow", -i * 0.7, "ease-in-out", "6s")}
+              aria-hidden="true"
+            />
+            {float.art}
+            <figcaption className="grid gap-0.5 pl-1">
+              <span className="font-heading text-lg leading-tight italic">{float.title}</span>
+              <span className="text-xs leading-snug text-muted-foreground">{float.line}</span>
+            </figcaption>
+          </figure>
+        );
+      })}
     </section>
+  );
+}
+
+const GEMS = ["sapphire", "emerald", "amethyst", "topaz", "pearl", "garnet", "aquamarine", "peridot", "citrine", "ruby", "onyx", "rosequartz"];
+// [left %, top %, size px, drift seconds]; spread so most sit in the open paper, a few pass under the cards.
+const SPECKS: [number, number, number, number][] = [
+  [22, 7, 22, 19],
+  [71, 5, 16, 23],
+  [41, 2, 13, 17],
+  [84, 30, 24, 26],
+  [13, 45, 18, 21],
+  [61, 33, 12, 18],
+  [92, 60, 16, 24],
+  [28, 63, 22, 27],
+  [76, 78, 18, 20],
+  [5, 88, 15, 22],
+  [49, 94, 20, 25],
+  [96, 12, 13, 16],
+];
+
+// Small cut gems, one of each of the twelve, drifting and turning slowly behind the start screen.
+export function GemDust() {
+  return (
+    <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
+      {GEMS.map((gem, i) => {
+        const [left, top, size, seconds] = SPECKS[i] ?? [50, 50, 10, 20];
+        return (
+          <span
+            key={gem}
+            data-gem={gem}
+            className="absolute text-gem opacity-85 motion-safe:animate-[gem-float_var(--drift)_ease-in-out_infinite_alternate]"
+            style={{
+              left: `${left}%`,
+              top: `${top}%`,
+              ["--drift" as string]: `${seconds}s`,
+              ["--dx" as string]: `${(i % 2 ? 1 : -1) * (18 + (i % 4) * 9)}px`,
+              ["--dy" as string]: `${(i % 3 ? -1 : 1) * (14 + (i % 5) * 7)}px`,
+              ["--spin" as string]: `${(i % 2 ? 1 : -1) * (25 + i * 6)}deg`,
+              animationDelay: `${-i * 2.3}s`,
+            }}
+          >
+            <svg width={size * 1.2} height={size} viewBox="0 0 24 20" className="drop-shadow-[0_1px_2px_rgb(31_27_22/12%)]" aria-hidden="true">
+              <path d="M5 1h14l5 6-12 13L0 7z" className="fill-gem-wash stroke-current" strokeWidth={1.2} strokeLinejoin="round" />
+              <path d="M0 7h24M5 1l3 6 4-6 4 6 3-6M8 7l4 13 4-13" className="fill-none stroke-current opacity-60" strokeWidth={0.8} strokeLinejoin="round" />
+              <path d="M5 1 8 7H0z" className="fill-white opacity-60" />
+              <path
+                d="M17 3l.8 1.7L19.5 5.5l-1.7.8L17 8l-.8-1.7-1.7-.8 1.7-.8z"
+                className="fill-white motion-safe:animate-[gem-glint_var(--drift)_ease-in-out_infinite]"
+                style={{ animationDelay: `${-i * 1.1}s` }}
+              />
+            </svg>
+          </span>
+        );
+      })}
+    </div>
   );
 }
