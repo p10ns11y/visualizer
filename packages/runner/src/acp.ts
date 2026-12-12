@@ -1,11 +1,12 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createInterface } from "node:readline";
 import { createAcpTranslator, type Permission } from "./acp-translate";
-import type { Adapter, Capabilities, Sink } from "./adapter";
+import type { Adapter, Capabilities, PromptImage, Sink } from "./adapter";
 
 export type AcpAgent = { label: string; command: string; args: readonly string[] };
 
 export const ACP_AGENTS = {
+  claude: { label: "Claude (ACP)", command: "npx", args: ["-y", "@agentclientprotocol/claude-agent-acp@0.114.0"] },
   gemini: { label: "Gemini (ACP)", command: "gemini", args: ["--experimental-acp"] },
 } as const satisfies Record<string, AcpAgent>;
 
@@ -27,6 +28,8 @@ export class AcpAdapter implements Adapter {
   #sessionId?: string;
   #nextId = 1;
   #exited = false;
+  #stopping = false;
+  #takesImages = false;
   readonly #setupTimeoutMs: number;
 
   constructor(agent: AcpAgent, cwd: string, options: { setupTimeoutMs?: number } = {}) {
@@ -46,23 +49,34 @@ export class AcpAdapter implements Adapter {
       this.#emit([{ type: "RUN_ERROR", message: `Could not start ${this.#agent.command}: ${error.message}` }]);
       this.#onExit();
     });
-    await this.#call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } } }, this.#setupTimeoutMs);
+    const init = await this.#call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } } }, this.#setupTimeoutMs);
+    this.#takesImages = (init as { agentCapabilities?: { promptCapabilities?: { image?: unknown } } })?.agentCapabilities?.promptCapabilities?.image === true;
     const session = await this.#call("session/new", { cwd: this.#cwd, mcpServers: [] }, this.#setupTimeoutMs);
     const sessionId = (session as { sessionId?: unknown })?.sessionId;
     if (typeof sessionId !== "string") throw new Error("ACP agent returned no sessionId");
     this.#sessionId = sessionId;
   }
 
-  async prompt(text: string): Promise<void> {
+  async prompt(text: string, images: readonly PromptImage[] = []): Promise<void> {
     this.#emit(this.#translator.started());
     try {
-      const result = await this.#call("session/prompt", { sessionId: this.#sessionId, prompt: [{ type: "text", text }] });
+      const result = await this.#call("session/prompt", { sessionId: this.#sessionId, prompt: this.#blocks(text, images) });
       const reason = (result as { stopReason?: unknown })?.stopReason;
       this.#emit(this.#translator.finished(typeof reason === "string" ? (STOP_REASON[reason] ?? "done") : "done"));
     } catch (error) {
+      if (this.#stopping) return;
       this.#emit([{ type: "RUN_ERROR", message: error instanceof Error ? error.message : "prompt failed" }]);
       if (!this.#exited) this.#emit(this.#translator.finished("done"));
     }
+  }
+
+  // Pictures go as ACP image blocks when the agent says it reads them; otherwise the text says they were left out.
+  #blocks(text: string, images: readonly PromptImage[]): unknown[] {
+    if (images.length === 0) return [{ type: "text", text }];
+    if (!this.#takesImages) {
+      return [{ type: "text", text: `${text}\n\n(${images.length} picture${images.length === 1 ? "" : "s"} on the board were not sent: this agent does not accept images.)` }];
+    }
+    return [{ type: "text", text }, ...images.map((image) => ({ type: "image", mimeType: image.mimeType, data: image.data }))];
   }
 
   answer(requestId: string, allow: boolean): void {
@@ -75,6 +89,7 @@ export class AcpAdapter implements Adapter {
   }
 
   async stop(): Promise<void> {
+    this.#stopping = true;
     if (this.#sessionId) this.#send({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId: this.#sessionId } });
     for (const requestId of [...this.#permissions.keys()]) this.answer(requestId, false);
     this.#child?.kill();
@@ -110,7 +125,7 @@ export class AcpAdapter implements Adapter {
     for (const pending of this.#calls.values()) pending.reject(new Error("agent exited"));
     this.#calls.clear();
     this.#permissions.clear();
-    if (this.#child) this.#emit(this.#translator.finished("exited"));
+    if (this.#child) this.#emit(this.#translator.finished(this.#stopping ? "stopped" : "exited"));
     this.#child = undefined;
   }
 

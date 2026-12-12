@@ -1,3 +1,4 @@
+import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { validateSurface, type Surface } from "@p10ns11y/sdk";
@@ -79,7 +80,19 @@ async function post(path: string, body: unknown): Promise<string> {
 
 const title = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
 
-export function RunnerPanel({ handoff }: { handoff: string }) {
+type PromptImage = { mimeType: string; data: string };
+
+export function RunnerPanel({
+  handoff,
+  images = [],
+  full = false,
+  onFull,
+}: {
+  handoff: string;
+  images?: PromptImage[];
+  full?: boolean;
+  onFull?: (full: boolean) => void;
+}) {
   const [online, setOnline] = useState<boolean | null>(null);
   const [agents, setAgents] = useState<string[]>([]);
   const [agent, setAgent] = useState<string | undefined>();
@@ -89,9 +102,11 @@ export function RunnerPanel({ handoff }: { handoff: string }) {
 
   useEffect(() => {
     let source: EventSource | undefined;
+    let closed = false;
     fetch("/runner/agents")
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error("offline"))))
       .then((body: { agents: string[] }) => {
+        if (closed) return;
         setAgents(body.agents);
         setOnline(true);
         source = new EventSource("/runner/events");
@@ -106,8 +121,13 @@ export function RunnerPanel({ handoff }: { handoff: string }) {
           }
         };
       })
-      .catch(() => setOnline(false));
-    return () => source?.close();
+      .catch(() => {
+        if (!closed) setOnline(false);
+      });
+    return () => {
+      closed = true;
+      source?.close();
+    };
   }, []);
 
   const phase = runnerPhase(online, session);
@@ -125,9 +145,18 @@ export function RunnerPanel({ handoff }: { handoff: string }) {
 
   return (
     <section className="flex h-full w-full min-w-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-foreground/10" aria-label="Local agent" data-lcv="runner" data-phase={phase}>
-      <header className="grid gap-1">
+      <header className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1">
         <h2 className="text-2xl leading-tight tracking-tight">{label || "Local agent"}</h2>
-        <p className="text-sm text-muted-foreground" role="status">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label={full ? "Back to the side" : "Full view"}
+          aria-pressed={full}
+          onClick={() => onFull?.(!full)}
+        >
+          {full ? <Minimize2Icon /> : <Maximize2Icon />}
+        </Button>
+        <p className="col-span-2 text-sm text-muted-foreground" role="status">
           {note || sentence(phase, session)}
         </p>
       </header>
@@ -140,6 +169,18 @@ export function RunnerPanel({ handoff }: { handoff: string }) {
             </Button>
           ))}
         </div>
+      ) : null}
+
+      {(phase === "ready" || phase === "ended") && agent && agents.length > 1 ? (
+        <Segmented
+          label="Agent"
+          value={agent}
+          options={agents.map((name) => ({ value: name, label: title(name) }))}
+          onChange={(name) => {
+            if (name !== agent) void act("/runner/start", { agent: name, mode: session?.mode });
+          }}
+          className="w-full"
+        />
       ) : null}
 
       {phase === "ready" && session ? (
@@ -155,19 +196,36 @@ export function RunnerPanel({ handoff }: { handoff: string }) {
       {showLog && session ? (
         <>
           {session.messages.length > 0 ? (
-            <ol className="grid gap-2 text-sm [&>li]:rounded-lg [&>li]:bg-muted [&>li]:px-3 [&>li]:py-2">
+            <ol className="grid gap-2 text-sm [&>li]:min-w-0 [&>li]:break-words [&>li]:whitespace-pre-wrap [&>li]:rounded-lg [&>li]:bg-muted [&>li]:px-3 [&>li]:py-2">
               {session.messages.map((message) => (
-                <li key={message.id}>{message.text}</li>
+                <li key={message.id}>{message.text.trim().replace(/\n{3,}/g, "\n\n")}</li>
               ))}
             </ol>
           ) : null}
-          {surface ? <SurfaceView surface={surface} onAction={approve} /> : null}
+          {surface ? <div className="min-w-0"><SurfaceView surface={surface} onAction={approve} /></div> : null}
         </>
       ) : null}
 
-      <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t pt-3 empty:hidden">
+      <div className="mt-auto grid border-t text-sm [&_details]:border-b [&_details]:py-2 [&_p]:text-muted-foreground [&_summary]:cursor-pointer [&_summary]:font-medium [&_summary]:outline-none">
+        <details>
+          <summary>ACP</summary>
+          <p>Runs a coding agent on this machine with the handoff.</p>
+          <p>{agents.length > 0 ? `Agents here: ${agents.map(title).join(", ")}` : "No agents found. Start the app with visualizer start."}</p>
+        </details>
+        <details>
+          <summary>MCP</summary>
+          <p className="font-mono text-xs">visualizer start mcp</p>
+          <p>stdio, no port</p>
+        </details>
+        <details>
+          <summary>SDK</summary>
+          <p className="font-mono text-xs">createVisualizer() from @p10ns11y/sdk</p>
+        </details>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-end gap-2 pt-1 empty:hidden">
         {phase === "ready" ? (
-          <Button onClick={() => void act("/runner/prompt", { text: handoff })}>
+          <Button onClick={() => void act("/runner/prompt", { text: handoff, images })}>
             Send the handoff
           </Button>
         ) : null}

@@ -277,40 +277,85 @@
     height: 100%;
   }
 
-  & .excalidraw {
-    --color-primary: var(--primary);
-    --color-primary-darker: var(--primary);
-    --color-primary-darkest: var(--foreground);
-    --color-primary-light: var(--accent);
-    --color-primary-hover: var(--primary);
-    --color-on-primary-container: var(--foreground);
-    --color-surface-primary-container: var(--accent);
-    --color-brand-hover: var(--accent);
-    --color-brand-active: var(--accent);
-    --island-bg-color: var(--popover);
-    --color-surface-lowest: var(--background);
-    --color-surface-low: var(--muted);
-    --color-surface-mid: var(--muted);
-    --color-surface-high: var(--popover);
-    --popup-bg-color: var(--popover);
-    --popup-text-color: var(--popover-foreground);
-    --color-on-surface: var(--foreground);
-    --text-primary-color: var(--foreground);
-    --button-color: var(--foreground);
-    --button-bg: var(--background);
-    --button-hover-bg: var(--accent);
-    --button-selected-bg: var(--accent);
-    --button-selected-hover-bg: var(--accent);
-    --button-border: var(--border);
-    --default-border-color: var(--border);
-    --color-border-outline: var(--border);
-    --focus-highlight-color: var(--ring);
-    --select-highlight-color: var(--ring);
-    --shadow-island: 0 1px 2px rgb(0 0 0 / 0.06), 0 0 0 1px var(--border);
-    font-family: var(--font-sans);
-  }
 
   & :is(.layer-ui__library, .sidebar-trigger, .main-menu-trigger, .help-icon, .HintViewer, .mobile-misc-tools-container) {
     display: none;
   }
+}
+/* Excalidraw, painted with the shadcn tokens. Dialogs (Mermaid, image export) render outside .canvas-host,
+   in Excalidraw's modal container, so they get the same tokens. */
+.canvas-host .excalidraw,
+.excalidraw.excalidraw-modal-container {
+  --color-primary: var(--primary);
+  --color-primary-darker: var(--primary);
+  --color-primary-darkest: var(--foreground);
+  --color-primary-light: var(--accent);
+  --color-primary-hover: var(--primary);
+  --color-on-primary-container: var(--foreground);
+  --color-surface-primary-container: var(--accent);
+  --color-brand-hover: var(--accent);
+  --color-brand-active: var(--accent);
+  --island-bg-color: var(--popover);
+  --color-surface-lowest: var(--background);
+  --color-surface-low: var(--muted);
+  --color-surface-mid: var(--muted);
+  --color-surface-high: var(--popover);
+  --popup-bg-color: var(--popover);
+  --popup-text-color: var(--popover-foreground);
+  --color-on-surface: var(--foreground);
+  --text-primary-color: var(--foreground);
+  --button-color: var(--foreground);
+  --button-bg: var(--background);
+  --button-hover-bg: var(--accent);
+  --button-selected-bg: var(--accent);
+  --button-selected-hover-bg: var(--accent);
+  --button-border: var(--border);
+  --default-border-color: var(--border);
+  --color-border-outline: var(--border);
+  --focus-highlight-color: var(--ring);
+  --select-highlight-color: var(--ring);
+  --shadow-island: 0 1px 2px rgb(0 0 0 / 0.06), 0 0 0 1px var(--border);
+  font-family: var(--font-sans);
+}
+
+.excalidraw.excalidraw-modal-container {
+  & .Modal__background { background: color-mix(in srgb, var(--paper, var(--background)) 70%, transparent); }
+  & .Modal__content .Island { border-radius: var(--radius); background: var(--popover); color: var(--popover-foreground); }
+  & .dialog-mermaid-title { font-family: var(--font-heading); font-weight: 500; }
+  & :is(.ttd-dialog-desc, .ttd-dialog-desc a) { font-style: normal; color: var(--muted-foreground); }
+  & .ttd-dialog-desc a { text-decoration: underline; }
+  & .ttd-dialog-input { border-radius: var(--radius); border-color: var(--border); background: var(--card); color: var(--foreground); }
+  & .ttd-dialog-output-wrapper { border-radius: var(--radius); border-color: var(--border); }
+  & .ttd-dialog-panel-button.excalidraw-button { border-radius: 9999px; background: var(--primary); color: var(--primary-foreground); }
+}
+/* Product flow on the landing page. Each step owns a 2 s slot of a 10 s loop. */
+@keyframes flow-focus {
+  0%, 26%, 100% { box-shadow: 0 0 0 1px rgb(31 27 22 / 6%); transform: none; }
+  3%, 20% { box-shadow: 0 0 0 2px var(--gem), 0 12px 40px rgb(31 27 22 / 10%); transform: translateY(-3px); }
+}
+@keyframes flow-draw {
+  0% { stroke-dashoffset: var(--len); }
+  12%, 90% { stroke-dashoffset: 0; }
+  100% { stroke-dashoffset: var(--len); }
+}
+@keyframes flow-type {
+  0% { max-width: 0; }
+  14%, 92% { max-width: 100%; }
+  100% { max-width: 0; }
+}
+@keyframes flow-blink {
+  50% { opacity: 0; }
+}
+@keyframes flow-pop {
+  0% { transform: scale(0); opacity: 0; }
+  4%, 92% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0); opacity: 0; }
+}
+@keyframes flow-rise {
+  0% { transform: translateY(6px); opacity: 0; }
+  5%, 92% { transform: none; opacity: 1; }
+  100% { opacity: 0; }
+}
+.product-flow * {
+  animation-fill-mode: backwards;
 }

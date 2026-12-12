@@ -6,7 +6,7 @@ const GAP = 16;
 const COL = (BOARD - GAP * 2) / 3;
 
 export type Skeleton = {
-  type: "rectangle" | "text" | "arrow";
+  type: "rectangle" | "text" | "arrow" | "frame" | "image";
   id: string;
   x: number;
   y: number;
@@ -14,6 +14,8 @@ export type Skeleton = {
   height: number;
   label?: string;
   text?: string;
+  frame?: string;
+  file?: string;
 };
 
 function box(id: string, x: number, y: number, width: number, height: number, label: string): Skeleton {

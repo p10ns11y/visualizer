@@ -18,7 +18,15 @@ export type Handoff = {
   words?: Record<string, string>;
   decisions?: { card: string; choice: string; note?: string; by: string; seq: number }[];
   sheets?: HandoffSheet[];
+  screens?: HandoffScreen[];
+  // Pictures on the board; the runner sends their bytes to the agent beside this JSON.
+  images?: HandoffImage[];
 };
+
+export type HandoffImage = { file: string; mimeType: string; sheet: string; frame?: string };
+
+// A frame drawn on a sheet is one screen of the app; the agent builds one screen per frame.
+export type HandoffScreen = { id: string; sheet: string; title: string; contents: string[] };
 
 function sheetKind(id: string): HandoffSheet["kind"] {
   if (id === "app" || id === "system" || id === "connections") return id;
@@ -84,6 +92,8 @@ export function exportHandoff(state: Snapshot, open: string[]): Handoff {
           if (item.text) next.text = item.text;
           if (item.w !== undefined) next.w = item.w;
           if (item.h !== undefined) next.h = item.h;
+          if (item.frame) next.frame = item.frame;
+          if (item.file) next.file = item.file;
           return next;
         }),
     }))
@@ -102,7 +112,32 @@ export function exportHandoff(state: Snapshot, open: string[]): Handoff {
   if (Object.keys(words).length > 0) handoff.words = words;
   if (decisions.length > 0) handoff.decisions = decisions;
   if (sheets.length > 0) handoff.sheets = sheets;
+  const screens = screensOf(sheets);
+  if (screens.length > 0) handoff.screens = screens;
+  const images = state.items
+    .filter((item) => item.kind === "image" && item.file && state.files[item.file])
+    .map((item) => ({
+      file: item.file as string,
+      mimeType: state.files[item.file as string]?.mimeType as string,
+      sheet: item.sheet,
+      ...(item.frame ? { frame: item.frame } : {}),
+    }));
+  if (images.length > 0) handoff.images = images;
   return handoff;
+}
+
+function screensOf(sheets: HandoffSheet[]): HandoffScreen[] {
+  return sheets.flatMap((sheet) =>
+    sheet.items
+      .filter((item) => item.kind === "frame")
+      .sort((a, b) => a.x - b.x || a.y - b.y || a.id.localeCompare(b.id))
+      .map((frame, index) => ({
+        id: frame.id,
+        sheet: sheet.id,
+        title: frame.text?.trim() || `Screen ${index + 1}`,
+        contents: sheet.items.filter((item) => item.frame === frame.id && item.text).map((item) => item.text as string),
+      })),
+  );
 }
 
 export function canonical(value: unknown): string {

@@ -16,7 +16,6 @@ import {
   applyPrompt,
   applySetItems,
   applySheet,
-  applyUnpick,
   applyWords,
   emptySnapshot,
   handoffOf,
@@ -29,6 +28,8 @@ import {
   type Phase,
   type Snapshot,
 } from "@p10ns11y/sdk";
+import { BoardBox, boxText, commandToken } from "./board-box";
+import { createTokenInputController } from "@ui-sdk/react/token-input";
 import { Radio } from "@ui-sdk/react/radio";
 import {
   ArrowUpIcon,
@@ -48,6 +49,9 @@ import { BOILERPLATES, type Boilerplate, type BoilerplateId } from "./boilerplat
 import { WORKED_EXAMPLES, applyInfra, applyRunnable, applyWorkedExample, exampleMatchingPrompt } from "./examples";
 import { CanvasPane } from "./canvas-pane";
 import { useDeviceRole } from "./roles";
+import { CURRENT_KEY, keeps, loadProjects, removeProject, saveProjects, titleOf, upsertProject, type Project } from "./projects";
+import { ProductFlow } from "./product-flow";
+import { ProjectsSidebar } from "./projects-sidebar";
 import { RunnerPanel } from "./runner-panel";
 import { useVoiceCommands } from "./use-voice";
 import { frameLabels, RunView } from "./run-view";
@@ -88,14 +92,15 @@ const FRAME_LABELS = new Set([
   "deployment",
 ]);
 
+// Older builds saved the App template's own frame labels as items. Drop only those; keep every shape,
+// screen, picture and example box the person or an example put there.
 function dropLeakedFrames(state: Snapshot): Snapshot {
   return {
     ...state,
     items: state.items.filter((item) => {
       if (item.sheet !== "app") return true;
-      if (item.kind === "stroke" || item.kind === "arrow" || item.kind === "note") return true;
-      if (item.text && !FRAME_LABELS.has(item.text)) return true;
-      return false;
+      if (item.id.startsWith("tpl-")) return false;
+      return !(item.kind === "text" && !item.id.startsWith("ex-") && item.text !== undefined && FRAME_LABELS.has(item.text));
     }),
   };
 }
@@ -192,6 +197,59 @@ function logLabel(event: string): string {
 }
 
 // Excalidraw's dark theme inverts the canvas, so it always gets the light gem card and ink.
+type Suggestion = { label: string; command: string; fill?: boolean };
+
+// The board's pictures as the runner sends them: base64 without the data: prefix.
+function boardImages(snapshot: Snapshot): { mimeType: string; data: string }[] {
+  return Object.values(snapshot.files)
+    .filter((file) => file.mimeType !== "image/svg+xml")
+    .map((file) => ({ mimeType: file.mimeType, data: file.dataURL.slice(file.dataURL.indexOf(",") + 1) }));
+}
+
+// Keep only the pictures something on the board still shows.
+function withUsedFiles(snapshot: Snapshot): Snapshot {
+  const used = new Set(snapshot.items.flatMap((item) => (item.kind === "image" && item.file ? [item.file] : [])));
+  const files = Object.fromEntries(Object.entries(snapshot.files).filter(([id]) => used.has(id)));
+  return Object.keys(files).length === Object.keys(snapshot.files).length ? snapshot : { ...snapshot, files };
+}
+
+// What the box can do right now, as chips, so nobody has to remember a command.
+function boardSuggestions(state: Snapshot, hasSelection: boolean): Suggestion[] {
+  if (state.flow === "reviewing") {
+    return [
+      { label: "Hand off", command: "hand off" },
+      { label: "Keep editing", command: "edit" },
+    ];
+  }
+  if (state.flow === "handedOff") {
+    return [
+      { label: "Keep editing", command: "edit" },
+      { label: "Start over", command: "start over" },
+    ];
+  }
+  const selected: Suggestion[] = hasSelection
+    ? [
+        { label: "Label this…", command: "label this ", fill: true },
+        { label: "Delete this", command: "delete this" },
+      ]
+    : [];
+  const otherSheets = (["app", "system", "connections"] as const)
+    .filter((sheet) => sheet !== state.activeSheet)
+    .map((sheet) => ({ label: `Note to ${sheet === "app" ? "App" : sheet === "system" ? "System" : "Connections"}…`, command: `note to ${sheet} `, fill: true }));
+  return [...selected, { label: "Review", command: "review" }, ...otherSheets];
+}
+
+function sheetName(state: Snapshot): string {
+  const sheet = state.activeSheet;
+  if (sheet === "app") return "App";
+  if (sheet === "system") return "System";
+  if (sheet === "connections") return "Connections";
+  return state.freehand.find((item) => item.id === sheet)?.title ?? "this sheet";
+}
+
+const PILL_BUTTON =
+  "h-7 gap-1.5 rounded-full border-phase/30 bg-card/70 px-2.5 text-xs text-phase shadow-xs hover:border-phase/60 hover:bg-card hover:text-phase aria-expanded:border-phase aria-expanded:bg-phase aria-expanded:text-primary-foreground";
+
 const CANVAS = { ink: "#1f1b16", paper: "#fff9f0" } as const;
 
 function isNarrow(): boolean {
@@ -257,6 +315,8 @@ export function App() {
   const [panel, setPanel] = useState<"none" | "questions" | "agent">("none");
   const sidebarOpen = panel !== "none";
   const agentOpen = panel === "agent";
+  const [agentFull, setAgentFull] = useState(false);
+  const full = agentOpen && agentFull;
   const [status, setStatus] = useState("");
   const [narrow, setNarrow] = useState(isNarrow);
   const [sidebarPx, setSidebarPx] = useState(() => clampSidebar(Math.round(window.innerWidth * 0.38)));
@@ -267,6 +327,7 @@ export function App() {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const quietUndo = useRef(false);
   const [draft, setDraft] = useState("");
+  const [box] = useState(createTokenInputController);
   const typesRef = useRef<HTMLElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -302,8 +363,56 @@ export function App() {
   const sheets = ["app", "system", "connections", ...state.freehand.map((sheet) => sheet.id)];
 
   useEffect(() => {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(state));
+    try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(state));
+    } catch {
+      setStatus("This board is too big for the browser to keep. Remove a picture to keep working safely.");
+    }
   }, [state]);
+
+  // Every board with a type is a project, saved as it changes, so going back never loses work.
+  const [projects, setProjects] = useState<Project[]>(() => loadProjects(localStorage));
+  const [projectId, setProjectId] = useState<string | undefined>(() => sessionStorage.getItem(CURRENT_KEY) ?? undefined);
+
+  useEffect(() => {
+    if (!keeps(state)) return;
+    const id = projectId ?? crypto.randomUUID();
+    if (!projectId) setProjectId(id);
+    setProjects((list) => {
+      const next = upsertProject(list, id, state, titleOf(state, TYPE_LABEL[state.type as keyof typeof TYPE_LABEL]), Date.now());
+      if (!saveProjects(localStorage, next)) setStatus("Browser storage is full. Remove an old project or a picture so this board is kept.");
+      return next;
+    });
+  }, [state, projectId]);
+
+  useEffect(() => {
+    if (projectId) sessionStorage.setItem(CURRENT_KEY, projectId);
+    else sessionStorage.removeItem(CURRENT_KEY);
+  }, [projectId]);
+
+  function leaveProject() {
+    setAddOpen(false);
+    setUndo(null);
+    setStatus("");
+    setProjectId(undefined);
+    setState(emptySnapshot());
+  }
+
+  function openProject(project: Project) {
+    setUndo(null);
+    setStatus("");
+    setFace("board");
+    setProjectId(project.id);
+    setState(project.snapshot);
+  }
+
+  function forgetProject(project: Project) {
+    setProjects((list) => {
+      const next = removeProject(list, project.id);
+      saveProjects(localStorage, next);
+      return next;
+    });
+  }
 
   useEffect(() => {
     applyTheme(theme);
@@ -455,11 +564,16 @@ export function App() {
   }
 
   // On the board the box takes commands; anything that is not a command becomes a note on this sheet.
-  function submitDraft() {
-    const text = draft.trim();
-    if (!text) return;
+  function sendDraft(text: string) {
     voice.run(voice.recognises(text) ? text : `note ${text}`);
     setDraft("");
+  }
+
+  function submitDraft() {
+    const text = boxText(box.getValue());
+    if (!text) return;
+    sendDraft(text);
+    box.clear();
   }
 
   function continueIdea() {
@@ -478,6 +592,35 @@ export function App() {
           addFiles(event.dataTransfer.files);
         }}
       >
+        {!studio && !voice.pending ? (
+          <fieldset className="flex min-w-0 flex-wrap gap-1.5 empty:hidden" aria-label="Suggestions">
+            {boardSuggestions(state, selection.length > 0)
+              .filter((chip) => {
+                const typed = draft.trim().toLowerCase();
+                return !typed || chip.command.startsWith(typed) || chip.label.toLowerCase().startsWith(typed);
+              })
+              .map((chip) => (
+                <Button
+                  key={chip.command}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-7 rounded-full bg-card px-3 text-xs"
+                  onClick={() => {
+                    if (chip.fill) {
+                      box.setValue([commandToken(chip), " "]);
+                      box.focus({ at: "end" });
+                      return;
+                    }
+                    voice.run(chip.command);
+                    box.clear();
+                  }}
+                >
+                  {chip.label}
+                </Button>
+              ))}
+          </fieldset>
+        ) : null}
         <div className="flex flex-wrap gap-1.5 empty:hidden">
           {state.attachments.map((file) => (
             <Badge key={`${file.name}-${file.size}`} variant="secondary">
@@ -508,18 +651,26 @@ export function App() {
           >
             {addOpen ? <XIcon /> : <PlusIcon />}
           </Button>
-          <textarea
-            className={cn(
-              "max-h-40 min-h-8 flex-1 resize-none bg-transparent px-1 py-1.5 text-sm leading-5 outline-none [field-sizing:content] placeholder:text-muted-foreground",
-              studio && "text-base",
-            )}
-            aria-label={studio ? "Describe the idea" : "Tell the board"}
-            placeholder={studio ? "What are you making?" : "Add a note, or say “review”"}
-            value={studio ? state.text : draft}
-            rows={1}
-            onChange={(event) => (studio ? commit(applyPrompt(state, event.target.value)) : setDraft(event.target.value))}
-            onKeyDown={enterIdea}
-          />
+          {studio ? (
+            <textarea
+              className="max-h-40 min-h-8 flex-1 resize-none bg-transparent px-1 py-1.5 text-base leading-5 outline-none [field-sizing:content] placeholder:text-muted-foreground"
+              aria-label="Describe the idea"
+              placeholder="What are you making?"
+              value={state.text}
+              rows={1}
+              onChange={(event) => commit(applyPrompt(state, event.target.value))}
+              onKeyDown={enterIdea}
+            />
+          ) : (
+            <BoardBox
+              controller={box}
+              commands={boardSuggestions(state, selection.length > 0)}
+              placeholder="Write a note, or type / for commands"
+              onText={setDraft}
+              onSend={sendDraft}
+              onPaste={addFiles}
+            />
+          )}
           <input
             ref={fileRef}
             type="file"
@@ -559,6 +710,11 @@ export function App() {
             </Button>
           </div>
         </div>
+        {!studio && draft.trim() ? (
+          <p className="px-1 text-xs text-muted-foreground" data-name="dock-hint">
+            {voice.recognises(draft.trim()) ? "Enter runs this." : `Enter adds this as a note on ${sheetName(state)}.`}
+          </p>
+        ) : null}
         <p className="flex min-h-8 flex-wrap items-center gap-2 px-1 text-sm text-muted-foreground empty:hidden" role="status">
           {status}
           {!studio && voice.pending ? (
@@ -918,16 +1074,12 @@ export function App() {
               variant="outline"
               size="icon"
               aria-label="Back to the start"
-              onClick={() => {
-                setAddOpen(false);
-                const left = applyUnpick(state);
-                commit({ ...left, state: withoutExamples(left.state) });
-              }}
+              onClick={leaveProject}
             >
               <ChevronLeftIcon />
             </Button>
             <div
-              className="flex h-8 items-center gap-1 rounded-full border border-phase bg-phase-wash pr-0.5 pl-3 text-phase transition-colors duration-200 ease-(--ease-gem) [&_button]:text-phase [&_button[aria-expanded=true]]:bg-card"
+              className="flex h-8 items-center gap-1 rounded-full border border-phase bg-phase-wash pr-0.5 pl-3 text-phase transition-colors duration-200 ease-(--ease-gem) "
               data-chrome
             >
               <span className="size-2 rounded-full bg-phase ring-4 ring-phase/20" aria-hidden="true" />
@@ -941,21 +1093,25 @@ export function App() {
               <Button
                 ref={toggleRef}
                 variant="ghost"
-                size="icon-sm"
+                size="sm"
+                className={PILL_BUTTON}
                 aria-label="Questions"
                 aria-expanded={panel === "questions"}
                 onClick={() => setPanel((open) => (open === "questions" ? "none" : "questions"))}
               >
                 <PanelRightIcon />
+                <span className="max-sm:hidden">Questions</span>
               </Button>
               <Button
                 variant="ghost"
-                size="icon-sm"
+                size="sm"
+                className={PILL_BUTTON}
                 aria-label="Local agent"
                 aria-expanded={agentOpen}
                 onClick={() => setPanel((open) => (open === "agent" ? "none" : "agent"))}
               >
                 <TerminalIcon />
+                <span className="max-sm:hidden">Agent</span>
               </Button>
             </div>
           </div>
@@ -966,6 +1122,10 @@ export function App() {
       </header>
 
       {state.type ? null : (
+        <div className="flex min-h-0 flex-1 gap-3 max-md:flex-col">
+        {projects.length > 0 ? (
+          <ProjectsSidebar projects={projects} gem={(type) => TYPE_GEM[type as AppType] ?? "pearl"} onOpen={openProject} onNew={leaveProject} onRemove={forgetProject} />
+        ) : null}
         <main className="-mx-3 flex min-h-0 flex-1 flex-col items-center gap-10 overflow-y-auto px-3 pt-[12vh] pb-8">
           <div className="flex w-full max-w-2xl flex-col items-center gap-6">
             <div className="grid gap-2 text-center">
@@ -993,6 +1153,7 @@ export function App() {
               ))}
             </div>
           </div>
+          <ProductFlow />
           <section ref={typesRef} aria-label="App type" className="grid w-full max-w-3xl gap-6 sm:grid-cols-2">
             <div className="grid content-start gap-2">
               <h2 className="font-mono text-xs text-muted-foreground uppercase">Templates</h2>
@@ -1026,6 +1187,7 @@ export function App() {
             ) : null}
           </section>
         </main>
+        </div>
       )}
 
       {state.type ? (
@@ -1035,7 +1197,7 @@ export function App() {
           </section>
           <div className="flex min-h-0 flex-1 gap-3 max-md:flex-col">
             <section
-              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10"
+              className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10", full && "hidden")}
               data-lcv="preview"
               aria-label={!showRun ? "Canvas" : face === "code" ? "Code" : "Preview"}
             >
@@ -1114,19 +1276,21 @@ export function App() {
                   appearance={appearance}
                   penMode={role === "tablet"}
                   onSelection={setSelection}
+                  files={state.files}
+                  onFiles={(fresh) => setState((current) => ({ ...current, files: { ...current.files, ...fresh } }))}
                   onItems={(items) => {
                     const sheet = state.activeSheet;
                     const drawn = items.filter((item) => !item.id.startsWith("ex-"));
                     setState((current) => {
                       if (current.activeSheet !== sheet) return current;
                       const examples = current.items.filter((item) => item.sheet === sheet && item.id.startsWith("ex-"));
-                      return applySetItems(current, sheet, [...examples, ...drawn]).state;
+                      return withUsedFiles(applySetItems(current, sheet, [...examples, ...drawn]).state);
                     });
                   }}
                 />
               )}
             </section>
-          {sidebarOpen && !narrow ? (
+          {sidebarOpen && !narrow && !full ? (
             // biome-ignore lint/a11y/useSemanticElements: a focusable window splitter needs role="separator" on a div; <hr> cannot take focus.
             <div
               className="-mx-2 w-1 shrink-0 cursor-col-resize self-stretch rounded-full outline-none transition-colors hover:bg-border focus-visible:bg-ring"
@@ -1155,8 +1319,11 @@ export function App() {
             />
           ) : null}
           {sidebarOpen ? (
-            <div className="flex min-h-0 shrink-0 max-md:h-[42vh] max-md:w-full" style={{ width: narrow ? undefined : sidebarPx }}>
-              {agentOpen ? <RunnerPanel handoff={handoffOf(state).json} /> : (
+            <div
+              className={cn("flex min-h-0 shrink-0 max-md:h-[42vh] max-md:w-full", full && "flex-1 max-md:h-auto")}
+              style={{ width: narrow || full ? undefined : sidebarPx }}
+            >
+              {agentOpen ? <RunnerPanel handoff={handoffOf(state).json} images={boardImages(state)} full={agentFull} onFull={setAgentFull} /> : (
               <Sidebar
                 state={state}
                 onAnswer={(id, choice, by) => commit(applyAnswer(state, id, choice, by))}

@@ -78,7 +78,7 @@ export const OPS = {
       sheetIds(state).includes(sheet)
         ? applyAddItem(state, sheet, { kind: "note", text, at: { x, y } })
         : { state, error: `Unknown sheet: ${sheet}` },
-    said: ({ text }) => `Note added: ${text}.`,
+    said: ({ sheet, text }) => `Note added to ${SHEET_NAME[sheet] ?? "this sheet"}: ${text}.`,
   }),
   items_label: op({
     summary: "Relabel canvas items, such as the ones selected with a pen.",
@@ -159,6 +159,8 @@ export function applyOp(state: Snapshot, call: OpCall): ApplyResult {
 export function gateOf(call: OpCall): Gate {
   return OPS[call.name].gate;
 }
+
+const SHEET_NAME: Record<string, string> = { app: "App", system: "System", connections: "Connections" };
 
 export function saidOf(call: OpCall): string {
   return (OPS[call.name] as OpSpec<z.ZodType>).said(call.input);

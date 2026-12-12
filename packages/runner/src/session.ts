@@ -95,7 +95,7 @@ export function reduce(session: Session, event: AgUiEvent): Session {
         ? session
         : { ...session, tools: [...session.tools, { id: event.toolCallId, title: event.title, kind: event.kind, status: "running" }] };
     case "TOOL_CALL_END":
-      return { ...session, tools: session.tools.map((t) => (t.id === event.toolCallId ? { ...t, status: event.status } : t)) };
+      return { ...session, tools: session.tools.map((t) => (t.id === event.toolCallId ? { ...t, status: event.status, title: event.title ?? t.title } : t)) };
     case "APPROVAL_REQUEST": {
       if (!isOpen(session) || session.approvals.some((a) => a.requestId === event.requestId)) return session;
       const auto = policy(session.mode, event.kind) === "allow";
@@ -117,6 +117,7 @@ export function reduce(session: Session, event: AgUiEvent): Session {
         ),
       };
     case "RUN_FINISHED": {
+      if (!isOpen(session)) return session;
       const status: Status = event.reason === "done" ? "finished" : event.reason;
       return { ...session, status, approvals: closePending(session.approvals) };
     }

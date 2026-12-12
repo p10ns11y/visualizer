@@ -13,7 +13,7 @@ const Wire = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("TEXT_MESSAGE_CONTENT"), messageId: id, delta: z.string() }),
   z.strictObject({ type: z.literal("TEXT_MESSAGE_END"), messageId: id }),
   z.strictObject({ type: z.literal("TOOL_CALL_START"), toolCallId: id, title: z.string().min(1), kind: z.enum(APPROVAL_KINDS) }),
-  z.strictObject({ type: z.literal("TOOL_CALL_END"), toolCallId: id, status: z.enum(["done", "failed"]) }),
+  z.strictObject({ type: z.literal("TOOL_CALL_END"), toolCallId: id, status: z.enum(["done", "failed"]), title: z.string().min(1).optional() }),
   z.strictObject({
     type: z.literal("APPROVAL_REQUEST"),
     requestId: id,

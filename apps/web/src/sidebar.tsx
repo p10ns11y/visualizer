@@ -188,23 +188,6 @@ export function Sidebar(props: Props) {
           </pre>
         </section>
       ) : null}
-      <div className="mt-auto grid border-t text-sm [&_details]:border-b [&_details]:py-2 [&_p]:text-muted-foreground [&_summary]:cursor-pointer [&_summary]:font-medium [&_summary]:outline-none">
-        <details>
-          <summary>SDK</summary>
-          <p>createVisualizer() from @p10ns11y/sdk</p>
-        </details>
-        <details>
-          <summary>MCP</summary>
-          <p>visualizer start mcp</p>
-          <p>stdio, no port</p>
-        </details>
-        <details>
-          <summary>ACP</summary>
-          <p>A harness starts from this machine after you pick one.</p>
-          <p>No harness is configured.</p>
-          <p>127.0.0.1:4317</p>
-        </details>
-      </div>
       </div>
       <Separator />
       <div className="flex flex-wrap items-center justify-end gap-2 p-3">

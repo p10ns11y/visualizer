@@ -171,3 +171,19 @@ describe("session invariants", () => {
     );
   });
 });
+
+describe("ACP translation", () => {
+  it("a tool's title follows the agent's later, more specific title", async () => {
+    const { createAcpTranslator } = await import("./acp-translate");
+    const t = createAcpTranslator(() => "s");
+    const note = (update: object) => ({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });
+    t.fromAgent(note({ sessionUpdate: "tool_call", toolCallId: "c1", title: "Terminal", kind: "execute" }));
+    t.fromAgent(note({ sessionUpdate: "tool_call_update", toolCallId: "c1", title: "`ls -la`" }));
+    const end = t.fromAgent(note({ sessionUpdate: "tool_call_update", toolCallId: "c1", status: "completed" }));
+    expect(end.events).toEqual([{ type: "TOOL_CALL_END", toolCallId: "c1", status: "done", title: "`ls -la`" }]);
+    let session = startSession({ label: "t", modes: ["supervised"] });
+    session = reduce(session, { type: "TOOL_CALL_START", toolCallId: "c1", title: "Terminal", kind: "command" });
+    session = reduce(session, end.events[0] as AgUiEvent);
+    expect(session.tools[0]).toMatchObject({ title: "`ls -la`", status: "done" });
+  });
+});

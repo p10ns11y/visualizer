@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { matchedType, orderedTypes } from "./catalog";
 import { createVisualizer, handoffOf, runPrompt } from "./apply";
-import { hashMaterial } from "./handoff";
+import { exportHandoff, hashMaterial } from "./handoff";
 import { boardMachine, stepMachine } from "./machine";
 import { openIds, progress, startPhase } from "./phase";
 import { restoreSession } from "./session";
@@ -13,6 +13,26 @@ function sha(value: string): string {
 }
 
 describe("handoff", () => {
+  it("turns each frame into a named screen, left to right, with the words inside it", () => {
+    const state = {
+      ...emptySnapshot(),
+      items: [
+        { id: "f2", sheet: "app", kind: "frame" as const, text: "Dashboard", x: 600, y: 0, w: 400, h: 300 },
+        { id: "f1", sheet: "app", kind: "frame" as const, x: 0, y: 0, w: 400, h: 300 },
+        { id: "t1", sheet: "app", kind: "text" as const, text: "Email", x: 20, y: 40, frame: "f1" },
+        { id: "t2", sheet: "app", kind: "text" as const, text: "Balance", x: 620, y: 40, frame: "f2" },
+        { id: "t3", sheet: "app", kind: "text" as const, text: "Outside", x: 20, y: 400 },
+      ],
+    };
+    const handoff = exportHandoff(state, []);
+    expect(handoff.screens).toEqual([
+      { id: "f1", sheet: "app", title: "Screen 1", contents: ["Email"] },
+      { id: "f2", sheet: "app", title: "Dashboard", contents: ["Balance"] },
+    ]);
+    expect(handoff.sheets?.[0]?.items.find((item) => item.id === "t1")?.frame).toBe("f1");
+    expect(exportHandoff({ ...state, items: state.items.filter((item) => item.kind !== "frame") }, []).screens).toBeUndefined();
+  });
+
   it("does not let free text pick a type", () => {
     const visualizer = createVisualizer();
     visualizer.prompt("a bakery order web app");

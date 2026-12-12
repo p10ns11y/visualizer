@@ -33,8 +33,12 @@ export type Suggestion = {
 export type SheetItem = {
   id: string;
   sheet: string;
-  kind: "note" | "text" | "shape" | "arrow" | "stroke";
+  kind: "note" | "text" | "shape" | "arrow" | "stroke" | "frame" | "image";
   text?: string;
+  // The screen (frame) this item sits in.
+  frame?: string;
+  // For an image: the id of its file in `files`.
+  file?: string;
   x: number;
   y: number;
   w?: number;
@@ -64,7 +68,11 @@ export type Snapshot = {
   acp: Acp;
   log: { event: string; seq: number }[];
   seq: number;
+  // Pictures placed on the canvas, by file id, as data URLs.
+  files: Record<string, BoardFile>;
 };
+
+export type BoardFile = { mimeType: string; dataURL: string };
 
 export function emptySnapshot(): Snapshot {
   return {
@@ -84,5 +92,6 @@ export function emptySnapshot(): Snapshot {
     acp: "idle",
     log: [],
     seq: 0,
+    files: {},
   };
 }

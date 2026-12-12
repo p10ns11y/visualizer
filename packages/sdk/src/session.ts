@@ -3,8 +3,15 @@ import { z } from "zod";
 import { APP_TYPES } from "./catalog";
 import { emptySnapshot, type Snapshot } from "./types";
 
+// One picture stays under ~2 MB once encoded; the whole board must fit in browser storage.
+const BoardFileSchema = z.object({
+  mimeType: z.string().regex(/^image\/(png|jpeg|gif|webp|svg\+xml)$/),
+  dataURL: z.string().startsWith("data:image/").max(2_800_000),
+});
+
 export const SnapshotSchema = z.object({
   version: z.literal(1),
+  files: z.record(z.string(), BoardFileSchema).default({}),
   text: z.string().max(4000),
   attachments: z
     .array(z.object({ name: z.string(), type: z.string(), size: z.number(), lost: z.boolean() }))
@@ -34,8 +41,10 @@ export const SnapshotSchema = z.object({
     z.object({
       id: z.string(),
       sheet: z.string(),
-      kind: z.enum(["note", "text", "shape", "arrow", "stroke"]),
+      kind: z.enum(["note", "text", "shape", "arrow", "stroke", "frame", "image"]),
       text: z.string().optional(),
+      frame: z.string().optional(),
+      file: z.string().optional(),
       x: z.number(),
       y: z.number(),
       w: z.number().optional(),

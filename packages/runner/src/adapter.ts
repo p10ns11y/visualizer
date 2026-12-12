@@ -8,10 +8,13 @@ export type Capabilities = {
 
 export type Sink = (raw: unknown) => void;
 
+// A picture from the board, base64 without the data: prefix.
+export type PromptImage = { mimeType: string; data: string };
+
 export interface Adapter {
   readonly capabilities: Capabilities;
   start(sink: Sink): Promise<void>;
-  prompt(text: string): Promise<void>;
+  prompt(text: string, images?: readonly PromptImage[]): Promise<void>;
   answer(requestId: string, allow: boolean): void;
   stop(): Promise<void>;
 }

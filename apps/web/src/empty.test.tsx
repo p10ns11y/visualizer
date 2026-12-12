@@ -10,6 +10,7 @@ describe("first paint", () => {
   beforeEach(() => {
     sessionStorage.clear();
     localStorage.removeItem("visualizer:theme");
+    localStorage.removeItem("visualizer:projects:v1");
     delete document.documentElement.dataset.theme;
   });
 
@@ -23,6 +24,21 @@ describe("first paint", () => {
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(document.querySelector("[data-chrome]")).toBeNull();
     expect(screen.queryByRole("complementary", { name: "Questions" })).toBeNull();
+  });
+
+  it("Back keeps the board as a project that opens again from the start screen", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Monthbook, Web app" }));
+    await user.click(screen.getByRole("button", { name: "Back to the start" }));
+    const projects = screen.getByRole("complementary", { name: "Projects" });
+    const open = within(within(projects).getByRole("region", { name: "In progress" })).getAllByRole("button")[0] as HTMLElement;
+    expect(open.textContent).toMatch(/Web app/);
+    expect((screen.getByRole("textbox", { name: "Describe the idea" }) as HTMLTextAreaElement).value).toBe("");
+    await user.click(open);
+    expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
+    expect(document.querySelector("[data-chrome]")).not.toBeNull();
   });
 
   it("Enter opens the board and keeps the idea", async () => {

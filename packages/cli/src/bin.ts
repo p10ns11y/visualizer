@@ -53,6 +53,7 @@ export function webRoot(): string {
 export function runnerAgents(cwd: string): Record<string, AdapterFactory> {
   return {
     replay: () => new ReplayAdapter([...ACP_SESSION]),
+    claude: () => new AcpAdapter(ACP_AGENTS.claude, cwd),
     gemini: () => new AcpAdapter(ACP_AGENTS.gemini, cwd),
   };
 }

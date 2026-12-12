@@ -1,8 +1,12 @@
 import { convertToExcalidrawElements, Excalidraw } from "@excalidraw/excalidraw";
 import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
-import type { SheetItem } from "@p10ns11y/sdk";
+import type { FileId } from "@excalidraw/excalidraw/element/types";
+import type { BinaryFiles, ExcalidrawImperativeAPI, NormalizedZoomValue } from "@excalidraw/excalidraw/types";
+import type { BoardFile, SheetItem } from "@p10ns11y/sdk";
+import { FrameIcon, ImageIcon, PointerIcon, WorkflowIcon } from "lucide-react";
 import { useRef } from "react";
+import { Button } from "@/components/ui/button";
 import { templateFor, type Skeleton } from "./templates";
 
 type Props = {
@@ -13,7 +17,10 @@ type Props = {
   paper: string;
   appearance: "light" | "dark";
   penMode?: boolean;
+  files?: Record<string, BoardFile>;
   onItems: (items: SheetItem[]) => void;
+  // New pictures dropped or picked onto the canvas; called before onItems.
+  onFiles?: (files: Record<string, BoardFile>) => void;
   onSelection?: (ids: string[]) => void;
 };
 
@@ -21,7 +28,10 @@ function userSkeletons(items: SheetItem[], sheet: string): Skeleton[] {
   return items
     .filter((item) => item.sheet === sheet)
     .map((item) => ({
-      type: item.kind === "arrow" ? "arrow" : item.kind === "text" || item.kind === "note" ? "text" : "rectangle",
+      type:
+        item.kind === "frame" ? "frame" : item.kind === "image" ? "image" : item.kind === "arrow" ? "arrow" : item.kind === "text" || item.kind === "note" ? "text" : "rectangle",
+      frame: item.frame,
+      file: item.file,
       id: item.id,
       x: item.x,
       y: item.y,
@@ -33,6 +43,13 @@ function userSkeletons(items: SheetItem[], sheet: string): Skeleton[] {
 }
 
 function toSkeleton(shape: Skeleton, ink: string): ExcalidrawElementSkeleton {
+  const inFrame = shape.frame ? { frameId: shape.frame } : {};
+  if (shape.type === "frame") {
+    return { type: "frame", id: shape.id, x: shape.x, y: shape.y, width: shape.width, height: shape.height, name: shape.text, children: [] };
+  }
+  if (shape.type === "image" && shape.file) {
+    return { type: "image", id: shape.id, x: shape.x, y: shape.y, width: shape.width, height: shape.height, fileId: shape.file as FileId, status: "saved", ...inFrame };
+  }
   if (shape.type === "text") {
     return {
       type: "text",
@@ -45,6 +62,7 @@ function toSkeleton(shape: Skeleton, ink: string): ExcalidrawElementSkeleton {
       strokeColor: ink,
       fontSize: 20,
       fontFamily: 2,
+      ...inFrame,
     };
   }
   if (shape.type === "arrow") {
@@ -57,6 +75,7 @@ function toSkeleton(shape: Skeleton, ink: string): ExcalidrawElementSkeleton {
       height: shape.height,
       strokeColor: ink,
       roughness: 0,
+      ...inFrame,
     };
   }
   return {
@@ -69,6 +88,7 @@ function toSkeleton(shape: Skeleton, ink: string): ExcalidrawElementSkeleton {
     strokeColor: ink,
     roughness: 0,
     ...(shape.label ? { label: { text: shape.label, fontSize: 22, fontFamily: 2 } } : {}),
+    ...inFrame,
   };
 }
 
@@ -83,15 +103,36 @@ function templateEcho(element: { id: string }): boolean {
   return record.customData?.template === true;
 }
 
-export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode = false, onItems, onSelection }: Props) {
+// The tools a person needs most, named, instead of hidden under Excalidraw's "More tools".
+const TOOLS = [
+  { label: "Screen", hint: "Draw a frame; each frame is one screen of the app.", icon: FrameIcon, tool: "frame" },
+  { label: "Image", hint: "Add a screenshot or a photo of a paper sketch.", icon: ImageIcon, tool: "image" },
+  { label: "Diagram", hint: "Type a mermaid flow and get shapes.", icon: WorkflowIcon, tool: "mermaid" },
+  { label: "Laser", hint: "Point at things while you show the board.", icon: PointerIcon, tool: "laser" },
+] as const;
+
+export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode = false, files = {}, onItems, onFiles, onSelection }: Props) {
   const seen = useRef("");
   const picked = useRef("");
+  const known = useRef(new Set(Object.keys(files)));
+  const api = useRef<ExcalidrawImperativeAPI | null>(null);
+  const initialFiles: BinaryFiles = Object.fromEntries(
+    Object.entries(files).map(([id, file]) => [id, { id: id as FileId, mimeType: file.mimeType as BinaryFiles[string]["mimeType"], dataURL: file.dataURL as BinaryFiles[string]["dataURL"], created: 0 }]),
+  );
+
+  function pickTool(tool: (typeof TOOLS)[number]["tool"]) {
+    const canvas = api.current;
+    if (!canvas) return;
+    if (tool === "mermaid") canvas.updateScene({ appState: { openDialog: { name: "ttd", tab: "mermaid" } } });
+    else canvas.setActiveTool({ type: tool });
+  }
   const elements = convertToExcalidrawElements(
     [...templateFor(sheet, type, items), ...userSkeletons(items, sheet)].map((shape) => toSkeleton(shape, ink)),
     { regenerateIds: false },
   );
 
   return (
+    <div className="relative flex min-h-0 flex-1 flex-col">
     <div className="canvas-host">
       <Excalidraw
         key={`${sheet}-${type ?? "none"}-${paper}-${appearance}-${penMode ? "pen" : "mouse"}`}
@@ -107,25 +148,43 @@ export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode
             toggleTheme: false,
             saveAsImage: false,
           },
-          tools: { image: false },
+          tools: { image: true },
         }}
         initialData={{
           elements,
+          files: initialFiles,
           appState: { viewBackgroundColor: paper, penMode, penDetected: penMode },
         }}
-        excalidrawAPI={(api) => {
+        excalidrawAPI={(canvas) => {
+          api.current = canvas;
+          const api_ = canvas;
+          // Fit big boards into view, but never blow a small sketch up past 100%.
           const fit = () => {
-            api.scrollToContent(undefined, {
-              fitToViewport: true,
-              viewportZoomFactor: 0.86,
-              animate: false,
-              canvasOffsets: { top: 64, right: 16, bottom: 48, left: 16 },
-            });
+            const content = api_.getSceneElements().filter((element) => !element.isDeleted);
+            if (content.length === 0) return;
+            const canvasOffsets = { top: 64, right: 16, bottom: 48, left: 16 };
+            const { width, height } = api_.getAppState();
+            const left = Math.min(...content.map((e) => Math.min(e.x, e.x + e.width)));
+            const right = Math.max(...content.map((e) => Math.max(e.x, e.x + e.width)));
+            const top = Math.min(...content.map((e) => Math.min(e.y, e.y + e.height)));
+            const bottom = Math.max(...content.map((e) => Math.max(e.y, e.y + e.height)));
+            const fitsAtFull = right - left <= (width - 32) * 0.86 && bottom - top <= (height - 112) * 0.86;
+            if (fitsAtFull) api_.updateScene({ appState: { zoom: { value: 1 as NormalizedZoomValue } } });
+            api_.scrollToContent(content, { fitToViewport: !fitsAtFull, viewportZoomFactor: 0.86, animate: false, canvasOffsets });
           };
           window.setTimeout(fit, 80);
           window.setTimeout(fit, 280);
         }}
-        onChange={(next, appState) => {
+        onChange={(next, appState, binary) => {
+          const fresh: Record<string, BoardFile> = {};
+          for (const element of next) {
+            if (element.type !== "image" || element.isDeleted || !element.fileId || known.current.has(element.fileId)) continue;
+            const file = binary[element.fileId];
+            if (!file) continue;
+            known.current.add(element.fileId);
+            fresh[element.fileId] = { mimeType: file.mimeType, dataURL: file.dataURL };
+          }
+          if (Object.keys(fresh).length > 0) onFiles?.(fresh);
           const ids = Object.keys(appState.selectedElementIds ?? {}).filter((id) => appState.selectedElementIds[id]).sort();
           const pickedSerial = ids.join(",");
           if (pickedSerial !== picked.current) {
@@ -135,7 +194,8 @@ export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode
           const exported: SheetItem[] = next
             .filter((element) => !element.isDeleted && !templateEcho(element))
             .map((element) => {
-              const kind = element.type === "arrow" ? "arrow" : element.type === "text" ? "text" : "shape";
+              const kind =
+                element.type === "frame" ? "frame" : element.type === "image" ? "image" : element.type === "arrow" ? "arrow" : element.type === "text" ? "text" : "shape";
               const item: SheetItem = {
                 id: element.id,
                 sheet,
@@ -146,6 +206,9 @@ export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode
                 h: Math.round(element.height),
               };
               if (element.type === "text" && "text" in element && element.text) item.text = element.text;
+              if (element.type === "frame" && element.name) item.text = element.name;
+              if (element.frameId) item.frame = element.frameId;
+              if (element.type === "image" && element.fileId) item.file = element.fileId;
               return item;
             });
           const serial = JSON.stringify(exported);
@@ -154,6 +217,15 @@ export function CanvasPane({ sheet, type, items, ink, paper, appearance, penMode
           onItems(exported);
         }}
       />
+    </div>
+      <div className="absolute right-3 bottom-14 z-10 flex flex-col gap-1 rounded-xl bg-card/90 p-1 shadow-soft ring-1 ring-foreground/10 backdrop-blur" role="toolbar" aria-label="Board tools">
+        {TOOLS.map(({ label, hint, icon: Icon, tool }) => (
+          <Button key={tool} type="button" variant="ghost" size="sm" className="h-8 justify-start gap-2 px-2 text-xs" title={hint} onClick={() => pickTool(tool)}>
+            <Icon />
+            {label}
+          </Button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -55,6 +55,7 @@ export function createAcpTranslator(runId: () => string) {
   let turn = 0;
   let messageId: string | undefined;
   let chunks = 0;
+  const titles = new Map<string, string>();
 
   function endMessage(): unknown[] {
     if (!messageId) return [];
@@ -118,10 +119,14 @@ export function createAcpTranslator(runId: () => string) {
           return {
             events: [...endMessage(), { type: "TOOL_CALL_START", toolCallId: u.toolCallId, title: u.title ?? u.toolCallId, kind: approvalKind(u.kind) }],
           };
-        case "tool_call_update":
-          return u.status === "completed" || u.status === "failed"
-            ? { events: [{ type: "TOOL_CALL_END", toolCallId: u.toolCallId, status: u.status === "completed" ? "done" : "failed" }] }
-            : { events: [] };
+        case "tool_call_update": {
+          if (u.title) titles.set(u.toolCallId, u.title);
+          if (u.status !== "completed" && u.status !== "failed") return { events: [] };
+          const title = titles.get(u.toolCallId);
+          titles.delete(u.toolCallId);
+          const status = u.status === "completed" ? "done" : "failed";
+          return { events: [{ type: "TOOL_CALL_END", toolCallId: u.toolCallId, status, ...(title ? { title } : {}) }] };
+        }
         default: {
           const exhaustive: never = u;
           return exhaustive;

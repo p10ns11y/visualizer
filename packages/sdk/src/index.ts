@@ -34,11 +34,11 @@ export {
   handoffOf,
   runPrompt,
 } from "./apply";
-export { canonical, exportHandoff, hashMaterial, skeletonHtml } from "./handoff";
+export { canonical, exportHandoff, hashMaterial, skeletonHtml, type Handoff, type HandoffImage, type HandoffScreen } from "./handoff";
 export { boardMachine, stepMachine } from "./machine";
 export { activeGaps, nextQuestion, openIds, progress, startPhase } from "./phase";
 export { restoreSession, SESSION_KEY } from "./session";
-export { emptySnapshot, type Acp, type Actor, type Assist, type Attachment, type Decision, type Flow, type Phase, type SheetItem, type Snapshot, type Suggestion } from "./types";
+export { emptySnapshot, type Acp, type Actor, type Assist, type Attachment, type BoardFile, type Decision, type Flow, type Phase, type SheetItem, type Snapshot, type Suggestion } from "./types";
 export { FIXED_SHEETS, OPS, OP_NAMES, applyOp, gateOf, isOpName, opSchemas, parseOp, saidOf, sheetIds, type OpCall, type OpInput, type OpName, type ParsedOp } from "./ops";
 export { hear, hearCommand, type Heard, type VoiceState, type VoiceTurn } from "./voice";
 export {

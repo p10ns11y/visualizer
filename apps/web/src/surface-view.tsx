@@ -41,13 +41,13 @@ function Node({ node, render, onAction }: { node: SurfaceNode; render: (id: stri
     case "Card":
       return <div className="rounded-lg border p-3">{render(node.props.child)}</div>;
     case "Column":
-      return <div className="grid gap-2">{node.props.children.map(render)}</div>;
+      return <div className="grid min-w-0 gap-2">{node.props.children.map(render)}</div>;
     case "Approval": {
       const { requestId } = node.props;
       return (
         <fieldset className="grid gap-1 rounded-lg border bg-muted/50 p-3" aria-label={label}>
           <p className="text-xs font-medium text-muted-foreground uppercase">Asks to {node.props.kind}</p>
-          <p className="font-medium">{node.props.title}</p>
+          <p className="font-medium break-words">{node.props.title}</p>
           {node.props.detail ? <p className="font-mono text-xs break-all text-muted-foreground">{node.props.detail}</p> : null}
           <div className="mt-2 flex gap-2">
             <Button onClick={() => onAction({ name: "approve", context: { requestId, allow: true } })}>
@@ -62,7 +62,7 @@ function Node({ node, render, onAction }: { node: SurfaceNode; render: (id: stri
     }
     case "ToolCall":
       return (
-        <p className="flex items-center gap-2">
+        <p className="flex min-w-0 items-center gap-2">
           <span
             className={cn(
               "size-2 shrink-0 rounded-full",
@@ -70,7 +70,7 @@ function Node({ node, render, onAction }: { node: SurfaceNode; render: (id: stri
             )}
             aria-hidden="true"
           />
-          <span className="min-w-0 flex-1 truncate">{node.props.title}</span>
+          <ToolTitle title={node.props.title} />
           <span className="text-xs text-muted-foreground">{node.props.status}</span>
         </p>
       );
@@ -87,4 +87,18 @@ function Node({ node, render, onAction }: { node: SurfaceNode; render: (id: stri
       return exhaustive;
     }
   }
+}
+
+// Agents send a command as `code`; show it as code rather than with backticks.
+function ToolTitle({ title }: { title: string }) {
+  const code = /^`([^`]+)`$/.exec(title.trim())?.[1];
+  return code ? (
+    <code className="min-w-0 flex-1 truncate font-mono text-xs" title={code}>
+      {code}
+    </code>
+  ) : (
+    <span className="min-w-0 flex-1 truncate" title={title}>
+      {title}
+    </span>
+  );
 }

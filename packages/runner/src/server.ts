@@ -7,11 +7,18 @@ import { isOpen } from "./session";
 export type AdapterFactory = () => Adapter;
 
 const Start = z.object({ agent: z.string().min(1), mode: z.enum(MODES).optional() });
-const Prompt = z.object({ text: z.string().min(1).max(20000) });
+const Prompt = z.object({
+  text: z.string().min(1).max(20000),
+  images: z
+    .array(z.object({ mimeType: z.string().regex(/^image\/(png|jpeg|gif|webp)$/), data: z.string().regex(/^[A-Za-z0-9+/=]+$/).max(2_800_000) }))
+    .max(8)
+    .default([]),
+});
 const Answer = z.object({ requestId: z.string().min(1), allow: z.boolean() });
 const ModeBody = z.object({ mode: z.enum(MODES) });
 
-const BODY_LIMIT = 64 * 1024;
+// Room for a handoff plus up to eight board pictures.
+const BODY_LIMIT = 24 * 1024 * 1024;
 
 async function readJson(request: IncomingMessage): Promise<unknown> {
   let size = 0;
@@ -58,10 +65,23 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       if (!factory) return [404, { error: `No agent named ${input.data.agent}`, agents: Object.keys(agents) }];
       await runner?.stop();
       const next = new Runner(factory(), { mode: input.data.mode as Mode | undefined, log });
-      next.subscribe((event, session) => broadcast({ type: "EVENT", event, session, rejected: next.rejected }));
+      next.subscribe((event, session) => {
+        if (runner === next) broadcast({ type: "EVENT", event, session, rejected: next.rejected });
+      });
       runner = next;
       agent = input.data.agent;
-      await next.start();
+      try {
+        await next.start();
+      } catch (error) {
+        if (runner === next) {
+          runner = undefined;
+          agent = undefined;
+        }
+        await next.stop();
+        broadcast(snapshot());
+        return [502, { error: error instanceof Error ? error.message : "The agent did not start" }];
+      }
+      if (runner !== next) return [409, { error: "Another start replaced this one." }];
       broadcast(snapshot());
       return [200, snapshot()];
     }
@@ -77,7 +97,8 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       const input = Prompt.safeParse(body);
       if (!input.success) return [400, { error: "text is required" }];
       if (!isOpen(runner.session)) return [409, { error: "This run has ended. Run it again to send more." }];
-      void runner.prompt(input.data.text).catch((error: unknown) => log({ level: "warn", msg: "prompt failed", detail: String(error) }));
+      if (runner.session.status === "running") return [409, { error: "The agent is still working. Wait for it, or stop it." }];
+      void runner.prompt(input.data.text, input.data.images).catch((error: unknown) => log({ level: "warn", msg: "prompt failed", detail: String(error) }));
       return [202, { ok: true }];
     }
     if (path === "/runner/answer") {
@@ -125,7 +146,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       try {
         body = await readJson(request);
       } catch {
-        send(response, 400, { error: "Body must be JSON under 64 KB" });
+        send(response, 400, { error: "Body must be JSON under 24 MB" });
         return true;
       }
       const [status, payload] = await post(path, body);

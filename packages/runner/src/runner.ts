@@ -1,4 +1,4 @@
-import type { Adapter, Mode } from "./adapter";
+import type { Adapter, Mode, PromptImage } from "./adapter";
 import { parseEvent, type AgUiEvent } from "./events";
 import { isOpen, reduce, setMode, startSession, type Session } from "./session";
 
@@ -55,8 +55,8 @@ export class Runner {
     if (approval?.by === "mode" && approval.state === "allowed") this.#adapter.answer(event.requestId, true);
   }
 
-  async prompt(text: string): Promise<void> {
-    await this.#adapter.prompt(text);
+  async prompt(text: string, images: readonly PromptImage[] = []): Promise<void> {
+    await this.#adapter.prompt(text, images);
   }
 
   answer(requestId: string, allow: boolean): boolean {
