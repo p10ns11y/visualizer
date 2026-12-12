@@ -333,6 +333,7 @@ export function App() {
       setUndo(null);
     },
     onSay: setStatus,
+    route: routeOf,
   });
   // The browser's own agent gets the board's commands through WebMCP (see webmcp.ts).
   const stateRef = useRef(state);
@@ -577,13 +578,7 @@ export function App() {
 
   // On the board the box takes commands; anything that is not a command becomes a note on this sheet.
   function sendDraft(text: string) {
-    const route = voice.recognises(text) ? null : routeOf(text);
-    if (route) {
-      voice.run(`note to ${route.sheet} ${route.rest}`);
-      setDraft("");
-      return;
-    }
-    voice.run(voice.recognises(text) ? text : `note ${text}`);
+    voice.send(text);
     setDraft("");
   }
 

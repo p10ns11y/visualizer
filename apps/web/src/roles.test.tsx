@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SESSION_KEY, emptySnapshot, type Snapshot } from "@p10ns11y/sdk";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
 import { deviceRole } from "./roles";
@@ -431,6 +431,49 @@ describe("board box routing and pill menu", () => {
     expect(screen.getByText("Enter adds this as a note on System.")).toBeTruthy();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(screen.getByText(/Note added to System: cache layer\./)).toBeTruthy());
+  });
+
+  it("routes a spoken note the same way as a typed one, and speaks the reply", async () => {
+    const heard: { onresult?: (event: unknown) => void }[] = [];
+    const spoken: string[] = [];
+    vi.stubGlobal(
+      "SpeechRecognition",
+      class {
+        continuous = false;
+        interimResults = false;
+        lang = "";
+        onresult?: (event: unknown) => void;
+        onspeechstart = null;
+        onend = null;
+        onerror = null;
+        constructor() {
+          heard.push(this);
+        }
+        start() {}
+        stop() {}
+      },
+    );
+    vi.stubGlobal("speechSynthesis", { cancel() {}, speak: (utterance: { text: string }) => spoken.push(utterance.text) });
+    vi.stubGlobal(
+      "SpeechSynthesisUtterance",
+      class {
+        constructor(public text: string) {}
+      },
+    );
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: "Talk" }));
+    const said = (words: string) =>
+      act(() => heard[0]?.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: words }], { isFinal: true })] }));
+    said("cache layer on System");
+    await waitFor(() => expect(screen.getByText(/Note added to System: cache layer\./)).toBeTruthy());
+    said("shorter checkout");
+    await waitFor(() => expect(screen.getByText(/Note added to App: shorter checkout\./)).toBeTruthy());
+    const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;
+    expect(stored.items.find((item) => item.text === "cache layer")?.sheet).toBe("system");
+    expect(spoken.some((line) => /Note added to System/.test(line))).toBe(true);
+    vi.unstubAllGlobals();
   });
 
   it("opens a menu on a pill to change the command or go back to text", async () => {

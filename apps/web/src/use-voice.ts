@@ -35,6 +35,8 @@ type Options = {
   onUndo: () => void;
   // Every reply, spoken or typed, goes to the one status line.
   onSay: (text: string) => void;
+  // Finds the sheet that plain words name ("…on System").
+  route?: (text: string) => { sheet: string; rest: string } | null;
 };
 
 export type VoiceCommands = {
@@ -45,16 +47,20 @@ export type VoiceCommands = {
   // True when `text` is a command the board can take now; anything else is plain text.
   recognises: (text: string, base?: Snapshot) => boolean;
   run: (text: string, base?: Snapshot) => void;
+  // Typed and spoken words alike: run a command, or add a note on the sheet the words name, else this sheet.
+  send: (text: string) => void;
   answer: (yes: boolean) => void;
 };
 
 // Spoken and typed commands share one confirm state, dropped when the board changes some other way.
-export function useVoiceCommands({ state, selection, onState, onUndo, onSay }: Options): VoiceCommands {
+export function useVoiceCommands({ state, selection, onState, onUndo, onSay, route }: Options): VoiceCommands {
   const [voice, setVoice] = useState<VoiceState>({});
   const [listening, setListening] = useState(false);
   const recognition = useRef<Recognition | null>(null);
-  const latest = useRef({ state, voice, selection, onState, onUndo, onSay });
-  latest.current = { state, voice, selection, onState, onUndo, onSay };
+  // Read inside the recognition callbacks, which outlive the render that made them.
+  const hearing = useRef(false);
+  const latest = useRef({ state, voice, selection, onState, onUndo, onSay, route });
+  latest.current = { state, voice, selection, onState, onUndo, onSay, route };
   const own = useRef<Snapshot>(state);
 
   useEffect(() => {
@@ -71,7 +77,7 @@ export function useVoiceCommands({ state, selection, onState, onUndo, onSay }: O
     const turn = hear(currentVoice, from, text, picked);
     setVoice(turn.voice);
     latest.current.onSay(turn.say);
-    if (listening) speak(turn.say);
+    if (hearing.current) speak(turn.say);
     own.current = turn.changed ? turn.state : from;
     if (turn.undo) latest.current.onUndo();
     else if (turn.changed) latest.current.onState(turn.state, from);
@@ -82,6 +88,15 @@ export function useVoiceCommands({ state, selection, onState, onUndo, onSay }: O
     const heard = hearCommand(text, { state: base ?? current, selection: picked });
     if (heard.kind === "unknown") return false;
     return currentVoice.pending !== undefined || (heard.kind !== "yes" && heard.kind !== "no");
+  }
+
+  function send(text: string) {
+    if (recognises(text)) {
+      run(text);
+      return;
+    }
+    const to = latest.current.route?.(text);
+    run(to ? `note to ${to.sheet} ${to.rest}` : `note ${text}`);
   }
 
   function toggle() {
@@ -99,13 +114,18 @@ export function useVoiceCommands({ state, selection, onState, onUndo, onSay }: O
     next.onresult = (event) => {
       for (let i = event.resultIndex; i < event.results.length; i += 1) {
         const result = event.results[i];
-        if (result?.isFinal && result[0]) run(result[0].transcript);
+        const words = result?.[0]?.transcript.trim();
+        if (result?.isFinal && words) send(words);
       }
     };
-    next.onend = () => setListening(false);
+    next.onend = () => {
+      hearing.current = false;
+      setListening(false);
+    };
     next.onerror = (event) => latest.current.onSay(event.error === "not-allowed" ? "Microphone access was not allowed." : "Listening stopped.");
     recognition.current = next;
     next.start();
+    hearing.current = true;
     setListening(true);
     latest.current.onSay("Listening. Your browser may send the sound to its maker to turn it into words. Say a command, like “review”.");
   }
@@ -117,6 +137,7 @@ export function useVoiceCommands({ state, selection, onState, onUndo, onSay }: O
     toggle,
     recognises,
     run,
+    send,
     answer: (yes) => run(yes ? "yes" : "no"),
   };
 }
