@@ -1,5 +1,4 @@
 import {
-  APP_TYPES,
   SESSION_KEY,
   TYPE_LABEL,
   applyAddItem,
@@ -35,7 +34,6 @@ import {
   ArrowUpIcon,
   CameraIcon,
   ChevronLeftIcon,
-  LinkIcon,
   MicIcon,
   PanelRightIcon,
   PlusIcon,
@@ -50,6 +48,7 @@ import { WORKED_EXAMPLES, applyInfra, applyRunnable, applyWorkedExample, example
 import { CanvasPane } from "./canvas-pane";
 import { useDeviceRole } from "./roles";
 import { CURRENT_KEY, keeps, loadProjects, removeProject, saveProjects, titleOf, upsertProject, type Project } from "./projects";
+import { FeatureFloats } from "./feature-floats";
 import { ProductFlow } from "./product-flow";
 import { ProjectsSidebar } from "./projects-sidebar";
 import { RunnerPanel } from "./runner-panel";
@@ -62,7 +61,6 @@ import { ChoiceGroup } from "@/components/choice";
 import { Segmented } from "@/components/segmented";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
@@ -271,26 +269,8 @@ function accepted(file: File): boolean {
   return file.type.startsWith("text/") || file.type.startsWith("image/") || file.type.startsWith("audio/");
 }
 
-type AddPane = "menu" | "github" | "link" | "camera";
+type AddPane = "menu" | "camera";
 
-function parseGithub(raw: string): { owner: string; repo: string } | null {
-  const text = raw.trim().replace(/\.git$/, "");
-  const fromUrl = text.match(/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/);
-  const fromSlug = text.match(/^([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)$/);
-  const match = fromUrl ?? fromSlug;
-  if (!match?.[1] || !match[2]) return null;
-  return { owner: match[1], repo: match[2] };
-}
-
-function parseLink(raw: string): URL | null {
-  try {
-    const url = new URL(raw.trim());
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    return url;
-  } catch {
-    return null;
-  }
-}
 
 function placeAddMenu(anchor: HTMLElement): CSSProperties {
   const rect = anchor.getBoundingClientRect();
@@ -298,7 +278,7 @@ function placeAddMenu(anchor: HTMLElement): CSSProperties {
   const left = Math.min(Math.max(12, rect.left), window.innerWidth - width - 12);
   const spaceAbove = rect.top - 16;
   const spaceBelow = window.innerHeight - rect.bottom - 16;
-  const openUp = spaceAbove >= 280 || spaceAbove >= spaceBelow;
+  const openUp = spaceBelow < 280 && spaceAbove > spaceBelow;
   const maxHeight = Math.max(220, (openUp ? spaceAbove : spaceBelow) - 8);
   if (openUp) return { left, width, maxHeight, bottom: window.innerHeight - rect.top + 10 };
   return { left, width, maxHeight, top: rect.bottom + 10 };
@@ -337,7 +317,6 @@ export function App() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [addPane, setAddPane] = useState<AddPane>("menu");
-  const [addDraft, setAddDraft] = useState("");
   const [addNote, setAddNote] = useState("");
   const [menuBox, setMenuBox] = useState<CSSProperties>({});
   const voice = useVoiceCommands({
@@ -645,7 +624,6 @@ export function App() {
             onClick={() => {
               setAddOpen((open) => !open);
               setAddPane("menu");
-              setAddDraft("");
               setAddNote("");
             }}
           >
@@ -763,7 +741,6 @@ export function App() {
 
   function openPane(pane: AddPane) {
     setAddPane(pane);
-    setAddDraft("");
     setAddNote("");
   }
 
@@ -778,37 +755,10 @@ export function App() {
                 <UploadIcon />
                 Upload files
               </Button>
-              <Button variant="outline" className="h-10 justify-start" type="button" onClick={() => openPane("link")}>
-                <LinkIcon />
-                From a link
-              </Button>
-              <Button variant="outline" className="h-10 justify-start" type="button" onClick={() => openPane("github")}>
-                <GithubIcon />
-                Import from GitHub
-              </Button>
               <Button variant="outline" className="h-10 justify-start" type="button" onClick={() => openPane("camera")}>
                 <CameraIcon />
                 Camera
               </Button>
-            </div>
-            <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">I want to</p>
-            <div className="grid gap-0.5">
-              {APP_TYPES.map((type) => (
-                <button
-                  key={type}
-                  className="flex items-center gap-3 rounded-lg px-2 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-                  type="button"
-                  aria-labelledby={`add-${type}`}
-                  onClick={() => {
-                    commit(applyPick(state, type, "human"));
-                    setAddOpen(false);
-                  }}
-                >
-                  <TypeIcon type={type} />
-                  <span className="font-medium" id={`add-${type}`}>{TYPE_LABEL[type]}</span>
-                  <span className="ml-auto truncate text-xs text-muted-foreground">{TYPE_LINE[type]}</span>
-                </button>
-              ))}
             </div>
           </>
         ) : (
@@ -821,54 +771,6 @@ export function App() {
               </Button>
             </div>
           </>
-        );
-      case "github":
-        return (
-          <form
-            className="grid w-72 gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void importGithub();
-            }}
-          >
-            <Button variant="ghost" size="sm" className="justify-self-start" type="button" onClick={() => openPane("menu")}>
-              <ChevronLeftIcon />
-              Back
-            </Button>
-            <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">Import from GitHub</p>
-            <Input
-              aria-label="GitHub repository"
-              placeholder="owner/repo"
-              value={addDraft}
-              onChange={(event) => setAddDraft(event.target.value)}
-            />
-            {addNote ? <p className="px-1 text-sm text-muted-foreground">{addNote}</p> : null}
-            <Button type="submit">Import</Button>
-          </form>
-        );
-      case "link":
-        return (
-          <form
-            className="grid w-72 gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              addLink();
-            }}
-          >
-            <Button variant="ghost" size="sm" className="justify-self-start" type="button" onClick={() => openPane("menu")}>
-              <ChevronLeftIcon />
-              Back
-            </Button>
-            <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">From a link</p>
-            <Input
-              aria-label="Link"
-              placeholder="https://"
-              value={addDraft}
-              onChange={(event) => setAddDraft(event.target.value)}
-            />
-            {addNote ? <p className="px-1 text-sm text-muted-foreground">{addNote}</p> : null}
-            <Button type="submit">Add link</Button>
-          </form>
         );
       case "camera":
         return (
@@ -895,54 +797,6 @@ export function App() {
         return neverPane;
       }
     }
-  }
-
-  function attachReference(name: string, note: string) {
-    const attached = applyAttach(state, { name, type: "text/markdown", size: note.length });
-    if (attached.error || state.text.trim()) {
-      commit(attached);
-      return attached.error ?? "";
-    }
-    commit(applyPrompt(attached.state, note));
-    return "";
-  }
-
-  async function importGithub() {
-    const parsed = parseGithub(addDraft);
-    if (!parsed) {
-      setAddNote("Use a public repo, like owner/name.");
-      return;
-    }
-    setAddNote("Reading the repo…");
-    try {
-      const response = await fetch(`https://api.github.com/repos/${parsed.owner}/${parsed.repo}`, {
-        headers: { Accept: "application/vnd.github+json" },
-      });
-      if (!response.ok) {
-        setAddNote("That repo could not be read.");
-        return;
-      }
-      const body = (await response.json()) as { description?: string | null; full_name?: string };
-      const full = body.full_name ?? `${parsed.owner}/${parsed.repo}`;
-      const note = body.description?.trim() || full;
-      const error = attachReference(`${full.replace("/", "-")}.md`, note);
-      if (error) setAddNote(error);
-      else setAddOpen(false);
-    } catch {
-      setAddNote("That repo could not be read.");
-    }
-  }
-
-  function addLink() {
-    const url = parseLink(addDraft);
-    if (!url) {
-      setAddNote("Use a full link, including https://");
-      return;
-    }
-    const name = `${url.hostname.replace(/\./g, "-")}.md`;
-    const error = attachReference(name, url.href);
-    if (!error) setAddOpen(false);
-    else setAddNote(error);
   }
 
   function snapPhoto() {
@@ -1126,7 +980,7 @@ export function App() {
         {projects.length > 0 ? (
           <ProjectsSidebar projects={projects} gem={(type) => TYPE_GEM[type as AppType] ?? "pearl"} onOpen={openProject} onNew={leaveProject} onRemove={forgetProject} />
         ) : null}
-        <main className="-mx-3 flex min-h-0 flex-1 flex-col items-center gap-10 overflow-y-auto px-3 pt-[12vh] pb-8">
+        <main className="@container relative -mx-3 flex min-h-0 flex-1 flex-col items-center gap-10 overflow-y-auto px-3 pt-[12vh] pb-8">
           <div className="flex w-full max-w-2xl flex-col items-center gap-6">
             <div className="grid gap-2 text-center">
               <h1 className="text-4xl tracking-tight text-balance sm:text-5xl">What are you making?</h1>
@@ -1154,6 +1008,7 @@ export function App() {
             </div>
           </div>
           <ProductFlow />
+          <FeatureFloats />
           <section ref={typesRef} aria-label="App type" className="grid w-full max-w-3xl gap-6 sm:grid-cols-2">
             <div className="grid content-start gap-2">
               <h2 className="font-mono text-xs text-muted-foreground uppercase">Templates</h2>
@@ -1372,14 +1227,6 @@ export function App() {
 
 
 
-function GithubIcon() {
-  return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M8 19v-2a3 3 0 0 0-.9-2.2C5.2 13.6 4 12.4 4 9.5A4.4 4.4 0 0 1 5.2 6s.2-1.4 1.2-.4a8.7 8.7 0 0 1 11.2 0c1-.9 1.2.4 1.2.4A4.4 4.4 0 0 1 20 9.5c0 2.9-1.2 4.1-3.1 5.3A3 3 0 0 0 16 17v2" />
-      <path d="M9 19c-1.5.5-3 0-4-1" />
-    </svg>
-  );
-}
 
 
 

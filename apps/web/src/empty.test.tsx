@@ -91,16 +91,18 @@ describe("first paint", () => {
     expect(screen.getByDisplayValue("People who might visit the studio.")).toBeTruthy();
   });
 
-  it("opens add sources and starts a type from the menu", async () => {
+  it("offers only working sources in the add menu, then starts a type", async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole("button", { name: "Add" }));
     const menu = screen.getByRole("dialog", { name: "Add" });
     expect(within(menu).getByRole("button", { name: "Upload files" })).toBeTruthy();
-    expect(within(menu).getByRole("button", { name: "From a link" })).toBeTruthy();
-    expect(within(menu).getByRole("button", { name: "Import from GitHub" })).toBeTruthy();
     expect(within(menu).getByRole("button", { name: "Camera" })).toBeTruthy();
-    await user.click(within(menu).getByRole("button", { name: "Web app" }));
+    // Sources that only saved a name, and a second type list, are hidden until they do real work.
+    expect(within(menu).queryByRole("button", { name: "From a link" })).toBeNull();
+    expect(within(menu).queryByRole("button", { name: "Web app" })).toBeNull();
+    await user.keyboard("{Escape}");
+    await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a web app for tracking plants{Enter}");
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
     expect(screen.queryByRole("dialog", { name: "Add" })).toBeNull();
     expect(screen.getByText("Who is it for?")).toBeTruthy();

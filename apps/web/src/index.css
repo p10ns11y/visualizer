@@ -356,6 +356,34 @@
   5%, 92% { transform: none; opacity: 1; }
   100% { opacity: 0; }
 }
+/* Floating "easy to miss" cards on the start screen. */
+@keyframes float-drift {
+  0%, 100% { transform: translateY(0) rotate(var(--tilt, 0deg)); }
+  50% { transform: translateY(-8px) rotate(calc(var(--tilt, 0deg) * -1)); }
+}
+@keyframes float-wave {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+@keyframes float-ping {
+  0% { transform: scale(1); opacity: 0.8; }
+  80%, 100% { transform: scale(2.4); opacity: 0; }
+}
+@keyframes float-send {
+  0%, 10% { transform: translateX(0) scale(1); opacity: 1; }
+  45% { transform: translateX(6.5rem) scale(0.6); opacity: 0; }
+  46% { transform: translateX(0) scale(0.6); opacity: 0; }
+  60%, 100% { transform: translateX(0) scale(1); opacity: 1; }
+}
+@keyframes float-undo {
+  0% { transform: translateY(6px); opacity: 0; }
+  10%, 55% { transform: none; opacity: 1; text-decoration: none; }
+  65% { opacity: 0.5; text-decoration: line-through; }
+  80%, 100% { transform: translateY(-4px); opacity: 0; }
+}
+.feature-floats * {
+  animation-fill-mode: backwards;
+}
 .product-flow * {
   animation-fill-mode: backwards;
 }
