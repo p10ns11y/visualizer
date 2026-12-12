@@ -13,7 +13,7 @@ The handoff pack does not name every string, rule, or limit. Each item below is 
 | Sidebar width | About 38% of the window, at least 320px and at most 440px. On a narrow screen the questions sit in the column above the text field, and they scroll inside that panel. On a wide screen the actions stay pinned at the bottom of the sidebar. |
 | Dock placeholder | On the opening screen the field is “Describe the idea”, with “What are you making?”. On the board it is “Tell the board”, with “Write a note, or type / for commands”. |
 | Board box | A typed command and a space turn into a pill; `/` lists the commands for this stage; Backspace turns a pill back into text. Anything that is not a command is a note on the current sheet, and the line under the box says which. Chips above the box do the same by tap. |
-| Projects | Back keeps the board as a project in this browser (40 at most). The start screen lists them as In progress and Done. Remove asks twice. |
+| Projects | Back keeps the board as a project in this browser (40 at most). The start screen lists them as In progress and Done. Remove asks twice. The list hides to a narrow rail, and remembers that. |
 | Continue | Enter and the arrow open the board. A prompt that is one of the six examples opens that example. Any other prompt keeps its words and picks the type those words name, or Website when they name none. Shift+Enter adds a line. Typing alone still does not pick a type. |
 | Board plus | On the board the plus offers Upload files only. The opening screen still offers a link, GitHub, the camera, and a type. |
 | Cards after a pick | They stay, in the same two groups, and compact into a row so the canvas has room. |

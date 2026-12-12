@@ -11,6 +11,7 @@ describe("first paint", () => {
     sessionStorage.clear();
     localStorage.removeItem("visualizer:theme");
     localStorage.removeItem("visualizer:projects:v1");
+    localStorage.removeItem("visualizer:projects-collapsed:v1");
     delete document.documentElement.dataset.theme;
   });
 
@@ -39,6 +40,21 @@ describe("first paint", () => {
     await user.click(open);
     expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
+  });
+
+  it("hides and shows the projects list, and remembers the choice", async () => {
+    const user = userEvent.setup();
+    const first = render(<App />);
+    await user.click(screen.getByRole("button", { name: "Monthbook, Web app" }));
+    await user.click(screen.getByRole("button", { name: "Back to the start" }));
+    await user.click(screen.getByRole("button", { name: "Hide projects" }));
+    const rail = screen.getByRole("complementary", { name: "Projects" });
+    expect(within(rail).queryByRole("region", { name: "In progress" })).toBeNull();
+    expect(within(rail).getByRole("button", { name: "New app" })).toBeTruthy();
+    first.unmount();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: "Show projects" }));
+    expect(screen.getByRole("region", { name: "In progress" })).toBeTruthy();
   });
 
   it("Enter opens the board and keeps the idea", async () => {

@@ -1,5 +1,5 @@
 import { TYPE_LABEL } from "@p10ns11y/sdk";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ago, type Project } from "./projects";
@@ -12,8 +12,44 @@ type Props = {
   onRemove: (project: Project) => void;
 };
 
+const COLLAPSED_KEY = "visualizer:projects-collapsed:v1";
+
+function readCollapsed(): boolean {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
 export function ProjectsSidebar({ projects, gem, onOpen, onNew, onRemove }: Props) {
   const [confirming, setConfirming] = useState<string | undefined>();
+  const [collapsed, setCollapsed] = useState(readCollapsed);
+  const toggle = () =>
+    setCollapsed((was) => {
+      try {
+        localStorage.setItem(COLLAPSED_KEY, was ? "0" : "1");
+      } catch {
+        // Private mode: the choice lasts for this visit only.
+      }
+      return !was;
+    });
+
+  if (collapsed) {
+    return (
+      <aside aria-label="Projects" className="flex shrink-0 flex-col items-center gap-2 rounded-xl bg-card p-2 ring-1 ring-foreground/10 max-md:flex-row">
+        <Button variant="ghost" size="icon" aria-label="Show projects" aria-expanded={false} onClick={toggle}>
+          <PanelLeftOpenIcon />
+        </Button>
+        <Button variant="ghost" size="icon" aria-label="New app" onClick={onNew}>
+          <PlusIcon />
+        </Button>
+        <span className="font-mono text-[11px] text-muted-foreground" aria-hidden="true">
+          {projects.length}
+        </span>
+      </aside>
+    );
+  }
   const now = Date.now();
   const groups = [
     { name: "In progress", items: projects.filter((project) => !project.done) },
@@ -25,10 +61,15 @@ export function ProjectsSidebar({ projects, gem, onOpen, onNew, onRemove }: Prop
       aria-label="Projects"
       className="flex w-64 shrink-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-3 ring-1 ring-foreground/10 max-md:max-h-56 max-md:w-full"
     >
-      <Button variant="outline" className="justify-start gap-2" onClick={onNew}>
-        <PlusIcon />
-        New app
-      </Button>
+      <div className="flex items-center gap-1">
+        <Button variant="outline" className="flex-1 justify-start gap-2" onClick={onNew}>
+          <PlusIcon />
+          New app
+        </Button>
+        <Button variant="ghost" size="icon" aria-label="Hide projects" aria-expanded={true} onClick={toggle}>
+          <PanelLeftCloseIcon />
+        </Button>
+      </div>
       {groups.map((group) => (
         <section key={group.name} className="grid gap-1" aria-label={group.name}>
           <h2 className="px-2 font-mono text-[11px] tracking-wide text-muted-foreground uppercase">{group.name}</h2>
