@@ -39,3 +39,21 @@ export { boardMachine, stepMachine } from "./machine";
 export { activeGaps, nextQuestion, openIds, progress, startPhase } from "./phase";
 export { restoreSession, SESSION_KEY } from "./session";
 export { emptySnapshot, type Acp, type Actor, type Assist, type Attachment, type Decision, type Flow, type Phase, type SheetItem, type Snapshot, type Suggestion } from "./types";
+export { FIXED_SHEETS, OPS, OP_NAMES, applyOp, gateOf, isOpName, opSchemas, parseOp, saidOf, sheetIds, type OpCall, type OpInput, type OpName, type ParsedOp } from "./ops";
+export { hear, hearCommand, type Heard, type VoiceState, type VoiceTurn } from "./voice";
+export {
+  CATALOG,
+  COMPONENT_NAMES,
+  DEVICE_ROLES,
+  MIN_TARGET_PX,
+  isComponentName,
+  spokenLabel,
+  supports,
+  validateSurface,
+  type ComponentName,
+  type DeviceRole,
+  type Surface,
+  type SurfaceError,
+  type SurfaceNode,
+  type SurfaceResult,
+} from "./surfaces";

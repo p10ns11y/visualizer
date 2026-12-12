@@ -137,7 +137,7 @@ export function stepMachine(state: Pick<Snapshot, "flow" | "assist" | "acp" | "t
   if (state.acp === "sending" || state.acp === "sent") actor.send({ type: "SENT" });
   if (state.acp === "sent") actor.send({ type: "SENT" });
   if (state.acp === "failed") actor.send({ type: "FAIL" });
-  actor.send(event);
+  if (actor.getSnapshot().can(event)) actor.send(event);
   const regions = readRegions(actor.getSnapshot().value);
   actor.stop();
   return regions;
