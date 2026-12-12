@@ -5,7 +5,7 @@ Who we borrowed from, and for what. One line each. The full link list is in [Ref
 | Borrowed from | Link | For what |
 | :--- | :--- | :--- |
 | agentic-sprint skill | <https://github.com/p10ns11y/plugins/blob/main/bot/agentic-sprint/SKILL.md> | The short pre-build pass that stress-tests this handoff (map, sketch, decision list), adapted from a five-day design sprint with the owner as Decider |
-| *Sprint* by Jake Knapp, with John Zeratsky and Braden Kowitz | Book; book photo: pending | The five-day sprint shape the agentic-sprint method adapts |
+| *Sprint* by Jake Knapp, with John Zeratsky and Braden Kowitz | <https://jakeknapp.com/sprint>; book photo: pending | The five-day sprint shape the agentic-sprint method adapts |
 | live-engine | <https://github.com/p10ns11y/plugins/tree/main/live-engine> | How each build prompt runs: one live working set, verify before anything irreversible |
 | adaptate | <https://github.com/p10ns11y/adaptate>, <https://adaptate-site.vercel.app> | Validation at every boundary and on streamed agent output |
 | A2UI | <https://a2ui.open.bot/start>, <https://a2ui.org/specification/v1.0-a2ui/>, <https://a2ui.org/specification/v0.9.1-basic-catalog-implementation-guide/> | Agent-described surfaces and the catalog contract seeded from `surface-registry` |
