@@ -356,6 +356,14 @@
   5%, 92% { transform: none; opacity: 1; }
   100% { opacity: 0; }
 }
+/* The "on System" phrase in the board box: where the note will land. */
+::highlight(board-route) {
+  background-color: color-mix(in srgb, var(--phase, var(--primary)) 16%, transparent);
+  text-decoration: underline;
+  text-decoration-color: var(--phase, var(--primary));
+  text-underline-offset: 3px;
+}
+
 /* Floating "easy to miss" cards on the start screen. */
 @keyframes float-drift {
   0%, 100% { transform: translateY(0) rotate(var(--tilt, 0deg)); }

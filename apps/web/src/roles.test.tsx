@@ -5,6 +5,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
 import { deviceRole } from "./roles";
+import { routeOf } from "./board-box";
 import { RunnerPanel, runnerPhase, sessionSurface, type RunnerSession } from "./runner-panel";
 
 vi.mock("./canvas-pane", () => ({
@@ -314,5 +315,52 @@ describe("reload keeps what is on the App sheet", () => {
       const saved = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;
       expect(saved.items.map((item) => item.id)).toEqual(["ex-hero", "ex-hero-label", "box-1", "frame-1", "pic-1"]);
     });
+  });
+});
+
+describe("board box routing and pill menu", () => {
+  beforeEach(() => sessionStorage.clear());
+
+  it("reads where a plain note should land", () => {
+    expect(routeOf("add caching on System")).toEqual({ sheet: "system", start: 12, end: 21, rest: "add caching" });
+    expect(routeOf("retry queue to the Connections sheet.")?.sheet).toBe("connections");
+    expect(routeOf("move it to app, then on system")?.rest).toBe("move it to app, then");
+    expect(routeOf("on System")).toBeNull();
+    expect(routeOf("a systematic review")).toBeNull();
+  });
+
+  it("sends a note that names a sheet to that sheet, and says so before Enter", async () => {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
+    const user = userEvent.setup();
+    render(<App />);
+    const box = screen.getByRole("textbox", { name: "Tell the board" });
+    await user.type(box, "cache layer on System");
+    expect(screen.getByText("Enter adds this as a note on System.")).toBeTruthy();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.getByText(/Note added to System: cache layer\./)).toBeTruthy());
+  });
+
+  it("opens a menu on a pill to change the command or go back to text", async () => {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
+    const user = userEvent.setup();
+    render(<App />);
+    const box = screen.getByRole("textbox", { name: "Tell the board" });
+    await user.type(box, "note to system ");
+    const pill = await within(box).findByText("Note to System");
+    await user.click(pill);
+    const commandMenu = () => {
+      const node = document.querySelector<HTMLElement>('[data-slot="popover-content"][aria-label="Command"][data-open]');
+      if (!node) throw new Error("command menu is not open");
+      return node;
+    };
+    const menu = await waitFor(commandMenu);
+    expect(within(menu).getByText("The words after it become a note on System.")).toBeTruthy();
+    await user.click(within(menu).getByRole("button", { name: /Note to Connections/, hidden: true }));
+    await waitFor(() => expect(within(box).getByText("Note to Connections")).toBeTruthy());
+    await user.click(within(box).getByText("Note to Connections"));
+    const again = await waitFor(commandMenu);
+    await user.click(within(again).getByRole("button", { name: "Back to plain text", hidden: true }));
+    await waitFor(() => expect(within(box).queryByText("Note to Connections")).toBeNull());
+    expect(box.textContent).toContain("note to connections");
   });
 });

@@ -27,7 +27,7 @@ import {
   type Phase,
   type Snapshot,
 } from "@p10ns11y/sdk";
-import { BoardBox, boxText, commandToken } from "./board-box";
+import { BoardBox, boxText, commandToken, routeOf, sheetLabel } from "./board-box";
 import { createTokenInputController } from "@ui-sdk/react/token-input";
 import { Radio } from "@ui-sdk/react/radio";
 import {
@@ -578,6 +578,12 @@ export function App() {
 
   // On the board the box takes commands; anything that is not a command becomes a note on this sheet.
   function sendDraft(text: string) {
+    const route = voice.recognises(text) ? null : routeOf(text);
+    if (route) {
+      voice.run(`note to ${route.sheet} ${route.rest}`);
+      setDraft("");
+      return;
+    }
     voice.run(voice.recognises(text) ? text : `note ${text}`);
     setDraft("");
   }
@@ -724,7 +730,14 @@ export function App() {
         </div>
         {!studio && draft.trim() ? (
           <p className="px-1 text-xs text-muted-foreground" data-name="dock-hint">
-            {voice.recognises(draft.trim()) ? "Enter runs this." : `Enter adds this as a note on ${sheetName(state)}.`}
+            {/^note to (app|system|connections)\b/i.test(draft.trim())
+              ? `Enter adds this as a note on ${sheetLabel(draft.trim().split(/\s+/)[2]?.toLowerCase() ?? "app")}.`
+              : voice.recognises(draft.trim())
+              ? "Enter runs this."
+              : `Enter adds this as a note on ${(() => {
+                  const route = routeOf(draft.trim());
+                  return route ? sheetLabel(route.sheet) : sheetName(state);
+                })()}.`}
           </p>
         ) : null}
         <p className="flex min-h-8 flex-wrap items-center gap-2 px-1 text-sm text-muted-foreground empty:hidden" role="status">
