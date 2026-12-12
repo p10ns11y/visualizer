@@ -18,7 +18,6 @@ import {
   applyWords,
   emptySnapshot,
   handoffOf,
-  matchedType,
   orderedTypes,
   restoreSession,
   startPhase,
@@ -540,10 +539,8 @@ export function App() {
 
   function focusLeadingType(text: string) {
     const label = TYPE_LABEL[orderedTypes(text)[0] ?? "website"];
-    const card = [...(typesRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])].find((node) =>
-      node.textContent?.includes(label),
-    );
-    card?.focus();
+    const cards = [...(typesRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])];
+    (cards.find((node) => node.textContent?.includes(label)) ?? cards[0])?.focus();
   }
 
   function advanceIdea(text: string) {
@@ -560,13 +557,15 @@ export function App() {
       return;
     }
     const known = exampleMatchingPrompt(trimmed);
-    setFace("board");
     const prompted = applyPrompt(state, text);
     if (known) {
+      setFace("board");
       commit(applyWorkedExample(prompted.state, known.type));
       return;
     }
-    commit(applyPick(prompted.state, matchedType(trimmed) ?? "website", "human"));
+    // Words never pick a type (AC-02): keep them, and hand focus to the cards, best match first.
+    commit(prompted);
+    requestAnimationFrame(() => focusLeadingType(trimmed));
   }
 
   function enterIdea(event: ReactKeyboardEvent<HTMLTextAreaElement>) {

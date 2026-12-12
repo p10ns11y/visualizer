@@ -1,8 +1,8 @@
 // The board's commands for the agent built into a browser, through WebMCP.
 // They come from the same ops table as MCP, the CLI and voice, so there is no second tool list.
-// MCP refuses confirm-gated ops; here the person is at the page, so those wait for their Yes in the app.
+// MCP refuses ops that ask first; here the person is at the page, so those wait for their Yes in the app.
 
-import { OPS, applyOp, gateOf, handoffOf, opSchemas, parseOp, saidOf, type Snapshot } from "@p10ns11y/sdk";
+import { OPS, applyOp, needsConfirm, handoffOf, opSchemas, parseOp, saidOf, type Snapshot } from "@p10ns11y/sdk";
 
 export type BoardBridge = {
   read: () => Snapshot;
@@ -31,16 +31,16 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
     execute: async () => handoffOf(bridge.read()),
   };
   const ops = opSchemas().map(({ name, description, inputSchema }): BoardTool => {
-    const gated = OPS[name].gate === "confirm";
+    const asksFirst = OPS[name].needsConfirm;
     return {
       name: `${PREFIX}${name}`,
-      description: gated ? `${description} The person confirms it in the app first.` : description,
+      description: asksFirst ? `${description} The person confirms it in the app first.` : description,
       inputSchema,
-      annotations: { readOnlyHint: false, consequentialHint: gated, untrustedContentHint: false },
+      annotations: { readOnlyHint: false, consequentialHint: asksFirst, untrustedContentHint: false },
       execute: async (input, context) => {
         const parsed = parseOp(name, input ?? {});
         if (!parsed.ok) return { ok: false, error: parsed.error };
-        if (gateOf(parsed.call) === "confirm") {
+        if (needsConfirm(parsed.call)) {
           const yes = await bridge.ask(`A browser agent asks to: ${description.replace(/\.$/, "")}.`, context?.signal);
           if (!yes) return { ok: false, error: "The person said no." };
         }

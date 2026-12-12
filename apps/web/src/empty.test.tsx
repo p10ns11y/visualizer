@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
 
@@ -57,25 +57,27 @@ describe("first paint", () => {
     expect(screen.getByRole("region", { name: "In progress" })).toBeTruthy();
   });
 
-  it("Enter opens the board and keeps the idea", async () => {
+  it("Enter keeps the idea, picks no type, and hands focus to the type cards", async () => {
     const user = userEvent.setup();
     render(<App />);
     const field = screen.getByRole("textbox", { name: "Describe the idea" });
     await user.type(field, "personal finance app{Enter}");
     expect((field as HTMLTextAreaElement).value).toBe("personal finance app");
-    expect(document.querySelector("[data-chrome]")).not.toBeNull();
-    expect(screen.getByRole("radio", { name: "Website" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText("Who is it for?")).toBeTruthy();
-    expect(screen.getByText("1 of 4 answered")).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.getAttribute("role")).toBe("radio"));
+    expect(screen.getAllByRole("radio").every((card) => card.getAttribute("aria-checked") !== "true")).toBe(true);
+    expect(screen.queryByText("Who is it for?")).toBeNull();
   });
 
-  it("Enter on a named type picks that type", async () => {
+  it("Enter on a named type focuses that card without picking it", async () => {
     const user = userEvent.setup();
     render(<App />);
     const field = screen.getByRole("textbox", { name: "Describe the idea" });
     await user.type(field, "a bakery order web app{Enter}");
+    const card = screen.getByRole("radio", { name: "Web app" });
+    await waitFor(() => expect(document.activeElement).toBe(card));
+    expect(card.getAttribute("aria-checked")).not.toBe("true");
+    await user.click(card);
     expect(screen.getByRole("radio", { name: "Web app" }).getAttribute("aria-checked")).toBe("true");
-    expect((field as HTMLTextAreaElement).value).toBe("a bakery order web app");
   });
 
   it("Enter on an example prompt opens that example", async () => {
@@ -103,13 +105,10 @@ describe("first paint", () => {
     expect(within(menu).queryByRole("button", { name: "Web app" })).toBeNull();
     await user.keyboard("{Escape}");
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a web app for tracking plants{Enter}");
+    await user.click(screen.getByRole("radio", { name: "Web app" }));
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
     expect(screen.queryByRole("dialog", { name: "Add" })).toBeNull();
-    expect(screen.getByText("Who is it for?")).toBeTruthy();
-    expect(screen.getByText("1 of 4 answered")).toBeTruthy();
-    await user.click(screen.getByRole("radio", { name: "Users" }));
-    expect(screen.getByText("2 of 4 answered")).toBeTruthy();
-    expect(screen.getByText("What will it hold?")).toBeTruthy();
+    expect(screen.getByRole("radio", { name: "Web app" }).getAttribute("aria-checked")).toBe("true");
     await user.click(screen.getByRole("button", { name: "Add" }));
     const boardMenu = screen.getByRole("dialog", { name: "Add" });
     expect(within(boardMenu).getByRole("button", { name: "Upload files" })).toBeTruthy();

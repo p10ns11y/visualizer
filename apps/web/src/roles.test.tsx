@@ -238,6 +238,47 @@ describe("runner panel", () => {
     expect(surface?.nodes.map((node) => node.component)).toEqual(["Column", "Approval", "ToolCall"]);
   });
 
+  it("draws the surfaces an agent sends, and leaves out one that fails the catalog", async () => {
+    const frames: { onmessage?: (message: { data: string }) => void }[] = [];
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay"] }) });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal(
+      "EventSource",
+      class {
+        onmessage?: (message: { data: string }) => void;
+        constructor() {
+          frames.push(this);
+        }
+        close() {}
+      },
+    );
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await screen.findByRole("button", { name: "Start Replay" });
+    const session = {
+      ...ran("running"),
+      surfaces: [
+        {
+          surfaceId: "plan",
+          rootId: "root",
+          nodes: [
+            { id: "root", component: "Column", props: { children: ["t", "ask"] } },
+            { id: "t", component: "Text", props: { text: "Plan: add a cache" } },
+            { id: "ask", component: "Approval", props: { requestId: "perm-9", kind: "write", title: "Write cache.ts", detail: "" } },
+          ],
+        },
+        { surfaceId: "bad", rootId: "root", nodes: [{ id: "root", component: "Iframe", props: {} }] },
+      ],
+    };
+    frames[0]?.onmessage?.({ data: JSON.stringify({ type: "SNAPSHOT", agent: "replay", label: "Replay", session }) });
+    expect(await screen.findByText("Plan: add a cache")).toBeTruthy();
+    expect(document.querySelector('[data-surface="bad"]')).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Allow: Write cache.ts" }));
+    const answer = fetchMock.mock.calls.find(([path]) => path === "/runner/answer");
+    expect(JSON.parse(answer?.[1].body)).toEqual({ requestId: "perm-9", allow: true });
+    vi.unstubAllGlobals();
+  });
+
   it("lets the person switch to another agent after a run", async () => {
     const frames: { onmessage?: (message: { data: string }) => void }[] = [];
     const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay", "claude"] }) });

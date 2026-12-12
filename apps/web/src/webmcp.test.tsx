@@ -54,7 +54,7 @@ describe("board tools for WebMCP", () => {
     expect(await add.execute({ sheet: "nowhere", text: "x" })).toEqual({ ok: false, error: "Unknown sheet: nowhere" });
   });
 
-  it("asks the person before a gated op, and changes nothing on a no", async () => {
+  it("asks the person before an op that asks first, and changes nothing on a no", async () => {
     const no = bridge(picked(), false);
     await tool(boardTools(no.b), "board_review").execute({});
     const reviewing = no.now();

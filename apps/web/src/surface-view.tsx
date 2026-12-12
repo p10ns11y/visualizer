@@ -50,10 +50,10 @@ function Node({ node, render, onAction }: { node: SurfaceNode; render: (id: stri
           <p className="font-medium break-words">{node.props.title}</p>
           {node.props.detail ? <p className="font-mono text-xs break-all text-muted-foreground">{node.props.detail}</p> : null}
           <div className="mt-2 flex gap-2">
-            <Button onClick={() => onAction({ name: "approve", context: { requestId, allow: true } })}>
+            <Button aria-label={`Allow: ${node.props.title}`} onClick={() => onAction({ name: "approve", context: { requestId, allow: true } })}>
               Allow
             </Button>
-            <Button variant="outline" onClick={() => onAction({ name: "approve", context: { requestId, allow: false } })}>
+            <Button variant="outline" aria-label={`Decline: ${node.props.title}`} onClick={() => onAction({ name: "approve", context: { requestId, allow: false } })}>
               Decline
             </Button>
           </div>

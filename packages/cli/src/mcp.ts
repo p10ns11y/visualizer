@@ -1,4 +1,4 @@
-import { applyOp, canonical, emptySnapshot, gateOf, handoffOf, opSchemas, parseOp, type Snapshot } from "@p10ns11y/sdk";
+import { applyOp, canonical, emptySnapshot, needsConfirm, handoffOf, opSchemas, parseOp, type Snapshot } from "@p10ns11y/sdk";
 
 type Id = string | number | null;
 type Reply = { jsonrpc: "2.0"; id: Id; result?: unknown; error?: { code: number; message: string } };
@@ -82,7 +82,7 @@ function call(state: Snapshot, id: Id, params: Request["params"]): McpTurn {
   }
   const parsed = parseOp(name, params?.arguments ?? {});
   if (!parsed.ok) return { state, reply: fail(id, INVALID_PARAMS, parsed.error) };
-  if (gateOf(parsed.call) === "confirm") {
+  if (needsConfirm(parsed.call)) {
     return { state, reply: text(id, { ok: false, error: "CONFIRM_HUMAN_ONLY", detail: `${name} needs the person to confirm it in the app.` }, true) };
   }
   const result = applyOp(state, parsed.call);

@@ -1,5 +1,5 @@
 import { APP_TYPES, GAP_RULES, QUESTION_IDS, QUESTIONS, TYPE_LABEL, matchedType, type AppType } from "./catalog";
-import { applyOp, gateOf, parseOp, saidOf, type OpCall } from "./ops";
+import { applyOp, needsConfirm, parseOp, saidOf, type OpCall } from "./ops";
 import type { Snapshot } from "./types";
 
 export type Heard =
@@ -128,7 +128,7 @@ export function hear(voice: VoiceState, state: Snapshot, text: string, selection
     case "unknown":
       return { voice, state, say: `I didn't catch a command in "${heard.text}".`, undo: false, changed: false };
     case "op":
-      return gateOf(heard.call) === "confirm"
+      return needsConfirm(heard.call)
         ? { voice: { pending: heard.call }, state, say: ASK[heard.call.name] ?? "Say yes to confirm.", undo: false, changed: false }
         : run(state, heard.call);
     default: {

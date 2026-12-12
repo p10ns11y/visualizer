@@ -14,6 +14,8 @@ export type RunnerSession = {
   messages: { id: string; text: string }[];
   tools: { id: string; title: string; status: "running" | "done" | "failed" }[];
   approvals: Approval[];
+  // Surfaces the agent sent itself (A2UI_SURFACE), already checked by the runner.
+  surfaces?: Surface[];
 };
 type Frame = { type: "SNAPSHOT" | "EVENT"; agent?: string; label?: string; session?: RunnerSession };
 
@@ -69,6 +71,14 @@ export function sessionSurface(session: RunnerSession): Surface | undefined {
   ];
   const result = validateSurface({ type: "A2UI_SURFACE", surfaceId: "session", rootId: "root", nodes });
   return result.ok ? result.surface : undefined;
+}
+
+// Checks each agent surface again here, because it arrived over the wire; one that fails is left out.
+export function agentSurfaces(session: RunnerSession): Surface[] {
+  return (session.surfaces ?? []).flatMap((surface) => {
+    const result = validateSurface({ type: "A2UI_SURFACE", ...surface });
+    return result.ok ? [result.surface] : [];
+  });
 }
 
 async function post(path: string, body: unknown): Promise<string> {
@@ -132,6 +142,7 @@ export function RunnerPanel({
 
   const phase = runnerPhase(online, session);
   const surface = useMemo(() => (session ? sessionSurface(session) : undefined), [session]);
+  const fromAgent = useMemo(() => (session ? agentSurfaces(session) : []), [session]);
 
   async function act(path: string, body: unknown = {}) {
     setNote(await post(path, body));
@@ -139,6 +150,7 @@ export function RunnerPanel({
 
   function approve(action: SurfaceAction) {
     if (action.name === "approve") void act("/runner/answer", action.context);
+    else setNote("The agent cannot take answers from its own buttons yet.");
   }
 
   const showLog = phase === "running" || phase === "asking" || phase === "ended";
@@ -202,6 +214,11 @@ export function RunnerPanel({
               ))}
             </ol>
           ) : null}
+          {fromAgent.map((agentSurface) => (
+            <div key={agentSurface.surfaceId} className="min-w-0" data-surface={agentSurface.surfaceId}>
+              <SurfaceView surface={agentSurface} onAction={approve} />
+            </div>
+          ))}
           {surface ? <div className="min-w-0"><SurfaceView surface={surface} onAction={approve} /></div> : null}
         </>
       ) : null}

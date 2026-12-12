@@ -112,7 +112,7 @@ const FLOATS: Float[] = [
   },
   {
     title: "Undo is one tap",
-    line: "Every change, yours or spoken, can go back.",
+    line: "Your last change, typed or spoken, goes back in one tap.",
     gem: "garnet",
     side: "right",
     top: "67%",

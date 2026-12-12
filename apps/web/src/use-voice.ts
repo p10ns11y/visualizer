@@ -107,7 +107,7 @@ export function useVoiceCommands({ state, selection, onState, onUndo, onSay }: O
     recognition.current = next;
     next.start();
     setListening(true);
-    latest.current.onSay("Listening. Say a command, like “review”.");
+    latest.current.onSay("Listening. Your browser may send the sound to its maker to turn it into words. Say a command, like “review”.");
   }
 
   return {

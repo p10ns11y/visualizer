@@ -15,7 +15,7 @@ pnpm dev
 
 The dev server listens on `127.0.0.1:4317`.
 
-The first screen is the board: two runnable templates, two system designs, a place to describe the idea, and Settings. Nothing else is on the page until a type is picked. Enter, or the arrow, opens the board. Words alone never select a type. A prompt that matches one of the six examples opens that example.
+The first screen is the board: two runnable templates, two system designs, a place to describe the idea, and Settings. Nothing else is on the page until a type is picked. A prompt that matches one of the six examples opens that example. Otherwise Enter, or the arrow, keeps the words and moves to the type cards: words alone never select a type.
 
 ```bash
 pnpm test

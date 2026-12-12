@@ -10,12 +10,10 @@ export function sheetIds(state: Pick<Snapshot, "freehand">): string[] {
   return [...FIXED_SHEETS, ...state.freehand.map((sheet) => sheet.id)];
 }
 
-type Gate = "none" | "confirm";
-
 type OpSpec<S extends z.ZodType> = {
   summary: string;
   input: S;
-  gate: Gate;
+  needsConfirm: boolean;
   apply: (state: Snapshot, input: z.infer<S>) => ApplyResult;
   said: (input: z.infer<S>) => string;
 };
@@ -33,21 +31,21 @@ export const OPS = {
   prompt: op({
     summary: "Set the idea in the person's words.",
     input: z.object({ text: z.string().min(1).max(4000) }),
-    gate: "none",
+    needsConfirm: false,
     apply: (state, { text }) => applyPrompt(state, text),
     said: () => "Idea noted.",
   }),
   pick: op({
     summary: "Pick what kind of thing is being made.",
     input: z.object({ appType: z.enum(APP_TYPES) }),
-    gate: "none",
+    needsConfirm: false,
     apply: (state, { appType }) => applyPick(state, appType, "human"),
     said: ({ appType }) => `${TYPE_LABEL[appType]} picked.`,
   }),
   answer: op({
     summary: "Answer one of the questions: who, hold, or reach.",
     input: z.object({ id: z.enum(QUESTION_IDS), choice: z.string().min(1) }),
-    gate: "none",
+    needsConfirm: false,
     apply: (state, { id, choice }) => applyAnswer(state, id, choice, "human"),
     said: ({ id, choice }) => {
       const label = QUESTIONS[id].options.find((option) => option.value === choice)?.label ?? choice;
@@ -57,7 +55,7 @@ export const OPS = {
   decide: op({
     summary: "Settle an open gap card, such as auth.",
     input: z.object({ card: z.string().min(1), choice: z.string().min(1) }),
-    gate: "none",
+    needsConfirm: false,
     apply: (state, { card, choice }) => applyDecide(state, card, choice, "human"),
     said: ({ card, choice }) => {
       const gap = gapById(card);
@@ -73,7 +71,7 @@ export const OPS = {
       x: z.number().finite().default(0),
       y: z.number().finite().default(0),
     }),
-    gate: "none",
+    needsConfirm: false,
     apply: (state, { sheet, text, x, y }) =>
       sheetIds(state).includes(sheet)
         ? applyAddItem(state, sheet, { kind: "note", text, at: { x, y } })
@@ -83,7 +81,7 @@ export const OPS = {
   items_label: op({
     summary: "Relabel canvas items, such as the ones selected with a pen.",
     input: z.object({ ids: z.array(z.string().min(1)).min(1), text: z.string().min(1).max(200) }),
-    gate: "none",
+    needsConfirm: false,
     apply: (state, { ids, text }) => {
       const wanted = new Set(ids);
       if (!state.items.some((item) => wanted.has(item.id))) return { state, error: "Nothing selected." };
@@ -94,7 +92,7 @@ export const OPS = {
   items_delete: op({
     summary: "Delete canvas items.",
     input: z.object({ ids: z.array(z.string().min(1)).min(1) }),
-    gate: "confirm",
+    needsConfirm: true,
     apply: (state, { ids }) => {
       const wanted = new Set(ids);
       const items = state.items.filter((item) => !wanted.has(item.id));
@@ -105,28 +103,28 @@ export const OPS = {
   review: op({
     summary: "Move to review.",
     input: z.object({}),
-    gate: "none",
+    needsConfirm: false,
     apply: (state) => flow(state, "REVIEW", "Pick a type before review."),
     said: () => "Reviewing.",
   }),
   edit: op({
     summary: "Go back to editing.",
     input: z.object({}),
-    gate: "none",
+    needsConfirm: false,
     apply: (state) => flow(state, "EDIT", "Already editing."),
     said: () => "Back to editing.",
   }),
   hand_off: op({
     summary: "Hand off the reviewed spec.",
     input: z.object({}),
-    gate: "confirm",
+    needsConfirm: true,
     apply: (state) => flow(state, "HANDOFF", "Review first, then hand off."),
     said: () => "Handed off.",
   }),
   reset: op({
     summary: "Start a handed-off board over.",
     input: z.object({}),
-    gate: "confirm",
+    needsConfirm: true,
     apply: (state) => flow(state, "RESET", "Only a handed-off board can start over."),
     said: () => "Started over.",
   }),
@@ -156,8 +154,8 @@ export function applyOp(state: Snapshot, call: OpCall): ApplyResult {
   return spec.apply(state, call.input);
 }
 
-export function gateOf(call: OpCall): Gate {
-  return OPS[call.name].gate;
+export function needsConfirm(call: OpCall): boolean {
+  return OPS[call.name].needsConfirm;
 }
 
 const SHEET_NAME: Record<string, string> = { app: "App", system: "System", connections: "Connections" };

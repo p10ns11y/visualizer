@@ -270,7 +270,7 @@ export function Sidebar(props: Props) {
             data-lcv-to-interrupted="reviewing"
             onClick={props.onHandoff}
           >
-            Handoff
+            Hand off
           </Button>
         ) : null}
         {state.flow === "handedOff" && exported ? (

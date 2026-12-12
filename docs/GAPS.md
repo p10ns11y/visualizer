@@ -14,8 +14,8 @@ The handoff pack does not name every string, rule, or limit. Each item below is 
 | Dock placeholder | On the opening screen the field is “Describe the idea”, with “What are you making?”. On the board it is “Tell the board”, with “Write a note, or type / for commands”. |
 | Board box | A typed command and a space turn into a pill; `/` lists the commands for this stage. Clicking a pill opens a small menu: what it does, other commands to switch to, and Back to plain text (Backspace does the same from the keyboard). Anything that is not a command is a note on the current sheet, unless it says “on System”, “to the Connections sheet” and the like: that phrase is highlighted, sends the note there, and is dropped from the note. The line under the box always says where Enter will put it. Chips above the box do the same by tap. |
 | Projects | Back keeps the board as a project in this browser (40 at most). The start screen lists them as In progress and Done. Remove asks twice. The list hides to a narrow rail, and remembers that. |
-| Continue | Enter and the arrow open the board. A prompt that is one of the six examples opens that example. Any other prompt keeps its words and picks the type those words name, or Website when they name none. Shift+Enter adds a line. Typing alone still does not pick a type. |
-| Board plus | On the board the plus offers Upload files only. The opening screen still offers a link, GitHub, the camera, and a type. |
+| Continue | A prompt that is one of the six examples opens that example. Any other prompt keeps its words, picks no type, and moves focus to the type cards, best match first; the person picks (AC-02). Shift+Enter adds a line. |
+| Board plus | On both screens the plus offers Upload files and Camera. |
 | Cards after a pick | They stay, in the same two groups, and compact into a row so the canvas has room. |
 | Runnable templates | The gallery shows two templates, Website and Web app. Website opens Studio page: a header, a hero, and three sections, for the public, holding nothing, reached as a page. Web app opens Tool: a navigation column and the work, for users, holding files, reached as a page. Board, Code, and Preview read those same frames. |
 | Boilerplates | Two system designs. Static host is Studio pages, a Photo bucket, and a Visit form, for the public, holding nothing, reached as a page. Records service is a Records API, a Record store, and Sessions, for a team, holding records, signed in by email. Opening one draws those names on the App, System, and Connections sheets. |
@@ -36,11 +36,11 @@ The handoff pack does not name every string, rule, or limit. Each item below is 
 
 - The board plus does not suggest feature requests yet. It only uploads files.
 - shadcn is not installed as a library. Its classes style ui-sdk controls, and the gem palette fills its variable names.
-- The surface catalog (`packages/sdk/src/surfaces.ts`) checks Text, Button, Card, Column, Approval and ToolCall. A full A2UI registry is not built.
+- A2UI is core. Built: the catalog (`packages/sdk/src/surfaces.ts`) checks Text, Button, Card, Column, Approval, ToolCall and Diff; the runner stores what an agent sends; the Agent panel checks each surface again and draws it, and Approval buttons answer the agent. To build in this line of work: role filtering with `supports()` and the spoken labels, a compact mobile variant, a reply route for the agent's own Buttons, and serving the stream as plain AG-UI events.
 - Connections shows no live status for the agent, and Vercel is read-only.
 - Add from a link and Import from GitHub are hidden. They only saved a name; they come back once they read the page or repo.
 - Agent edits to the board are not marked or undoable on their own yet.
-- Liturgy is not built. The board’s flow, assist, and connection regions are an XState machine, and every region plus every event is checked against it.
+- Liturgy is still required by the handoff (D15, AC-19) and is not built here, and neither is its CI job. What checks the flow today: `packages/sdk/src/transitions.test.ts` runs every flow event against the board machine, and `packages/runner/src/lifecycle.model.test.ts` is a model-based test of the runner lifecycle. Neither reads every machine against an intent oracle, so Liturgy stays open.
 - A Python SDK, a hosted tier, advanced mode, and Qwen-SVG stay parked, as the handoff parks them.
 - WebMCP has no on/off switch. It registers only in a browser that offers `document.modelContext`, and does nothing elsewhere.
 - The npm package is not published. The name `visualizer` is already taken.

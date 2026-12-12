@@ -52,7 +52,7 @@ Mode controls show only in `ready`. A mode cannot change while a run is going or
 ```mermaid
 stateDiagram-v2
   [*] --> idle
-  idle --> pending: gated op (hand off, reset, delete)
+  idle --> pending: op that asks first (hand off, reset, delete)
   pending --> idle: yes / applies
   pending --> idle: no / cancelled
   pending --> idle: board changed elsewhere / dropped
