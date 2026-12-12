@@ -1,4 +1,5 @@
-import { Button } from "@ui-sdk/react/button";
+import { Segmented } from "@/components/segmented";
+import { Button } from "@/components/ui/button";
 import { validateSurface, type Surface } from "@p10ns11y/sdk";
 import { useEffect, useMemo, useState } from "react";
 import { SurfaceView, type SurfaceAction } from "./surface-view";
@@ -123,18 +124,18 @@ export function RunnerPanel({ handoff }: { handoff: string }) {
   const showLog = phase === "running" || phase === "asking" || phase === "ended";
 
   return (
-    <section className="runner" aria-label="Local agent" data-lcv="runner" data-phase={phase}>
-      <header className="runner-head">
-        <h2 className="runner-title">{label || "Local agent"}</h2>
-        <p className="runner-line" role="status">
+    <section className="flex h-full w-full min-w-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-foreground/10" aria-label="Local agent" data-lcv="runner" data-phase={phase}>
+      <header className="grid gap-1">
+        <h2 className="text-lg font-semibold tracking-tight">{label || "Local agent"}</h2>
+        <p className="text-sm text-muted-foreground" role="status">
           {note || sentence(phase, session)}
         </p>
       </header>
 
       {phase === "choose" ? (
-        <div className="runner-row">
+        <div className="flex flex-wrap gap-2">
           {agents.map((name) => (
-            <Button key={name} className="primary" onClick={() => void act("/runner/start", { agent: name })}>
+            <Button key={name} onClick={() => void act("/runner/start", { agent: name })}>
               Start {title(name)}
             </Button>
           ))}
@@ -142,19 +143,19 @@ export function RunnerPanel({ handoff }: { handoff: string }) {
       ) : null}
 
       {phase === "ready" && session ? (
-        <div className="runner-modes segmented" role="radiogroup" aria-label="Permission mode">
-          {session.offered.map((mode) => (
-            <Button key={mode} className="segment" role="radio" aria-checked={session.mode === mode} onClick={() => void act("/runner/mode", { mode })}>
-              {MODE[mode].label}
-            </Button>
-          ))}
-        </div>
+        <Segmented
+          label="Permission mode"
+          value={session.mode}
+          options={session.offered.map((mode) => ({ value: mode, label: MODE[mode].label }))}
+          onChange={(mode) => void act("/runner/mode", { mode })}
+          className="w-full"
+        />
       ) : null}
 
       {showLog && session ? (
         <>
           {session.messages.length > 0 ? (
-            <ol className="runner-messages">
+            <ol className="grid gap-2 text-sm [&>li]:rounded-lg [&>li]:bg-muted [&>li]:px-3 [&>li]:py-2">
               {session.messages.map((message) => (
                 <li key={message.id}>{message.text}</li>
               ))}
@@ -164,24 +165,24 @@ export function RunnerPanel({ handoff }: { handoff: string }) {
         </>
       ) : null}
 
-      <div className="runner-row runner-actions">
+      <div className="mt-auto flex flex-wrap items-center justify-end gap-2 border-t pt-3 empty:hidden">
         {phase === "ready" ? (
-          <Button className="primary" onClick={() => void act("/runner/prompt", { text: handoff })}>
+          <Button onClick={() => void act("/runner/prompt", { text: handoff })}>
             Send the handoff
           </Button>
         ) : null}
         {phase === "running" || phase === "asking" ? (
-          <Button className="quiet" onClick={() => void act("/runner/stop")}>
+          <Button variant="outline" onClick={() => void act("/runner/stop")}>
             Stop
           </Button>
         ) : null}
         {phase === "ended" && agent ? (
-          <Button className="primary" onClick={() => void act("/runner/start", { agent, mode: session?.mode })}>
+          <Button onClick={() => void act("/runner/start", { agent, mode: session?.mode })}>
             Run again
           </Button>
         ) : null}
         {phase === "ready" || phase === "ended" ? (
-          <Button className="quiet" onClick={() => void act("/runner/clear")}>
+          <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>
             Clear
           </Button>
         ) : null}

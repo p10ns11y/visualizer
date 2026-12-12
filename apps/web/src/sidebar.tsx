@@ -13,10 +13,12 @@ import {
   type QuestionId,
   type Snapshot,
 } from "@p10ns11y/sdk";
-import type { ReactNode } from "react";
-import { Button } from "@ui-sdk/react/button";
-import { Field, FieldControl, FieldLabel } from "@ui-sdk/react/field";
-import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio";
+import { CopyIcon, DownloadIcon, FileCodeIcon, Trash2Icon, XIcon } from "lucide-react";
+import { ChoiceGroup, ChoiceItem } from "@/components/choice";
+import { Button } from "@/components/ui/button";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Separator } from "@/components/ui/separator";
+import { Textarea } from "@/components/ui/textarea";
 
 type Props = {
   state: Snapshot;
@@ -51,25 +53,15 @@ function ChoiceList(props: {
   onChange: (value: string, by: "human" | "agent") => void;
 }) {
   return (
-    <div className="tweak">
-      <h3 className="tweak-prompt">{props.label}</h3>
-      <RadioGroup
-        value={props.value}
-        onValueChange={(value, details) => {
-          if (!value) return;
-          props.onChange(value, details.source === "agent" ? "agent" : "human");
-        }}
-        aria-label={props.label}
-      >
-        <div className="choices">
-          {props.options.map((option) => (
-            <Radio key={option.value} value={option.value} className="choice">
-              <RadioIndicator className="mark" />
-              {option.label}
-            </Radio>
-          ))}
-        </div>
-      </RadioGroup>
+    <div className="grid gap-2">
+      <h3 className="text-sm font-medium">{props.label}</h3>
+      <ChoiceGroup value={props.value} onChoose={props.onChange} aria-label={props.label} className="grid-cols-2">
+        {props.options.map((option) => (
+          <ChoiceItem key={option.value} value={option.value}>
+            {option.label}
+          </ChoiceItem>
+        ))}
+      </ChoiceGroup>
     </div>
   );
 }
@@ -93,51 +85,33 @@ export function Sidebar(props: Props) {
   const exported = state.flow === "reviewing" || state.flow === "handedOff" ? handoffOf(state) : undefined;
 
   return (
-    <aside className="sidebar" aria-label="Questions">
-      <div className="sidebar-body">
-      <p className="count" data-lcv="must-show">
+    <aside className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10" aria-label="Questions">
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+      <p className="text-xs text-muted-foreground tabular-nums" data-lcv="must-show">
         {count.answered} of {count.total} answered
       </p>
       {question ? (
-        <section>
-          <h2 className="question" data-lcv="must-show">
+        <section className="grid gap-4">
+          <h2 className="text-lg font-semibold tracking-tight" data-lcv="must-show">
             {question.prompt}
           </h2>
-          <RadioGroup
+          <ChoiceGroup
             value={state.answers[question.id]?.choice ?? null}
-            onValueChange={(value, details) => {
-              if (!value) return;
-              props.onAnswer(question.id, value, details.source === "agent" ? "agent" : "human");
-            }}
+            onChoose={(value, by) => props.onAnswer(question.id, value, by)}
             aria-label={question.prompt}
           >
-            <div className="choices">
-              {question.options.map((option) => (
-                <Radio key={option.value} value={option.value} className="choice">
-                  <RadioIndicator className="mark" />
-                  {option.label}
-                </Radio>
-              ))}
-            </div>
-          </RadioGroup>
-          <Field>
-            <FieldLabel>In my words</FieldLabel>
-            <FieldControl
-              render={
-                <textarea
-                  className="words"
-                  value={state.words[question.id] ?? ""}
-                  onChange={(event) => props.onWords(question.id, event.target.value)}
-                  onBlur={(event) => props.onWordsDone(question.id, event.target.value)}
-                />
-              }
-            />
-          </Field>
+            {question.options.map((option) => (
+              <ChoiceItem key={option.value} value={option.value}>
+                {option.label}
+              </ChoiceItem>
+            ))}
+          </ChoiceGroup>
+          <Words id={`words-${question.id}`} value={state.words[question.id] ?? ""} onChange={(text) => props.onWords(question.id, text)} onDone={(text) => props.onWordsDone(question.id, text)} />
         </section>
       ) : null}
       {!question && state.type && state.flow === "composing" ? (
-        <section>
-          <h2 className="question">Settled</h2>
+        <section className="grid gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">Settled</h2>
           {QUESTION_IDS.map((id) => (
             <ChoiceList
               key={id}
@@ -156,59 +130,45 @@ export function Sidebar(props: Props) {
               onChange={(choice, by) => props.onDecide(gap.id, choice, by)}
             />
           ))}
-          <Field>
-            <FieldLabel>In my words</FieldLabel>
-            <FieldControl
-              render={
-                <textarea
-                  className="words"
-                  value={state.words.who ?? ""}
-                  onChange={(event) => props.onWords("who", event.target.value)}
-                  onBlur={(event) => props.onWordsDone("who", event.target.value)}
-                />
-              }
-            />
-          </Field>
+          <Words id="words-who" value={state.words.who ?? ""} onChange={(text) => props.onWords("who", text)} onDone={(text) => props.onWordsDone("who", text)} />
         </section>
       ) : null}
       {state.flow === "composing" && question
         ? GAP_RULES.filter((gap) => open.includes(gap.id)).map((gap) => (
-            <section key={gap.id} className="gap">
-              <h3 data-lcv="must-show">{gap.prompt}</h3>
-              <p className="mono">Open</p>
-              <RadioGroup
+            <section key={gap.id} className="grid gap-2 rounded-lg border border-dashed p-3">
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-sm font-medium" data-lcv="must-show">
+                  {gap.prompt}
+                </h3>
+                <span className="text-xs text-muted-foreground">Open</span>
+              </div>
+              <ChoiceGroup
                 value={state.decisions.find((decision) => decision.card === gap.id)?.choice ?? null}
-                onValueChange={(value, details) => {
-                  if (!value) return;
-                  props.onDecide(gap.id, value, details.source === "agent" ? "agent" : "human");
-                }}
+                onChoose={(value, by) => props.onDecide(gap.id, value, by)}
                 aria-label={gap.prompt}
               >
-                <div className="choices">
-                  {gap.options.map((option) => (
-                    <Radio key={option.value} value={option.value} className="choice">
-                      <RadioIndicator className="mark" />
-                      {option.label}
-                    </Radio>
-                  ))}
-                </div>
-              </RadioGroup>
-              <Button className="quiet" onClick={() => props.onAsk(gap.id)}>
+                {gap.options.map((option) => (
+                  <ChoiceItem key={option.value} value={option.value}>
+                    {option.label}
+                  </ChoiceItem>
+                ))}
+              </ChoiceGroup>
+              <Button variant="outline" size="sm" className="justify-self-start" onClick={() => props.onAsk(gap.id)}>
                 Ask
               </Button>
             </section>
           ))
         : null}
       {pending && suggestionCard ? (
-        <p className="suggest">
+        <p className="rounded-lg bg-muted px-3 py-2 text-sm">
           Agent suggested this. {labelFor(suggestionCard, pending.choice)}
         </p>
       ) : null}
       {state.flow === "reviewing" ? (
-        <section>
-          <h2 className="question">{open.length ? "Still open" : "Ready to hand off"}</h2>
+        <section className="grid gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">{open.length ? "Still open" : "Ready to hand off"}</h2>
           {open.length ? (
-            <ul>
+            <ul className="grid list-disc gap-1 pl-5 text-sm">
               {open.map((id) => (
                 <li key={id} data-lcv="must-show">
                   {GAP_RULES.find((gap) => gap.id === id)?.prompt ?? id}
@@ -216,19 +176,19 @@ export function Sidebar(props: Props) {
               ))}
             </ul>
           ) : (
-            <p className="status">Every question has an answer. Hand off, or go back to change something.</p>
+            <p className="text-sm text-muted-foreground">Every question has an answer. Hand off, or go back to change something.</p>
           )}
         </section>
       ) : null}
       {state.flow === "handedOff" && exported ? (
-        <section>
-          <h2 className="question">Handoff</h2>
-          <pre className="json" data-lcv="must-show">
+        <section className="grid gap-4">
+          <h2 className="text-lg font-semibold tracking-tight">Handoff</h2>
+          <pre className="max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5" data-lcv="must-show">
             {readableJson(exported.json)}
           </pre>
         </section>
       ) : null}
-      <div className="folds">
+      <div className="mt-auto grid border-t text-sm [&_details]:border-b [&_details]:py-2 [&_p]:text-muted-foreground [&_summary]:cursor-pointer [&_summary]:font-medium [&_summary]:outline-none">
         <details>
           <summary>SDK</summary>
           <p>createVisualizer() from @p10ns11y/sdk</p>
@@ -246,15 +206,17 @@ export function Sidebar(props: Props) {
         </details>
       </div>
       </div>
-      <div className="row actions">
+      <Separator />
+      <div className="flex flex-wrap items-center justify-end gap-2 p-3">
         {pending && suggestionCard ? (
-          <Button className="icon-button" aria-label="Dismiss" title="Dismiss" onClick={() => props.onDismiss(suggestionCard)}>
-            <DismissIcon />
+          <Button variant="outline" size="icon" aria-label="Dismiss" title="Dismiss" onClick={() => props.onDismiss(suggestionCard)}>
+            <XIcon />
           </Button>
         ) : null}
         {exported && state.flow !== "handedOff" ? (
           <Button
-            className="icon-button"
+            variant="outline"
+            size="icon"
             aria-label="Copy"
             title="Copy"
             data-lcv-event="copy"
@@ -268,33 +230,32 @@ export function Sidebar(props: Props) {
           </Button>
         ) : null}
         {exported ? (
-          <Button className="icon-button" aria-label="Download" title="Download" onClick={() => props.onDownload("handoff.json", exported.json)}>
+          <Button variant="outline" size="icon" aria-label="Download" title="Download" onClick={() => props.onDownload("handoff.json", exported.json)}>
             <DownloadIcon />
           </Button>
         ) : null}
         {exported ? (
-          <Button className="icon-button" aria-label="Download skeleton" title="Download skeleton" onClick={() => props.onDownload("skeleton.html", exported.skeleton)}>
-            <SkeletonIcon />
+          <Button variant="outline" size="icon" aria-label="Download skeleton" title="Download skeleton" onClick={() => props.onDownload("skeleton.html", exported.skeleton)}>
+            <FileCodeIcon />
           </Button>
         ) : null}
         {state.flow === "handedOff" ? (
-          <Button className="icon-button" aria-label="Clear session" title="Clear session" onClick={props.onClear}>
-            <ClearIcon />
+          <Button variant="outline" size="icon" aria-label="Clear session" title="Clear session" onClick={props.onClear}>
+            <Trash2Icon />
           </Button>
         ) : null}
         {state.flow !== "composing" ? (
-          <Button className="quiet" onClick={props.onEdit}>
+          <Button variant="outline" className="mr-auto" onClick={props.onEdit}>
             Back
           </Button>
         ) : null}
         {pending && suggestionCard ? (
-          <Button className="quiet" onClick={() => props.onBoard(suggestionCard, labelFor(suggestionCard, pending.choice))}>
+          <Button variant="outline" onClick={() => props.onBoard(suggestionCard, labelFor(suggestionCard, pending.choice))}>
             On the board
           </Button>
         ) : null}
         {pending && suggestionCard ? (
           <Button
-            className="primary"
             data-lcv-event="confirm"
             data-lcv-from="options"
             data-lcv-to-success="idle"
@@ -307,7 +268,6 @@ export function Sidebar(props: Props) {
         ) : null}
         {state.flow === "composing" && state.type ? (
           <Button
-            className="primary"
             data-lcv-event="review"
             data-lcv-from="composing"
             data-lcv-to-success="reviewing"
@@ -320,7 +280,6 @@ export function Sidebar(props: Props) {
         ) : null}
         {state.flow === "reviewing" ? (
           <Button
-            className="primary"
             data-lcv-event="handoff"
             data-lcv-from="reviewing"
             data-lcv-to-success="handedOff"
@@ -332,7 +291,7 @@ export function Sidebar(props: Props) {
           </Button>
         ) : null}
         {state.flow === "handedOff" && exported ? (
-          <Button className="primary" onClick={() => props.onCopy(exported.json)}>
+          <Button onClick={() => props.onCopy(exported.json)}>
             Copy
           </Button>
         ) : null}
@@ -341,56 +300,11 @@ export function Sidebar(props: Props) {
   );
 }
 
-function Icon({ children }: { children: ReactNode }) {
+function Words({ value, onChange, onDone }: { id?: string; value: string; onChange: (text: string) => void; onDone: (text: string) => void }) {
   return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      {children}
-    </svg>
-  );
-}
-
-function DismissIcon() {
-  return (
-    <Icon>
-      <path d="M6 6l12 12M18 6L6 18" />
-    </Icon>
-  );
-}
-
-function CopyIcon() {
-  return (
-    <Icon>
-      <rect x="8" y="8" width="11" height="11" rx="2" />
-      <path d="M5 15V5h10" />
-    </Icon>
-  );
-}
-
-function DownloadIcon() {
-  return (
-    <Icon>
-      <path d="M12 4v10" />
-      <path d="M8 10l4 4 4-4" />
-      <path d="M5 19h14" />
-    </Icon>
-  );
-}
-
-function SkeletonIcon() {
-  return (
-    <Icon>
-      <path d="M8 7h8M8 12h8M8 17h5" />
-      <rect x="4" y="3" width="16" height="18" rx="2" />
-    </Icon>
-  );
-}
-
-function ClearIcon() {
-  return (
-    <Icon>
-      <path d="M5 7h14" />
-      <path d="M9 7V5h6v2" />
-      <path d="M7 7l1 13h8l1-13" />
-    </Icon>
+    <Field>
+      <FieldLabel>In my words</FieldLabel>
+      <Textarea value={value} rows={2} onChange={(event) => onChange(event.target.value)} onBlur={(event) => onDone(event.target.value)} />
+    </Field>
   );
 }

@@ -1,5 +1,9 @@
 import type { AppType, SheetItem } from "@p10ns11y/sdk";
+import { cn } from "@/lib/utils";
 import { templateFor } from "./templates";
+
+const PREVIEW = "grid h-full gap-3 overflow-auto rounded-lg border bg-background p-4 text-sm";
+const BLOCK = "rounded-md bg-muted p-3";
 
 export function frameLabels(type: AppType, items: SheetItem[]): string[] {
   const drawn = items
@@ -12,7 +16,7 @@ export function frameLabels(type: AppType, items: SheetItem[]): string[] {
 export function RunView({ type, labels, face }: { type: "website" | "webApp"; labels: string[]; face: "code" | "preview" }) {
   if (face === "code") {
     return (
-      <pre className="run-code">{type === "website" ? pageSource(labels) : toolSource(labels)}</pre>
+      <pre data-name="run-code" className="h-full overflow-auto rounded-lg bg-muted p-4 font-mono text-xs leading-5">{type === "website" ? pageSource(labels) : toolSource(labels)}</pre>
     );
   }
   if (type === "website") return <WebsitePreview labels={labels} />;
@@ -22,10 +26,10 @@ export function RunView({ type, labels, face }: { type: "website" | "webApp"; la
 function WebsitePreview({ labels }: { labels: string[] }) {
   const [header = "Header", hero = "Hero", ...sections] = labels;
   return (
-    <article className="run-preview page">
-      <header>{header}</header>
-      <section className="run-hero">{hero}</section>
-      <div className="run-sections">
+    <article className={cn(PREVIEW, "grid-rows-[auto_minmax(6rem,1fr)_auto]")}>
+      <header className={BLOCK}>{header}</header>
+      <section className={cn(BLOCK, "grid place-items-center text-lg font-semibold")}>{hero}</section>
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-3 [&>section]:rounded-md [&>section]:border [&>section]:p-3">
         {sections.map((label, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: labels can repeat and the list never reorders.
           <section key={`${label}-${index}`}>{label}</section>
@@ -38,9 +42,9 @@ function WebsitePreview({ labels }: { labels: string[] }) {
 function ToolPreview({ labels }: { labels: string[] }) {
   const [nav = "Navigation", ...main] = labels;
   return (
-    <article className="run-preview tool">
-      <aside>{nav}</aside>
-      <div className="run-main">
+    <article className={cn(PREVIEW, "grid-cols-[10rem_1fr]")}>
+      <aside className={BLOCK}>{nav}</aside>
+      <div className="grid content-start gap-3 [&>section]:rounded-md [&>section]:border [&>section]:p-3">
         {main.map((label, index) => (
           // biome-ignore lint/suspicious/noArrayIndexKey: labels can repeat and the list never reorders.
           <section key={`${label}-${index}`}>{label}</section>

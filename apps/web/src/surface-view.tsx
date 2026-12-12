@@ -1,4 +1,5 @@
-import { Button } from "@ui-sdk/react/button";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { spokenLabel, type Surface, type SurfaceNode } from "@p10ns11y/sdk";
 import type { ReactNode } from "react";
 
@@ -17,7 +18,7 @@ export function SurfaceView({ surface, onAction }: Props) {
     return <Node key={id} node={node} render={render} onAction={onAction} />;
   }
 
-  return <div className="surface">{render(surface.rootId)}</div>;
+  return <div className="grid gap-3 text-sm">{render(surface.rootId)}</div>;
 }
 
 function Node({ node, render, onAction }: { node: SurfaceNode; render: (id: string) => ReactNode; onAction: Props["onAction"] }) {
@@ -25,30 +26,34 @@ function Node({ node, render, onAction }: { node: SurfaceNode; render: (id: stri
   switch (node.component) {
     case "Text": {
       const text = typeof node.props.text === "string" ? node.props.text : "";
-      return node.props.variant === "h3" ? <h3 className="surface-h3">{text}</h3> : <p className={`surface-${node.props.variant}`}>{text}</p>;
+      return node.props.variant === "h3" ? (
+        <h3 className="font-medium">{text}</h3>
+      ) : (
+        <p className={cn(node.props.variant === "caption" && "text-muted-foreground")}>{text}</p>
+      );
     }
     case "Button":
       return (
-        <Button className={node.props.variant === "primary" ? "primary" : "quiet"} aria-label={label} onClick={() => onAction({ name: node.props.action.event.name, context: node.props.action.event.context ?? {} })}>
+        <Button variant={node.props.variant === "primary" ? "default" : "outline"} aria-label={label} onClick={() => onAction({ name: node.props.action.event.name, context: node.props.action.event.context ?? {} })}>
           {node.props.label}
         </Button>
       );
     case "Card":
-      return <div className="surface-card">{render(node.props.child)}</div>;
+      return <div className="rounded-lg border p-3">{render(node.props.child)}</div>;
     case "Column":
-      return <div className="surface-column">{node.props.children.map(render)}</div>;
+      return <div className="grid gap-2">{node.props.children.map(render)}</div>;
     case "Approval": {
       const { requestId } = node.props;
       return (
-        <fieldset className="surface-approval" aria-label={label}>
-          <p className="approval-kind">Asks to {node.props.kind}</p>
-          <p className="approval-title">{node.props.title}</p>
-          {node.props.detail ? <p className="surface-caption">{node.props.detail}</p> : null}
-          <div className="approval-actions">
-            <Button className="primary" onClick={() => onAction({ name: "approve", context: { requestId, allow: true } })}>
+        <fieldset className="grid gap-1 rounded-lg border bg-muted/50 p-3" aria-label={label}>
+          <p className="text-xs font-medium text-muted-foreground uppercase">Asks to {node.props.kind}</p>
+          <p className="font-medium">{node.props.title}</p>
+          {node.props.detail ? <p className="font-mono text-xs break-all text-muted-foreground">{node.props.detail}</p> : null}
+          <div className="mt-2 flex gap-2">
+            <Button onClick={() => onAction({ name: "approve", context: { requestId, allow: true } })}>
               Allow
             </Button>
-            <Button className="quiet" onClick={() => onAction({ name: "approve", context: { requestId, allow: false } })}>
+            <Button variant="outline" onClick={() => onAction({ name: "approve", context: { requestId, allow: false } })}>
               Decline
             </Button>
           </div>
@@ -57,16 +62,24 @@ function Node({ node, render, onAction }: { node: SurfaceNode; render: (id: stri
     }
     case "ToolCall":
       return (
-        <p className="surface-tool">
-          <span className={`tool-dot tool-${node.props.status}`} aria-hidden="true" />
-          {node.props.title}
-          <span className="surface-caption"> {node.props.status}</span>
+        <p className="flex items-center gap-2">
+          <span
+            className={cn(
+              "size-2 shrink-0 rounded-full",
+              node.props.status === "done" ? "bg-foreground" : node.props.status === "failed" ? "bg-destructive" : "animate-pulse bg-muted-foreground",
+            )}
+            aria-hidden="true"
+          />
+          <span className="min-w-0 flex-1 truncate">{node.props.title}</span>
+          <span className="text-xs text-muted-foreground">{node.props.status}</span>
         </p>
       );
     case "Diff":
       return (
-        <p className="surface-diff">
-          {node.props.path} <span className="diff-add">+{node.props.added}</span> <span className="diff-del">−{node.props.removed}</span>
+        <p className="flex items-center gap-2 font-mono text-xs">
+          <span className="min-w-0 flex-1 truncate">{node.props.path}</span>
+          <span>+{node.props.added}</span>
+          <span className="text-destructive">−{node.props.removed}</span>
         </p>
       );
     default: {

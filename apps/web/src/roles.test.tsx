@@ -119,28 +119,27 @@ describe("side panel is one state", () => {
 
 describe("nothing depends on hover or right-click", () => {
   const dir = __dirname;
-  const css = readFileSync(join(dir, "styles.css"), "utf8");
+  const sources = [
+    ...readdirSync(dir).filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx")),
+    ...readdirSync(join(dir, "components")).filter((file) => file.endsWith(".tsx")).map((file) => join("components", file)),
+  ].map((file) => readFileSync(join(dir, file), "utf8"));
+  const css = readFileSync(join(dir, "index.css"), "utf8");
 
-  it("hover rules only decorate; they never reveal or hide", () => {
-    const hoverBlocks = [...css.matchAll(/([^{}]*:hover[^{}]*)\{([^}]*)\}/g)];
-    expect(hoverBlocks.length).toBeGreaterThan(0);
-    for (const [, selector, body] of hoverBlocks) {
-      expect({ selector: selector?.trim(), reveals: /\b(display|visibility|opacity|pointer-events)\s*:/.test(body ?? "") }).toEqual({
-        selector: selector?.trim(),
-        reveals: false,
-      });
+  it("hover classes only decorate; they never reveal or hide", () => {
+    for (const source of sources) {
+      expect(source).not.toMatch(/hover:(?:hidden|block|flex|grid|inline|invisible|visible|opacity-|pointer-events-)/);
     }
   });
 
   it("no component listens for a context menu", () => {
-    const sources = readdirSync(dir).filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx"));
-    for (const file of sources) expect(readFileSync(join(dir, file), "utf8")).not.toMatch(/onContextMenu|contextmenu/);
+    for (const source of sources) expect(source).not.toMatch(/onContextMenu|contextmenu/);
   });
 
-  it("touch roles raise the control token so a segment in its track is 44px, without !important", () => {
-    expect(css).toMatch(/:root\[data-role="tablet"\], :root\[data-role="mobile"\] \{ --control: 48px; \}/);
-    expect(css).toMatch(/--track: 2px/);
-    expect(css).not.toMatch(/(?:min-|max-)?(?:height|width):[^;]*!important/);
+  it("touch roles give every control 44px, without !important", () => {
+    expect(css).toMatch(/:root:is\(\[data-role="tablet"\], \[data-role="mobile"\]\)/);
+    expect(css).toMatch(/min-height: 44px/);
+    expect(css).toMatch(/min-width: 44px/);
+    expect(css).not.toMatch(/!important/);
   });
 });
 

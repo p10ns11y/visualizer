@@ -81,7 +81,7 @@ describe("first paint", () => {
     expect(within(boardMenu).getByRole("button", { name: "Upload files" })).toBeTruthy();
     expect(within(boardMenu).queryByRole("button", { name: "From a link" })).toBeNull();
     expect(within(boardMenu).queryByRole("button", { name: "Web app" })).toBeNull();
-    expect(document.querySelector(".board-dock")).toBeTruthy();
+    expect(document.querySelector('[data-name="board-dock"]')).toBeTruthy();
   });
 
   it("opens a worked example from a chip", async () => {
@@ -147,7 +147,7 @@ describe("first paint", () => {
     expect(screen.getByText("One product")).toBeTruthy();
     expect(screen.getByText("The visit")).toBeTruthy();
     await user.click(screen.getByRole("radio", { name: "Code" }));
-    const source = document.querySelector(".run-code")?.textContent ?? "";
+    const source = document.querySelector('[data-name="run-code"]')?.textContent ?? "";
     expect(source).toContain("<header>Studio</header>");
     expect(source).toContain("<section>The visit</section>");
     await user.click(screen.getByRole("radio", { name: "Board" }));
@@ -163,11 +163,11 @@ describe("first paint", () => {
     render(<App />);
     await user.click(screen.getByRole("button", { name: "Settings" }));
     const theme = await screen.findByRole("radiogroup", { name: "Theme", hidden: true });
-    await user.click(within(theme).getByRole("radio", { name: "dark", hidden: true }));
+    await user.click(within(theme).getByRole("radio", { name: "Dark", hidden: true }));
     expect(document.documentElement.dataset.theme).toBe("dark");
-    await user.click(within(theme).getByRole("radio", { name: "light", hidden: true }));
+    await user.click(within(theme).getByRole("radio", { name: "Light", hidden: true }));
     expect(document.documentElement.dataset.theme).toBe("light");
-    await user.click(within(theme).getByRole("radio", { name: "system", hidden: true }));
+    await user.click(within(theme).getByRole("radio", { name: "System", hidden: true }));
     expect(document.documentElement.dataset.theme).toBeUndefined();
   });
 });

@@ -1,7 +1,17 @@
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@ui-sdk/react/dialog";
-import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio";
+import { SettingsIcon } from "lucide-react";
+import { Segmented } from "@/components/segmented";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 
 export type ThemeChoice = "system" | "light" | "dark";
+
+const THEMES = [
+  { value: "system", label: "System" },
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+] as const;
 
 type Props = {
   theme: ThemeChoice;
@@ -13,52 +23,28 @@ type Props = {
 export function Settings(props: Props) {
   return (
     <Dialog>
-      <DialogTrigger className="icon-button" aria-label="Settings">
-        <Gear />
+      <DialogTrigger render={<Button variant="ghost" size="icon-sm" aria-label="Settings" />}>
+        <SettingsIcon />
       </DialogTrigger>
-      <DialogContent className="dialog">
-        <DialogTitle>Settings</DialogTitle>
-        <RadioGroup
-          value={props.theme}
-          onValueChange={(value) => {
-            if (value === "system" || value === "light" || value === "dark") props.onTheme(value);
-          }}
-          aria-label="Theme"
-        >
-          <div className="theme-row">
-            {(["system", "light", "dark"] as const).map((choice) => (
-              <Radio key={choice} value={choice} className="choice">
-                <RadioIndicator className="mark" />
-                {choice}
-              </Radio>
-            ))}
-          </div>
-        </RadioGroup>
-        <label className="model-label">
-          Model id
-          <input
-            className="model-field"
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Settings</DialogTitle>
+          <DialogDescription>Saved in this browser.</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-2">
+          <span className="text-sm font-medium">Theme</span>
+          <Segmented label="Theme" value={props.theme} options={THEMES} onChange={props.onTheme} className="w-full" />
+        </div>
+        <Field>
+          <FieldLabel>Model id</FieldLabel>
+          <Input
             value={props.model === "unset" ? "" : props.model}
             placeholder="unset"
             onChange={(event) => props.onModel(event.target.value)}
           />
-        </label>
-        </DialogContent>
+          <FieldDescription>Written into the handoff.</FieldDescription>
+        </Field>
+      </DialogContent>
     </Dialog>
-  );
-}
-
-function Gear() {
-  return (
-    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.5" />
-      <path
-        d="M12 3.5v2.2M12 18.3v2.2M4.8 6.2l1.6 1.6M17.6 16.2l1.6 1.6M3.5 12h2.2M18.3 12h2.2M4.8 17.8l1.6-1.6M17.6 7.8l1.6-1.6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.5"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }

@@ -20,7 +20,6 @@ import {
   applyWords,
   emptySnapshot,
   handoffOf,
-  isWebType,
   matchedType,
   orderedTypes,
   restoreSession,
@@ -30,8 +29,19 @@ import {
   type Phase,
   type Snapshot,
 } from "@p10ns11y/sdk";
-import { Button } from "@ui-sdk/react/button";
-import { Radio, RadioGroup, RadioIndicator } from "@ui-sdk/react/radio";
+import { Radio } from "@ui-sdk/react/radio";
+import {
+  ArrowUpIcon,
+  CameraIcon,
+  ChevronLeftIcon,
+  LinkIcon,
+  MicIcon,
+  PanelRightIcon,
+  PlusIcon,
+  TerminalIcon,
+  UploadIcon,
+  XIcon,
+} from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { BOILERPLATES, type Boilerplate, type BoilerplateId } from "./boilerplates";
@@ -43,8 +53,14 @@ import { useVoiceCommands } from "./use-voice";
 import { frameLabels, RunView } from "./run-view";
 import { Settings, type ThemeChoice } from "./settings";
 import { Sidebar } from "./sidebar";
-import { StudioStory } from "./studio-story";
 import { captionFor } from "./templates";
+import { ChoiceGroup } from "@/components/choice";
+import { Segmented } from "@/components/segmented";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
+import { cn } from "@/lib/utils";
 
 const THEME_KEY = "visualizer:theme";
 
@@ -109,6 +125,7 @@ function loadTheme(): ThemeChoice {
 function applyTheme(theme: ThemeChoice) {
   if (theme === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = theme;
+  document.documentElement.classList.toggle("dark", resolvedAppearance() === "dark");
 }
 
 function resolvedAppearance(): "light" | "dark" {
@@ -174,17 +191,8 @@ function logLabel(event: string): string {
   }
 }
 
-function readToken(name: string, fallback: string): string {
-  const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-  if (value.startsWith("#")) return value;
-  const colors = value.match(/#[0-9a-fA-F]{6}/g);
-  if (!colors || colors.length === 0) return fallback;
-  const forced = document.documentElement.dataset.theme;
-  const dark =
-    forced === "dark" ||
-    (forced !== "light" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-  return dark && colors[1] ? colors[1] : colors[0];
-}
+/** Excalidraw paints on a canvas, so it needs real colours: shadcn neutral background and foreground. */
+const CANVAS = { light: { ink: "#0a0a0a", paper: "#ffffff" }, dark: { ink: "#fafafa", paper: "#0a0a0a" } } as const;
 
 function isNarrow(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(max-width: 720px)").matches;
@@ -305,7 +313,10 @@ export function App() {
   useEffect(() => {
     if (theme !== "system" || typeof window.matchMedia !== "function") return undefined;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => setSchemeEpoch((epoch) => epoch + 1);
+    const onChange = () => {
+      applyTheme("system");
+      setSchemeEpoch((epoch) => epoch + 1);
+    };
     media.addEventListener("change", onChange);
     return () => media.removeEventListener("change", onChange);
   }, [theme]);
@@ -458,7 +469,8 @@ export function App() {
   function ideaDock(studio: boolean) {
     return (
       <form
-        className={studio ? "dock studio-dock" : "dock board-dock"}
+        data-name={studio ? "studio-dock" : "board-dock"}
+        className={cn("flex w-full flex-col gap-2", studio && "max-w-2xl")}
         onSubmit={(event) => event.preventDefault()}
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => {
@@ -466,17 +478,23 @@ export function App() {
           addFiles(event.dataTransfer.files);
         }}
       >
-        <div className="files">
+        <div className="flex flex-wrap gap-1.5 empty:hidden">
           {state.attachments.map((file) => (
-            <span key={`${file.name}-${file.size}`} className="file">
+            <Badge key={`${file.name}-${file.size}`} variant="secondary">
               {file.name} {file.type || "file"} {Math.round(file.size / 1024)} KB{file.lost ? " lost" : ""}
-            </span>
+            </Badge>
           ))}
         </div>
-        <div className="dock-bar">
-          <button
+        <div
+          className={cn(
+            "flex items-center gap-2 rounded-xl border bg-card p-2 shadow-xs transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50",
+            studio && "rounded-2xl p-2.5",
+          )}
+        >
+          <Button
             ref={plusRef}
-            className="icon-button plus"
+            variant="ghost"
+            size="icon"
             type="button"
             aria-label="Add"
             aria-expanded={addOpen}
@@ -488,10 +506,13 @@ export function App() {
               setAddNote("");
             }}
           >
-            {addOpen ? <CloseIcon /> : <PlusIcon />}
-          </button>
+            {addOpen ? <XIcon /> : <PlusIcon />}
+          </Button>
           <textarea
-            className="dock-input"
+            className={cn(
+              "max-h-40 min-h-8 flex-1 resize-none bg-transparent px-1 py-1.5 text-sm leading-5 outline-none [field-sizing:content] placeholder:text-muted-foreground",
+              studio && "text-base",
+            )}
             aria-label={studio ? "Describe the idea" : "Tell the board"}
             placeholder={studio ? "What are you making?" : "Add a note, or say “review”"}
             value={studio ? state.text : draft}
@@ -523,29 +544,29 @@ export function App() {
               setAddOpen(false);
             }}
           />
-          <div className="dock-actions">
+          <div className="flex items-center gap-1">
             {!studio && voice.canListen ? (
-              <Button className={voice.listening ? "icon-button listening" : "icon-button"} type="button" aria-label="Talk" aria-pressed={voice.listening} onClick={voice.toggle}>
+              <Button variant={voice.listening ? "default" : "ghost"} size="icon" type="button" aria-label="Talk" aria-pressed={voice.listening} onClick={voice.toggle}>
                 <MicIcon />
               </Button>
             ) : canDictate ? (
-              <Button className="icon-button" type="button" aria-label="Dictate" onClick={dictate}>
+              <Button variant="ghost" size="icon" type="button" aria-label="Dictate" onClick={dictate}>
                 <MicIcon />
               </Button>
             ) : null}
-            <Button className="icon-button send" type="button" aria-label={studio ? "Continue" : "Send"} onClick={studio ? continueIdea : submitDraft}>
-              <ArrowIcon />
+            <Button size="icon" type="button" aria-label={studio ? "Continue" : "Send"} onClick={studio ? continueIdea : submitDraft}>
+              <ArrowUpIcon />
             </Button>
           </div>
         </div>
-        <p className="status" role="status">
+        <p className="flex min-h-8 flex-wrap items-center gap-2 px-1 text-sm text-muted-foreground empty:hidden" role="status">
           {status}
           {!studio && voice.pending ? (
-            <span className="confirm">
-              <Button className="primary" onClick={() => voice.answer(true)}>
+            <span className="inline-flex gap-1.5">
+              <Button size="sm" onClick={() => voice.answer(true)}>
                 Yes
               </Button>
-              <Button className="quiet" onClick={() => voice.answer(false)}>
+              <Button variant="outline" size="sm" onClick={() => voice.answer(false)}>
                 No
               </Button>
             </span>
@@ -553,7 +574,8 @@ export function App() {
           {undo ? (
             <Button
               ref={undoRef}
-              className="quiet"
+              variant="ghost"
+              size="sm"
               onClick={() => {
                 setState(undo);
                 setUndo(null);
@@ -566,7 +588,14 @@ export function App() {
         </p>
         {addOpen
           ? createPortal(
-              <div id="add-menu" ref={menuRef} className="add-pop" style={menuBox} role="dialog" aria-label="Add">
+              <div
+                id="add-menu"
+                ref={menuRef}
+                className="fixed z-50 overflow-auto rounded-xl bg-popover p-2 text-popover-foreground shadow-lg ring-1 ring-foreground/10"
+                style={menuBox}
+                role="dialog"
+                aria-label="Add"
+              >
                 {addMenu(studio)}
               </div>,
               document.body,
@@ -587,33 +616,32 @@ export function App() {
       case "menu":
         return studio ? (
           <>
-            <p className="add-label">Add</p>
-            <div className="add-grid">
-              <button className="add-source" type="button" onClick={() => fileRef.current?.click()}>
+            <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">Add</p>
+            <div className="grid grid-cols-2 gap-1.5">
+              <Button variant="outline" className="h-10 justify-start" type="button" onClick={() => fileRef.current?.click()}>
                 <UploadIcon />
                 Upload files
-              </button>
-              <button className="add-source" type="button" onClick={() => openPane("link")}>
+              </Button>
+              <Button variant="outline" className="h-10 justify-start" type="button" onClick={() => openPane("link")}>
                 <LinkIcon />
                 From a link
-              </button>
-              <button className="add-source" type="button" onClick={() => openPane("github")}>
+              </Button>
+              <Button variant="outline" className="h-10 justify-start" type="button" onClick={() => openPane("github")}>
                 <GithubIcon />
                 Import from GitHub
-              </button>
-              <button className="add-source" type="button" onClick={() => openPane("camera")}>
+              </Button>
+              <Button variant="outline" className="h-10 justify-start" type="button" onClick={() => openPane("camera")}>
                 <CameraIcon />
                 Camera
-              </button>
+              </Button>
             </div>
-            <p className="add-label">I want to</p>
-            <div className="add-intents">
+            <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">I want to</p>
+            <div className="grid gap-0.5">
               {APP_TYPES.map((type) => (
                 <button
                   key={type}
-                  className="add-intent"
+                  className="flex items-center gap-3 rounded-lg px-2 py-2 text-left text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
                   type="button"
-                  data-gem={TYPE_GEM[type]}
                   aria-labelledby={`add-${type}`}
                   onClick={() => {
                     commit(applyPick(state, type, "human"));
@@ -621,87 +649,88 @@ export function App() {
                   }}
                 >
                   <TypeIcon type={type} />
-                  <span className="add-intent-name" id={`add-${type}`}>{TYPE_LABEL[type]}</span>
-                  <span className="add-hint">{TYPE_LINE[type]}</span>
+                  <span className="font-medium" id={`add-${type}`}>{TYPE_LABEL[type]}</span>
+                  <span className="ml-auto truncate text-xs text-muted-foreground">{TYPE_LINE[type]}</span>
                 </button>
               ))}
             </div>
           </>
         ) : (
           <>
-            <p className="add-label">Add</p>
-            <div className="add-grid one">
-              <button className="add-source" type="button" onClick={() => fileRef.current?.click()}>
+            <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">Add</p>
+            <div className="grid gap-1.5">
+              <Button variant="outline" className="h-10 justify-start" type="button" onClick={() => fileRef.current?.click()}>
                 <UploadIcon />
                 Upload files
-              </button>
+              </Button>
             </div>
           </>
         );
       case "github":
         return (
           <form
-            className="add-form"
+            className="grid w-72 gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               void importGithub();
             }}
           >
-            <button className="add-back" type="button" onClick={() => openPane("menu")}>
+            <Button variant="ghost" size="sm" className="justify-self-start" type="button" onClick={() => openPane("menu")}>
+              <ChevronLeftIcon />
               Back
-            </button>
-            <p className="add-label">Import from GitHub</p>
-            <input
-              className="add-field"
+            </Button>
+            <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">Import from GitHub</p>
+            <Input
               aria-label="GitHub repository"
               placeholder="owner/repo"
               value={addDraft}
               onChange={(event) => setAddDraft(event.target.value)}
             />
-            {addNote ? <p className="add-note">{addNote}</p> : null}
-            <button className="add-go" type="submit">Import</button>
+            {addNote ? <p className="px-1 text-sm text-muted-foreground">{addNote}</p> : null}
+            <Button type="submit">Import</Button>
           </form>
         );
       case "link":
         return (
           <form
-            className="add-form"
+            className="grid w-72 gap-2"
             onSubmit={(event) => {
               event.preventDefault();
               addLink();
             }}
           >
-            <button className="add-back" type="button" onClick={() => openPane("menu")}>
+            <Button variant="ghost" size="sm" className="justify-self-start" type="button" onClick={() => openPane("menu")}>
+              <ChevronLeftIcon />
               Back
-            </button>
-            <p className="add-label">From a link</p>
-            <input
-              className="add-field"
+            </Button>
+            <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">From a link</p>
+            <Input
               aria-label="Link"
               placeholder="https://"
               value={addDraft}
               onChange={(event) => setAddDraft(event.target.value)}
             />
-            {addNote ? <p className="add-note">{addNote}</p> : null}
-            <button className="add-go" type="submit">Add link</button>
+            {addNote ? <p className="px-1 text-sm text-muted-foreground">{addNote}</p> : null}
+            <Button type="submit">Add link</Button>
           </form>
         );
       case "camera":
         return (
-          <div className="add-form">
-            <button className="add-back" type="button" onClick={() => openPane("menu")}>
+          <div className="grid w-72 gap-2">
+            <Button variant="ghost" size="sm" className="justify-self-start" type="button" onClick={() => openPane("menu")}>
+              <ChevronLeftIcon />
               Back
-            </button>
-            <p className="add-label">Camera</p>
-            <video ref={videoRef} className="add-video" muted playsInline autoPlay />
-            {addNote ? <p className="add-note">{addNote}</p> : null}
-            <div className="add-camera-actions">
-              <button className="add-go" type="button" onClick={snapPhoto}>
+            </Button>
+            <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">Camera</p>
+            <video ref={videoRef} className="aspect-video w-full rounded-lg bg-muted object-cover" muted playsInline autoPlay />
+            {addNote ? <p className="px-1 text-sm text-muted-foreground">{addNote}</p> : null}
+            <div className="flex gap-2">
+              <Button type="button" onClick={snapPhoto}>
                 Use this photo
-              </button>
-              <button className="add-source" type="button" onClick={() => cameraRef.current?.click()}>
+              </Button>
+              <Button variant="outline" className="h-10 justify-start" type="button" onClick={() => cameraRef.current?.click()}>
                 Choose a photo
-              </button>
+              </Button>
             </div>
           </div>
         );
@@ -825,8 +854,7 @@ export function App() {
   const canDictate = "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
   const appearance = resolvedAppearance();
   void schemeEpoch;
-  const ink = readToken("--ink", appearance === "dark" ? "#f7f3ec" : "#1f1b16");
-  const paper = readToken("--paper", appearance === "dark" ? "#14110e" : "#f3ede4");
+  const { ink, paper } = CANVAS[appearance];
 
   function withoutExamples(snapshot: Snapshot): Snapshot {
     return { ...snapshot, items: snapshot.items.filter((item) => !item.id.startsWith("ex-")) };
@@ -846,245 +874,257 @@ export function App() {
     commit(applyInfra(withoutExamples(state), plate.name));
   }
 
-  function typeChoices(list: AppType[]) {
-    const web = list.filter((type) => isWebType(type));
-    const rest = list.filter((type) => !isWebType(type));
+  function typeChoices(list: AppType[], gallery: boolean) {
     return (
-      <RadioGroup
-        className="type-groups"
+      <ChoiceGroup
+        className={gallery ? "grid-cols-2" : "flex gap-2 overflow-x-auto pb-0.5"}
         value={state.type ?? null}
-        onValueChange={(value, details) => {
-          if (!value) return;
+        onChoose={(value, by) => {
           setFace("board");
           if (!state.type && (value === "website" || value === "webApp")) {
             commit(applyRunnable(withoutExamples(state), value));
             return;
           }
-          pickType(value, details.source === "agent" ? "agent" : "human");
+          pickType(value, by);
         }}
         aria-label="What are you making?"
       >
-        {web.length > 0 ? (
-          <div className="type-block">
-            <p className="group">Web</p>
-            <div className="type-grid">
-              {web.map((type) => (
-                <TypeCard key={type} type={type} thumb={!state.type} />
-              ))}
-            </div>
-          </div>
-        ) : null}
-        {rest.length > 0 ? (
-          <div className="type-block">
-            <div className="type-grid">
-              {rest.map((type) => (
-                <TypeCard key={type} type={type} thumb={!state.type} />
-              ))}
-            </div>
-          </div>
-        ) : null}
-      </RadioGroup>
+        {list.map((type) => (
+          <TypeCard key={type} type={type} gallery={gallery} />
+        ))}
+      </ChoiceGroup>
     );
   }
 
+  const sheetNotes = state.items.filter((item) => item.sheet === state.activeSheet && item.text && !item.text.startsWith("Tweak"));
+  const onApp = state.activeSheet === "app";
+  const showRun = onApp && face !== "board";
+  const runnable = canRun && (state.type === "website" || state.type === "webApp");
+  const caption = captionFor(state.activeSheet, state.items);
+
   return (
     <div
-      className="app"
+      className="flex h-dvh flex-col gap-3 overflow-hidden bg-background p-3 text-foreground"
       data-lcv-machine="board"
       data-lcv-ui-state={uiState}
       data-lcv-states="empty drafting picked refining reviewing handedOff"
       data-phase={phase}
       data-flow={state.flow}
     >
-      {state.type ? null : <GemField />}
-      <div className="top">
+      <header className="flex h-9 shrink-0 items-center justify-between gap-2">
         {state.type ? (
-          <div className="top-start">
-          <Button
-            className="icon-button back-start"
-            aria-label="Back to the start"
-            onClick={() => {
-              setAddOpen(false);
-              const left = applyUnpick(state);
-              commit({ ...left, state: withoutExamples(left.state) });
-            }}
-          >
-            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M15 6l-6 6 6 6" />
-            </svg>
-          </Button>
-          <div className="chrome" data-chrome>
-            <span className="pip" aria-hidden="true" />
-            <span className="stage">{stageLabel(uiState)}</span>
-            {lastEvent && !STAGE_EVENTS.has(lastEvent) ? <span className="log">{logLabel(lastEvent)}</span> : null}
+          <div className="flex min-w-0 items-center gap-2">
             <Button
-              ref={toggleRef}
-              className="icon-button"
-              aria-label="Questions"
-              aria-expanded={panel === "questions"}
-              onClick={() => setPanel((open) => (open === "questions" ? "none" : "questions"))}
+              variant="outline"
+              size="icon"
+              aria-label="Back to the start"
+              onClick={() => {
+                setAddOpen(false);
+                const left = applyUnpick(state);
+                commit({ ...left, state: withoutExamples(left.state) });
+              }}
             >
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24">
-                <rect x="4" y="4" width="16" height="16" rx="2" fill="none" stroke="currentColor" strokeWidth="1.5" />
-                <path d="M10 4v16" fill="none" stroke="currentColor" strokeWidth="1.5" />
-              </svg>
+              <ChevronLeftIcon />
             </Button>
-            <Button
-              className="icon-button"
-              aria-label="Local agent"
-              aria-expanded={agentOpen}
-              onClick={() => setPanel((open) => (open === "agent" ? "none" : "agent"))}
-            >
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-                <path d="M5 7l5 5-5 5M12 17h7" />
-              </svg>
-            </Button>
-          </div>
+            <div className="flex h-8 items-center gap-1 rounded-lg border bg-card pr-0.5 pl-2.5" data-chrome>
+              <span className="size-1.5 rounded-full bg-primary" aria-hidden="true" />
+              <span className="pl-1 text-sm font-medium">{stageLabel(uiState)}</span>
+              {lastEvent && !STAGE_EVENTS.has(lastEvent) ? (
+                <Badge variant="secondary" className="ml-1">
+                  {logLabel(lastEvent)}
+                </Badge>
+              ) : null}
+              <Separator orientation="vertical" className="mx-1 h-4 self-center" />
+              <Button
+                ref={toggleRef}
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Questions"
+                aria-expanded={panel === "questions"}
+                onClick={() => setPanel((open) => (open === "questions" ? "none" : "questions"))}
+              >
+                <PanelRightIcon />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Local agent"
+                aria-expanded={agentOpen}
+                onClick={() => setPanel((open) => (open === "agent" ? "none" : "agent"))}
+              >
+                <TerminalIcon />
+              </Button>
+            </div>
           </div>
         ) : (
           <span />
         )}
         <Settings theme={theme} model={state.model} onTheme={chooseTheme} onModel={(model) => commit(applyModel(state, model))} />
-      </div>
+      </header>
+
       {state.type ? null : (
-        <div className="studio">
-          <StudioStory />
-          <h1 className="studio-title">What are you making?</h1>
-          {ideaDock(true)}
-          <div className="studio-chips">
-            {WORKED_EXAMPLES.map((example) => (
-              <button
-                key={example.type}
-                type="button"
-                className="chip"
-                data-gem={TYPE_GEM[example.type]}
-                aria-label={`${example.name}, ${TYPE_LABEL[example.type]}`}
-                title={example.idea}
-                onClick={() => commit(applyWorkedExample(state, example.type))}
-              >
-                <TypeIcon type={example.type} />
-                <span className="chip-copy">
-                  <span className="chip-name">{example.name}</span>
-                  <span className="chip-line">{example.line}</span>
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-      <section ref={typesRef} className={state.type ? "types compact" : "gallery"} aria-label="App type">
-        {state.type ? (
-          typeChoices(types)
-        ) : (
-          <div className="gallery-split">
-            <div className="gallery-lane">
-              <div className="gallery-head">
-                <span>Templates</span>
-              </div>
-              {typeChoices(["website", "webApp"])}
+        <main className="-mx-3 flex min-h-0 flex-1 flex-col items-center gap-10 overflow-y-auto px-3 pt-[12vh] pb-8">
+          <div className="flex w-full max-w-2xl flex-col items-center gap-6">
+            <div className="grid gap-2 text-center">
+              <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">What are you making?</h1>
+              <p className="text-muted-foreground">Describe it in a sentence, or start from an example.</p>
             </div>
-            <div className="gallery-lane">
-              <div className="gallery-head">
-                <span>Boilerplates</span>
-              </div>
-              <div className="lane-row">
+            {ideaDock(true)}
+            <div className="flex flex-wrap justify-center gap-2">
+              {WORKED_EXAMPLES.map((example) => (
+                <Button
+                  key={example.type}
+                  variant="outline"
+                  className="h-auto gap-2 py-1.5 pr-3 pl-2"
+                  aria-label={`${example.name}, ${TYPE_LABEL[example.type]}`}
+                  title={example.idea}
+                  onClick={() => commit(applyWorkedExample(state, example.type))}
+                >
+                  <TypeIcon type={example.type} />
+                  <span className="grid text-left leading-tight">
+                    <span className="text-sm font-medium">{example.name}</span>
+                    <span className="text-xs font-normal text-muted-foreground">{example.line}</span>
+                  </span>
+                </Button>
+              ))}
+            </div>
+          </div>
+          <section ref={typesRef} aria-label="App type" className="grid w-full max-w-3xl gap-6 sm:grid-cols-2">
+            <div className="grid content-start gap-2">
+              <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Templates</h2>
+              {typeChoices(["website", "webApp"], true)}
+            </div>
+            <div className="grid content-start gap-2">
+              <h2 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">Boilerplates</h2>
+              <div className="grid grid-cols-2 gap-1.5">
                 {BOILERPLATES.map((plate) => (
                   <button
                     key={plate.id}
                     type="button"
-                    className="boilerplate"
-                    data-gem={TYPE_GEM[plate.type]}
+                    className="flex flex-col gap-2 rounded-lg border bg-background p-2 text-left text-sm outline-none transition-colors hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
                     aria-labelledby={`plate-${plate.id}`}
                     onClick={() => startBoilerplate(plate)}
                   >
                     <BoilerThumb id={plate.id} />
-                    <span className="boilerplate-copy">
-                      <span className="type-name" id={`plate-${plate.id}`}>{plate.name}</span>
-                      <span className="boilerplate-line">{plate.line}</span>
+                    <span className="grid gap-0.5 px-1 pb-1">
+                      <span className="font-medium" id={`plate-${plate.id}`}>
+                        {plate.name}
+                      </span>
+                      <span className="text-xs text-muted-foreground">{plate.line}</span>
                     </span>
                   </button>
                 ))}
               </div>
             </div>
-          </div>
-        )}
-        {state.suggestions.type ? <p className="suggest">Agent suggested this. {state.suggestions.type.choice}</p> : null}
-      </section>
-      {state.type ? (
-        <div className="grow">
-          <section className="canvas-pane" data-lcv="preview" aria-label={face === "board" || !canRun ? "Canvas" : face === "code" ? "Code" : "Preview"}>
-            <div className="canvas-head">
-              <div className="canvas-lead">
-                <p className="canvas-caption" title={captionFor(state.activeSheet, state.items)}>{captionFor(state.activeSheet, state.items)}</p>
-                {canRun && (state.type === "website" || state.type === "webApp") ? (
-                  <div className="view-switch segmented" role="radiogroup" aria-label="How to look at this template">
-                    <Button className="quiet" role="radio" aria-checked={face === "board"} onClick={() => setFace("board")}>Board</Button>
-                    <Button className="quiet" role="radio" aria-checked={face === "code"} onClick={() => setFace("code")}>Code</Button>
-                    <Button className="quiet" role="radio" aria-checked={face === "preview"} onClick={() => setFace("preview")}>Preview</Button>
-                  </div>
-                ) : null}
-              </div>
-              <div className="sheet-tabs">
-                {sheets.map((sheet) => (
-                  <Button
-                    key={sheet}
-                    className="quiet"
-                    aria-pressed={state.activeSheet === sheet}
-                    onClick={() => {
-                      setFace("board");
-                      commit(applySheet(state, sheet));
-                    }}
-                  >
-                    <SheetIcon sheet={sheet} />
-                    {sheet === "app" ? "App" : sheet === "system" ? "System" : sheet === "connections" ? "Connections" : state.freehand.find((item) => item.id === sheet)?.title}
-                  </Button>
-                ))}
-                <Button className="quiet" aria-label="Add a freehand sheet" onClick={() => commit(applyAddSheet(state))}>
-                  +
-                </Button>
-              </div>
-            </div>
-            {face !== "board" && canRun && (state.type === "website" || state.type === "webApp") ? (
-              <div className="run-view">
-                <RunView type={state.type} labels={frameLabels(state.type, state.items)} face={face} />
-              </div>
-            ) : narrow ? (
-              <ul className="notes">
-                {state.items.filter((item) => item.sheet === state.activeSheet && item.text && !item.text.startsWith("Tweak")).length === 0 ? (
-                  <li>Notes you add on this sheet show up here.</li>
-                ) : null}
-                {state.items
-                  .filter((item) => item.sheet === state.activeSheet && item.text && !item.text.startsWith("Tweak"))
-                  .map((item) => (
-                    <li key={item.id}>{item.text}</li>
-                  ))}
-              </ul>
-            ) : (
-              <CanvasPane
-                sheet={state.activeSheet}
-                type={state.type}
-                items={state.items}
-                ink={ink}
-                paper={paper}
-                appearance={appearance}
-                penMode={role === "tablet"}
-                onSelection={setSelection}
-                onItems={(items) => {
-                  const sheet = state.activeSheet;
-                  const drawn = items.filter((item) => !item.id.startsWith("ex-"));
-                  setState((current) => {
-                    if (current.activeSheet !== sheet) return current;
-                    const examples = current.items.filter((item) => item.sheet === sheet && item.id.startsWith("ex-"));
-                    return applySetItems(current, sheet, [...examples, ...drawn]).state;
-                  });
-                }}
-              />
-            )}
+            {state.suggestions.type ? (
+              <p className="text-sm text-muted-foreground sm:col-span-2">Agent suggested this. {state.suggestions.type.choice}</p>
+            ) : null}
           </section>
+        </main>
+      )}
+
+      {state.type ? (
+        <>
+          <section ref={typesRef} aria-label="App type" className="shrink-0">
+            {typeChoices(types, false)}
+          </section>
+          <div className="flex min-h-0 flex-1 gap-3 max-md:flex-col">
+            <section
+              className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10"
+              data-lcv="preview"
+              aria-label={!showRun ? "Canvas" : face === "code" ? "Code" : "Preview"}
+            >
+              <div className="flex flex-col gap-2 border-b px-3 py-2">
+                <div className="flex flex-wrap items-center gap-1">
+                  {sheets.map((sheet) => (
+                    <Button
+                      key={sheet}
+                      variant="ghost"
+                      size="sm"
+                      className="text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+                      aria-pressed={state.activeSheet === sheet}
+                      onClick={() => {
+                        setFace("board");
+                        commit(applySheet(state, sheet));
+                      }}
+                    >
+                      <SheetIcon sheet={sheet} />
+                      {sheet === "app" ? "App" : sheet === "system" ? "System" : sheet === "connections" ? "Connections" : state.freehand.find((item) => item.id === sheet)?.title}
+                    </Button>
+                  ))}
+                  <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label="Add a freehand sheet" onClick={() => commit(applyAddSheet(state))}>
+                    <PlusIcon />
+                  </Button>
+                </div>
+                <div className="flex min-h-8 items-center justify-between gap-3">
+                  <p className="min-w-0 truncate text-xs text-muted-foreground" title={caption}>
+                    {caption}
+                  </p>
+                  {onApp ? (
+                    <Segmented
+                      label="How to look at the app"
+                      value={face}
+                      options={[
+                        { value: "board", label: "Board" },
+                        { value: "code", label: "Code" },
+                        { value: "preview", label: "Preview" },
+                      ]}
+                      onChange={setFace}
+                      className="shrink-0"
+                    />
+                  ) : null}
+                </div>
+              </div>
+              {showRun ? (
+                runnable && (state.type === "website" || state.type === "webApp") ? (
+                  <div className="min-h-0 flex-1 overflow-auto p-4">
+                    <RunView type={state.type} labels={frameLabels(state.type, state.items)} face={face === "code" ? "code" : "preview"} />
+                  </div>
+                ) : (
+                  <div className="grid flex-1 place-items-center p-6 text-center">
+                    <div className="grid max-w-xs gap-1">
+                      <p className="text-sm font-medium">{face === "code" ? "No code yet" : "No preview yet"}</p>
+                      <p className="text-sm text-muted-foreground">
+                        {face === "code" ? "Code the agent writes for this app shows up here." : "A preview of what the agent builds shows up here."}
+                      </p>
+                    </div>
+                  </div>
+                )
+              ) : narrow ? (
+                <ul className="grid min-h-0 flex-1 content-start gap-2 overflow-auto p-3 text-sm">
+                  {sheetNotes.length === 0 ? <li className="text-muted-foreground">Notes you add on this sheet show up here.</li> : null}
+                  {sheetNotes.map((item) => (
+                    <li key={item.id} className="rounded-lg border bg-background px-3 py-2">
+                      {item.text}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <CanvasPane
+                  sheet={state.activeSheet}
+                  type={state.type}
+                  items={state.items}
+                  ink={ink}
+                  paper={paper}
+                  appearance={appearance}
+                  penMode={role === "tablet"}
+                  onSelection={setSelection}
+                  onItems={(items) => {
+                    const sheet = state.activeSheet;
+                    const drawn = items.filter((item) => !item.id.startsWith("ex-"));
+                    setState((current) => {
+                      if (current.activeSheet !== sheet) return current;
+                      const examples = current.items.filter((item) => item.sheet === sheet && item.id.startsWith("ex-"));
+                      return applySetItems(current, sheet, [...examples, ...drawn]).state;
+                    });
+                  }}
+                />
+              )}
+            </section>
           {sidebarOpen && !narrow ? (
             // biome-ignore lint/a11y/useSemanticElements: a focusable window splitter needs role="separator" on a div; <hr> cannot take focus.
             <div
-              className="separator"
+              className="-mx-2 w-1 shrink-0 cursor-col-resize self-stretch rounded-full outline-none transition-colors hover:bg-border focus-visible:bg-ring"
               role="separator"
               aria-orientation="vertical"
               aria-label="Resize the sidebar"
@@ -1110,7 +1150,7 @@ export function App() {
             />
           ) : null}
           {sidebarOpen ? (
-            <div className="sidebar-slot" style={{ width: narrow ? undefined : sidebarPx }}>
+            <div className="flex min-h-0 shrink-0 max-md:h-[42vh] max-md:w-full" style={{ width: narrow ? undefined : sidebarPx }}>
               {agentOpen ? <RunnerPanel handoff={handoffOf(state).json} /> : (
               <Sidebar
                 state={state}
@@ -1148,46 +1188,17 @@ export function App() {
               )}
             </div>
           ) : null}
-        </div>
+          </div>
+          {ideaDock(false)}
+        </>
       ) : null}
-      {state.type ? ideaDock(false) : null}
     </div>
   );
 }
 
-function PlusIcon() {
-  return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-      <path d="M12 5v14M5 12h14" />
-    </svg>
-  );
-}
 
-function CloseIcon() {
-  return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-      <path d="M6 6l12 12M18 6L6 18" />
-    </svg>
-  );
-}
 
-function UploadIcon() {
-  return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 16V5M8 9l4-4 4 4" />
-      <path d="M5 19h14" />
-    </svg>
-  );
-}
 
-function CameraIcon() {
-  return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 8h3l2-2h6l2 2h3v11H4V8z" />
-      <circle cx="12" cy="13" r="3" />
-    </svg>
-  );
-}
 
 function GithubIcon() {
   return (
@@ -1198,31 +1209,8 @@ function GithubIcon() {
   );
 }
 
-function LinkIcon() {
-  return (
-    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-      <path d="M10 13a5 5 0 0 0 7.1.1l2-2a5 5 0 0 0-7.1-7.1l-1.1 1.1" />
-      <path d="M14 11a5 5 0 0 0-7.1-.1l-2 2a5 5 0 0 0 7.1 7.1l1.1-1.1" />
-    </svg>
-  );
-}
 
-function MicIcon() {
-  return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M6 11a6 6 0 0 0 12 0M12 17v4" />
-    </svg>
-  );
-}
 
-function ArrowIcon() {
-  return (
-    <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 19V5M6 11l6-6 6 6" />
-    </svg>
-  );
-}
 
 const TYPE_LINE: Record<AppType, string> = {
   website: "A page someone opens",
@@ -1233,54 +1221,9 @@ const TYPE_LINE: Record<AppType, string> = {
   mobile: "A screen in the hand",
 };
 
-const TYPE_GEM: Record<AppType, string> = {
-  website: "aquamarine",
-  webApp: "sapphire",
-  saas: "emerald",
-  game: "topaz",
-  three: "amethyst",
-  mobile: "garnet",
-};
-
-const GEMS: Array<{ gem: string; x: string; y: string; size: number; ring?: boolean }> = [
-  { gem: "aquamarine", x: "8%", y: "14%", size: 28 },
-  { gem: "topaz", x: "18%", y: "28%", size: 16 },
-  { gem: "sapphire", x: "30%", y: "10%", size: 22, ring: true },
-  { gem: "emerald", x: "72%", y: "12%", size: 18 },
-  { gem: "amethyst", x: "84%", y: "22%", size: 34 },
-  { gem: "garnet", x: "92%", y: "40%", size: 14, ring: true },
-  { gem: "aquamarine", x: "6%", y: "48%", size: 18, ring: true },
-  { gem: "topaz", x: "14%", y: "70%", size: 24 },
-  { gem: "sapphire", x: "88%", y: "62%", size: 20 },
-  { gem: "emerald", x: "78%", y: "78%", size: 30, ring: true },
-  { gem: "amethyst", x: "46%", y: "18%", size: 12 },
-  { gem: "garnet", x: "60%", y: "8%", size: 16 },
-  { gem: "aquamarine", x: "38%", y: "76%", size: 14, ring: true },
-  { gem: "topaz", x: "54%", y: "84%", size: 22 },
-  { gem: "sapphire", x: "22%", y: "86%", size: 12 },
-  { gem: "emerald", x: "4%", y: "84%", size: 20 },
-  { gem: "amethyst", x: "96%", y: "8%", size: 12 },
-  { gem: "garnet", x: "66%", y: "30%", size: 10, ring: true },
-];
-
-function GemField() {
-  return (
-    <div className="gem-field" aria-hidden="true">
-      {GEMS.map((spot, index) => (
-        <span
-          key={`${spot.gem}-${spot.x}`}
-          className={spot.ring ? "gem-spot ring" : "gem-spot"}
-          data-gem={spot.gem}
-          style={{ left: spot.x, top: spot.y, width: spot.size, height: spot.size, animationDelay: `${index * -1.1}s` }}
-        />
-      ))}
-    </div>
-  );
-}
-
 function Mark({ children }: { children: ReactNode }) {
   return (
-    <svg className="mark-icon" aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+    <svg className="size-4 shrink-0" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
       {children}
     </svg>
   );
@@ -1373,18 +1316,38 @@ function SheetIcon({ sheet }: { sheet: string }) {
   );
 }
 
-function TypeCard({ type, thumb }: { type: AppType; thumb?: boolean }) {
+function TypeCard({ type, gallery }: { type: AppType; gallery: boolean }) {
   return (
-    <Radio value={type} className="type-card" data-gem={TYPE_GEM[type]} aria-labelledby={`type-${type}-name`} aria-describedby={`type-${type}-line`}>
-      {thumb ? <Thumb type={type} /> : null}
-      <span className="type-copy">
-        {thumb ? null : <TypeIcon type={type} />}
-        <span className="type-name" id={`type-${type}-name`}>{TYPE_LABEL[type]}</span>
-        <span className="type-line" id={`type-${type}-line`}>{TYPE_LINE[type]}</span>
-        {thumb && isWebType(type) ? <span className="web-tag">Web</span> : null}
+    <Radio
+      value={type}
+      aria-labelledby={`type-${type}-name`}
+      aria-describedby={`type-${type}-line`}
+      className={cn(
+        "group/type flex shrink-0 rounded-lg border bg-background text-left text-sm outline-none transition-colors",
+        "hover:bg-muted focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+        "data-checked:border-primary data-checked:bg-primary/5",
+        gallery ? "flex-col gap-2 p-2" : "h-9 items-center gap-2 px-3",
+      )}
+    >
+      {gallery ? <Thumb type={type} /> : <TypeIcon type={type} />}
+      <span className={gallery ? "grid gap-0.5 px-1 pb-1" : "contents"}>
+        <span className="font-medium whitespace-nowrap" id={`type-${type}-name`}>
+          {TYPE_LABEL[type]}
+        </span>
+        <span className={gallery ? "text-xs text-muted-foreground" : "sr-only"} id={`type-${type}-line`}>
+          {TYPE_LINE[type]}
+        </span>
       </span>
-      <RadioIndicator className="mark" />
     </Radio>
+  );
+}
+
+/** Skeleton frame: a muted box with foreground-tinted blocks, all on the 4px grid. */
+function Frame({ children, className }: { children: ReactNode; className?: string }) {
+  return (
+    <span aria-hidden="true" className={cn("flex aspect-[16/10] w-full flex-col gap-1 rounded-md bg-muted p-2 *:rounded-sm *:bg-foreground/10", className)}>
+      {children}
+    </span>
   );
 }
 
@@ -1392,17 +1355,21 @@ function BoilerThumb({ id }: { id: BoilerplateId }) {
   switch (id) {
     case "host":
       return (
-        <span className="thumb b-infra" aria-hidden="true">
-          <span className="b-nodes"><i /><i /><i /></span>
-          <span className="b-links" />
-        </span>
+        <Frame className="flex-row items-center justify-center gap-3 *:size-5 *:rounded-full">
+          <i />
+          <i />
+          <i />
+        </Frame>
       );
     case "records":
       return (
-        <span className="thumb b-infra" aria-hidden="true">
-          <i className="b-api" />
-          <span className="b-nodes"><i /><i /></span>
-        </span>
+        <Frame className="items-center justify-center gap-2">
+          <i className="h-3 w-3/5" />
+          <span className="flex w-3/5 gap-2 !bg-transparent *:h-4 *:flex-1 *:rounded-sm *:bg-foreground/10">
+            <i />
+            <i />
+          </span>
+        </Frame>
       );
     default: {
       const neverId: never = id;
@@ -1415,43 +1382,48 @@ function Thumb({ type }: { type: AppType }) {
   switch (type) {
     case "website":
       return (
-        <span className="thumb" aria-hidden="true">
-          <i className="t-bar" />
-          <i className="t-hero" />
-          <span className="t-cols"><i /><i /><i /></span>
-        </span>
+        <Frame>
+          <i className="h-2" />
+          <i className="h-6" />
+          <span className="flex flex-1 gap-1 !bg-transparent *:flex-1 *:rounded-sm *:bg-foreground/10">
+            <i />
+            <i />
+            <i />
+          </span>
+        </Frame>
       );
     case "webApp":
       return (
-        <span className="thumb" aria-hidden="true">
-          <span className="t-split"><i className="t-nav" /><i className="t-main" /></span>
-        </span>
+        <Frame className="flex-row">
+          <i className="w-1/4" />
+          <i className="flex-1" />
+        </Frame>
       );
     case "saas":
       return (
-        <span className="thumb" aria-hidden="true">
-          <i className="t-bar" />
-          <i className="t-metric" />
-          <i className="t-table" />
-        </span>
+        <Frame>
+          <i className="h-2" />
+          <i className="h-4 w-1/2" />
+          <i className="flex-1" />
+        </Frame>
       );
     case "game":
       return (
-        <span className="thumb" aria-hidden="true">
-          <i className="t-stage" />
-        </span>
+        <Frame>
+          <i className="flex-1" />
+        </Frame>
       );
     case "three":
       return (
-        <span className="thumb" aria-hidden="true">
-          <i className="t-scene" />
-        </span>
+        <Frame className="items-center justify-center">
+          <i className="size-8 rotate-45" />
+        </Frame>
       );
     case "mobile":
       return (
-        <span className="thumb" aria-hidden="true">
-          <i className="t-phone" />
-        </span>
+        <Frame className="items-center">
+          <i className="h-full w-8" />
+        </Frame>
       );
     default: {
       const neverType: never = type;
