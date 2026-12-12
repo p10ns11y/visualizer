@@ -1,0 +1,131 @@
+import { createServer, request as httpRequest, type Server } from "node:http";
+import type { AddressInfo } from "node:net";
+import { ACP_SESSION } from "./acp-session.fixture";
+import { checkRequest } from "./guard";
+import { ReplayAdapter } from "./replay";
+import { createRunnerRoutes, type RunnerRoutes } from "./server";
+
+describe("checkRequest", () => {
+  const port = 4317;
+  const json = { contentType: "application/json", host: "127.0.0.1:4317" };
+
+  it("allows same-origin JSON writes and plain reads", () => {
+    expect(checkRequest({ method: "GET", host: "localhost:4317" }, port)).toEqual({ ok: true });
+    expect(checkRequest({ method: "POST", origin: "http://127.0.0.1:4317", fetchSite: "same-origin", ...json }, port)).toEqual({ ok: true });
+  });
+
+  it("refuses a foreign Host (DNS rebinding)", () => {
+    expect(checkRequest({ method: "GET", host: "evil.example:4317" }, port)).toMatchObject({ ok: false, status: 421 });
+  });
+
+  it("refuses a cross-site write even when it is a simple text/plain post", () => {
+    const evil = { method: "POST", host: "127.0.0.1:4317", origin: "https://evil.example", fetchSite: "cross-site", contentType: "text/plain" };
+    expect(checkRequest(evil, port)).toMatchObject({ ok: false, status: 403 });
+    expect(checkRequest({ ...evil, origin: undefined, fetchSite: undefined }, port)).toMatchObject({ ok: false, status: 415 });
+  });
+});
+
+type Reply = { status: number; body: string };
+
+function call(port: number, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Reply> {
+  return new Promise((resolve, reject) => {
+    const req = httpRequest(
+      { host: "127.0.0.1", port, method, path, headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}`, ...headers } },
+      (res) => {
+        let text = "";
+        res.on("data", (chunk: Buffer) => (text += chunk.toString()));
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, body: text }));
+      },
+    );
+    req.on("error", reject);
+    if (body !== undefined) req.write(JSON.stringify(body));
+    req.end();
+  });
+}
+
+describe("runner routes on loopback", () => {
+  let server: Server;
+  let routes: RunnerRoutes;
+  let port = 0;
+
+  beforeAll(async () => {
+    routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) });
+    server = createServer(async (req, res) => {
+      const verdict = checkRequest(
+        {
+          method: req.method ?? "GET",
+          host: req.headers.host,
+          origin: req.headers.origin,
+          fetchSite: req.headers["sec-fetch-site"] as string | undefined,
+          contentType: req.headers["content-type"],
+        },
+        port,
+      );
+      if (!verdict.ok) {
+        res.writeHead(verdict.status).end(verdict.reason);
+        return;
+      }
+      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      if (!(await routes.handle(req, res, url.pathname))) res.writeHead(404).end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    port = (server.address() as AddressInfo).port;
+  });
+
+  afterAll(async () => {
+    await routes.close();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  it("LR-01: listens on the loopback address only", () => {
+    expect((server.address() as AddressInfo).address).toBe("127.0.0.1");
+  });
+
+  it("streams a session over SSE and takes an approval over POST", async () => {
+    const frames: string[] = [];
+    const stream = await new Promise<import("node:http").IncomingMessage>((resolve) => {
+      httpRequest({ host: "127.0.0.1", port, path: "/runner/events" }, resolve).end();
+    });
+    stream.on("data", (chunk: Buffer) => frames.push(chunk.toString()));
+
+    expect((await call(port, "POST", "/runner/start", { agent: "replay" })).status).toBe(200);
+    expect((await call(port, "POST", "/runner/prompt", { text: "tidy the readme" })).status).toBe(202);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(routes.runner?.session.approvals[0]?.state).toBe("pending");
+    expect((await call(port, "POST", "/runner/answer", { requestId: "perm-7", allow: true })).status).toBe(200);
+    expect((await call(port, "POST", "/runner/answer", { requestId: "perm-7", allow: true })).status).toBe(409);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    stream.destroy();
+
+    const types = frames.join("").split("\n\n").filter(Boolean).map((frame) => JSON.parse(frame.replace(/^data: /, "")).event?.type);
+    expect(types).toContain("APPROVAL_REQUEST");
+    expect(types).toContain("APPROVAL_RESOLVED");
+    expect(types.at(-1)).toBe("RUN_FINISHED");
+  });
+
+  it("refuses a prompt and a mode change after the run ends, then clears", async () => {
+    expect(routes.runner?.session.status).toBe("finished");
+    expect((await call(port, "POST", "/runner/prompt", { text: "again" })).status).toBe(409);
+    expect((await call(port, "POST", "/runner/mode", { mode: "supervised" })).status).toBe(409);
+    const cleared = await call(port, "POST", "/runner/clear", {});
+    expect(cleared.status).toBe(200);
+    expect(JSON.parse(cleared.body)).toEqual({ type: "SNAPSHOT" });
+    expect(routes.runner).toBeUndefined();
+  });
+
+  it("names the agent so the page can run it again", async () => {
+    const started = await call(port, "POST", "/runner/start", { agent: "replay" });
+    expect(JSON.parse(started.body)).toMatchObject({ agent: "replay", session: { status: "idle" } });
+    expect((await call(port, "POST", "/runner/mode", { mode: "supervised" })).status).toBe(200);
+  });
+
+  it("refuses a cross-site write before it reaches the runner", async () => {
+    const reply = await call(port, "POST", "/runner/start", { agent: "replay" }, { origin: "https://evil.example", "content-type": "text/plain" });
+    expect(reply.status).toBe(403);
+  });
+
+  it("refuses an agent it does not know and a mode the agent cannot enforce", async () => {
+    expect((await call(port, "POST", "/runner/start", { agent: "ghost" })).status).toBe(404);
+    expect((await call(port, "POST", "/runner/mode", { mode: "yolo" })).status).toBe(400);
+  });
+});

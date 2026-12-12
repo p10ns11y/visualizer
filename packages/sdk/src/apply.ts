@@ -1,0 +1,327 @@
+import { parse } from "@adaptate/core/result";
+import { z } from "zod";
+import {
+  gapById,
+  isAppType,
+  isQuestionId,
+  questionChoice,
+  type QuestionId,
+} from "./catalog";
+import { canonical, exportHandoff, skeletonHtml } from "./handoff";
+import { stepMachine, type MachineEvent } from "./machine";
+import { openIds } from "./phase";
+import { emptySnapshot, type Actor, type SheetItem, type Snapshot } from "./types";
+
+const TEXT_LIMIT = 4000;
+const FILE_LIMIT = 10;
+
+const PromptSchema = z.object({ text: z.string() });
+const PickSchema = z.object({ appType: z.string() });
+const AnswerSchema = z.object({ id: z.string(), choice: z.string() });
+const FileSchema = z.object({
+  name: z.string().min(1),
+  type: z.string(),
+  size: z.number().nonnegative(),
+});
+
+export type ApplyResult = { state: Snapshot; error?: string };
+
+function log(state: Snapshot, event: string): Snapshot {
+  const seq = state.seq + 1;
+  return { ...state, seq, log: [...state.log, { event, seq }] };
+}
+
+function move(state: Snapshot, event: MachineEvent): Snapshot {
+  const regions = stepMachine(state, event);
+  if (regions.flow === state.flow && regions.assist === state.assist && regions.acp === state.acp) {
+    return state;
+  }
+  return log({ ...state, ...regions }, event.type);
+}
+
+function acceptedFile(file: { name: string; type: string }): boolean {
+  const name = file.name.toLowerCase();
+  if (name.endsWith(".md") || name.endsWith(".json") || name.endsWith(".pdf")) return true;
+  return file.type.startsWith("text/") || file.type.startsWith("image/") || file.type.startsWith("audio/");
+}
+
+function clearTypeGaps(state: Snapshot): Snapshot {
+  return {
+    ...state,
+    decisions: state.decisions.filter((decision) => decision.card !== "auth"),
+    suggestions: Object.fromEntries(Object.entries(state.suggestions).filter(([card]) => card !== "auth")),
+  };
+}
+
+export function applyPrompt(state: Snapshot, text: string): ApplyResult {
+  const parsed = parse(PromptSchema, { text });
+  if (!parsed.ok) return { state, error: "That text could not be read." };
+  const next = parsed.value.text.slice(0, TEXT_LIMIT);
+  return { state: { ...state, text: next } };
+}
+
+export function applyAttach(state: Snapshot, file: { name: string; type: string; size: number }): ApplyResult {
+  const parsed = parse(FileSchema, file);
+  if (!parsed.ok) return { state, error: "That file could not be read." };
+  if (!acceptedFile(parsed.value)) return { state, error: "Use a text, image, audio, PDF, Markdown, or JSON file." };
+  if (state.attachments.length >= FILE_LIMIT) return { state, error: "Ten files is the limit." };
+  return {
+    state: {
+      ...state,
+      attachments: [...state.attachments, { ...parsed.value, lost: false }],
+    },
+  };
+}
+
+export function applyPick(state: Snapshot, appType: string, by: Actor): ApplyResult {
+  const parsed = parse(PickSchema, { appType });
+  if (!parsed.ok || !isAppType(parsed.value.appType)) return { state, error: "Pick one of the six types." };
+  if (by === "agent") {
+    return { state: { ...state, suggestions: { ...state.suggestions, type: { choice: parsed.value.appType, by: "agent" } } } };
+  }
+  const changed = state.type !== parsed.value.appType;
+  const base = changed ? clearTypeGaps(state) : state;
+  const seeded = changed && base.items.some((item) => item.id.startsWith("ex-"));
+  const suggestions = seeded ? {} : { ...base.suggestions };
+  delete suggestions.type;
+  const items = changed ? base.items.filter((item) => item.sheet !== "app" && !item.id.startsWith("ex-")) : base.items;
+  return {
+    state: {
+      ...base,
+      type: parsed.value.appType,
+      items,
+      suggestions,
+      answers: seeded ? {} : base.answers,
+      words: seeded ? {} : base.words,
+      activeSheet: base.activeSheet || "app",
+    },
+  };
+}
+
+export function applyUnpick(state: Snapshot): ApplyResult {
+  const base = clearTypeGaps(state);
+  const suggestions = { ...base.suggestions };
+  delete suggestions.type;
+  return {
+    state: {
+      ...base,
+      type: undefined,
+      items: base.items.filter((item) => item.sheet !== "app" && !item.id.startsWith("ex-")),
+      suggestions,
+      activeSheet: "app",
+      flow: "composing",
+      assist: "idle",
+    },
+  };
+}
+
+export function applyAnswer(state: Snapshot, id: string, choice: string, by: Actor): ApplyResult {
+  const parsed = parse(AnswerSchema, { id, choice });
+  if (!parsed.ok || !isQuestionId(parsed.value.id) || !questionChoice(parsed.value.id, parsed.value.choice)) {
+    return { state, error: "That answer is not one of the choices." };
+  }
+  if (parsed.value.choice === "words" && !(state.words[parsed.value.id] ?? "").trim()) {
+    return { state, error: "Write the answer in your words." };
+  }
+  if (by === "agent") {
+    return {
+      state: {
+        ...state,
+        suggestions: { ...state.suggestions, [parsed.value.id]: { choice: parsed.value.choice, by: "agent" } },
+      },
+    };
+  }
+  const suggestions = { ...state.suggestions };
+  delete suggestions[parsed.value.id];
+  return {
+    state: {
+      ...state,
+      suggestions,
+      answers: { ...state.answers, [parsed.value.id]: { choice: parsed.value.choice, by } },
+    },
+  };
+}
+
+export function applyWords(state: Snapshot, id: string, text: string): ApplyResult {
+  if (!isQuestionId(id)) return { state, error: "That question is not in the set." };
+  const note = text.slice(0, TEXT_LIMIT);
+  const words = { ...state.words, [id]: note };
+  let answers = state.answers;
+  if (answers[id]?.choice === "words" && !note.trim()) {
+    answers = { ...answers };
+    delete answers[id];
+  }
+  return { state: { ...state, words, answers } };
+}
+
+export function applyDecide(state: Snapshot, card: string, choice: string, by: Actor): ApplyResult {
+  const gap = gapById(card);
+  if (!gap?.options.some((option) => option.value === choice)) {
+    return { state, error: "That decision is not one of the choices." };
+  }
+  if (by === "agent") {
+    return { state: { ...state, suggestions: { ...state.suggestions, [card]: { choice, by: "agent" } } } };
+  }
+  const suggestions = { ...state.suggestions };
+  delete suggestions[card];
+  const decisions = state.decisions.filter((decision) => decision.card !== card);
+  const seq = state.seq + 1;
+  return {
+    state: {
+      ...state,
+      seq,
+      suggestions,
+      decisions: [...decisions, { card, choice, by, seq }],
+    },
+  };
+}
+
+export function applyAsk(state: Snapshot, card: string): ApplyResult {
+  const gap = gapById(card);
+  const first = gap?.options[0];
+  if (!gap || !first) return { state, error: "There is nothing to ask about." };
+  if (!openIds(state).includes(card)) return { state, error: "That card is already settled." };
+  let next = move(state, { type: "ASK_HELP" });
+  next = {
+    ...next,
+    suggestions: { ...next.suggestions, [card]: { choice: first.value, by: "agent" } },
+  };
+  next = move(next, { type: "OPTIONS" });
+  return { state: next };
+}
+
+export function applyConfirm(state: Snapshot, card: string): ApplyResult {
+  const suggestion = state.suggestions[card];
+  if (!suggestion) return { state, error: "Nothing is waiting to confirm." };
+  let next = state;
+  if (card === "type") {
+    next = applyPick(state, suggestion.choice, "human").state;
+    next = { ...next, suggestions: { ...next.suggestions } };
+    delete next.suggestions.type;
+  } else if (isQuestionId(card)) {
+    next = applyAnswer(state, card, suggestion.choice, "human").state;
+    const answers = { ...next.answers, [card]: { choice: suggestion.choice, by: "agent" as const } };
+    next = { ...next, answers };
+  } else {
+    const decided = applyDecide(state, card, suggestion.choice, "human").state;
+    next = {
+      ...decided,
+      decisions: decided.decisions.map((decision) =>
+        decision.card === card ? { ...decision, by: "agent" as const } : decision,
+      ),
+    };
+  }
+  return { state: move(next, { type: "DECIDE" }) };
+}
+
+export function applyDismiss(state: Snapshot, card?: string): ApplyResult {
+  const suggestions = { ...state.suggestions };
+  if (card) delete suggestions[card];
+  else for (const key of Object.keys(suggestions)) delete suggestions[key];
+  return { state: move({ ...state, suggestions }, { type: "DISMISS" }) };
+}
+
+export function applyAddItem(
+  state: Snapshot,
+  sheet: string,
+  item: { kind: SheetItem["kind"]; text?: string; at: { x: number; y: number } },
+): ApplyResult {
+  const seq = state.seq + 1;
+  const next: SheetItem = {
+    id: `item-${seq}`,
+    sheet,
+    kind: item.kind,
+    x: item.at.x,
+    y: item.at.y,
+    ...(item.text ? { text: item.text } : {}),
+  };
+  return { state: { ...state, seq, items: [...state.items, next] } };
+}
+
+export function applySetItems(state: Snapshot, sheet: string, items: SheetItem[]): ApplyResult {
+  const kept = state.items.filter((item) => item.sheet !== sheet);
+  return { state: { ...state, items: [...kept, ...items.map((item) => ({ ...item, sheet }))] } };
+}
+
+export function applyFlow(state: Snapshot, event: "REVIEW" | "EDIT" | "HANDOFF" | "RESET"): ApplyResult {
+  return { state: move(state, { type: event }) };
+}
+
+export function applyModel(state: Snapshot, model: string): ApplyResult {
+  const trimmed = model.trim();
+  return { state: { ...state, model: trimmed || "unset" } };
+}
+
+export function applySheet(state: Snapshot, sheet: string): ApplyResult {
+  return { state: { ...state, activeSheet: sheet } };
+}
+
+export function applyAddSheet(state: Snapshot): ApplyResult {
+  const n = state.freehand.length + 1;
+  const id = `freehand-${n}`;
+  const title = n === 1 ? "Freehand" : `Freehand ${n}`;
+  return { state: { ...state, freehand: [...state.freehand, { id, title }], activeSheet: id } };
+}
+
+export function handoffOf(state: Snapshot): { handoff: ReturnType<typeof exportHandoff>; open: string[]; json: string; skeleton: string } {
+  const open = openIds(state);
+  const handoff = exportHandoff(state, open);
+  return { handoff, open, json: canonical(handoff), skeleton: skeletonHtml(state, open) };
+}
+
+export function createVisualizer() {
+  let state = emptySnapshot();
+  const api = {
+    prompt(text: string) {
+      state = applyPrompt(state, text).state;
+      return api;
+    },
+    pick(appType: string) {
+      state = applyPick(state, appType, "human").state;
+      return api;
+    },
+    answer(id: QuestionId, choice: string) {
+      state = applyAnswer(state, id, choice, "human").state;
+      return api;
+    },
+    decide(card: string, choice: string) {
+      state = applyDecide(state, card, choice, "human").state;
+      return api;
+    },
+    canvas: {
+      sheet(id: string) {
+        return {
+          add(item: { kind: SheetItem["kind"]; text?: string; at: { x: number; y: number } }) {
+            state = applyAddItem(state, id, item).state;
+          },
+        };
+      },
+    },
+    handoff() {
+      const result = handoffOf(state);
+      return { handoff: result.handoff, open: result.open };
+    },
+    getState(): Snapshot {
+      return state;
+    },
+  };
+  return api;
+}
+
+export function runPrompt(input: {
+  text: string;
+  pick?: string;
+  answers: [string, string][];
+  decisions: [string, string][];
+}): { code: number; stdout: string } {
+  const visualizer = createVisualizer();
+  visualizer.prompt(input.text);
+  if (input.pick) visualizer.pick(input.pick);
+  for (const [id, choice] of input.answers) {
+    if (isQuestionId(id)) visualizer.answer(id, choice);
+  }
+  for (const [card, choice] of input.decisions) visualizer.decide(card, choice);
+  const { handoff, open } = visualizer.handoff();
+  if (open.length > 0) return { code: 2, stdout: `${canonical({ open })}\n` };
+  return { code: 0, stdout: `${canonical(handoff)}\n` };
+}
