@@ -1,8 +1,8 @@
 import { parse } from "@adaptate/core/result";
 import { z } from "zod";
-import { applyAddItem, applyDecide, applyFlow, applyPick, applyPrompt, applyAnswer, type ApplyResult } from "./apply";
+import { applyAddItem, applyAnswer, applyConfirm, applyDecide, applyFlow, applyPick, applyPrompt, type ApplyResult } from "./apply";
 import { APP_TYPES, QUESTION_IDS, TYPE_LABEL, QUESTIONS, gapById } from "./catalog";
-import type { Snapshot } from "./types";
+import type { Actor, Snapshot } from "./types";
 
 export const FIXED_SHEETS = ["app", "system", "connections"] as const;
 
@@ -14,8 +14,8 @@ type OpSpec<S extends z.ZodType> = {
   summary: string;
   input: S;
   needsConfirm: boolean;
-  apply: (state: Snapshot, input: z.infer<S>) => ApplyResult;
-  said: (input: z.infer<S>) => string;
+  apply: (state: Snapshot, input: z.infer<S>, by: Actor) => ApplyResult;
+  said: (input: z.infer<S>, by: Actor) => string;
 };
 
 function op<S extends z.ZodType>(spec: OpSpec<S>): OpSpec<S> {
@@ -39,29 +39,36 @@ export const OPS = {
     summary: "Pick what kind of thing is being made.",
     input: z.object({ appType: z.enum(APP_TYPES) }),
     needsConfirm: false,
-    apply: (state, { appType }) => applyPick(state, appType, "human"),
-    said: ({ appType }) => `${TYPE_LABEL[appType]} picked.`,
+    apply: (state, { appType }, by) => applyPick(state, appType, by),
+    said: ({ appType }, by) => (by === "agent" ? `Suggested ${TYPE_LABEL[appType]}.` : `${TYPE_LABEL[appType]} picked.`),
   }),
   answer: op({
     summary: "Answer one of the questions: who, hold, or reach.",
     input: z.object({ id: z.enum(QUESTION_IDS), choice: z.string().min(1) }),
     needsConfirm: false,
-    apply: (state, { id, choice }) => applyAnswer(state, id, choice, "human"),
-    said: ({ id, choice }) => {
+    apply: (state, { id, choice }, by) => applyAnswer(state, id, choice, by),
+    said: ({ id, choice }, by) => {
       const label = QUESTIONS[id].options.find((option) => option.value === choice)?.label ?? choice;
-      return `${QUESTIONS[id].prompt} ${label}.`;
+      return by === "agent" ? `Suggested ${QUESTIONS[id].prompt} ${label}.` : `${QUESTIONS[id].prompt} ${label}.`;
     },
   }),
   decide: op({
     summary: "Settle an open gap card, such as auth.",
     input: z.object({ card: z.string().min(1), choice: z.string().min(1) }),
     needsConfirm: false,
-    apply: (state, { card, choice }) => applyDecide(state, card, choice, "human"),
-    said: ({ card, choice }) => {
+    apply: (state, { card, choice }, by) => applyDecide(state, card, choice, by),
+    said: ({ card, choice }, by) => {
       const gap = gapById(card);
       const label = gap?.options.find((option) => option.value === choice)?.label ?? choice;
-      return `${gap?.prompt ?? card} ${label}.`;
+      return by === "agent" ? `Suggested ${gap?.prompt ?? card} ${label}.` : `${gap?.prompt ?? card} ${label}.`;
     },
+  }),
+  confirm: op({
+    summary: "Confirm a pending agent suggestion.",
+    input: z.object({ card: z.string().min(1) }),
+    needsConfirm: true,
+    apply: (state, { card }) => applyConfirm(state, card),
+    said: ({ card }) => `Confirmed ${card}.`,
   }),
   sheet_add: op({
     summary: "Add a note to an existing sheet.",
@@ -149,9 +156,9 @@ export function parseOp(name: string, raw: unknown): ParsedOp {
   return { ok: true, call: { name, input: parsed.value } as OpCall };
 }
 
-export function applyOp(state: Snapshot, call: OpCall): ApplyResult {
+export function applyOp(state: Snapshot, call: OpCall, by: Actor = "human"): ApplyResult {
   const spec = OPS[call.name] as OpSpec<z.ZodType>;
-  return spec.apply(state, call.input);
+  return spec.apply(state, call.input, by);
 }
 
 export function needsConfirm(call: OpCall): boolean {
@@ -160,8 +167,8 @@ export function needsConfirm(call: OpCall): boolean {
 
 const SHEET_NAME: Record<string, string> = { app: "App", system: "System", connections: "Connections" };
 
-export function saidOf(call: OpCall): string {
-  return (OPS[call.name] as OpSpec<z.ZodType>).said(call.input);
+export function saidOf(call: OpCall, by: Actor = "human"): string {
+  return (OPS[call.name] as OpSpec<z.ZodType>).said(call.input, by);
 }
 
 export function opSchemas(): { name: OpName; description: string; inputSchema: unknown }[] {

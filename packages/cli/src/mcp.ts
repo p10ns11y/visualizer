@@ -85,7 +85,7 @@ function call(state: Snapshot, id: Id, params: Request["params"]): McpTurn {
   if (needsConfirm(parsed.call)) {
     return { state, reply: text(id, { ok: false, error: "CONFIRM_HUMAN_ONLY", detail: `${name} needs the person to confirm it in the app.` }, true) };
   }
-  const result = applyOp(state, parsed.call);
+  const result = applyOp(state, parsed.call, "agent");
   if (result.error) return { state, reply: text(id, { ok: false, error: result.error }, true) };
   return { state: result.state, reply: text(id, { ok: true, open: handoffOf(result.state).open }) };
 }

@@ -106,12 +106,13 @@ const ASK: Partial<Record<OpCall["name"], string>> = {
   hand_off: "Hand off now? Say yes to confirm.",
   reset: "Start over? Say yes to confirm.",
   items_delete: "Delete the selection? Say yes to confirm.",
+  confirm: "Confirm this suggestion? Say yes to confirm.",
 };
 
 function run(state: Snapshot, op: OpCall): VoiceTurn {
-  const result = applyOp(state, op);
+  const result = applyOp(state, op, "human");
   if (result.error) return { voice: {}, state, say: result.error, undo: false, changed: false };
-  return { voice: {}, state: result.state, say: saidOf(op), undo: false, changed: result.state !== state };
+  return { voice: {}, state: result.state, say: saidOf(op, "human"), undo: false, changed: result.state !== state };
 }
 
 export function hear(voice: VoiceState, state: Snapshot, text: string, selection: string[] = []): VoiceTurn {

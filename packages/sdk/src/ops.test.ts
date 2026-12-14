@@ -1,15 +1,15 @@
 import fc from "fast-check";
 import { APP_TYPES, QUESTION_IDS } from "./catalog";
 import { canonical, exportHandoff } from "./handoff";
-import { applyAddSheet } from "./apply";
-import { OP_NAMES, applyOp, opSchemas, parseOp, sheetIds, type OpCall } from "./ops";
+import { applyAddSheet, handoffOf } from "./apply";
+import { OP_NAMES, applyOp, needsConfirm, opSchemas, parseOp, saidOf, sheetIds, type OpCall } from "./ops";
 import { openIds } from "./phase";
-import { emptySnapshot, type Snapshot } from "./types";
+import { emptySnapshot, type Actor, type Snapshot } from "./types";
 
-function run(state: Snapshot, name: string, input: unknown) {
+function run(state: Snapshot, name: string, input: unknown, by: Actor = "human") {
   const parsed = parseOp(name, input);
   if (!parsed.ok) throw new Error(parsed.error);
-  return applyOp(state, parsed.call);
+  return applyOp(state, parsed.call, by);
 }
 
 describe("ops table", () => {
@@ -30,10 +30,64 @@ describe("ops table", () => {
     expect(parseOp("drop_tables", {})).toEqual({ ok: false, error: "Unknown op: drop_tables" });
     expect(parseOp("pick", { appType: "spaceship" }).ok).toBe(false);
     expect(parseOp("answer", { id: "who" }).ok).toBe(false);
+    expect(parseOp("confirm", { card: "" }).ok).toBe(false);
   });
 
   it("says why review is refused before a type is picked", () => {
     expect(run(emptySnapshot(), "review", {}).error).toBe("Pick a type before review.");
+  });
+
+  it("records agent picks, answers, and decisions as suggestions until confirmed", () => {
+    let state = emptySnapshot();
+    state = run(state, "pick", { appType: "webApp" }, "agent").state;
+    expect(state.type).toBeUndefined();
+    expect(state.suggestions.type).toEqual({ choice: "webApp", by: "agent" });
+    expect(handoffOf(state).handoff.template).toBe("unset");
+
+    const parsedConfirm = parseOp("confirm", { card: "type" });
+    expect(parsedConfirm.ok).toBe(true);
+    if (parsedConfirm.ok) expect(needsConfirm(parsedConfirm.call)).toBe(true);
+
+    state = run(state, "confirm", { card: "type" }, "human").state;
+    expect(state.type).toBe("webApp");
+    expect(state.suggestions.type).toBeUndefined();
+
+    state = run(state, "answer", { id: "who", choice: "users" }, "agent").state;
+    expect(state.answers.who).toBeUndefined();
+    expect(state.suggestions.who).toEqual({ choice: "users", by: "agent" });
+    expect(handoffOf(state).handoff.answers.who).toBeUndefined();
+
+    state = run(state, "confirm", { card: "who" }, "human").state;
+    expect(state.answers.who).toEqual({ choice: "users", by: "human" });
+    expect(state.suggestions.who).toBeUndefined();
+
+    state = run(state, "answer", { id: "hold", choice: "records" }, "human").state;
+    state = run(state, "answer", { id: "reach", choice: "page" }, "human").state;
+    state = run(state, "decide", { card: "auth", choice: "email" }, "agent").state;
+    expect(state.decisions).toEqual([]);
+    expect(state.suggestions.auth).toEqual({ choice: "email", by: "agent" });
+    expect(handoffOf(state).open).toContain("auth");
+
+    state = run(state, "confirm", { card: "auth" }, "human").state;
+    expect(state.decisions).toEqual([{ card: "auth", choice: "email", by: "human", seq: 1 }]);
+    expect(state.suggestions.auth).toBeUndefined();
+    expect(handoffOf(state).open).toEqual([]);
+
+    expect(run(state, "confirm", { card: "auth" }, "human").error).toBe("Nothing is waiting to confirm.");
+
+    const parsedPick = parseOp("pick", { appType: "webApp" });
+    if (parsedPick.ok) {
+      expect(saidOf(parsedPick.call, "agent")).toBe("Suggested Web app.");
+      expect(saidOf(parsedPick.call, "human")).toBe("Web app picked.");
+    }
+  });
+
+  it("keeps pre-pick app notes and auth suggestions when picking the initial type", () => {
+    let state = run(emptySnapshot(), "sheet_add", { sheet: "app", text: "Header" }, "agent").state;
+    state = run(state, "decide", { card: "auth", choice: "email" }, "agent").state;
+    state = run(state, "pick", { appType: "webApp" }, "human").state;
+    expect(state.items.map((item) => item.text)).toEqual(["Header"]);
+    expect(state.suggestions.auth).toEqual({ choice: "email", by: "agent" });
   });
 
   it("publishes a JSON schema per op, derived from its zod input", () => {
@@ -45,25 +99,34 @@ describe("ops table", () => {
   });
 });
 
-const callArb: fc.Arbitrary<{ name: string; input: unknown }> = fc.oneof(
-  fc.record({ name: fc.constant("prompt"), input: fc.record({ text: fc.string({ minLength: 1, maxLength: 40 }) }) }),
-  fc.record({ name: fc.constant("pick"), input: fc.record({ appType: fc.constantFrom(...APP_TYPES) }) }),
+const actorArb: fc.Arbitrary<Actor> = fc.constantFrom("human", "agent");
+
+const callArb: fc.Arbitrary<{ name: string; input: unknown; by: Actor }> = fc.oneof(
+  fc.record({ name: fc.constant("prompt"), input: fc.record({ text: fc.string({ minLength: 1, maxLength: 40 }) }), by: actorArb }),
+  fc.record({ name: fc.constant("pick"), input: fc.record({ appType: fc.constantFrom(...APP_TYPES) }), by: actorArb }),
   fc.record({
     name: fc.constant("answer"),
     input: fc.record({ id: fc.constantFrom(...QUESTION_IDS), choice: fc.constantFrom("users", "team", "records", "files", "page", "install", "nothing") }),
+    by: actorArb,
   }),
-  fc.record({ name: fc.constant("decide"), input: fc.record({ card: fc.constant("auth"), choice: fc.constantFrom("email", "none", "later") }) }),
+  fc.record({ name: fc.constant("decide"), input: fc.record({ card: fc.constant("auth"), choice: fc.constantFrom("email", "none", "later") }), by: actorArb }),
+  fc.record({
+    name: fc.constant("confirm"),
+    input: fc.record({ card: fc.constantFrom("type", ...QUESTION_IDS, "auth") }),
+    by: actorArb,
+  }),
   fc.record({
     name: fc.constant("sheet_add"),
     input: fc.record({ sheet: fc.constantFrom("app", "system", "connections", "freehand-1", "ghost"), text: fc.string({ minLength: 1, maxLength: 20 }) }),
+    by: actorArb,
   }),
-  fc.record({ name: fc.constantFrom("review", "edit", "hand_off", "reset"), input: fc.constant({}) }),
+  fc.record({ name: fc.constantFrom("review", "edit", "hand_off", "reset"), input: fc.constant({}), by: actorArb }),
 );
 
-function replay(calls: { name: string; input: unknown }[]): Snapshot {
-  return calls.reduce((state, { name, input }) => {
+function replay(calls: { name: string; input: unknown; by: Actor }[]): Snapshot {
+  return calls.reduce((state, { name, input, by }) => {
     const parsed = parseOp(name, input);
-    return parsed.ok ? applyOp(state, parsed.call as OpCall).state : state;
+    return parsed.ok ? applyOp(state, parsed.call as OpCall, by).state : state;
   }, emptySnapshot());
 }
 
@@ -103,7 +166,7 @@ describe("ops table properties", () => {
         const before = replay(calls);
         const parsed = parseOp(last.name, last.input);
         if (!parsed.ok) return true;
-        const result = applyOp(before, parsed.call);
+        const result = applyOp(before, parsed.call, last.by);
         return result.error === undefined || result.state === before;
       }),
     );
