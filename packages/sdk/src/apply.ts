@@ -79,7 +79,7 @@ export function applyPick(state: Snapshot, appType: string, by: Actor): ApplyRes
   if (by === "agent") {
     return { state: { ...state, suggestions: { ...state.suggestions, type: { choice: parsed.value.appType, by: "agent" } } } };
   }
-  const changed = state.type !== parsed.value.appType;
+  const changed = state.type !== undefined && state.type !== parsed.value.appType;
   const base = changed ? clearTypeGaps(state) : state;
   const seeded = changed && base.items.some((item) => item.id.startsWith("ex-"));
   const suggestions = seeded ? {} : { ...base.suggestions };
@@ -195,21 +195,17 @@ export function applyConfirm(state: Snapshot, card: string): ApplyResult {
   if (!suggestion) return { state, error: "Nothing is waiting to confirm." };
   let next = state;
   if (card === "type") {
-    next = applyPick(state, suggestion.choice, "human").state;
-    next = { ...next, suggestions: { ...next.suggestions } };
-    delete next.suggestions.type;
+    const picked = applyPick(state, suggestion.choice, "human");
+    if (picked.error) return { state, error: picked.error };
+    next = picked.state;
   } else if (isQuestionId(card)) {
-    next = applyAnswer(state, card, suggestion.choice, "human").state;
-    const answers = { ...next.answers, [card]: { choice: suggestion.choice, by: "agent" as const } };
-    next = { ...next, answers };
+    const answered = applyAnswer(state, card, suggestion.choice, "human");
+    if (answered.error) return { state, error: answered.error };
+    next = answered.state;
   } else {
-    const decided = applyDecide(state, card, suggestion.choice, "human").state;
-    next = {
-      ...decided,
-      decisions: decided.decisions.map((decision) =>
-        decision.card === card ? { ...decision, by: "agent" as const } : decision,
-      ),
-    };
+    const decided = applyDecide(state, card, suggestion.choice, "human");
+    if (decided.error) return { state, error: decided.error };
+    next = decided.state;
   }
   return { state: move(next, { type: "DECIDE" }) };
 }

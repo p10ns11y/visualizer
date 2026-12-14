@@ -46,9 +46,9 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
         }
         // Read after the wait: the board may have changed while the person decided.
         const before = bridge.read();
-        const result = applyOp(before, parsed.call);
+        const result = applyOp(before, parsed.call, "agent");
         if (result.error) return { ok: false, error: result.error };
-        const said = saidOf(parsed.call);
+        const said = saidOf(parsed.call, "agent");
         bridge.apply(result.state, before, said);
         return { ok: true, said, open: handoffOf(result.state).open };
       },
@@ -63,7 +63,9 @@ type ModelContext = {
 
 // Registers the tools when the browser offers WebMCP; does nothing otherwise. Returns the cleanup.
 export function registerBoardTools(bridge: BoardBridge): () => void {
-  const context = (globalThis.document as (Document & { modelContext?: ModelContext }) | undefined)?.modelContext;
+  const context =
+    (globalThis.navigator as (Navigator & { modelContext?: ModelContext }) | undefined)?.modelContext ??
+    (globalThis.document as (Document & { modelContext?: ModelContext }) | undefined)?.modelContext;
   const controller = new AbortController();
   if (!context?.registerTool) return () => controller.abort();
   for (const tool of boardTools(bridge)) {

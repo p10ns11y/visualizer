@@ -119,7 +119,11 @@ export function Sidebar(props: Props) {
   const open = openIds(state);
   const questionId = state.flow === "composing" ? nextQuestion(state) : undefined;
   const question = questionId ? QUESTIONS[questionId] : undefined;
-  const suggestionCard = questionId && state.suggestions[questionId] ? questionId : state.suggestions.auth ? "auth" : undefined;
+  const suggestionCard =
+    (questionId && state.suggestions[questionId] ? questionId : undefined) ??
+    QUESTION_IDS.find((id) => state.suggestions[id]) ??
+    (state.suggestions.auth ? "auth" : undefined) ??
+    Object.keys(state.suggestions)[0];
   const pending = suggestionCard ? state.suggestions[suggestionCard] : undefined;
   const exported = state.flow === "reviewing" || state.flow === "handedOff" ? handoffOf(state) : undefined;
 

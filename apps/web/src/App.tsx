@@ -18,6 +18,7 @@ import {
   applyWords,
   emptySnapshot,
   handoffOf,
+  isAppType,
   orderedTypes,
   restoreSession,
   startPhase,
@@ -1091,7 +1092,22 @@ export function App() {
               </div>
             </div>
             {state.suggestions.type ? (
-              <p className="text-sm text-muted-foreground sm:col-span-2">Agent suggested this. {state.suggestions.type.choice}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-sm sm:col-span-2">
+                <p>
+                  Agent suggested this.{" "}
+                  {isAppType(state.suggestions.type.choice)
+                    ? TYPE_LABEL[state.suggestions.type.choice]
+                    : state.suggestions.type.choice}
+                </p>
+                <div className="flex items-center gap-2">
+                  <Button variant="outline" size="sm" onClick={() => commit(applyDismiss(state, "type"))}>
+                    Dismiss
+                  </Button>
+                  <Button size="sm" onClick={() => commit(applyConfirm(state, "type"))}>
+                    Confirm
+                  </Button>
+                </div>
+              </div>
             ) : null}
           </section>
         </main>
