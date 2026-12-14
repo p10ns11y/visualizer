@@ -35,6 +35,24 @@ describe("AcpAdapter over a real child process", () => {
     expect(pending(runner.session)).toEqual([]);
     expect(runner.session.approvals[0]?.state).toBe("cancelled");
   });
+
+  it("handles repeated stop calls and stopping around child exit without uncaught EPIPE", async () => {
+    const runner = new Runner(agent("ok"));
+    await runner.start();
+    void runner.prompt("run the tests");
+    await until(() => pending(runner.session).length === 1);
+    await runner.stop();
+    await runner.stop();
+    await sleep(50);
+    expect(runner.session.status).toBe("stopped");
+
+    const crashing = new Runner(agent("crash"));
+    await crashing.start();
+    void crashing.prompt("run the tests");
+    await sleep(25);
+    await crashing.stop();
+    await sleep(50);
+  });
 });
 
 describe("board pictures", () => {

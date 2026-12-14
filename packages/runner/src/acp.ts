@@ -43,6 +43,8 @@ export class AcpAdapter implements Adapter {
     this.#sink = sink;
     const child = spawn(this.#agent.command, [...this.#agent.args], { cwd: this.#cwd, stdio: ["pipe", "pipe", "pipe"] });
     this.#child = child;
+    // Ignore async EPIPE/broken-pipe errors when writing to a child whose stdin just closed; exit is handled below.
+    child.stdin.on("error", () => {});
     createInterface({ input: child.stdout }).on("line", (line) => this.#onLine(line));
     child.on("exit", () => this.#onExit());
     child.on("error", (error) => {
@@ -89,8 +91,11 @@ export class AcpAdapter implements Adapter {
   }
 
   async stop(): Promise<void> {
+    if (this.#stopping) return;
     this.#stopping = true;
-    if (this.#sessionId) this.#send({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId: this.#sessionId } });
+    if (this.#sessionId && !this.#exited) {
+      this.#send({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId: this.#sessionId } });
+    }
     for (const requestId of [...this.#permissions.keys()]) this.answer(requestId, false);
     this.#child?.kill();
   }
@@ -149,7 +154,9 @@ export class AcpAdapter implements Adapter {
   }
 
   #send(message: unknown): void {
-    this.#child?.stdin.write(`${JSON.stringify(message)}\n`);
+    const stdin = this.#child?.stdin;
+    if (!stdin || stdin.destroyed || !stdin.writable) return;
+    stdin.write(`${JSON.stringify(message)}\n`, () => {});
   }
 
   #emit(events: unknown[]): void {
