@@ -231,11 +231,12 @@ describe("live ACP harness", () => {
     await prose.stop();
   });
 
+  // Synthetic: grok-c94c4d29-no-plan.jsonl is a hand-made mix of the kinds from that session, not a raw recording.
   it("replays a no-plan Grok mix into the fallback, never the fixed pipeline", async () => {
     const jsonl = readFileSync(fileURLToPath(new URL("./fixtures/grok-c94c4d29-no-plan.jsonl", import.meta.url)), "utf8");
     const kinds = jsonl
       .split("\n")
-      .filter((line) => line.trim().length > 0)
+      .filter((line) => line.trim().startsWith("{"))
       .map((line) => (JSON.parse(line) as { params?: { update?: { sessionUpdate?: string } } }).params?.update?.sessionUpdate);
     expect(kinds.filter((kind) => kind === "agent_thought_chunk").length).toBeGreaterThan(0);
     expect(kinds.filter((kind) => kind === "available_commands_update").length).toBeGreaterThan(0);
@@ -258,6 +259,39 @@ describe("live ACP harness", () => {
     expect(workflowSteps(runner).labels).not.toEqual(expect.arrayContaining(["Planning", "Skill selection", "Coding", "Verification", "Done"]));
     await runner.stop();
   });
+
+  it("replays the recorded Grok plan updates, and sends no fallback when plans arrive", async () => {
+    const jsonl = readFileSync(fileURLToPath(new URL("./fixtures/grok-84821894-plans.jsonl", import.meta.url)), "utf8");
+    const lines = jsonl.split("\n").filter((line) => line.trim().startsWith("{"));
+    expect(lines).toHaveLength(9);
+    const { runner, prompts, promptLog } = await replayAcpFixture(jsonl);
+    const first = workflowSteps(runner);
+    expect(first.labels.map((label) => label.split(" ")[0])).toEqual(["Plan", "Build", "Review"]);
+    expect(first.statuses).toEqual(["done", "done", "done"]);
+    expect(first.edges).toEqual([
+      { from: "step-0", to: "step-1" },
+      { from: "step-1", to: "step-2" },
+    ]);
+    expect(prompts.filter((item) => item.method === "session/prompt")).toHaveLength(1);
+    expect(prompts.some((item) => item.text?.includes("```visualizer-workflow"))).toBe(false);
+
+    await runner.prompt("Add a test step");
+    const later = readFileSync(promptLog, "utf8")
+      .split("\n")
+      .filter((line) => line.trim().length > 0)
+      .map((line) => JSON.parse(line) as { method?: string; text?: string });
+    const second = workflowSteps(runner);
+    expect(second.labels.map((label) => label.split(" ")[0])).toEqual(["Plan", "Build", "Test", "Review"]);
+    expect(second.edges).toEqual([
+      { from: "step-0", to: "step-1" },
+      { from: "step-1", to: "step-2" },
+      { from: "step-2", to: "step-3" },
+    ]);
+    const asked = later.filter((item) => item.method === "session/prompt");
+    expect(asked).toHaveLength(2);
+    expect(asked.some((item) => item.text?.includes("```visualizer-workflow"))).toBe(false);
+    await runner.stop();
+  });
 });
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -274,9 +308,13 @@ function workflowText(runner: Runner): string {
   return (workflow?.nodes ?? []).flatMap((node) => (node.component === "Text" ? [String(node.props.text)] : [])).join("\n");
 }
 
-function workflowSteps(runner: Runner): { labels: string[]; edges: unknown } {
+function workflowSteps(runner: Runner): { labels: string[]; statuses: string[]; edges: unknown } {
   const workflow = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
   const graph = workflow?.nodes.find((node) => node.component === "Graph");
-  const labels = (workflow?.nodes ?? []).flatMap((node) => (node.component === "Step" ? [node.props.label] : []));
-  return { labels, edges: graph && graph.component === "Graph" ? graph.props.edges : [] };
+  const steps = (workflow?.nodes ?? []).filter((node) => node.component === "Step");
+  return {
+    labels: steps.map((node) => String(node.props.label)),
+    statuses: steps.map((node) => String(node.props.status)),
+    edges: graph && graph.component === "Graph" ? graph.props.edges : [],
+  };
 }

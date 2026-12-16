@@ -2,7 +2,6 @@ import { validateSurface } from "@p10ns11y/sdk";
 import { createAgent } from "@ui-sdk/react/agent";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { stripTrailingNextOnPath } from "./run-text";
 import { PromptBox, RunWorkspace } from "./run-workspace";
 
 function surface(raw: unknown) {
@@ -147,18 +146,4 @@ describe("run workspace", () => {
     expect(names).toMatch(/Affected area/);
   });
 
-  it("strips a trailing Next on path line from the harness log", () => {
-    render(
-      <RunWorkspace
-        surfaces={[workflow]}
-        messages={[{ id: "m", text: "Built the page.\n\nNext on path: draw the board" }]}
-        prompt="Kanithanj"
-        onAction={() => {}}
-      />,
-    );
-    const log = screen.getByRole("complementary", { name: "Harness log" }).textContent ?? "";
-    expect(log).toContain("Built the page.");
-    expect(log).not.toContain("Next on path");
-    expect(stripTrailingNextOnPath("Next on path: keep\n\nThen the page.")).toContain("Next on path: keep");
-  });
 });

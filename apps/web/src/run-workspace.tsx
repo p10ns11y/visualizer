@@ -7,7 +7,6 @@ import { cn } from "@/lib/utils";
 import { ROLE_ASSIGNMENTS, createRuleRouter, isWorkflowStep, type CanvasId, type DeviceRole, type Surface, type WorkflowStep } from "@p10ns11y/sdk";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { useEffect, useMemo, useRef, useState, type Ref } from "react";
-import { stripTrailingNextOnPath } from "./run-text";
 import { SurfaceView, type SurfaceAction, type SurfaceFlags } from "./surface-view";
 
 export const PULLS_URL = "https://github.com/p10ns11y/visualizer/pulls";
@@ -357,7 +356,7 @@ export function RunWorkspace({
           {messages.length === 0 ? <li className="text-muted-foreground">The harness log streams here.</li> : null}
           {messages.map((message) => (
             <li key={message.id} className="rounded-lg bg-background px-3 py-2 break-words whitespace-pre-wrap">
-              {stripTrailingNextOnPath(message.text).trim()}
+              {message.text.trim()}
             </li>
           ))}
         </ol>

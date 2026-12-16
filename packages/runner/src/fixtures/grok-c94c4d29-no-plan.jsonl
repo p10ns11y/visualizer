@@ -1,3 +1,4 @@
+# synthetic hand-made mix of the kinds from session c94c4d29, not a raw recording
 {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"c94c4d29","update":{"sessionUpdate":"session_info_update","title":"Workflow"}}}
 {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"c94c4d29","update":{"sessionUpdate":"available_commands_update","availableCommands":[{"name":"tasks"}]}}}
 {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"c94c4d29","update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"The person asked for a workflow."}}}}

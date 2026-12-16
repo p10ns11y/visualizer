@@ -14,6 +14,7 @@ export async function replayAcpFixture(jsonl: string, probe: HarnessProbe = { co
   runner: Runner;
   prompts: ReplayPrompt[];
   translated: unknown[];
+  promptLog: string;
 }> {
   const root = mkdtempSync(join(tmpdir(), "visualizer-fixture-"));
   const fixture = join(root, "updates.jsonl");
@@ -23,7 +24,7 @@ export async function replayAcpFixture(jsonl: string, probe: HarnessProbe = { co
   const translator = createAcpTranslator(() => "c94c4d29");
   const translated: unknown[] = [];
   for (const line of jsonl.split("\n")) {
-    if (line.trim().length === 0) continue;
+    if (!line.trim().startsWith("{")) continue;
     translated.push(...translator.fromAgent(JSON.parse(line)).events);
   }
   const runner = new Runner(
@@ -43,5 +44,5 @@ export async function replayAcpFixture(jsonl: string, probe: HarnessProbe = { co
     .split("\n")
     .filter((line) => line.trim().length > 0)
     .map((line) => JSON.parse(line) as ReplayPrompt);
-  return { runner, prompts, translated };
+  return { runner, prompts, translated, promptLog };
 }
