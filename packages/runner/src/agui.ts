@@ -42,6 +42,9 @@ export function toAgUi(event: AgUiEvent, threadId: string): AgUiFrame[] {
       return [{ type: "CUSTOM", name: "approval_resolved", value: { requestId: event.requestId, outcome: event.outcome } }];
     case "A2UI_SURFACE":
       return [{ type: "CUSTOM", name: "a2ui_surface", value: event.surface }];
+    case "PLAN_UPDATE":
+    case "ACP_DEBUG":
+      return [];
     default: {
       const exhaustive: never = event;
       return exhaustive;

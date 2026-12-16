@@ -194,8 +194,11 @@ function Setting({ label, checked, onCheckedChange }: { label: string; checked: 
 
 function currentStep(surface: Surface | undefined): WorkflowStep {
   const steps = surface?.nodes.filter((node) => node.component === "Step") ?? [];
+  const failed = steps.some((node) => node.component === "Step" && node.props.status === "failed");
+  if (failed) return "planning";
   const running = steps.find((node) => node.component === "Step" && node.props.status === "running");
   if (running && running.component === "Step" && isWorkflowStep(running.id)) return running.id;
+  if (running) return "planning";
   const waiting = steps.some((node) => node.component === "Step" && node.props.status === "pending");
   if (steps.length > 0 && !waiting) return "done";
   return "planning";

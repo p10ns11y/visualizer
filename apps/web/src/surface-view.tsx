@@ -111,7 +111,11 @@ function Node({
       );
     case "Graph":
       return (
-        <ol className="m-0 flex list-none flex-col gap-2 p-0 lg:flex-row" aria-label={label ?? "Workflow"}>
+        <ol
+          className="m-0 flex list-none flex-col gap-2 p-0 lg:flex-row"
+          aria-label={label ?? "Workflow"}
+          data-edges={node.props.edges?.map((edge) => `${edge.from}>${edge.to}`).join(" ") || undefined}
+        >
           {node.props.children.map((id) => (
             <li key={id} className="min-w-0 flex-1">
               {render(id)}
@@ -129,6 +133,7 @@ function Node({
             "grid h-full gap-1 rounded-xl border bg-background p-3",
             node.props.status === "running" && "border-gem bg-gem-wash ring-2 ring-gem",
             node.props.status === "done" && "border-foreground/15",
+            node.props.status === "failed" && "border-destructive",
             node.props.status === "pending" && "border-dashed opacity-70",
           )}
         >
@@ -138,6 +143,7 @@ function Node({
                 "size-2.5 shrink-0 rounded-full",
                 node.props.status === "running" && "animate-pulse bg-foreground",
                 node.props.status === "done" && "bg-foreground",
+                node.props.status === "failed" && "bg-destructive",
                 node.props.status === "pending" && "bg-muted-foreground/40",
               )}
               aria-hidden="true"
@@ -145,7 +151,7 @@ function Node({
             <h3 className="text-sm font-medium">{node.props.label}</h3>
           </div>
           <p className="text-xs text-muted-foreground">{node.props.target}</p>
-          <p className="text-xs text-muted-foreground">{node.props.status === "running" ? "Running" : node.props.status === "done" ? "Done" : "Waiting"}</p>
+          <p className="text-xs text-muted-foreground">{stepState(node.props.status)}</p>
           {node.props.image ? <img src={node.props.image} alt={node.props.imageAlt ?? "Built page at verification"} className="mt-2 max-h-28 w-full rounded-md border object-cover object-top" /> : null}
         </article>
       );
@@ -186,6 +192,23 @@ function Node({
       );
     default: {
       const exhaustive: never = node;
+      return exhaustive;
+    }
+  }
+}
+
+function stepState(status: "pending" | "running" | "done" | "failed"): string {
+  switch (status) {
+    case "running":
+      return "Running";
+    case "done":
+      return "Done";
+    case "failed":
+      return "Failed";
+    case "pending":
+      return "Waiting";
+    default: {
+      const exhaustive: never = status;
       return exhaustive;
     }
   }

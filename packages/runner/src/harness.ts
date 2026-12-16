@@ -13,7 +13,7 @@ import {
 import { checkSignIn, type AcpAgent, type SignIn } from "./acp";
 import type { Adapter, Capabilities, Sink } from "./adapter";
 import { captureViews, type Shoot, type ShotFile } from "./capture";
-import { LiveHarness, acpAgentFor } from "./live-harness";
+import { LiveHarness, acpAgentFor, stepEdges } from "./live-harness";
 import { pageHtml, pageTitle } from "./page";
 
 export const REPLAY_ID = "sample-replay";
@@ -170,7 +170,7 @@ function ownerLabel(role: HarnessRole): string {
   return ROLE_ASSIGNMENTS.find((item) => item.role === role)?.targetLabel ?? role;
 }
 
-type StepStatus = "pending" | "running" | "done";
+type StepStatus = "pending" | "running" | "done" | "failed";
 
 function statuses(current: WorkflowStep, phase: "running" | "done"): Record<WorkflowStep, StepStatus> {
   const index = WORKFLOW_STEPS.indexOf(current);
@@ -202,7 +202,7 @@ function workflowSurface(status: Record<WorkflowStep, StepStatus>, label: string
       { id: "root", component: "Column", props: { children } },
       { id: "title", component: "Text", props: { text: label, variant: "h3" } },
       { id: "meta", component: "Text", props: { text: reach === "replay" ? `Replay. ${rule}` : rule, variant: "caption" } },
-      { id: "graph", component: "Graph", props: { children: [...WORKFLOW_STEPS] } },
+      { id: "graph", component: "Graph", props: { children: [...WORKFLOW_STEPS], edges: stepEdges([...WORKFLOW_STEPS]) } },
       ...WORKFLOW_STEPS.map((step) => ({
         id: step,
         component: "Step",
@@ -363,10 +363,11 @@ export async function runWalkthrough(input: Walkthrough): Promise<void> {
   }
   if (input.stopped()) return;
   const last = router.route({ prompt: input.prompt, step: "done" });
+  const failed = Boolean(warning);
   const finished = {} as Record<WorkflowStep, StepStatus>;
-  for (const step of WORKFLOW_STEPS) finished[step] = "done";
+  for (const step of WORKFLOW_STEPS) finished[step] = failed && step === "verification" ? "failed" : "done";
   emitSurface(sink, workflowSurface(finished, input.harness.label, input.reach, last.rule, shots, warning));
-  sink({ type: "RUN_FINISHED", runId: input.runId, reason: "done" });
+  sink({ type: "RUN_FINISHED", runId: input.runId, reason: failed ? "failed" : "done" });
 }
 
 export type HarnessOptions = {

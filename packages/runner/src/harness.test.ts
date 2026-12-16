@@ -160,7 +160,10 @@ describe("replay walkthrough", () => {
     );
     await runner.start();
     await runner.prompt("A quiet page");
-    expect(runner.session.status).toBe("finished");
+    expect(runner.session.status).toBe("failed");
+    const workflow = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
+    const verification = workflow?.nodes.find((node) => node.id === "verification");
+    expect(verification && verification.component === "Step" ? verification.props.status : "").toBe("failed");
     const log = runner.session.messages.map((message) => message.text).join("\n");
     expect(log).toMatch(/not captured/);
     expect(log).not.toMatch(/\/home\/|\/Users\//);

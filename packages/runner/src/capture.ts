@@ -2,6 +2,9 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, statSync, writeFileSync } from "node:fs";
 import { join, sep } from "node:path";
 
+const BROWSER_NAMES = ["google-chrome", "chromium", "chromium-browser", "brave"] as const;
+const MAC_CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
+
 export const RUNS_DIR_NAME = ".visualizer-runs";
 export const VIEWPORT = { width: 1280, height: 800 };
 
@@ -27,12 +30,39 @@ function htmlForFile(html: string): string {
   return html.replace('href="/fonts/faces.css"', `href="file://${css}"`);
 }
 
+function commandOnPath(name: string, env: NodeJS.ProcessEnv): string | undefined {
+  const path = env.PATH ?? "";
+  const divider = process.platform === "win32" ? ";" : ":";
+  for (const dir of path.split(divider)) {
+    if (!dir) continue;
+    const file = join(dir, name);
+    if (existsSync(file)) return file;
+  }
+  return undefined;
+}
+
+export function findBrowser(env: NodeJS.ProcessEnv = process.env, platform = process.platform, macChrome = MAC_CHROME): string | undefined {
+  const fromEnv = env.CHROME_PATH;
+  if (fromEnv) {
+    if (existsSync(fromEnv)) return fromEnv;
+    const named = commandOnPath(fromEnv, env);
+    if (named) return named;
+  }
+  for (const name of BROWSER_NAMES) {
+    const found = commandOnPath(name, env);
+    if (found) return found;
+  }
+  if (platform === "darwin" && existsSync(macChrome)) return macChrome;
+  return undefined;
+}
+
 export async function chromeShoot(html: string, file: string): Promise<void> {
   const dir = join(file, "..");
   mkdirSync(dir, { recursive: true });
   const htmlFile = file.replace(/\.png$/, ".html");
   writeFileSync(htmlFile, htmlForFile(html));
-  const chrome = process.env.CHROME_PATH || "google-chrome";
+  const chrome = findBrowser();
+  if (!chrome) throw new Error("No Chromium-family browser was found.");
   await new Promise<void>((resolve, reject) => {
     const child = spawn(
       chrome,

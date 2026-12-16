@@ -33,11 +33,15 @@ const SCHEMAS = {
     status: z.enum(["pending", "running", "done", "failed"]),
   }),
   Diff: z.strictObject({ ...common, path: z.string().min(1), added: z.number().int().nonnegative(), removed: z.number().int().nonnegative() }),
-  Graph: z.strictObject({ ...common, children: z.array(z.string().min(1)).min(1) }),
+  Graph: z.strictObject({
+    ...common,
+    children: z.array(z.string().min(1)).min(1),
+    edges: z.array(z.strictObject({ from: z.string().min(1), to: z.string().min(1) })).optional(),
+  }),
   Step: z.strictObject({
     ...common,
     label: z.string().min(1),
-    status: z.enum(["pending", "running", "done"]),
+    status: z.enum(["pending", "running", "done", "failed"]),
     role: z.enum(["visual", "engineering", "review"]),
     target: z.string().min(1),
     image: z.string().min(1).max(500).optional(),
