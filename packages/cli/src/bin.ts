@@ -4,7 +4,7 @@ import { createInterface } from "node:readline";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runPrompt } from "@p10ns11y/sdk";
-import { ACP_AGENTS, ACP_SESSION, AcpAdapter, ReplayAdapter, checkRequest, createRunnerRoutes, type AdapterFactory } from "@p10ns11y/runner";
+import { ACP_AGENTS, ACP_SESSION, AcpAdapter, ReplayAdapter, checkRequest, createRunnerRoutes, harnessCards, harnessFactories, processProbe, type AdapterFactory } from "@p10ns11y/runner";
 import { freshState, mcpLine } from "./mcp";
 
 function readFlag(argv: string[], name: string): string | undefined {
@@ -50,11 +50,12 @@ export function webRoot(): string {
   return resolve(fileURLToPath(new URL("../../../apps/web/dist", import.meta.url)));
 }
 
-export function runnerAgents(cwd: string): Record<string, AdapterFactory> {
+export function runnerAgents(cwd: string, probe = processProbe()): Record<string, AdapterFactory> {
   return {
     replay: () => new ReplayAdapter([...ACP_SESSION]),
     claude: () => new AcpAdapter(ACP_AGENTS.claude, cwd),
     gemini: () => new AcpAdapter(ACP_AGENTS.gemini, cwd),
+    ...harnessFactories(probe),
   };
 }
 
@@ -63,7 +64,10 @@ function header(value: string | string[] | undefined): string | undefined {
 }
 
 export function createWebServer(root: string, port: number, cwd = process.cwd()) {
-  const routes = createRunnerRoutes(runnerAgents(cwd), (entry) => process.stderr.write(`${JSON.stringify(entry)}\n`));
+  const probe = processProbe();
+  const routes = createRunnerRoutes(runnerAgents(cwd, probe), (entry) => process.stderr.write(`${JSON.stringify(entry)}\n`), {
+    harnesses: harnessCards(probe),
+  });
   const server = createServer(async (request, response) => {
     const verdict = checkRequest(
       {

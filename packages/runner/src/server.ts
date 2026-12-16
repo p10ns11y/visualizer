@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { z } from "zod";
 import { MODES, type Adapter, type Mode } from "./adapter";
 import { toAgUi, type AgUiFrame } from "./agui";
+import { LOCAL_GEMINI_NOTE, type HarnessCard } from "./harness";
 import { Runner, type LogEntry } from "./runner";
 import { isOpen } from "./session";
 
@@ -44,7 +45,9 @@ export type RunnerRoutes = {
   readonly runner: Runner | undefined;
 };
 
-export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: (entry: LogEntry) => void = () => {}): RunnerRoutes {
+export type RunnerCatalog = { harnesses?: readonly HarnessCard[] };
+
+export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: (entry: LogEntry) => void = () => {}, catalog: RunnerCatalog = {}): RunnerRoutes {
   let runner: Runner | undefined;
   let agent: string | undefined;
   let threadId = "";
@@ -155,7 +158,10 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
         return true;
       }
       if (request.method === "GET" && path === "/runner/agents") {
-        send(response, 200, { agents: Object.keys(agents) });
+        const harnessIds = new Set<string>((catalog.harnesses ?? []).map((item) => item.id));
+        const listed = Object.keys(agents).filter((name) => !harnessIds.has(name));
+        const unfixed = listed.includes("gemini") ? [{ id: "gemini", note: LOCAL_GEMINI_NOTE }] : [];
+        send(response, 200, { agents: listed, harnesses: catalog.harnesses ?? [], unfixed });
         return true;
       }
       if (request.method !== "POST") {
