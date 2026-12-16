@@ -2,18 +2,21 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
-import { ROLE_ASSIGNMENTS, STEP_LABEL, WORKFLOW_STEPS, createRuleRouter, validateSurface, type HarnessRole, type WorkflowStep } from "@p10ns11y/sdk";
+import { ROLE_ASSIGNMENTS, createRuleRouter, validateSurface, type HarnessRole } from "@p10ns11y/sdk";
 import { ACP_AGENTS, AcpAdapter, type AcpAgent } from "./acp";
 import type { Adapter, Capabilities, PromptImage, Sink } from "./adapter";
 import { captureViews, type Shoot, type ShotFile } from "./capture";
 import type { HarnessId, HarnessTarget } from "./harness";
 import { pageHtml, pageTitle } from "./page";
+import { parseWorkflowBlock, withPlanInstruction, WORKFLOW_FOLLOW_UP } from "./workflow-report";
 
 type StepStatus = "pending" | "running" | "done" | "failed";
 
 type LooseNode = { id: string; component: string; props: Record<string, unknown> };
 
 type ReportedStep = { id: string; label: string; status: StepStatus };
+
+type ReportedWorkflow = { steps: ReportedStep[]; edges: { from: string; to: string }[] };
 
 export function stepEdges(ids: readonly string[]): { from: string; to: string }[] {
   const edges: { from: string; to: string }[] = [];
@@ -49,40 +52,17 @@ export function acpAgentFor(id: HarnessId): AcpAgent | undefined {
   }
 }
 
-function roleFor(step: WorkflowStep): HarnessRole {
-  switch (step) {
-    case "planning":
-    case "skill":
-    case "done":
-      return "visual";
-    case "coding":
-      return "engineering";
-    case "verification":
-      return "review";
-    default: {
-      const exhaustive: never = step;
-      return exhaustive;
-    }
-  }
-}
-
-function ownerLabel(role: HarnessRole): string {
-  return ROLE_ASSIGNMENTS.find((item) => item.role === role)?.targetLabel ?? role;
-}
-
 const EMPTY_DECISIONS: LooseNode[] = [
   { id: "root", component: "Column", props: { children: ["title"] } },
   { id: "title", component: "Text", props: { text: "Decisions that changed", variant: "h3" } },
 ];
 
-function freshStatus(): Record<WorkflowStep, StepStatus> {
-  const status = {} as Record<WorkflowStep, StepStatus>;
-  for (const step of WORKFLOW_STEPS) status[step] = "pending";
-  return status;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
+}
+
+function ownerLabel(role: HarnessRole): string {
+  return ROLE_ASSIGNMENTS.find((item) => item.role === role)?.targetLabel ?? role;
 }
 
 export class LiveHarness implements Adapter {
@@ -92,7 +72,6 @@ export class LiveHarness implements Adapter {
   readonly #target: HarnessTarget;
   readonly #options: LiveOptions;
   #sink: Sink = () => {};
-  #status = freshStatus();
   #runId = `live-${randomBytes(4).toString("hex")}`;
   #prompt = "";
   #pageHtml: string | undefined;
@@ -102,7 +81,12 @@ export class LiveHarness implements Adapter {
   #rule = "";
   #before = new Map<string, string>();
   #turn = 0;
-  #plan: ReportedStep[] | undefined;
+  #reported: ReportedWorkflow | undefined;
+  #sawPlan = false;
+  #reading = false;
+  #reply = "";
+  #missing = false;
+  #stopped = false;
   #heldFinish: Record<string, unknown> | undefined;
   #captureFailed = false;
 
@@ -110,7 +94,10 @@ export class LiveHarness implements Adapter {
     this.#target = target;
     this.#options = options;
     this.scratch = mkdtempSync(join(tmpdir(), "visualizer-"));
-    this.#inner = new AcpAdapter({ ...agent, label: target.label }, this.scratch, { setupTimeoutMs: options.setupTimeoutMs });
+    this.#inner = new AcpAdapter({ ...agent, label: target.label }, this.scratch, {
+      setupTimeoutMs: options.setupTimeoutMs,
+      denyOutsideDesign: true,
+    });
     this.capabilities = { label: `${target.label} · live`, modes: ["supervised", "autoEdits", "full"] };
   }
 
@@ -129,11 +116,10 @@ export class LiveHarness implements Adapter {
     this.#turn += 1;
     this.#prompt = text;
     this.#heldFinish = undefined;
-    this.#status = freshStatus();
     this.#runId = `live-${randomBytes(4).toString("hex")}`;
-    this.#status.planning = "running";
-    this.#status.verification = "running";
-    this.#status.skill = "done";
+    this.#sawPlan = false;
+    this.#reading = false;
+    this.#reply = "";
     this.#shots = [];
     this.#warning = undefined;
     this.#captureFailed = false;
@@ -145,7 +131,14 @@ export class LiveHarness implements Adapter {
     this.#before = textFiles(this.scratch);
     await this.#capture();
     this.#graph();
-    await this.#inner.prompt(text, images);
+    await this.#inner.prompt(withPlanInstruction(text), images);
+    if (!this.#sawPlan && !this.#stopped) {
+      this.#reply = "";
+      this.#reading = true;
+      await this.#inner.prompt(WORKFLOW_FOLLOW_UP);
+      this.#reading = false;
+      if (!this.#sawPlan) this.#applyBlock(this.#reply);
+    }
     const finish = this.#heldFinish;
     this.#heldFinish = undefined;
     if (finish) await this.#finish(finish);
@@ -156,6 +149,7 @@ export class LiveHarness implements Adapter {
   }
 
   async stop(): Promise<void> {
+    this.#stopped = true;
     await this.#inner.stop();
     rmSync(this.scratch, { recursive: true, force: true });
   }
@@ -193,43 +187,49 @@ export class LiveHarness implements Adapter {
   }
 
   #closeSteps(): void {
-    if (this.#plan) {
-      if (!this.#captureFailed) return;
-      const id = shotStepId(this.#plan);
-      this.#plan = this.#plan.map((step) => (step.id === id ? { ...step, status: "failed" } : step));
-      return;
-    }
-    if (this.#status.skill === "pending" || this.#status.skill === "running") this.#status.skill = "done";
-    if (this.#status.planning === "running") this.#status.planning = "done";
-    if (this.#status.coding === "running") this.#status.coding = "done";
-    if (this.#captureFailed) this.#status.verification = "failed";
-    else if (this.#status.verification === "running") this.#status.verification = "done";
-    if (!this.#captureFailed && this.#status.done === "pending") this.#status.done = "done";
+    if (!this.#reported || !this.#captureFailed) return;
+    const id = shotStepId(this.#reported.steps);
+    this.#reported = {
+      ...this.#reported,
+      steps: this.#reported.steps.map((step) => (step.id === id ? { ...step, status: "failed" } : step)),
+    };
   }
 
   #failed(): boolean {
-    if (this.#plan) return this.#plan.some((step) => step.status === "failed");
-    return WORKFLOW_STEPS.some((step) => this.#status[step] === "failed");
+    if (this.#captureFailed) return true;
+    return this.#reported?.steps.some((step) => step.status === "failed") ?? false;
+  }
+
+  #applyBlock(text: string): void {
+    const parsed = parseWorkflowBlock(text);
+    if (!parsed) {
+      this.#reported = undefined;
+      this.#missing = true;
+    } else {
+      this.#missing = false;
+      this.#reported = {
+        steps: parsed.steps.map((step) => ({ id: step.id, label: step.title, status: "done" })),
+        edges: parsed.edges.map(([from, to]) => ({ from, to })),
+      };
+    }
+    this.#graph();
   }
 
   #note(event: unknown): void {
     if (!isRecord(event)) return;
+    if (this.#reading && event.type === "TEXT_MESSAGE_CONTENT" && typeof event.delta === "string") this.#reply += event.delta;
     if (event.type === "PLAN_UPDATE" && Array.isArray(event.entries)) {
-      const next: ReportedStep[] = [];
+      const steps: ReportedStep[] = [];
       for (const [index, entry] of event.entries.entries()) {
         if (!isRecord(entry) || typeof entry.content !== "string" || entry.content.trim().length === 0) continue;
-        next.push({ id: `step-${index}`, label: entry.content.trim(), status: reportedStatus(entry.status) });
+        steps.push({ id: `step-${index}`, label: entry.content.trim(), status: reportedStatus(entry.status) });
       }
-      if (next.length > 0) {
-        this.#plan = next;
+      if (steps.length > 0) {
+        this.#sawPlan = true;
+        this.#missing = false;
+        this.#reported = { steps, edges: stepEdges(steps.map((step) => step.id)) };
         this.#graph();
       }
-    }
-    if (event.type === "TOOL_CALL_START") {
-      if (this.#status.planning === "running") this.#status.planning = "done";
-      if (this.#status.skill === "pending" || this.#status.skill === "running") this.#status.skill = "done";
-      this.#status.coding = "running";
-      this.#graph();
     }
     if (event.type === "A2UI_SURFACE" && event.surfaceId === "decisions" && Array.isArray(event.nodes)) {
       this.#decisions = event.nodes.filter((node): node is LooseNode => isRecord(node) && typeof node.id === "string");
@@ -287,29 +287,24 @@ export class LiveHarness implements Adapter {
 
   #graph(): void {
     const page = this.#shots.find((shot) => shot.kind === "page");
-    const reported = this.#plan?.map((step) => ({
+    if (!this.#reported) {
+      this.#surface("workflow", this.#plainGraph());
+      return;
+    }
+    const shotId = page || this.#warning ? shotStepId(this.#reported.steps) : undefined;
+    const steps = this.#reported.steps.map((step) => ({
       id: step.id,
       label: step.label,
       status: step.status,
       role: this.#target.role ?? "engineering",
       target: this.#target.label,
     }));
-    const steps =
-      reported ??
-      WORKFLOW_STEPS.map((step) => ({
-        id: step,
-        label: STEP_LABEL[step],
-        status: this.#status[step],
-        role: roleFor(step),
-        target: ownerLabel(roleFor(step)),
-      }));
-    const shotId = page || this.#warning ? shotStepId(this.#plan) : undefined;
     const ids = steps.map((step) => step.id);
     const nodes: LooseNode[] = [
       { id: "root", component: "Column", props: { children: ["title", "meta", "graph", ...(this.#warning ? ["warn"] : [])] } },
       { id: "title", component: "Text", props: { text: this.#target.label, variant: "h3" } },
       { id: "meta", component: "Text", props: { text: this.#rule || "Live", variant: "caption" } },
-      { id: "graph", component: "Graph", props: { children: ids, edges: stepEdges(ids) } },
+      { id: "graph", component: "Graph", props: { children: ids, edges: this.#reported.edges } },
       ...steps.map((step) => ({
         id: step.id,
         component: "Step",
@@ -324,6 +319,22 @@ export class LiveHarness implements Adapter {
     ];
     if (this.#warning) nodes.push({ id: "warn", component: "Text", props: { text: this.#warning, variant: "caption" } });
     this.#surface("workflow", nodes);
+  }
+
+  #plainGraph(): LooseNode[] {
+    const shotIds = this.#shots.map((shot) => `shot-${shot.kind}`);
+    const children = ["title", "meta", ...(this.#missing ? ["empty"] : []), ...shotIds, ...(this.#warning ? ["warn"] : [])];
+    const nodes: LooseNode[] = [
+      { id: "root", component: "Column", props: { children } },
+      { id: "title", component: "Text", props: { text: this.#target.label, variant: "h3" } },
+      { id: "meta", component: "Text", props: { text: this.#rule || "Live", variant: "caption" } },
+    ];
+    if (this.#missing) nodes.push({ id: "empty", component: "Text", props: { text: "No workflow reported", variant: "body" } });
+    for (const shot of this.#shots) {
+      nodes.push({ id: `shot-${shot.kind}`, component: "Shot", props: { alt: shot.alt, src: shot.url, kind: shot.kind } });
+    }
+    if (this.#warning) nodes.push({ id: "warn", component: "Text", props: { text: this.#warning, variant: "caption" } });
+    return nodes;
   }
 
   #emitDecisions(): void {
@@ -345,7 +356,7 @@ export class LiveHarness implements Adapter {
   #preview(): void {
     const plan = createRuleRouter().route({ prompt: this.#prompt, step: "done" });
     const title = pageTitle(this.#prompt);
-    const html = this.#pageHtml ?? pageHtml(title, plan, this.#status.verification === "done");
+    const html = this.#pageHtml ?? pageHtml(title, plan, !this.#captureFailed);
     const nodes: LooseNode[] = [
       { id: "root", component: "Column", props: { children: ["title", "page", "areas", "open"] } },
       { id: "title", component: "Text", props: { text: title, variant: "h3" } },
@@ -397,10 +408,9 @@ function reportedStatus(value: unknown): StepStatus {
   }
 }
 
-function shotStepId(plan: ReportedStep[] | undefined): string {
-  if (!plan) return "verification";
-  const named = plan.find((step) => step.label.toLowerCase().includes("verif"));
-  return named?.id ?? plan[plan.length - 1]?.id ?? "verification";
+function shotStepId(steps: readonly ReportedStep[]): string {
+  const named = steps.find((step) => step.label.toLowerCase().includes("verif"));
+  return named?.id ?? steps[steps.length - 1]?.id ?? "verification";
 }
 
 const SKIPPED = new Set(["node_modules", ".git"]);

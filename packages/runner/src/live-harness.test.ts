@@ -1,11 +1,14 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { request, response } from "./fake-agent.fixture";
 import { Runner, type LogEntry } from "./runner";
 import { createHarness, harnessCards, type HarnessId, type HarnessProbe } from "./harness";
+import { replayAcpFixture } from "./replay-fixture";
 import { createRunnerRoutes } from "./server";
+
+const FIXED_IDS = ["planning", "skill", "coding", "verification", "done"];
 
 const fake = fileURLToPath(new URL("./fake-acp.mjs", import.meta.url));
 const claude: HarnessProbe = { machine: "laptop-1", command: (name) => name === "claude" };
@@ -54,9 +57,7 @@ describe("live ACP harness", () => {
     const body = JSON.stringify(runner.session.surfaces);
     expect(body).toMatch(/\/runner\/shots\/live-.*\/page\.png/);
     expect(body).toMatch(/\/runner\/shots\/live-.*\/map\.png/);
-    const waiting = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
-    const waitingVerification = waiting?.nodes.find((node) => node.id === "verification");
-    expect(waitingVerification && waitingVerification.component === "Step" ? waitingVerification.props.status : "").toBe("running");
+    expect(fixedStepIds(runner)).toEqual([]);
     const log = runner.session.messages.map((message) => message.text).join("\n");
     expect(log).toContain(tmpdir());
     expect(log).not.toContain(process.cwd());
@@ -66,11 +67,8 @@ describe("live ACP harness", () => {
     expect(runner.answer(requestId, true)).toBe(true);
     await pending;
     expect(runner.session.status).toBe("finished");
-    const workflow = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
-    const skill = workflow?.nodes.find((node) => node.id === "skill");
-    const verification = workflow?.nodes.find((node) => node.id === "verification");
-    expect(skill && skill.component === "Step" ? skill.props.status : "").toBe("done");
-    expect(verification && verification.component === "Step" ? verification.props.status : "").not.toBe("pending");
+    expect(workflowText(runner)).toContain("No workflow reported");
+    expect(fixedStepIds(runner)).toEqual([]);
     expect(runner.rejected).toBe(0);
     expect(diffPaths(runner)).toEqual(["decisions/sign-off.md"]);
     await runner.stop();
@@ -204,12 +202,101 @@ describe("live ACP harness", () => {
     await allowedTurn(runner, "A quiet page");
     expect(runner.session.status).not.toBe("finished");
     expect(runner.session.status).toBe("failed");
-    const workflow = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
-    const verification = workflow?.nodes.find((node) => node.id === "verification");
-    expect(verification && verification.component === "Step" ? verification.props.status : "").toBe("failed");
+    expect(workflowText(runner)).toContain("No workflow reported");
+    expect(fixedStepIds(runner)).toEqual([]);
+    await runner.stop();
+  });
+
+  it("refuses an outside FigJam board even when the mode would allow it", async () => {
+    const runner = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "board"), { mode: "full" });
+    await runner.start();
+    await runner.prompt("Draw the workflow");
+    const said = runner.session.messages.map((message) => message.text).join("\n");
+    expect(said).toContain("board refused");
+    expect(said).not.toContain("drew outside");
+    expect(runner.session.approvals).toHaveLength(0);
+    await runner.stop();
+  });
+
+  it("draws a follow-up block, and lets the next turn add a step", async () => {
+    const runner = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "block"), { mode: "supervised" });
+    await runner.start();
+    await runner.prompt("Build the page");
+    const first = workflowSteps(runner);
+    expect(first.labels).toEqual(["Plan", "Build"]);
+    expect(first.edges).toEqual([{ from: "plan", to: "build" }]);
+    expect(runner.session.messages.map((message) => message.text).join("\n")).toContain("Skill selection");
+    expect(first.labels).not.toContain("Skill selection");
+    await runner.prompt("Add a test step");
+    const second = workflowSteps(runner);
+    expect(second.labels).toEqual(["Plan", "Build", "Test"]);
+    expect(second.edges).toEqual([
+      { from: "plan", to: "build" },
+      { from: "plan", to: "test" },
+    ]);
+    expect(fixedStepIds(runner)).toEqual([]);
+    await runner.stop();
+  });
+
+  it("shows no workflow when the block is invalid or only prose", async () => {
+    const bad = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "badblock"), { mode: "supervised" });
+    await bad.start();
+    await bad.prompt("Build the page");
+    expect(workflowText(bad)).toContain("No workflow reported");
+    expect(workflowSteps(bad).labels).not.toEqual(expect.arrayContaining(["Planning", "Skill selection", "Coding", "Verification", "Done"]));
+    expect(fixedStepIds(bad)).toEqual([]);
+    await bad.stop();
+
+    const prose = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "prose"), { mode: "supervised" });
+    await prose.start();
+    await prose.prompt("Build the page");
+    expect(workflowText(prose)).toContain("No workflow reported");
+    expect(workflowSteps(prose).labels).toEqual([]);
+    await prose.stop();
+  });
+
+  it("replays a no-plan Grok mix into the fallback, never the fixed pipeline", async () => {
+    const jsonl = readFileSync(fileURLToPath(new URL("./fixtures/grok-c94c4d29-no-plan.jsonl", import.meta.url)), "utf8");
+    const kinds = jsonl
+      .split("\n")
+      .filter((line) => line.trim().length > 0)
+      .map((line) => (JSON.parse(line) as { params?: { update?: { sessionUpdate?: string } } }).params?.update?.sessionUpdate);
+    expect(kinds.filter((kind) => kind === "agent_thought_chunk").length).toBeGreaterThan(0);
+    expect(kinds.filter((kind) => kind === "available_commands_update").length).toBeGreaterThan(0);
+    expect(kinds.filter((kind) => kind === "session_info_update")).toHaveLength(2);
+    expect(kinds.filter((kind) => kind === "agent_message_chunk").length).toBeGreaterThan(0);
+    expect(kinds).not.toContain("plan");
+    expect(kinds).not.toContain("plan_update");
+    const { runner, prompts, translated } = await replayAcpFixture(jsonl);
+    expect(translated.some((event) => isRecord(event) && event.type === "PLAN_UPDATE")).toBe(false);
+    expect(prompts.filter((item) => item.method === "session/prompt")).toHaveLength(2);
+    expect(prompts[0]).toMatchObject({ method: "session/new", mcpServers: [] });
+    const first = prompts[1];
+    const second = prompts[2];
+    expect(first?.text).toContain("FULL entry list");
+    expect(first?.text).toContain("Show the workflow");
+    expect(first?.text).not.toContain("Next on path:");
+    expect(second?.text).toContain("```visualizer-workflow");
+    expect(workflowText(runner)).toContain("No workflow reported");
+    expect(fixedStepIds(runner)).toEqual([]);
+    expect(workflowSteps(runner).labels).not.toEqual(expect.arrayContaining(["Planning", "Skill selection", "Coding", "Verification", "Done"]));
     await runner.stop();
   });
 });
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function fixedStepIds(runner: Runner): string[] {
+  const workflow = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
+  return (workflow?.nodes ?? []).map((node) => node.id).filter((id) => FIXED_IDS.includes(id));
+}
+
+function workflowText(runner: Runner): string {
+  const workflow = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
+  return (workflow?.nodes ?? []).flatMap((node) => (node.component === "Text" ? [String(node.props.text)] : [])).join("\n");
+}
 
 function workflowSteps(runner: Runner): { labels: string[]; edges: unknown } {
   const workflow = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
