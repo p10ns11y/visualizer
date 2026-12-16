@@ -156,4 +156,10 @@ describe("runner routes on loopback", () => {
     expect((await call(port, "POST", "/runner/mode", { mode: "yolo" })).status).toBe(400);
   });
 
+  it("starts gemini through /runner/start", async () => {
+    const started = await call(port, "POST", "/runner/start", { agent: "gemini" });
+    expect(started.status).toBe(200);
+    expect(JSON.parse(started.body)).toMatchObject({ agent: "gemini", session: { status: "idle" } });
+  });
+
 });
