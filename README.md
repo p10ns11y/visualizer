@@ -29,7 +29,34 @@ pnpm exec visualizer start
 
 In a browser with WebMCP (`document.modelContext`), the board registers the same commands as MCP for the browser's own agent: `board_handoff`, `board_sheet_add`, `board_review`, `board_hand_off` and the rest. Hand off, reset and delete wait for your Yes in the page.
 
-`visualizer start` also serves the local agent runner on loopback. Open the Agent panel, pick Claude or Gemini (ACP) or Replay, and send the handoff. The agent asks before it edits, unless you choose another mode.
+`visualizer start` also serves the local agent runner on loopback. From the start screen, Run a harness, or open the Agent panel after a type is picked. Pick one of the six harnesses, type a prompt, and Run. The canvas shows the workflow graph, the decision documents that changed, and the built page. The harness log stays in the side panel. Expand the agent canvas when you want the graph at full size.
+
+Where a harness cannot be reached, the run is simulated and labelled as such. Local Gemini is not working yet. That does not block a run: Neon goes through the Grok TUI path for now.
+
+Routing does not go through workflow-liturgy. Liturgy has no routing row for flowingstack, so a trial guessed that route at about 1M tokens ([ensembly#122](https://github.com/thecuriousts/ensembly/issues/122)). This prototype routes straight through the harness router. The router decides the canvas and which decisions to show. It is one interface, so a later SI can replace the rules. Role routing is fixed:
+
+| Role | Target | Owns |
+| :--- | :--- | :--- |
+| Visual | Gemini 4 Neon | Workflow graph, canvas rendering, and the affected-area diagram. Neon runs through the Grok TUI path while local Gemini is unfixed. |
+| Engineering | Grok 4.7 | Compiler-facing logic, diff computation, and the decision document. |
+| Review | Claude Agent | Review of what the SI proposes, and only the items that need a person's signature. |
+
+The same screen also offers the three run targets beside those roles: Claude Code on mac-mini, the local Grok TUI with the Neon model, and Gemini in AI Studio.
+
+```mermaid
+flowchart LR
+  prompt[Prompt] --> router[Rule router]
+  router --> visual["Visual: Gemini 4 Neon"]
+  router --> engineering["Engineering: Grok 4.7"]
+  router --> review["Review: Claude Agent"]
+  visual --> picture[Workflow graph and affected area]
+  engineering --> diff[Plain diff and decision documents]
+  review --> sign[Items that need a signature]
+```
+
+On the built page, Plain diff and Affected area are switches. The diff is a before-and-after of the decision documents, with added and removed lines marked and no language colouring. Affected area marks the region of the page that changed. Open pull requests leaves the code on GitHub. Open in a new tab opens the built page.
+
+Open the Agent panel, pick Claude or Gemini (ACP) or Replay, and send the handoff when you want the earlier ACP path. The agent asks before it edits, unless you choose another mode.
 
 ```mermaid
 flowchart LR
