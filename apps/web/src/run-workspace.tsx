@@ -16,7 +16,7 @@ export type HarnessCard = {
   label: string;
   place: string;
   detail: string;
-  reach: "live" | "missing" | "unset" | "replay";
+  reach: "live" | "missing" | "replay";
   reason: string;
   role: "visual" | "engineering" | "review" | null;
 };
@@ -74,8 +74,6 @@ function reachBadge(card: HarnessCard): string {
       return "Live";
     case "missing":
       return card.reason.includes("mac-mini") ? "Not this machine" : "Not installed";
-    case "unset":
-      return "Not set up";
     case "replay":
       return "Replay";
     default: {
@@ -87,22 +85,15 @@ function reachBadge(card: HarnessCard): string {
 
 export function HarnessPicker({
   cards,
-  note,
   onStart,
   onReplay,
 }: {
   cards: readonly HarnessCard[];
-  note?: string;
   onStart: (id: string) => void;
   onReplay: () => void;
 }) {
   return (
     <div className="grid gap-4">
-      {note ? (
-        <p className="rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground" role="status">
-          {note}
-        </p>
-      ) : null}
       <div className="grid gap-2 sm:grid-cols-2">
         {cards.map((card) =>
           card.reach === "live" ? (
@@ -132,7 +123,7 @@ export function HarnessPicker({
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Replay plays a recorded run. It does not start Claude or Grok.</p>
+        <p className="text-sm text-muted-foreground">Replay plays a recorded run. It does not start Claude, Grok or Gemini.</p>
         <Button variant="outline" className="min-h-11" onClick={onReplay}>
           Replay
         </Button>

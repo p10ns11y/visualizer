@@ -1,7 +1,9 @@
 import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { ACP_SESSION } from "./acp-session.fixture";
+import { request, response } from "./fake-agent.fixture";
 import { checkRequest } from "./guard";
+import { harnessCards } from "./harness";
 import { ReplayAdapter } from "./replay";
 import { createRunnerRoutes, type RunnerRoutes } from "./server";
 
@@ -132,6 +134,21 @@ describe("runner routes on loopback", () => {
   it("refuses a cross-site write before it reaches the runner", async () => {
     const reply = await call(port, "POST", "/runner/start", { agent: "replay" }, { origin: "https://evil.example", "content-type": "text/plain" });
     expect(reply.status).toBe(403);
+  });
+
+  it("lists gemini with no unfixed note", async () => {
+    const listing = createRunnerRoutes(
+      { replay: () => new ReplayAdapter([...ACP_SESSION]), gemini: () => new ReplayAdapter([...ACP_SESSION]) },
+      () => {},
+      { harnesses: harnessCards({ command: (name) => name === "gemini" }) },
+    );
+    const reply = response();
+    await listing.handle(request("GET"), reply.res, "/runner/agents");
+    const body = JSON.parse(reply.reply.body);
+    expect(body.agents).toEqual(["replay", "gemini"]);
+    expect(body).not.toHaveProperty("unfixed");
+    expect(body.harnesses.map((card: { id: string; reach: string }) => [card.id, card.reach])).toContainEqual(["gemini-4-neon", "live"]);
+    await listing.close();
   });
 
   it("refuses an agent it does not know and a mode the agent cannot enforce", async () => {

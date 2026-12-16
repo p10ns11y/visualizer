@@ -89,6 +89,17 @@ export function createAcpTranslator(runId: () => string) {
   let messageId: string | undefined;
   let chunks = 0;
   const titles = new Map<string, string>();
+  const diffs = new Map<string, { path: string; before: string; after: string }>();
+
+  function diffSurface(content: z.infer<typeof DiffChunk>[] = []): unknown[] {
+    let added = false;
+    for (const item of content) {
+      if (item.type !== "diff" || !item.path) continue;
+      diffs.set(item.path, { path: item.path, before: item.oldText ?? "", after: item.newText ?? "" });
+      added = true;
+    }
+    return added ? [decisionSurface([...diffs.values()])] : [];
+  }
 
   function endMessage(): unknown[] {
     if (!messageId) return [];
@@ -100,6 +111,7 @@ export function createAcpTranslator(runId: () => string) {
   return {
     started(): unknown[] {
       turn += 1;
+      diffs.clear();
       return [{ type: "RUN_STARTED", runId: runId() }];
     },
 
@@ -142,27 +154,23 @@ export function createAcpTranslator(runId: () => string) {
       }
       const tool = ToolUpdate.safeParse(raw);
       if (tool.success) {
-        const diffs = (tool.data.content ?? []).flatMap((item) => {
-          if (item.type !== "diff" || !item.path) return [];
-          return [{ path: item.path, before: item.oldText ?? "", after: item.newText ?? "" }];
-        });
-        const surface = diffs.length > 0 ? [decisionSurface(diffs)] : [];
         return {
           events: [
             ...endMessage(),
             { type: "TOOL_CALL_START", toolCallId: tool.data.toolCallId, title: tool.data.title ?? tool.data.toolCallId, kind: approvalKind(tool.data.kind) },
-            ...surface,
+            ...diffSurface(tool.data.content),
           ],
         };
       }
       const status = ToolStatus.safeParse(raw);
       if (status.success) {
+        const surface = diffSurface(status.data.content);
         if (status.data.title) titles.set(status.data.toolCallId, status.data.title);
-        if (status.data.status !== "completed" && status.data.status !== "failed") return { events: [] };
+        if (status.data.status !== "completed" && status.data.status !== "failed") return { events: surface };
         const title = titles.get(status.data.toolCallId);
         titles.delete(status.data.toolCallId);
         const ended = status.data.status === "completed" ? "done" : "failed";
-        return { events: [{ type: "TOOL_CALL_END", toolCallId: status.data.toolCallId, status: ended, ...(title ? { title } : {}) }] };
+        return { events: [...surface, { type: "TOOL_CALL_END", toolCallId: status.data.toolCallId, status: ended, ...(title ? { title } : {}) }] };
       }
       const plan = PlanUpdate.safeParse(raw);
       if (plan.success) {

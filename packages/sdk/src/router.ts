@@ -53,7 +53,7 @@ export const ROLE_ASSIGNMENTS: readonly RoleAssignment[] = [
     target: "gemini-4-neon",
     targetLabel: "Gemini 4 Neon",
     owns: "Workflow graph, canvas rendering, and the affected-area diagram",
-    transport: "Not set up on this machine",
+    transport: "ACP when gemini is on this machine and signed in",
   },
   {
     role: "engineering",

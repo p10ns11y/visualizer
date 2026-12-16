@@ -12,7 +12,7 @@ describe("rule router", () => {
       ["engineering", "grok-4-7"],
       ["review", "claude-agent"],
     ]);
-    expect(plan.assignments[0]?.transport).toMatch(/Not set up/);
+    expect(plan.assignments[0]?.transport).toMatch(/ACP/);
     expect(plan.assignments[0]?.owns).toMatch(/affected-area/);
   });
 

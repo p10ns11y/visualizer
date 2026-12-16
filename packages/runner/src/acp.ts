@@ -8,7 +8,7 @@ export type AcpAgent = { label: string; command: string; args: readonly string[]
 export const ACP_AGENTS = {
   claude: { label: "Claude (ACP)", command: "npx", args: ["-y", "@agentclientprotocol/claude-agent-acp@0.114.0"] },
   grok: { label: "Grok Build", command: "grok", args: ["agent", "stdio"] },
-  gemini: { label: "Gemini (ACP)", command: "gemini", args: ["--experimental-acp"] },
+  gemini: { label: "Gemini (ACP)", command: "npx", args: ["-y", "@google/gemini-cli@0.74.0", "--acp"] },
 } as const satisfies Record<string, AcpAgent>;
 
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
@@ -54,7 +54,11 @@ export class AcpAdapter implements Adapter {
     });
     const init = await this.#call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } } }, this.#setupTimeoutMs);
     this.#takesImages = (init as { agentCapabilities?: { promptCapabilities?: { image?: unknown } } })?.agentCapabilities?.promptCapabilities?.image === true;
-    const session = await this.#call("session/new", { cwd: this.#cwd, mcpServers: [] }, this.#setupTimeoutMs);
+    const session = await this.#call("session/new", { cwd: this.#cwd, mcpServers: [] }, this.#setupTimeoutMs).catch((error: unknown) => {
+      const message = `${this.#agent.label} did not start a session: ${error instanceof Error ? error.message : String(error)}`;
+      this.#emit([{ type: "RUN_ERROR", message }]);
+      throw new Error(message);
+    });
     const sessionId = (session as { sessionId?: unknown })?.sessionId;
     if (typeof sessionId !== "string") throw new Error("ACP agent returned no sessionId");
     this.#sessionId = sessionId;

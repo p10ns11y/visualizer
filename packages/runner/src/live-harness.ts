@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { isAbsolute, join, relative } from "node:path";
 import { ROLE_ASSIGNMENTS, STEP_LABEL, WORKFLOW_STEPS, createRuleRouter, validateSurface, type HarnessRole, type WorkflowStep } from "@p10ns11y/sdk";
 import { ACP_AGENTS, AcpAdapter, type AcpAgent } from "./acp";
 import type { Adapter, Capabilities, PromptImage, Sink } from "./adapter";
@@ -29,8 +29,7 @@ export function acpAgentFor(id: HarnessId): AcpAgent | undefined {
     case "grok-4-7":
       return ACP_AGENTS.grok;
     case "gemini-4-neon":
-    case "gemini-studio":
-      return undefined;
+      return ACP_AGENTS.gemini;
     default: {
       const exhaustive: never = id;
       return exhaustive;
@@ -59,6 +58,11 @@ function ownerLabel(role: HarnessRole): string {
   return ROLE_ASSIGNMENTS.find((item) => item.role === role)?.targetLabel ?? role;
 }
 
+const EMPTY_DECISIONS: LooseNode[] = [
+  { id: "root", component: "Column", props: { children: ["title"] } },
+  { id: "title", component: "Text", props: { text: "Decisions that changed", variant: "h3" } },
+];
+
 function freshStatus(): Record<WorkflowStep, StepStatus> {
   const status = {} as Record<WorkflowStep, StepStatus>;
   for (const step of WORKFLOW_STEPS) status[step] = "pending";
@@ -85,6 +89,7 @@ export class LiveHarness implements Adapter {
   #warning: string | undefined;
   #captured = false;
   #rule = "";
+  #before = new Map<string, string>();
 
   constructor(target: HarnessTarget, agent: AcpAgent, options: LiveOptions = {}) {
     this.#target = target;
@@ -106,7 +111,7 @@ export class LiveHarness implements Adapter {
     this.#status.planning = "running";
     this.#rule = createRuleRouter().route({ prompt: text, step: "planning" }).rule;
     this.#graph();
-    this.#say("log-planning", `${ownerLabel("visual")} is drawing the workflow for ${this.#target.label}.`);
+    this.#before = textFiles(this.scratch);
     await this.#inner.prompt(text, images);
   }
 
@@ -147,7 +152,7 @@ export class LiveHarness implements Adapter {
       this.#status.planning = "done";
       this.#status.skill = "running";
       this.#graph();
-      this.#say("log-skill", "The harness router assigns the work directly. Visual work stays with Gemini 4 Neon, engineering with Grok 4.7, and review with Claude Agent.");
+      this.#say("log-skill", `The harness router sends this run to ${this.#target.label}.`);
     }
     if (event.type === "TOOL_CALL_START") {
       if (this.#status.planning === "running") this.#status.planning = "done";
@@ -168,12 +173,39 @@ export class LiveHarness implements Adapter {
         if (this.#status[step] === "running") this.#status[step] = "done";
       }
       if (this.#status.verification === "done" && this.#status.done === "pending") this.#status.done = "done";
+      if (this.#mergeDisk()) this.#emitDecisions();
       this.#graph();
       this.#preview();
     }
   }
 
+  #mergeDisk(): boolean {
+    const base = (this.#decisions ?? EMPTY_DECISIONS).filter((node) => !node.id.startsWith("disk-"));
+    const covered = new Set(base.flatMap((node) => (node.component === "PlainDiff" && typeof node.props.path === "string" ? [this.#relative(node.props.path)] : [])));
+    const changed = [...textFiles(this.scratch)].filter(([path, after]) => path !== "map.html" && !covered.has(path) && this.#before.get(path) !== after);
+    const nodes: LooseNode[] = changed.map(([path, after]) => ({
+      id: `disk-${path}`,
+      component: "PlainDiff",
+      props: { path, before: (this.#before.get(path) ?? "").slice(0, 8000), after: after.slice(0, 8000) },
+    }));
+    for (const [path, after] of changed) if (path.endsWith(".html")) this.#pageHtml = after;
+    this.#decisions = [
+      ...base.map((node) =>
+        node.id === "root" && Array.isArray(node.props.children)
+          ? { ...node, props: { ...node.props, children: [...node.props.children.filter((id) => typeof id !== "string" || !id.startsWith("disk-")), ...nodes.map((item) => item.id)] } }
+          : node,
+      ),
+      ...nodes,
+    ];
+    return nodes.length > 0;
+  }
+
+  #relative(path: string): string {
+    return isAbsolute(path) ? relative(this.scratch, path) : path;
+  }
+
   async #capture(): Promise<void> {
+    this.#mergeDisk();
     const plan = createRuleRouter().route({ prompt: this.#prompt, step: "verification" });
     this.#rule = plan.rule;
     const html = this.#pageHtml ?? pageHtml(pageTitle(this.#prompt), plan, false);
@@ -213,10 +245,7 @@ export class LiveHarness implements Adapter {
   }
 
   #emitDecisions(): void {
-    const base = this.#decisions ?? [
-      { id: "root", component: "Column", props: { children: ["title"] } },
-      { id: "title", component: "Text", props: { text: "Decisions that changed", variant: "h3" } },
-    ];
+    const base = this.#decisions ?? EMPTY_DECISIONS;
     const extras: LooseNode[] = this.#shots.map((shot) => ({
       id: `shot-${shot.kind}`,
       component: "Shot",
@@ -265,6 +294,28 @@ export class LiveHarness implements Adapter {
     this.#sink({ type: "TEXT_MESSAGE_CONTENT", messageId: id, delta: text });
     this.#sink({ type: "TEXT_MESSAGE_END", messageId: id });
   }
+}
+
+const SKIPPED = new Set(["node_modules", ".git"]);
+const MAX_BYTES = 200_000;
+const MAX_FILES = 200;
+
+function textFiles(root: string): Map<string, string> {
+  const files = new Map<string, string>();
+  const walk = (dir: string): void => {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (files.size >= MAX_FILES) return;
+      if (SKIPPED.has(entry.name)) continue;
+      const file = join(dir, entry.name);
+      if (entry.isDirectory()) walk(file);
+      else if (entry.isFile() && statSync(file).size <= MAX_BYTES) {
+        const bytes = readFileSync(file);
+        if (!bytes.includes(0)) files.set(relative(root, file), bytes.toString("utf8"));
+      }
+    }
+  };
+  if (existsSync(root)) walk(root);
+  return files;
 }
 
 function readMap(scratch: string): string | undefined {

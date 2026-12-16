@@ -6,7 +6,6 @@ export { checkRequest, loopbackOrigins, type RequestFacts, type Verdict } from "
 export {
   HARNESS_IDS,
   HARNESS_TARGETS,
-  LOCAL_GEMINI_NOTE,
   MACHINE_ALIASES,
   createHarness,
   describeReach,

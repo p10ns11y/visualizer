@@ -4,7 +4,7 @@ import { z } from "zod";
 import { MODES, type Adapter, type Mode } from "./adapter";
 import { toAgUi, type AgUiFrame } from "./agui";
 import { shotPath } from "./capture";
-import { LOCAL_GEMINI_NOTE, REPLAY_ID, type HarnessCard } from "./harness";
+import { REPLAY_ID, type HarnessCard } from "./harness";
 import { Runner, type LogEntry } from "./runner";
 import { isOpen } from "./session";
 
@@ -162,8 +162,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       if (request.method === "GET" && path === "/runner/agents") {
         const harnessIds = new Set<string>((catalog.harnesses ?? []).map((item) => item.id));
         const listed = Object.keys(agents).filter((name) => !harnessIds.has(name) && name !== REPLAY_ID);
-        const unfixed = listed.includes("gemini") ? [{ id: "gemini", note: LOCAL_GEMINI_NOTE }] : [];
-        send(response, 200, { agents: listed, harnesses: catalog.harnesses ?? [], unfixed });
+        send(response, 200, { agents: listed, harnesses: catalog.harnesses ?? [] });
         return true;
       }
       if (request.method === "GET" && path.startsWith("/runner/shots/")) {

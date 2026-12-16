@@ -29,11 +29,13 @@ pnpm exec visualizer start
 
 In a browser with WebMCP (`document.modelContext`), the board registers the same commands as MCP for the browser's own agent: `board_handoff`, `board_sheet_add`, `board_review`, `board_hand_off` and the rest. Hand off, reset and delete wait for your Yes in the page.
 
-`visualizer start` also serves the local agent runner on loopback. From the start screen, Run a harness, or open the Agent panel after a type is picked. Pick one of the six harnesses, type a prompt, and Run. The canvas shows the workflow graph, the decision documents that changed, and the built page. The harness log stays in the side panel. Expand the agent canvas when you want the graph at full size.
+`visualizer start` also serves the local agent runner on loopback. From the start screen, Run a harness, or open the Agent panel after a type is picked. Pick one of the five harnesses, type a prompt, and Run. The canvas shows the workflow graph, the decision documents that changed, and the built page. The harness log stays in the side panel. Expand the agent canvas when you want the graph at full size.
 
-Claude Agent is the first harness. When `claude` is on PATH it runs through `npx -y @agentclientprotocol/claude-agent-acp@0.114.0`. Grok TUI and Grok 4.7 run through `grok agent stdio` when `grok` is on PATH. Both run in a scratch folder under the system temp directory, never in this checkout. Gemini 4 Neon and Gemini in AI Studio stay in the picker as not set up. Their existing ACP code is still in the runner, and this build does not start it.
+Claude Agent is the first harness. When `claude` is on PATH it runs through `npx -y @agentclientprotocol/claude-agent-acp@0.114.0`. Grok TUI and Grok 4.7 run through `grok agent stdio` when `grok` is on PATH. Gemini 4 Neon runs through `npx -y @google/gemini-cli@0.74.0 --acp` when `gemini` is on PATH. All of them run in a scratch folder under the system temp directory, never in this checkout. Gemini needs a sign-in or an API key on that machine; without one, the panel shows Gemini's own message, such as `Authentication required`.
 
-If `claude` or `grok` is missing, the card says `not installed on this machine`. Claude Code says `This machine is not mac-mini.` unless `VISUALIZER_MACHINE=mac-mini` and `claude` is installed. Replay is a separate button. It plays the recorded walkthrough and is labelled Replay. It is never the silent default.
+![Harness picker with Claude, Grok and Gemini cards](docs/screenshots/pr-115/picker-light-1280.png)
+
+If `claude`, `grok` or `gemini` is missing, the card says `not installed on this machine`. Claude Code says `This machine is not mac-mini.` unless `VISUALIZER_MACHINE=mac-mini` and `claude` is installed. Replay is a separate button. It plays the recorded walkthrough and is labelled Replay. It is never the silent default.
 
 On laptop-1:
 
@@ -41,7 +43,7 @@ On laptop-1:
 VISUALIZER_MACHINE=laptop-1 pnpm dev
 ```
 
-Open `http://127.0.0.1:4317`. Run a harness, pick Claude Agent or a Grok card, leave Supervised on, and Run. Allow the signature when it asks. After a build, `VISUALIZER_MACHINE=laptop-1 pnpm start` serves the same loopback page.
+Open `http://127.0.0.1:4317`. Run a harness, pick a Claude, Grok or Gemini card, leave Supervised on, and Run. Allow the signature when it asks. After a build, `VISUALIZER_MACHINE=laptop-1 pnpm start` serves the same loopback page.
 
 When a run reaches verification, the runner takes a screenshot of the built page at 1280×800, and of `map.html` in the scratch folder when that file exists. The pictures are stored in `.visualizer-runs/` (gitignored) and shown on the verification step and next to the decision diff. If the browser fails, the verification step says the screenshot was not captured and the run continues.
 
@@ -53,7 +55,9 @@ Routing does not go through workflow-liturgy. Liturgy has no routing row for flo
 | Engineering | Grok 4.7 | Compiler-facing logic, diff computation, and the decision document. |
 | Review | Claude Agent | Review of what the SI proposes, and only the items that need a person's signature. |
 
-The same screen also offers Claude Code on mac-mini, the local Grok TUI, and Gemini in AI Studio. Gemini is not set up.
+The same screen also offers Claude Code on mac-mini and the local Grok TUI.
+
+Decisions and the built page take diffs from the agent's tool calls, including diffs that arrive in a later update, and text files the agent changed in the scratch folder without a diff (not `node_modules`, binaries or files over 200 KB).
 
 ```mermaid
 flowchart LR

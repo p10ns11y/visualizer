@@ -20,7 +20,7 @@ export type RunnerSession = {
 };
 // /runner/events is an AG-UI stream. The panel draws from STATE_SNAPSHOT, which follows every event.
 type Frame = { type: string; snapshot?: { agent?: string; label?: string; session?: RunnerSession } };
-type AgentsBody = { agents: string[]; harnesses?: HarnessCard[]; unfixed?: { id: string; note: string }[] };
+type AgentsBody = { agents: string[]; harnesses?: HarnessCard[] };
 
 export type Phase = "checking" | "offline" | "choose" | "ready" | "running" | "asking" | "ended";
 
@@ -115,7 +115,6 @@ export function RunnerPanel({
   const [online, setOnline] = useState<boolean | null>(null);
   const [agents, setAgents] = useState<string[]>([]);
   const [harnesses, setHarnesses] = useState<HarnessCard[]>([]);
-  const [unfixed, setUnfixed] = useState("");
   const [agent, setAgent] = useState<string | undefined>();
   const [label, setLabel] = useState("");
   const [session, setSession] = useState<RunnerSession | null>(null);
@@ -132,7 +131,6 @@ export function RunnerPanel({
         if (closed) return;
         setAgents(body.agents);
         setHarnesses(body.harnesses ?? []);
-        setUnfixed(body.unfixed?.map((item) => item.note).join(" ") ?? "");
         setOnline(true);
         source = new EventSource("/runner/events");
         source.onmessage = (message) => {
@@ -200,7 +198,6 @@ export function RunnerPanel({
       {phase === "choose" && harnesses.length > 0 ? (
         <HarnessPicker
           cards={harnesses}
-          note={unfixed || undefined}
           onStart={(id) => void act("/runner/start", { agent: id })}
           onReplay={() => void act("/runner/start", { agent: "sample-replay" })}
         />

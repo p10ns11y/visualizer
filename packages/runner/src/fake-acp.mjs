@@ -1,12 +1,19 @@
 import { createInterface } from "node:readline";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 
+const mode = process.argv[2] ?? "diff";
 const lines = createInterface({ input: process.stdin });
 let promptId;
 
 function send(message) {
   process.stdout.write(`${JSON.stringify(message)}\n`);
 }
+
+function update(value) {
+  send({ jsonrpc: "2.0", method: "session/update", params: { update: value } });
+}
+
+const diff = { type: "diff", path: "decisions/sign-off.md", oldText: "open", newText: "signed" };
 
 lines.on("line", (line) => {
   const message = JSON.parse(line);
@@ -15,36 +22,29 @@ lines.on("line", (line) => {
     return;
   }
   if (message.method === "session/new") {
-    send({ jsonrpc: "2.0", id: message.id, result: { sessionId: "s1" } });
+    if (mode === "auth") send({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: "Authentication required" } });
+    else send({ jsonrpc: "2.0", id: message.id, result: { sessionId: "s1" } });
     return;
   }
   if (message.method === "session/prompt") {
     promptId = message.id;
     writeFileSync("map.html", "<!doctype html><title>Map</title><p>Map</p>");
-    send({
-      jsonrpc: "2.0",
-      method: "session/update",
-      params: {
-        update: {
-          sessionUpdate: "agent_message_chunk",
-          content: { type: "text", text: `Plan: review the rules\nWorkspace ${process.cwd()}` },
-        },
-      },
+    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Plan: review the rules\nWorkspace ${process.cwd()}` } });
+    update({
+      sessionUpdate: "tool_call",
+      toolCallId: "t1",
+      title: "Edit decisions/sign-off.md",
+      kind: "edit",
+      status: "pending",
+      ...(mode === "diff" ? { content: [diff] } : {}),
     });
-    send({
-      jsonrpc: "2.0",
-      method: "session/update",
-      params: {
-        update: {
-          sessionUpdate: "tool_call",
-          toolCallId: "t1",
-          title: "Edit decisions/sign-off.md",
-          kind: "edit",
-          status: "pending",
-          content: [{ type: "diff", path: "decisions/sign-off.md", oldText: "open", newText: "signed" }],
-        },
-      },
-    });
+    if (mode === "late") update({ sessionUpdate: "tool_call_update", toolCallId: "t1", status: "in_progress", content: [{ ...diff, path: "decisions/late.md" }] });
+    if (mode === "disk") {
+      writeFileSync("notes.md", "written without a diff message");
+      writeFileSync("logo.bin", Buffer.from([0, 1, 2]));
+      mkdirSync("node_modules", { recursive: true });
+      writeFileSync("node_modules/skip.js", "skipped");
+    }
     send({
       jsonrpc: "2.0",
       id: "perm-1",
@@ -60,11 +60,7 @@ lines.on("line", (line) => {
     return;
   }
   if (message.id === "perm-1") {
-    send({
-      jsonrpc: "2.0",
-      method: "session/update",
-      params: { update: { sessionUpdate: "tool_call_update", toolCallId: "t1", status: "completed" } },
-    });
+    update({ sessionUpdate: "tool_call_update", toolCallId: "t1", status: "completed" });
     send({ jsonrpc: "2.0", id: promptId, result: { stopReason: "end_turn" } });
   }
 });

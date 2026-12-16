@@ -55,7 +55,7 @@ const preview = surface({
 
 describe("run workspace", () => {
   it("highlights the running step and keeps the harness log beside it", () => {
-    render(<RunWorkspace surfaces={[workflow]} messages={[{ id: "m", text: "Gemini 4 Neon is drawing the workflow. This run is simulated." }]} prompt="Kanithanj" onAction={() => {}} />);
+    render(<RunWorkspace surfaces={[workflow]} messages={[{ id: "m", text: "Gemini 4 Neon is planning the workflow. This run is simulated." }]} prompt="Kanithanj" onAction={() => {}} />);
     expect(document.querySelector('[data-step="planning"]')?.getAttribute("data-status")).toBe("running");
     expect(document.querySelector('[data-step="planning"]')?.getAttribute("aria-current")).toBe("step");
     expect(screen.getByRole("complementary", { name: "Harness log" }).textContent).toMatch(/simulated/);

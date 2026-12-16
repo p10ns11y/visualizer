@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Runner } from "./runner";
 import { VIEWPORT } from "./capture";
-import { HARNESS_IDS, LOCAL_GEMINI_NOTE, createHarness, describeReach, harnessCards, machineAlias, type HarnessProbe } from "./harness";
+import { ACP_AGENTS } from "./acp";
+import { HARNESS_IDS, createHarness, describeReach, harnessCards, machineAlias, type HarnessProbe } from "./harness";
 import { acpAgentFor } from "./live-harness";
 
 const absent: HarnessProbe = { command: () => false };
@@ -13,12 +14,10 @@ const stubShoot = async (_html: string, file: string) => {
 };
 
 describe("harness reach", () => {
-  it("says when a program is missing and leaves Gemini unset", () => {
+  it("says when a program is missing", () => {
     for (const id of HARNESS_IDS) {
       const described = describeReach(id, absent);
-      if (id === "gemini-studio" || id === "gemini-4-neon") {
-        expect(described).toEqual({ reach: "unset", reason: "not set up" });
-      } else if (id === "claude-mac-mini") {
+      if (id === "claude-mac-mini") {
         expect(described).toEqual({ reach: "missing", reason: "This machine is not mac-mini." });
       } else {
         expect(described).toEqual({ reach: "missing", reason: "not installed on this machine" });
@@ -37,14 +36,15 @@ describe("harness reach", () => {
     const grok: HarnessProbe = { command: (name) => name === "grok" };
     expect(describeReach("grok-tui", grok).reach).toBe("live");
     expect(describeReach("grok-4-7", grok).reach).toBe("live");
-    expect(describeReach("gemini-4-neon", grok).reach).toBe("unset");
+    expect(describeReach("gemini-4-neon", grok).reach).toBe("missing");
+    expect(describeReach("gemini-4-neon", { command: (name) => name === "gemini" }).reach).toBe("live");
     expect(harnessCards(claude)[0]?.id).toBe("claude-agent");
-    expect(LOCAL_GEMINI_NOTE).toBe("Gemini is not set up.");
     expect(machineAlias("mac-mini")).toBe("mac-mini");
     expect(machineAlias("other")).toBeUndefined();
     expect(acpAgentFor("claude-agent")?.args.join(" ")).toContain("claude-agent-acp");
     expect(acpAgentFor("grok-tui")).toMatchObject({ command: "grok", args: ["agent", "stdio"] });
-    expect(acpAgentFor("gemini-studio")).toBeUndefined();
+    expect(acpAgentFor("gemini-4-neon")).toBe(ACP_AGENTS.gemini);
+    expect(ACP_AGENTS.gemini).toMatchObject({ command: "npx", args: ["-y", "@google/gemini-cli@0.74.0", "--acp"] });
     expect(VIEWPORT.width).toBeGreaterThanOrEqual(1280);
   });
 });

@@ -18,7 +18,7 @@ import { pageHtml, pageTitle } from "./page";
 
 export const REPLAY_ID = "sample-replay";
 
-export const HARNESS_IDS = ["claude-agent", "claude-mac-mini", "grok-tui", "grok-4-7", "gemini-4-neon", "gemini-studio"] as const;
+export const HARNESS_IDS = ["claude-agent", "claude-mac-mini", "grok-tui", "grok-4-7", "gemini-4-neon"] as const;
 export type HarnessId = (typeof HARNESS_IDS)[number];
 
 export const MACHINE_ALIASES = ["laptop-1", "laptop-2", "mac-mini"] as const;
@@ -40,12 +40,9 @@ export const HARNESS_TARGETS: readonly HarnessTarget[] = [
   { id: "grok-tui", label: "Grok TUI", place: "local", detail: "grok agent stdio", role: null },
   { id: "grok-4-7", label: "Grok 4.7", place: "engineering", detail: "grok agent stdio", role: "engineering" },
   { id: "gemini-4-neon", label: "Gemini 4 Neon", place: "visual", detail: "Workflow graph, canvas, and affected area", role: "visual" },
-  { id: "gemini-studio", label: "Gemini", place: "AI Studio", detail: "Gemini in AI Studio", role: null },
 ];
 
-export const LOCAL_GEMINI_NOTE = "Gemini is not set up.";
-
-export type Reach = "live" | "missing" | "unset" | "replay";
+export type Reach = "live" | "missing" | "replay";
 
 export type HarnessProbe = {
   command(name: string): boolean;
@@ -71,9 +68,8 @@ function binaryPresent(id: HarnessId, probe: HarnessProbe): boolean {
     case "grok-tui":
     case "grok-4-7":
       return probe.command("grok");
-    case "gemini-studio":
     case "gemini-4-neon":
-      return false;
+      return probe.command("gemini");
     case "claude-agent":
       return probe.command("claude");
     default: {
@@ -84,7 +80,6 @@ function binaryPresent(id: HarnessId, probe: HarnessProbe): boolean {
 }
 
 export function describeReach(id: HarnessId, probe: HarnessProbe): { reach: Reach; reason: string } {
-  if (id === "gemini-studio" || id === "gemini-4-neon") return { reach: "unset", reason: "not set up" };
   if (id === "claude-mac-mini" && probe.machine !== "mac-mini") return { reach: "missing", reason: "This machine is not mac-mini." };
   if (!binaryPresent(id, probe)) return { reach: "missing", reason: "not installed on this machine" };
   return { reach: "live", reason: "The ACP agent on this machine will run this." };
@@ -243,9 +238,9 @@ function say(sink: Sink, id: string, text: string): void {
 function logLine(step: WorkflowStep, label: string, reach: Reach): string {
   switch (step) {
     case "planning":
-      return `${ownerLabel("visual")} is drawing the workflow for ${label}.${reach === "replay" ? " This run is a replay." : ""}`;
+      return `${label} is planning the workflow.${reach === "replay" ? " This run is a replay." : ""}`;
     case "skill":
-      return "The harness router assigns the work directly. Visual work stays with Gemini 4 Neon, engineering with Grok 4.7, and review with Claude Agent.";
+      return `The harness router sends this run to ${label}.`;
     case "coding":
       return `${ownerLabel("engineering")} is computing the diff and extracting the decision document.`;
     case "verification":
