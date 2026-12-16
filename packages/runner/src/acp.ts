@@ -7,6 +7,7 @@ export type AcpAgent = { label: string; command: string; args: readonly string[]
 
 export const ACP_AGENTS = {
   claude: { label: "Claude (ACP)", command: "npx", args: ["-y", "@agentclientprotocol/claude-agent-acp@0.114.0"] },
+  grok: { label: "Grok Build", command: "grok", args: ["agent", "stdio"] },
   gemini: { label: "Gemini (ACP)", command: "gemini", args: ["--experimental-acp"] },
 } as const satisfies Record<string, AcpAgent>;
 

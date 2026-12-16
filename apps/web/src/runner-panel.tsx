@@ -156,6 +156,7 @@ export function RunnerPanel({
   const surface = useMemo(() => (session ? sessionSurface(session) : undefined), [session]);
   const fromAgent = useMemo(() => (session ? agentSurfaces(session) : []), [session]);
   const selected = harnesses.find((card) => card.id === agent);
+  const inHarness = Boolean(selected) || agent === "sample-replay";
   const showLog = phase === "running" || phase === "asking" || phase === "ended";
 
   useEffect(() => {
@@ -196,7 +197,14 @@ export function RunnerPanel({
         </p>
       </header>
 
-      {phase === "choose" && harnesses.length > 0 ? <HarnessPicker cards={harnesses} note={unfixed || undefined} onStart={(id) => void act("/runner/start", { agent: id })} /> : null}
+      {phase === "choose" && harnesses.length > 0 ? (
+        <HarnessPicker
+          cards={harnesses}
+          note={unfixed || undefined}
+          onStart={(id) => void act("/runner/start", { agent: id })}
+          onReplay={() => void act("/runner/start", { agent: "sample-replay" })}
+        />
+      ) : null}
 
       {phase === "choose" && harnesses.length === 0 ? (
         <div className="flex flex-wrap gap-2">
@@ -230,9 +238,9 @@ export function RunnerPanel({
         />
       ) : null}
 
-      {selected && phase === "ready" ? <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} /> : null}
+      {inHarness && phase === "ready" ? <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} /> : null}
 
-      {selected && showLog && session ? (
+      {inHarness && showLog && session ? (
         <RunWorkspace
           surfaces={fromAgent}
           messages={session.messages}
@@ -244,7 +252,7 @@ export function RunnerPanel({
         />
       ) : null}
 
-      {showLog && session && !selected ? (
+      {showLog && session && !inHarness ? (
         <>
           {session.messages.length > 0 ? (
             <ol className="grid gap-2 text-sm [&>li]:min-w-0 [&>li]:break-words [&>li]:whitespace-pre-wrap [&>li]:rounded-lg [&>li]:bg-muted [&>li]:px-3 [&>li]:py-2">
@@ -262,7 +270,7 @@ export function RunnerPanel({
         </>
       ) : null}
 
-      {selected && showLog ? null : (
+      {inHarness && showLog ? null : (
       <div className="mt-auto grid border-t text-sm [&_details]:border-b [&_details]:py-2 [&_p]:text-muted-foreground [&_summary]:cursor-pointer [&_summary]:font-medium [&_summary]:outline-none">
         <details>
           <summary>ACP</summary>

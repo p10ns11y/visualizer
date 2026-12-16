@@ -1,5 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { validateSurface } from "@p10ns11y/sdk";
+import { StrictMode } from "react";
 import { SurfaceView } from "./surface-view";
 
 const result = validateSurface({
@@ -35,5 +36,15 @@ describe("surface view by device role", () => {
     expect(screen.getByRole("group", { name: /The agent asks to edit: Edit README\.md/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Allow: Edit README.md" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Decline: Edit README.md" })).toBeTruthy();
+  });
+
+  it("keeps the children when the tree renders twice", () => {
+    render(
+      <StrictMode>
+        <SurfaceView surface={surface} deviceRole="desktop" onAction={() => {}} />
+      </StrictMode>,
+    );
+    expect(screen.getByText("Touches one file")).toBeTruthy();
+    expect(screen.getByText("+3")).toBeTruthy();
   });
 });

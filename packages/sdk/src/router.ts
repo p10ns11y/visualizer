@@ -53,7 +53,7 @@ export const ROLE_ASSIGNMENTS: readonly RoleAssignment[] = [
     target: "gemini-4-neon",
     targetLabel: "Gemini 4 Neon",
     owns: "Workflow graph, canvas rendering, and the affected-area diagram",
-    transport: "Neon runs through the Grok TUI path while local Gemini is unfixed",
+    transport: "Not set up on this machine",
   },
   {
     role: "engineering",

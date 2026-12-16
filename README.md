@@ -31,17 +31,29 @@ In a browser with WebMCP (`document.modelContext`), the board registers the same
 
 `visualizer start` also serves the local agent runner on loopback. From the start screen, Run a harness, or open the Agent panel after a type is picked. Pick one of the six harnesses, type a prompt, and Run. The canvas shows the workflow graph, the decision documents that changed, and the built page. The harness log stays in the side panel. Expand the agent canvas when you want the graph at full size.
 
-Where a harness cannot be reached, the run is simulated and labelled as such. Local Gemini is not working yet. That does not block a run: Neon goes through the Grok TUI path for now.
+Claude Agent is the first harness. When `claude` is on PATH it runs through `npx -y @agentclientprotocol/claude-agent-acp@0.114.0`. Grok TUI and Grok 4.7 run through `grok agent stdio` when `grok` is on PATH. Both run in a scratch folder under the system temp directory, never in this checkout. Gemini 4 Neon and Gemini in AI Studio stay in the picker as not set up. Their existing ACP code is still in the runner, and this build does not start it.
 
-Routing does not go through workflow-liturgy. Liturgy has no routing row for flowingstack, so a trial guessed that route at about 1M tokens ([ensembly#122](https://github.com/thecuriousts/ensembly/issues/122)). This prototype routes straight through the harness router. The router decides the canvas and which decisions to show. It is one interface, so a later SI can replace the rules. Role routing is fixed:
+If `claude` or `grok` is missing, the card says `not installed on this machine`. Claude Code says `This machine is not mac-mini.` unless `VISUALIZER_MACHINE=mac-mini` and `claude` is installed. Replay is a separate button. It plays the recorded walkthrough and is labelled Replay. It is never the silent default.
+
+On laptop-1:
+
+```bash
+VISUALIZER_MACHINE=laptop-1 pnpm dev
+```
+
+Open `http://127.0.0.1:4317`. Run a harness, pick Claude Agent or a Grok card, leave Supervised on, and Run. Allow the signature when it asks. After a build, `VISUALIZER_MACHINE=laptop-1 pnpm start` serves the same loopback page.
+
+When a run reaches verification, the runner takes a screenshot of the built page at 1280×800, and of `map.html` in the scratch folder when that file exists. The pictures are stored in `.visualizer-runs/` (gitignored) and shown on the verification step and next to the decision diff. If the browser fails, the verification step says the screenshot was not captured and the run continues.
+
+Routing does not go through workflow-liturgy. Liturgy has no routing row for flowingstack, so a trial guessed that route at about 1.05M tokens (about $0.72) ([ensembly#122](https://github.com/thecuriousts/ensembly/issues/122)). This prototype routes straight through the harness router. The router decides the canvas and which decisions to show. It is one interface, so a later SI can replace the rules. Role routing is fixed:
 
 | Role | Target | Owns |
 | :--- | :--- | :--- |
-| Visual | Gemini 4 Neon | Workflow graph, canvas rendering, and the affected-area diagram. Neon runs through the Grok TUI path while local Gemini is unfixed. |
+| Visual | Gemini 4 Neon | Workflow graph, canvas rendering, and the affected-area diagram. |
 | Engineering | Grok 4.7 | Compiler-facing logic, diff computation, and the decision document. |
 | Review | Claude Agent | Review of what the SI proposes, and only the items that need a person's signature. |
 
-The same screen also offers the three run targets beside those roles: Claude Code on mac-mini, the local Grok TUI with the Neon model, and Gemini in AI Studio.
+The same screen also offers Claude Code on mac-mini, the local Grok TUI, and Gemini in AI Studio. Gemini is not set up.
 
 ```mermaid
 flowchart LR
@@ -61,7 +73,7 @@ Open the Agent panel, pick Claude or Gemini (ACP) or Replay, and send the handof
 ```mermaid
 flowchart LR
   B["Board (apps/web)"] -->|"handoff + board pictures"| S["visualizer start<br/>127.0.0.1 only"]
-  S -->|"ACP over stdio"| A["Claude / Gemini"]
+  S -->|"ACP over stdio"| A["Claude / Grok"]
   S -->|"AG-UI events over SSE"| B
   B -->|"Allow / Decline"| S
 ```

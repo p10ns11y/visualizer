@@ -16,18 +16,33 @@ export function approvalKind(acpKind: string | undefined): ApprovalKind {
   return (acpKind && ACP_KIND[acpKind]) || "write";
 }
 
+const DiffChunk = z.object({
+  type: z.string(),
+  path: z.string().optional(),
+  oldText: z.string().optional(),
+  newText: z.string().optional(),
+});
+
 const ToolCall = z.object({
   toolCallId: z.string().min(1),
   title: z.string().optional(),
   kind: z.string().optional(),
   status: z.string().optional(),
+  content: z.array(DiffChunk).optional(),
 });
 
-const Update = z.discriminatedUnion("sessionUpdate", [
-  z.object({ sessionUpdate: z.literal("agent_message_chunk"), content: z.object({ type: z.string(), text: z.string().optional() }) }),
-  z.object({ sessionUpdate: z.literal("tool_call") }).extend(ToolCall.shape),
-  z.object({ sessionUpdate: z.literal("tool_call_update") }).extend(ToolCall.shape),
-]);
+const MessageChunk = z.object({
+  sessionUpdate: z.literal("agent_message_chunk"),
+  content: z.object({ type: z.string(), text: z.string().optional() }),
+});
+const ToolUpdate = z.object({ sessionUpdate: z.literal("tool_call") }).extend(ToolCall.shape);
+const ToolStatus = z.object({ sessionUpdate: z.literal("tool_call_update") }).extend(ToolCall.shape);
+const PlanUpdate = z.object({
+  sessionUpdate: z.literal("plan"),
+  entries: z.array(z.object({ content: z.string().optional(), status: z.string().optional() })).optional(),
+});
+const OtherUpdate = z.object({ sessionUpdate: z.string() }).passthrough();
+
 
 const Notification = z.object({ method: z.literal("session/update"), params: z.object({ update: z.unknown() }) });
 
@@ -50,6 +65,24 @@ export function toolCallIdOf(message: unknown): string | undefined {
 }
 
 export type Translated = { events: unknown[]; permission?: Permission };
+
+function decisionSurface(diffs: { path: string; before: string; after: string }[]): unknown {
+  const ids = diffs.map((_, index) => `acp-diff-${index}`);
+  return {
+    type: "A2UI_SURFACE",
+    surfaceId: "decisions",
+    rootId: "root",
+    nodes: [
+      { id: "root", component: "Column", props: { children: ["title", ...ids] } },
+      { id: "title", component: "Text", props: { text: "Decisions that changed", variant: "h3" } },
+      ...diffs.map((diff, index) => ({
+        id: ids[index],
+        component: "PlainDiff",
+        props: { path: diff.path, before: diff.before.slice(0, 8000), after: diff.after.slice(0, 8000) },
+      })),
+    ],
+  };
+}
 
 export function createAcpTranslator(runId: () => string) {
   let turn = 0;
@@ -101,36 +134,58 @@ export function createAcpTranslator(runId: () => string) {
       }
       const note = Notification.safeParse(message);
       if (!note.success) return { events: [] };
-      const update = Update.safeParse(note.data.params.update);
-      if (!update.success) return { events: [] };
-      const u = update.data;
-      switch (u.sessionUpdate) {
-        case "agent_message_chunk": {
-          if (u.content.type !== "text" || !u.content.text) return { events: [] };
-          const opening = messageId === undefined;
-          if (opening) {
-            chunks += 1;
-            messageId = `msg-${turn}-${chunks}`;
-          }
-          const start = opening ? [{ type: "TEXT_MESSAGE_START", messageId }] : [];
-          return { events: [...start, { type: "TEXT_MESSAGE_CONTENT", messageId, delta: u.content.text }] };
+      const raw = note.data.params.update;
+      const chunk = MessageChunk.safeParse(raw);
+      if (chunk.success) {
+        if (chunk.data.content.type !== "text" || !chunk.data.content.text) return { events: [] };
+        return { events: textEvents(chunk.data.content.text) };
+      }
+      const tool = ToolUpdate.safeParse(raw);
+      if (tool.success) {
+        const diffs = (tool.data.content ?? []).flatMap((item) => {
+          if (item.type !== "diff" || !item.path) return [];
+          return [{ path: item.path, before: item.oldText ?? "", after: item.newText ?? "" }];
+        });
+        const surface = diffs.length > 0 ? [decisionSurface(diffs)] : [];
+        return {
+          events: [
+            ...endMessage(),
+            { type: "TOOL_CALL_START", toolCallId: tool.data.toolCallId, title: tool.data.title ?? tool.data.toolCallId, kind: approvalKind(tool.data.kind) },
+            ...surface,
+          ],
+        };
+      }
+      const status = ToolStatus.safeParse(raw);
+      if (status.success) {
+        if (status.data.title) titles.set(status.data.toolCallId, status.data.title);
+        if (status.data.status !== "completed" && status.data.status !== "failed") return { events: [] };
+        const title = titles.get(status.data.toolCallId);
+        titles.delete(status.data.toolCallId);
+        const ended = status.data.status === "completed" ? "done" : "failed";
+        return { events: [{ type: "TOOL_CALL_END", toolCallId: status.data.toolCallId, status: ended, ...(title ? { title } : {}) }] };
+      }
+      const plan = PlanUpdate.safeParse(raw);
+      if (plan.success) {
+        const text = (plan.data.entries ?? []).map((entry) => entry.content).filter((line): line is string => Boolean(line)).join("; ");
+        if (!text) return { events: [] };
+        return { events: textEvents(`Plan: ${text}`) };
+      }
+      const other = OtherUpdate.safeParse(raw);
+      if (other.success) return { events: unmapped(other.data.sessionUpdate) };
+      return { events: [] };
+
+      function textEvents(text: string): unknown[] {
+        const opening = messageId === undefined;
+        if (opening) {
+          chunks += 1;
+          messageId = `msg-${turn}-${chunks}`;
         }
-        case "tool_call":
-          return {
-            events: [...endMessage(), { type: "TOOL_CALL_START", toolCallId: u.toolCallId, title: u.title ?? u.toolCallId, kind: approvalKind(u.kind) }],
-          };
-        case "tool_call_update": {
-          if (u.title) titles.set(u.toolCallId, u.title);
-          if (u.status !== "completed" && u.status !== "failed") return { events: [] };
-          const title = titles.get(u.toolCallId);
-          titles.delete(u.toolCallId);
-          const status = u.status === "completed" ? "done" : "failed";
-          return { events: [{ type: "TOOL_CALL_END", toolCallId: u.toolCallId, status, ...(title ? { title } : {}) }] };
-        }
-        default: {
-          const exhaustive: never = u;
-          return exhaustive;
-        }
+        const start = opening ? [{ type: "TEXT_MESSAGE_START", messageId }] : [];
+        return [...start, { type: "TEXT_MESSAGE_CONTENT", messageId, delta: text }];
+      }
+
+      function unmapped(name: string): unknown[] {
+        return textEvents(`Unmapped ACP update: ${name}`);
       }
     },
   };

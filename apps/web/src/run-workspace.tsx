@@ -16,7 +16,7 @@ export type HarnessCard = {
   label: string;
   place: string;
   detail: string;
-  reach: "simulated" | "live";
+  reach: "live" | "missing" | "unset" | "replay";
   reason: string;
   role: "visual" | "engineering" | "review" | null;
 };
@@ -68,7 +68,34 @@ export function RoleTable() {
   );
 }
 
-export function HarnessPicker({ cards, note, onStart }: { cards: readonly HarnessCard[]; note?: string; onStart: (id: string) => void }) {
+function reachBadge(card: HarnessCard): string {
+  switch (card.reach) {
+    case "live":
+      return "Live";
+    case "missing":
+      return card.reason.includes("mac-mini") ? "Not this machine" : "Not installed";
+    case "unset":
+      return "Not set up";
+    case "replay":
+      return "Replay";
+    default: {
+      const exhaustive: never = card.reach;
+      return exhaustive;
+    }
+  }
+}
+
+export function HarnessPicker({
+  cards,
+  note,
+  onStart,
+  onReplay,
+}: {
+  cards: readonly HarnessCard[];
+  note?: string;
+  onStart: (id: string) => void;
+  onReplay: () => void;
+}) {
   return (
     <div className="grid gap-4">
       {note ? (
@@ -77,21 +104,38 @@ export function HarnessPicker({ cards, note, onStart }: { cards: readonly Harnes
         </p>
       ) : null}
       <div className="grid gap-2 sm:grid-cols-2">
-        {cards.map((card) => (
-          <Button
-            key={card.id}
-            variant="outline"
-            className="h-auto min-h-11 w-full flex-col items-start gap-1 px-3 py-3 text-left whitespace-normal"
-            onClick={() => onStart(card.id)}
-          >
-            <span className="flex w-full items-center justify-between gap-2">
-              <span className="font-medium">{card.label}</span>
-              <Badge variant={card.reach === "live" ? "default" : "outline"}>{card.reach === "live" ? "Live" : "Simulated"}</Badge>
-            </span>
-            <span className="text-xs font-normal text-muted-foreground">{card.place}</span>
-            <span className="text-xs font-normal text-muted-foreground">{card.detail}</span>
-          </Button>
-        ))}
+        {cards.map((card) =>
+          card.reach === "live" ? (
+            <Button
+              key={card.id}
+              variant="outline"
+              className="h-auto min-h-11 w-full flex-col items-start gap-1 px-3 py-3 text-left whitespace-normal"
+              onClick={() => onStart(card.id)}
+            >
+              <span className="flex w-full items-center justify-between gap-2">
+                <span className="font-medium">{card.label}</span>
+                <Badge>{reachBadge(card)}</Badge>
+              </span>
+              <span className="text-xs font-normal text-muted-foreground">{card.place}</span>
+              <span className="text-xs font-normal text-muted-foreground">{card.detail}</span>
+            </Button>
+          ) : (
+            <div key={card.id} className="grid min-h-11 gap-1 rounded-lg border px-3 py-3 text-left">
+              <span className="flex w-full items-center justify-between gap-2">
+                <span className="text-sm font-medium">{card.label}</span>
+                <Badge variant="outline">{reachBadge(card)}</Badge>
+              </span>
+              <span className="text-xs text-muted-foreground">{card.place}</span>
+              <span className="text-xs text-muted-foreground">{card.reason}</span>
+            </div>
+          ),
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">Replay plays a recorded run. It does not start Claude or Grok.</p>
+        <Button variant="outline" className="min-h-11" onClick={onReplay}>
+          Replay
+        </Button>
       </div>
       <RoleTable />
     </div>
@@ -179,9 +223,9 @@ function PreviewPane({
         <Setting label="Plain diff" checked={plainDiff} onCheckedChange={onPlainDiff} />
         <Setting label="Affected area" checked={affected} onCheckedChange={onAffected} />
       </div>
-      <div className="relative h-[min(44vh,420px)] min-h-56 overflow-hidden rounded-xl border bg-card">
+      <div className="relative h-[min(68vh,560px)] min-h-80 overflow-auto rounded-xl border bg-card">
         {artifact && artifact.component === "Artifact" ? (
-          <iframe title={artifact.props.title} sandbox="" srcDoc={artifact.props.html} className="absolute inset-0 h-full w-full border-0 bg-white" />
+          <iframe title={artifact.props.title} sandbox="allow-same-origin" srcDoc={artifact.props.html} className="absolute inset-0 h-full w-full border-0 bg-background" />
         ) : (
           <div className="grid h-full place-items-center p-6 text-center text-sm text-muted-foreground">The built page appears here when the run finishes.</div>
         )}

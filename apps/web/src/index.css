@@ -271,7 +271,7 @@
     letter-spacing: 0.012em;
     }
   h1, h2 {
-    @apply font-heading font-normal;
+    @apply font-heading font-medium;
     }
   html, body, #root {
     height: 100%;

@@ -54,6 +54,7 @@ export function runnerAgents(cwd: string, probe = processProbe()): Record<string
   return {
     replay: () => new ReplayAdapter([...ACP_SESSION]),
     claude: () => new AcpAdapter(ACP_AGENTS.claude, cwd),
+    grok: () => new AcpAdapter(ACP_AGENTS.grok, cwd),
     gemini: () => new AcpAdapter(ACP_AGENTS.gemini, cwd),
     ...harnessFactories(probe),
   };

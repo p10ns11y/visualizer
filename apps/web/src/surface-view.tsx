@@ -16,15 +16,15 @@ type Props = {
 
 export function SurfaceView({ surface, deviceRole: role = "desktop", flags, onAction }: Props) {
   const byId = new Map(surface.nodes.map((node) => [node.id, node]));
-  const seen = new Set<string>();
   const variant = variantFor(role);
   const view: Required<SurfaceFlags> = { lines: flags?.lines ?? false, regions: flags?.regions ?? false };
 
-  function render(id: string): ReactNode {
+  function render(id: string, trail: readonly string[] = []): ReactNode {
+    if (trail.includes(id)) return null;
     const node = byId.get(id);
-    if (!node || seen.has(id) || !supports(node, role)) return null;
-    seen.add(id);
-    return <Node key={id} node={node} variant={variant} flags={view} render={render} onAction={onAction} />;
+    if (!node || !supports(node, role)) return null;
+    const next = [...trail, id];
+    return <Node key={id} node={node} variant={variant} flags={view} render={(childId) => render(childId, next)} onAction={onAction} />;
   }
 
   return (
@@ -146,12 +146,13 @@ function Node({
           </div>
           <p className="text-xs text-muted-foreground">{node.props.target}</p>
           <p className="text-xs text-muted-foreground">{node.props.status === "running" ? "Running" : node.props.status === "done" ? "Done" : "Waiting"}</p>
+          {node.props.image ? <img src={node.props.image} alt={node.props.imageAlt ?? "Built page at verification"} className="mt-2 max-h-28 w-full rounded-md border object-cover object-top" /> : null}
         </article>
       );
     case "PlainDiff":
       return <PlainDiffView path={node.props.path} before={node.props.before} after={node.props.after} lines={flags.lines} />;
     case "Artifact":
-      return <iframe title={node.props.title} sandbox="" srcDoc={node.props.html} className="aspect-[16/10] w-full rounded-xl border-0 bg-white" />;
+      return <iframe title={node.props.title} sandbox="allow-same-origin" srcDoc={node.props.html} className="aspect-[16/10] w-full rounded-xl border-0 bg-background" />;
     case "Schematic":
       if (!flags.regions) return null;
       return (
@@ -159,15 +160,22 @@ function Node({
           {node.props.children.map(render)}
         </div>
       );
+    case "Shot":
+      return (
+        <figure className="grid gap-2">
+          <img src={node.props.src} alt={node.props.alt} className="w-full rounded-xl border bg-card" />
+          <figcaption className="font-mono text-xs text-muted-foreground">{node.props.kind === "map" ? "Map" : "Built page"}</figcaption>
+        </figure>
+      );
     case "Region":
       if (!flags.regions) return null;
       return (
         <div
-          className={cn("absolute box-border", node.props.changed && "border-2 border-gem-garnet bg-gem-garnet/15")}
+          className={cn("absolute box-border", node.props.changed && "border border-gem-garnet/60 bg-gem-garnet-light/45")}
           style={{ left: `${node.props.x}%`, top: `${node.props.y}%`, width: `${node.props.w}%`, height: `${node.props.h}%` }}
         >
           {node.props.changed ? (
-            <span className="absolute right-1 bottom-1 max-w-[calc(100%-8px)] truncate rounded-full bg-background px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm">
+            <span className="absolute right-2 bottom-2 max-w-[calc(100%-16px)] truncate rounded-full bg-gem-garnet-light px-2 py-0.5 text-xs font-medium text-foreground">
               This area changed
               <span className="sr-only">: {node.props.label}</span>
             </span>
@@ -212,7 +220,7 @@ function PlainDiffView({ path, before, after, lines: showLines }: { path: string
         {numbered(lines).map((line) => (
           <div
             key={line.key}
-            className={cn("px-2", line.kind === "add" && "bg-gem-emerald-light", line.kind === "remove" && "bg-destructive/10")}
+            className={cn("px-2 text-foreground", line.kind === "add" && "bg-gem-emerald-light", line.kind === "remove" && "bg-gem-ruby-light")}
           >
             <span className="sr-only">{line.kind === "add" ? "added " : line.kind === "remove" ? "removed " : ""}</span>
             <span aria-hidden="true">{line.kind === "add" ? "+ " : line.kind === "remove" ? "- " : "  "}</span>

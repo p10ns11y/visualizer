@@ -10,7 +10,7 @@ function header(value: string | string[] | undefined): string | undefined {
 }
 
 type RunnerModule = {
-  ACP_AGENTS: { claude: { label: string; command: string; args: readonly string[] }; gemini: { label: string; command: string; args: readonly string[] } };
+  ACP_AGENTS: { claude: { label: string; command: string; args: readonly string[] }; grok: { label: string; command: string; args: readonly string[] }; gemini: { label: string; command: string; args: readonly string[] } };
   ACP_SESSION: unknown[];
   AcpAdapter: new (agent: { label: string; command: string; args: readonly string[] }, cwd: string) => ReturnType<AdapterFactory>;
   ReplayAdapter: new (script: unknown[]) => ReturnType<AdapterFactory>;
@@ -31,6 +31,7 @@ function runnerDev() {
         {
           replay: () => new runner.ReplayAdapter([...runner.ACP_SESSION]),
           claude: () => new runner.AcpAdapter(runner.ACP_AGENTS.claude, process.cwd()),
+          grok: () => new runner.AcpAdapter(runner.ACP_AGENTS.grok, process.cwd()),
           gemini: () => new runner.AcpAdapter(runner.ACP_AGENTS.gemini, process.cwd()),
           ...runner.harnessFactories(probe),
         },
@@ -72,7 +73,7 @@ export default defineConfig({
   define: {
     "process.env.IS_PREACT": JSON.stringify("false"),
   },
-  server: { host: "127.0.0.1", port: 4317, strictPort: true },
+  server: { host: "127.0.0.1", port: 4317, strictPort: true, watch: { ignored: ["**/.visualizer-runs/**"] } },
   preview: { host: "127.0.0.1", port: 4317, strictPort: true },
   test: {
     environment: "jsdom",

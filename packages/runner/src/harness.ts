@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { spawnSync } from "node:child_process";
 import {
   ROLE_ASSIGNMENTS,
@@ -9,9 +10,15 @@ import {
   type RoutePlan,
   type WorkflowStep,
 } from "@p10ns11y/sdk";
+import type { AcpAgent } from "./acp";
 import type { Adapter, Capabilities, Sink } from "./adapter";
+import { captureViews, type Shoot, type ShotFile } from "./capture";
+import { LiveHarness, acpAgentFor } from "./live-harness";
+import { pageHtml, pageTitle } from "./page";
 
-export const HARNESS_IDS = ["claude-mac-mini", "grok-tui", "gemini-studio", "gemini-4-neon", "grok-4-7", "claude-agent"] as const;
+export const REPLAY_ID = "sample-replay";
+
+export const HARNESS_IDS = ["claude-agent", "claude-mac-mini", "grok-tui", "grok-4-7", "gemini-4-neon", "gemini-studio"] as const;
 export type HarnessId = (typeof HARNESS_IDS)[number];
 
 export const MACHINE_ALIASES = ["laptop-1", "laptop-2", "mac-mini"] as const;
@@ -28,17 +35,17 @@ export type HarnessTarget = {
 };
 
 export const HARNESS_TARGETS: readonly HarnessTarget[] = [
+  { id: "claude-agent", label: "Claude Agent", place: "review", detail: "claude-agent-acp", role: "review" },
   { id: "claude-mac-mini", label: "Claude Code", place: "mac-mini", detail: "Coding agent on mac-mini", role: null },
-  { id: "grok-tui", label: "Grok TUI", place: "local", detail: "Local TUI with the Neon model", role: null },
-  { id: "gemini-studio", label: "Gemini", place: "AI Studio", detail: "Gemini in AI Studio", role: null },
+  { id: "grok-tui", label: "Grok TUI", place: "local", detail: "grok agent stdio", role: null },
+  { id: "grok-4-7", label: "Grok 4.7", place: "engineering", detail: "grok agent stdio", role: "engineering" },
   { id: "gemini-4-neon", label: "Gemini 4 Neon", place: "visual", detail: "Workflow graph, canvas, and affected area", role: "visual" },
-  { id: "grok-4-7", label: "Grok 4.7", place: "engineering", detail: "Diff and the decision document", role: "engineering" },
-  { id: "claude-agent", label: "Claude Agent", place: "review", detail: "Signature items from the review", role: "review" },
+  { id: "gemini-studio", label: "Gemini", place: "AI Studio", detail: "Gemini in AI Studio", role: null },
 ];
 
-export const LOCAL_GEMINI_NOTE = "Local Gemini is not working yet. It does not block a run. Neon runs through the Grok TUI path for now.";
+export const LOCAL_GEMINI_NOTE = "Gemini is not set up.";
 
-export type Reach = "simulated" | "live";
+export type Reach = "live" | "missing" | "unset" | "replay";
 
 export type HarnessProbe = {
   command(name: string): boolean;
@@ -63,9 +70,9 @@ function binaryPresent(id: HarnessId, probe: HarnessProbe): boolean {
       return probe.machine === "mac-mini" && probe.command("claude");
     case "grok-tui":
     case "grok-4-7":
-    case "gemini-4-neon":
       return probe.command("grok");
     case "gemini-studio":
+    case "gemini-4-neon":
       return false;
     case "claude-agent":
       return probe.command("claude");
@@ -76,32 +83,11 @@ function binaryPresent(id: HarnessId, probe: HarnessProbe): boolean {
   }
 }
 
-function missingReason(id: HarnessId): string {
-  switch (id) {
-    case "claude-mac-mini":
-      return "Claude Code on mac-mini is not reachable from here, so the run is simulated.";
-    case "grok-tui":
-      return "The local Grok TUI is not available here, so the run is simulated.";
-    case "grok-4-7":
-      return "Grok 4.7 is not available here, so the run is simulated.";
-    case "gemini-studio":
-      return "Gemini in AI Studio is not reachable from here, so the run is simulated.";
-    case "gemini-4-neon":
-      return "Gemini 4 Neon is not reachable from here. Local Gemini is unfixed, and Neon would run through the Grok TUI path. This run is simulated.";
-    case "claude-agent":
-      return "Claude Agent is not available here, so the run is simulated.";
-    default: {
-      const exhaustive: never = id;
-      return exhaustive;
-    }
-  }
-}
-
-export function describeReach(id: HarnessId, probe: HarnessProbe, live = false): { reach: Reach; reason: string } {
-  const present = binaryPresent(id, probe);
-  if (live && present) return { reach: "live", reason: "Connected." };
-  if (present) return { reach: "simulated", reason: "The program is on this machine, and this build still walks the run with sample steps." };
-  return { reach: "simulated", reason: missingReason(id) };
+export function describeReach(id: HarnessId, probe: HarnessProbe): { reach: Reach; reason: string } {
+  if (id === "gemini-studio" || id === "gemini-4-neon") return { reach: "unset", reason: "not set up" };
+  if (id === "claude-mac-mini" && probe.machine !== "mac-mini") return { reach: "missing", reason: "This machine is not mac-mini." };
+  if (!binaryPresent(id, probe)) return { reach: "missing", reason: "not installed on this machine" };
+  return { reach: "live", reason: "The ACP agent on this machine will run this." };
 }
 
 export function harnessCards(probe: HarnessProbe): HarnessCard[] {
@@ -115,6 +101,10 @@ export type Walkthrough = {
   prompt: string;
   sink: Sink;
   stepMs: number;
+  runId: string;
+  shoot?: Shoot;
+  runsRoot?: string;
+  mapHtml?: string;
   stopped(): boolean;
   ask(requestId: string, event: unknown): Promise<boolean>;
 };
@@ -161,33 +151,43 @@ function emitSurface(sink: Sink, raw: unknown): void {
   sink(raw);
 }
 
-function workflowSurface(status: Record<WorkflowStep, StepStatus>, label: string, reach: Reach, rule: string): unknown {
+function workflowSurface(status: Record<WorkflowStep, StepStatus>, label: string, reach: Reach, rule: string, shots: ShotFile[] = [], warning?: string): unknown {
+  const page = shots.find((shot) => shot.kind === "page");
+  const children = ["title", "meta", "graph", ...(warning ? ["warn"] : [])];
   return {
     type: "A2UI_SURFACE",
     surfaceId: "workflow",
     rootId: "root",
     nodes: [
-      { id: "root", component: "Column", props: { children: ["title", "meta", "graph"] } },
+      { id: "root", component: "Column", props: { children } },
       { id: "title", component: "Text", props: { text: label, variant: "h3" } },
-      { id: "meta", component: "Text", props: { text: reach === "simulated" ? `Simulated. ${rule}` : rule, variant: "caption" } },
+      { id: "meta", component: "Text", props: { text: reach === "replay" ? `Replay. ${rule}` : rule, variant: "caption" } },
       { id: "graph", component: "Graph", props: { children: [...WORKFLOW_STEPS] } },
       ...WORKFLOW_STEPS.map((step) => ({
         id: step,
         component: "Step",
-        props: { label: STEP_LABEL[step], status: status[step], role: roleFor(step), target: ownerLabel(roleFor(step)) },
+        props: {
+          label: STEP_LABEL[step],
+          status: status[step],
+          role: roleFor(step),
+          target: ownerLabel(roleFor(step)),
+          ...(step === "verification" && page ? { image: page.url, imageAlt: page.alt } : {}),
+        },
       })),
+      ...(warning ? [{ id: "warn", component: "Text", props: { text: warning, variant: "caption" } }] : []),
     ],
   };
 }
 
-function decisionsSurface(plan: RoutePlan): unknown {
+function decisionsSurface(plan: RoutePlan, shots: ShotFile[] = [], warning?: string): unknown {
   const cards = plan.decisions.map((doc) => `card-${doc.path}`);
+  const shotIds = shots.map((shot) => `shot-${shot.kind}`);
   return {
     type: "A2UI_SURFACE",
     surfaceId: "decisions",
     rootId: "root",
     nodes: [
-      { id: "root", component: "Column", props: { children: ["title", "rule", ...cards, "sign"] } },
+      { id: "root", component: "Column", props: { children: ["title", "rule", ...cards, ...shotIds, ...(warning ? ["warn"] : []), "sign"] } },
       { id: "title", component: "Text", props: { text: "Decisions that changed", variant: "h3" } },
       { id: "rule", component: "Text", props: { text: plan.rule, variant: "caption" } },
       ...plan.decisions.flatMap((doc) => [
@@ -196,6 +196,8 @@ function decisionsSurface(plan: RoutePlan): unknown {
         { id: `why-${doc.path}`, component: "Text", props: { text: doc.why, variant: "caption" } },
         { id: `diff-${doc.path}`, component: "PlainDiff", props: { path: doc.path, before: doc.before, after: doc.after } },
       ]),
+      ...shots.map((shot) => ({ id: `shot-${shot.kind}`, component: "Shot", props: { alt: shot.alt, src: shot.url, kind: shot.kind } })),
+      ...(warning ? [{ id: "warn", component: "Text", props: { text: warning, variant: "caption" } }] : []),
       {
         id: "sign",
         component: "Text",
@@ -206,49 +208,6 @@ function decisionsSurface(plan: RoutePlan): unknown {
       },
     ],
   };
-}
-
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => {
-    switch (char) {
-      case "&":
-        return "&amp;";
-      case "<":
-        return "&lt;";
-      case ">":
-        return "&gt;";
-      case '"':
-        return "&quot;";
-      case "'":
-        return "&#39;";
-      default:
-        return char;
-    }
-  });
-}
-
-function pageTitle(prompt: string): string {
-  const line = prompt.trim().split("\n")[0]?.replace(/\s+/g, " ") ?? "";
-  return line || "This run";
-}
-
-function pageHtml(title: string, plan: RoutePlan, signed: boolean): string {
-  const items = plan.decisions.map((doc) => `<li>${escapeHtml(doc.path)}</li>`).join("");
-  const foot = signed ? "A person signed this run." : "This run is still unsigned.";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
-    html,body{height:100%}
-    body{margin:0;height:100%;display:flex;flex-direction:column;overflow:hidden;font-family:Georgia,"Iowan Old Style",serif;background:#f4efe6;color:#241e18}
-    header{flex:0 0 18%;min-height:0;padding:8px 16px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
-    header p{margin:0 0 2px;font-family:Inter,sans-serif;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
-    h1{margin:0;font-weight:500;font-size:15px;line-height:1.25}
-    main{flex:1 1 64%;min-height:0;display:grid;grid-template-columns:28% 1fr;overflow:hidden}
-    aside{padding:12px 16px;background:#ebe4d6;overflow:hidden}
-    article{padding:12px 20px;overflow:hidden}
-    footer{flex:0 0 18%;min-height:0;padding:8px 16px;box-sizing:border-box;background:#e7efe6;display:flex;align-items:center}
-    aside p,footer p{margin:0 0 4px;font-size:13px}
-    article h2{margin:0 0 6px;font-size:16px}
-    ul{padding-left:18px;margin:8px 0}
-  </style></head><body><header><p>Visualizer</p><h1>${escapeHtml(title)}</h1></header><main><aside><p>Planning</p><p>Skill selection</p><p>Coding</p><p>Verification</p><p>Done</p></aside><article><h2>Decisions that changed</h2><ul>${items}</ul></article></main><footer><p>${foot}</p></footer></body></html>`;
 }
 
 function previewSurface(title: string, html: string, plan: RoutePlan): unknown {
@@ -284,7 +243,7 @@ function say(sink: Sink, id: string, text: string): void {
 function logLine(step: WorkflowStep, label: string, reach: Reach): string {
   switch (step) {
     case "planning":
-      return `${ownerLabel("visual")} is drawing the workflow for ${label}.${reach === "simulated" ? " This run is simulated." : ""} Local Gemini is unfixed, so Neon stays on the Grok TUI path.`;
+      return `${ownerLabel("visual")} is drawing the workflow for ${label}.${reach === "replay" ? " This run is a replay." : ""}`;
     case "skill":
       return "The harness router assigns the work directly. Visual work stays with Gemini 4 Neon, engineering with Grok 4.7, and review with Claude Agent.";
     case "coding":
@@ -318,14 +277,29 @@ export async function runWalkthrough(input: Walkthrough): Promise<void> {
   const router = createRuleRouter();
   const { sink } = input;
   if (input.stopped()) return;
-  sink({ type: "RUN_STARTED", runId: "walk" });
+  sink({ type: "RUN_STARTED", runId: input.runId });
   let signed = true;
+  let shots: ShotFile[] = [];
+  let warning: string | undefined;
   for (const step of WORKFLOW_STEPS) {
     if (input.stopped()) return;
     const plan = router.route({ prompt: input.prompt, step });
-    emitSurface(sink, workflowSurface(statuses(step, "running"), input.harness.label, input.reach, plan.rule));
+    if (step === "verification") {
+      const title = pageTitle(input.prompt);
+      const captured = await captureViews({
+        runId: input.runId,
+        pageHtml: pageHtml(title, plan, false),
+        mapHtml: input.mapHtml,
+        root: input.runsRoot,
+        shoot: input.shoot,
+      });
+      shots = captured.shots;
+      warning = captured.warning;
+      if (warning) say(sink, "log-shot", warning);
+    }
+    emitSurface(sink, workflowSurface(statuses(step, "running"), input.harness.label, input.reach, plan.rule, shots, warning));
     say(sink, `log-${step}`, logLine(step, input.harness.label, input.reach));
-    if (step === "coding" || step === "verification" || step === "done") emitSurface(sink, decisionsSurface(plan));
+    if (step === "coding" || step === "verification" || step === "done") emitSurface(sink, decisionsSurface(plan, shots, warning));
     if (step === "verification") {
       if (plan.signature.length === 0) signed = false;
       for (const [index, item] of plan.signature.entries()) {
@@ -350,11 +324,19 @@ export async function runWalkthrough(input: Walkthrough): Promise<void> {
   const last = router.route({ prompt: input.prompt, step: "done" });
   const finished = {} as Record<WorkflowStep, StepStatus>;
   for (const step of WORKFLOW_STEPS) finished[step] = "done";
-  emitSurface(sink, workflowSurface(finished, input.harness.label, input.reach, last.rule));
-  sink({ type: "RUN_FINISHED", runId: "walk", reason: "done" });
+  emitSurface(sink, workflowSurface(finished, input.harness.label, input.reach, last.rule, shots, warning));
+  sink({ type: "RUN_FINISHED", runId: input.runId, reason: "done" });
 }
 
-export type HarnessOptions = { stepMs?: number; live?: boolean };
+export type HarnessOptions = {
+  stepMs?: number;
+  replay?: boolean;
+  shoot?: Shoot;
+  runsRoot?: string;
+  mapHtml?: string;
+  agent?: AcpAgent;
+  setupTimeoutMs?: number;
+};
 
 export class HarnessAdapter implements Adapter {
   readonly capabilities: Capabilities;
@@ -366,16 +348,17 @@ export class HarnessAdapter implements Adapter {
   #waiting = new Map<string, (allow: boolean) => void>();
   readonly #target: HarnessTarget;
   readonly #stepMs: number;
+  readonly #options: HarnessOptions;
 
-  constructor(id: HarnessId, probe: HarnessProbe, options: HarnessOptions = {}) {
+  constructor(id: HarnessId, options: HarnessOptions = {}) {
     this.id = id;
     this.#target = targetOf(id);
-    const described = describeReach(id, probe, options.live ?? false);
-    this.reach = described.reach;
-    this.reason = described.reason;
+    this.#options = options;
+    this.reach = "replay";
+    this.reason = "Replay";
     this.#stepMs = options.stepMs ?? 700;
     this.capabilities = {
-      label: `${this.#target.label} · ${this.reach}`,
+      label: "Replay",
       modes: ["supervised", "autoEdits", "full"],
     };
   }
@@ -395,6 +378,10 @@ export class HarnessAdapter implements Adapter {
         if (!this.#stopped) this.#sink(raw);
       },
       stepMs: this.#stepMs,
+      runId: `replay-${randomBytes(4).toString("hex")}`,
+      shoot: this.#options.shoot,
+      runsRoot: this.#options.runsRoot,
+      mapHtml: this.#options.mapHtml,
       stopped: () => this.#stopped,
       ask: (requestId, event) => this.#ask(requestId, event),
     });
@@ -445,12 +432,43 @@ export function processProbe(env: NodeJS.ProcessEnv = process.env): HarnessProbe
   };
 }
 
-export function createHarness(id: HarnessId, probe: HarnessProbe, options?: HarnessOptions): HarnessAdapter {
-  return new HarnessAdapter(id, probe, options);
+class UnavailableHarness implements Adapter {
+  readonly capabilities: Capabilities;
+  readonly #reason: string;
+  #sink: Sink = () => {};
+
+  constructor(target: HarnessTarget, reason: string) {
+    this.#reason = reason;
+    this.capabilities = { label: target.label, modes: ["supervised"] };
+  }
+
+  async start(sink: Sink): Promise<void> {
+    this.#sink = sink;
+  }
+
+  async prompt(): Promise<void> {
+    this.#sink({ type: "RUN_ERROR", message: this.#reason });
+    this.#sink({ type: "RUN_FINISHED", runId: "unavailable", reason: "exited" });
+  }
+
+  answer(): void {}
+
+  async stop(): Promise<void> {}
 }
 
-export function harnessFactories(probe: HarnessProbe, options?: HarnessOptions): Record<string, () => HarnessAdapter> {
-  const factories: Record<string, () => HarnessAdapter> = {};
-  for (const id of HARNESS_IDS) factories[id] = () => createHarness(id, probe, options);
+export function createHarness(id: HarnessId, probe: HarnessProbe, options: HarnessOptions = {}): Adapter {
+  if (options.replay) return new HarnessAdapter(id, options);
+  const described = describeReach(id, probe);
+  const target = targetOf(id);
+  if (described.reach !== "live") return new UnavailableHarness(target, described.reason);
+  const agent = options.agent ?? acpAgentFor(id);
+  if (!agent) return new UnavailableHarness(target, described.reason);
+  return new LiveHarness(target, agent, options);
+}
+
+export function harnessFactories(probe: HarnessProbe): Record<string, () => Adapter> {
+  const factories: Record<string, () => Adapter> = {};
+  for (const id of HARNESS_IDS) factories[id] = () => createHarness(id, probe);
+  factories[REPLAY_ID] = () => createHarness("claude-agent", probe, { replay: true });
   return factories;
 }

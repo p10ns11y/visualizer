@@ -40,10 +40,18 @@ const SCHEMAS = {
     status: z.enum(["pending", "running", "done"]),
     role: z.enum(["visual", "engineering", "review"]),
     target: z.string().min(1),
+    image: z.string().min(1).max(500).optional(),
+    imageAlt: z.string().min(1).max(200).optional(),
   }),
   PlainDiff: z.strictObject({ ...common, path: z.string().min(1), before: z.string().max(8000), after: z.string().max(8000) }),
   Artifact: z.strictObject({ ...common, title: z.string().min(1), html: z.string().max(20000) }),
   Schematic: z.strictObject({ ...common, children: z.array(z.string().min(1)).min(1) }),
+  Shot: z.strictObject({
+    ...common,
+    alt: z.string().min(1),
+    src: z.string().min(1).max(500),
+    kind: z.enum(["page", "map"]),
+  }),
   Region: z.strictObject({
     ...common,
     label: z.string().min(1),
@@ -86,7 +94,12 @@ export const CATALOG: { readonly [N in ComponentName]: Meta<N> } = {
     spoken: (p) => p.spoken ?? `${p.path}: ${p.added} added, ${p.removed} removed.`,
   },
   Graph: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? "Workflow" },
-  Step: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? `${p.label}, ${p.status}, ${p.target}.` },
+  Step: {
+    roles: EVERY,
+    interactive: false,
+    minTargetPx: 0,
+    spoken: (p) => p.spoken ?? `${p.label}, ${p.status}, ${p.target}.${p.imageAlt ? ` ${p.imageAlt}.` : ""}`,
+  },
   PlainDiff: {
     roles: EVERY,
     interactive: false,
@@ -99,6 +112,7 @@ export const CATALOG: { readonly [N in ComponentName]: Meta<N> } = {
   },
   Artifact: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? p.title },
   Schematic: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? "Affected areas" },
+  Shot: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? p.alt },
   Region: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? (p.changed ? `${p.label}. This area changed.` : p.label) },
 };
 
