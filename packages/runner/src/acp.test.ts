@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
+import { join } from "node:path";
 import { agent, request, response, sleep, until } from "./fake-agent.fixture";
 import { Runner } from "./runner";
 import { createRunnerRoutes } from "./server";
@@ -52,6 +55,50 @@ describe("AcpAdapter over a real child process", () => {
     await sleep(25);
     await crashing.stop();
     await sleep(50);
+  });
+});
+
+describe("session setup", () => {
+  it("opens a session with no MCP servers and forwards only the person's text", async () => {
+    const runner = new Runner(agent("servers"));
+    await runner.start();
+    await runner.prompt("Build the page");
+    expect(runner.session.messages.map((message) => message.text).join("")).toBe("mcp:[]");
+    await runner.stop();
+
+    const echo = new Runner(agent("echo"));
+    await echo.start();
+    await echo.prompt("Build the page");
+    expect(echo.session.messages.map((message) => message.text).join("")).toBe("Build the page");
+    expect(echo.session.messages.map((message) => message.text).join("")).not.toContain("Next on path:");
+    await echo.stop();
+  });
+
+  it("records raw session updates when VISUALIZER_ACP_RECORD is set", async () => {
+    const file = join(mkdtempSync(join(tmpdir(), "visualizer-record-")), "updates.jsonl");
+    const previous = process.env.VISUALIZER_ACP_RECORD;
+    const previousSecret = process.env.SECRET_TOKEN;
+    process.env.VISUALIZER_ACP_RECORD = file;
+    process.env.SECRET_TOKEN = "super-secret-value";
+    try {
+      const runner = new Runner(agent("record"));
+      await runner.start();
+      await runner.prompt("Build the page");
+      await runner.stop();
+      const lines = readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { method?: string });
+      expect(lines.length).toBeGreaterThan(0);
+      expect(lines.every((line) => line.method === "session/update")).toBe(true);
+      const body = readFileSync(file, "utf8");
+      expect(body).toContain("agent_thought_chunk");
+      expect(body).toContain("~/work");
+      expect(body).not.toContain("super-secret-value");
+      expect(body).not.toContain(homedir());
+    } finally {
+      if (previous === undefined) delete process.env.VISUALIZER_ACP_RECORD;
+      else process.env.VISUALIZER_ACP_RECORD = previous;
+      if (previousSecret === undefined) delete process.env.SECRET_TOKEN;
+      else process.env.SECRET_TOKEN = previousSecret;
+    }
   });
 });
 

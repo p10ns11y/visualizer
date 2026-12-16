@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { validateSurface, type DeviceRole, type Surface } from "@p10ns11y/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HarnessPicker, PromptBox, RunWorkspace, type HarnessCard } from "./run-workspace";
+import { stripTrailingNextOnPath } from "./run-text";
 import { SurfaceView, type SurfaceAction } from "./surface-view";
 
 type Mode = "supervised" | "autoEdits" | "full";
@@ -289,7 +290,7 @@ export function RunnerPanel({
           {session.messages.length > 0 ? (
             <ol className="grid gap-2 text-sm [&>li]:min-w-0 [&>li]:break-words [&>li]:whitespace-pre-wrap [&>li]:rounded-lg [&>li]:bg-muted [&>li]:px-3 [&>li]:py-2">
               {session.messages.map((message) => (
-                <li key={message.id}>{message.text.trim().replace(/\n{3,}/g, "\n\n")}</li>
+                <li key={message.id}>{stripTrailingNextOnPath(message.text).trim().replace(/\n{3,}/g, "\n\n")}</li>
               ))}
             </ol>
           ) : null}

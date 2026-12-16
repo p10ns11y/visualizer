@@ -12,10 +12,25 @@ const rl = require("node:readline").createInterface({ input: process.stdin });
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 const update = (u) => send({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s1", update: u } });
 let promptId;
+let mcp;
 rl.on("line", (line) => {
   const m = JSON.parse(line);
   if (m.method === "initialize") return send({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: 1, agentCapabilities: { promptCapabilities: { image: mode === "images" } } } });
-  if (m.method === "session/new") { if (mode === "silent") return; return send({ jsonrpc: "2.0", id: m.id, result: { sessionId: "s1" } }); }
+  if (m.method === "session/new") { mcp = m.params && m.params.mcpServers; if (mode === "silent") return; return send({ jsonrpc: "2.0", id: m.id, result: { sessionId: "s1" } }); }
+  if (m.method === "session/prompt" && mode === "echo") {
+    const text = (m.params.prompt || []).map((b) => (b.type === "text" ? b.text : "")).join("");
+    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
+    return send({ jsonrpc: "2.0", id: m.id, result: { stopReason: "end_turn" } });
+  }
+  if (m.method === "session/prompt" && mode === "servers") {
+    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "mcp:" + JSON.stringify(mcp) } });
+    return send({ jsonrpc: "2.0", id: m.id, result: { stopReason: "end_turn" } });
+  }
+  if (m.method === "session/prompt" && mode === "record") {
+    update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "secret " + process.env.SECRET_TOKEN + " home " + require("node:os").homedir() + "/work" } });
+    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "recorded" } });
+    return send({ jsonrpc: "2.0", id: m.id, result: { stopReason: "end_turn" } });
+  }
   if (m.method === "session/prompt" && (mode === "images" || mode === "text")) {
     update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: m.params.prompt.map((b) => b.type === "text" ? "text:" + b.text.length : b.type + ":" + b.mimeType).join(" ") } });
     return send({ jsonrpc: "2.0", id: m.id, result: { stopReason: "end_turn" } });
@@ -35,7 +50,7 @@ rl.on("line", (line) => {
 });
 `;
 
-export function agent(mode: "ok" | "silent" | "crash" | "images" | "text", setupTimeoutMs?: number) {
+export function agent(mode: "ok" | "silent" | "crash" | "images" | "text" | "echo" | "servers" | "record", setupTimeoutMs?: number) {
   const dir = mkdtempSync(join(tmpdir(), "acp-"));
   const file = join(dir, "agent.cjs");
   writeFileSync(file, AGENT);

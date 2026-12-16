@@ -1,0 +1,10 @@
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"c94c4d29","update":{"sessionUpdate":"session_info_update","title":"Workflow"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"c94c4d29","update":{"sessionUpdate":"available_commands_update","availableCommands":[{"name":"tasks"}]}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"c94c4d29","update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"The person asked for a workflow."}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"c94c4d29","update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"No plan update will be sent."}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"c94c4d29","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"The workflow is planning, then skill selection, then coding, then verification, then done. "}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"c94c4d29","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"{\"steps\":[{\"id\":\"planning\",\"title\":\"Planning\"}],\"edges\":[]}\n"}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"c94c4d29","update":{"sessionUpdate":"available_commands_update","availableCommands":[]}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"c94c4d29","update":{"sessionUpdate":"session_info_update","title":"Workflow"}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"c94c4d29","update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"Still no plan."}}}}
+{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"c94c4d29","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"Next on path: draw it elsewhere\n"}}}}
