@@ -90,6 +90,7 @@ export class LiveHarness implements Adapter {
   #captured = false;
   #rule = "";
   #before = new Map<string, string>();
+  #turn = 0;
 
   constructor(target: HarnessTarget, agent: AcpAgent, options: LiveOptions = {}) {
     this.#target = target;
@@ -106,12 +107,25 @@ export class LiveHarness implements Adapter {
     });
   }
 
+  continues(): boolean {
+    return this.#inner.continues();
+  }
+
   async prompt(text: string, images?: readonly PromptImage[]): Promise<void> {
+    this.#turn += 1;
     this.#prompt = text;
+    this.#status = freshStatus();
+    this.#captured = false;
+    this.#shots = [];
+    this.#warning = undefined;
+    this.#pageHtml = undefined;
+    this.#decisions = undefined;
+    this.#runId = `live-${randomBytes(4).toString("hex")}`;
     this.#status.planning = "running";
     this.#rule = createRuleRouter().route({ prompt: text, step: "planning" }).rule;
     this.#graph();
     this.#before = textFiles(this.scratch);
+    this.#say("planning", `${this.#target.label} is planning the workflow.`);
     await this.#inner.prompt(text, images);
   }
 
@@ -140,8 +154,8 @@ export class LiveHarness implements Adapter {
     if (this.#status.planning === "running") this.#status.planning = "done";
     await this.#capture();
     this.#graph();
-    this.#say("log-verification", `${ownerLabel("review")} is reviewing what the SI proposed, and keeping only the items that need a person's signature.`);
-    if (this.#warning) this.#say("log-shot", this.#warning);
+    this.#say("verification", `${ownerLabel("review")} is reviewing what the SI proposed, and keeping only the items that need a person's signature.`);
+    if (this.#warning) this.#say("shot", this.#warning);
     this.#emitDecisions();
     this.#sink(event);
   }
@@ -290,9 +304,10 @@ export class LiveHarness implements Adapter {
   }
 
   #say(id: string, text: string): void {
-    this.#sink({ type: "TEXT_MESSAGE_START", messageId: id });
-    this.#sink({ type: "TEXT_MESSAGE_CONTENT", messageId: id, delta: text });
-    this.#sink({ type: "TEXT_MESSAGE_END", messageId: id });
+    const messageId = `live-${this.#turn}-${id}`;
+    this.#sink({ type: "TEXT_MESSAGE_START", messageId });
+    this.#sink({ type: "TEXT_MESSAGE_CONTENT", messageId, delta: text });
+    this.#sink({ type: "TEXT_MESSAGE_END", messageId });
   }
 }
 

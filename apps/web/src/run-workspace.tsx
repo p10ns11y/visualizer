@@ -9,6 +9,13 @@ import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
 import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { SurfaceView, type SurfaceAction, type SurfaceFlags } from "./surface-view";
 
+export type RunTurn = {
+  index: number;
+  prompt: string;
+  messages: { id: string; text: string }[];
+  surfaces: Surface[];
+};
+
 export const PULLS_URL = "https://github.com/p10ns11y/visualizer/pulls";
 
 export type HarnessCard = {
@@ -144,21 +151,25 @@ export function PromptBox({
   onValueChange,
   onRun,
   fieldRef,
+  label = "Prompt",
+  action = "Run",
 }: {
   value: string;
   onValueChange: (value: string) => void;
   onRun: () => void;
   fieldRef?: Ref<HTMLTextAreaElement>;
+  label?: string;
+  action?: string;
 }) {
   return (
     <div className="grid gap-3">
       <Field>
-        <FieldLabel>Prompt</FieldLabel>
+        <FieldLabel>{label}</FieldLabel>
         <Textarea ref={fieldRef} value={value} onValueChange={onValueChange} />
       </Field>
       <div className="flex justify-end">
         <Button className="min-h-11" onClick={onRun} disabled={value.trim().length === 0}>
-          Run
+          {action}
         </Button>
       </div>
     </div>
@@ -255,6 +266,7 @@ function PreviewPane({
 export function RunWorkspace({
   surfaces,
   messages,
+  turns = [],
   prompt,
   full,
   deviceRole = "desktop",
@@ -263,6 +275,7 @@ export function RunWorkspace({
 }: {
   surfaces: Surface[];
   messages: { id: string; text: string }[];
+  turns?: RunTurn[];
   prompt: string;
   full?: boolean;
   deviceRole?: DeviceRole;
@@ -304,6 +317,22 @@ export function RunWorkspace({
   return (
     <div className={cn("grid min-h-0 flex-1 gap-4", full && "lg:grid-cols-[minmax(0,1fr)_22rem]")}>
       <div className="grid min-h-0 content-start gap-4 overflow-auto pr-1">
+        {turns.map((turn) => {
+          const workflow = turn.surfaces.find((surface) => surface.surfaceId === "workflow");
+          return (
+            <section key={turn.index} aria-label={`Turn ${turn.index}`} className="grid gap-3 rounded-xl border p-3">
+              <h3 className="font-heading text-lg font-medium">Turn {turn.index}</h3>
+              <p className="text-sm">{turn.prompt}</p>
+              {workflow ? <SurfaceView surface={workflow} deviceRole={deviceRole} onAction={onAction} /> : null}
+            </section>
+          );
+        })}
+        {turns.length > 0 ? (
+          <div className="grid gap-2">
+            <h3 className="font-heading text-lg font-medium">Turn {turns.length + 1}</h3>
+            {prompt ? <p className="text-sm">{prompt}</p> : null}
+          </div>
+        ) : null}
         <Segmented
           label="Run canvas"
           value={canvas}

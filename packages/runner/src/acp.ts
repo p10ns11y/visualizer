@@ -44,8 +44,10 @@ export class AcpAdapter implements Adapter {
   #nextId = 1;
   #exited = false;
   #stopping = false;
+  #dead = false;
   #takesImages = false;
   #signInMethods = 0;
+  #loadSession = false;
   readonly #setupTimeoutMs: number;
 
   constructor(agent: AcpAgent, cwd: string, options: { setupTimeoutMs?: number } = {}) {
@@ -55,22 +57,16 @@ export class AcpAdapter implements Adapter {
     this.capabilities = { label: agent.label, modes: ["supervised", "autoEdits", "full"] };
   }
 
+  continues(): boolean {
+    if (this.#stopping || this.#dead) return false;
+    if (this.#child && !this.#exited) return true;
+    return this.#loadSession && typeof this.#sessionId === "string";
+  }
+
   async start(sink: Sink): Promise<void> {
     this.#sink = sink;
-    const child = spawn(this.#agent.command, [...this.#agent.args], { cwd: this.#cwd, stdio: ["pipe", "pipe", "pipe"] });
-    this.#child = child;
-    // Ignore async EPIPE/broken-pipe errors when writing to a child whose stdin just closed; exit is handled below.
-    child.stdin.on("error", () => {});
-    createInterface({ input: child.stdout }).on("line", (line) => this.#onLine(line));
-    child.on("exit", () => this.#onExit());
-    child.on("error", (error) => {
-      this.#emit([{ type: "RUN_ERROR", message: `Could not start ${this.#agent.command}: ${error.message}` }]);
-      this.#onExit();
-    });
-    const init = await this.#call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } } }, this.#setupTimeoutMs);
-    const facts = init as { agentCapabilities?: { promptCapabilities?: { image?: unknown } }; authMethods?: unknown } | undefined;
-    this.#takesImages = facts?.agentCapabilities?.promptCapabilities?.image === true;
-    this.#signInMethods = Array.isArray(facts?.authMethods) ? facts.authMethods.length : 0;
+    this.#openChild();
+    await this.#handshake();
     const session = await this.#call("session/new", { cwd: this.#cwd, mcpServers: [] }, this.#setupTimeoutMs).catch((error: unknown) => {
       const message = `${this.#agent.label} did not start a session: ${error instanceof Error ? error.message : String(error)}`;
       this.#emit([{ type: "RUN_ERROR", message }]);
@@ -86,6 +82,11 @@ export class AcpAdapter implements Adapter {
   }
 
   async prompt(text: string, images: readonly PromptImage[] = []): Promise<void> {
+    if (!(await this.#ensure())) {
+      this.#dead = true;
+      this.#emit([{ type: "RUN_ERROR", message: "session ended, start new" }]);
+      return;
+    }
     this.#emit(this.#translator.started());
     try {
       const result = await this.#call("session/prompt", { sessionId: this.#sessionId, prompt: this.#blocks(text, images) });
@@ -151,7 +152,49 @@ export class AcpAdapter implements Adapter {
     this.#emit(events);
   }
 
+  #openChild(): void {
+    const child = spawn(this.#agent.command, [...this.#agent.args], { cwd: this.#cwd, stdio: ["pipe", "pipe", "pipe"] });
+    this.#child = child;
+    this.#exited = false;
+    // Ignore async EPIPE/broken-pipe errors when writing to a child whose stdin just closed; exit is handled below.
+    child.stdin.on("error", () => {});
+    createInterface({ input: child.stdout }).on("line", (line) => this.#onLine(line));
+    child.on("exit", () => this.#onExit());
+    child.on("error", (error) => {
+      this.#emit([{ type: "RUN_ERROR", message: `Could not start ${this.#agent.command}: ${error.message}` }]);
+      this.#onExit();
+    });
+  }
+
+  async #handshake(): Promise<void> {
+    const init = await this.#call(
+      "initialize",
+      { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } } },
+      this.#setupTimeoutMs,
+    );
+    const facts = init as { agentCapabilities?: { loadSession?: unknown; promptCapabilities?: { image?: unknown } }; authMethods?: unknown } | undefined;
+    const caps = facts?.agentCapabilities;
+    this.#takesImages = caps?.promptCapabilities?.image === true;
+    this.#loadSession = caps?.loadSession === true;
+    this.#signInMethods = Array.isArray(facts?.authMethods) ? facts.authMethods.length : 0;
+  }
+
+  async #ensure(): Promise<boolean> {
+    if (this.#stopping || this.#dead) return false;
+    if (this.#child && !this.#exited) return true;
+    if (!this.#loadSession || !this.#sessionId) return false;
+    try {
+      this.#openChild();
+      await this.#handshake();
+      await this.#call("session/load", { sessionId: this.#sessionId, cwd: this.#cwd, mcpServers: [] }, this.#setupTimeoutMs);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
   #onExit(): void {
+    const unexpected = !this.#stopping;
     this.#exited = true;
     const reason = this.#sessionId ? `${this.#agent.label} exited.` : `${this.#agent.label} exited before the run started.`;
     for (const pending of this.#calls.values()) pending.reject(new Error(reason));
@@ -159,6 +202,10 @@ export class AcpAdapter implements Adapter {
     this.#permissions.clear();
     if (this.#child) this.#emit(this.#translator.finished(this.#stopping ? "stopped" : "exited"));
     this.#child = undefined;
+    if (unexpected && !this.#loadSession && this.#sessionId) {
+      this.#dead = true;
+      this.#emit([{ type: "RUN_ERROR", message: "session ended, start new" }]);
+    }
   }
 
   #call(method: string, params: unknown, timeoutMs?: number): Promise<unknown> {

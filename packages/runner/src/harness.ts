@@ -335,18 +335,19 @@ export async function runWalkthrough(input: Walkthrough): Promise<void> {
       });
       shots = captured.shots;
       warning = captured.warning;
-      if (warning) say(sink, "log-shot", warning);
+      if (warning) say(sink, `${input.runId}-shot`, warning);
     }
     emitSurface(sink, workflowSurface(statuses(step, "running"), input.harness.label, input.reach, plan.rule, shots, warning));
-    say(sink, `log-${step}`, logLine(step, input.harness.label, input.reach));
+    say(sink, `${input.runId}-${step}`, logLine(step, input.harness.label, input.reach));
     if (step === "coding" || step === "verification" || step === "done") emitSurface(sink, decisionsSurface(plan, shots, warning));
     if (step === "verification") {
       if (plan.signature.length === 0) signed = false;
       for (const [index, item] of plan.signature.entries()) {
         if (input.stopped()) return;
-        const allow = await input.ask(`sign-${index}`, {
+        const requestId = `${input.runId}-sign-${index}`;
+        const allow = await input.ask(requestId, {
           type: "APPROVAL_REQUEST",
-          requestId: `sign-${index}`,
+          requestId,
           kind: "write",
           title: `Sign ${item.path}`,
           detail: item.why,
@@ -434,6 +435,10 @@ export class HarnessAdapter implements Adapter {
     pending(allow);
   }
 
+  continues(): boolean {
+    return !this.#stopped;
+  }
+
   async stop(): Promise<void> {
     this.#stopped = true;
     for (const pending of this.#waiting.values()) pending(false);
@@ -485,6 +490,10 @@ class UnavailableHarness implements Adapter {
 
   async start(sink: Sink): Promise<void> {
     this.#sink = sink;
+  }
+
+  continues(): boolean {
+    return false;
   }
 
   async prompt(): Promise<void> {
