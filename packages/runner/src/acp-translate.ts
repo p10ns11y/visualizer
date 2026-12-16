@@ -37,11 +37,35 @@ const MessageChunk = z.object({
 });
 const ToolUpdate = z.object({ sessionUpdate: z.literal("tool_call") }).extend(ToolCall.shape);
 const ToolStatus = z.object({ sessionUpdate: z.literal("tool_call_update") }).extend(ToolCall.shape);
+const PlanEntry = z.object({ content: z.string().optional(), status: z.string().optional(), priority: z.string().optional() });
 const PlanUpdate = z.object({
   sessionUpdate: z.literal("plan"),
-  entries: z.array(z.object({ content: z.string().optional(), status: z.string().optional() })).optional(),
+  entries: z.array(PlanEntry).optional(),
 });
-const OtherUpdate = z.object({ sessionUpdate: z.string() }).passthrough();
+const PlanItemsUpdate = z.object({
+  sessionUpdate: z.literal("plan_update"),
+  plan: z.object({ type: z.string(), entries: z.array(PlanEntry).optional() }).passthrough(),
+});
+const NamedUpdate = z.object({ sessionUpdate: z.string() }).passthrough();
+const ENTRY_STATUS = ["pending", "in_progress", "completed", "failed", "cancelled"] as const;
+const ENTRY_PRIORITY = ["high", "medium", "low"] as const;
+
+function planEvents(entries: z.infer<typeof PlanEntry>[] | undefined): unknown[] {
+  const mapped = [];
+  for (const entry of entries ?? []) {
+    const content = entry.content?.trim();
+    if (!content) continue;
+    const status = ENTRY_STATUS.find((item) => item === entry.status) ?? "pending";
+    const priority = ENTRY_PRIORITY.find((item) => item === entry.priority);
+    mapped.push({ content, status, ...(priority ? { priority } : {}) });
+  }
+  if (mapped.length === 0) return [];
+  return [{ type: "PLAN_UPDATE", entries: mapped }];
+}
+
+function debugUpdate(name: string): unknown[] {
+  return [{ type: "ACP_DEBUG", message: `ACP update: ${name}` }];
+}
 
 
 const Notification = z.object({ method: z.literal("session/update"), params: z.object({ update: z.unknown() }) });
@@ -172,14 +196,19 @@ export function createAcpTranslator(runId: () => string) {
         const ended = status.data.status === "completed" ? "done" : "failed";
         return { events: [...surface, { type: "TOOL_CALL_END", toolCallId: status.data.toolCallId, status: ended, ...(title ? { title } : {}) }] };
       }
-      const plan = PlanUpdate.safeParse(raw);
-      if (plan.success) {
-        const text = (plan.data.entries ?? []).map((entry) => entry.content).filter((line): line is string => Boolean(line)).join("; ");
-        if (!text) return { events: [] };
-        return { events: textEvents(`Plan: ${text}`) };
+      const thought = NamedUpdate.safeParse(raw);
+      if (thought.success && (thought.data.sessionUpdate === "agent_thought_chunk" || thought.data.sessionUpdate === "user_message_chunk")) {
+        return { events: debugUpdate(thought.data.sessionUpdate) };
       }
-      const other = OtherUpdate.safeParse(raw);
-      if (other.success) return { events: unmapped(other.data.sessionUpdate) };
+      const plan = PlanUpdate.safeParse(raw);
+      if (plan.success) return { events: planEvents(plan.data.entries) };
+      const items = PlanItemsUpdate.safeParse(raw);
+      if (items.success) {
+        if (items.data.plan.type === "items") return { events: planEvents(items.data.plan.entries) };
+        return { events: debugUpdate("plan_update") };
+      }
+      const other = NamedUpdate.safeParse(raw);
+      if (other.success) return { events: debugUpdate(other.data.sessionUpdate) };
       return { events: [] };
 
       function textEvents(text: string): unknown[] {
@@ -190,10 +219,6 @@ export function createAcpTranslator(runId: () => string) {
         }
         const start = opening ? [{ type: "TEXT_MESSAGE_START", messageId }] : [];
         return [...start, { type: "TEXT_MESSAGE_CONTENT", messageId, delta: text }];
-      }
-
-      function unmapped(name: string): unknown[] {
-        return textEvents(`Unmapped ACP update: ${name}`);
       }
     },
   };

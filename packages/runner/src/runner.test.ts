@@ -2,6 +2,7 @@ import fc from "fast-check";
 import type { Adapter, Capabilities, Mode, Sink } from "./adapter";
 import { APPROVAL_KINDS, type AgUiEvent } from "./events";
 import { ACP_SESSION } from "./acp-session.fixture";
+import { createAcpTranslator } from "./acp-translate";
 import { ReplayAdapter } from "./replay";
 import { Runner, type LogEntry } from "./runner";
 import { isOpen, pending, reduce, startSession } from "./session";
@@ -185,5 +186,61 @@ describe("ACP translation", () => {
     session = reduce(session, { type: "TOOL_CALL_START", toolCallId: "c1", title: "Terminal", kind: "command" });
     session = reduce(session, end.events[0] as AgUiEvent);
     expect(session.tools[0]).toMatchObject({ title: "`ls -la`", status: "done" });
+  });
+
+  it("maps a plan into steps and edges, and keeps other updates out of the chat", () => {
+    const t = createAcpTranslator(() => "s");
+    const note = (update: object) => ({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });
+    const first = t.fromAgent(
+      note({
+        sessionUpdate: "plan",
+        entries: [
+          { content: "Plan", priority: "high", status: "completed" },
+          { content: "Build", priority: "high", status: "in_progress" },
+          { content: "Review", priority: "medium", status: "pending" },
+        ],
+      }),
+    );
+    expect(first.events).toEqual([
+      {
+        type: "PLAN_UPDATE",
+        entries: [
+          { content: "Plan", status: "completed", priority: "high" },
+          { content: "Build", status: "in_progress", priority: "high" },
+          { content: "Review", status: "pending", priority: "medium" },
+        ],
+      },
+    ]);
+    const added = t.fromAgent(
+      note({
+        sessionUpdate: "plan_update",
+        plan: {
+          type: "items",
+          planId: "plan-1",
+          entries: [
+            { content: "Plan", priority: "high", status: "completed" },
+            { content: "Build", priority: "high", status: "completed" },
+            { content: "Test", priority: "medium", status: "pending" },
+            { content: "Review", priority: "low", status: "pending" },
+          ],
+        },
+      }),
+    );
+    expect(added.events[0]).toMatchObject({ type: "PLAN_UPDATE", entries: [{ content: "Plan" }, { content: "Build" }, { content: "Test" }, { content: "Review" }] });
+    const thought = t.fromAgent(note({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "thinking" } }));
+    const commands = t.fromAgent(note({ sessionUpdate: "available_commands_update", availableCommands: [] }));
+    const info = t.fromAgent(note({ sessionUpdate: "session_info_update", title: "Workflow" }));
+    const unknown = t.fromAgent(note({ sessionUpdate: "not_a_real_update" }));
+    const aside = [thought, commands, info, unknown].flatMap((item) => item.events);
+    expect(aside).toEqual([
+      { type: "ACP_DEBUG", message: "ACP update: agent_thought_chunk" },
+      { type: "ACP_DEBUG", message: "ACP update: available_commands_update" },
+      { type: "ACP_DEBUG", message: "ACP update: session_info_update" },
+      { type: "ACP_DEBUG", message: "ACP update: not_a_real_update" },
+    ]);
+    expect(JSON.stringify(aside)).not.toContain("Unmapped");
+    let session = startSession({ label: "t", modes: ["supervised"] });
+    for (const event of aside) session = reduce(session, event as AgUiEvent);
+    expect(session.messages).toEqual([]);
   });
 });

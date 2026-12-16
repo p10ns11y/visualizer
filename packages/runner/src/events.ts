@@ -22,8 +22,21 @@ const Wire = z.discriminatedUnion("type", [
     detail: z.string().default(""),
   }),
   z.strictObject({ type: z.literal("APPROVAL_RESOLVED"), requestId: id, outcome: z.enum(["allowed", "declined", "cancelled"]) }),
-  z.strictObject({ type: z.literal("RUN_FINISHED"), runId: id, reason: z.enum(["done", "stopped", "exited"]) }),
+  z.strictObject({ type: z.literal("RUN_FINISHED"), runId: id, reason: z.enum(["done", "stopped", "exited", "failed"]) }),
   z.strictObject({ type: z.literal("RUN_ERROR"), message: z.string().min(1) }),
+  z.strictObject({
+    type: z.literal("PLAN_UPDATE"),
+    entries: z
+      .array(
+        z.strictObject({
+          content: z.string().min(1),
+          status: z.enum(["pending", "in_progress", "completed", "failed", "cancelled"]),
+          priority: z.enum(["high", "medium", "low"]).optional(),
+        }),
+      )
+      .min(1),
+  }),
+  z.strictObject({ type: z.literal("ACP_DEBUG"), message: z.string().min(1) }),
   z.strictObject({ type: z.literal("A2UI_SURFACE"), surfaceId: id, rootId: id, nodes: z.array(z.unknown()).min(1) }),
 ]);
 

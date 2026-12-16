@@ -9,9 +9,21 @@ import { captureViews, type Shoot, type ShotFile } from "./capture";
 import type { HarnessId, HarnessTarget } from "./harness";
 import { pageHtml, pageTitle } from "./page";
 
-type StepStatus = "pending" | "running" | "done";
+type StepStatus = "pending" | "running" | "done" | "failed";
 
 type LooseNode = { id: string; component: string; props: Record<string, unknown> };
+
+type ReportedStep = { id: string; label: string; status: StepStatus };
+
+export function stepEdges(ids: readonly string[]): { from: string; to: string }[] {
+  const edges: { from: string; to: string }[] = [];
+  for (let index = 1; index < ids.length; index += 1) {
+    const from = ids[index - 1];
+    const to = ids[index];
+    if (from && to) edges.push({ from, to });
+  }
+  return edges;
+}
 
 export type LiveOptions = {
   shoot?: Shoot;
@@ -87,9 +99,12 @@ export class LiveHarness implements Adapter {
   #decisions: LooseNode[] | undefined;
   #shots: ShotFile[] = [];
   #warning: string | undefined;
-  #captured = false;
   #rule = "";
   #before = new Map<string, string>();
+  #turn = 0;
+  #plan: ReportedStep[] | undefined;
+  #heldFinish: Record<string, unknown> | undefined;
+  #captureFailed = false;
 
   constructor(target: HarnessTarget, agent: AcpAgent, options: LiveOptions = {}) {
     this.#target = target;
@@ -107,12 +122,28 @@ export class LiveHarness implements Adapter {
   }
 
   async prompt(text: string, images?: readonly PromptImage[]): Promise<void> {
+    this.#turn += 1;
     this.#prompt = text;
+    this.#heldFinish = undefined;
+    this.#status = freshStatus();
     this.#status.planning = "running";
+    this.#status.verification = "running";
+    this.#status.skill = "done";
+    this.#shots = [];
+    this.#warning = undefined;
+    this.#captureFailed = false;
+    this.#pageHtml = undefined;
+    this.#decisions = undefined;
     this.#rule = createRuleRouter().route({ prompt: text, step: "planning" }).rule;
     this.#graph();
+    this.#say("skill", `The harness router sends this run to ${this.#target.label}.`);
     this.#before = textFiles(this.scratch);
+    await this.#capture();
+    this.#graph();
     await this.#inner.prompt(text, images);
+    const finish = this.#heldFinish;
+    this.#heldFinish = undefined;
+    if (finish) await this.#finish(finish);
   }
 
   answer(requestId: string, allow: boolean): void {
@@ -125,37 +156,72 @@ export class LiveHarness implements Adapter {
   }
 
   #forward(event: unknown): void {
-    if (isRecord(event) && event.type === "APPROVAL_REQUEST" && !this.#captured) {
-      this.#captured = true;
-      void this.#verify(event);
+    if (isRecord(event) && event.type === "RUN_FINISHED") {
+      this.#heldFinish = event;
+      return;
+    }
+    if (isRecord(event) && event.type === "APPROVAL_REQUEST") {
+      void this.#refresh(event);
       return;
     }
     this.#note(event);
     this.#sink(event);
   }
 
-  async #verify(event: unknown): Promise<void> {
-    this.#status.verification = "running";
-    if (this.#status.coding === "pending") this.#status.coding = "done";
-    if (this.#status.planning === "running") this.#status.planning = "done";
+  async #refresh(event: unknown): Promise<void> {
     await this.#capture();
     this.#graph();
-    this.#say("log-verification", `${ownerLabel("review")} is reviewing what the SI proposed, and keeping only the items that need a person's signature.`);
-    if (this.#warning) this.#say("log-shot", this.#warning);
     this.#emitDecisions();
     this.#sink(event);
   }
 
+  async #finish(event: Record<string, unknown>): Promise<void> {
+    await this.#capture();
+    this.#closeSteps();
+    this.#graph();
+    if (this.#warning) this.#say("shot", this.#warning);
+    this.#emitDecisions();
+    this.#preview();
+    const reason = event.reason === "done" && this.#failed() ? "failed" : event.reason;
+    this.#sink({ type: "RUN_FINISHED", runId: event.runId, reason });
+  }
+
+  #closeSteps(): void {
+    if (this.#plan) {
+      if (!this.#captureFailed) return;
+      const id = shotStepId(this.#plan);
+      this.#plan = this.#plan.map((step) => (step.id === id ? { ...step, status: "failed" } : step));
+      return;
+    }
+    if (this.#status.skill === "pending" || this.#status.skill === "running") this.#status.skill = "done";
+    if (this.#status.planning === "running") this.#status.planning = "done";
+    if (this.#status.coding === "running") this.#status.coding = "done";
+    if (this.#captureFailed) this.#status.verification = "failed";
+    else if (this.#status.verification === "running") this.#status.verification = "done";
+    if (!this.#captureFailed && this.#status.done === "pending") this.#status.done = "done";
+  }
+
+  #failed(): boolean {
+    if (this.#plan) return this.#plan.some((step) => step.status === "failed");
+    return WORKFLOW_STEPS.some((step) => this.#status[step] === "failed");
+  }
+
   #note(event: unknown): void {
     if (!isRecord(event)) return;
-    if (event.type === "TEXT_MESSAGE_CONTENT" && typeof event.delta === "string" && event.delta.startsWith("Plan:")) {
-      this.#status.planning = "done";
-      this.#status.skill = "running";
-      this.#graph();
-      this.#say("log-skill", `The harness router sends this run to ${this.#target.label}.`);
+    if (event.type === "PLAN_UPDATE" && Array.isArray(event.entries)) {
+      const next: ReportedStep[] = [];
+      for (const [index, entry] of event.entries.entries()) {
+        if (!isRecord(entry) || typeof entry.content !== "string" || entry.content.trim().length === 0) continue;
+        next.push({ id: `step-${index}`, label: entry.content.trim(), status: reportedStatus(entry.status) });
+      }
+      if (next.length > 0) {
+        this.#plan = next;
+        this.#graph();
+      }
     }
     if (event.type === "TOOL_CALL_START") {
       if (this.#status.planning === "running") this.#status.planning = "done";
+      if (this.#status.skill === "pending" || this.#status.skill === "running") this.#status.skill = "done";
       this.#status.coding = "running";
       this.#graph();
     }
@@ -167,15 +233,6 @@ export class LiveHarness implements Adapter {
         const after = node.props.after;
         if (typeof path === "string" && path.endsWith(".html") && typeof after === "string") this.#pageHtml = after;
       }
-    }
-    if (event.type === "RUN_FINISHED") {
-      for (const step of WORKFLOW_STEPS) {
-        if (this.#status[step] === "running") this.#status[step] = "done";
-      }
-      if (this.#status.verification === "done" && this.#status.done === "pending") this.#status.done = "done";
-      if (this.#mergeDisk()) this.#emitDecisions();
-      this.#graph();
-      this.#preview();
     }
   }
 
@@ -219,24 +276,43 @@ export class LiveHarness implements Adapter {
     });
     this.#shots = captured.shots;
     this.#warning = captured.warning;
+    this.#captureFailed = Boolean(captured.warning);
   }
 
   #graph(): void {
     const page = this.#shots.find((shot) => shot.kind === "page");
+    const reported = this.#plan?.map((step) => ({
+      id: step.id,
+      label: step.label,
+      status: step.status,
+      role: this.#target.role ?? "engineering",
+      target: this.#target.label,
+    }));
+    const steps =
+      reported ??
+      WORKFLOW_STEPS.map((step) => ({
+        id: step,
+        label: STEP_LABEL[step],
+        status: this.#status[step],
+        role: roleFor(step),
+        target: ownerLabel(roleFor(step)),
+      }));
+    const shotId = page || this.#warning ? shotStepId(this.#plan) : undefined;
+    const ids = steps.map((step) => step.id);
     const nodes: LooseNode[] = [
       { id: "root", component: "Column", props: { children: ["title", "meta", "graph", ...(this.#warning ? ["warn"] : [])] } },
       { id: "title", component: "Text", props: { text: this.#target.label, variant: "h3" } },
       { id: "meta", component: "Text", props: { text: this.#rule || "Live", variant: "caption" } },
-      { id: "graph", component: "Graph", props: { children: [...WORKFLOW_STEPS] } },
-      ...WORKFLOW_STEPS.map((step) => ({
-        id: step,
+      { id: "graph", component: "Graph", props: { children: ids, edges: stepEdges(ids) } },
+      ...steps.map((step) => ({
+        id: step.id,
         component: "Step",
         props: {
-          label: STEP_LABEL[step],
-          status: this.#status[step],
-          role: roleFor(step),
-          target: ownerLabel(roleFor(step)),
-          ...(step === "verification" && page ? { image: page.url, imageAlt: page.alt } : {}),
+          label: step.label,
+          status: step.status,
+          role: step.role,
+          target: step.target,
+          ...(step.id === shotId && page ? { image: page.url, imageAlt: page.alt } : {}),
         },
       })),
     ];
@@ -290,10 +366,35 @@ export class LiveHarness implements Adapter {
   }
 
   #say(id: string, text: string): void {
-    this.#sink({ type: "TEXT_MESSAGE_START", messageId: id });
-    this.#sink({ type: "TEXT_MESSAGE_CONTENT", messageId: id, delta: text });
-    this.#sink({ type: "TEXT_MESSAGE_END", messageId: id });
+    const messageId = `live-${this.#turn}-${id}`;
+    this.#sink({ type: "TEXT_MESSAGE_START", messageId });
+    this.#sink({ type: "TEXT_MESSAGE_CONTENT", messageId, delta: text });
+    this.#sink({ type: "TEXT_MESSAGE_END", messageId });
   }
+}
+
+function reportedStatus(value: unknown): StepStatus {
+  switch (value) {
+    case "pending":
+      return "pending";
+    case "in_progress":
+    case "running":
+      return "running";
+    case "completed":
+    case "done":
+      return "done";
+    case "failed":
+    case "cancelled":
+      return "failed";
+    default:
+      return "pending";
+  }
+}
+
+function shotStepId(plan: ReportedStep[] | undefined): string {
+  if (!plan) return "verification";
+  const named = plan.find((step) => step.label.toLowerCase().includes("verif"));
+  return named?.id ?? plan[plan.length - 1]?.id ?? "verification";
 }
 
 const SKIPPED = new Set(["node_modules", ".git"]);

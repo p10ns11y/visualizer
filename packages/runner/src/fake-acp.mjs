@@ -5,6 +5,7 @@ const mode = process.argv[2] ?? "diff";
 if (mode === "exit") process.exit(1);
 const lines = createInterface({ input: process.stdin });
 let promptId;
+let prompts = 0;
 
 function send(message) {
   process.stdout.write(`${JSON.stringify(message)}\n`);
@@ -26,6 +27,31 @@ lines.on("line", (line) => {
     if (mode === "auth") send({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: "Authentication required" } });
     else if (mode === "broken") send({ jsonrpc: "2.0", id: message.id, error: { code: -32603, message: "Internal error" } });
     else send({ jsonrpc: "2.0", id: message.id, result: { sessionId: "s1" } });
+    return;
+  }
+  if (message.method === "session/prompt" && mode === "plan") {
+    prompts += 1;
+    const entries =
+      prompts === 1
+        ? [
+            { content: "Plan", priority: "high", status: "completed" },
+            { content: "Build", priority: "high", status: "in_progress" },
+            { content: "Review", priority: "medium", status: "pending" },
+          ]
+        : [
+            { content: "Plan", priority: "high", status: "completed" },
+            { content: "Build", priority: "high", status: "completed" },
+            { content: "Test", priority: "high", status: "in_progress" },
+            { content: "Review", priority: "medium", status: "pending" },
+          ];
+    update({ sessionUpdate: "plan", entries });
+    if (prompts === 1) {
+      update({ sessionUpdate: "available_commands_update", availableCommands: [] });
+      update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "thinking about the workflow" } });
+      update({ sessionUpdate: "session_info_update", title: "Workflow" });
+      update({ sessionUpdate: "not_a_real_update" });
+    }
+    send({ jsonrpc: "2.0", id: message.id, result: { stopReason: "end_turn" } });
     return;
   }
   if (message.method === "session/prompt") {

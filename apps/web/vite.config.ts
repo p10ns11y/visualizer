@@ -15,7 +15,7 @@ type RunnerModule = {
   AcpAdapter: new (agent: { label: string; command: string; args: readonly string[] }, cwd: string) => ReturnType<AdapterFactory>;
   ReplayAdapter: new (script: unknown[]) => ReturnType<AdapterFactory>;
   checkRequest: (facts: { method: string; host?: string; origin?: string; fetchSite?: string; contentType?: string }, port: number) => { ok: true } | { ok: false; status: number; reason: string };
-  createRunnerRoutes: (agents: Record<string, AdapterFactory>, log?: (entry: { level: "info" | "warn"; msg: string }) => void, catalog?: { harnesses?: () => Promise<readonly HarnessCard[]> }) => RunnerRoutes;
+  createRunnerRoutes: (agents: Record<string, AdapterFactory>, log?: (entry: { level: "debug" | "info" | "warn"; msg: string }) => void, catalog?: { harnesses?: () => Promise<readonly HarnessCard[]> }) => RunnerRoutes;
   harnessCatalog: (probe: HarnessProbe) => () => Promise<HarnessCard[]>;
   harnessFactories: (probe: HarnessProbe) => Record<string, AdapterFactory>;
   processProbe: () => HarnessProbe;

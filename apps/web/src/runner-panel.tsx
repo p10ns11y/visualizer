@@ -11,7 +11,7 @@ type Approval = { requestId: string; kind: "read" | "edit" | "write" | "command"
 export type RunnerSession = {
   mode: Mode;
   offered: Mode[];
-  status: "idle" | "running" | "finished" | "stopped" | "exited";
+  status: "idle" | "running" | "finished" | "stopped" | "exited" | "failed";
   messages: { id: string; text: string }[];
   tools: { id: string; title: string; status: "running" | "done" | "failed" }[];
   approvals: Approval[];
@@ -55,9 +55,29 @@ function sentence(phase: Phase, session: RunnerSession | null): string {
     case "asking":
       return "The agent is waiting for you.";
     case "ended":
-      return session?.status === "finished" ? "Finished." : session?.status === "stopped" ? "Stopped." : "The agent quit.";
+      return endLine(session?.status);
     default: {
       const exhaustive: never = phase;
+      return exhaustive;
+    }
+  }
+}
+
+export function endLine(status: RunnerSession["status"] | undefined): string {
+  switch (status) {
+    case "finished":
+      return "Finished.";
+    case "stopped":
+      return "Stopped.";
+    case "failed":
+      return "A step failed.";
+    case "exited":
+    case "idle":
+    case "running":
+    case undefined:
+      return "The agent quit.";
+    default: {
+      const exhaustive: never = status;
       return exhaustive;
     }
   }

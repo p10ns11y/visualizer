@@ -6,7 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { App } from "./App";
 import { deviceRole } from "./roles";
 import { routeOf } from "./board-box";
-import { RunnerPanel, runnerPhase, sessionSurface, type RunnerSession } from "./runner-panel";
+import { RunnerPanel, endLine, runnerPhase, sessionSurface, type RunnerSession } from "./runner-panel";
 import type { HarnessCard } from "./run-workspace";
 
 vi.mock("./canvas-pane", () => ({
@@ -248,8 +248,15 @@ describe("runner panel", () => {
     [true, ran("finished"), "ended"],
     [true, ran("stopped"), "ended"],
     [true, ran("exited"), "ended"],
+    [true, ran("failed"), "ended"],
   ] as const)("online %s with %o is %s", (online, session, phase) => {
     expect(runnerPhase(online, session)).toBe(phase);
+  });
+
+  it("says a step failed instead of finished when the run failed", () => {
+    expect(endLine("failed")).toBe("A step failed.");
+    expect(endLine("finished")).toBe("Finished.");
+    expect(endLine("failed")).not.toBe("Finished.");
   });
 
   it("offers Run again and Clear after a run ends, never a dead Send", async () => {

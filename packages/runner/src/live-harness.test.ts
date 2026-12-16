@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { request, response } from "./fake-agent.fixture";
-import { Runner } from "./runner";
+import { Runner, type LogEntry } from "./runner";
 import { createHarness, harnessCards, type HarnessId, type HarnessProbe } from "./harness";
 import { createRunnerRoutes } from "./server";
 
@@ -54,6 +54,9 @@ describe("live ACP harness", () => {
     const body = JSON.stringify(runner.session.surfaces);
     expect(body).toMatch(/\/runner\/shots\/live-.*\/page\.png/);
     expect(body).toMatch(/\/runner\/shots\/live-.*\/map\.png/);
+    const waiting = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
+    const waitingVerification = waiting?.nodes.find((node) => node.id === "verification");
+    expect(waitingVerification && waitingVerification.component === "Step" ? waitingVerification.props.status : "").toBe("running");
     const log = runner.session.messages.map((message) => message.text).join("\n");
     expect(log).toContain(tmpdir());
     expect(log).not.toContain(process.cwd());
@@ -63,6 +66,11 @@ describe("live ACP harness", () => {
     expect(runner.answer(requestId, true)).toBe(true);
     await pending;
     expect(runner.session.status).toBe("finished");
+    const workflow = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
+    const skill = workflow?.nodes.find((node) => node.id === "skill");
+    const verification = workflow?.nodes.find((node) => node.id === "verification");
+    expect(skill && skill.component === "Step" ? skill.props.status : "").toBe("done");
+    expect(verification && verification.component === "Step" ? verification.props.status : "").not.toBe("pending");
     expect(runner.rejected).toBe(0);
     expect(diffPaths(runner)).toEqual(["decisions/sign-off.md"]);
     await runner.stop();
@@ -123,4 +131,65 @@ describe("live ACP harness", () => {
     expect(JSON.stringify(decisions)).toContain("written without a diff message");
     await runner.stop();
   });
+
+  it("draws the graph from plan updates, including a follow-up that adds a step", async () => {
+    const log: LogEntry[] = [];
+    const runner = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "plan"), { mode: "supervised", log: (entry) => log.push(entry) });
+    await runner.start();
+    await runner.prompt("Build the page");
+    const first = workflowSteps(runner);
+    expect(first.labels).toEqual(["Plan", "Build", "Review"]);
+    expect(first.edges).toEqual([
+      { from: "step-0", to: "step-1" },
+      { from: "step-1", to: "step-2" },
+    ]);
+    expect(first.labels).not.toContain("Skill selection");
+    await runner.prompt("Add a test step");
+    const second = workflowSteps(runner);
+    expect(second.labels).toEqual(["Plan", "Build", "Test", "Review"]);
+    expect(second.edges).toEqual([
+      { from: "step-0", to: "step-1" },
+      { from: "step-1", to: "step-2" },
+      { from: "step-2", to: "step-3" },
+    ]);
+    const said = runner.session.messages.map((message) => message.text).join("\n");
+    expect(said).not.toContain("Unmapped");
+    expect(said).not.toContain("available_commands_update");
+    expect(said).not.toContain("agent_thought_chunk");
+    expect(said).not.toContain("not_a_real_update");
+    expect(log.map((entry) => entry.msg)).toEqual(
+      expect.arrayContaining(["ACP update: available_commands_update", "ACP update: agent_thought_chunk", "ACP update: session_info_update", "ACP update: not_a_real_update"]),
+    );
+    expect(runner.rejected).toBe(0);
+    await runner.stop();
+  });
+
+  it("does not call the run finished when a step fails", async () => {
+    const runner = new Runner(
+      createHarness("claude-agent", claude, {
+        agent: { label: "Fake agent", command: "node", args: [fake, "diff"] },
+        shoot: async () => {
+          throw new Error("spawn google-chrome ENOENT");
+        },
+        runsRoot: mkdtempSync(join(tmpdir(), "visualizer-live-")),
+        setupTimeoutMs: 3_000,
+      }),
+      { mode: "supervised" },
+    );
+    await runner.start();
+    await allowedTurn(runner, "A quiet page");
+    expect(runner.session.status).not.toBe("finished");
+    expect(runner.session.status).toBe("failed");
+    const workflow = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
+    const verification = workflow?.nodes.find((node) => node.id === "verification");
+    expect(verification && verification.component === "Step" ? verification.props.status : "").toBe("failed");
+    await runner.stop();
+  });
 });
+
+function workflowSteps(runner: Runner): { labels: string[]; edges: unknown } {
+  const workflow = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
+  const graph = workflow?.nodes.find((node) => node.component === "Graph");
+  const labels = (workflow?.nodes ?? []).flatMap((node) => (node.component === "Step" ? [node.props.label] : []));
+  return { labels, edges: graph && graph.component === "Graph" ? graph.props.edges : [] };
+}

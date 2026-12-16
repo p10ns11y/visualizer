@@ -1,7 +1,7 @@
 import { MODES, type Capabilities, type Mode } from "./adapter";
 import type { AgUiEvent, ApprovalKind } from "./events";
 
-export type Status = "idle" | "running" | "finished" | "stopped" | "exited";
+export type Status = "idle" | "running" | "finished" | "stopped" | "exited" | "failed";
 
 export type Approval = {
   requestId: string;
@@ -121,6 +121,10 @@ export function reduce(session: Session, event: AgUiEvent): Session {
       const status: Status = event.reason === "done" ? "finished" : event.reason;
       return { ...session, status, approvals: closePending(session.approvals) };
     }
+    case "PLAN_UPDATE":
+      return session;
+    case "ACP_DEBUG":
+      return session;
     case "RUN_ERROR":
       return { ...session, errors: [...session.errors, event.message] };
     case "A2UI_SURFACE":

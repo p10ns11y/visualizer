@@ -57,8 +57,46 @@ describe("run workspace", () => {
   it("highlights the running step and keeps the harness log beside it", () => {
     render(<RunWorkspace surfaces={[workflow]} messages={[{ id: "m", text: "Gemini 4 Neon is planning the workflow. This run is simulated." }]} prompt="Kanithanj" onAction={() => {}} />);
     expect(document.querySelector('[data-step="planning"]')?.getAttribute("data-status")).toBe("running");
+    expect(document.querySelector('[aria-label="Workflow"]')?.getAttribute("data-edges")).toBeNull();
     expect(document.querySelector('[data-step="planning"]')?.getAttribute("aria-current")).toBe("step");
     expect(screen.getByRole("complementary", { name: "Harness log" }).textContent).toMatch(/simulated/);
+  });
+
+  it("shows a failed step and the edges between plan steps", () => {
+    render(
+      <RunWorkspace
+        surfaces={[
+          surface({
+            type: "A2UI_SURFACE",
+            surfaceId: "workflow",
+            rootId: "root",
+            nodes: [
+              { id: "root", component: "Column", props: { children: ["graph"] } },
+              {
+                id: "graph",
+                component: "Graph",
+                props: {
+                  children: ["step-0", "step-1", "step-2"],
+                  edges: [
+                    { from: "step-0", to: "step-1" },
+                    { from: "step-1", to: "step-2" },
+                  ],
+                },
+              },
+              { id: "step-0", component: "Step", props: { label: "Plan", status: "done", role: "engineering", target: "Grok 4.7" } },
+              { id: "step-1", component: "Step", props: { label: "Build", status: "failed", role: "engineering", target: "Grok 4.7" } },
+              { id: "step-2", component: "Step", props: { label: "Review", status: "pending", role: "engineering", target: "Grok 4.7" } },
+            ],
+          }),
+        ]}
+        messages={[]}
+        prompt="Kanithanj"
+        onAction={() => {}}
+      />,
+    );
+    expect(screen.getByRole("heading", { name: "Build" }).closest("article")?.textContent).toMatch(/Failed/);
+    expect(document.querySelector('[aria-label="Workflow"]')?.getAttribute("data-edges")).toBe("step-0>step-1 step-1>step-2");
+    expect(screen.queryByText("Skill selection")).toBeNull();
   });
 
   it("shows a plain before-and-after diff and the affected area on the built page", async () => {

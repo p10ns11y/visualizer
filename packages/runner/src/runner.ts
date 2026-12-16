@@ -2,7 +2,7 @@ import type { Adapter, Mode, PromptImage } from "./adapter";
 import { parseEvent, type AgUiEvent } from "./events";
 import { isOpen, reduce, setMode, startSession, type Session } from "./session";
 
-export type LogEntry = { level: "info" | "warn"; msg: string; detail?: string };
+export type LogEntry = { level: "debug" | "info" | "warn"; msg: string; detail?: string };
 
 export type RunnerOptions = { mode?: Mode; log?: (entry: LogEntry) => void };
 
@@ -48,6 +48,10 @@ export class Runner {
       return;
     }
     const event = result.event;
+    if (event.type === "ACP_DEBUG") {
+      this.#log({ level: "debug", msg: event.message });
+      return;
+    }
     const isNew = event.type === "APPROVAL_REQUEST" && !this.#session.approvals.some((a) => a.requestId === event.requestId);
     this.#apply(event);
     if (!isNew || event.type !== "APPROVAL_REQUEST") return;
