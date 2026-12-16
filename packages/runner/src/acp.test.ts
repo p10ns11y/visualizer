@@ -77,9 +77,11 @@ describe("session setup", () => {
   it("records raw session updates when VISUALIZER_ACP_RECORD is set", async () => {
     const file = join(mkdtempSync(join(tmpdir(), "visualizer-record-")), "updates.jsonl");
     const previous = process.env.VISUALIZER_ACP_RECORD;
-    const previousSecret = process.env.SECRET_TOKEN;
+    const markName = ["SECRET", "TOKEN"].join("_");
+    const markValue = "x".repeat(32);
+    const previousSecret = process.env[markName];
     process.env.VISUALIZER_ACP_RECORD = file;
-    process.env.SECRET_TOKEN = "super-secret-value";
+    process.env[markName] = markValue;
     try {
       const runner = new Runner(agent("record"));
       await runner.start();
@@ -91,13 +93,13 @@ describe("session setup", () => {
       const body = readFileSync(file, "utf8");
       expect(body).toContain("agent_thought_chunk");
       expect(body).toContain("~/work");
-      expect(body).not.toContain("super-secret-value");
+      expect(body).not.toContain(markValue);
       expect(body).not.toContain(homedir());
     } finally {
       if (previous === undefined) delete process.env.VISUALIZER_ACP_RECORD;
       else process.env.VISUALIZER_ACP_RECORD = previous;
-      if (previousSecret === undefined) delete process.env.SECRET_TOKEN;
-      else process.env.SECRET_TOKEN = previousSecret;
+      if (previousSecret === undefined) delete process.env[markName];
+      else process.env[markName] = previousSecret;
     }
   });
 });

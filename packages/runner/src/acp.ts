@@ -33,6 +33,11 @@ export class AcpError extends Error {
 
 const STOP_REASON: Record<string, "done" | "stopped"> = { cancelled: "stopped" };
 
+function permissionResult(permission: Permission, allow: boolean): { outcome: { outcome: "selected"; optionId: string } | { outcome: "cancelled" } } {
+  const optionId = allow ? permission.allowId : permission.rejectId;
+  return { outcome: optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" } };
+}
+
 export class AcpAdapter implements Adapter {
   readonly capabilities: Capabilities;
   readonly #agent: AcpAgent;
@@ -115,9 +120,7 @@ export class AcpAdapter implements Adapter {
     const permission = this.#permissions.get(requestId);
     if (!permission) return;
     this.#permissions.delete(requestId);
-    const optionId = allow ? permission.allowId : permission.rejectId;
-    const outcome = optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" };
-    this.#send({ jsonrpc: "2.0", id: permission.rpcId, result: { outcome } });
+    this.#send({ jsonrpc: "2.0", id: permission.rpcId, result: permissionResult(permission, allow) });
   }
 
   async stop(): Promise<void> {
@@ -150,9 +153,7 @@ export class AcpAdapter implements Adapter {
     }
     const { events, permission } = this.#translator.fromAgent(message);
     if (permission && this.#denyOutsideDesign && isOutsideDesignRequest(message)) {
-      const optionId = permission.rejectId;
-      const outcome = optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" };
-      this.#send({ jsonrpc: "2.0", id: permission.rpcId, result: outcome });
+      this.#send({ jsonrpc: "2.0", id: permission.rpcId, result: permissionResult(permission, false) });
       return;
     }
     if (permission) this.#permissions.set(permission.requestId, permission);

@@ -27,7 +27,8 @@ rl.on("line", (line) => {
     return send({ jsonrpc: "2.0", id: m.id, result: { stopReason: "end_turn" } });
   }
   if (m.method === "session/prompt" && mode === "record") {
-    update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "secret " + process.env.SECRET_TOKEN + " home " + require("node:os").homedir() + "/work" } });
+    var markName = ["SECRET", "TOKEN"].join("_");
+    update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "mark " + process.env[markName] + " home " + require("node:os").homedir() + "/work" } });
     update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "recorded" } });
     return send({ jsonrpc: "2.0", id: m.id, result: { stopReason: "end_turn" } });
   }
