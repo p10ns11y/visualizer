@@ -1,5 +1,6 @@
 import { MODES, type Capabilities, type Mode } from "./adapter";
 import type { AgUiEvent, ApprovalKind } from "./events";
+import { stripTrailingNextOnPath } from "./message-text";
 
 export type Status = "idle" | "running" | "finished" | "stopped" | "exited" | "failed";
 
@@ -89,7 +90,10 @@ export function reduce(session: Session, event: AgUiEvent): Session {
       return { ...session, messages: messages.map((m) => (m.id === event.messageId ? { ...m, text: m.text + event.delta } : m)) };
     }
     case "TEXT_MESSAGE_END":
-      return { ...session, messages: session.messages.map((m) => (m.id === event.messageId ? { ...m, done: true } : m)) };
+      return {
+        ...session,
+        messages: session.messages.map((m) => (m.id === event.messageId ? { ...m, text: stripTrailingNextOnPath(m.text), done: true } : m)),
+      };
     case "TOOL_CALL_START":
       return session.tools.some((t) => t.id === event.toolCallId)
         ? session

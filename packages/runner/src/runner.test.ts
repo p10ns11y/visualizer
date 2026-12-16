@@ -244,3 +244,45 @@ describe("ACP translation", () => {
     expect(session.messages).toEqual([]);
   });
 });
+
+describe("a trailing Next on path line", () => {
+  const chunk = (text: string) => ({
+    jsonrpc: "2.0",
+    method: "session/update",
+    params: { sessionId: "s", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } } },
+  });
+
+  function spoken(text: string) {
+    const translator = createAcpTranslator(() => "run");
+    const events = [...translator.started(), ...translator.fromAgent(chunk(text)).events, ...translator.finished("done")];
+    let session = startSession({ label: "x", modes: ["supervised"] });
+    for (const event of events) {
+      if (event && typeof event === "object" && "type" in event && event.type !== "RUN_STARTED" && event.type !== "RUN_FINISHED") {
+        session = reduce(session, event as AgUiEvent);
+      }
+    }
+    const deltas = events.flatMap((event) => (event && typeof event === "object" && "type" in event && event.type === "TEXT_MESSAGE_CONTENT" && "delta" in event ? [String(event.delta)] : []));
+    return { events, session, deltas };
+  }
+
+  it("is dropped from the stored message and from the events when the message ends", () => {
+    const { session, deltas } = spoken("Built the page.\n\nNext on path: draw the board");
+    expect(deltas.join("")).toBe("Built the page.");
+    expect(deltas.join("")).not.toContain("Next on path:");
+    expect(session.messages).toEqual([{ id: "msg-1-1", text: "Built the page.", done: true }]);
+
+    let direct = startSession({ label: "x", modes: ["supervised"] });
+    direct = reduce(direct, { type: "TEXT_MESSAGE_START", messageId: "m" });
+    direct = reduce(direct, { type: "TEXT_MESSAGE_CONTENT", messageId: "m", delta: "Built the page.\n\nNext on path: draw the board" });
+    expect(direct.messages[0]?.text).toContain("Next on path:");
+    direct = reduce(direct, { type: "TEXT_MESSAGE_END", messageId: "m" });
+    expect(direct.messages).toEqual([{ id: "m", text: "Built the page.", done: true }]);
+  });
+
+  it("keeps a Next on path line that is not the end of the message", () => {
+    const { session, deltas } = spoken("Next on path: keep\n\nThen the page.");
+    expect(deltas.join("")).toContain("Next on path: keep");
+    expect(session.messages[0]?.text).toContain("Next on path: keep");
+    expect(session.messages[0]?.text).toContain("Then the page.");
+  });
+});

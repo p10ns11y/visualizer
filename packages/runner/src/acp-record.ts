@@ -1,5 +1,5 @@
 import { appendFileSync } from "node:fs";
-import { homedir } from "node:os";
+import { homedir, userInfo } from "node:os";
 
 const SECRET_NAME = /secret|token|key|password|credential|auth|cookie|private/i;
 const SKIP_NAME = new Set(["PATH", "HOME", "SHELL", "TERM", "LANG", "LC_ALL", "USER", "LOGNAME", "NODE_ENV", "TMPDIR", "TMP", "TEMP", "PWD", "OLDPWD"]);
@@ -8,27 +8,47 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
-function secretValues(env: NodeJS.ProcessEnv): string[] {
+function percentForms(value: string): string[] {
+  const encoded = encodeURIComponent(value);
+  const lower = encoded.replace(/%[0-9A-Fa-f]{2}/g, (part) => part.toLowerCase());
+  return encoded === value ? [] : encoded === lower ? [encoded] : [encoded, lower];
+}
+
+function identityForms(value: string): string[] {
+  if (value.length === 0) return [];
+  return [value, ...percentForms(value)];
+}
+
+function secretValues(env: NodeJS.ProcessEnv, home: string, username: string): string[] {
+  const kept = new Set(identityForms(home).concat(username.length >= 3 ? identityForms(username) : []));
   const values: string[] = [];
   for (const [name, raw] of Object.entries(env)) {
     if (typeof raw !== "string" || raw.length < 4) continue;
-    if (SKIP_NAME.has(name)) continue;
+    if (SKIP_NAME.has(name) || kept.has(raw)) continue;
     if (SECRET_NAME.test(name) || raw.length >= 24) values.push(raw);
   }
   return [...new Set(values)].sort((a, b) => b.length - a.length);
 }
 
-function redactString(value: string, secrets: readonly string[], home: string): string {
+function replaceAll(value: string, needle: string, replacement: string): string {
+  if (needle.length === 0) return value;
+  return value.split(needle).join(replacement);
+}
+
+function redactString(value: string, secrets: readonly string[], home: string, username: string): string {
   let out = value;
-  for (const secret of secrets) out = out.split(secret).join("[redacted]");
-  if (home.length > 1) out = out.split(home).join("~");
+  for (const secret of secrets) out = replaceAll(out, secret, "[redacted]");
+  for (const form of identityForms(home)) out = replaceAll(out, form, "~");
+  if (username.length >= 3) {
+    for (const form of identityForms(username)) out = replaceAll(out, form, "<user>");
+  }
   return out;
 }
 
-export function redactForRecord(value: unknown, env: NodeJS.ProcessEnv = process.env, home = homedir()): unknown {
-  const secrets = secretValues(env);
+export function redactForRecord(value: unknown, env: NodeJS.ProcessEnv = process.env, home = homedir(), username = userInfo().username): unknown {
+  const secrets = secretValues(env, home, username);
   const walk = (item: unknown): unknown => {
-    if (typeof item === "string") return redactString(item, secrets, home);
+    if (typeof item === "string") return redactString(item, secrets, home, username);
     if (Array.isArray(item)) return item.map((entry) => walk(entry));
     if (!isRecord(item)) return item;
     const out: Record<string, unknown> = {};

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ApprovalKind } from "./events";
+import { mightBePathLine, stripTrailingNextOnPath } from "./message-text";
 
 const ACP_KIND: Record<string, ApprovalKind> = {
   read: "read",
@@ -112,6 +113,7 @@ export function createAcpTranslator(runId: () => string) {
   let turn = 0;
   let messageId: string | undefined;
   let chunks = 0;
+  let pending = "";
   const titles = new Map<string, string>();
   const diffs = new Map<string, { path: string; before: string; after: string }>();
 
@@ -125,17 +127,47 @@ export function createAcpTranslator(runId: () => string) {
     return added ? [decisionSurface([...diffs.values()])] : [];
   }
 
+  function committable(text: string): number {
+    const stripped = stripTrailingNextOnPath(text);
+    let end = stripped.length;
+    if (!text.endsWith("\n")) {
+      const lastNl = stripped.lastIndexOf("\n");
+      const incomplete = stripped.slice(lastNl + 1);
+      if (mightBePathLine(incomplete)) end = lastNl + 1;
+    }
+    return end;
+  }
+
+  function pushText(delta: string): unknown[] {
+    if (!delta) return [];
+    const opening = messageId === undefined;
+    if (opening) {
+      chunks += 1;
+      messageId = `msg-${turn}-${chunks}`;
+    }
+    const start = opening ? [{ type: "TEXT_MESSAGE_START", messageId }] : [];
+    return [...start, { type: "TEXT_MESSAGE_CONTENT", messageId, delta }];
+  }
+
+  function flush(final: boolean): unknown[] {
+    const delta = final ? stripTrailingNextOnPath(pending) : pending.slice(0, committable(pending));
+    pending = final ? "" : pending.slice(delta.length);
+    return pushText(delta);
+  }
+
   function endMessage(): unknown[] {
-    if (!messageId) return [];
+    const tail = flush(true);
+    if (!messageId) return tail;
     const done = { type: "TEXT_MESSAGE_END", messageId };
     messageId = undefined;
-    return [done];
+    return [...tail, done];
   }
 
   return {
     started(): unknown[] {
       turn += 1;
       diffs.clear();
+      pending = "";
       return [{ type: "RUN_STARTED", runId: runId() }];
     },
 
@@ -212,13 +244,8 @@ export function createAcpTranslator(runId: () => string) {
       return { events: [] };
 
       function textEvents(text: string): unknown[] {
-        const opening = messageId === undefined;
-        if (opening) {
-          chunks += 1;
-          messageId = `msg-${turn}-${chunks}`;
-        }
-        const start = opening ? [{ type: "TEXT_MESSAGE_START", messageId }] : [];
-        return [...start, { type: "TEXT_MESSAGE_CONTENT", messageId, delta: text }];
+        pending += text;
+        return flush(false);
       }
     },
   };
