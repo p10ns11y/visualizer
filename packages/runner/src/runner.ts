@@ -1,6 +1,15 @@
 import type { Adapter, Mode, PromptImage } from "./adapter";
 import { parseEvent, type AgUiEvent } from "./events";
-import { isOpen, reduce, setMode, startSession, type Session } from "./session";
+import { isOpen, reduce, setMode, startSession, type Message, type Session } from "./session";
+
+export type RunTurn = {
+  index: number;
+  prompt: string;
+  messages: Message[];
+  surfaces: Session["surfaces"];
+};
+
+export type Thread = "open" | "closed" | "once";
 
 export type LogEntry = { level: "debug" | "info" | "warn"; msg: string; detail?: string };
 
@@ -9,6 +18,10 @@ export type RunnerOptions = { mode?: Mode; log?: (entry: LogEntry) => void };
 export class Runner {
   #session: Session;
   #rejected = 0;
+  #turns: RunTurn[] = [];
+  #prompt = "";
+  #kept = 0;
+  #idleEnded = false;
   readonly #adapter: Adapter;
   readonly #listeners = new Set<(event: AgUiEvent, session: Session) => void>();
   readonly #log: (entry: LogEntry) => void;
@@ -29,6 +42,38 @@ export class Runner {
 
   get label(): string {
     return this.#adapter.capabilities.label;
+  }
+
+  get turns(): readonly RunTurn[] {
+    return this.#turns;
+  }
+
+  continues(): boolean {
+    if (this.#idleEnded) return false;
+    return this.#adapter.continues?.() ?? false;
+  }
+
+  follow(): Thread {
+    if (this.#idleEnded) return "closed";
+    if (this.continues()) return "open";
+    if (this.#session.errors.includes("session ended, start new")) return "closed";
+    return "once";
+  }
+
+  noteIdle(): void {
+    this.#idleEnded = true;
+  }
+
+  archive(): void {
+    if (this.#session.messages.length === this.#kept && this.#session.surfaces.length === 0) return;
+    this.#turns.push({
+      index: this.#turns.length + 1,
+      prompt: this.#prompt,
+      messages: this.#session.messages.slice(this.#kept),
+      surfaces: this.#session.surfaces,
+    });
+    this.#kept = this.#session.messages.length;
+    this.#session = { ...this.#session, surfaces: [] };
   }
 
   subscribe(listener: (event: AgUiEvent, session: Session) => void): () => void {
@@ -60,6 +105,7 @@ export class Runner {
   }
 
   async prompt(text: string, images: readonly PromptImage[] = []): Promise<void> {
+    this.#prompt = text;
     await this.#adapter.prompt(text, images);
   }
 

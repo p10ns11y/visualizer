@@ -286,6 +286,39 @@ describe("runner panel", () => {
     vi.unstubAllGlobals();
   });
 
+  it("keeps a follow-up box on an open thread, and says when the session has ended", async () => {
+    const frames: { onmessage?: (message: { data: string }) => void }[] = [];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay"], harnesses: [] }) }));
+    vi.stubGlobal(
+      "EventSource",
+      class {
+        onmessage?: (message: { data: string }) => void;
+        constructor() {
+          frames.push(this);
+        }
+        close() {}
+      },
+    );
+    render(<RunnerPanel handoff="{}" />);
+    await screen.findByRole("button", { name: "Start Replay" });
+    const open = {
+      ...ran("finished"),
+      thread: "open" as const,
+      turns: [{ index: 1, prompt: "first words", messages: [], surfaces: [] }],
+    };
+    frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "sample-replay", label: "Replay", session: open })) });
+    expect(await screen.findByRole("region", { name: "Turn 1" })).toBeTruthy();
+    expect(screen.getByText("first words")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "New session" })).toBeTruthy();
+    expect(screen.getByText("Finished. Send a follow-up in this session.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
+    frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "sample-replay", label: "Replay", session: { ...ran("finished"), thread: "closed" } })) });
+    expect(await screen.findByText("session ended, start new")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
   it("renders pending approvals and tool calls through the checked catalog", () => {
     const surface = sessionSurface({
       mode: "supervised",

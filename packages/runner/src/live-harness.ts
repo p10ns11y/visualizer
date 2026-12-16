@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative } from "node:path";
-import { createRuleRouter, validateSurface } from "@p10ns11y/sdk";
+import { ROLE_ASSIGNMENTS, createRuleRouter, validateSurface, type HarnessRole } from "@p10ns11y/sdk";
 import { ACP_AGENTS, AcpAdapter, type AcpAgent } from "./acp";
 import type { Adapter, Capabilities, PromptImage, Sink } from "./adapter";
 import { captureViews, type Shoot, type ShotFile } from "./capture";
@@ -61,6 +61,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
 }
 
+function ownerLabel(role: HarnessRole): string {
+  return ROLE_ASSIGNMENTS.find((item) => item.role === role)?.targetLabel ?? role;
+}
+
 export class LiveHarness implements Adapter {
   readonly capabilities: Capabilities;
   readonly scratch: string;
@@ -104,10 +108,15 @@ export class LiveHarness implements Adapter {
     });
   }
 
+  continues(): boolean {
+    return this.#inner.continues();
+  }
+
   async prompt(text: string, images?: readonly PromptImage[]): Promise<void> {
     this.#turn += 1;
     this.#prompt = text;
     this.#heldFinish = undefined;
+    this.#runId = `live-${randomBytes(4).toString("hex")}`;
     this.#sawPlan = false;
     this.#reading = false;
     this.#reply = "";
@@ -169,6 +178,7 @@ export class LiveHarness implements Adapter {
     await this.#capture();
     this.#closeSteps();
     this.#graph();
+    this.#say("verification", `${ownerLabel("review")} is reviewing what the SI proposed, and keeping only the items that need a person's signature.`);
     if (this.#warning) this.#say("shot", this.#warning);
     this.#emitDecisions();
     this.#preview();

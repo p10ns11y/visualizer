@@ -51,7 +51,7 @@ describe("runner routes on loopback", () => {
   let port = 0;
 
   beforeAll(async () => {
-    routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) });
+    routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]), gemini: () => new ReplayAdapter([...ACP_SESSION]) });
     server = createServer(async (req, res) => {
       const verdict = checkRequest(
         {
@@ -155,4 +155,11 @@ describe("runner routes on loopback", () => {
     expect((await call(port, "POST", "/runner/start", { agent: "ghost" })).status).toBe(404);
     expect((await call(port, "POST", "/runner/mode", { mode: "yolo" })).status).toBe(400);
   });
+
+  it("starts gemini through /runner/start", async () => {
+    const started = await call(port, "POST", "/runner/start", { agent: "gemini" });
+    expect(started.status).toBe(200);
+    expect(JSON.parse(started.body)).toMatchObject({ agent: "gemini", session: { status: "idle" } });
+  });
+
 });

@@ -17,4 +17,6 @@ export interface Adapter {
   prompt(text: string, images?: readonly PromptImage[]): Promise<void>;
   answer(requestId: string, allow: boolean): void;
   stop(): Promise<void>;
+  // True while another prompt can continue this process and sessionId.
+  continues?(): boolean;
 }

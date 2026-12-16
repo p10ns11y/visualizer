@@ -3,7 +3,7 @@ import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { validateSurface, type DeviceRole, type Surface } from "@p10ns11y/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { HarnessPicker, PromptBox, RunWorkspace, type HarnessCard } from "./run-workspace";
+import { HarnessPicker, PromptBox, RunWorkspace, type HarnessCard, type RunTurn } from "./run-workspace";
 import { SurfaceView, type SurfaceAction } from "./surface-view";
 
 type Mode = "supervised" | "autoEdits" | "full";
@@ -17,6 +17,8 @@ export type RunnerSession = {
   approvals: Approval[];
   // Surfaces the agent sent itself (A2UI_SURFACE), already checked by the runner.
   surfaces?: Surface[];
+  turns?: RunTurn[];
+  thread?: "open" | "closed" | "once";
 };
 // /runner/events is an AG-UI stream. The panel draws from STATE_SNAPSHOT, which follows every event.
 type Frame = { type: string; snapshot?: { agent?: string; label?: string; session?: RunnerSession } };
@@ -55,6 +57,9 @@ function sentence(phase: Phase, session: RunnerSession | null): string {
     case "asking":
       return "The agent is waiting for you.";
     case "ended":
+      if (session?.thread === "closed") return "session ended, start new";
+      if (session?.status === "failed") return endLine("failed");
+      if (session?.thread === "open") return "Finished. Send a follow-up in this session.";
       return endLine(session?.status);
     default: {
       const exhaustive: never = phase;
@@ -176,6 +181,9 @@ export function RunnerPanel({
   const phase = runnerPhase(online, session);
   const surface = useMemo(() => (session ? sessionSurface(session) : undefined), [session]);
   const fromAgent = useMemo(() => (session ? agentSurfaces(session) : []), [session]);
+  const turns = session?.turns ?? [];
+  const kept = new Set(turns.flatMap((turn) => turn.messages.map((message) => message.id)));
+  const liveMessages = (session?.messages ?? []).filter((message) => !kept.has(message.id));
   const selected = harnesses.find((card) => card.id === agent);
   const inHarness = Boolean(selected) || agent === "sample-replay";
   const showLog = phase === "running" || phase === "asking" || phase === "ended";
@@ -210,6 +218,7 @@ export function RunnerPanel({
     const text = draft.trim();
     if (!text) return;
     setSent(text);
+    setDraft("");
     void act("/runner/prompt", { text });
   }
 
@@ -275,13 +284,23 @@ export function RunnerPanel({
       {inHarness && showLog && session ? (
         <RunWorkspace
           surfaces={fromAgent}
-          messages={session.messages}
+          messages={liveMessages}
+          turns={turns}
           prompt={sent || draft}
           full={full}
           deviceRole={deviceRole}
           approval={surface}
           onAction={approve}
         />
+      ) : null}
+
+      {inHarness && phase === "ended" && session?.thread === "open" ? (
+        <div className="grid gap-2">
+          <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} label="Follow-up" action="Send" />
+          {agent === "sample-replay" ? (
+            <p className="text-sm text-muted-foreground">Replay plays this prompt through the recorded walkthrough. It keeps the thread, not a live ACP session.</p>
+          ) : null}
+        </div>
       ) : null}
 
       {showLog && session && !inHarness ? (
@@ -330,21 +349,21 @@ export function RunnerPanel({
         {phase === "running" || phase === "asking" ? (
           <>
             <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>
-              New run
+              {inHarness ? "New session" : "New run"}
             </Button>
             <Button variant="outline" onClick={() => void act("/runner/stop")}>
               Stop
             </Button>
           </>
         ) : null}
-        {phase === "ended" && agent ? (
+        {phase === "ended" && agent && session?.thread !== "open" ? (
           <Button onClick={() => void act("/runner/start", { agent, mode: session?.mode })}>
             Run again
           </Button>
         ) : null}
         {phase === "ready" || phase === "ended" ? (
           <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>
-            Clear
+            {inHarness ? "New session" : "Clear"}
           </Button>
         ) : null}
       </div>

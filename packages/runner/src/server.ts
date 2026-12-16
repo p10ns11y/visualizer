@@ -6,7 +6,6 @@ import { toAgUi, type AgUiFrame } from "./agui";
 import { shotPath } from "./capture";
 import { REPLAY_ID, isHarnessId, type HarnessCard } from "./harness";
 import { Runner, type LogEntry } from "./runner";
-import { isOpen } from "./session";
 
 export type AdapterFactory = () => Adapter;
 
@@ -47,14 +46,36 @@ export type RunnerRoutes = {
   readonly runner: Runner | undefined;
 };
 
-export type RunnerCatalog = { harnesses?: () => Promise<readonly HarnessCard[]> };
+export type RunnerCatalog = { harnesses?: () => Promise<readonly HarnessCard[]>; idleMs?: number };
+
+const IDLE_MS = 10 * 60 * 1000;
 
 export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: (entry: LogEntry) => void = () => {}, catalog: RunnerCatalog = {}): RunnerRoutes {
   let runner: Runner | undefined;
   let agent: string | undefined;
   let threadId = "";
   let threads = 0;
+  let idle: ReturnType<typeof setTimeout> | undefined;
+  const idleMs = catalog.idleMs ?? IDLE_MS;
   const streams = new Set<ServerResponse>();
+
+  function clearIdle(): void {
+    if (!idle) return;
+    clearTimeout(idle);
+    idle = undefined;
+  }
+
+  function armIdle(current: Runner): void {
+    clearIdle();
+    idle = setTimeout(() => {
+      void (async () => {
+        if (runner !== current || current.session.status !== "finished" || !current.continues()) return;
+        await current.stop();
+        current.noteIdle();
+        broadcast(stateFrame());
+      })();
+    }, idleMs);
+  }
 
   function frameOf(payload: AgUiFrame): string {
     return `data: ${JSON.stringify(payload)}\n\n`;
@@ -68,7 +89,9 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
   }
 
   function state(): Record<string, unknown> {
-    return runner ? { threadId, agent, label: runner.label, session: runner.session, rejected: runner.rejected } : {};
+    return runner
+      ? { threadId, agent, label: runner.label, session: { ...runner.session, turns: runner.turns, thread: runner.follow() }, rejected: runner.rejected }
+      : {};
   }
 
   // The stream carries AG-UI events. STATE_SNAPSHOT is the catch-up frame: sent on connect and after each event.
@@ -86,11 +109,15 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       if (!input.success) return [400, { error: "agent is required" }];
       const factory = agents[input.data.agent];
       if (!factory) return [404, { error: `No agent named ${input.data.agent}`, agents: Object.keys(agents) }];
+      clearIdle();
       await runner?.stop();
       const next = new Runner(factory(), { mode: input.data.mode as Mode | undefined, log });
       const thread = `${input.data.agent}-${++threads}`;
       next.subscribe((event) => {
-        if (runner === next) broadcast(...toAgUi(event, thread), stateFrame());
+        if (runner !== next) return;
+        if (event.type === "RUN_STARTED") clearIdle();
+        broadcast(...toAgUi(event, thread), stateFrame());
+        if (event.type === "RUN_FINISHED" && next.session.status === "finished" && next.continues()) armIdle(next);
       });
       runner = next;
       threadId = thread;
@@ -111,6 +138,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       return [200, snapshot()];
     }
     if (path === "/runner/clear") {
+      clearIdle();
       await runner?.stop();
       runner = undefined;
       agent = undefined;
@@ -121,8 +149,18 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
     if (path === "/runner/prompt") {
       const input = Prompt.safeParse(body);
       if (!input.success) return [400, { error: "text is required" }];
-      if (!isOpen(runner.session)) return [409, { error: "This run has ended. Run it again to send more." }];
       if (runner.session.status === "running") return [409, { error: "The agent is still working. Wait for it, or stop it." }];
+      if (runner.session.status !== "idle") {
+        if (runner.session.status === "finished" && runner.continues()) {
+          runner.archive();
+          clearIdle();
+          broadcast(stateFrame());
+        } else if (runner.follow() === "closed") {
+          return [409, { error: "session ended, start new" }];
+        } else {
+          return [409, { error: "This run has ended. Run it again to send more." }];
+        }
+      }
       void runner.prompt(input.data.text, input.data.images).catch((error: unknown) => log({ level: "warn", msg: "prompt failed", detail: String(error) }));
       return [202, { ok: true }];
     }
@@ -190,6 +228,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       return true;
     },
     async close() {
+      clearIdle();
       await runner?.stop();
       for (const stream of streams) stream.end();
       streams.clear();

@@ -44,6 +44,12 @@ lines.on("line", (line) => {
     else send({ jsonrpc: "2.0", id: message.id, result: { sessionId: "s1" } });
     return;
   }
+  if (message.method === "session/prompt" && mode === "quiet") {
+    writeFileSync("map.html", "<!doctype html><title>Map</title><p>Map</p>");
+    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Plan: no permission this turn" } });
+    send({ jsonrpc: "2.0", id: message.id, result: { stopReason: "end_turn" } });
+    return;
+  }
   if (message.method === "session/prompt" && isAsk(message) && mode === "block") {
     asks += 1;
     const json =

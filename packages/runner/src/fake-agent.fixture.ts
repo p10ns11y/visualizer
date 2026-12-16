@@ -8,15 +8,38 @@ import { AcpAdapter } from "./acp";
 // A small ACP agent in a real child process: one prompt asks to run a command, then ends the turn.
 const AGENT = String.raw`
 const mode = process.argv[2];
+const fs = require("node:fs");
 const rl = require("node:readline").createInterface({ input: process.stdin });
 const send = (m) => process.stdout.write(JSON.stringify(m) + "\n");
 const update = (u) => send({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s1", update: u } });
 let promptId;
+let prompts = [];
+let serial = 0;
+let turns = 0;
 let mcp;
+const record = (m, sessionId) => fs.appendFileSync("requests.log", JSON.stringify({ method: m.method, sessionId }) + "\n");
 rl.on("line", (line) => {
   const m = JSON.parse(line);
-  if (m.method === "initialize") return send({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: 1, agentCapabilities: { promptCapabilities: { image: mode === "images" } } } });
-  if (m.method === "session/new") { mcp = m.params && m.params.mcpServers; if (mode === "silent") return; return send({ jsonrpc: "2.0", id: m.id, result: { sessionId: "s1" } }); }
+  if (m.method && m.method !== "session/new") record(m, m.params && m.params.sessionId);
+  if (m.method === "initialize") return send({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: mode === "reload", promptCapabilities: { image: mode === "images" } } } });
+  if (m.method === "session/new") { mcp = m.params && m.params.mcpServers; if (mode === "silent") return record(m); serial += 1; record(m, "s" + serial); return send({ jsonrpc: "2.0", id: m.id, result: { sessionId: "s" + serial } }); }
+  if (m.method === "session/load") {
+    prompts = fs.existsSync("turns.json") ? JSON.parse(fs.readFileSync("turns.json", "utf8")) : [];
+    fs.writeFileSync("loaded", "yes");
+    return send({ jsonrpc: "2.0", id: m.id, result: {} });
+  }
+  if (m.method === "session/prompt" && (mode === "follow" || mode === "drop" || mode === "reload")) {
+    const text = (m.params.prompt || []).map((block) => block.text || "").join("");
+    const earlier = prompts.slice();
+    prompts.push(text);
+    fs.writeFileSync("turns.json", JSON.stringify(prompts));
+    const loaded = fs.existsSync("loaded") ? " loaded" : "";
+    const heard = (earlier.length ? "session " + m.params.sessionId + " saw " + earlier[0] : "session " + m.params.sessionId + " first") + loaded;
+    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: heard } });
+    send({ jsonrpc: "2.0", id: m.id, result: { stopReason: "end_turn" } });
+    if (mode !== "follow") setTimeout(() => process.exit(0), 40);
+    return;
+  }
   if (m.method === "session/prompt" && mode === "echo") {
     const text = (m.params.prompt || []).map((b) => (b.type === "text" ? b.text : "")).join("");
     update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text } });
@@ -31,6 +54,13 @@ rl.on("line", (line) => {
     update({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "mark " + process.env[markName] + " home " + require("node:os").homedir() + "/work" } });
     update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "recorded" } });
     return send({ jsonrpc: "2.0", id: m.id, result: { stopReason: "end_turn" } });
+  }
+  if (m.method === "session/prompt" && mode === "ok") {
+    turns += 1;
+    if (turns > 1) {
+      update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Still here." } });
+      return send({ jsonrpc: "2.0", id: m.id, result: { stopReason: "end_turn" } });
+    }
   }
   if (m.method === "session/prompt" && (mode === "images" || mode === "text")) {
     update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: m.params.prompt.map((b) => b.type === "text" ? "text:" + b.text.length : b.type + ":" + b.mimeType).join(" ") } });
@@ -51,8 +81,7 @@ rl.on("line", (line) => {
 });
 `;
 
-export function agent(mode: "ok" | "silent" | "crash" | "images" | "text" | "echo" | "servers" | "record", setupTimeoutMs?: number) {
-  const dir = mkdtempSync(join(tmpdir(), "acp-"));
+export function agent(mode: "ok" | "silent" | "crash" | "images" | "text" | "follow" | "drop" | "reload" | "echo" | "servers" | "record", setupTimeoutMs?: number, dir = mkdtempSync(join(tmpdir(), "acp-"))) {
   const file = join(dir, "agent.cjs");
   writeFileSync(file, AGENT);
   return new AcpAdapter({ label: "Fake", command: process.execPath, args: [file, mode] }, dir, { setupTimeoutMs });

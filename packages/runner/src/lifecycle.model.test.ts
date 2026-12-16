@@ -43,12 +43,17 @@ class Start implements fc.AsyncCommand<Model, Real> {
 class Prompt implements fc.AsyncCommand<Model, Real> {
   check = (model: Readonly<Model>) => model.has;
   async run(model: Model, real: Real) {
+    const before = real.routes.runner?.session.messages.length ?? 0;
     const status = await post(real, "/runner/prompt", { text: "go" });
-    // OneTurnAtATime: only an idle session takes a prompt.
-    expect(status).toBe(model.status === "idle" ? 202 : 409);
-    if (status === 202) {
+    // A live session takes another prompt after the turn. A running turn, a stopped one, and a dead one do not.
+    const open = model.status === "idle" || (model.status === "ended" && !model.stoppedByUser && (real.routes.runner?.continues() ?? false));
+    expect(status).toBe(open ? 202 : 409);
+    if (status === 202 && model.status === "idle") {
       await until(() => pending(real.routes.runner?.session ?? { approvals: [] } as never).length === 1);
       model.status = "running";
+    } else if (status === 202) {
+      await until(() => (real.routes.runner?.session.messages.length ?? 0) > before && real.routes.runner?.session.status === "finished");
+      model.status = "ended";
     }
     checkRules(model, real);
   }
