@@ -213,6 +213,7 @@ describe("live ACP harness", () => {
     await runner.prompt("Draw the workflow");
     const said = runner.session.messages.map((message) => message.text).join("\n");
     expect(said).toContain("board refused");
+    expect(said).not.toContain("unwrapped outcome");
     expect(said).not.toContain("drew outside");
     expect(runner.session.approvals).toHaveLength(0);
     await runner.stop();

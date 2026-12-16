@@ -60,11 +60,15 @@ export function redactForRecord(value: unknown, env: NodeJS.ProcessEnv = process
   return walk(value);
 }
 
-export function recordSessionUpdate(message: unknown, env: NodeJS.ProcessEnv = process.env): void {
+export type RecordIdentity = { home?: string; username?: string };
+
+export function recordSessionUpdate(message: unknown, env: NodeJS.ProcessEnv = process.env, identity: RecordIdentity = {}): void {
   const file = env.VISUALIZER_ACP_RECORD;
   if (!file || !isRecord(message) || message.method !== "session/update") return;
   try {
-    appendFileSync(file, `${JSON.stringify(redactForRecord(message, env))}\n`);
+    const home = identity.home ?? homedir();
+    const username = identity.username ?? userInfo().username;
+    appendFileSync(file, `${JSON.stringify(redactForRecord(message, env, home, username))}\n`);
   } catch {
     // A recording path must not stop the session.
   }

@@ -179,7 +179,13 @@ lines.on("line", (line) => {
     return;
   }
   if (message.id === "perm-board") {
-    const allowed = message.result?.outcome?.optionId === "allow";
+    const outcome = message.result && message.result.outcome;
+    if (!outcome || typeof outcome !== "object") {
+      update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "unwrapped outcome" } });
+      send({ jsonrpc: "2.0", id: promptId, result: { stopReason: "end_turn" } });
+      return;
+    }
+    const allowed = outcome.optionId === "allow";
     update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: allowed ? "drew outside" : "board refused" } });
     send({ jsonrpc: "2.0", id: promptId, result: { stopReason: "end_turn" } });
     return;
