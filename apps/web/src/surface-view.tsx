@@ -136,7 +136,7 @@ function Node({
             <span
               className={cn(
                 "size-2.5 shrink-0 rounded-full",
-                node.props.status === "running" && "animate-pulse bg-gem",
+                node.props.status === "running" && "animate-pulse bg-foreground",
                 node.props.status === "done" && "bg-foreground",
                 node.props.status === "pending" && "bg-muted-foreground/40",
               )}
@@ -167,7 +167,7 @@ function Node({
           style={{ left: `${node.props.x}%`, top: `${node.props.y}%`, width: `${node.props.w}%`, height: `${node.props.h}%` }}
         >
           {node.props.changed ? (
-            <span className="absolute top-1 left-1 max-w-[calc(100%-8px)] truncate rounded-full bg-background px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm">
+            <span className="absolute right-1 bottom-1 max-w-[calc(100%-8px)] truncate rounded-full bg-background px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm">
               This area changed
               <span className="sr-only">: {node.props.label}</span>
             </span>

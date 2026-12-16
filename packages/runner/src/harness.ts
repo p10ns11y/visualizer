@@ -229,23 +229,25 @@ function escapeHtml(value: string): string {
 
 function pageTitle(prompt: string): string {
   const line = prompt.trim().split("\n")[0]?.replace(/\s+/g, " ") ?? "";
-  if (!line) return "This run";
-  return line.length > 80 ? `${line.slice(0, 77)}…` : line;
+  return line || "This run";
 }
 
 function pageHtml(title: string, plan: RoutePlan, signed: boolean): string {
   const items = plan.decisions.map((doc) => `<li>${escapeHtml(doc.path)}</li>`).join("");
   const foot = signed ? "A person signed this run." : "This run is still unsigned.";
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title><style>
-    body{margin:0;font-family:Georgia,"Iowan Old Style",serif;background:#f4efe6;color:#241e18}
-    header{min-height:18vh;padding:28px 32px;box-sizing:border-box}
-    header p{margin:0 0 8px;font-family:Inter,sans-serif;font-size:12px;letter-spacing:.08em;text-transform:uppercase}
-    h1{margin:0;font-weight:500;font-size:32px}
-    main{display:grid;grid-template-columns:28% 1fr;min-height:64vh}
-    aside{padding:24px;background:#ebe4d6}
-    article{padding:28px 32px}
-    footer{min-height:18vh;padding:20px 32px;box-sizing:border-box;background:#e7efe6}
-    ul{padding-left:18px}
+    html,body{height:100%}
+    body{margin:0;height:100%;display:flex;flex-direction:column;overflow:hidden;font-family:Georgia,"Iowan Old Style",serif;background:#f4efe6;color:#241e18}
+    header{flex:0 0 18%;min-height:0;padding:8px 16px;box-sizing:border-box;overflow:hidden;display:flex;flex-direction:column;justify-content:center}
+    header p{margin:0 0 2px;font-family:Inter,sans-serif;font-size:10px;letter-spacing:.08em;text-transform:uppercase}
+    h1{margin:0;font-weight:500;font-size:15px;line-height:1.25}
+    main{flex:1 1 64%;min-height:0;display:grid;grid-template-columns:28% 1fr;overflow:hidden}
+    aside{padding:12px 16px;background:#ebe4d6;overflow:hidden}
+    article{padding:12px 20px;overflow:hidden}
+    footer{flex:0 0 18%;min-height:0;padding:8px 16px;box-sizing:border-box;background:#e7efe6;display:flex;align-items:center}
+    aside p,footer p{margin:0 0 4px;font-size:13px}
+    article h2{margin:0 0 6px;font-size:16px}
+    ul{padding-left:18px;margin:8px 0}
   </style></head><body><header><p>Visualizer</p><h1>${escapeHtml(title)}</h1></header><main><aside><p>Planning</p><p>Skill selection</p><p>Coding</p><p>Verification</p><p>Done</p></aside><article><h2>Decisions that changed</h2><ul>${items}</ul></article></main><footer><p>${foot}</p></footer></body></html>`;
 }
 

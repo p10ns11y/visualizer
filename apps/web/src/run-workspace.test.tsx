@@ -64,6 +64,9 @@ describe("run workspace", () => {
   it("shows a plain before-and-after diff and the affected area on the built page", async () => {
     const user = userEvent.setup();
     render(<RunWorkspace surfaces={[workflow, decisions, preview]} messages={[]} prompt="Kanithanj shortlist" full onAction={() => {}} />);
+    await user.click(screen.getByRole("radio", { name: "Decisions" }));
+    expect(screen.getByText("A person signs it before it is sent.")).toBeTruthy();
+    expect(screen.getByText(/The shortlist is sent when the run finishes/)).toBeTruthy();
     await user.click(screen.getByRole("radio", { name: "Built page" }));
     expect(screen.getByText(/This area changed/)).toBeTruthy();
     expect(screen.getByText("A person signs it before it is sent.")).toBeTruthy();

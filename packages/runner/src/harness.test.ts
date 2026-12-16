@@ -34,7 +34,7 @@ describe("simulated walkthrough", () => {
   it("streams the graph, the decision diff, and the preview for a Kanithanj prompt", async () => {
     const runner = new Runner(createHarness("claude-mac-mini", absent, { stepMs: 0 }), { mode: "full" });
     await runner.start();
-    await runner.prompt("A job-hunt matcher that proposes a shortlist for Kanithanj");
+    await runner.prompt("A job-hunt matcher that proposes a shortlist for Kanithanj. SI proposes, rules decide, a person signs.");
     expect(runner.session.status).toBe("finished");
     expect(runner.rejected).toBe(0);
     const ids = runner.session.surfaces.map((surface) => surface.surfaceId);
@@ -47,7 +47,11 @@ describe("simulated walkthrough", () => {
     expect(diff && diff.component === "PlainDiff" ? diff.props.path : "").toBe("decisions/match-rule.md");
     const preview = runner.session.surfaces.find((surface) => surface.surfaceId === "preview");
     const page = preview?.nodes.find((node) => node.component === "Artifact");
-    expect(page && page.component === "Artifact" ? page.props.html : "").toContain("decisions/sign-off.md");
+    const html = page && page.component === "Artifact" ? page.props.html : "";
+    expect(html).toContain("decisions/sign-off.md");
+    expect(html).toContain("overflow:hidden");
+    expect(html).toContain("a person signs.");
+    expect(html).not.toContain("…");
     const log = runner.session.messages.map((message) => message.text).join("\n");
     expect(log).toMatch(/simulated/);
     expect(log).toMatch(/harness router/);

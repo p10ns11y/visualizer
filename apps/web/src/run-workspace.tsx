@@ -179,7 +179,7 @@ function PreviewPane({
         <Setting label="Plain diff" checked={plainDiff} onCheckedChange={onPlainDiff} />
         <Setting label="Affected area" checked={affected} onCheckedChange={onAffected} />
       </div>
-      <div className="relative aspect-[16/10] overflow-hidden rounded-xl border bg-card">
+      <div className="relative h-[min(44vh,420px)] min-h-56 overflow-hidden rounded-xl border bg-card">
         {artifact && artifact.component === "Artifact" ? (
           <iframe title={artifact.props.title} sandbox="" srcDoc={artifact.props.html} className="absolute inset-0 h-full w-full border-0 bg-white" />
         ) : (
@@ -277,7 +277,7 @@ export function RunWorkspace({
               <PullLink />
             </div>
             {decisions ? (
-              <SurfaceView surface={decisions} deviceRole={deviceRole} onAction={act} />
+              <SurfaceView surface={decisions} flags={{ lines: true }} deviceRole={deviceRole} onAction={act} />
             ) : (
               <p className="text-sm text-muted-foreground">Documents appear when the run extracts them.</p>
             )}

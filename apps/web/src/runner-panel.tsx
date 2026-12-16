@@ -262,6 +262,7 @@ export function RunnerPanel({
         </>
       ) : null}
 
+      {selected && showLog ? null : (
       <div className="mt-auto grid border-t text-sm [&_details]:border-b [&_details]:py-2 [&_p]:text-muted-foreground [&_summary]:cursor-pointer [&_summary]:font-medium [&_summary]:outline-none">
         <details>
           <summary>ACP</summary>
@@ -287,6 +288,7 @@ export function RunnerPanel({
           <p className="font-mono text-xs">createVisualizer() from @p10ns11y/sdk</p>
         </details>
       </div>
+      )}
 
       <div className="flex flex-wrap items-center justify-end gap-2 pt-1 empty:hidden">
         {phase === "ready" && !selected ? (
@@ -295,9 +297,14 @@ export function RunnerPanel({
           </Button>
         ) : null}
         {phase === "running" || phase === "asking" ? (
-          <Button variant="outline" onClick={() => void act("/runner/stop")}>
-            Stop
-          </Button>
+          <>
+            <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>
+              New run
+            </Button>
+            <Button variant="outline" onClick={() => void act("/runner/stop")}>
+              Stop
+            </Button>
+          </>
         ) : null}
         {phase === "ended" && agent ? (
           <Button onClick={() => void act("/runner/start", { agent, mode: session?.mode })}>
