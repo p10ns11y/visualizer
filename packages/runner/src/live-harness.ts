@@ -139,7 +139,8 @@ export class LiveHarness implements Adapter {
   }
 
   #forward(event: unknown): void {
-    if (isRecord(event) && event.type === "APPROVAL_REQUEST" && !this.#captured) {
+    const opening = isRecord(event) && (event.type === "APPROVAL_REQUEST" || event.type === "RUN_FINISHED");
+    if (opening && !this.#captured) {
       this.#captured = true;
       void this.#verify(event);
       return;
@@ -157,6 +158,7 @@ export class LiveHarness implements Adapter {
     this.#say("verification", `${ownerLabel("review")} is reviewing what the SI proposed, and keeping only the items that need a person's signature.`);
     if (this.#warning) this.#say("shot", this.#warning);
     this.#emitDecisions();
+    if (isRecord(event) && event.type === "RUN_FINISHED") this.#note(event);
     this.#sink(event);
   }
 

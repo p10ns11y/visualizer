@@ -123,4 +123,28 @@ describe("live ACP harness", () => {
     expect(JSON.stringify(decisions)).toContain("written without a diff message");
     await runner.stop();
   });
+
+  it("still captures the built page when the agent finishes without asking", async () => {
+    const root = mkdtempSync(join(tmpdir(), "visualizer-live-"));
+    const runner = new Runner(
+      createHarness("claude-agent", claude, {
+        agent: { label: "Quiet Claude", command: "node", args: [fake, "quiet"] },
+        shoot: async (_html, file) => {
+          writeFileSync(file, "png");
+        },
+        runsRoot: root,
+        setupTimeoutMs: 3_000,
+      }),
+      { mode: "supervised" },
+    );
+    await runner.start();
+    const pending = runner.prompt("A shortlist for Kanithanj");
+    await waitFor(() => runner.session.status === "finished" && JSON.stringify(runner.session.surfaces).includes("page.png"));
+    await pending;
+    const body = JSON.stringify(runner.session.surfaces);
+    expect(body).toMatch(/\/runner\/shots\/live-.*\/page\.png/);
+    expect(body).toContain("Artifact");
+    expect(runner.session.approvals).toHaveLength(0);
+    await runner.stop();
+  });
 });
