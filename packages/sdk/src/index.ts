@@ -41,6 +41,24 @@ export { restoreSession, SESSION_KEY } from "./session";
 export { emptySnapshot, type Acp, type Actor, type Assist, type Attachment, type BoardFile, type Decision, type Flow, type Phase, type SheetItem, type Snapshot, type Suggestion } from "./types";
 export { FIXED_SHEETS, OPS, OP_NAMES, applyOp, needsConfirm, isOpName, opSchemas, parseOp, saidOf, sheetIds, type OpCall, type OpInput, type OpName, type ParsedOp } from "./ops";
 export { hear, hearCommand, type Heard, type VoiceState, type VoiceTurn } from "./voice";
+export { diffCounts, lineDiff, type DiffKind, type DiffLine } from "./line-diff";
+export {
+  ROLE_ASSIGNMENTS,
+  STEP_LABEL,
+  WORKFLOW_STEPS,
+  createRuleRouter,
+  isWorkflowStep,
+  type CanvasId,
+  type DecisionDoc,
+  type HarnessRole,
+  type LayoutRegion,
+  type RoleAssignment,
+  type RouteInput,
+  type RoutePlan,
+  type SiRouter,
+  type SignatureItem,
+  type WorkflowStep,
+} from "./router";
 export {
   CATALOG,
   COMPONENT_NAMES,
