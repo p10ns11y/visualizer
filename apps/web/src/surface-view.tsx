@@ -1,23 +1,30 @@
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { spokenLabel, supports, variantFor, type DeviceRole, type Surface, type SurfaceNode, type Variant } from "@p10ns11y/sdk";
+import { diffCounts, lineDiff, spokenLabel, supports, variantFor, type DeviceRole, type Surface, type SurfaceNode, type Variant } from "@p10ns11y/sdk";
 import type { ReactNode } from "react";
 
 export type SurfaceAction = { name: string; context: Record<string, unknown> };
 
-type Props = { surface: Surface; deviceRole?: DeviceRole; onAction: (action: SurfaceAction) => void };
+export type SurfaceFlags = { lines?: boolean; regions?: boolean };
 
-// Draws only the parts the catalog says this role supports, in the role's variant.
-export function SurfaceView({ surface, deviceRole: role = "desktop", onAction }: Props) {
+type Props = {
+  surface: Surface;
+  deviceRole?: DeviceRole;
+  flags?: SurfaceFlags;
+  onAction: (action: SurfaceAction) => void;
+};
+
+export function SurfaceView({ surface, deviceRole: role = "desktop", flags, onAction }: Props) {
   const byId = new Map(surface.nodes.map((node) => [node.id, node]));
   const seen = new Set<string>();
   const variant = variantFor(role);
+  const view: Required<SurfaceFlags> = { lines: flags?.lines ?? false, regions: flags?.regions ?? false };
 
   function render(id: string): ReactNode {
     const node = byId.get(id);
     if (!node || seen.has(id) || !supports(node, role)) return null;
     seen.add(id);
-    return <Node key={id} node={node} variant={variant} render={render} onAction={onAction} />;
+    return <Node key={id} node={node} variant={variant} flags={view} render={render} onAction={onAction} />;
   }
 
   return (
@@ -27,7 +34,19 @@ export function SurfaceView({ surface, deviceRole: role = "desktop", onAction }:
   );
 }
 
-function Node({ node, variant, render, onAction }: { node: SurfaceNode; variant: Variant; render: (id: string) => ReactNode; onAction: Props["onAction"] }) {
+function Node({
+  node,
+  variant,
+  flags,
+  render,
+  onAction,
+}: {
+  node: SurfaceNode;
+  variant: Variant;
+  flags: Required<SurfaceFlags>;
+  render: (id: string) => ReactNode;
+  onAction: Props["onAction"];
+}) {
   const label = spokenLabel(node) || undefined;
   const compact = variant === "compact";
   switch (node.component) {
@@ -42,7 +61,7 @@ function Node({ node, variant, render, onAction }: { node: SurfaceNode; variant:
     }
     case "Button":
       return (
-        <Button variant={node.props.variant === "primary" ? "default" : "outline"} aria-label={label} onClick={() => onAction({ name: node.props.action.event.name, context: node.props.action.event.context ?? {} })}>
+        <Button className="min-h-11" variant={node.props.variant === "primary" ? "default" : "outline"} aria-label={label} onClick={() => onAction({ name: node.props.action.event.name, context: node.props.action.event.context ?? {} })}>
           {node.props.label}
         </Button>
       );
@@ -58,10 +77,10 @@ function Node({ node, variant, render, onAction }: { node: SurfaceNode; variant:
           <p className="font-medium break-words">{node.props.title}</p>
           {node.props.detail && !compact ? <p className="font-mono text-xs break-all text-muted-foreground">{node.props.detail}</p> : null}
           <div className={cn("mt-2 gap-2", compact ? "grid grid-cols-2" : "flex")}>
-            <Button aria-label={`Allow: ${node.props.title}`} onClick={() => onAction({ name: "approve", context: { requestId, allow: true } })}>
+            <Button className="min-h-11" aria-label={`Allow: ${node.props.title}`} onClick={() => onAction({ name: "approve", context: { requestId, allow: true } })}>
               Allow
             </Button>
-            <Button variant="outline" aria-label={`Decline: ${node.props.title}`} onClick={() => onAction({ name: "approve", context: { requestId, allow: false } })}>
+            <Button className="min-h-11" variant="outline" aria-label={`Decline: ${node.props.title}`} onClick={() => onAction({ name: "approve", context: { requestId, allow: false } })}>
               Decline
             </Button>
           </div>
@@ -90,6 +109,73 @@ function Node({ node, variant, render, onAction }: { node: SurfaceNode; variant:
           <span className="text-destructive">−{node.props.removed}</span>
         </p>
       );
+    case "Graph":
+      return (
+        <ol className="m-0 flex list-none flex-col gap-2 p-0 lg:flex-row" aria-label={label ?? "Workflow"}>
+          {node.props.children.map((id) => (
+            <li key={id} className="min-w-0 flex-1">
+              {render(id)}
+            </li>
+          ))}
+        </ol>
+      );
+    case "Step":
+      return (
+        <article
+          data-status={node.props.status}
+          data-step={node.id}
+          aria-current={node.props.status === "running" ? "step" : undefined}
+          className={cn(
+            "grid h-full gap-1 rounded-xl border bg-background p-3",
+            node.props.status === "running" && "border-gem bg-gem-wash ring-2 ring-gem",
+            node.props.status === "done" && "border-foreground/15",
+            node.props.status === "pending" && "border-dashed opacity-70",
+          )}
+        >
+          <div className="flex items-center gap-2">
+            <span
+              className={cn(
+                "size-2.5 shrink-0 rounded-full",
+                node.props.status === "running" && "animate-pulse bg-gem",
+                node.props.status === "done" && "bg-foreground",
+                node.props.status === "pending" && "bg-muted-foreground/40",
+              )}
+              aria-hidden="true"
+            />
+            <h3 className="text-sm font-medium">{node.props.label}</h3>
+          </div>
+          <p className="text-xs text-muted-foreground">{node.props.target}</p>
+          <p className="text-xs text-muted-foreground">{node.props.status === "running" ? "Running" : node.props.status === "done" ? "Done" : "Waiting"}</p>
+        </article>
+      );
+    case "PlainDiff":
+      return <PlainDiffView path={node.props.path} before={node.props.before} after={node.props.after} lines={flags.lines} />;
+    case "Artifact":
+      return <iframe title={node.props.title} sandbox="" srcDoc={node.props.html} className="aspect-[16/10] w-full rounded-xl border-0 bg-white" />;
+    case "Schematic":
+      if (!flags.regions) return null;
+      return (
+        <div className="pointer-events-none absolute inset-0">
+          {node.props.children.map(render)}
+        </div>
+      );
+    case "Region":
+      if (!flags.regions) return null;
+      return (
+        <div
+          className={cn("absolute box-border", node.props.changed && "border-2 border-gem-garnet bg-gem-garnet/15")}
+          style={{ left: `${node.props.x}%`, top: `${node.props.y}%`, width: `${node.props.w}%`, height: `${node.props.h}%` }}
+        >
+          {node.props.changed ? (
+            <span className="absolute top-1 left-1 max-w-[calc(100%-8px)] truncate rounded-full bg-background px-2 py-0.5 text-[11px] font-medium text-foreground shadow-sm">
+              This area changed
+              <span className="sr-only">: {node.props.label}</span>
+            </span>
+          ) : (
+            <span className="sr-only">{node.props.label}</span>
+          )}
+        </div>
+      );
     default: {
       const exhaustive: never = node;
       return exhaustive;
@@ -97,7 +183,47 @@ function Node({ node, variant, render, onAction }: { node: SurfaceNode; variant:
   }
 }
 
-// Agents send a command as `code`; show it as code rather than with backticks.
+function numbered(lines: ReturnType<typeof lineDiff>): (ReturnType<typeof lineDiff>[number] & { key: string })[] {
+  const seen = new Map<string, number>();
+  return lines.map((line) => {
+    const base = `${line.kind}:${line.text}`;
+    const count = seen.get(base) ?? 0;
+    seen.set(base, count + 1);
+    return { ...line, key: `${base}:${count}` };
+  });
+}
+
+function PlainDiffView({ path, before, after, lines: showLines }: { path: string; before: string; after: string; lines: boolean }) {
+  const lines = lineDiff(before, after);
+  const counts = diffCounts(lines);
+  if (!showLines) {
+    return (
+      <p className="flex items-center gap-2 font-mono text-xs">
+        <span className="min-w-0 flex-1 truncate">{path}</span>
+        <span>+{counts.added}</span>
+        <span className="text-destructive">−{counts.removed}</span>
+      </p>
+    );
+  }
+  return (
+    <div className="grid gap-2">
+      <p className="font-mono text-xs">{path}</p>
+      <pre className="overflow-x-auto rounded-lg bg-muted p-2 font-mono text-xs leading-5">
+        {numbered(lines).map((line) => (
+          <div
+            key={line.key}
+            className={cn("px-2", line.kind === "add" && "bg-gem-emerald-light", line.kind === "remove" && "bg-destructive/10")}
+          >
+            <span className="sr-only">{line.kind === "add" ? "added " : line.kind === "remove" ? "removed " : ""}</span>
+            <span aria-hidden="true">{line.kind === "add" ? "+ " : line.kind === "remove" ? "- " : "  "}</span>
+            {line.text || " "}
+          </div>
+        ))}
+      </pre>
+    </div>
+  );
+}
+
 function ToolTitle({ title }: { title: string }) {
   const code = /^`([^`]+)`$/.exec(title.trim())?.[1];
   return code ? (

@@ -3,6 +3,7 @@ import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { validateSurface, type DeviceRole, type Surface } from "@p10ns11y/sdk";
 import { useEffect, useMemo, useState } from "react";
+import { HarnessPicker, PromptBox, RunWorkspace, type HarnessCard } from "./run-workspace";
 import { SurfaceView, type SurfaceAction } from "./surface-view";
 
 type Mode = "supervised" | "autoEdits" | "full";
@@ -19,6 +20,7 @@ export type RunnerSession = {
 };
 // /runner/events is an AG-UI stream. The panel draws from STATE_SNAPSHOT, which follows every event.
 type Frame = { type: string; snapshot?: { agent?: string; label?: string; session?: RunnerSession } };
+type AgentsBody = { agents: string[]; harnesses?: HarnessCard[]; unfixed?: { id: string; note: string }[] };
 
 export type Phase = "checking" | "offline" | "choose" | "ready" | "running" | "asking" | "ended";
 
@@ -96,31 +98,41 @@ type PromptImage = { mimeType: string; data: string };
 export function RunnerPanel({
   handoff,
   images = [],
+  prompt = "",
   full = false,
+  backLabel,
   deviceRole = "desktop",
   onFull,
 }: {
   handoff: string;
   images?: PromptImage[];
+  prompt?: string;
   full?: boolean;
+  backLabel?: string;
   deviceRole?: DeviceRole;
   onFull?: (full: boolean) => void;
 }) {
   const [online, setOnline] = useState<boolean | null>(null);
   const [agents, setAgents] = useState<string[]>([]);
+  const [harnesses, setHarnesses] = useState<HarnessCard[]>([]);
+  const [unfixed, setUnfixed] = useState("");
   const [agent, setAgent] = useState<string | undefined>();
   const [label, setLabel] = useState("");
   const [session, setSession] = useState<RunnerSession | null>(null);
   const [note, setNote] = useState("");
+  const [draft, setDraft] = useState(prompt);
+  const [sent, setSent] = useState("");
 
   useEffect(() => {
     let source: EventSource | undefined;
     let closed = false;
     fetch("/runner/agents")
       .then((response) => (response.ok ? response.json() : Promise.reject(new Error("offline"))))
-      .then((body: { agents: string[] }) => {
+      .then((body: AgentsBody) => {
         if (closed) return;
         setAgents(body.agents);
+        setHarnesses(body.harnesses ?? []);
+        setUnfixed(body.unfixed?.map((item) => item.note).join(" ") ?? "");
         setOnline(true);
         source = new EventSource("/runner/events");
         source.onmessage = (message) => {
@@ -143,6 +155,12 @@ export function RunnerPanel({
   const phase = runnerPhase(online, session);
   const surface = useMemo(() => (session ? sessionSurface(session) : undefined), [session]);
   const fromAgent = useMemo(() => (session ? agentSurfaces(session) : []), [session]);
+  const selected = harnesses.find((card) => card.id === agent);
+  const showLog = phase === "running" || phase === "asking" || phase === "ended";
+
+  useEffect(() => {
+    setDraft((current) => (current.trim() ? current : prompt));
+  }, [prompt]);
 
   async function act(path: string, body: unknown = {}) {
     setNote(await post(path, body));
@@ -153,7 +171,12 @@ export function RunnerPanel({
     else setNote("The agent cannot take answers from its own buttons yet.");
   }
 
-  const showLog = phase === "running" || phase === "asking" || phase === "ended";
+  function runDraft() {
+    const text = draft.trim();
+    if (!text) return;
+    setSent(text);
+    void act("/runner/prompt", { text });
+  }
 
   return (
     <section className="flex h-full w-full min-w-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-foreground/10" aria-label="Local agent" data-lcv="runner" data-phase={phase}>
@@ -162,7 +185,7 @@ export function RunnerPanel({
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={full ? "Back to the side" : "Full view"}
+          aria-label={full ? (backLabel ?? "Back to the side") : "Full view"}
           aria-pressed={full}
           onClick={() => onFull?.(!full)}
         >
@@ -173,7 +196,9 @@ export function RunnerPanel({
         </p>
       </header>
 
-      {phase === "choose" ? (
+      {phase === "choose" && harnesses.length > 0 ? <HarnessPicker cards={harnesses} note={unfixed || undefined} onStart={(id) => void act("/runner/start", { agent: id })} /> : null}
+
+      {phase === "choose" && harnesses.length === 0 ? (
         <div className="flex flex-wrap gap-2">
           {agents.map((name) => (
             <Button key={name} onClick={() => void act("/runner/start", { agent: name })}>
@@ -183,7 +208,7 @@ export function RunnerPanel({
         </div>
       ) : null}
 
-      {(phase === "ready" || phase === "ended") && agent && agents.length > 1 ? (
+      {(phase === "ready" || phase === "ended") && agent && agents.includes(agent) && agents.length > 1 ? (
         <Segmented
           label="Agent"
           value={agent}
@@ -205,7 +230,21 @@ export function RunnerPanel({
         />
       ) : null}
 
-      {showLog && session ? (
+      {selected && phase === "ready" ? <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} /> : null}
+
+      {selected && showLog && session ? (
+        <RunWorkspace
+          surfaces={fromAgent}
+          messages={session.messages}
+          prompt={sent || draft}
+          full={full}
+          deviceRole={deviceRole}
+          approval={surface}
+          onAction={approve}
+        />
+      ) : null}
+
+      {showLog && session && !selected ? (
         <>
           {session.messages.length > 0 ? (
             <ol className="grid gap-2 text-sm [&>li]:min-w-0 [&>li]:break-words [&>li]:whitespace-pre-wrap [&>li]:rounded-lg [&>li]:bg-muted [&>li]:px-3 [&>li]:py-2">
@@ -228,6 +267,15 @@ export function RunnerPanel({
           <summary>ACP</summary>
           <p>Runs a coding agent on this machine with the handoff.</p>
           <p>{agents.length > 0 ? `Agents here: ${agents.map(title).join(", ")}` : "No agents found. Start the app with visualizer start."}</p>
+          {phase === "choose" && harnesses.length > 0 ? (
+            <div className="flex flex-wrap gap-2 pt-2">
+              {agents.map((name) => (
+                <Button key={name} variant="outline" onClick={() => void act("/runner/start", { agent: name })}>
+                  Start {title(name)}
+                </Button>
+              ))}
+            </div>
+          ) : null}
         </details>
         <details>
           <summary>MCP</summary>
@@ -241,7 +289,7 @@ export function RunnerPanel({
       </div>
 
       <div className="flex flex-wrap items-center justify-end gap-2 pt-1 empty:hidden">
-        {phase === "ready" ? (
+        {phase === "ready" && !selected ? (
           <Button onClick={() => void act("/runner/prompt", { text: handoff, images })}>
             Send the handoff
           </Button>

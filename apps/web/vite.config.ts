@@ -1,10 +1,73 @@
 import path from "node:path";
+import type { AdapterFactory, HarnessCard, HarnessProbe, RunnerRoutes } from "@p10ns11y/runner";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
+import type { ViteDevServer } from "vite";
 import { defineConfig } from "vitest/config";
 
+function header(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+type RunnerModule = {
+  ACP_AGENTS: { claude: { label: string; command: string; args: readonly string[] }; gemini: { label: string; command: string; args: readonly string[] } };
+  ACP_SESSION: unknown[];
+  AcpAdapter: new (agent: { label: string; command: string; args: readonly string[] }, cwd: string) => ReturnType<AdapterFactory>;
+  ReplayAdapter: new (script: unknown[]) => ReturnType<AdapterFactory>;
+  checkRequest: (facts: { method: string; host?: string; origin?: string; fetchSite?: string; contentType?: string }, port: number) => { ok: true } | { ok: false; status: number; reason: string };
+  createRunnerRoutes: (agents: Record<string, AdapterFactory>, log?: (entry: { level: "info" | "warn"; msg: string }) => void, catalog?: { harnesses?: readonly HarnessCard[] }) => RunnerRoutes;
+  harnessCards: (probe: HarnessProbe) => HarnessCard[];
+  harnessFactories: (probe: HarnessProbe) => Record<string, AdapterFactory>;
+  processProbe: () => HarnessProbe;
+};
+
+function runnerDev() {
+  return {
+    name: "visualizer-runner",
+    async configureServer(server: ViteDevServer) {
+      const runner = (await server.ssrLoadModule("@p10ns11y/runner")) as RunnerModule;
+      const probe = runner.processProbe();
+      const routes = runner.createRunnerRoutes(
+        {
+          replay: () => new runner.ReplayAdapter([...runner.ACP_SESSION]),
+          claude: () => new runner.AcpAdapter(runner.ACP_AGENTS.claude, process.cwd()),
+          gemini: () => new runner.AcpAdapter(runner.ACP_AGENTS.gemini, process.cwd()),
+          ...runner.harnessFactories(probe),
+        },
+        () => {},
+        { harnesses: runner.harnessCards(probe) },
+      );
+      server.middlewares.use((req, res, next) => {
+        const url = new URL(req.url ?? "/", "http://127.0.0.1");
+        if (!url.pathname.startsWith("/runner/")) {
+          next();
+          return;
+        }
+        const verdict = runner.checkRequest(
+          {
+            method: req.method ?? "GET",
+            host: header(req.headers.host),
+            origin: header(req.headers.origin),
+            fetchSite: header(req.headers["sec-fetch-site"]),
+            contentType: header(req.headers["content-type"]),
+          },
+          4317,
+        );
+        if (!verdict.ok) {
+          res.statusCode = verdict.status;
+          res.end(verdict.reason);
+          return;
+        }
+        void routes.handle(req, res, url.pathname).then((handled) => {
+          if (!handled) next();
+        });
+      });
+    },
+  };
+}
+
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), runnerDev()],
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
   define: {
     "process.env.IS_PREACT": JSON.stringify("false"),

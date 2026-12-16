@@ -297,6 +297,7 @@ export function App() {
   const sidebarOpen = panel !== "none";
   const agentOpen = panel === "agent";
   const [agentFull, setAgentFull] = useState(false);
+  const [harnessOpen, setHarnessOpen] = useState(false);
   const full = agentOpen && agentFull;
   const [status, setStatus] = useState("");
   const [narrow, setNarrow] = useState(isNarrow);
@@ -1028,7 +1029,13 @@ export function App() {
         <Settings theme={theme} model={state.model} onTheme={chooseTheme} onModel={(model) => commit(applyModel(state, model))} />
       </header>
 
-      {state.type ? null : (
+      {!state.type && harnessOpen ? (
+        <div className="flex min-h-0 flex-1">
+          <RunnerPanel handoff={handoffOf(state).json} images={boardImages(state)} prompt={state.text} full backLabel="Back to the start" deviceRole={role} onFull={() => setHarnessOpen(false)} />
+        </div>
+      ) : null}
+
+      {state.type || harnessOpen ? null : (
         <div className="flex min-h-0 flex-1 gap-3 max-md:flex-col">
         {projects.length > 0 ? (
           <ProjectsSidebar projects={projects} gem={(type) => TYPE_GEM[type as AppType] ?? "pearl"} onOpen={openProject} onNew={leaveProject} onRemove={forgetProject} />
@@ -1041,6 +1048,9 @@ export function App() {
               <p className="text-muted-foreground">Describe it in a sentence, or start from an example.</p>
             </div>
             {ideaDock(true)}
+            <Button className="min-h-11" onClick={() => setHarnessOpen(true)}>
+              Run a harness
+            </Button>
             <div className="flex flex-wrap justify-center gap-2">
               {WORKED_EXAMPLES.map((example) => (
                 <Button
@@ -1262,7 +1272,7 @@ export function App() {
               className={cn("flex min-h-0 shrink-0 max-md:h-[42vh] max-md:w-full", full && "flex-1 max-md:h-auto")}
               style={{ width: narrow || full ? undefined : sidebarPx }}
             >
-              {agentOpen ? <RunnerPanel handoff={handoffOf(state).json} images={boardImages(state)} full={agentFull} deviceRole={role} onFull={setAgentFull} /> : (
+              {agentOpen ? <RunnerPanel handoff={handoffOf(state).json} images={boardImages(state)} prompt={state.text} full={agentFull} deviceRole={role} onFull={setAgentFull} /> : (
               <Sidebar
                 state={state}
                 onAnswer={(id, choice, by) => commit(applyAnswer(state, id, choice, by))}
