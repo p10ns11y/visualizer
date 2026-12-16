@@ -2,6 +2,7 @@ import { createInterface } from "node:readline";
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const mode = process.argv[2] ?? "diff";
+if (mode === "exit") process.exit(1);
 const lines = createInterface({ input: process.stdin });
 let promptId;
 
@@ -18,11 +19,12 @@ const diff = { type: "diff", path: "decisions/sign-off.md", oldText: "open", new
 lines.on("line", (line) => {
   const message = JSON.parse(line);
   if (message.method === "initialize") {
-    send({ jsonrpc: "2.0", id: message.id, result: { protocolVersion: 1 } });
+    send({ jsonrpc: "2.0", id: message.id, result: { protocolVersion: 1, authMethods: mode === "open" ? [] : [{ id: "login", name: "Log in" }] } });
     return;
   }
   if (message.method === "session/new") {
     if (mode === "auth") send({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: "Authentication required" } });
+    else if (mode === "broken") send({ jsonrpc: "2.0", id: message.id, error: { code: -32603, message: "Internal error" } });
     else send({ jsonrpc: "2.0", id: message.id, result: { sessionId: "s1" } });
     return;
   }

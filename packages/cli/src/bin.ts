@@ -4,7 +4,7 @@ import { createInterface } from "node:readline";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runPrompt } from "@p10ns11y/sdk";
-import { ACP_AGENTS, ACP_SESSION, AcpAdapter, ReplayAdapter, checkRequest, createRunnerRoutes, harnessCards, harnessFactories, processProbe, type AdapterFactory } from "@p10ns11y/runner";
+import { ACP_AGENTS, ACP_SESSION, AcpAdapter, ReplayAdapter, checkRequest, createRunnerRoutes, harnessCatalog, harnessFactories, processProbe, type AdapterFactory } from "@p10ns11y/runner";
 import { freshState, mcpLine } from "./mcp";
 
 function readFlag(argv: string[], name: string): string | undefined {
@@ -66,9 +66,9 @@ function header(value: string | string[] | undefined): string | undefined {
 
 export function createWebServer(root: string, port: number, cwd = process.cwd()) {
   const probe = processProbe();
-  const routes = createRunnerRoutes(runnerAgents(cwd, probe), (entry) => process.stderr.write(`${JSON.stringify(entry)}\n`), {
-    harnesses: harnessCards(probe),
-  });
+  const harnesses = harnessCatalog(probe);
+  void harnesses();
+  const routes = createRunnerRoutes(runnerAgents(cwd, probe), (entry) => process.stderr.write(`${JSON.stringify(entry)}\n`), { harnesses });
   const server = createServer(async (request, response) => {
     const verdict = checkRequest(
       {

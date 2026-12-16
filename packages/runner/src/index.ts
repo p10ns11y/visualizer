@@ -10,6 +10,7 @@ export {
   createHarness,
   describeReach,
   harnessCards,
+  harnessCatalog,
   harnessFactories,
   isHarnessId,
   machineAlias,

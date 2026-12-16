@@ -7,6 +7,7 @@ import { App } from "./App";
 import { deviceRole } from "./roles";
 import { routeOf } from "./board-box";
 import { RunnerPanel, runnerPhase, sessionSurface, type RunnerSession } from "./runner-panel";
+import type { HarnessCard } from "./run-workspace";
 
 vi.mock("./canvas-pane", () => ({
   CanvasPane: (props: { penMode?: boolean; fitWidth?: boolean; readOnly?: boolean }) => (
@@ -353,6 +354,92 @@ describe("runner panel", () => {
     await user.click(within(picker).getByRole("radio", { name: "Claude" }));
     const start = fetchMock.mock.calls.find(([path]) => path === "/runner/start");
     expect(JSON.parse(start?.[1].body)).toMatchObject({ agent: "claude" });
+    vi.unstubAllGlobals();
+  });
+
+  const cards: HarnessCard[] = [
+    { id: "claude-agent", label: "Claude Agent", place: "review", detail: "Claude via claude-agent-acp here.", reach: "installed", reason: "Installed. It does not say whether you are signed in until it runs.", role: "review" },
+    { id: "claude-mac-mini", label: "Claude Code", place: "mac-mini", detail: "The same Claude bridge, only on mac-mini.", reach: "missing", reason: "This machine is not mac-mini.", role: null },
+    { id: "grok-4-7", label: "Grok 4.7", place: "engineering", detail: "grok agent stdio here as engineering.", reach: "live", reason: "Installed and signed in.", role: "engineering" },
+    { id: "gemini-4-neon", label: "Gemini 4 Neon", place: "visual", detail: "Gemini CLI over ACP here as visual.", reach: "signed-out", reason: "Installed, but not signed in.", role: "visual" },
+  ];
+
+  function servePicker(start: { ok: boolean; error?: string } = { ok: true }) {
+    const frames: { onmessage?: (message: { data: string }) => void }[] = [];
+    const fetchMock = vi.fn(async (path: string) =>
+      path === "/runner/start"
+        ? { ok: start.ok, json: async () => (start.ok ? {} : { error: start.error }) }
+        : { ok: true, json: async () => ({ agents: ["replay", "claude", "grok", "gemini"], harnesses: cards }) },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal(
+      "EventSource",
+      class {
+        onmessage?: (message: { data: string }) => void;
+        constructor() {
+          frames.push(this);
+        }
+        close() {}
+      },
+    );
+    return { frames, fetchMock };
+  }
+
+  it("shows each card's plain line and sign-in state, and one way to start each agent", async () => {
+    servePicker();
+    render(<RunnerPanel handoff="{}" full backLabel="Back to the start" />);
+    const live = await screen.findByRole("button", { name: /Grok 4\.7/ });
+    expect(within(live).getByText("Live")).toBeTruthy();
+    expect(within(live).getByText("grok agent stdio here as engineering.")).toBeTruthy();
+    const unknown = screen.getByRole("button", { name: /Claude Agent/ });
+    expect(within(unknown).getByText("Sign-in unknown")).toBeTruthy();
+    expect(within(unknown).getByText(/does not say whether you are signed in/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Gemini 4 Neon/ })).toBeNull();
+    expect(screen.getByText("Not signed in")).toBeTruthy();
+    expect(screen.getByText("Gemini CLI over ACP here as visual.")).toBeTruthy();
+    expect(screen.getByText("Installed, but not signed in.")).toBeTruthy();
+    expect(screen.getByText("Not this machine")).toBeTruthy();
+    expect(screen.getByText("The same Claude bridge, only on mac-mini.")).toBeTruthy();
+    expect(screen.getByText("This machine is not mac-mini.")).toBeTruthy();
+    expect(screen.queryAllByRole("button", { name: /^Start / })).toEqual([]);
+    expect(screen.getAllByRole("button", { name: "Replay" })).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Back to the start" }).className).toMatch(/\bsize-11\b/);
+    vi.unstubAllGlobals();
+  });
+
+  it("moves focus to the prompt after a card starts from the keyboard", async () => {
+    const { frames, fetchMock } = servePicker();
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    const card = await screen.findByRole("button", { name: /Grok 4\.7/ });
+    card.focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => path === "/runner/start")).toBe(true));
+    act(() => frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "grok-4-7", label: "Grok 4.7 · live", session: ran("idle") })) }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Prompt" })));
+    vi.unstubAllGlobals();
+  });
+
+  it("moves focus to the heading when Replay starts before a prompt field exists", async () => {
+    const { frames } = servePicker();
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    (await screen.findByRole("button", { name: "Replay" })).focus();
+    await user.keyboard("{Enter}");
+    act(() => frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "sample-replay", label: "Replay", session: ran("running") })) }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Replay" })));
+    vi.unstubAllGlobals();
+  });
+
+  it("names the harness when a start fails, and keeps focus on the card", async () => {
+    servePicker({ ok: false, error: "Grok 4.7 exited before the run started." });
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    const card = await screen.findByRole("button", { name: /Grok 4\.7/ });
+    card.focus();
+    await user.keyboard("{Enter}");
+    expect(await screen.findByText("Grok 4.7 exited before the run started.")).toBeTruthy();
+    expect(document.activeElement).toBe(card);
     vi.unstubAllGlobals();
   });
 

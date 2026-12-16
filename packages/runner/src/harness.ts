@@ -10,7 +10,7 @@ import {
   type RoutePlan,
   type WorkflowStep,
 } from "@p10ns11y/sdk";
-import type { AcpAgent } from "./acp";
+import { checkSignIn, type AcpAgent, type SignIn } from "./acp";
 import type { Adapter, Capabilities, Sink } from "./adapter";
 import { captureViews, type Shoot, type ShotFile } from "./capture";
 import { LiveHarness, acpAgentFor } from "./live-harness";
@@ -35,18 +35,19 @@ export type HarnessTarget = {
 };
 
 export const HARNESS_TARGETS: readonly HarnessTarget[] = [
-  { id: "claude-agent", label: "Claude Agent", place: "review", detail: "claude-agent-acp", role: "review" },
-  { id: "claude-mac-mini", label: "Claude Code", place: "mac-mini", detail: "Coding agent on mac-mini", role: null },
-  { id: "grok-tui", label: "Grok TUI", place: "local", detail: "grok agent stdio", role: null },
-  { id: "grok-4-7", label: "Grok 4.7", place: "engineering", detail: "grok agent stdio", role: "engineering" },
-  { id: "gemini-4-neon", label: "Gemini 4 Neon", place: "visual", detail: "Workflow graph, canvas, and affected area", role: "visual" },
+  { id: "claude-agent", label: "Claude Agent", place: "review", detail: "Claude via claude-agent-acp here. Reviews what the SI proposed.", role: "review" },
+  { id: "claude-mac-mini", label: "Claude Code", place: "mac-mini", detail: "The same Claude bridge, only on mac-mini. Plain coding, no review role.", role: null },
+  { id: "grok-tui", label: "Grok TUI", place: "local", detail: "grok agent stdio here. Plain coding, no workflow role.", role: null },
+  { id: "grok-4-7", label: "Grok 4.7", place: "engineering", detail: "grok agent stdio here as engineering. Writes the diff and decision doc.", role: "engineering" },
+  { id: "gemini-4-neon", label: "Gemini 4 Neon", place: "visual", detail: "Gemini CLI over ACP here as visual. Draws the graph and changed areas.", role: "visual" },
 ];
 
-export type Reach = "live" | "missing" | "replay";
+export type Reach = "live" | "installed" | "signed-out" | "missing" | "replay";
 
 export type HarnessProbe = {
   command(name: string): boolean;
   machine?: MachineAlias;
+  signIn?(agent: AcpAgent): Promise<SignIn>;
 };
 
 export type HarnessCard = HarnessTarget & { reach: Reach; reason: string };
@@ -79,14 +80,58 @@ function binaryPresent(id: HarnessId, probe: HarnessProbe): boolean {
   }
 }
 
+const SIGN_IN_REACH: Record<SignIn, { reach: Reach; reason: string }> = {
+  "signed-in": { reach: "live", reason: "Installed and signed in." },
+  "signed-out": { reach: "signed-out", reason: "Installed, but not signed in. Sign in to it, then reload this page." },
+  unknown: { reach: "installed", reason: "Installed. It does not say whether you are signed in until it runs." },
+};
+
 export function describeReach(id: HarnessId, probe: HarnessProbe): { reach: Reach; reason: string } {
   if (id === "claude-mac-mini" && probe.machine !== "mac-mini") return { reach: "missing", reason: "This machine is not mac-mini." };
-  if (!binaryPresent(id, probe)) return { reach: "missing", reason: "not installed on this machine" };
-  return { reach: "live", reason: "The ACP agent on this machine will run this." };
+  if (!binaryPresent(id, probe)) return { reach: "missing", reason: "Not installed on this machine." };
+  return SIGN_IN_REACH.unknown;
 }
 
-export function harnessCards(probe: HarnessProbe): HarnessCard[] {
-  return HARNESS_TARGETS.map((target) => ({ ...target, ...describeReach(target.id, probe) }));
+export async function harnessCards(probe: HarnessProbe): Promise<HarnessCard[]> {
+  const checks = new Map<AcpAgent, Promise<SignIn>>();
+  const signIn = (agent: AcpAgent): Promise<SignIn> => {
+    const known = checks.get(agent);
+    if (known) return known;
+    const check = probe.signIn?.(agent) ?? Promise.resolve<SignIn>("unknown");
+    checks.set(agent, check);
+    return check;
+  };
+  return Promise.all(
+    HARNESS_TARGETS.map(async (target) => {
+      const described = describeReach(target.id, probe);
+      const agent = acpAgentFor(target.id);
+      if (described.reach === "missing" || !agent) return { ...target, ...described };
+      return { ...target, ...SIGN_IN_REACH[await signIn(agent)] };
+    }),
+  );
+}
+
+export function harnessCatalog(probe: HarnessProbe, ttlMs = 60_000, now: () => number = Date.now): () => Promise<HarnessCard[]> {
+  let cards: HarnessCard[] | undefined;
+  let checkedAt = 0;
+  let running: Promise<HarnessCard[]> | undefined;
+  const refresh = (): Promise<HarnessCard[]> => {
+    running ??= harnessCards(probe)
+      .then((fresh) => {
+        cards = fresh;
+        checkedAt = now();
+        return fresh;
+      })
+      .finally(() => {
+        running = undefined;
+      });
+    return running;
+  };
+  return () => {
+    if (!cards) return refresh();
+    if (now() - checkedAt > ttlMs) void refresh();
+    return Promise.resolve(cards);
+  };
 }
 
 export type Walkthrough = {
@@ -424,6 +469,7 @@ export function processProbe(env: NodeJS.ProcessEnv = process.env): HarnessProbe
       const result = spawnSync("command", ["-v", name], { encoding: "utf8", shell: true, timeout: 1500, stdio: ["ignore", "pipe", "ignore"] });
       return result.status === 0;
     },
+    signIn: (agent) => checkSignIn(agent),
   };
 }
 
@@ -455,7 +501,7 @@ export function createHarness(id: HarnessId, probe: HarnessProbe, options: Harne
   if (options.replay) return new HarnessAdapter(id, options);
   const described = describeReach(id, probe);
   const target = targetOf(id);
-  if (described.reach !== "live") return new UnavailableHarness(target, described.reason);
+  if (described.reach === "missing") return new UnavailableHarness(target, described.reason);
   const agent = options.agent ?? acpAgentFor(id);
   if (!agent) return new UnavailableHarness(target, described.reason);
   return new LiveHarness(target, agent, options);

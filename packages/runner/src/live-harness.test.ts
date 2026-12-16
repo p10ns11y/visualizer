@@ -69,7 +69,7 @@ describe("live ACP harness", () => {
   });
 
   it("runs the Gemini card live when gemini is on this machine", async () => {
-    expect(harnessCards(gemini).find((card) => card.id === "gemini-4-neon")?.reach).toBe("live");
+    expect((await harnessCards({ ...gemini, signIn: async () => "signed-in" })).find((card) => card.id === "gemini-4-neon")?.reach).toBe("live");
     const runner = new Runner(harness("gemini-4-neon", gemini), { mode: "supervised" });
     expect(runner.label).toBe("Gemini 4 Neon · live");
     await runner.start();
@@ -89,9 +89,19 @@ describe("live ACP harness", () => {
     const start = response();
     await routes.handle(request("POST", { agent: "gemini-4-neon" }), start.res, "/runner/start");
     expect(start.reply.status).toBe(502);
-    expect(JSON.parse(start.reply.body).error).toBe("Fake agent did not start a session: Authentication required");
+    expect(JSON.parse(start.reply.body).error).toBe("Gemini 4 Neon did not start a session: Authentication required");
     const events = stream.frames.map((frame) => JSON.parse(frame.replace(/^data: /, "")));
-    expect(events).toContainEqual({ type: "RUN_ERROR", message: "Fake agent did not start a session: Authentication required" });
+    expect(events).toContainEqual({ type: "RUN_ERROR", message: "Gemini 4 Neon did not start a session: Authentication required" });
+    expect(routes.runner).toBeUndefined();
+    await routes.close();
+  });
+
+  it("names the harness when its agent exits before the run starts", async () => {
+    const routes = createRunnerRoutes({ "grok-4-7": () => harness("grok-4-7", { command: (name) => name === "grok" }, "exit") });
+    const start = response();
+    await routes.handle(request("POST", { agent: "grok-4-7" }), start.res, "/runner/start");
+    expect(start.reply.status).toBe(502);
+    expect(JSON.parse(start.reply.body).error).toBe("Grok 4.7 exited before the run started.");
     expect(routes.runner).toBeUndefined();
     await routes.close();
   });

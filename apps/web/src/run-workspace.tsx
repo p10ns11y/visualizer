@@ -6,7 +6,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
 import { ROLE_ASSIGNMENTS, createRuleRouter, isWorkflowStep, type CanvasId, type DeviceRole, type Surface, type WorkflowStep } from "@p10ns11y/sdk";
 import { Switch, SwitchThumb } from "@ui-sdk/react/switch";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { SurfaceView, type SurfaceAction, type SurfaceFlags } from "./surface-view";
 
 export const PULLS_URL = "https://github.com/p10ns11y/visualizer/pulls";
@@ -16,7 +16,7 @@ export type HarnessCard = {
   label: string;
   place: string;
   detail: string;
-  reach: "live" | "missing" | "replay";
+  reach: "live" | "installed" | "signed-out" | "missing" | "replay";
   reason: string;
   role: "visual" | "engineering" | "review" | null;
 };
@@ -72,6 +72,10 @@ function reachBadge(card: HarnessCard): string {
   switch (card.reach) {
     case "live":
       return "Live";
+    case "installed":
+      return "Sign-in unknown";
+    case "signed-out":
+      return "Not signed in";
     case "missing":
       return card.reason.includes("mac-mini") ? "Not this machine" : "Not installed";
     case "replay":
@@ -96,7 +100,7 @@ export function HarnessPicker({
     <div className="grid gap-4">
       <div className="grid gap-2 sm:grid-cols-2">
         {cards.map((card) =>
-          card.reach === "live" ? (
+          card.reach === "live" || card.reach === "installed" ? (
             <Button
               key={card.id}
               variant="outline"
@@ -105,18 +109,20 @@ export function HarnessPicker({
             >
               <span className="flex w-full items-center justify-between gap-2">
                 <span className="font-medium">{card.label}</span>
-                <Badge>{reachBadge(card)}</Badge>
+                <Badge variant={card.reach === "live" ? "default" : "secondary"}>{reachBadge(card)}</Badge>
               </span>
               <span className="text-xs font-normal text-muted-foreground">{card.place}</span>
-              <span className="text-xs font-normal text-muted-foreground">{card.detail}</span>
+              <span className="text-xs font-normal">{card.detail}</span>
+              {card.reach === "live" ? null : <span className="text-xs font-normal text-muted-foreground">{card.reason}</span>}
             </Button>
           ) : (
             <div key={card.id} className="grid min-h-11 gap-1 rounded-lg border px-3 py-3 text-left">
               <span className="flex w-full items-center justify-between gap-2">
                 <span className="text-sm font-medium">{card.label}</span>
-                <Badge variant="outline">{reachBadge(card)}</Badge>
+                <Badge variant={card.reach === "signed-out" ? "destructive" : "outline"}>{reachBadge(card)}</Badge>
               </span>
               <span className="text-xs text-muted-foreground">{card.place}</span>
+              <span className="text-xs">{card.detail}</span>
               <span className="text-xs text-muted-foreground">{card.reason}</span>
             </div>
           ),
@@ -133,12 +139,22 @@ export function HarnessPicker({
   );
 }
 
-export function PromptBox({ value, onValueChange, onRun }: { value: string; onValueChange: (value: string) => void; onRun: () => void }) {
+export function PromptBox({
+  value,
+  onValueChange,
+  onRun,
+  fieldRef,
+}: {
+  value: string;
+  onValueChange: (value: string) => void;
+  onRun: () => void;
+  fieldRef?: Ref<HTMLTextAreaElement>;
+}) {
   return (
     <div className="grid gap-3">
       <Field>
         <FieldLabel>Prompt</FieldLabel>
-        <Textarea value={value} onValueChange={onValueChange} />
+        <Textarea ref={fieldRef} value={value} onValueChange={onValueChange} />
       </Field>
       <div className="flex justify-end">
         <Button className="min-h-11" onClick={onRun} disabled={value.trim().length === 0}>

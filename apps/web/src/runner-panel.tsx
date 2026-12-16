@@ -2,7 +2,7 @@ import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
 import { validateSurface, type DeviceRole, type Surface } from "@p10ns11y/sdk";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { HarnessPicker, PromptBox, RunWorkspace, type HarnessCard } from "./run-workspace";
 import { SurfaceView, type SurfaceAction } from "./surface-view";
 
@@ -121,6 +121,9 @@ export function RunnerPanel({
   const [note, setNote] = useState("");
   const [draft, setDraft] = useState(prompt);
   const [sent, setSent] = useState("");
+  const [picked, setPicked] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const promptField = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     let source: EventSource | undefined;
@@ -165,6 +168,19 @@ export function RunnerPanel({
     setNote(await post(path, body));
   }
 
+  async function pick(id: string) {
+    setPicked(true);
+    const error = await post("/runner/start", { agent: id });
+    setNote(error);
+    if (error) setPicked(false);
+  }
+
+  useEffect(() => {
+    if (!picked || phase === "choose" || phase === "checking") return;
+    setPicked(false);
+    (promptField.current ?? heading.current)?.focus();
+  }, [picked, phase]);
+
   function approve(action: SurfaceAction) {
     if (action.name === "approve") void act("/runner/answer", action.context);
     else setNote("The agent cannot take answers from its own buttons yet.");
@@ -180,10 +196,13 @@ export function RunnerPanel({
   return (
     <section className="flex h-full w-full min-w-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-foreground/10" aria-label="Local agent" data-lcv="runner" data-phase={phase}>
       <header className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-1">
-        <h2 className="text-2xl leading-tight tracking-tight">{label || "Local agent"}</h2>
+        <h2 ref={heading} tabIndex={-1} className="text-2xl leading-tight tracking-tight outline-none">
+          {label || "Local agent"}
+        </h2>
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="icon"
+          className="size-11 [&_svg:not([class*='size-'])]:size-5"
           aria-label={full ? (backLabel ?? "Back to the side") : "Full view"}
           aria-pressed={full}
           onClick={() => onFull?.(!full)}
@@ -196,11 +215,7 @@ export function RunnerPanel({
       </header>
 
       {phase === "choose" && harnesses.length > 0 ? (
-        <HarnessPicker
-          cards={harnesses}
-          onStart={(id) => void act("/runner/start", { agent: id })}
-          onReplay={() => void act("/runner/start", { agent: "sample-replay" })}
-        />
+        <HarnessPicker cards={harnesses} onStart={(id) => void pick(id)} onReplay={() => void pick("sample-replay")} />
       ) : null}
 
       {phase === "choose" && harnesses.length === 0 ? (
@@ -235,7 +250,7 @@ export function RunnerPanel({
         />
       ) : null}
 
-      {inHarness && phase === "ready" ? <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} /> : null}
+      {inHarness && phase === "ready" ? <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} fieldRef={promptField} /> : null}
 
       {inHarness && showLog && session ? (
         <RunWorkspace
@@ -273,15 +288,6 @@ export function RunnerPanel({
           <summary>ACP</summary>
           <p>Runs a coding agent on this machine with the handoff.</p>
           <p>{agents.length > 0 ? `Agents here: ${agents.map(title).join(", ")}` : "No agents found. Start the app with visualizer start."}</p>
-          {phase === "choose" && harnesses.length > 0 ? (
-            <div className="flex flex-wrap gap-2 pt-2">
-              {agents.map((name) => (
-                <Button key={name} variant="outline" onClick={() => void act("/runner/start", { agent: name })}>
-                  Start {title(name)}
-                </Button>
-              ))}
-            </div>
-          ) : null}
         </details>
         <details>
           <summary>MCP</summary>

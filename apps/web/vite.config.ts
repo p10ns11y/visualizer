@@ -15,8 +15,8 @@ type RunnerModule = {
   AcpAdapter: new (agent: { label: string; command: string; args: readonly string[] }, cwd: string) => ReturnType<AdapterFactory>;
   ReplayAdapter: new (script: unknown[]) => ReturnType<AdapterFactory>;
   checkRequest: (facts: { method: string; host?: string; origin?: string; fetchSite?: string; contentType?: string }, port: number) => { ok: true } | { ok: false; status: number; reason: string };
-  createRunnerRoutes: (agents: Record<string, AdapterFactory>, log?: (entry: { level: "info" | "warn"; msg: string }) => void, catalog?: { harnesses?: readonly HarnessCard[] }) => RunnerRoutes;
-  harnessCards: (probe: HarnessProbe) => HarnessCard[];
+  createRunnerRoutes: (agents: Record<string, AdapterFactory>, log?: (entry: { level: "info" | "warn"; msg: string }) => void, catalog?: { harnesses?: () => Promise<readonly HarnessCard[]> }) => RunnerRoutes;
+  harnessCatalog: (probe: HarnessProbe) => () => Promise<HarnessCard[]>;
   harnessFactories: (probe: HarnessProbe) => Record<string, AdapterFactory>;
   processProbe: () => HarnessProbe;
 };
@@ -27,6 +27,7 @@ function runnerDev() {
     async configureServer(server: ViteDevServer) {
       const runner = (await server.ssrLoadModule("@p10ns11y/runner")) as RunnerModule;
       const probe = runner.processProbe();
+      const harnesses = runner.harnessCatalog(probe);
       const routes = runner.createRunnerRoutes(
         {
           replay: () => new runner.ReplayAdapter([...runner.ACP_SESSION]),
@@ -36,7 +37,7 @@ function runnerDev() {
           ...runner.harnessFactories(probe),
         },
         () => {},
-        { harnesses: runner.harnessCards(probe) },
+        { harnesses },
       );
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? "/", "http://127.0.0.1");

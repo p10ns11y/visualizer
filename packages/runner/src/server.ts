@@ -4,7 +4,7 @@ import { z } from "zod";
 import { MODES, type Adapter, type Mode } from "./adapter";
 import { toAgUi, type AgUiFrame } from "./agui";
 import { shotPath } from "./capture";
-import { REPLAY_ID, type HarnessCard } from "./harness";
+import { REPLAY_ID, isHarnessId, type HarnessCard } from "./harness";
 import { Runner, type LogEntry } from "./runner";
 import { isOpen } from "./session";
 
@@ -47,7 +47,7 @@ export type RunnerRoutes = {
   readonly runner: Runner | undefined;
 };
 
-export type RunnerCatalog = { harnesses?: readonly HarnessCard[] };
+export type RunnerCatalog = { harnesses?: () => Promise<readonly HarnessCard[]> };
 
 export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: (entry: LogEntry) => void = () => {}, catalog: RunnerCatalog = {}): RunnerRoutes {
   let runner: Runner | undefined;
@@ -160,9 +160,8 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
         return true;
       }
       if (request.method === "GET" && path === "/runner/agents") {
-        const harnessIds = new Set<string>((catalog.harnesses ?? []).map((item) => item.id));
-        const listed = Object.keys(agents).filter((name) => !harnessIds.has(name) && name !== REPLAY_ID);
-        send(response, 200, { agents: listed, harnesses: catalog.harnesses ?? [] });
+        const listed = Object.keys(agents).filter((name) => !isHarnessId(name) && name !== REPLAY_ID);
+        send(response, 200, { agents: listed, harnesses: (await catalog.harnesses?.()) ?? [] });
         return true;
       }
       if (request.method === "GET" && path.startsWith("/runner/shots/")) {

@@ -140,14 +140,14 @@ describe("runner routes on loopback", () => {
     const listing = createRunnerRoutes(
       { replay: () => new ReplayAdapter([...ACP_SESSION]), gemini: () => new ReplayAdapter([...ACP_SESSION]) },
       () => {},
-      { harnesses: harnessCards({ command: (name) => name === "gemini" }) },
+      { harnesses: () => harnessCards({ command: (name) => name === "gemini", signIn: async () => "signed-out" }) },
     );
     const reply = response();
     await listing.handle(request("GET"), reply.res, "/runner/agents");
     const body = JSON.parse(reply.reply.body);
     expect(body.agents).toEqual(["replay", "gemini"]);
     expect(body).not.toHaveProperty("unfixed");
-    expect(body.harnesses.map((card: { id: string; reach: string }) => [card.id, card.reach])).toContainEqual(["gemini-4-neon", "live"]);
+    expect(body.harnesses.map((card: { id: string; reach: string }) => [card.id, card.reach])).toContainEqual(["gemini-4-neon", "signed-out"]);
     await listing.close();
   });
 

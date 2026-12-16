@@ -1,4 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { createAcpTranslator, type Permission } from "./acp-translate";
 import type { Adapter, Capabilities, PromptImage, Sink } from "./adapter";
@@ -14,6 +17,17 @@ export const ACP_AGENTS = {
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 
 const SETUP_TIMEOUT_MS = 30_000;
+
+export const AUTH_REQUIRED = -32000;
+
+export class AcpError extends Error {
+  readonly code: number | undefined;
+
+  constructor(message: string, code?: number) {
+    super(message);
+    this.code = code;
+  }
+}
 
 const STOP_REASON: Record<string, "done" | "stopped"> = { cancelled: "stopped" };
 
@@ -31,6 +45,7 @@ export class AcpAdapter implements Adapter {
   #exited = false;
   #stopping = false;
   #takesImages = false;
+  #signInMethods = 0;
   readonly #setupTimeoutMs: number;
 
   constructor(agent: AcpAgent, cwd: string, options: { setupTimeoutMs?: number } = {}) {
@@ -53,15 +68,21 @@ export class AcpAdapter implements Adapter {
       this.#onExit();
     });
     const init = await this.#call("initialize", { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } } }, this.#setupTimeoutMs);
-    this.#takesImages = (init as { agentCapabilities?: { promptCapabilities?: { image?: unknown } } })?.agentCapabilities?.promptCapabilities?.image === true;
+    const facts = init as { agentCapabilities?: { promptCapabilities?: { image?: unknown } }; authMethods?: unknown } | undefined;
+    this.#takesImages = facts?.agentCapabilities?.promptCapabilities?.image === true;
+    this.#signInMethods = Array.isArray(facts?.authMethods) ? facts.authMethods.length : 0;
     const session = await this.#call("session/new", { cwd: this.#cwd, mcpServers: [] }, this.#setupTimeoutMs).catch((error: unknown) => {
       const message = `${this.#agent.label} did not start a session: ${error instanceof Error ? error.message : String(error)}`;
       this.#emit([{ type: "RUN_ERROR", message }]);
-      throw new Error(message);
+      throw new AcpError(message, error instanceof AcpError ? error.code : undefined);
     });
     const sessionId = (session as { sessionId?: unknown })?.sessionId;
-    if (typeof sessionId !== "string") throw new Error("ACP agent returned no sessionId");
+    if (typeof sessionId !== "string") throw new Error(`${this.#agent.label} returned no session.`);
     this.#sessionId = sessionId;
+  }
+
+  get checksSignIn(): boolean {
+    return this.#signInMethods > 0;
   }
 
   async prompt(text: string, images: readonly PromptImage[] = []): Promise<void> {
@@ -113,12 +134,12 @@ export class AcpAdapter implements Adapter {
       return;
     }
     if (typeof message !== "object" || message === null) return;
-    const rpc = message as { id?: unknown; method?: unknown; result?: unknown; error?: { message?: string } };
+    const rpc = message as { id?: unknown; method?: unknown; result?: unknown; error?: { message?: string; code?: number } };
     if (typeof rpc.id === "number" && rpc.method === undefined) {
       const pending = this.#calls.get(rpc.id);
       if (!pending) return;
       this.#calls.delete(rpc.id);
-      if (rpc.error) pending.reject(new Error(rpc.error.message ?? "ACP error"));
+      if (rpc.error) pending.reject(new AcpError(rpc.error.message ?? "ACP error", rpc.error.code));
       else pending.resolve(rpc.result);
       return;
     }
@@ -132,7 +153,8 @@ export class AcpAdapter implements Adapter {
 
   #onExit(): void {
     this.#exited = true;
-    for (const pending of this.#calls.values()) pending.reject(new Error("agent exited"));
+    const reason = this.#sessionId ? `${this.#agent.label} exited.` : `${this.#agent.label} exited before the run started.`;
+    for (const pending of this.#calls.values()) pending.reject(new Error(reason));
     this.#calls.clear();
     this.#permissions.clear();
     if (this.#child) this.#emit(this.#translator.finished(this.#stopping ? "stopped" : "exited"));
@@ -147,7 +169,7 @@ export class AcpAdapter implements Adapter {
           ? undefined
           : setTimeout(() => {
               this.#calls.delete(id);
-              reject(new Error(`${this.#agent.command} did not answer ${method} within ${timeoutMs / 1000} s`));
+              reject(new Error(`${this.#agent.label} did not answer ${method} within ${timeoutMs / 1000} s`));
             }, timeoutMs);
       const settle = <T,>(fn: (value: T) => void) => (value: T) => {
         clearTimeout(timer);
@@ -166,5 +188,21 @@ export class AcpAdapter implements Adapter {
 
   #emit(events: unknown[]): void {
     for (const event of events) this.#sink(event);
+  }
+}
+
+export type SignIn = "signed-in" | "signed-out" | "unknown";
+
+export async function checkSignIn(agent: AcpAgent, timeoutMs = 10_000): Promise<SignIn> {
+  const cwd = mkdtempSync(join(tmpdir(), "visualizer-sign-in-"));
+  const adapter = new AcpAdapter(agent, cwd, { setupTimeoutMs: timeoutMs });
+  try {
+    await adapter.start(() => {});
+    return adapter.checksSignIn ? "signed-in" : "unknown";
+  } catch (error) {
+    return error instanceof AcpError && error.code === AUTH_REQUIRED ? "signed-out" : "unknown";
+  } finally {
+    await adapter.stop();
+    rmSync(cwd, { recursive: true, force: true });
   }
 }
