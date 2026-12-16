@@ -1,3 +1,6 @@
+import { mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Adapter, Capabilities, Sink } from "./adapter";
 import { agent, request, response, sleep, until } from "./fake-agent.fixture";
 import { HarnessAdapter } from "./harness";
@@ -47,6 +50,31 @@ describe("a follow-up stays on the same session", () => {
     expect(runner.turns).toHaveLength(1);
     expect(runner.turns[0]?.prompt).toBe("first words");
     await runner.stop();
+  });
+
+  it("opens one ACP session and sends both turns to it", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "acp-"));
+    const routes = createRunnerRoutes({ fake: () => agent("follow", undefined, dir) });
+    await routes.handle(request("POST", { agent: "fake" }), response().res, "/runner/start");
+    let finished = 0;
+    routes.runner?.subscribe((event) => {
+      if (event.type === "RUN_FINISHED") finished += 1;
+    });
+    await routes.handle(request("POST", { text: "first words" }), response().res, "/runner/prompt");
+    await until(() => finished === 1);
+    await routes.handle(request("POST", { text: "second words" }), response().res, "/runner/prompt");
+    await until(() => finished === 2);
+    await routes.close();
+    const calls: { method: string; sessionId?: string }[] = readFileSync(join(dir, "requests.log"), "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    const opened = calls.filter((call) => call.method === "session/new");
+    const prompts = calls.filter((call) => call.method === "session/prompt");
+    expect(opened).toHaveLength(1);
+    expect(prompts).toHaveLength(2);
+    expect(opened[0]?.sessionId).toBeTruthy();
+    for (const call of prompts) expect(call.sessionId).toBe(opened[0]?.sessionId);
   });
 
   it("says the session ended when the process dies and session/load is not advertised", async () => {

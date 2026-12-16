@@ -16,10 +16,12 @@ let promptId;
 let prompts = [];
 let serial = 0;
 let turns = 0;
+const record = (m, sessionId) => fs.appendFileSync("requests.log", JSON.stringify({ method: m.method, sessionId }) + "\n");
 rl.on("line", (line) => {
   const m = JSON.parse(line);
+  if (m.method && m.method !== "session/new") record(m, m.params && m.params.sessionId);
   if (m.method === "initialize") return send({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: mode === "reload", promptCapabilities: { image: mode === "images" } } } });
-  if (m.method === "session/new") { if (mode === "silent") return; serial += 1; return send({ jsonrpc: "2.0", id: m.id, result: { sessionId: "s" + serial } }); }
+  if (m.method === "session/new") { if (mode === "silent") return record(m); serial += 1; record(m, "s" + serial); return send({ jsonrpc: "2.0", id: m.id, result: { sessionId: "s" + serial } }); }
   if (m.method === "session/load") {
     prompts = fs.existsSync("turns.json") ? JSON.parse(fs.readFileSync("turns.json", "utf8")) : [];
     fs.writeFileSync("loaded", "yes");
@@ -63,8 +65,7 @@ rl.on("line", (line) => {
 });
 `;
 
-export function agent(mode: "ok" | "silent" | "crash" | "images" | "text" | "follow" | "drop" | "reload", setupTimeoutMs?: number) {
-  const dir = mkdtempSync(join(tmpdir(), "acp-"));
+export function agent(mode: "ok" | "silent" | "crash" | "images" | "text" | "follow" | "drop" | "reload", setupTimeoutMs?: number, dir = mkdtempSync(join(tmpdir(), "acp-"))) {
   const file = join(dir, "agent.cjs");
   writeFileSync(file, AGENT);
   return new AcpAdapter({ label: "Fake", command: process.execPath, args: [file, mode] }, dir, { setupTimeoutMs });
