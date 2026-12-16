@@ -50,4 +50,19 @@ describe("validateSurface", () => {
   it("rejects a surface without its root", () => {
     expect(validateSurface({ ...approval, rootId: "nope" })).toMatchObject({ ok: false, code: "MISSING_ROOT" });
   });
+
+  it("accepts a workflow, a plain diff, and an affected region", () => {
+    const result = validateSurface({
+      type: "A2UI_SURFACE",
+      surfaceId: "run",
+      rootId: "graph",
+      nodes: [
+        { id: "graph", component: "Graph", props: { children: ["plan"] } },
+        { id: "plan", component: "Step", props: { label: "Planning", status: "running", role: "visual", target: "Gemini 4 Neon" } },
+        { id: "diff", component: "PlainDiff", props: { path: "decisions/handoff.md", before: "a", after: "b" } },
+        { id: "area", component: "Region", props: { label: "Work", x: 0, y: 0, w: 100, h: 50, changed: true } },
+      ],
+    });
+    expect(result.ok).toBe(true);
+  });
 });

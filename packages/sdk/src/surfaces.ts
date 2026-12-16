@@ -1,5 +1,6 @@
 import { parse } from "@adaptate/core/result";
 import { z } from "zod";
+import { diffCounts, lineDiff } from "./line-diff";
 
 export const DEVICE_ROLES = ["tablet", "desktop", "mobile", "voice"] as const;
 export type DeviceRole = (typeof DEVICE_ROLES)[number];
@@ -32,6 +33,38 @@ const SCHEMAS = {
     status: z.enum(["pending", "running", "done", "failed"]),
   }),
   Diff: z.strictObject({ ...common, path: z.string().min(1), added: z.number().int().nonnegative(), removed: z.number().int().nonnegative() }),
+  Graph: z.strictObject({
+    ...common,
+    children: z.array(z.string().min(1)).min(1),
+    edges: z.array(z.strictObject({ from: z.string().min(1), to: z.string().min(1) })).optional(),
+  }),
+  Step: z.strictObject({
+    ...common,
+    label: z.string().min(1),
+    status: z.enum(["pending", "running", "done", "failed"]),
+    role: z.enum(["visual", "engineering", "review"]),
+    target: z.string().min(1),
+    image: z.string().min(1).max(500).optional(),
+    imageAlt: z.string().min(1).max(200).optional(),
+  }),
+  PlainDiff: z.strictObject({ ...common, path: z.string().min(1), before: z.string().max(8000), after: z.string().max(8000) }),
+  Artifact: z.strictObject({ ...common, title: z.string().min(1), html: z.string().max(20000) }),
+  Schematic: z.strictObject({ ...common, children: z.array(z.string().min(1)).min(1) }),
+  Shot: z.strictObject({
+    ...common,
+    alt: z.string().min(1),
+    src: z.string().min(1).max(500),
+    kind: z.enum(["page", "map"]),
+  }),
+  Region: z.strictObject({
+    ...common,
+    label: z.string().min(1),
+    x: z.number().min(0).max(100),
+    y: z.number().min(0).max(100),
+    w: z.number().min(0).max(100),
+    h: z.number().min(0).max(100),
+    changed: z.boolean(),
+  }),
 } as const;
 
 export type ComponentName = keyof typeof SCHEMAS;
@@ -64,6 +97,27 @@ export const CATALOG: { readonly [N in ComponentName]: Meta<N> } = {
     minTargetPx: 0,
     spoken: (p) => p.spoken ?? `${p.path}: ${p.added} added, ${p.removed} removed.`,
   },
+  Graph: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? "Workflow" },
+  Step: {
+    roles: EVERY,
+    interactive: false,
+    minTargetPx: 0,
+    spoken: (p) => p.spoken ?? `${p.label}, ${p.status}, ${p.target}.${p.imageAlt ? ` ${p.imageAlt}.` : ""}`,
+  },
+  PlainDiff: {
+    roles: EVERY,
+    interactive: false,
+    minTargetPx: 0,
+    spoken: (p) => {
+      if (p.spoken) return p.spoken;
+      const counts = diffCounts(lineDiff(p.before, p.after));
+      return `${p.path}: ${counts.added} added, ${counts.removed} removed.`;
+    },
+  },
+  Artifact: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? p.title },
+  Schematic: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? "Affected areas" },
+  Shot: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? p.alt },
+  Region: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? (p.changed ? `${p.label}. This area changed.` : p.label) },
 };
 
 export const COMPONENT_NAMES = Object.keys(SCHEMAS) as ComponentName[];

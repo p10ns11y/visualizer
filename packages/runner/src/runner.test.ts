@@ -2,6 +2,7 @@ import fc from "fast-check";
 import type { Adapter, Capabilities, Mode, Sink } from "./adapter";
 import { APPROVAL_KINDS, type AgUiEvent } from "./events";
 import { ACP_SESSION } from "./acp-session.fixture";
+import { createAcpTranslator } from "./acp-translate";
 import { ReplayAdapter } from "./replay";
 import { Runner, type LogEntry } from "./runner";
 import { isOpen, pending, reduce, startSession } from "./session";
@@ -185,5 +186,103 @@ describe("ACP translation", () => {
     session = reduce(session, { type: "TOOL_CALL_START", toolCallId: "c1", title: "Terminal", kind: "command" });
     session = reduce(session, end.events[0] as AgUiEvent);
     expect(session.tools[0]).toMatchObject({ title: "`ls -la`", status: "done" });
+  });
+
+  it("maps a plan into steps and edges, and keeps other updates out of the chat", () => {
+    const t = createAcpTranslator(() => "s");
+    const note = (update: object) => ({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s", update } });
+    const first = t.fromAgent(
+      note({
+        sessionUpdate: "plan",
+        entries: [
+          { content: "Plan", priority: "high", status: "completed" },
+          { content: "Build", priority: "high", status: "in_progress" },
+          { content: "Review", priority: "medium", status: "pending" },
+        ],
+      }),
+    );
+    expect(first.events).toEqual([
+      {
+        type: "PLAN_UPDATE",
+        entries: [
+          { content: "Plan", status: "completed", priority: "high" },
+          { content: "Build", status: "in_progress", priority: "high" },
+          { content: "Review", status: "pending", priority: "medium" },
+        ],
+      },
+    ]);
+    const added = t.fromAgent(
+      note({
+        sessionUpdate: "plan_update",
+        plan: {
+          type: "items",
+          planId: "plan-1",
+          entries: [
+            { content: "Plan", priority: "high", status: "completed" },
+            { content: "Build", priority: "high", status: "completed" },
+            { content: "Test", priority: "medium", status: "pending" },
+            { content: "Review", priority: "low", status: "pending" },
+          ],
+        },
+      }),
+    );
+    expect(added.events[0]).toMatchObject({ type: "PLAN_UPDATE", entries: [{ content: "Plan" }, { content: "Build" }, { content: "Test" }, { content: "Review" }] });
+    const thought = t.fromAgent(note({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "thinking" } }));
+    const commands = t.fromAgent(note({ sessionUpdate: "available_commands_update", availableCommands: [] }));
+    const info = t.fromAgent(note({ sessionUpdate: "session_info_update", title: "Workflow" }));
+    const unknown = t.fromAgent(note({ sessionUpdate: "not_a_real_update" }));
+    const aside = [thought, commands, info, unknown].flatMap((item) => item.events);
+    expect(aside).toEqual([
+      { type: "ACP_DEBUG", message: "ACP update: agent_thought_chunk" },
+      { type: "ACP_DEBUG", message: "ACP update: available_commands_update" },
+      { type: "ACP_DEBUG", message: "ACP update: session_info_update" },
+      { type: "ACP_DEBUG", message: "ACP update: not_a_real_update" },
+    ]);
+    expect(JSON.stringify(aside)).not.toContain("Unmapped");
+    let session = startSession({ label: "t", modes: ["supervised"] });
+    for (const event of aside) session = reduce(session, event as AgUiEvent);
+    expect(session.messages).toEqual([]);
+  });
+});
+
+describe("a trailing Next on path line", () => {
+  const chunk = (text: string) => ({
+    jsonrpc: "2.0",
+    method: "session/update",
+    params: { sessionId: "s", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text } } },
+  });
+
+  function spoken(text: string) {
+    const translator = createAcpTranslator(() => "run");
+    const events = [...translator.started(), ...translator.fromAgent(chunk(text)).events, ...translator.finished("done")];
+    let session = startSession({ label: "x", modes: ["supervised"] });
+    for (const event of events) {
+      if (event && typeof event === "object" && "type" in event && event.type !== "RUN_STARTED" && event.type !== "RUN_FINISHED") {
+        session = reduce(session, event as AgUiEvent);
+      }
+    }
+    const deltas = events.flatMap((event) => (event && typeof event === "object" && "type" in event && event.type === "TEXT_MESSAGE_CONTENT" && "delta" in event ? [String(event.delta)] : []));
+    return { events, session, deltas };
+  }
+
+  it("is dropped from the stored message and from the events when the message ends", () => {
+    const { session, deltas } = spoken("Built the page.\n\nNext on path: draw the board");
+    expect(deltas.join("")).toBe("Built the page.");
+    expect(deltas.join("")).not.toContain("Next on path:");
+    expect(session.messages).toEqual([{ id: "msg-1-1", text: "Built the page.", done: true }]);
+
+    let direct = startSession({ label: "x", modes: ["supervised"] });
+    direct = reduce(direct, { type: "TEXT_MESSAGE_START", messageId: "m" });
+    direct = reduce(direct, { type: "TEXT_MESSAGE_CONTENT", messageId: "m", delta: "Built the page.\n\nNext on path: draw the board" });
+    expect(direct.messages[0]?.text).toContain("Next on path:");
+    direct = reduce(direct, { type: "TEXT_MESSAGE_END", messageId: "m" });
+    expect(direct.messages).toEqual([{ id: "m", text: "Built the page.", done: true }]);
+  });
+
+  it("keeps a Next on path line that is not the end of the message", () => {
+    const { session, deltas } = spoken("Next on path: keep\n\nThen the page.");
+    expect(deltas.join("")).toContain("Next on path: keep");
+    expect(session.messages[0]?.text).toContain("Next on path: keep");
+    expect(session.messages[0]?.text).toContain("Then the page.");
   });
 });
