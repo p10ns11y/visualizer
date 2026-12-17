@@ -1,0 +1,26 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { defineConfig } from "@playwright/test";
+
+const dataDir = mkdtempSync(path.join(tmpdir(), "visualizer-ui-"));
+
+export default defineConfig({
+  testDir: "./ui-check",
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  retries: 0,
+  reporter: "list",
+  use: {
+    baseURL: "http://127.0.0.1:4318",
+  },
+  webServer: {
+    command: "pnpm exec vite --host 127.0.0.1 --port 4318 --strictPort",
+    url: "http://127.0.0.1:4318",
+    reuseExistingServer: !process.env.CI,
+    env: {
+      ...process.env,
+      VISUALIZER_DATA_DIR: dataDir,
+    },
+  },
+});

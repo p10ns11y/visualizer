@@ -94,6 +94,9 @@
     --foreground: #1f1b16;
     --card: #fff9f0;
     --card-foreground: #1f1b16;
+    /* Excalidraw always paints the light card; its own dark theme would invert the ink. */
+    --canvas-ink: #1f1b16;
+    --canvas-paper: #fff9f0;
     --popover: #fff9f0;
     --popover-foreground: #1f1b16;
     --primary: #0f5c50;
@@ -518,4 +521,17 @@
 }
 .product-flow * {
   animation-fill-mode: backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-delay: 0s;
+    animation-duration: 0s;
+    animation-iteration-count: 1;
+    scroll-behavior: auto;
+    transition-delay: 0s;
+    transition-duration: 0s;
+  }
 }

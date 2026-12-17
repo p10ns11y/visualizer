@@ -1,0 +1,20 @@
+language js
+
+or {
+    `className="$x"` as $attr where {
+        $x <: r".*-[\[#].*",
+        register_diagnostic(
+            span = $attr,
+            message = "Avoid arbitrary Tailwind values such as p-[13px] or bg-[#fff]. Use the spacing scale and semantic tokens.",
+            severity = "warn"
+        )
+    },
+    `"$x"` as $str where {
+        $x <: r".*-[\[#].*",
+        register_diagnostic(
+            span = $str,
+            message = "Avoid arbitrary Tailwind values such as p-[13px] or bg-[#fff]. Use the spacing scale and semantic tokens.",
+            severity = "warn"
+        )
+    }
+}

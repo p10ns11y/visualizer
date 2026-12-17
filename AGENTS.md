@@ -20,3 +20,10 @@ their popups are queried with `{ hidden: true }`.
 
 Run `pnpm check` (typecheck, Biome, tests) and `pnpm docs:mermaid` before a PR.
 In mermaid state diagrams, `note` is a keyword; don't name a state `note`.
+
+## Design & UI
+
+Read `DESIGN.md` before adding or editing any screen in `apps/web`.
+Reuse `@/components/ui/*` and `@/components/layout/*` first; install missing standard primitives from `ui-sdk-nova` (`pnpm dlx shadcn@latest add <name>` in `apps/web`) and never hand-roll Tailwind replicas or non-`ui-sdk` Radix copies.
+Keep the `App.tsx` shell and header, follow the `#131` one-viewport and zero-overflow rules across `1280 / 390 / 360 / 320 px`, and use semantic tokens from `apps/web/src/index.css` with zero raw hex literals.
+Run `pnpm check:ui` and inspect fresh light/dark screenshots at `1280` and `320 px` against the checklist in `DESIGN.md` before opening a PR.
