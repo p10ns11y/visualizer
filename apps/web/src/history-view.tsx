@@ -490,42 +490,43 @@ export function HistoryView(props: { projects: Project[]; onClose: () => void; o
           </Button>
         )}
         {place.view !== "item" ? (
-          <>
-            {narrow ? (
-              <>
-                <Button type="button" variant="outline" className="size-11 px-0" aria-label="Previous" onClick={() => shift(stepDay(place, -1))}>
-                  <ChevronLeftIcon aria-hidden="true" />
-                </Button>
-                <Button type="button" variant="outline" className="size-11 px-0" aria-label="Next" onClick={() => shift(stepDay(place, 1))}>
-                  <ChevronRightIcon aria-hidden="true" />
-                </Button>
-              </>
-            ) : (
-              <>
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => shift(stepDay(place, -1))}>
-                  Previous
-                </Button>
-                <Button type="button" variant="outline" className="min-h-11" onClick={() => shift(stepDay(place, 1))}>
-                  Next
-                </Button>
-              </>
-            )}
-            <Button type="button" className="min-h-11" onClick={() => shift(today)}>
-              Today
-            </Button>
-          </>
+          narrow ? (
+            <div className="flex shrink-0 flex-nowrap items-center gap-2">
+              <Button type="button" variant="outline" className="size-11 px-0" aria-label="Previous" onClick={() => shift(stepDay(place, -1))}>
+                <ChevronLeftIcon aria-hidden="true" />
+              </Button>
+              <Button type="button" variant="outline" className="size-11 px-0" aria-label="Next" onClick={() => shift(stepDay(place, 1))}>
+                <ChevronRightIcon aria-hidden="true" />
+              </Button>
+              <Button type="button" className="min-h-11" onClick={() => shift(today)}>
+                Today
+              </Button>
+            </div>
+          ) : (
+            <>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => shift(stepDay(place, -1))}>
+                Previous
+              </Button>
+              <Button type="button" variant="outline" className="min-h-11" onClick={() => shift(stepDay(place, 1))}>
+                Next
+              </Button>
+              <Button type="button" className="min-h-11" onClick={() => shift(today)}>
+                Today
+              </Button>
+            </>
+          )
         ) : null}
         {updating ? (
           <p aria-hidden="true" className="text-sm text-muted-foreground">
             Updating…
           </p>
         ) : null}
-        {!browserIsStockholm() ? <p className="text-sm text-muted-foreground max-[767px]:basis-full">Days in Stockholm time</p> : null}
+        {place.view !== "item" && !browserIsStockholm() ? <p className="text-sm text-muted-foreground max-[767px]:basis-full">Days in Stockholm time</p> : null}
       </div>
       {place.view !== "item" ? (
         narrow ? (
           <div className="grid min-w-0 gap-2">
-            <Button type="button" variant="outline" className="min-h-11 w-fit" aria-expanded={filtersOpen} aria-controls="history-filters" onClick={() => setFiltersOpen((open) => !open)}>
+            <Button type="button" variant="outline" className="min-h-11 w-fit" aria-expanded={filtersOpen} aria-controls={filtersOpen ? "history-filters" : undefined} onClick={() => setFiltersOpen((open) => !open)}>
               {`Filters, ${activeFilterCount(place.filters)}`}
             </Button>
             {filtersOpen ? <FilterBar place={place} events={periodEvents} onProviders={toggleProvider} onSources={toggleSource} onFilters={setFilters} /> : null}
@@ -1007,7 +1008,7 @@ function ItemPanel(props: {
           {props.event.pinned ? "Unpin" : "Pin"}
         </button>
         {session ? (
-          <span className="flex flex-row flex-wrap gap-2 max-[359px]:w-full max-[359px]:flex-col">
+          <span className="flex flex-row flex-wrap gap-2 max-[359px]:w-full max-[359px]:flex-col max-[359px]:pr-1">
             <Button type="button" variant="outline" className="min-h-11" onClick={() => listRef.current?.firstElementChild?.scrollIntoView()}>
               Jump to start
             </Button>

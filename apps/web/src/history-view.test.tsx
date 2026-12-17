@@ -188,6 +188,7 @@ describe("history view", () => {
     expect(await screen.findByRole("heading", { name: /Chat, Claude, 16 December 14:05/ })).toBeTruthy();
     expect(screen.queryByText("Notes could not be read.")).toBeNull();
     expect(screen.queryByRole("region", { name: "Filters" })).toBeNull();
+    expect(screen.queryByText("Days in Stockholm time")).toBeNull();
     expect(screen.getAllByRole("button", { name: "Back to 16 December" })).toHaveLength(1);
   });
 
@@ -203,9 +204,18 @@ describe("history view", () => {
     await screen.findByRole("button", { name: /16 December,.*1 item/ });
     const closed = screen.getByRole("button", { name: "Filters, 0" });
     expect(closed.getAttribute("aria-expanded")).toBe("false");
+    expect(closed.getAttribute("aria-controls")).toBeNull();
+    expect(document.getElementById("history-filters")).toBeNull();
     expect(screen.queryByRole("button", { name: "Gemini, 0" })).toBeNull();
+    const previous = screen.getByRole("button", { name: "Previous" });
+    const next = screen.getByRole("button", { name: "Next" });
+    expect(previous.parentElement).toBe(next.parentElement);
+    expect(previous.parentElement).toBe(screen.getByRole("button", { name: "Today" }).parentElement);
+    expect(previous.parentElement?.className).toMatch(/flex-nowrap/);
     await user.click(closed);
     expect(closed.getAttribute("aria-expanded")).toBe("true");
+    expect(closed.getAttribute("aria-controls")).toBe("history-filters");
+    expect(document.getElementById("history-filters")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Gemini, 0" }).getAttribute("aria-pressed")).toBe("false");
   });
 
@@ -220,6 +230,8 @@ describe("history view", () => {
     render(<HistoryView projects={[]} onClose={vi.fn()} onOpenProject={vi.fn()} />);
     const open = await screen.findByRole("button", { name: "Filters, 1" });
     expect(open.getAttribute("aria-expanded")).toBe("true");
+    expect(open.getAttribute("aria-controls")).toBe("history-filters");
+    expect(document.getElementById("history-filters")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Claude, 1" }).getAttribute("aria-pressed")).toBe("true");
   });
 });
