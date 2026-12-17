@@ -1,0 +1,20 @@
+stateDiagram-v2
+  [*] --> composing
+  state "composing" as composing
+  state "reviewing" as reviewing
+  state "handedOff" as handedOff
+  state "cleared" as cleared
+  composing --> reviewing : REVIEW [type picked]
+  composing --> composing : REVIEW
+  composing --> composing : EDIT
+  composing --> composing : HANDOFF
+  composing --> composing : RESET
+  reviewing --> composing : EDIT
+  reviewing --> handedOff : HANDOFF
+  reviewing --> reviewing : REVIEW
+  reviewing --> reviewing : RESET
+  handedOff --> composing : EDIT
+  handedOff --> composing : RESET
+  handedOff --> handedOff : HANDOFF
+  handedOff --> cleared : CLEAR
+  cleared --> handedOff : UNDO

@@ -1,0 +1,316 @@
+{
+ "xgraphSchemaVersion": "1.0.0",
+ "id": "runner",
+ "type": "directed",
+ "parentId": null,
+ "initialNodeId": "runner.checking",
+ "nodes": [
+  {
+   "id": "runner",
+   "parentId": null,
+   "data": {
+    "key": "runner",
+    "initialId": "runner.checking",
+    "description": "The local agent panel. Estimated from source; the app was not run for this model."
+   }
+  },
+  {
+   "id": "runner.checking",
+   "parentId": "runner",
+   "data": {
+    "key": "checking",
+    "color": "blue",
+    "description": "Looking for agents on this machine."
+   }
+  },
+  {
+   "id": "runner.offline",
+   "parentId": "runner",
+   "data": {
+    "key": "offline",
+    "description": "Start the app with visualizer start."
+   }
+  },
+  {
+   "id": "runner.choose",
+   "parentId": "runner",
+   "data": {
+    "key": "choose",
+    "description": "No session yet."
+   }
+  },
+  {
+   "id": "runner.ready",
+   "parentId": "runner",
+   "data": {
+    "key": "ready",
+    "description": "The session is idle."
+   }
+  },
+  {
+   "id": "runner.running",
+   "parentId": "runner",
+   "data": {
+    "key": "running",
+    "description": "The agent is working."
+   }
+  },
+  {
+   "id": "runner.asking",
+   "parentId": "runner",
+   "data": {
+    "key": "asking",
+    "description": "The agent is waiting for Allow or Decline."
+   }
+  },
+  {
+   "id": "runner.ended",
+   "parentId": "runner",
+   "data": {
+    "key": "ended",
+    "description": "The turn is over."
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "runner.listed",
+   "sourceId": "runner.checking",
+   "targetId": "runner.choose",
+   "data": {
+    "eventType": "AGENTS_LISTED",
+    "description": "The agent list loaded"
+   }
+  },
+  {
+   "id": "runner.wentOffline",
+   "sourceId": "runner.checking",
+   "targetId": "runner.offline",
+   "data": {
+    "color": "red",
+    "eventType": "AGENTS_FAILED",
+    "description": "The page is not served by visualizer start"
+   }
+  },
+  {
+   "id": "runner.started",
+   "sourceId": "runner.choose",
+   "targetId": "runner.ready",
+   "data": {
+    "guard": {
+     "type": "startSucceeded"
+    },
+    "eventType": "START",
+    "description": "Start succeeded"
+   }
+  },
+  {
+   "id": "runner.startFailed",
+   "sourceId": "runner.choose",
+   "targetId": "runner.choose",
+   "data": {
+    "eventType": "START",
+    "description": "Start failed and the choice stays"
+   }
+  },
+  {
+   "id": "runner.prompt",
+   "sourceId": "runner.ready",
+   "targetId": "runner.running",
+   "data": {
+    "guard": {
+     "type": "hasText"
+    },
+    "eventType": "PROMPT",
+    "description": "A non-empty prompt is accepted"
+   }
+  },
+  {
+   "id": "runner.promptEmpty",
+   "sourceId": "runner.ready",
+   "targetId": "runner.ready",
+   "data": {
+    "eventType": "PROMPT",
+    "description": "An empty prompt does not send"
+   }
+  },
+  {
+   "id": "runner.mode",
+   "sourceId": "runner.ready",
+   "targetId": "runner.ready",
+   "data": {
+    "eventType": "MODE",
+    "description": "Mode changes only while idle. A mode the agent cannot enforce is refused."
+   }
+  },
+  {
+   "id": "runner.clearReady",
+   "sourceId": "runner.ready",
+   "targetId": "runner.choose",
+   "data": {
+    "eventType": "CLEAR",
+    "description": "Clear drops the session"
+   }
+  },
+  {
+   "id": "runner.promptBusy",
+   "sourceId": "runner.running",
+   "targetId": "runner.running",
+   "data": {
+    "eventType": "PROMPT",
+    "description": "A second prompt is refused while the agent is working"
+   }
+  },
+  {
+   "id": "runner.ask",
+   "sourceId": "runner.running",
+   "targetId": "runner.asking",
+   "data": {
+    "eventType": "APPROVAL",
+    "description": "The agent is waiting for Allow or Decline"
+   }
+  },
+  {
+   "id": "runner.turnEnded",
+   "sourceId": "runner.running",
+   "targetId": "runner.ended",
+   "data": {
+    "eventType": "TURN_ENDED",
+    "description": "The turn finished, stopped, failed, or the agent quit"
+   }
+  },
+  {
+   "id": "runner.stop",
+   "sourceId": "runner.running",
+   "targetId": "runner.ended",
+   "data": {
+    "eventType": "STOP"
+   }
+  },
+  {
+   "id": "runner.clearRunning",
+   "sourceId": "runner.running",
+   "targetId": "runner.choose",
+   "data": {
+    "eventType": "CLEAR"
+   }
+  },
+  {
+   "id": "runner.answer",
+   "sourceId": "runner.asking",
+   "targetId": "runner.running",
+   "data": {
+    "eventType": "ANSWER",
+    "description": "Allow or Decline answers the pending request"
+   }
+  },
+  {
+   "id": "runner.stopAsking",
+   "sourceId": "runner.asking",
+   "targetId": "runner.ended",
+   "data": {
+    "eventType": "STOP"
+   }
+  },
+  {
+   "id": "runner.clearAsking",
+   "sourceId": "runner.asking",
+   "targetId": "runner.choose",
+   "data": {
+    "eventType": "CLEAR"
+   }
+  },
+  {
+   "id": "runner.follow",
+   "sourceId": "runner.ended",
+   "targetId": "runner.running",
+   "data": {
+    "guard": {
+     "type": "hasTextAndFinishedContinuing"
+    },
+    "eventType": "FOLLOW_UP",
+    "description": "A finished session that can continue accepts the follow-up on the same session"
+   }
+  },
+  {
+   "id": "runner.followClosed",
+   "sourceId": "runner.ended",
+   "targetId": "runner.ended",
+   "data": {
+    "guard": {
+     "type": "hasTextAndClosed"
+    },
+    "eventType": "FOLLOW_UP",
+    "description": "The session has ended. Start a new one."
+   }
+  },
+  {
+   "id": "runner.followOnce",
+   "sourceId": "runner.ended",
+   "targetId": "runner.ended",
+   "data": {
+    "guard": {
+     "type": "hasText"
+    },
+    "eventType": "FOLLOW_UP",
+    "description": "This run has ended. Run it again to send more."
+   }
+  },
+  {
+   "id": "runner.followEmpty",
+   "sourceId": "runner.ended",
+   "targetId": "runner.ended",
+   "data": {
+    "eventType": "FOLLOW_UP",
+    "description": "An empty follow-up is not sent"
+   }
+  },
+  {
+   "id": "runner.again",
+   "sourceId": "runner.ended",
+   "targetId": "runner.ready",
+   "data": {
+    "guard": {
+     "type": "startSucceeded"
+    },
+    "eventType": "RUN_AGAIN",
+    "description": "Run again starts the same agent. Shown only when the thread is not open."
+   }
+  },
+  {
+   "id": "runner.againFailed",
+   "sourceId": "runner.ended",
+   "targetId": "runner.choose",
+   "data": {
+    "eventType": "RUN_AGAIN",
+    "description": "Run again failed and left no session"
+   }
+  },
+  {
+   "id": "runner.clearEnded",
+   "sourceId": "runner.ended",
+   "targetId": "runner.choose",
+   "data": {
+    "eventType": "CLEAR"
+   }
+  },
+  {
+   "id": "runner.idle",
+   "sourceId": "runner.ended",
+   "targetId": "runner.ended",
+   "data": {
+    "guard": {
+     "type": "sessionCanContinue"
+    },
+    "eventType": "xstate.after.600000.runner.ended",
+    "description": "After ten minutes an idle continuable session closes"
+   }
+  }
+ ],
+ "data": {},
+ "tags": [
+  "stately.estimated"
+ ],
+ "layout": null,
+ "annotations": []
+}

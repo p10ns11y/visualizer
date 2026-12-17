@@ -1,0 +1,10 @@
+stateDiagram-v2
+  [*] --> idle
+  state "idle" as idle
+  state "pending" as pending
+  idle --> pending : DESTRUCTIVE
+  idle --> idle : IMMEDIATE
+  pending --> idle : YES
+  pending --> idle : NO
+  pending --> idle : BOARD_CHANGED
+  style pending fill:yellow
