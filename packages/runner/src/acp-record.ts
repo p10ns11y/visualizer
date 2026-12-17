@@ -1,5 +1,6 @@
 import { appendFileSync } from "node:fs";
-import { homedir, userInfo } from "node:os";
+import { hostname, homedir, userInfo } from "node:os";
+import { HOST_ALIASES, type HostAlias } from "@p10ns11y/sdk";
 
 const SECRET_NAME = /secret|token|key|password|credential|auth|cookie|private/i;
 const SKIP_NAME = new Set(["PATH", "HOME", "SHELL", "TERM", "LANG", "LC_ALL", "USER", "LOGNAME", "NODE_ENV", "TMPDIR", "TMP", "TEMP", "PWD", "OLDPWD"]);
@@ -35,20 +36,80 @@ function replaceAll(value: string, needle: string, replacement: string): string 
   return value.split(needle).join(replacement);
 }
 
-function redactString(value: string, secrets: readonly string[], home: string, username: string): string {
+const RESERVED_HOSTS = new Set(["localhost", "broadcasthost", "ip6-localhost", "ip6-loopback"]);
+
+function isAlias(value: string): value is HostAlias {
+  return (HOST_ALIASES as readonly string[]).includes(value);
+}
+
+function looksLikeHost(name: string): boolean {
+  if (name.length < 4 || name.length > 253) return false;
+  const lower = name.toLowerCase();
+  if (RESERVED_HOSTS.has(lower) || isAlias(name)) return false;
+  if (/^\d{1,3}(\.\d{1,3}){3}$/.test(name)) return false;
+  if (name.includes("/") || name.includes("\\")) return false;
+  return true;
+}
+
+function hostPairs(env: NodeJS.ProcessEnv, hosts: Readonly<Record<string, HostAlias>>): [string, string][] {
+  const found = new Map<string, string>();
+  const add = (name: string, alias: string) => {
+    const trimmed = name.trim();
+    if (!looksLikeHost(trimmed) || !isAlias(alias)) return;
+    found.set(trimmed, alias);
+  };
+  for (const [name, alias] of Object.entries(hosts)) add(name, alias);
+  const listed = env.VISUALIZER_HOST_ALIASES;
+  if (typeof listed === "string") {
+    for (const part of listed.split(",")) {
+      const eq = part.indexOf("=");
+      if (eq <= 0) continue;
+      add(part.slice(0, eq), part.slice(eq + 1).trim());
+    }
+  }
+  try {
+    const current = hostname();
+    const configured = env.VISUALIZER_MACHINE;
+    add(current, isAlias(configured ?? "") ? configured ?? "box" : "box");
+  } catch {
+    // A missing host name still lets the rest of the line be recorded.
+  }
+  return [...found.entries()].sort((a, b) => b[0].length - a[0].length);
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function replaceHost(value: string, name: string, alias: string): string {
+  if (name.length === 0) return value;
+  return value.replace(new RegExp(`(?<![A-Za-z0-9])${escapeRegExp(name)}(?![A-Za-z0-9])`, "g"), alias);
+}
+
+function redactString(value: string, secrets: readonly string[], hosts: readonly [string, string][], home: string, username: string): string {
   let out = value;
   for (const secret of secrets) out = replaceAll(out, secret, "[redacted]");
   for (const form of identityForms(home)) out = replaceAll(out, form, "~");
+  for (const [name, alias] of hosts) {
+    for (const form of identityForms(name)) out = replaceHost(out, form, alias);
+  }
   if (username.length >= 3) {
     for (const form of identityForms(username)) out = replaceAll(out, form, "<user>");
   }
   return out;
 }
 
-export function redactForRecord(value: unknown, env: NodeJS.ProcessEnv = process.env, home = homedir(), username = userInfo().username): unknown {
+export function redactForRecord(
+  value: unknown,
+  env: NodeJS.ProcessEnv = process.env,
+  home = homedir(),
+  username = userInfo().username,
+  hosts: Readonly<Record<string, HostAlias>> = {},
+): unknown {
   const secrets = secretValues(env, home, username);
+  const pairs = hostPairs(env, hosts);
   const walk = (item: unknown): unknown => {
-    if (typeof item === "string") return redactString(item, secrets, home, username);
+    if (typeof item === "string") return redactString(item, secrets, pairs, home, username);
     if (Array.isArray(item)) return item.map((entry) => walk(entry));
     if (!isRecord(item)) return item;
     const out: Record<string, unknown> = {};

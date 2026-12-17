@@ -69,6 +69,40 @@ describe("ACP recorder", () => {
     expect(JSON.stringify(result)).not.toContain(markValue);
   });
 
+  it("redacts token, key, password, cookie and Authorization values", () => {
+    const home = fakeHome("place");
+    const fake = "x".repeat(16);
+    expect(
+      redactForRecord(
+        {
+          Authorization: "Bearer abcdefghijklmnop",
+          cookie: "session=abcdefghij",
+          password: fake,
+          token: fake,
+          api_key: fake,
+        },
+        {},
+        home,
+        "patron",
+      ),
+    ).toEqual({
+      Authorization: "[redacted]",
+      cookie: "[redacted]",
+      password: "[redacted]",
+      token: "[redacted]",
+      api_key: "[redacted]",
+    });
+  });
+
+  it("maps a configured host name onto an alias", () => {
+    const home = fakeHome("place");
+    const host = "workstation-alpha";
+    expect(redactForRecord({ note: `on ${host} and ${home}/notes` }, {}, home, "patron", { [host]: "laptop-1" })).toEqual({
+      note: "on laptop-1 and ~/notes",
+    });
+    expect(redactForRecord({ note: "supernova and nova" }, {}, home, "patron", { nova: "box" })).toEqual({ note: "supernova and box" });
+  });
+
   it("replaces a URL-encoded username and leaves a username shorter than 3 characters", () => {
     const username = "lap user";
     const encoded = encodeURIComponent(username);

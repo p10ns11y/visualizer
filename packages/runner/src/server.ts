@@ -6,6 +6,7 @@ import { MODES, type Adapter, type Mode, type PromptImage } from "./adapter";
 import { toAgUi, type AgUiFrame } from "./agui";
 import { shotPath } from "./capture";
 import { REPLAY_ID, isHarnessId, type HarnessCard } from "./harness";
+import { admitPin, collectHistory, HistoryLog, isDay, readThread, resolveDataDir, savePin, withinHistoryRange, type HistoryPaths } from "./history";
 import { Runner, type LogEntry } from "./runner";
 
 export type AdapterFactory = () => Adapter;
@@ -70,10 +71,11 @@ function send(response: ServerResponse, status: number, body: unknown): void {
 export type RunnerRoutes = {
   handle(request: IncomingMessage, response: ServerResponse, path: string): Promise<boolean>;
   close(): Promise<void>;
+  flushed(): Promise<void>;
   readonly runner: Runner | undefined;
 };
 
-export type RunnerCatalog = { harnesses?: () => Promise<readonly HarnessCard[]>; idleMs?: number };
+export type RunnerCatalog = { harnesses?: () => Promise<readonly HarnessCard[]>; idleMs?: number; history?: HistoryPaths };
 
 const IDLE_MS = 10 * 60 * 1000;
 
@@ -88,10 +90,47 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
   let runner: Runner | undefined;
   let agent: string | undefined;
   let threadId = "";
+  let runId = "pending";
   let threads = 0;
   let idle: ReturnType<typeof setTimeout> | undefined;
   const idleMs = catalog.idleMs ?? IDLE_MS;
   const streams = new Set<ServerResponse>();
+  const history = new HistoryLog(catalog.history ?? {}, log);
+
+  function historyPaths(): HistoryPaths {
+    const env = catalog.history?.env ?? process.env;
+    return {
+      ...catalog.history,
+      env,
+      decisionsPath: catalog.history?.decisionsPath ?? env.VISUALIZER_DECISIONS_PATH,
+      pulsesPath: catalog.history?.pulsesPath ?? env.VISUALIZER_PULSES_PATH,
+      notesPath: catalog.history?.notesPath ?? env.VISUALIZER_NOTES_PATH,
+    };
+  }
+
+  function recordLine(speaker: string, frame: AgUiFrame | { type: "PERSON_PROMPT"; text: string; imageCount: number }): void {
+    if (!agent || !threadId) return;
+    history.append({
+      v: 1,
+      at: new Date().toISOString(),
+      threadId,
+      runId,
+      agent,
+      ...(isHarnessId(agent) ? { harness: agent } : {}),
+      speaker,
+      frame,
+    });
+  }
+
+  function recordFrame(frame: AgUiFrame): void {
+    if (frame.type === "STATE_SNAPSHOT" || !agent || !threadId) return;
+    if (frame.type === "RUN_STARTED" || frame.type === "RUN_FINISHED") runId = frame.runId;
+    recordLine(runner?.label ?? agent, frame);
+  }
+
+  function recordPerson(text: string, imageCount: number): void {
+    recordLine("person", { type: "PERSON_PROMPT", text, imageCount });
+  }
 
   function clearIdle(): void {
     if (!idle) return;
@@ -119,6 +158,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
     for (const payload of payloads) {
       const frame = frameOf(payload);
       for (const stream of streams) stream.write(frame);
+      recordFrame(payload);
     }
   }
 
@@ -147,6 +187,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       await runner?.stop();
       const next = new Runner(factory(), { mode: input.data.mode as Mode | undefined, log });
       const thread = `${input.data.agent}-${++threads}`;
+      runId = "pending";
       next.subscribe((event) => {
         if (runner !== next) return;
         if (event.type === "RUN_STARTED") clearIdle();
@@ -213,6 +254,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
         return [409, { error: "This run has ended. Run it again to send more." }];
       }
     }
+    recordPerson(text, images.length);
     void current.prompt(text, images).catch((error: unknown) => log({ level: "warn", msg: "prompt failed", detail: String(error) }));
     return [202, { ok: true }];
   }
@@ -261,6 +303,35 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
         request.on("close", () => streams.delete(response));
         return true;
       }
+      if (request.method === "GET" && path === "/runner/history") {
+        const url = new URL(request.url ?? "/", "http://127.0.0.1");
+        const from = url.searchParams.get("from") ?? "";
+        const to = url.searchParams.get("to") ?? "";
+        if (!isDay(from) || !isDay(to) || from > to) {
+          send(response, 400, { error: "from and to must be YYYY-MM-DD, with from on or before to" });
+          return true;
+        }
+        if (!withinHistoryRange(from, to)) {
+          send(response, 400, { error: "from and to span at most 62 days" });
+          return true;
+        }
+        const source = url.searchParams.get("source") ?? undefined;
+        await history.flush();
+        send(response, 200, collectHistory({ from, to, source }, historyPaths()));
+        return true;
+      }
+      if (request.method === "GET" && path === "/runner/history/thread") {
+        const url = new URL(request.url ?? "/", "http://127.0.0.1");
+        const id = url.searchParams.get("id") ?? "";
+        if (!id) {
+          send(response, 400, { error: "id is required" });
+          return true;
+        }
+        const cursor = url.searchParams.get("cursor") ?? undefined;
+        await history.flush();
+        send(response, 200, readThread(id, cursor, historyPaths()));
+        return true;
+      }
       if (request.method === "GET" && path === "/runner/agents") {
         const listed = listedAgents(Object.keys(agents));
         send(response, 200, { agents: listed, harnesses: (await catalog.harnesses?.()) ?? [] });
@@ -297,6 +368,22 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
         send(response, status, payload);
         return true;
       }
+      if (path === "/runner/history/pin") {
+        const admitted = await admitPin(bytes);
+        if (!admitted.ok) {
+          log({ level: "warn", msg: "runner.rejected", detail: admitted.reason });
+          send(response, 400, { error: "pin was rejected" });
+          return true;
+        }
+        const dir = historyPaths().dataDir ?? resolveDataDir(historyPaths().env);
+        const saved = savePin(dir, admitted.value.id, admitted.value.pinned, log);
+        if (saved !== "written") {
+          send(response, 500, { error: "pin could not be saved" });
+          return true;
+        }
+        send(response, 200, admitted.value);
+        return true;
+      }
       let body: unknown;
       try {
         const text = Buffer.from(bytes).toString("utf8");
@@ -309,9 +396,13 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       send(response, status, payload);
       return true;
     },
+    flushed() {
+      return history.flush();
+    },
     async close() {
       clearIdle();
       await runner?.stop();
+      await history.flush();
       for (const stream of streams) stream.end();
       streams.clear();
     },
