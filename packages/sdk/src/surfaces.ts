@@ -175,3 +175,20 @@ export type Variant = "compact" | "full";
 export function variantFor(role: DeviceRole): Variant {
   return role === "mobile" ? "compact" : "full";
 }
+
+export const A2UI_CATALOG_VERSION = "0.9.1";
+
+export function a2uiCatalog(): {
+  catalogVersion: string;
+  components: Record<string, { roles: DeviceRole[]; interactive: boolean; minTargetPx: number; schema: unknown }>;
+} {
+  return {
+    catalogVersion: A2UI_CATALOG_VERSION,
+    components: Object.fromEntries(
+      COMPONENT_NAMES.map((name) => {
+        const meta = CATALOG[name];
+        return [name, { roles: [...meta.roles], interactive: meta.interactive, minTargetPx: meta.minTargetPx, schema: z.toJSONSchema(SCHEMAS[name], { io: "input" }) }];
+      }),
+    ),
+  };
+}

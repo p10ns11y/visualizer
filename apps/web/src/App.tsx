@@ -11,19 +11,25 @@ import {
   applyDismiss,
   applyFlow,
   applyModel,
+  applyOp,
   applyPick,
   applyPrompt,
   applySetItems,
   applySheet,
   applyWords,
+  confirmLine,
   emptySnapshot,
   handoffOf,
   isAppType,
+  needsConfirm,
   orderedTypes,
+  parseOp,
   restoreSession,
+  saidOf,
   startPhase,
   type AppType,
   type Flow,
+  type OpCall,
   type Phase,
   type Snapshot,
 } from "@p10ns11y/sdk";
@@ -340,6 +346,29 @@ export function App() {
   // The browser's own agent gets the board's commands through WebMCP (see webmcp.ts).
   const stateRef = useRef(state);
   stateRef.current = state;
+  function onBoard(call: OpCall, kind: "op" | "confirm"): string {
+    const parsed = parseOp(call.name, call.input);
+    if (!parsed.ok) return parsed.error;
+    if (kind === "confirm" || needsConfirm(parsed.call)) {
+      voice.hold(parsed.call);
+      return confirmLine(parsed.call);
+    }
+    const before = stateRef.current;
+    const result = applyOp(before, parsed.call, "human");
+    if (result.error) {
+      setStatus(result.error);
+      return result.error;
+    }
+    if (result.state !== before) {
+      quietUndo.current = true;
+      setUndo(before);
+      stateRef.current = result.state;
+      setState(result.state);
+    }
+    const said = saidOf(parsed.call, "human");
+    setStatus(said);
+    return said;
+  }
   const [agentAsk, setAgentAsk] = useState<{ sentence: string; answer: (yes: boolean) => void } | null>(null);
   useEffect(
     () =>
@@ -1031,7 +1060,7 @@ export function App() {
 
       {!state.type && harnessOpen ? (
         <div className="flex min-h-0 flex-1">
-          <RunnerPanel handoff={handoffOf(state).json} images={boardImages(state)} prompt={state.text} full backLabel="Back to the start" deviceRole={role} onFull={() => setHarnessOpen(false)} />
+          <RunnerPanel handoff={handoffOf(state).json} images={boardImages(state)} prompt={state.text} full backLabel="Back to the start" deviceRole={role} onFull={() => setHarnessOpen(false)} onBoard={onBoard} />
         </div>
       ) : null}
 
@@ -1272,7 +1301,7 @@ export function App() {
               className={cn("flex min-h-0 shrink-0 max-md:h-[42vh] max-md:w-full", full && "flex-1 max-md:h-auto")}
               style={{ width: narrow || full ? undefined : sidebarPx }}
             >
-              {agentOpen ? <RunnerPanel handoff={handoffOf(state).json} images={boardImages(state)} prompt={state.text} full={agentFull} deviceRole={role} onFull={setAgentFull} /> : (
+              {agentOpen ? <RunnerPanel handoff={handoffOf(state).json} images={boardImages(state)} prompt={state.text} full={agentFull} deviceRole={role} onFull={setAgentFull} onBoard={onBoard} /> : (
               <Sidebar
                 state={state}
                 onAnswer={(id, choice, by) => commit(applyAnswer(state, id, choice, by))}

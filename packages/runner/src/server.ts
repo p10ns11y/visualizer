@@ -1,7 +1,8 @@
 import { createReadStream, existsSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { admitAction, replyPrompt, routeSurfaceAction } from "@p10ns11y/sdk";
 import { z } from "zod";
-import { MODES, type Adapter, type Mode } from "./adapter";
+import { MODES, type Adapter, type Mode, type PromptImage } from "./adapter";
 import { toAgUi, type AgUiFrame } from "./agui";
 import { shotPath } from "./capture";
 import { REPLAY_ID, isHarnessId, type HarnessCard } from "./harness";
@@ -23,7 +24,7 @@ const ModeBody = z.object({ mode: z.enum(MODES) });
 // Room for a handoff plus up to eight board pictures.
 const BODY_LIMIT = 24 * 1024 * 1024;
 
-async function readJson(request: IncomingMessage): Promise<unknown> {
+async function readBytes(request: IncomingMessage): Promise<Uint8Array> {
   let size = 0;
   const chunks: Buffer[] = [];
   for await (const chunk of request) {
@@ -32,7 +33,7 @@ async function readJson(request: IncomingMessage): Promise<unknown> {
     if (size > BODY_LIMIT) throw new Error("body too large");
     chunks.push(buffer);
   }
-  return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
+  return Buffer.concat(chunks);
 }
 
 function send(response: ServerResponse, status: number, body: unknown): void {
@@ -156,20 +157,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
     if (path === "/runner/prompt") {
       const input = Prompt.safeParse(body);
       if (!input.success) return [400, { error: "text is required" }];
-      if (runner.session.status === "running") return [409, { error: "The agent is still working. Wait for it, or stop it." }];
-      if (runner.session.status !== "idle") {
-        if (runner.session.status === "finished" && runner.continues()) {
-          runner.archive();
-          clearIdle();
-          broadcast(stateFrame());
-        } else if (runner.follow() === "closed") {
-          return [409, { error: "session ended, start new" }];
-        } else {
-          return [409, { error: "This run has ended. Run it again to send more." }];
-        }
-      }
-      void runner.prompt(input.data.text, input.data.images).catch((error: unknown) => log({ level: "warn", msg: "prompt failed", detail: String(error) }));
-      return [202, { ok: true }];
+      return queuePrompt(runner, input.data.text, input.data.images);
     }
     if (path === "/runner/answer") {
       const input = Answer.safeParse(body);
@@ -189,6 +177,41 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       return [200, snapshot()];
     }
     return [404, { error: "Unknown runner route" }];
+  }
+
+  function queuePrompt(current: Runner, text: string, images: PromptImage[] = []): [number, unknown] {
+    if (current.session.status === "running") return [409, { error: "The agent is still working. Wait for it, or stop it." }];
+    if (current.session.status !== "idle") {
+      if (current.session.status === "finished" && current.continues()) {
+        current.archive();
+        clearIdle();
+        broadcast(stateFrame());
+      } else if (current.follow() === "closed") {
+        return [409, { error: "session ended, start new" }];
+      } else {
+        return [409, { error: "This run has ended. Run it again to send more." }];
+      }
+    }
+    void current.prompt(text, images).catch((error: unknown) => log({ level: "warn", msg: "prompt failed", detail: String(error) }));
+    return [202, { ok: true }];
+  }
+
+  async function postAction(bytes: Uint8Array): Promise<[number, unknown]> {
+    const admitted = await admitAction(bytes);
+    if (!admitted.ok) {
+      if (runner) runner.noteRejection(admitted.reason);
+      else log({ level: "warn", msg: "runner.rejected", detail: admitted.reason });
+      return [400, { kind: "rejected", reason: admitted.reason }];
+    }
+    if (!runner) return [409, { error: "Start a session first" }];
+    const surface = runner.session.surfaces.find((item) => item.surfaceId === admitted.body.surfaceId);
+    if (!surface) return [200, { kind: "rejected", reason: "That surface is not in this session." }];
+    const verdict = routeSurfaceAction(surface, admitted.body.action);
+    if (verdict.kind !== "reply") return [200, verdict];
+    const text = replyPrompt(verdict.name, verdict.context);
+    if (text.length > 20000) return [400, { kind: "rejected", reason: "That reply is too long to send." }];
+    const [status, payload] = queuePrompt(runner, text);
+    return status === 202 ? [200, verdict] : [status, payload];
   }
 
   return {
@@ -223,9 +246,22 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
         send(response, 405, { error: "POST only" });
         return true;
       }
+      let bytes: Uint8Array;
+      try {
+        bytes = await readBytes(request);
+      } catch {
+        send(response, 400, { error: "Body must be JSON under 24 MB" });
+        return true;
+      }
+      if (path === "/runner/action") {
+        const [status, payload] = await postAction(bytes);
+        send(response, status, payload);
+        return true;
+      }
       let body: unknown;
       try {
-        body = await readJson(request);
+        const text = Buffer.from(bytes).toString("utf8");
+        body = JSON.parse(text || "{}");
       } catch {
         send(response, 400, { error: "Body must be JSON under 24 MB" });
         return true;
