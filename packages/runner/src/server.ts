@@ -50,6 +50,13 @@ export type RunnerCatalog = { harnesses?: () => Promise<readonly HarnessCard[]>;
 
 const IDLE_MS = 10 * 60 * 1000;
 
+export function listedAgents(names: readonly string[]): string[] {
+  const listed = names.filter((name) => !isHarnessId(name) && name !== REPLAY_ID);
+  const grokAt = listed.indexOf("grok");
+  if (grokAt <= 0) return listed;
+  return ["grok", ...listed.slice(0, grokAt), ...listed.slice(grokAt + 1)];
+}
+
 export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: (entry: LogEntry) => void = () => {}, catalog: RunnerCatalog = {}): RunnerRoutes {
   let runner: Runner | undefined;
   let agent: string | undefined;
@@ -198,7 +205,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
         return true;
       }
       if (request.method === "GET" && path === "/runner/agents") {
-        const listed = Object.keys(agents).filter((name) => !isHarnessId(name) && name !== REPLAY_ID);
+        const listed = listedAgents(Object.keys(agents));
         send(response, 200, { agents: listed, harnesses: (await catalog.harnesses?.()) ?? [] });
         return true;
       }
