@@ -215,7 +215,9 @@ describe("live ACP harness", () => {
     expect(said).toContain("board refused");
     expect(said).not.toContain("unwrapped outcome");
     expect(said).not.toContain("drew outside");
-    expect(runner.session.approvals).toHaveLength(0);
+    expect(runner.session.approvals).toEqual([
+      expect.objectContaining({ state: "declined", by: "mode", lane: "rule", verdict: "reject" }),
+    ]);
     await runner.stop();
   });
 

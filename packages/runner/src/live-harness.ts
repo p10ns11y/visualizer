@@ -96,7 +96,6 @@ export class LiveHarness implements Adapter {
     this.scratch = mkdtempSync(join(tmpdir(), "visualizer-"));
     this.#inner = new AcpAdapter({ ...agent, label: target.label }, this.scratch, {
       setupTimeoutMs: options.setupTimeoutMs,
-      denyOutsideDesign: true,
     });
     this.capabilities = { label: `${target.label} · live`, modes: ["supervised", "autoEdits", "full"] };
   }

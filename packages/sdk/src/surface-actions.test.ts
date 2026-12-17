@@ -5,6 +5,7 @@ import {
   ADMIT_BYTE_CAP,
   admitAction,
   admitAndRouteAction,
+  admitJson,
   admitSurface,
   replyPrompt,
   routeSurfaceAction,
@@ -107,6 +108,12 @@ describe("admit", () => {
     expect((await admitAction(encoder.encode("<<<"))).ok).toBe(false);
     expect((await admitAction(new Uint8Array(ADMIT_BYTE_CAP + 1))).ok).toBe(false);
     expect((await admitAction(encode({ surfaceId: "", action: {} }))).ok).toBe(false);
+    const read = (value: unknown) =>
+      value && typeof value === "object" && "ok" in value ? { ok: true as const, value } : { ok: false as const, reason: "no" };
+    expect((await admitJson(encoder.encode(JSON.stringify({ ok: 1 })), read)).ok).toBe(true);
+    expect((await admitJson(encoder.encode("<<<"), read)).ok).toBe(false);
+    expect((await admitJson(new Uint8Array(ADMIT_BYTE_CAP + 1), read)).ok).toBe(false);
+    expect((await admitJson(encoder.encode("[]"), read)).ok).toBe(false);
   });
 
   it("does not route a payload admit rejected", async () => {

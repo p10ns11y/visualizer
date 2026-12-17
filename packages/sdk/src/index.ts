@@ -85,6 +85,7 @@ export {
   ADMIT_BYTE_CAP,
   admitAction,
   admitAndRouteAction,
+  admitJson,
   admitSurface,
   replyPrompt,
   routeSurfaceAction,

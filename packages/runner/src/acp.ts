@@ -6,7 +6,6 @@ import { createInterface } from "node:readline";
 import { recordSessionUpdate } from "./acp-record";
 import { createAcpTranslator, type Permission } from "./acp-translate";
 import type { Adapter, Capabilities, PromptImage, Sink } from "./adapter";
-import { isOutsideDesignRequest } from "./workflow-report";
 
 export type AcpAgent = { label: string; command: string; args: readonly string[] };
 
@@ -56,13 +55,11 @@ export class AcpAdapter implements Adapter {
   #signInMethods = 0;
   #loadSession = false;
   readonly #setupTimeoutMs: number;
-  readonly #denyOutsideDesign: boolean;
 
-  constructor(agent: AcpAgent, cwd: string, options: { setupTimeoutMs?: number; denyOutsideDesign?: boolean } = {}) {
+  constructor(agent: AcpAgent, cwd: string, options: { setupTimeoutMs?: number } = {}) {
     this.#agent = agent;
     this.#cwd = cwd;
     this.#setupTimeoutMs = options.setupTimeoutMs ?? SETUP_TIMEOUT_MS;
-    this.#denyOutsideDesign = options.denyOutsideDesign ?? false;
     this.capabilities = { label: agent.label, modes: ["supervised", "autoEdits", "full"] };
   }
 
@@ -153,10 +150,6 @@ export class AcpAdapter implements Adapter {
       return;
     }
     const { events, permission } = this.#translator.fromAgent(message);
-    if (permission && this.#denyOutsideDesign && isOutsideDesignRequest(message)) {
-      this.#send({ jsonrpc: "2.0", id: permission.rpcId, result: permissionResult(permission, false) });
-      return;
-    }
     if (permission) this.#permissions.set(permission.requestId, permission);
     else if (rpc.method !== undefined && rpc.id !== undefined) {
       this.#send({ jsonrpc: "2.0", id: rpc.id, error: { code: -32601, message: "Not supported by this client" } });

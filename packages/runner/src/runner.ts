@@ -1,6 +1,7 @@
 import { admitSurface } from "@p10ns11y/sdk";
 import type { Adapter, Mode, PromptImage } from "./adapter";
-import { parseEvent, type AgUiEvent } from "./events";
+import { admitApproval, classify, decisionInput, humanDecision, noTieBreak, type TieBreak } from "./decision";
+import { parseEvent, type AgUiEvent, type Decision } from "./events";
 import { isOpen, reduce, setMode, startSession, type Message, type Session } from "./session";
 
 export type RunTurn = {
@@ -14,7 +15,7 @@ export type Thread = "open" | "closed" | "once";
 
 export type LogEntry = { level: "debug" | "info" | "warn"; msg: string; detail?: string };
 
-export type RunnerOptions = { mode?: Mode; log?: (entry: LogEntry) => void };
+export type RunnerOptions = { mode?: Mode; log?: (entry: LogEntry) => void; tieBreak?: TieBreak };
 
 export class Runner {
   #session: Session;
@@ -28,10 +29,12 @@ export class Runner {
   readonly #adapter: Adapter;
   readonly #listeners = new Set<(event: AgUiEvent, session: Session) => void>();
   readonly #log: (entry: LogEntry) => void;
+  readonly #tieBreak: TieBreak;
 
   constructor(adapter: Adapter, options: RunnerOptions = {}) {
     this.#adapter = adapter;
     this.#log = options.log ?? (() => {});
+    this.#tieBreak = options.tieBreak ?? noTieBreak;
     this.#session = startSession(adapter.capabilities, options.mode);
   }
 
@@ -99,7 +102,7 @@ export class Runner {
   }
 
   ingest(raw: unknown): void {
-    if (this.#queued === 0 && !looksLikeSurface(raw)) {
+    if (this.#queued === 0 && !needsQueue(raw)) {
       this.#applyParsed(raw);
       return;
     }
@@ -123,7 +126,9 @@ export class Runner {
   answer(requestId: string, allow: boolean): boolean {
     const approval = this.#session.approvals.find((a) => a.requestId === requestId);
     if (approval?.state !== "pending") return false;
-    this.#apply({ type: "APPROVAL_RESOLVED", requestId, outcome: allow ? "allowed" : "declined" });
+    const decision = humanDecision(allow);
+    this.#logDecision(requestId, decision);
+    this.#apply({ type: "APPROVAL_RESOLVED", requestId, outcome: allow ? "allowed" : "declined", decision });
     this.#adapter.answer(requestId, allow);
     return true;
   }
@@ -151,6 +156,10 @@ export class Runner {
 
   async #take(raw: unknown): Promise<void> {
     try {
+      if (looksLikeApproval(raw)) {
+        await this.#takeApproval(raw);
+        return;
+      }
       if (looksLikeSurface(raw)) {
         const admitted = await admitSurface(raw);
         if (!admitted.ok) {
@@ -165,6 +174,31 @@ export class Runner {
     }
   }
 
+  async #takeApproval(raw: unknown): Promise<void> {
+    const admitted = await admitApproval(raw);
+    if (!admitted.ok) {
+      this.noteRejection(admitted.reason);
+      return;
+    }
+    const request = admitted.request;
+    if (!isOpen(this.#session) || this.#session.approvals.some((a) => a.requestId === request.requestId)) return;
+    const decision = await classify(decisionInput(request, { agent: this.label, mode: this.#session.mode }), this.#tieBreak);
+    this.#logDecision(request.requestId, decision);
+    this.#apply({ ...request, decision });
+    const approval = this.#session.approvals.find((a) => a.requestId === request.requestId);
+    if (approval?.by !== "mode") return;
+    if (approval.state === "allowed") this.#adapter.answer(request.requestId, true);
+    else if (approval.state === "declined") this.#adapter.answer(request.requestId, false);
+  }
+
+  #logDecision(requestId: string, decision: Decision): void {
+    this.#log({
+      level: "info",
+      msg: "decision",
+      detail: JSON.stringify({ requestId, verdict: decision.verdict, lane: decision.lane, reason: decision.reason }),
+    });
+  }
+
   #applyParsed(raw: unknown): void {
     const result = parseEvent(raw);
     if (!result.ok) {
@@ -176,11 +210,7 @@ export class Runner {
       this.#log({ level: "debug", msg: event.message });
       return;
     }
-    const isNew = event.type === "APPROVAL_REQUEST" && !this.#session.approvals.some((a) => a.requestId === event.requestId);
     this.#apply(event);
-    if (!isNew || event.type !== "APPROVAL_REQUEST") return;
-    const approval = this.#session.approvals.find((a) => a.requestId === event.requestId);
-    if (approval?.by === "mode" && approval.state === "allowed") this.#adapter.answer(event.requestId, true);
   }
 
   #apply(event: AgUiEvent): void {
@@ -191,4 +221,12 @@ export class Runner {
 
 function looksLikeSurface(raw: unknown): boolean {
   return typeof raw === "object" && raw !== null && (raw as { type?: unknown }).type === "A2UI_SURFACE";
+}
+
+function looksLikeApproval(raw: unknown): boolean {
+  return typeof raw === "object" && raw !== null && (raw as { type?: unknown }).type === "APPROVAL_REQUEST";
+}
+
+function needsQueue(raw: unknown): boolean {
+  return looksLikeSurface(raw) || looksLikeApproval(raw);
 }
