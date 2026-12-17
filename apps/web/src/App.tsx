@@ -203,7 +203,6 @@ function logLabel(event: string): string {
   }
 }
 
-// Excalidraw's dark theme inverts the canvas, so it always gets the light gem card and ink.
 type Suggestion = { label: string; command: string; fill?: boolean };
 
 // The board's pictures as the runner sends them: base64 without the data: prefix.
@@ -257,7 +256,14 @@ function sheetName(state: Snapshot): string {
 const PILL_BUTTON =
   "h-7 gap-1.5 rounded-full border-phase/30 bg-card/70 px-2.5 text-xs text-phase shadow-xs hover:border-phase/60 hover:bg-card hover:text-phase aria-expanded:border-phase aria-expanded:bg-phase aria-expanded:text-primary-foreground";
 
-const CANVAS = { ink: "#1f1b16", paper: "#fff9f0" } as const;
+// Excalidraw's dark theme inverts the canvas, so ink and paper stay on the light tokens.
+function canvasPalette(): { ink: string; paper: string } {
+  const style = getComputedStyle(document.documentElement);
+  return {
+    ink: style.getPropertyValue("--canvas-ink").trim(),
+    paper: style.getPropertyValue("--canvas-paper").trim(),
+  };
+}
 
 function isNarrow(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(max-width: 720px)").matches;
@@ -951,7 +957,7 @@ export function App() {
   const canDictate = "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
   const appearance = resolvedAppearance();
   void schemeEpoch;
-  const { ink, paper } = CANVAS;
+  const { ink, paper } = canvasPalette();
 
   function withoutExamples(snapshot: Snapshot): Snapshot {
     return { ...snapshot, items: snapshot.items.filter((item) => !item.id.startsWith("ex-")) };
