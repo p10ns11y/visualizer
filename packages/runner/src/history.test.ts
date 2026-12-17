@@ -7,7 +7,7 @@ import { ADMIT_BYTE_CAP, dayKey, historyLineSchema, mapRunnerLines } from "@p10n
 import fc from "fast-check";
 import { ACP_SESSION } from "./acp-session.fixture";
 import { checkRequest } from "./guard";
-import { appendHistoryLine, collectHistory, historyMonthFile, isDay, monthsOverlapping, readRunnerFiles, resolveDataDir } from "./history";
+import { admitPin, appendHistoryLine, collectHistory, historyMonthFile, inclusiveDays, isDay, monthsOverlapping, pinsFile, readRunnerFiles, readThread, resolveDataDir, savePin, shiftDay, withinHistoryRange } from "./history";
 import { ReplayAdapter } from "./replay";
 import { createRunnerRoutes, type RunnerRoutes } from "./server";
 
@@ -181,6 +181,71 @@ describe("history sources", () => {
     writeFileSync(pulses, "{");
     expect(collectHistory({ from: "2026-12-01", to: "2026-12-02", source: "pulse" }, { dataDir, ...identity, pulsesPath: pulses }).partial).toEqual([{ source: "pulse", reason: "pulse pack is not JSON" }]);
     expect(collectHistory({ from: "2026-12-01", to: "2026-12-02", source: "board" }, { dataDir, ...identity }).partial).toEqual([{ source: "board", reason: "that source is not read by this route" }]);
+    const hidden = collectHistory({ from: "2026-12-01", to: "2026-12-02", source: "../secret" }, { dataDir, ...identity });
+    expect(JSON.stringify(hidden.partial)).not.toContain("secret");
+    expect(hidden.partial.every((item) => isPlain(item.reason))).toBe(true);
+    writeFileSync(pinsFile(dataDir), `{ ${root}`);
+    const broken = collectHistory({ from: "2026-12-01", to: "2026-12-02", source: "runner" }, { dataDir, ...identity });
+    expect(broken.partial.map((item) => item.reason)).toEqual(["history is missing", "pins could not be read"]);
+    expect(JSON.stringify(broken.partial)).not.toContain(root);
+  });
+});
+
+function isPlain(reason: string): boolean {
+  return reason.length > 0 && reason.length <= 80 && !/[/\\~]/.test(reason) && reason === reason.toLowerCase();
+}
+
+describe("history range, pins and thread pages", () => {
+  it("counts inclusive days and stops after 62", () => {
+    expect(inclusiveDays("2026-01-01", "2026-03-03")).toBe(62);
+    expect(withinHistoryRange("2026-01-01", "2026-03-03")).toBe(true);
+    expect(inclusiveDays("2026-01-01", "2026-03-04")).toBe(63);
+    expect(withinHistoryRange("2026-01-01", "2026-03-04")).toBe(false);
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 800 }), fc.integer({ min: 0, max: 120 }), (start, span) => {
+        const from = shiftDay("2020-01-01", start);
+        const to = shiftDay(from, span);
+        return inclusiveDays(from, to) === span + 1 && withinHistoryRange(from, to) === span <= 61;
+      }),
+    );
+  });
+
+  it("stores a pin under the data dir and marks the event", async () => {
+    const dataDir = tempDir();
+    const home = join(tmpdir(), "vz-h", "patron");
+    const at = "2026-12-10T12:00:00.000Z";
+    const id = `runner:thread-a:person:${at}`;
+    expect(await appendHistoryLine({ v: 1, at, threadId: "thread-a", runId: "run-a", agent: "grok-4-7", harness: "grok-4-7", speaker: "person", frame: { type: "PERSON_PROMPT", text: "one", imageCount: 0 } }, { dataDir, env: { VISUALIZER_DATA_DIR: dataDir }, home, username: "patron" })).toBe("written");
+    expect(savePin(dataDir, id, true)).toBe("written");
+    expect(readFileSync(pinsFile(dataDir), "utf8")).toContain(id);
+    expect(pinsFile(dataDir).startsWith(dataDir)).toBe(true);
+    const listed = collectHistory({ from: "2026-12-10", to: "2026-12-10" }, { dataDir, env: {}, home, username: "patron" });
+    expect(listed.days["2026-12-10"]?.[0]).toMatchObject({ id, pinned: true, important: true, agent: "grok-4-7", harness: "grok-4-7", importantWhy: ["pinned"] });
+    expect(savePin(dataDir, id, false)).toBe("written");
+    expect(readFileSync(pinsFile(dataDir), "utf8")).not.toContain(id);
+    const cleared = collectHistory({ from: "2026-12-10", to: "2026-12-10" }, { dataDir, env: {}, home, username: "patron" });
+    expect(cleared.days["2026-12-10"]?.[0]).toMatchObject({ pinned: false, important: false });
+    const rejected = await admitPin(new TextEncoder().encode(`{"id":"${join(dataDir, "nope")}","pinned":true}`));
+    expect(rejected.ok).toBe(false);
+    expect(readFileSync(pinsFile(dataDir), "utf8")).not.toContain("nope");
+  });
+
+  it("pages one thread and leaves the cursor turn behind", async () => {
+    const dataDir = tempDir();
+    const home = join(tmpdir(), "vz-h", "patron");
+    const opts = { dataDir, env: {}, home, username: "patron" };
+    for (const [index, text] of ["one", "two", "three"].entries()) {
+      const at = `2026-12-1${index}T12:00:00.000Z`;
+      expect(await appendHistoryLine({ v: 1, at, threadId: "thread-a", runId: "run-a", agent: "replay", speaker: "person", frame: { type: "PERSON_PROMPT", text, imageCount: 0 } }, opts)).toBe("written");
+    }
+    const first = readThread("thread-a", undefined, opts, 2);
+    expect(first.turns.map((turn) => turn.events[0]?.summary)).toEqual(["one", "two"]);
+    expect(first.next).toBe(first.turns[1]?.id);
+    const second = readThread("thread-a", first.next, opts, 2);
+    expect(second.turns.map((turn) => turn.events[0]?.summary)).toEqual(["three"]);
+    expect(second.next).toBeUndefined();
+    expect(readThread("thread-a", "missing-cursor", opts).partial.map((item) => item.reason)).toContain("cursor is not in this thread");
+    expect(readThread("../thread-a", undefined, opts)).toEqual({ id: "", turns: [], partial: [{ source: "runner", reason: "thread is missing" }] });
   });
 });
 
@@ -189,6 +254,7 @@ describe("GET /runner/history", () => {
   let routes: RunnerRoutes;
   let port = 0;
   let dataDir = "";
+  const logs: { msg: string }[] = [];
   const home = join(tmpdir(), "vz-h", "patron");
   const username = "patron";
   const host = "workstation-alpha";
@@ -197,7 +263,7 @@ describe("GET /runner/history", () => {
 
   beforeAll(async () => {
     dataDir = tempDir();
-    routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) }, () => {}, {
+    routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) }, (entry) => logs.push(entry), {
       history: { dataDir, env: { [tokenName]: token }, home, username, hosts: { [host]: "laptop-1" } },
     });
     server = createServer(async (req, res) => {
@@ -261,7 +327,8 @@ describe("GET /runner/history", () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
     }
     const marker = "marker-not-a-source";
-    const listed = await call("GET", `/runner/history?from=2020-01-01&to=2035-01-01&path=${marker}&file=${marker}`);
+    const today = dayKey(new Date().toISOString());
+    const listed = await call("GET", `/runner/history?from=${shiftDay(today, -7)}&to=${shiftDay(today, 7)}&path=${marker}&file=${marker}`);
     const files = readdirSync(join(dataDir, "history"));
     const raw = files.map((name) => readFileSync(join(dataDir, "history", name), "utf8")).join("\n");
     expect(raw).toContain('"speaker":"person"');
@@ -273,13 +340,51 @@ describe("GET /runner/history", () => {
     expect(raw).not.toContain(image);
     expect(listed.status).toBe(200);
     expect(listed.body).not.toContain(marker);
-    const body = JSON.parse(listed.body) as { days: Record<string, { actor?: string; kind: string; summary?: string }[]>; partial: { source: string }[] };
+    const body = JSON.parse(listed.body) as { days: Record<string, { actor?: string; kind: string; summary?: string; agent?: string; harness?: string; pinned?: boolean }[]>; partial: { source: string; reason: string }[] };
     const events = Object.values(body.days).flat();
-    expect(events.some((event) => event.actor === "person" && event.kind === "session")).toBe(true);
+    expect(events.some((event) => event.actor === "person" && event.kind === "session" && event.agent === "replay" && event.harness === undefined && event.pinned === false)).toBe(true);
     expect(events.find((event) => event.kind === "approval")?.summary).toContain("lane: human");
     expect(events.find((event) => event.kind === "approval")?.summary).toContain("reason:");
     expect(body.partial.map((item) => item.source).sort()).toEqual(["decision", "note", "pulse"]);
+    expect(body.partial.every((item) => isPlain(item.reason))).toBe(true);
     const foreign = await call("GET", "/runner/history?from=2026-01-01&to=2026-01-02", undefined, { host: `evil.example:${port}` });
     expect(foreign.status).toBe(421);
+  });
+
+  it("refuses a span past 62 days, a foreign host, and a pin that fails admit", async () => {
+    expect((await call("GET", "/runner/history?from=2026-01-01&to=2026-03-03")).status).toBe(200);
+    expect((await call("GET", "/runner/history?from=2026-01-01&to=2026-03-04")).status).toBe(400);
+    const foreignThread = await call("GET", "/runner/history/thread?id=replay-1", undefined, { host: `evil.example:${port}` });
+    expect(foreignThread.status).toBe(421);
+    const foreignPin = await call("POST", "/runner/history/pin", { id: "runner:replay-1:person:x", pinned: true }, { host: `evil.example:${port}` });
+    expect(foreignPin.status).toBe(421);
+    expect(() => readFileSync(pinsFile(dataDir), "utf8")).toThrow();
+    const before = logs.length;
+    const rejected = await call("POST", "/runner/history/pin", { id: "../pins.json", pinned: true });
+    expect(rejected.status).toBe(400);
+    expect(logs.slice(before).map((entry) => entry.msg)).toContain("runner.rejected");
+    expect(() => readFileSync(pinsFile(dataDir), "utf8")).toThrow();
+    const thread = await call("GET", "/runner/history/thread?id=replay-1");
+    expect(thread.status).toBe(200);
+    const page = JSON.parse(thread.body) as { id: string; turns: { events: { actor?: string; pinned?: boolean; id: string }[] }[]; partial: { reason: string }[] };
+    expect(page.id).toBe("replay-1");
+    const person = page.turns.flatMap((turn) => turn.events).find((event) => event.actor === "person");
+    expect(person?.id.startsWith("runner:replay-1:person:")).toBe(true);
+    const pinned = await call("POST", "/runner/history/pin", { id: person?.id, pinned: true });
+    expect(pinned.status).toBe(200);
+    expect(JSON.parse(pinned.body)).toEqual({ id: person?.id, pinned: true });
+    expect(readFileSync(pinsFile(dataDir), "utf8")).toContain(person?.id);
+    const again = JSON.parse((await call("GET", "/runner/history/thread?id=replay-1")).body) as { turns: { events: { id: string; pinned?: boolean; important?: boolean; importantWhy?: string[] }[] }[] };
+    const marked = again.turns.flatMap((turn) => turn.events).find((event) => event.id === person?.id);
+    expect(marked).toMatchObject({ pinned: true, important: true, importantWhy: ["pinned"] });
+    const cleared = await call("POST", "/runner/history/pin", { id: person?.id, pinned: false });
+    expect(cleared.status).toBe(200);
+    expect(readFileSync(pinsFile(dataDir), "utf8")).not.toContain(person?.id);
+    const missing = await call("GET", "/runner/history/thread");
+    expect(missing.status).toBe(400);
+    const badCursor = JSON.parse((await call("GET", "/runner/history/thread?id=replay-1&cursor=not-a-turn")).body) as { turns: unknown[]; partial: { reason: string }[] };
+    expect(badCursor.turns).toEqual([]);
+    expect(badCursor.partial.map((item) => item.reason)).toContain("cursor is not in this thread");
+    expect(JSON.stringify(badCursor.partial)).not.toContain("not-a-turn");
   });
 });

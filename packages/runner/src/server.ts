@@ -6,7 +6,7 @@ import { MODES, type Adapter, type Mode, type PromptImage } from "./adapter";
 import { toAgUi, type AgUiFrame } from "./agui";
 import { shotPath } from "./capture";
 import { REPLAY_ID, isHarnessId, type HarnessCard } from "./harness";
-import { collectHistory, HistoryLog, isDay, type HistoryPaths } from "./history";
+import { admitPin, collectHistory, HistoryLog, isDay, readThread, resolveDataDir, savePin, withinHistoryRange, type HistoryPaths } from "./history";
 import { Runner, type LogEntry } from "./runner";
 
 export type AdapterFactory = () => Adapter;
@@ -108,21 +108,7 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
     };
   }
 
-  function recordFrame(frame: AgUiFrame): void {
-    if (frame.type === "STATE_SNAPSHOT" || !agent || !threadId) return;
-    if (frame.type === "RUN_STARTED" || frame.type === "RUN_FINISHED") runId = frame.runId;
-    history.append({
-      v: 1,
-      at: new Date().toISOString(),
-      threadId,
-      runId,
-      agent,
-      speaker: runner?.label ?? agent,
-      frame,
-    });
-  }
-
-  function recordPerson(text: string, imageCount: number): void {
+  function recordLine(speaker: string, frame: AgUiFrame | { type: "PERSON_PROMPT"; text: string; imageCount: number }): void {
     if (!agent || !threadId) return;
     history.append({
       v: 1,
@@ -130,9 +116,20 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       threadId,
       runId,
       agent,
-      speaker: "person",
-      frame: { type: "PERSON_PROMPT", text, imageCount },
+      ...(isHarnessId(agent) ? { harness: agent } : {}),
+      speaker,
+      frame,
     });
+  }
+
+  function recordFrame(frame: AgUiFrame): void {
+    if (frame.type === "STATE_SNAPSHOT" || !agent || !threadId) return;
+    if (frame.type === "RUN_STARTED" || frame.type === "RUN_FINISHED") runId = frame.runId;
+    recordLine(runner?.label ?? agent, frame);
+  }
+
+  function recordPerson(text: string, imageCount: number): void {
+    recordLine("person", { type: "PERSON_PROMPT", text, imageCount });
   }
 
   function clearIdle(): void {
@@ -314,9 +311,25 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
           send(response, 400, { error: "from and to must be YYYY-MM-DD, with from on or before to" });
           return true;
         }
+        if (!withinHistoryRange(from, to)) {
+          send(response, 400, { error: "from and to span at most 62 days" });
+          return true;
+        }
         const source = url.searchParams.get("source") ?? undefined;
         await history.flush();
         send(response, 200, collectHistory({ from, to, source }, historyPaths()));
+        return true;
+      }
+      if (request.method === "GET" && path === "/runner/history/thread") {
+        const url = new URL(request.url ?? "/", "http://127.0.0.1");
+        const id = url.searchParams.get("id") ?? "";
+        if (!id) {
+          send(response, 400, { error: "id is required" });
+          return true;
+        }
+        const cursor = url.searchParams.get("cursor") ?? undefined;
+        await history.flush();
+        send(response, 200, readThread(id, cursor, historyPaths()));
         return true;
       }
       if (request.method === "GET" && path === "/runner/agents") {
@@ -353,6 +366,22 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       if (path === "/runner/answer") {
         const [status, payload] = await postAnswer(bytes);
         send(response, status, payload);
+        return true;
+      }
+      if (path === "/runner/history/pin") {
+        const admitted = await admitPin(bytes);
+        if (!admitted.ok) {
+          log({ level: "warn", msg: "runner.rejected", detail: admitted.reason });
+          send(response, 400, { error: "pin was rejected" });
+          return true;
+        }
+        const dir = historyPaths().dataDir ?? resolveDataDir(historyPaths().env);
+        const saved = savePin(dir, admitted.value.id, admitted.value.pinned, log);
+        if (saved !== "written") {
+          send(response, 500, { error: "pin could not be saved" });
+          return true;
+        }
+        send(response, 200, admitted.value);
         return true;
       }
       let body: unknown;

@@ -1,4 +1,5 @@
 import fc from "fast-check";
+import { mapBoardProjects as boardFromPackage } from "./index";
 import {
   dayKey,
   historyEventSchema,
@@ -124,6 +125,7 @@ describe("history adapters", () => {
       },
     ]);
     expect(mapBoardProjects({ missing: true })).toEqual({ events: [], partial: [{ source: "board", reason: "board projects are missing" }] });
+    expect(boardFromPackage).toBe(mapBoardProjects);
     assertSchema(read);
   });
 
@@ -144,6 +146,9 @@ describe("history adapters", () => {
       links: [{ label: "source", href: "ledger/row.md" }],
     });
     expect(markdown.events[0]?.importantWhy).toEqual(["user-stated", "decision"]);
+    const quiet = mapDecisionMarkdown("| key | date | kind | fact or decision | source | status | supersedes |\n| --- | --- | --- | --- | --- | --- | --- |\n| D-2 | 2026-12-02 | fact | A plain fact | ledger/row.md | inferred | |\n| R-1 | 2026-12-02 | rule | A card kind | ledger/row.md | inferred | |\n");
+    expect(quiet.events.map((event) => event.important)).toEqual([false, false]);
+    expect(quiet.events.every((event) => event.importantWhy === undefined)).toBe(true);
     expect(mapDecisionMarkdown("not a table")).toEqual({ events: [], partial: [{ source: "decision", reason: "decision mirror has no table" }] });
     expect(mapDecisionRecordLog("{")).toEqual({ events: [], partial: [{ source: "decision", reason: "decision record log could not be read" }] });
     assertSchema(markdown);
@@ -250,14 +255,14 @@ describe("history adapters", () => {
       frame,
     });
     const read = mapRunnerLines([
-      line("2026-12-01T10:00:00.000Z", { type: "PERSON_PROMPT", text: "tidy the notes", imageCount: 2 }),
+      { ...line("2026-12-01T10:00:00.000Z", { type: "PERSON_PROMPT", text: "tidy the notes", imageCount: 2 }), harness: "grok-4-7" },
       line("2026-12-01T10:00:01.000Z", { type: "CUSTOM", name: "approval_request", value: { requestId: "perm-7", title: "Edit NOTES.md", detail: "docs only" } }),
       line("2026-12-01T10:00:02.000Z", { type: "CUSTOM", name: "decision", value: { requestId: "perm-7", verdict: "ask", lane: "human", reason: "A person has to allow it." } }),
       line("2026-12-01T10:00:03.000Z", { type: "CUSTOM", name: "decision", value: { requestId: "perm-7", verdict: "allow", lane: "human", reason: "The person allowed this." } }),
       line("2026-12-01T10:00:04.000Z", { type: "CUSTOM", name: "approval_resolved", value: { requestId: "perm-7", outcome: "allowed" } }),
       line("2026-12-01T10:00:05.000Z", { type: "TOOL_CALL_START", toolCallId: "tool-1", toolCallName: "edit" }),
     ]);
-    expect(read.events.find((event) => event.actor === "person")).toMatchObject({ kind: "session", summary: "tidy the notes [2 images]" });
+    expect(read.events.find((event) => event.actor === "person")).toMatchObject({ kind: "session", summary: "tidy the notes [2 images]", agent: "replay", harness: "grok-4-7" });
     expect(read.events.find((event) => event.kind === "approval")).toMatchObject({
       id: "runner:perm-7",
       title: "Edit NOTES.md",

@@ -21,6 +21,8 @@ export type HistoryEvent = {
   summary?: string;
   actor?: string;
   host?: HostAlias;
+  agent?: string;
+  harness?: string;
   important: boolean;
   importantWhy?: string[];
   pinned?: boolean;
@@ -47,6 +49,8 @@ export const historyEventSchema = z.strictObject({
   summary: z.string().optional(),
   actor: z.string().optional(),
   host: z.enum(HOST_ALIASES).optional(),
+  agent: z.string().min(1).max(200).optional(),
+  harness: z.string().min(1).max(200).optional(),
   important: z.boolean(),
   importantWhy: z.array(z.string()).optional(),
   pinned: z.boolean().optional(),
@@ -61,6 +65,7 @@ export const historyLineSchema = z.strictObject({
   threadId: z.string().min(1).max(200),
   runId: z.string().min(1).max(200),
   agent: z.string().min(1).max(200),
+  harness: z.string().min(1).max(200).optional(),
   speaker: z.string().min(1).max(200),
   frame: z.record(z.string(), z.unknown()),
 });
@@ -135,12 +140,14 @@ export function clip(text: string, max = 120): string {
   return `${flat.slice(0, max - 1)}…`;
 }
 
-function withOptionals(event: HistoryEvent, extra: { end?: string; summary?: string; actor?: string; host?: HostAlias; importantWhy?: string[]; status?: string; supersedes?: string }): HistoryEvent {
+function withOptionals(event: HistoryEvent, extra: { end?: string; summary?: string; actor?: string; host?: HostAlias; agent?: string; harness?: string; importantWhy?: string[]; status?: string; supersedes?: string }): HistoryEvent {
   const next: HistoryEvent = { ...event };
   if (extra.end) next.end = extra.end;
   if (extra.summary) next.summary = extra.summary;
   if (extra.actor) next.actor = extra.actor;
   if (extra.host) next.host = extra.host;
+  if (extra.agent) next.agent = extra.agent;
+  if (extra.harness) next.harness = extra.harness;
   if (extra.importantWhy && extra.importantWhy.length > 0) {
     next.important = true;
     next.importantWhy = extra.importantWhy;
@@ -403,7 +410,7 @@ function stringField(record: Record<string, unknown>, key: string): string {
 }
 
 function sessionEvent(line: HistoryLine, id: string, title: string, actor: string): HistoryEvent {
-  return withOptionals(baseEvent(id, "runner", "session", line.at, title), { actor });
+  return withOptionals(baseEvent(id, "runner", "session", line.at, title), { actor, agent: line.agent, harness: line.harness });
 }
 
 function ensureSession(fold: Fold, line: HistoryLine): HistoryEvent {
@@ -437,7 +444,7 @@ function applyCustom(fold: Fold, line: HistoryLine): void {
     if (!requestId) return;
     const detail = stringField(value, "detail");
     const title = stringField(value, "title") || "Approval";
-    fold.approvals.set(requestId, withOptionals(baseEvent(`runner:${requestId}`, "runner", "approval", line.at, title), { summary: detail, actor: line.speaker }));
+    fold.approvals.set(requestId, withOptionals(baseEvent(`runner:${requestId}`, "runner", "approval", line.at, title), { summary: detail, actor: line.speaker, agent: line.agent, harness: line.harness }));
     return;
   }
   if (name === "approval_resolved") {
@@ -491,7 +498,7 @@ function applyFrame(fold: Fold, line: HistoryLine): void {
     case "TOOL_CALL_START": {
       const toolCallId = stringField(line.frame, "toolCallId");
       if (!toolCallId) return;
-      fold.tools.set(toolCallId, withOptionals(baseEvent(`runner:${toolCallId}`, "runner", "tool_call", line.at, stringField(line.frame, "toolCallName") || "tool"), { actor: line.speaker }));
+      fold.tools.set(toolCallId, withOptionals(baseEvent(`runner:${toolCallId}`, "runner", "tool_call", line.at, stringField(line.frame, "toolCallName") || "tool"), { actor: line.speaker, agent: line.agent, harness: line.harness }));
       return;
     }
     case "TOOL_CALL_END": {
