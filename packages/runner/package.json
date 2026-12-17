@@ -11,7 +11,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@adaptate/core": "3.0.0",
+    "@adaptate/core": "4.0.0",
     "@p10ns11y/sdk": "workspace:*",
     "zod": "^4.1.12"
   },
