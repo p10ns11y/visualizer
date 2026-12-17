@@ -1,7 +1,8 @@
 export { AcpAdapter, ACP_AGENTS, type AcpAgent } from "./acp";
 export { createAcpTranslator } from "./acp-translate";
 export { MODES, type Adapter, type Capabilities, type Mode, type Sink } from "./adapter";
-export { APPROVAL_KINDS, parseEvent, type AgUiEvent, type ApprovalKind } from "./events";
+export { APPROVAL_KINDS, parseEvent, type AgUiEvent, type ApprovalKind, type Decision } from "./events";
+export { classify, humanDecision, isIrreversible, noTieBreak, type DecisionInput, type TieBreak } from "./decision";
 export { checkRequest, loopbackOrigins, type RequestFacts, type Verdict } from "./guard";
 export {
   HARNESS_IDS,

@@ -115,7 +115,9 @@ function reasonOf(failures: readonly VerifyFailure[]): string {
   return lines.join(" ") || "Payload was rejected.";
 }
 
-async function admitChecked(bytes: Uint8Array, manifest: typeof surfaceManifest | typeof actionManifest, context?: { mime: string }): Promise<{ ok: true } | { ok: false; reason: string }> {
+type AdmitManifest = { mime?: string; custom: Verifier[] };
+
+async function admitChecked(bytes: Uint8Array, manifest: AdmitManifest, context?: { mime: string }): Promise<{ ok: true } | { ok: false; reason: string }> {
   try {
     const result = await admit(bytes, manifest, context);
     return result.ok ? { ok: true } : { ok: false, reason: reasonOf(result.error) };
@@ -137,6 +139,27 @@ export async function admitSurface(raw: unknown): Promise<{ ok: true; value: unk
   if (!admitted.ok) return admitted;
   const read = readJsonBytes(bytes);
   return read.ok ? { ok: true, value: read.value } : { ok: false, reason: "Payload is not JSON." };
+}
+
+export async function admitJson<T>(
+  bytes: Uint8Array,
+  read: (value: unknown) => { ok: true; value: T } | { ok: false; reason: string },
+): Promise<{ ok: true; value: T } | { ok: false; reason: string }> {
+  const schemaVerifier: Verifier = {
+    check: "custom",
+    verify(context) {
+      if (!withinCap(context.bytes)) return { ok: true, value: context.bytes };
+      const body = readJsonBytes(context.bytes);
+      if (!body.ok) return failure("Payload is not JSON.");
+      const parsed = read(body.value);
+      return parsed.ok ? { ok: true, value: context.bytes } : failure(parsed.reason);
+    },
+  };
+  const admitted = await admitChecked(bytes, { mime: "application/json", custom: [sizeVerifier, jsonVerifier, schemaVerifier] }, actionContext);
+  if (!admitted.ok) return admitted;
+  const body = readJsonBytes(bytes);
+  if (!body.ok) return { ok: false, reason: "Payload is not JSON." };
+  return read(body.value);
 }
 
 export async function admitAction(bytes: Uint8Array): Promise<{ ok: true; body: AdmittedAction } | { ok: false; reason: string }> {

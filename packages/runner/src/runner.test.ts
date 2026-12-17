@@ -10,6 +10,7 @@ import type { Adapter, Capabilities, Mode, Sink } from "./adapter";
 import { APPROVAL_KINDS, type AgUiEvent } from "./events";
 import { ReplayAdapter } from "./replay";
 import { Runner, type LogEntry } from "./runner";
+import { isIrreversible } from "./decision";
 import { isOpen, pending, reduce, startSession } from "./session";
 
 const script = [...ACP_SESSION];
@@ -156,11 +157,16 @@ describe("session invariants", () => {
     );
   });
 
-  it("in Supervised nothing but a read is allowed without the person", () => {
-    fc.assert(
-      fc.property(fc.array(eventArb, { maxLength: 60 }), (events) => {
-        const session = events.reduce(reduce, startSession({ label: "x", modes: ["supervised"] }));
-        return session.approvals.every((a) => a.state !== "allowed" || a.by === "person" || a.kind === "read");
+  it("in Supervised nothing but a read is allowed without the person", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.array(eventArb, { maxLength: 40 }), async (events) => {
+        const runner = new Runner(new SilentAdapter(), { mode: "supervised" });
+        await runner.start();
+        for (const event of events) runner.ingest(event);
+        await runner.settled();
+        return runner.session.approvals.every(
+          (a) => a.state !== "allowed" || a.by === "person" || (a.kind === "read" && a.lane === "rule" && !isIrreversible(a)),
+        );
       }),
     );
   });
@@ -172,8 +178,10 @@ describe("session invariants", () => {
         const runner = new Runner(adapter, { mode });
         await runner.start();
         for (const event of events) runner.ingest(event);
+        await runner.settled();
         const ids = adapter.answers.map(([id]) => id);
-        return new Set(ids).size === ids.length && adapter.answers.every(([, allow]) => allow);
+        const allowed = runner.session.approvals.filter((a) => a.state === "allowed" && a.by === "mode");
+        return new Set(ids).size === ids.length && adapter.answers.every(([, allow]) => allow) && allowed.every((a) => ids.includes(a.requestId));
       }),
     );
   });

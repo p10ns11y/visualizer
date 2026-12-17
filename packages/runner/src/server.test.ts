@@ -6,7 +6,7 @@ import { request, response } from "./fake-agent.fixture";
 import { checkRequest } from "./guard";
 import { HARNESS_IDS, REPLAY_ID, harnessCards, isHarnessId } from "./harness";
 import { ReplayAdapter } from "./replay";
-import { createRunnerRoutes, listedAgents, type RunnerRoutes } from "./server";
+import { createRunnerRoutes, listedAgents, takeAnswer, type RunnerRoutes } from "./server";
 
 describe("checkRequest", () => {
   const port = 4317;
@@ -105,6 +105,18 @@ describe("runner routes on loopback", () => {
     expect(names[0]).toBe("STATE_SNAPSHOT");
     expect(names).toContain("approval_request");
     expect(names).toContain("approval_resolved");
+    expect(events.find((event) => event.name === "approval_request")?.value).toEqual({
+      requestId: "perm-7",
+      kind: "edit",
+      title: "Edit README.md",
+      detail: "",
+    });
+    const decisions = events.filter((event) => event.type === "CUSTOM" && event.name === "decision");
+    expect(decisions.map((event) => event.value)).toEqual([
+      { requestId: "perm-7", verdict: "ask", lane: "human", reason: "No rule decides this, so a person has to allow it." },
+      { requestId: "perm-7", verdict: "allow", lane: "human", reason: "The person allowed this." },
+    ]);
+    expect(events.at(-1)?.snapshot?.session?.approvals?.[0]).toMatchObject({ state: "allowed", by: "person", lane: "human", verdict: "allow" });
     expect(names).not.toContain("SNAPSHOT");
     expect(names).not.toContain("EVENT");
     // Standard AG-UI fields, so a stock AG-UI client can attach.
@@ -192,4 +204,87 @@ describe("runner routes on loopback", () => {
     expect(JSON.parse(started.body)).toMatchObject({ agent: "gemini", session: { status: "idle" } });
   });
 
+});
+
+describe("answer admit", () => {
+  it("drops a bad answer, logs runner.rejected, and leaves the pending request", async () => {
+    const log: { msg: string }[] = [];
+    const routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) }, (entry) => log.push(entry));
+    const server = createServer(async (req, res) => {
+      const verdict = checkRequest(
+        {
+          method: req.method ?? "GET",
+          host: req.headers.host,
+          origin: req.headers.origin,
+          fetchSite: req.headers["sec-fetch-site"] as string | undefined,
+          contentType: req.headers["content-type"],
+        },
+        (server.address() as AddressInfo).port,
+      );
+      if (!verdict.ok) {
+        res.writeHead(verdict.status).end(verdict.reason);
+        return;
+      }
+      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      if (!(await routes.handle(req, res, url.pathname))) res.writeHead(404).end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const local = (server.address() as AddressInfo).port;
+    try {
+      expect((await call(local, "POST", "/runner/start", { agent: "replay" })).status).toBe(200);
+      expect((await call(local, "POST", "/runner/prompt", { text: "tidy" })).status).toBe(202);
+      const start = Date.now();
+      while (routes.runner?.session.approvals[0]?.state !== "pending") {
+        if (Date.now() - start > 1000) break;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      expect(routes.runner?.session.approvals[0]?.state).toBe("pending");
+      const bad = await new Promise<Reply>((resolve, reject) => {
+        const req = httpRequest(
+          {
+            host: "127.0.0.1",
+            port: local,
+            method: "POST",
+            path: "/runner/answer",
+            headers: { "content-type": "application/json", origin: `http://127.0.0.1:${local}` },
+          },
+          (res) => {
+            let text = "";
+            res.on("data", (chunk: Buffer) => (text += chunk.toString()));
+            res.on("end", () => resolve({ status: res.statusCode ?? 0, body: text }));
+          },
+        );
+        req.on("error", reject);
+        req.write("<<<");
+        req.end();
+      });
+      expect(bad.status).toBe(400);
+      expect(routes.runner?.session.approvals[0]?.state).toBe("pending");
+      expect(log.some((entry) => entry.msg === "runner.rejected")).toBe(true);
+      expect(routes.runner?.rejected).toBeGreaterThan(0);
+    } finally {
+      await routes.close();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it("does not answer bytes that fail admit", async () => {
+    await fc.assert(
+      fc.asyncProperty(fc.uint8Array({ maxLength: 64 }), async (bytes) => {
+        let answers = 0;
+        let rejects = 0;
+        const [status] = await takeAnswer(bytes, {
+          reject() {
+            rejects += 1;
+          },
+          answer() {
+            answers += 1;
+            return "ok";
+          },
+        });
+        if (status === 400) return answers === 0 && rejects === 1;
+        return answers === 1 && rejects === 0 && status === 200;
+      }),
+    );
+  });
 });

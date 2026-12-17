@@ -1,5 +1,5 @@
 import { MODES, type Capabilities, type Mode } from "./adapter";
-import type { AgUiEvent, ApprovalKind } from "./events";
+import type { AgUiEvent, ApprovalKind, Decision, Verdict } from "./events";
 import { stripTrailingNextOnPath } from "./message-text";
 
 export type Status = "idle" | "running" | "finished" | "stopped" | "exited" | "failed";
@@ -9,8 +9,12 @@ export type Approval = {
   kind: ApprovalKind;
   title: string;
   detail: string;
+  acpKind?: string;
   state: "pending" | "allowed" | "declined" | "cancelled";
   by: "person" | "mode" | "end";
+  verdict?: Decision["verdict"];
+  lane?: Decision["lane"];
+  reason?: string;
 };
 
 export type Message = { id: string; text: string; done: boolean };
@@ -76,6 +80,12 @@ function closePending(approvals: Approval[]): Approval[] {
   return approvals.map((a) => (a.state === "pending" ? { ...a, state: "cancelled", by: "end" } : a));
 }
 
+function settlement(verdict: Verdict | undefined): { state: Approval["state"]; by: Approval["by"] } {
+  if (verdict === "allow") return { state: "allowed", by: "mode" };
+  if (verdict === "reject") return { state: "declined", by: "mode" };
+  return { state: "pending", by: "person" };
+}
+
 export function reduce(session: Session, event: AgUiEvent): Session {
   switch (event.type) {
     case "RUN_STARTED":
@@ -102,23 +112,31 @@ export function reduce(session: Session, event: AgUiEvent): Session {
       return { ...session, tools: session.tools.map((t) => (t.id === event.toolCallId ? { ...t, status: event.status, title: event.title ?? t.title } : t)) };
     case "APPROVAL_REQUEST": {
       if (!isOpen(session) || session.approvals.some((a) => a.requestId === event.requestId)) return session;
-      const auto = policy(session.mode, event.kind) === "allow";
+      const decided = settlement(event.decision?.verdict);
       const approval: Approval = {
         requestId: event.requestId,
         kind: event.kind,
         title: event.title,
         detail: event.detail,
-        state: auto ? "allowed" : "pending",
-        by: auto ? "mode" : "person",
+        ...(event.acpKind ? { acpKind: event.acpKind } : {}),
+        state: decided.state,
+        by: decided.by,
+        ...(event.decision ? { verdict: event.decision.verdict, lane: event.decision.lane, reason: event.decision.reason } : {}),
       };
       return { ...session, approvals: [...session.approvals, approval] };
     }
     case "APPROVAL_RESOLVED":
       return {
         ...session,
-        approvals: session.approvals.map((a) =>
-          a.requestId === event.requestId && a.state === "pending" ? { ...a, state: event.outcome, by: "person" } : a,
-        ),
+        approvals: session.approvals.map((a) => {
+          if (a.requestId !== event.requestId || a.state !== "pending") return a;
+          return {
+            ...a,
+            state: event.outcome,
+            by: "person",
+            ...(event.decision ? { verdict: event.decision.verdict, lane: event.decision.lane, reason: event.decision.reason } : {}),
+          };
+        }),
       };
     case "RUN_FINISHED": {
       if (!isOpen(session)) return session;

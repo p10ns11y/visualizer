@@ -5,7 +5,24 @@ import { z } from "zod";
 export const APPROVAL_KINDS = ["read", "edit", "write", "command"] as const;
 export type ApprovalKind = (typeof APPROVAL_KINDS)[number];
 
+export const VERDICTS = ["allow", "reject", "ask"] as const;
+export type Verdict = (typeof VERDICTS)[number];
+export const LANES = ["rule", "si", "human"] as const;
+export type Lane = (typeof LANES)[number];
+export type Decision = { verdict: Verdict; lane: Lane; reason: string };
+
 const id = z.string().min(1);
+
+export const approvalRequestSchema = z.strictObject({
+  type: z.literal("APPROVAL_REQUEST"),
+  requestId: id,
+  kind: z.enum(APPROVAL_KINDS),
+  title: z.string().min(1),
+  detail: z.string().default(""),
+  acpKind: z.string().min(1).optional(),
+});
+
+export type ApprovalRequest = z.output<typeof approvalRequestSchema>;
 
 const Wire = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("RUN_STARTED"), runId: id }),
@@ -14,13 +31,7 @@ const Wire = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("TEXT_MESSAGE_END"), messageId: id }),
   z.strictObject({ type: z.literal("TOOL_CALL_START"), toolCallId: id, title: z.string().min(1), kind: z.enum(APPROVAL_KINDS) }),
   z.strictObject({ type: z.literal("TOOL_CALL_END"), toolCallId: id, status: z.enum(["done", "failed"]), title: z.string().min(1).optional() }),
-  z.strictObject({
-    type: z.literal("APPROVAL_REQUEST"),
-    requestId: id,
-    kind: z.enum(APPROVAL_KINDS),
-    title: z.string().min(1),
-    detail: z.string().default(""),
-  }),
+  approvalRequestSchema,
   z.strictObject({ type: z.literal("APPROVAL_RESOLVED"), requestId: id, outcome: z.enum(["allowed", "declined", "cancelled"]) }),
   z.strictObject({ type: z.literal("RUN_FINISHED"), runId: id, reason: z.enum(["done", "stopped", "exited", "failed"]) }),
   z.strictObject({ type: z.literal("RUN_ERROR"), message: z.string().min(1) }),
@@ -41,8 +52,13 @@ const Wire = z.discriminatedUnion("type", [
 ]);
 
 type WireEvent = z.output<typeof Wire>;
+type Decided = { decision?: Decision };
 
-export type AgUiEvent = Exclude<WireEvent, { type: "A2UI_SURFACE" }> | { type: "A2UI_SURFACE"; surface: Surface };
+export type AgUiEvent =
+  | Exclude<WireEvent, { type: "A2UI_SURFACE" | "APPROVAL_REQUEST" | "APPROVAL_RESOLVED" }>
+  | (Extract<WireEvent, { type: "APPROVAL_REQUEST" }> & Decided)
+  | (Extract<WireEvent, { type: "APPROVAL_RESOLVED" }> & Decided)
+  | { type: "A2UI_SURFACE"; surface: Surface };
 
 export type EventResult = { ok: true; event: AgUiEvent } | { ok: false; reason: string };
 

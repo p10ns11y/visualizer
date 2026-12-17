@@ -1,6 +1,6 @@
 import { createReadStream, existsSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { admitAction, replyPrompt, routeSurfaceAction } from "@p10ns11y/sdk";
+import { admitJson, replyPrompt, routeSurfaceAction, admitAction } from "@p10ns11y/sdk";
 import { z } from "zod";
 import { MODES, type Adapter, type Mode, type PromptImage } from "./adapter";
 import { toAgUi, type AgUiFrame } from "./agui";
@@ -19,6 +19,32 @@ const Prompt = z.object({
     .default([]),
 });
 const Answer = z.object({ requestId: z.string().min(1), allow: z.boolean() });
+
+export async function admitAnswer(bytes: Uint8Array): Promise<{ ok: true; requestId: string; allow: boolean } | { ok: false; reason: string }> {
+  const admitted = await admitJson(bytes, (value) => {
+    const parsed = Answer.safeParse(value);
+    return parsed.success ? { ok: true, value: parsed.data } : { ok: false, reason: "Answer does not match the schema." };
+  });
+  return admitted.ok ? { ok: true, requestId: admitted.value.requestId, allow: admitted.value.allow } : admitted;
+}
+
+export async function takeAnswer(
+  bytes: Uint8Array,
+  hooks: {
+    reject: (reason: string) => void;
+    answer: (requestId: string, allow: boolean) => "ok" | "missing" | "idle";
+  },
+): Promise<[number, unknown]> {
+  const admitted = await admitAnswer(bytes);
+  if (!admitted.ok) {
+    hooks.reject(admitted.reason);
+    return [400, { error: admitted.reason }];
+  }
+  const result = hooks.answer(admitted.requestId, admitted.allow);
+  if (result === "idle") return [409, { error: "Start a session first" }];
+  if (result === "missing") return [409, { error: "No pending request with that id" }];
+  return [200, { ok: true }];
+}
 const ModeBody = z.object({ mode: z.enum(MODES) });
 
 // Room for a handoff plus up to eight board pictures.
@@ -159,11 +185,6 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       if (!input.success) return [400, { error: "text is required" }];
       return queuePrompt(runner, input.data.text, input.data.images);
     }
-    if (path === "/runner/answer") {
-      const input = Answer.safeParse(body);
-      if (!input.success) return [400, { error: "requestId and allow are required" }];
-      return runner.answer(input.data.requestId, input.data.allow) ? [200, { ok: true }] : [409, { error: "No pending request with that id" }];
-    }
     if (path === "/runner/mode") {
       const input = ModeBody.safeParse(body);
       if (!input.success) return [400, { error: "mode is required" }];
@@ -194,6 +215,19 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
     }
     void current.prompt(text, images).catch((error: unknown) => log({ level: "warn", msg: "prompt failed", detail: String(error) }));
     return [202, { ok: true }];
+  }
+
+  function postAnswer(bytes: Uint8Array): Promise<[number, unknown]> {
+    return takeAnswer(bytes, {
+      reject(reason) {
+        if (runner) runner.noteRejection(reason);
+        else log({ level: "warn", msg: "runner.rejected", detail: reason });
+      },
+      answer(requestId, allow) {
+        if (!runner) return "idle";
+        return runner.answer(requestId, allow) ? "ok" : "missing";
+      },
+    });
   }
 
   async function postAction(bytes: Uint8Array): Promise<[number, unknown]> {
@@ -255,6 +289,11 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       }
       if (path === "/runner/action") {
         const [status, payload] = await postAction(bytes);
+        send(response, status, payload);
+        return true;
+      }
+      if (path === "/runner/answer") {
+        const [status, payload] = await postAnswer(bytes);
         send(response, status, payload);
         return true;
       }

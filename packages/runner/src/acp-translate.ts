@@ -187,6 +187,7 @@ export function createAcpTranslator(runId: () => string) {
               type: "APPROVAL_REQUEST",
               requestId,
               kind: approvalKind(params.toolCall.kind),
+              ...(params.toolCall.kind ? { acpKind: params.toolCall.kind } : {}),
               title: params.toolCall.title ?? params.toolCall.toolCallId,
               detail: "",
             },
