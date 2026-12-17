@@ -104,6 +104,7 @@ flowchart LR
 | [docs/diagrams/](docs/diagrams/) | The token diagram and the gem palette images |
 | [docs/REMIX.md](docs/REMIX.md) | How this build remixed the Grok Build board (#95) and the Gemini Hydrogen app (#94) |
 | [docs/design/UI-STATES.md](docs/design/UI-STATES.md) | Every UI state machine, and the bugs found by walking them |
+| [docs/behavior/](docs/behavior/README.md) | Cited behavior inventory, feature specs, and the three saved statecharts |
 | [docs/GAPS.md](docs/GAPS.md) | Defaults chosen while building the board, and what is still open |
 | [docs/TECH-CHOICES.md](docs/TECH-CHOICES.md) | Provenance of the tech choices |
 | [agent-patterns/adaptate.md](agent-patterns/adaptate.md) | How adaptate validates boundary input |

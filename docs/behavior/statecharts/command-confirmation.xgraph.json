@@ -1,0 +1,88 @@
+{
+ "xgraphSchemaVersion": "1.0.0",
+ "id": "confirm",
+ "type": "directed",
+ "parentId": null,
+ "initialNodeId": "confirm.idle",
+ "nodes": [
+  {
+   "id": "confirm",
+   "parentId": null,
+   "data": {
+    "key": "confirm",
+    "initialId": "confirm.idle",
+    "description": "Commands that must be confirmed. Estimated from source; the app was not run for this model."
+   }
+  },
+  {
+   "id": "confirm.idle",
+   "parentId": "confirm",
+   "data": {
+    "key": "idle",
+    "description": "No confirmation is waiting."
+   }
+  },
+  {
+   "id": "confirm.pending",
+   "parentId": "confirm",
+   "data": {
+    "key": "pending",
+    "color": "yellow",
+    "description": "Yes and No are on the status line. Nothing has changed yet."
+   }
+  }
+ ],
+ "edges": [
+  {
+   "id": "confirm.ask",
+   "sourceId": "confirm.idle",
+   "targetId": "confirm.pending",
+   "data": {
+    "eventType": "DESTRUCTIVE",
+    "description": "Hand off, start over, delete, or confirm waits for yes"
+   }
+  },
+  {
+   "id": "confirm.run",
+   "sourceId": "confirm.idle",
+   "targetId": "confirm.idle",
+   "data": {
+    "eventType": "IMMEDIATE",
+    "description": "Any other recognised command runs immediately"
+   }
+  },
+  {
+   "id": "confirm.yes",
+   "sourceId": "confirm.pending",
+   "targetId": "confirm.idle",
+   "data": {
+    "eventType": "YES",
+    "description": "Yes runs the waiting command. A refused command leaves the board unchanged."
+   }
+  },
+  {
+   "id": "confirm.no",
+   "sourceId": "confirm.pending",
+   "targetId": "confirm.idle",
+   "data": {
+    "eventType": "NO",
+    "description": "No cancels and leaves the board unchanged"
+   }
+  },
+  {
+   "id": "confirm.drop",
+   "sourceId": "confirm.pending",
+   "targetId": "confirm.idle",
+   "data": {
+    "eventType": "BOARD_CHANGED",
+    "description": "The question drops when the board changes some other way"
+   }
+  }
+ ],
+ "data": {},
+ "tags": [
+  "stately.estimated"
+ ],
+ "layout": null,
+ "annotations": []
+}

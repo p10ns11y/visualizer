@@ -1,0 +1,34 @@
+stateDiagram-v2
+  [*] --> checking
+  state "checking" as checking
+  state "offline" as offline
+  state "choose" as choose
+  state "ready" as ready
+  state "running" as running
+  state "asking" as asking
+  state "ended" as ended
+  checking --> choose : AGENTS_LISTED
+  checking --> offline : AGENTS_FAILED
+  choose --> ready : START [start succeeded]
+  choose --> choose : START
+  ready --> running : PROMPT [has text]
+  ready --> ready : PROMPT
+  ready --> ready : MODE
+  ready --> choose : CLEAR
+  running --> running : PROMPT
+  running --> asking : APPROVAL
+  running --> ended : TURN_ENDED
+  running --> ended : STOP
+  running --> choose : CLEAR
+  asking --> running : ANSWER
+  asking --> ended : STOP
+  asking --> choose : CLEAR
+  ended --> running : FOLLOW_UP [has text and finished continuing]
+  ended --> ended : FOLLOW_UP [has text and closed]
+  ended --> ended : FOLLOW_UP [has text]
+  ended --> ended : FOLLOW_UP
+  ended --> ready : RUN_AGAIN [start succeeded]
+  ended --> choose : RUN_AGAIN
+  ended --> choose : CLEAR
+  ended --> ended : after 600000ms [session can continue]
+  style checking fill:blue
