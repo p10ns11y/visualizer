@@ -9,12 +9,34 @@ or {
             severity = "warn"
         )
     },
-    `"$x"` as $str where {
-        $x <: r"(?:^|[\s\"'`])(?:mt|mb|ml|mr)-[0-9]",
-        register_diagnostic(
-            span = $str,
-            message = "Child margin utilities fight shared layout rhythm. Own the gap on Stack or Inline.",
-            severity = "warn"
-        )
+    `className={$expr}` as $attr where {
+        $expr <: contains `"$s"` as $str where {
+            $s <: r"(?:^|[\s\"'`])(?:mt|mb|ml|mr)-[0-9]",
+            register_diagnostic(
+                span = $str,
+                message = "Child margin utilities fight shared layout rhythm. Own the gap on Stack or Inline.",
+                severity = "warn"
+            )
+        }
+    },
+    `cn($args)` where {
+        $args <: contains `"$s"` as $str where {
+            $s <: r"(?:^|[\s\"'`])(?:mt|mb|ml|mr)-[0-9]",
+            register_diagnostic(
+                span = $str,
+                message = "Child margin utilities fight shared layout rhythm. Own the gap on Stack or Inline.",
+                severity = "warn"
+            )
+        }
+    },
+    `cva($args)` where {
+        $args <: contains `"$s"` as $str where {
+            $s <: r"(?:^|[\s\"'`])(?:mt|mb|ml|mr)-[0-9]",
+            register_diagnostic(
+                span = $str,
+                message = "Child margin utilities fight shared layout rhythm. Own the gap on Stack or Inline.",
+                severity = "warn"
+            )
+        }
     }
 }
