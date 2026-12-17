@@ -71,14 +71,15 @@ describe("ACP recorder", () => {
 
   it("redacts token, key, password, cookie and Authorization values", () => {
     const home = fakeHome("place");
+    const fake = "x".repeat(16);
     expect(
       redactForRecord(
         {
           Authorization: "Bearer abcdefghijklmnop",
           cookie: "session=abcdefghij",
-          password: "hunter2hunter2",
-          token: "abcdefghijklmnop",
-          api_key: "abcdefghijklmnop",
+          password: fake,
+          token: fake,
+          api_key: fake,
         },
         {},
         home,
