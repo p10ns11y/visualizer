@@ -19,6 +19,7 @@ import {
   applyWords,
   confirmLine,
   emptySnapshot,
+  dayKey,
   handoffOf,
   isAppType,
   needsConfirm,
@@ -61,6 +62,7 @@ import { RunnerPanel } from "./runner-panel";
 import { useVoiceCommands } from "./use-voice";
 import { registerBoardTools } from "./webmcp";
 import { frameLabels, RunView } from "./run-view";
+import { HistoryView } from "./history-view";
 import { Settings, type ThemeChoice } from "./settings";
 import { Sidebar } from "./sidebar";
 import { captionFor } from "./templates";
@@ -313,6 +315,8 @@ export function App() {
   const [selection, setSelection] = useState<string[]>([]);
   const [face, setFace] = useState<"board" | "code" | "preview">("board");
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const historyRef = useRef<HTMLButtonElement>(null);
+  const [historyOn, setHistoryOn] = useState(() => window.location.hash.startsWith("#history"));
   const quietUndo = useRef(false);
   const [draft, setDraft] = useState("");
   const [box] = useState(createTokenInputController);
@@ -957,6 +961,25 @@ export function App() {
     commit(applyPick(state, type, by));
   }
 
+  function openHistory() {
+    if (!window.location.hash.startsWith("#history")) {
+      window.location.hash = `#history/month/${dayKey(new Date().toISOString())}`;
+    }
+    setHistoryOn(true);
+  }
+
+  function closeHistory() {
+    window.history.pushState(null, "", `${window.location.pathname}${window.location.search}`);
+    setHistoryOn(false);
+    historyRef.current?.focus();
+  }
+
+  useEffect(() => {
+    const sync = () => setHistoryOn(window.location.hash.startsWith("#history"));
+    window.addEventListener("hashchange", sync);
+    return () => window.removeEventListener("hashchange", sync);
+  }, []);
+
   function chooseTheme(next: ThemeChoice) {
     applyTheme(next);
     setTheme(next);
@@ -1004,7 +1027,7 @@ export function App() {
       data-phase={phase}
       data-flow={state.flow}
     >
-      <header className="flex h-9 shrink-0 items-center justify-between gap-2">
+      <header className="flex min-h-9 shrink-0 items-center justify-between gap-2">
         {state.type ? (
           <div className="flex min-w-0 items-center gap-2">
             <Button
@@ -1055,16 +1078,34 @@ export function App() {
         ) : (
           <span />
         )}
-        <Settings theme={theme} model={state.model} onTheme={chooseTheme} onModel={(model) => commit(applyModel(state, model))} />
+        <div className="flex shrink-0 items-center gap-1">
+          <Button ref={historyRef} variant="ghost" size="sm" className="min-h-11 min-w-11 px-3" onClick={openHistory}>
+            History
+          </Button>
+          <Settings theme={theme} model={state.model} onTheme={chooseTheme} onModel={(model) => commit(applyModel(state, model))} />
+        </div>
       </header>
 
-      {!state.type && harnessOpen ? (
+      {historyOn ? (
+        <HistoryView
+          projects={projects}
+          onClose={closeHistory}
+          onOpenProject={(id) => {
+            const project = projects.find((item) => item.id === id);
+            if (!project) return;
+            closeHistory();
+            openProject(project);
+          }}
+        />
+      ) : null}
+
+      {!historyOn && !state.type && harnessOpen ? (
         <div className="flex min-h-0 flex-1">
           <RunnerPanel handoff={handoffOf(state).json} images={boardImages(state)} prompt={state.text} full backLabel="Back to the start" deviceRole={role} onFull={() => setHarnessOpen(false)} onBoard={onBoard} />
         </div>
       ) : null}
 
-      {state.type || harnessOpen ? null : (
+      {historyOn || state.type || harnessOpen ? null : (
         <div className="flex min-h-0 flex-1 gap-3 max-md:flex-col">
         {projects.length > 0 ? (
           <ProjectsSidebar projects={projects} gem={(type) => TYPE_GEM[type as AppType] ?? "pearl"} onOpen={openProject} onNew={leaveProject} onRemove={forgetProject} />
@@ -1153,7 +1194,7 @@ export function App() {
         </div>
       )}
 
-      {state.type ? (
+      {!historyOn && state.type ? (
         <>
           <section ref={typesRef} aria-label="App type" className="shrink-0">
             {typeChoices(types, false)}

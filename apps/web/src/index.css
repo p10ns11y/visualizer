@@ -308,6 +308,15 @@
   }
 }
 
+/* History calendar. Every control is at least 44px on desktop as well as tablet and mobile. */
+[data-history-root] :is(button, [role="radio"]) {
+  min-height: 44px;
+  min-width: 44px;
+}
+[data-history-root] [data-slot="segmented-control"] {
+  min-height: 48px;
+}
+
 /* Excalidraw, painted with the shadcn tokens. */
 .canvas-host {
   flex: 1;
