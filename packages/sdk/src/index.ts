@@ -28,6 +28,7 @@ export {
   applyPrompt,
   applySetItems,
   applySheet,
+  applyMachineEvent,
   applyUnpick,
   applyWords,
   createVisualizer,
@@ -35,7 +36,8 @@ export {
   runPrompt,
 } from "./apply";
 export { canonical, exportHandoff, hashMaterial, skeletonHtml, type Handoff, type HandoffImage, type HandoffScreen } from "./handoff";
-export { boardMachine, stepMachine } from "./machine";
+export { boardGraphEvents, boardGraphExport } from "./board.graph";
+export { boardMachine, restoreBoard, stepMachine } from "./machine";
 export { activeGaps, nextQuestion, openIds, progress, startPhase } from "./phase";
 export { restoreSession, SESSION_KEY } from "./session";
 export { emptySnapshot, type Acp, type Actor, type Assist, type Attachment, type BoardFile, type Decision, type Flow, type Phase, type SheetItem, type Snapshot, type Suggestion } from "./types";

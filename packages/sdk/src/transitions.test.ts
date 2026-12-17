@@ -1,6 +1,7 @@
-import { createActor } from "xstate";
+import fc from "fast-check";
 import { APP_TYPES, QUESTION_IDS, type AppType, type QuestionId } from "./catalog";
 import {
+  applyAddItem,
   applyAnswer,
   applyAsk,
   applyConfirm,
@@ -14,88 +15,12 @@ import {
   applyUnpick,
   applyWords,
 } from "./apply";
-import { boardMachine, stepMachine, type MachineEvent } from "./machine";
+import { boardContextOf, boardKeyOf, restoreBoard } from "./machine";
 import { progress, startPhase } from "./phase";
-import { emptySnapshot, type Acp, type Assist, type Flow, type Snapshot } from "./types";
-
-const FLOWS = ["composing", "reviewing", "handedOff"] as const;
-const ASSISTS = ["idle", "asking", "options"] as const;
-const ACPS = ["idle", "connecting", "sending", "sent", "failed"] as const;
-
-const EVENTS = {
-  SET_TYPE: { type: "SET_TYPE", typePicked: true },
-  REVIEW: { type: "REVIEW" },
-  EDIT: { type: "EDIT" },
-  HANDOFF: { type: "HANDOFF" },
-  RESET: { type: "RESET" },
-  ASK_HELP: { type: "ASK_HELP" },
-  OPTIONS: { type: "OPTIONS" },
-  DECIDE: { type: "DECIDE" },
-  ADD_TO_CANVAS: { type: "ADD_TO_CANVAS" },
-  DISMISS: { type: "DISMISS" },
-  CONNECT: { type: "CONNECT" },
-  FAIL: { type: "FAIL" },
-  SENT: { type: "SENT" },
-  RETRY: { type: "RETRY" },
-} satisfies Record<MachineEvent["type"], MachineEvent>;
-
-const EVENT_LIST: MachineEvent[] = [
-  ...Object.values(EVENTS),
-  { type: "SET_TYPE", typePicked: false },
-];
-
-function regionsOf(value: unknown): { flow: Flow; assist: Assist; acp: Acp } {
-  const regions = value as { flow?: Flow; assist?: Assist; acp?: Acp };
-  return {
-    flow: regions.flow ?? "composing",
-    assist: regions.assist ?? "idle",
-    acp: regions.acp ?? "idle",
-  };
-}
-
-function place(typePicked: boolean, flow: Flow, assist: Assist, acp: Acp) {
-  const actor = createActor(boardMachine).start();
-  if (typePicked) actor.send({ type: "SET_TYPE", typePicked: true });
-  if (flow === "reviewing" || flow === "handedOff") actor.send({ type: "REVIEW" });
-  if (flow === "handedOff") actor.send({ type: "HANDOFF" });
-  if (assist === "asking" || assist === "options") actor.send({ type: "ASK_HELP" });
-  if (assist === "options") actor.send({ type: "OPTIONS" });
-  if (acp === "connecting" || acp === "sending" || acp === "sent" || acp === "failed") actor.send({ type: "CONNECT" });
-  if (acp === "sending" || acp === "sent") actor.send({ type: "SENT" });
-  if (acp === "sent") actor.send({ type: "SENT" });
-  if (acp === "failed") actor.send({ type: "FAIL" });
-  return actor;
-}
+import { restoreSession } from "./session";
+import { emptySnapshot, type Snapshot } from "./types";
 
 describe("board machine", () => {
-  it("reaches every region and agrees with stepMachine on every event", () => {
-    for (const typePicked of [false, true]) {
-      for (const flow of FLOWS) {
-        if (!typePicked && flow !== "composing") continue;
-        for (const assist of ASSISTS) {
-          for (const acp of ACPS) {
-            const actor = place(typePicked, flow, assist, acp);
-            expect(regionsOf(actor.getSnapshot().value)).toEqual({ flow, assist, acp });
-            const snapshot = {
-              ...emptySnapshot(),
-              type: typePicked ? ("website" as const) : undefined,
-              flow,
-              assist,
-              acp,
-            };
-            for (const event of EVENT_LIST) {
-              const probe = place(typePicked, flow, assist, acp);
-              probe.send(event);
-              expect(stepMachine(snapshot, event)).toEqual(regionsOf(probe.getSnapshot().value));
-              probe.stop();
-            }
-            actor.stop();
-          }
-        }
-      }
-    }
-  });
-
   it("refuses review, handoff, and reset until the flow allows them", () => {
     const bare = emptySnapshot();
     expect(applyFlow(bare, "REVIEW").state.flow).toBe("composing");
@@ -108,7 +33,51 @@ describe("board machine", () => {
     expect(applyFlow(reviewing, "HANDOFF").state.flow).toBe("handedOff");
     expect(applyFlow(reviewing, "EDIT").state.flow).toBe("composing");
     const handed = applyFlow(reviewing, "HANDOFF").state;
-    expect(applyFlow(handed, "RESET").state.flow).toBe("composing");
+    const reset = applyFlow(handed, "RESET").state;
+    expect(reset.flow).toBe("composing");
+    expect(reset.answers).toEqual(handed.answers);
+    expect(reset.decisions).toEqual(handed.decisions);
+  });
+
+  it("writes a log line only when a region changes", () => {
+    const picked = applyPick(emptySnapshot(), "website", "human").state;
+    expect(picked.log).toEqual([]);
+    const reviewing = applyFlow(picked, "REVIEW").state;
+    expect(reviewing.log.map((line) => line.event)).toEqual(["REVIEW"]);
+    const same = applyFlow(reviewing, "REVIEW").state;
+    expect(same).toBe(reviewing);
+    expect(same.log).toEqual(reviewing.log);
+  });
+
+  it("returns an unpicked board to composing through the machine and keeps answers", () => {
+    let state = applyPick(emptySnapshot(), "webApp", "human").state;
+    state = applyAnswer(state, "who", "public", "human").state;
+    state = applyAnswer(state, "hold", "records", "human").state;
+    state = applyAsk(state, "auth").state;
+    state = applyFlow(state, "REVIEW").state;
+    state = applyFlow(state, "HANDOFF").state;
+    const cleared = applyUnpick(state).state;
+    expect(cleared.flow).toBe("composing");
+    expect(cleared.assist).toBe("idle");
+    expect(cleared.type).toBeUndefined();
+    expect(cleared.answers.who?.choice).toBe("public");
+    expect(cleared.log.map((line) => line.event)).toEqual(["ASK_HELP", "OPTIONS", "REVIEW", "HANDOFF", "EDIT", "DISMISS"]);
+    expect(boardKeyOf(cleared).endsWith("|false")).toBe(true);
+  });
+
+  it("keeps sheet data on the actor across review", () => {
+    let state = applyPick(emptySnapshot(), "website", "human").state;
+    state = applyAddItem(state, "app", { kind: "note", text: "Orders", at: { x: 1, y: 2 } }).state;
+    state = applyFlow(state, "REVIEW").state;
+    state = applyAddItem(state, "system", { kind: "note", text: "Database", at: { x: 3, y: 4 } }).state;
+    expect(boardContextOf(state).items.map((item) => item.text)).toEqual(["Orders", "Database"]);
+    const stored = JSON.parse(JSON.stringify(state)) as Snapshot;
+    const restored = restoreSession(stored);
+    expect(restored?.items.map((item) => item.text)).toEqual(["Orders", "Database"]);
+    expect(restored?.flow).toBe("reviewing");
+    const round = restoreBoard(restored?.type ? restored : state);
+    expect(round.getPersistedSnapshot().context).toMatchObject({ typePicked: true, activeSheet: state.activeSheet });
+    round.stop();
   });
 });
 
@@ -184,6 +153,11 @@ describe("snapshot walks", () => {
     for (let index = 0; index < 400; index += 1) {
       const next = step(state, roll);
       invariant(next);
+      expect(next.log.slice(0, state.log.length)).toEqual(state.log);
+      const moved = next.flow !== state.flow || next.assist !== state.assist || next.acp !== state.acp;
+      if (moved) expect(next.log.length).toBeGreaterThan(state.log.length);
+      else expect(next.log).toEqual(state.log);
+      if (next.flow === "reviewing" || next.flow === "handedOff") expect(boardKeyOf(next).endsWith("|true")).toBe(true);
       state = next;
     }
   });
@@ -235,5 +209,47 @@ describe("snapshot walks", () => {
     const state = applyPrompt(emptySnapshot(), "personal finance app").state;
     expect(state.type).toBeUndefined();
     expect(startPhase(state)).toBe("drafting");
+  });
+});
+
+const CHOICE_FOR: Record<QuestionId, string[]> = {
+  who: ["users", "team", "me", "public"],
+  hold: ["nothing", "files", "records"],
+  reach: ["page", "install"],
+};
+
+describe("board properties", () => {
+  it("reset keeps whichever answer was chosen", () => {
+    fc.assert(
+      fc.property(fc.constantFrom(...QUESTION_IDS), fc.integer({ min: 0, max: 12 }), (id, roll) => {
+        const options = CHOICE_FOR[id];
+        const choice = options[roll % options.length] ?? "users";
+        let state = applyPick(emptySnapshot(), "webApp", "human").state;
+        state = applyAnswer(state, id, choice, "human").state;
+        state = applyFlow(state, "REVIEW").state;
+        state = applyFlow(state, "HANDOFF").state;
+        const reset = applyFlow(state, "RESET").state;
+        return reset.flow === "composing" && reset.type === "webApp" && reset.answers[id]?.choice === choice;
+      }),
+    );
+  });
+
+  it("reloads a stored plain snapshot into the same regions and answers", () => {
+    fc.assert(
+      fc.property(fc.string({ maxLength: 40 }), fc.constantFrom(...APP_TYPES), (text, appType) => {
+        let state = applyPrompt(emptySnapshot(), text).state;
+        state = applyPick(state, appType, "human").state;
+        state = applyAnswer(state, "who", "users", "human").state;
+        state = applyFlow(state, "REVIEW").state;
+        const stored = JSON.parse(JSON.stringify(state)) as Snapshot;
+        const restored = restoreSession(stored);
+        return (
+          restored?.text === state.text &&
+          restored.flow === "reviewing" &&
+          restored.answers.who?.choice === "users" &&
+          boardKeyOf(restored) === boardKeyOf(state)
+        );
+      }),
+    );
   });
 });

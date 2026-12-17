@@ -40,7 +40,7 @@ The handoff pack does not name every string, rule, or limit. Each item below is 
 - Connections shows no live status for the agent, and Vercel is read-only.
 - Add from a link and Import from GitHub are hidden. They only saved a name; they come back once they read the page or repo.
 - Agent edits to the board are not marked or undoable on their own yet.
-- Liturgy is still required by the handoff (D15, AC-19) and is not built here, and neither is its CI job. What checks the flow today: `packages/sdk/src/transitions.test.ts` runs every flow event against the board machine, and `packages/runner/src/lifecycle.model.test.ts` is a model-based test of the runner lifecycle. Neither reads every machine against an intent oracle, so Liturgy stays open.
+- Liturgy is still required by the handoff (D15, AC-19) and is not built here, and neither is its CI job. What checks the flow today: `pnpm test:mbt` replays the board machine graph through the SDK, `pnpm verify:formal` checks reachability and deadlock, and `packages/runner/src/lifecycle.model.test.ts` is a model-based test of the runner lifecycle. None of them reads every machine against an intent oracle, so Liturgy stays open.
 - A Python SDK, a hosted tier, advanced mode, and Qwen-SVG stay parked, as the handoff parks them.
 - WebMCP has no on/off switch. It registers only in a browser that offers `document.modelContext`, and does nothing elsewhere.
 - The npm package is not published. The name `visualizer` is already taken.
