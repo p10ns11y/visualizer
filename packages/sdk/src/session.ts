@@ -1,6 +1,7 @@
 import { parse } from "@adaptate/core/result";
 import { z } from "zod";
 import { APP_TYPES } from "./catalog";
+import { commitBoard, viewPersisted } from "./machine";
 import { emptySnapshot, type Snapshot } from "./types";
 
 // One picture stays under ~2 MB once encoded; the whole board must fit in browser storage.
@@ -65,11 +66,14 @@ export const SESSION_KEY = "visualizer:state:v1";
 
 export function restoreSession(raw: unknown): Snapshot | undefined {
   const parsed = parse(SnapshotSchema, raw);
-  if (!parsed.ok) return undefined;
-  const value = parsed.value;
-  return {
-    ...emptySnapshot(),
-    ...value,
-    attachments: value.attachments.map((file) => ({ ...file, lost: true })),
-  };
+  if (parsed.ok) {
+    const value = parsed.value;
+    const snapshot: Snapshot = {
+      ...emptySnapshot(),
+      ...value,
+      attachments: value.attachments.map((file) => ({ ...file, lost: true })),
+    };
+    return commitBoard(snapshot, snapshot);
+  }
+  return viewPersisted(raw);
 }

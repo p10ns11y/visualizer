@@ -11,8 +11,10 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "start": "pnpm --filter @p10ns11y/visualizer start",
     "docs:mermaid": "tsx scripts/verify-mermaid.ts",
+    "test:mbt": "pnpm --filter @p10ns11y/sdk exec vitest run --config vitest.mbt.config.ts",
+    "verify:formal": "tsx scripts/verify-formal.ts",
     "lint": "biome lint",
-    "check": "pnpm typecheck && pnpm lint && pnpm test"
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:mbt && pnpm verify:formal"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

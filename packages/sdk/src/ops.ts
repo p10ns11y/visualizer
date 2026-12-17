@@ -1,6 +1,7 @@
 import { parse } from "@adaptate/core/result";
 import { z } from "zod";
 import { applyAddItem, applyAnswer, applyConfirm, applyDecide, applyFlow, applyPick, applyPrompt, type ApplyResult } from "./apply";
+import { commitBoard } from "./machine";
 import { APP_TYPES, QUESTION_IDS, TYPE_LABEL, QUESTIONS, gapById } from "./catalog";
 import type { Actor, Snapshot } from "./types";
 
@@ -92,7 +93,7 @@ export const OPS = {
     apply: (state, { ids, text }) => {
       const wanted = new Set(ids);
       if (!state.items.some((item) => wanted.has(item.id))) return { state, error: "Nothing selected." };
-      return { state: { ...state, items: state.items.map((item) => (wanted.has(item.id) ? { ...item, text } : item)) } };
+      return { state: commitBoard(state, { ...state, items: state.items.map((item) => (wanted.has(item.id) ? { ...item, text } : item)) }) };
     },
     said: ({ text }) => `Labelled ${text}.`,
   }),
@@ -103,7 +104,7 @@ export const OPS = {
     apply: (state, { ids }) => {
       const wanted = new Set(ids);
       const items = state.items.filter((item) => !wanted.has(item.id));
-      return items.length === state.items.length ? { state, error: "Nothing selected." } : { state: { ...state, items } };
+      return items.length === state.items.length ? { state, error: "Nothing selected." } : { state: commitBoard(state, { ...state, items }) };
     },
     said: ({ ids }) => (ids.length === 1 ? "Deleted one item." : `Deleted ${ids.length} items.`),
   }),
