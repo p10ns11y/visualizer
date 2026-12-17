@@ -1,8 +1,13 @@
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import fc from "fast-check";
-import type { Adapter, Capabilities, Mode, Sink } from "./adapter";
-import { APPROVAL_KINDS, type AgUiEvent } from "./events";
+import { AcpAdapter } from "./acp";
 import { ACP_SESSION } from "./acp-session.fixture";
 import { createAcpTranslator } from "./acp-translate";
+import type { Adapter, Capabilities, Mode, Sink } from "./adapter";
+import { APPROVAL_KINDS, type AgUiEvent } from "./events";
 import { ReplayAdapter } from "./replay";
 import { Runner, type LogEntry } from "./runner";
 import { isOpen, pending, reduce, startSession } from "./session";
@@ -284,5 +289,111 @@ describe("a trailing Next on path line", () => {
     expect(deltas.join("")).toContain("Next on path: keep");
     expect(session.messages[0]?.text).toContain("Next on path: keep");
     expect(session.messages[0]?.text).toContain("Then the page.");
+  });
+});
+
+const PROVIDER_KEYS = [
+  "XAI_API_KEY",
+  "ANTHROPIC_API_KEY",
+  "GEMINI_API_KEY",
+  "OPENAI_API_KEY",
+  "GOOGLE_API_KEY",
+  "GOOGLE_GENERATIVE_AI_API_KEY",
+  "CURSOR_API_KEY",
+  "TYPESAFE_API_KEY",
+] as const;
+
+function productionSource(): string {
+  const roots = [fileURLToPath(new URL(".", import.meta.url)), fileURLToPath(new URL("../../cli/src/", import.meta.url))];
+  const parts: string[] = [];
+  const pending = [...roots];
+  while (pending.length > 0) {
+    const dir = pending.pop();
+    if (!dir) continue;
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) {
+        pending.push(path);
+        continue;
+      }
+      if (name.endsWith(".test.ts")) continue;
+      if (!name.endsWith(".ts") && !name.endsWith(".mjs")) continue;
+      parts.push(readFileSync(path, "utf8"));
+    }
+  }
+  return parts.join("\n");
+}
+
+function childScript(proof: string): string {
+  return `const fs = require("node:fs");
+const rl = require("node:readline").createInterface({ input: process.stdin });
+const send = (message) => process.stdout.write(JSON.stringify(message) + "\\n");
+const keys = ${JSON.stringify(PROVIDER_KEYS)};
+rl.on("line", (line) => {
+  const message = JSON.parse(line);
+  if (message.method === "initialize") {
+    send({ jsonrpc: "2.0", id: message.id, result: { protocolVersion: 1, authMethods: [{ id: "login", name: "Log in" }] } });
+    return;
+  }
+  if (message.method === "session/new") {
+    send({ jsonrpc: "2.0", id: message.id, result: { sessionId: "s1" } });
+    return;
+  }
+  if (message.method === "session/prompt") {
+    const seen = {};
+    for (const key of keys) seen[key] = Object.prototype.hasOwnProperty.call(process.env, key) ? process.env[key] : null;
+    fs.writeFileSync(${JSON.stringify(proof)}, JSON.stringify(seen));
+    send({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "s1", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "ready" } } } });
+    send({ jsonrpc: "2.0", id: message.id, result: { stopReason: "end_turn" } });
+  }
+});
+`;
+}
+
+describe("LR-11 provider keys", () => {
+  const source = productionSource();
+
+  it("names no provider key in the runner or the cli", () => {
+    expect(source.match(/[A-Z][A-Z0-9]*_API_KEY/g) ?? []).toEqual([]);
+    const methodAt = source.indexOf("#openChild():");
+    const openChild = source.slice(methodAt, source.indexOf("async #handshake", methodAt));
+    expect(openChild).toContain("spawn(");
+    expect(openChild).not.toMatch(/\benv\s*:/);
+    fc.assert(fc.property(fc.constantFrom(...PROVIDER_KEYS), (name) => !source.includes(name) && !openChild.includes(name)));
+  });
+
+  it("leaves the child env unchanged and does not log or store a provider key", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "lr11-"));
+    const proof = join(dir, "seen.json");
+    const script = join(dir, "child.cjs");
+    writeFileSync(script, childScript(proof));
+    const previous = new Map<string, string | undefined>(PROVIDER_KEYS.map((key) => [key, process.env[key]]));
+    const record = process.env.VISUALIZER_ACP_RECORD;
+    const sentinels = Object.fromEntries(PROVIDER_KEYS.map((key, index) => [key, `kept-${index}-value-xxxxxxxx`]));
+    delete process.env.VISUALIZER_ACP_RECORD;
+    for (const key of PROVIDER_KEYS) process.env[key] = sentinels[key];
+    const log: LogEntry[] = [];
+    const adapter = new AcpAdapter({ label: "Grok Build", command: process.execPath, args: [script] }, dir);
+    const runner = new Runner(adapter, { log: (entry) => log.push(entry) });
+    try {
+      await runner.start();
+      await runner.prompt("hello");
+      const seen = JSON.parse(readFileSync(proof, "utf8")) as Record<string, string | null>;
+      expect(seen).toEqual(sentinels);
+      expect(adapter.checksSignIn).toBe(true);
+      const dumped = JSON.stringify({ log, session: runner.session });
+      fc.assert(
+        fc.property(fc.constantFrom(...PROVIDER_KEYS), (name) => !dumped.includes(name) && !dumped.includes(sentinels[name] ?? "")),
+      );
+    } finally {
+      await runner.stop();
+      if (record === undefined) delete process.env.VISUALIZER_ACP_RECORD;
+      else process.env.VISUALIZER_ACP_RECORD = record;
+      for (const [key, value] of previous) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

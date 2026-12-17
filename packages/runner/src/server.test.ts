@@ -1,11 +1,12 @@
 import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import fc from "fast-check";
 import { ACP_SESSION } from "./acp-session.fixture";
 import { request, response } from "./fake-agent.fixture";
 import { checkRequest } from "./guard";
-import { harnessCards } from "./harness";
+import { HARNESS_IDS, REPLAY_ID, harnessCards, isHarnessId } from "./harness";
 import { ReplayAdapter } from "./replay";
-import { createRunnerRoutes, type RunnerRoutes } from "./server";
+import { createRunnerRoutes, listedAgents, type RunnerRoutes } from "./server";
 
 describe("checkRequest", () => {
   const port = 4317;
@@ -149,6 +150,35 @@ describe("runner routes on loopback", () => {
     expect(body).not.toHaveProperty("unfixed");
     expect(body.harnesses.map((card: { id: string; reach: string }) => [card.id, card.reach])).toContainEqual(["gemini-4-neon", "signed-out"]);
     await listing.close();
+  });
+
+  it("lists grok first and keeps the rest in their current order", async () => {
+    const listing = createRunnerRoutes({
+      replay: () => new ReplayAdapter([...ACP_SESSION]),
+      claude: () => new ReplayAdapter([...ACP_SESSION]),
+      grok: () => new ReplayAdapter([...ACP_SESSION]),
+      gemini: () => new ReplayAdapter([...ACP_SESSION]),
+      "grok-tui": () => new ReplayAdapter([...ACP_SESSION]),
+    });
+    const reply = response();
+    await listing.handle(request("GET"), reply.res, "/runner/agents");
+    expect(JSON.parse(reply.reply.body).agents).toEqual(["grok", "replay", "claude", "gemini"]);
+    await listing.close();
+  });
+
+  it("keeps grok first for every insertion order, and drops harness ids", () => {
+    const pool = ["replay", "claude", "grok", "gemini", ...HARNESS_IDS, REPLAY_ID];
+    fc.assert(
+      fc.property(fc.shuffledSubarray(pool, { minLength: 0 }), (names) => {
+        const listed = listedAgents(names);
+        const visible = names.filter((name) => !isHarnessId(name) && name !== REPLAY_ID);
+        const hasGrok = visible.includes("grok");
+        if (listed.includes("grok") !== hasGrok) return false;
+        if (hasGrok && listed[0] !== "grok") return false;
+        const rest = hasGrok ? listed.slice(1) : listed;
+        return rest.join("\0") === visible.filter((name) => name !== "grok").join("\0");
+      }),
+    );
   });
 
   it("refuses an agent it does not know and a mode the agent cannot enforce", async () => {

@@ -1,7 +1,11 @@
 import { mkdtempSync, readFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { validateSurface, type Surface } from "@p10ns11y/sdk";
+import fc from "fast-check";
+import { APPROVAL_KINDS } from "./events";
 import { agent, request, response, sleep, until } from "./fake-agent.fixture";
+import { ReplayAdapter } from "./replay";
 import { Runner } from "./runner";
 import { createRunnerRoutes } from "./server";
 import { pending } from "./session";
@@ -180,5 +184,146 @@ describe("runner lifecycle over a real child process (Stately counterexamples)",
     expect(JSON.parse(start.reply.body).error).toMatch(/did not answer session\/new/);
     expect(routes.runner).toBeUndefined();
     await routes.close();
+  });
+});
+
+const GROK_SURFACE_FIXTURE: readonly unknown[] = [
+  { jsonrpc: "2.0", method: "session/update", params: { sessionId: "grok-lr10", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Reading the note." } } } },
+  { jsonrpc: "2.0", method: "session/update", params: { sessionId: "grok-lr10", update: { sessionUpdate: "tool_call", toolCallId: "tool-read", title: "Read notes.md", kind: "read", status: "pending" } } },
+  { jsonrpc: "2.0", method: "session/update", params: { sessionId: "grok-lr10", update: { sessionUpdate: "tool_call_update", toolCallId: "tool-read", status: "completed" } } },
+  {
+    jsonrpc: "2.0",
+    method: "session/update",
+    params: {
+      sessionId: "grok-lr10",
+      update: {
+        sessionUpdate: "tool_call",
+        toolCallId: "tool-edit",
+        title: "Edit notes.md",
+        kind: "edit",
+        status: "in_progress",
+        content: [{ type: "diff", path: "notes.md", oldText: "old line", newText: "new line" }],
+      },
+    },
+  },
+  {
+    jsonrpc: "2.0",
+    id: 11,
+    method: "session/request_permission",
+    params: {
+      sessionId: "grok-lr10",
+      toolCall: { toolCallId: "tool-edit", title: "Edit notes.md", kind: "edit" },
+      options: [
+        { optionId: "allow", kind: "allow_once" },
+        { optionId: "reject", kind: "reject_once" },
+      ],
+    },
+  },
+];
+
+function approvalAndToolSurface(runner: Runner) {
+  const asks = runner.session.approvals.filter((approval) => approval.state === "pending");
+  const tools = runner.session.tools.slice(-4);
+  return validateSurface({
+    type: "A2UI_SURFACE",
+    surfaceId: "session",
+    rootId: "root",
+    nodes: [
+      { id: "root", component: "Column", props: { children: [...asks.map((approval) => `ask-${approval.requestId}`), ...tools.map((tool) => `tool-${tool.id}`)] } },
+      ...asks.map((approval) => ({
+        id: `ask-${approval.requestId}`,
+        component: "Approval",
+        props: { requestId: approval.requestId, kind: approval.kind, title: approval.title, detail: approval.detail },
+      })),
+      ...tools.map((tool) => ({
+        id: `tool-${tool.id}`,
+        component: "ToolCall",
+        props: { toolCallId: tool.id, title: tool.title, status: tool.status },
+      })),
+    ],
+  });
+}
+
+function recheck(surface: Surface) {
+  return validateSurface({
+    type: "A2UI_SURFACE",
+    surfaceId: surface.surfaceId,
+    rootId: surface.rootId,
+    nodes: surface.nodes.map((node) => ({ id: node.id, component: node.component, props: { ...node.props } })),
+  });
+}
+
+describe("LR-10 Grok surfaces", () => {
+  it("a replayed Grok fixture produces ToolCall, Approval and PlainDiff surfaces that pass validateSurface", async () => {
+    const runner = new Runner(new ReplayAdapter([...GROK_SURFACE_FIXTURE], { label: "Grok Build", modes: ["supervised", "autoEdits", "full"] }));
+    await runner.start();
+    try {
+      await runner.prompt("edit the note");
+      const sessionSurface = approvalAndToolSurface(runner);
+      expect(sessionSurface.ok).toBe(true);
+      if (!sessionSurface.ok) return;
+      const stored = runner.session.surfaces.map((surface) => recheck(surface));
+      expect(stored.every((result) => result.ok)).toBe(true);
+      const components = [
+        ...sessionSurface.surface.nodes.map((node) => node.component),
+        ...stored.flatMap((result) => (result.ok ? result.surface.nodes.map((node) => node.component) : [])),
+      ];
+      expect(components).toEqual(expect.arrayContaining(["ToolCall", "Approval", "PlainDiff"]));
+      const nodes = [...sessionSurface.surface.nodes, ...stored.flatMap((result) => (result.ok ? result.surface.nodes : []))];
+      for (const node of nodes) {
+        expect(node.props).not.toHaveProperty("mode");
+        expect(node.props).not.toHaveProperty("thread");
+      }
+      expect(runner.session.status).toBe("running");
+      expect(runner.session.mode).toBe("supervised");
+      expect(runner.follow()).toBe("once");
+    } finally {
+      await runner.stop();
+    }
+  });
+
+  it("ToolCall, Approval and PlainDiff stay valid for any title, kind and diff text", () => {
+    fc.assert(
+      fc.property(
+        fc.string({ minLength: 1, maxLength: 40 }),
+        fc.constantFrom(...APPROVAL_KINDS),
+        fc.string({ minLength: 1, maxLength: 40 }),
+        fc.string({ maxLength: 80 }),
+        fc.string({ maxLength: 80 }),
+        (title, kind, path, before, after) => {
+          const result = validateSurface({
+            type: "A2UI_SURFACE",
+            surfaceId: "grok",
+            rootId: "root",
+            nodes: [
+              { id: "root", component: "Column", props: { children: ["ask", "tool", "diff"] } },
+              { id: "ask", component: "Approval", props: { requestId: "perm-1", kind, title, detail: "" } },
+              { id: "tool", component: "ToolCall", props: { toolCallId: "t1", title, status: "running" } },
+              { id: "diff", component: "PlainDiff", props: { path, before, after } },
+            ],
+          });
+          return result.ok;
+        },
+      ),
+    );
+  });
+
+  it("session status, mode and thread are not a catalog component", () => {
+    fc.assert(
+      fc.property(
+        fc.constantFrom("idle", "running", "finished", "stopped", "exited", "failed"),
+        fc.constantFrom("supervised", "autoEdits", "full"),
+        fc.constantFrom("open", "closed", "once"),
+        (status, mode, thread) => {
+          const result = validateSurface({
+            type: "A2UI_SURFACE",
+            surfaceId: "session-state",
+            rootId: "state",
+            nodes: [{ id: "state", component: "Session", props: { status, mode, thread } }],
+          });
+          return !result.ok && result.code === "UNKNOWN_NAME";
+        },
+      ),
+    );
   });
 });
