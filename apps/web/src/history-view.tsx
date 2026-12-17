@@ -1,5 +1,5 @@
 import { dayKey, type HistoryEvent, type HistoryPartial } from "@p10ns11y/sdk";
-import { CheckIcon, PinIcon } from "lucide-react";
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, PinIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import type { Project } from "./projects";
 import { Segmented } from "@/components/segmented";
@@ -159,9 +159,9 @@ function Pill({
       aria-label={`${label}, ${count}`}
       data-gem={gem}
       className={cn(
-        "inline-flex min-h-11 min-w-11 items-center gap-2 rounded-full border-2 px-3 text-sm text-foreground",
+        "inline-flex min-h-11 min-w-11 items-center gap-2 rounded-full px-3 text-sm text-foreground",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        pressed ? "border-foreground bg-gem-wash" : "border-transparent bg-muted",
+        pressed ? "border-2 border-foreground bg-gem-wash" : "border border-border bg-muted",
         gem ? "" : pressed ? "bg-accent" : "",
       )}
       onClick={onClick}
@@ -210,6 +210,7 @@ export function HistoryView(props: { projects: Project[]; onClose: () => void; o
   const headingRef = useRef<HTMLHeadingElement>(null);
   const narrow = useMedia("(max-width: 767px)");
   const wide = useMedia("(min-width: 1280px)");
+  const [filtersOpen, setFiltersOpen] = useState(() => filtersActive(place.filters));
   const span = fetchSpan(place);
 
   function commit(next: HistoryLocation, why: Intent, focusId?: string) {
@@ -221,6 +222,10 @@ export function HistoryView(props: { projects: Project[]; onClose: () => void; o
     localHash.current = true;
     window.location.hash = hash;
   }
+
+  useEffect(() => {
+    if (filtersActive(place.filters)) setFiltersOpen(true);
+  }, [place.filters]);
 
   useEffect(() => {
     const onHash = () => {
@@ -443,14 +448,16 @@ export function HistoryView(props: { projects: Project[]; onClose: () => void; o
             {note}
           </p>
         ) : null}
-        {merged.partial.length > 0 && phase === "ready" ? (
-          <div className="grid gap-1 rounded-lg border border-border bg-card px-3 py-2">
-            {merged.partial.map((item) => (
-              <p key={`${item.source}:${item.reason}`}>
-                <span>{partialLine(item.source)}</span> <span className="text-muted-foreground">{item.reason}</span>
-              </p>
-            ))}
-            <Button type="button" className="mt-1 min-h-11 w-fit" onClick={() => setReloadKey((value) => value + 1)}>
+        {place.view !== "item" && merged.partial.length > 0 && phase === "ready" ? (
+          <div className={cn("rounded-lg border border-border bg-card px-3 py-2", narrow ? "flex flex-wrap items-center justify-between gap-2" : "grid gap-1")}>
+            <div className={cn("grid gap-1", narrow ? "min-w-0 flex-1" : "min-w-0")}>
+              {merged.partial.map((item) => (
+                <p key={`${item.source}:${item.reason}`}>
+                  <span>{partialLine(item.source)}</span> <span className="text-muted-foreground">{item.reason}</span>
+                </p>
+              ))}
+            </div>
+            <Button type="button" className={cn("min-h-11 w-fit shrink-0", narrow ? "" : "mt-1")} onClick={() => setReloadKey((value) => value + 1)}>
               Try again
             </Button>
           </div>
@@ -467,10 +474,9 @@ export function HistoryView(props: { projects: Project[]; onClose: () => void; o
       {phase === "offline" ? <p className="text-foreground">Start the app with visualizer start to see history.</p> : null}
       {phase === "offline" && eventsOn(merged.days, keys).length > 0 ? <p className="text-sm text-muted-foreground">Board projects are the only source.</p> : null}
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <h2 id="history-period" ref={headingRef} tabIndex={-1} className="min-w-0 text-2xl tracking-tight break-words outline-none">
+        <h2 id="history-period" ref={headingRef} tabIndex={-1} className="min-w-0 text-2xl tracking-tight break-words outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {heading}
         </h2>
-        {!browserIsStockholm() ? <p className="text-sm text-muted-foreground">Days in Stockholm time</p> : null}
         {place.view !== "item" ? (
           <Segmented
             label="Calendar view"
@@ -485,12 +491,25 @@ export function HistoryView(props: { projects: Project[]; onClose: () => void; o
         )}
         {place.view !== "item" ? (
           <>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => shift(stepDay(place, -1))}>
-              Previous
-            </Button>
-            <Button type="button" variant="outline" className="min-h-11" onClick={() => shift(stepDay(place, 1))}>
-              Next
-            </Button>
+            {narrow ? (
+              <>
+                <Button type="button" variant="outline" className="size-11 px-0" aria-label="Previous" onClick={() => shift(stepDay(place, -1))}>
+                  <ChevronLeftIcon aria-hidden="true" />
+                </Button>
+                <Button type="button" variant="outline" className="size-11 px-0" aria-label="Next" onClick={() => shift(stepDay(place, 1))}>
+                  <ChevronRightIcon aria-hidden="true" />
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => shift(stepDay(place, -1))}>
+                  Previous
+                </Button>
+                <Button type="button" variant="outline" className="min-h-11" onClick={() => shift(stepDay(place, 1))}>
+                  Next
+                </Button>
+              </>
+            )}
             <Button type="button" className="min-h-11" onClick={() => shift(today)}>
               Today
             </Button>
@@ -501,8 +520,20 @@ export function HistoryView(props: { projects: Project[]; onClose: () => void; o
             Updating…
           </p>
         ) : null}
+        {!browserIsStockholm() ? <p className="text-sm text-muted-foreground max-[767px]:basis-full">Days in Stockholm time</p> : null}
       </div>
-      <FilterBar place={place} events={periodEvents} onProviders={toggleProvider} onSources={toggleSource} onFilters={setFilters} />
+      {place.view !== "item" ? (
+        narrow ? (
+          <div className="grid min-w-0 gap-2">
+            <Button type="button" variant="outline" className="min-h-11 w-fit" aria-expanded={filtersOpen} aria-controls="history-filters" onClick={() => setFiltersOpen((open) => !open)}>
+              {`Filters, ${activeFilterCount(place.filters)}`}
+            </Button>
+            {filtersOpen ? <FilterBar place={place} events={periodEvents} onProviders={toggleProvider} onSources={toggleSource} onFilters={setFilters} /> : null}
+          </div>
+        ) : (
+          <FilterBar place={place} events={periodEvents} onProviders={toggleProvider} onSources={toggleSource} onFilters={setFilters} />
+        )
+      ) : null}
       {slow ? (
         <div className="grid gap-2">
           <p>History is taking longer than usual.</p>
@@ -543,16 +574,8 @@ export function HistoryView(props: { projects: Project[]; onClose: () => void; o
           onNearest={(day) => openDay(day, place.via)}
         />
       ) : null}
-      {place.view === "item" ? (
-        item ? (
-          <ItemPanel event={item} projects={props.projects} onOpenProject={props.onOpenProject} onPin={() => void pin(item)} onAnnounce={(message) => { setLive(message); setNote(message); }} />
-        ) : phase === "ready" || phase === "error" ? (
-          <article className="grid gap-3" aria-labelledby="history-period">
-            <Button type="button" variant="outline" className="min-h-11 w-fit" onClick={back}>
-              Back to {mediumDate(place.day)}
-            </Button>
-          </article>
-        ) : null
+      {place.view === "item" && item ? (
+        <ItemPanel event={item} projects={props.projects} onOpenProject={props.onOpenProject} onPin={() => void pin(item)} onAnnounce={(message) => { setLive(message); setNote(message); }} />
       ) : null}
     </main>
   );
@@ -560,6 +583,10 @@ export function HistoryView(props: { projects: Project[]; onClose: () => void; o
 
 function partialLine(source: string): string {
   return partialSentence(source);
+}
+
+function activeFilterCount(filters: HistoryLocation["filters"]): number {
+  return filters.providers.length + filters.sources.length + (filters.important ? 1 : 0) + (filters.pinned ? 1 : 0);
 }
 
 function itemTitle(event: HistoryEvent): string {
@@ -593,7 +620,7 @@ function FilterBar(props: {
   const providers: ProviderId[] = ["claude", "gemini", "grok", "other"];
   const sources = sourcePills(props.events);
   return (
-    <section aria-label="Filters" className="grid min-w-0 gap-2">
+    <section id="history-filters" aria-label="Filters" className="grid min-w-0 gap-2">
       <fieldset aria-label="Filter by provider" className="flex min-w-0 flex-wrap gap-2 border-0 p-0">
         <Pill pressed={props.place.filters.providers.length === 0} label="All" count={filterEvents(props.events, { ...props.place.filters, providers: [] }).length} onClick={() => props.onFilters({ ...props.place.filters, providers: [] })} />
         {providers.map((id) => (
@@ -636,7 +663,7 @@ function MonthGrid(props: {
       <thead>
         <tr>
           {WEEKDAY_LONG.map((name, index) => (
-            <th key={name} scope="col" className="text-sm font-medium text-foreground">
+            <th key={name} scope="col" className="p-2 text-left text-sm font-medium text-foreground">
               <span className="sr-only">{name}</span>
               <span aria-hidden="true">{WEEKDAY_SHORT[index] ?? name.slice(0, 3)}</span>
             </th>
@@ -980,7 +1007,7 @@ function ItemPanel(props: {
           {props.event.pinned ? "Unpin" : "Pin"}
         </button>
         {session ? (
-          <span className="flex flex-row flex-wrap gap-2 max-[359px]:flex-col">
+          <span className="flex flex-row flex-wrap gap-2 max-[359px]:w-full max-[359px]:flex-col">
             <Button type="button" variant="outline" className="min-h-11" onClick={() => listRef.current?.firstElementChild?.scrollIntoView()}>
               Jump to start
             </Button>
@@ -1021,7 +1048,7 @@ function ItemPanel(props: {
                       <p>
                         <span className="font-medium">{speakerOf(event)}</span> <span className="text-muted-foreground">{stockholmClock(event.start)?.hm}</span>
                       </p>
-                      <p className="break-all whitespace-pre-wrap">
+                      <p className="break-words whitespace-pre-wrap">
                         <Redacted text={collapsed.shown} />
                       </p>
                       {collapsed.collapsed ? (
@@ -1048,7 +1075,7 @@ function ItemPanel(props: {
           <p>{kindLabel(props.event.kind)}</p>
           {props.event.status ? <p>{props.event.status}</p> : null}
           {props.event.summary ? (
-            <p className="break-all whitespace-pre-wrap">
+            <p className="break-words whitespace-pre-wrap">
               <Redacted text={props.event.summary} />
             </p>
           ) : null}

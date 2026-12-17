@@ -161,6 +161,66 @@ describe("history view", () => {
     expect(link).not.toContain("Keep");
     await user.click(screen.getByRole("button", { name: "Pin" }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([path, init]) => String(path) === "/runner/history/pin" && (init as RequestInit | undefined)?.method === "POST")).toBe(true));
+    expect(screen.queryByRole("region", { name: "Filters" })).toBeNull();
+  });
+
+  it("keeps one back button when the item is missing", async () => {
+    window.location.hash = "#history/item/runner%3Amissing?day=2026-12-16";
+    render(<HistoryView projects={[]} onClose={vi.fn()} onOpenProject={vi.fn()} />);
+    expect(await screen.findByRole("heading", { name: "This item is no longer in history." })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Back to 16 December" })).toHaveLength(1);
+    expect(screen.queryByRole("region", { name: "Filters" })).toBeNull();
+    expect(screen.queryByText("Notes could not be read.")).toBeNull();
+  });
+
+  it("hides filters and the partial banner on an item", async () => {
+    const user = userEvent.setup();
+    fetchMock.mockImplementation((input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/runner/history/thread")) return respond({ id: "thread-1", turns: [], partial: [] });
+      if (url.startsWith("/runner/history?")) return respond(payload({ "2026-12-16": [bakery] }, [{ source: "note", reason: "notes log is not configured" }]));
+      return respond({ id: "", turns: [], partial: [] });
+    });
+    render(<HistoryView projects={[]} onClose={vi.fn()} onOpenProject={vi.fn()} />);
+    expect(await screen.findByText("Notes could not be read.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /16 December,.*1 item/ }));
+    await user.click(await screen.findByRole("button", { name: /Claude, 14:05, Bakery order web app/ }));
+    expect(await screen.findByRole("heading", { name: /Chat, Claude, 16 December 14:05/ })).toBeTruthy();
+    expect(screen.queryByText("Notes could not be read.")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Filters" })).toBeNull();
+    expect(screen.getAllByRole("button", { name: "Back to 16 December" })).toHaveLength(1);
+  });
+
+  it("collapses filters on a narrow screen and opens them from the hash", async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 767px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    render(<HistoryView projects={[]} onClose={vi.fn()} onOpenProject={vi.fn()} />);
+    await screen.findByRole("button", { name: /16 December,.*1 item/ });
+    const closed = screen.getByRole("button", { name: "Filters, 0" });
+    expect(closed.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Gemini, 0" })).toBeNull();
+    await user.click(closed);
+    expect(closed.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Gemini, 0" }).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("opens the filter disclosure when the hash sets a filter", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      matches: query === "(max-width: 767px)",
+      media: query,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    window.location.hash = "#history/month/2026-12-16?provider=claude";
+    render(<HistoryView projects={[]} onClose={vi.fn()} onOpenProject={vi.fn()} />);
+    const open = await screen.findByRole("button", { name: "Filters, 1" });
+    expect(open.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Claude, 1" }).getAttribute("aria-pressed")).toBe("true");
   });
 });
 
