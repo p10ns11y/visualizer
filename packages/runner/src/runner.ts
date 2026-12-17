@@ -1,3 +1,4 @@
+import { admitSurface } from "@p10ns11y/sdk";
 import type { Adapter, Mode, PromptImage } from "./adapter";
 import { parseEvent, type AgUiEvent } from "./events";
 import { isOpen, reduce, setMode, startSession, type Message, type Session } from "./session";
@@ -22,6 +23,8 @@ export class Runner {
   #prompt = "";
   #kept = 0;
   #idleEnded = false;
+  #queued = 0;
+  #tail: Promise<void> = Promise.resolve();
   readonly #adapter: Adapter;
   readonly #listeners = new Set<(event: AgUiEvent, session: Session) => void>();
   readonly #log: (entry: LogEntry) => void;
@@ -83,30 +86,38 @@ export class Runner {
 
   async start(): Promise<void> {
     await this.#adapter.start((raw) => this.ingest(raw));
+    await this.settled();
+  }
+
+  noteRejection(detail: string): void {
+    this.#rejected += 1;
+    this.#log({ level: "warn", msg: "runner.rejected", detail });
+  }
+
+  settled(): Promise<void> {
+    return this.#drain();
   }
 
   ingest(raw: unknown): void {
-    const result = parseEvent(raw);
-    if (!result.ok) {
-      this.#rejected += 1;
-      this.#log({ level: "warn", msg: "rejected agent event", detail: result.reason });
+    if (this.#queued === 0 && !looksLikeSurface(raw)) {
+      this.#applyParsed(raw);
       return;
     }
-    const event = result.event;
-    if (event.type === "ACP_DEBUG") {
-      this.#log({ level: "debug", msg: event.message });
-      return;
-    }
-    const isNew = event.type === "APPROVAL_REQUEST" && !this.#session.approvals.some((a) => a.requestId === event.requestId);
-    this.#apply(event);
-    if (!isNew || event.type !== "APPROVAL_REQUEST") return;
-    const approval = this.#session.approvals.find((a) => a.requestId === event.requestId);
-    if (approval?.by === "mode" && approval.state === "allowed") this.#adapter.answer(event.requestId, true);
+    this.#queued += 1;
+    this.#tail = this.#tail.then(() => this.#take(raw)).then(
+      () => {
+        this.#queued -= 1;
+      },
+      () => {
+        this.#queued -= 1;
+      },
+    );
   }
 
   async prompt(text: string, images: readonly PromptImage[] = []): Promise<void> {
     this.#prompt = text;
     await this.#adapter.prompt(text, images);
+    await this.settled();
   }
 
   answer(requestId: string, allow: boolean): boolean {
@@ -126,11 +137,58 @@ export class Runner {
   async stop(): Promise<void> {
     const wasOpen = isOpen(this.#session);
     await this.#adapter.stop();
+    await this.settled();
     if (wasOpen && isOpen(this.#session)) this.#apply({ type: "RUN_FINISHED", runId: "stop", reason: "stopped" });
+  }
+
+  async #drain(): Promise<void> {
+    let seen = this.#tail;
+    do {
+      seen = this.#tail;
+      await seen;
+    } while (seen !== this.#tail);
+  }
+
+  async #take(raw: unknown): Promise<void> {
+    try {
+      if (looksLikeSurface(raw)) {
+        const admitted = await admitSurface(raw);
+        if (!admitted.ok) {
+          this.noteRejection(admitted.reason);
+          return;
+        }
+        raw = admitted.value;
+      }
+      this.#applyParsed(raw);
+    } catch (error) {
+      this.noteRejection(error instanceof Error ? error.message : "Payload was rejected.");
+    }
+  }
+
+  #applyParsed(raw: unknown): void {
+    const result = parseEvent(raw);
+    if (!result.ok) {
+      this.noteRejection(result.reason);
+      return;
+    }
+    const event = result.event;
+    if (event.type === "ACP_DEBUG") {
+      this.#log({ level: "debug", msg: event.message });
+      return;
+    }
+    const isNew = event.type === "APPROVAL_REQUEST" && !this.#session.approvals.some((a) => a.requestId === event.requestId);
+    this.#apply(event);
+    if (!isNew || event.type !== "APPROVAL_REQUEST") return;
+    const approval = this.#session.approvals.find((a) => a.requestId === event.requestId);
+    if (approval?.by === "mode" && approval.state === "allowed") this.#adapter.answer(event.requestId, true);
   }
 
   #apply(event: AgUiEvent): void {
     this.#session = reduce(this.#session, event);
     for (const listener of this.#listeners) listener(event, this.#session);
   }
+}
+
+function looksLikeSurface(raw: unknown): boolean {
+  return typeof raw === "object" && raw !== null && (raw as { type?: unknown }).type === "A2UI_SURFACE";
 }

@@ -1,4 +1,4 @@
-import { hear, hearCommand, type Snapshot, type VoiceState } from "@p10ns11y/sdk";
+import { confirmLine, hear, hearCommand, type OpCall, type Snapshot, type VoiceState } from "@p10ns11y/sdk";
 import { useEffect, useRef, useState } from "react";
 
 type Recognition = {
@@ -47,6 +47,7 @@ export type VoiceCommands = {
   // True when `text` is a command the board can take now; anything else is plain text.
   recognises: (text: string, base?: Snapshot) => boolean;
   run: (text: string, base?: Snapshot) => void;
+  hold: (call: OpCall) => void;
   // Typed and spoken words alike: run a command, or add a note on the sheet the words name, else this sheet.
   send: (text: string) => void;
   answer: (yes: boolean) => void;
@@ -99,6 +100,13 @@ export function useVoiceCommands({ state, selection, onState, onUndo, onSay, rou
     run(to ? `note to ${to.sheet} ${to.rest}` : `note ${text}`);
   }
 
+  function hold(call: OpCall) {
+    setVoice({ pending: call });
+    const say = confirmLine(call);
+    latest.current.onSay(say);
+    if (hearing.current) speak(say);
+  }
+
   function toggle() {
     if (listening) {
       recognition.current?.stop();
@@ -137,6 +145,7 @@ export function useVoiceCommands({ state, selection, onState, onUndo, onSay, rou
     toggle,
     recognises,
     run,
+    hold,
     send,
     answer: (yes) => run(yes ? "yes" : "no"),
   };

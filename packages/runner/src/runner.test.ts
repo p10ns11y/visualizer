@@ -105,6 +105,7 @@ describe("runner over a recorded ACP session", () => {
     runner.ingest({ type: "TOOL_CALL_START", toolCallId: "t" });
     runner.ingest({ type: "A2UI_SURFACE", surfaceId: "s", rootId: "r", nodes: [{ id: "r", component: "Iframe", props: {} }] });
     runner.ingest("not an event");
+    await runner.settled();
     expect(runner.rejected).toBe(3);
     expect(runner.session).toBe(before);
     expect(log.every((entry) => entry.level === "warn")).toBe(true);

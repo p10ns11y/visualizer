@@ -1,7 +1,7 @@
 import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 import { Segmented } from "@/components/segmented";
 import { Button } from "@/components/ui/button";
-import { validateSurface, type DeviceRole, type Surface } from "@p10ns11y/sdk";
+import { confirmLine, saidOf, type DeviceRole, type OpCall, type Surface, type SurfaceActionRoute, validateSurface } from "@p10ns11y/sdk";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { HarnessPicker, PromptBox, RunWorkspace, type HarnessCard, type RunTurn } from "./run-workspace";
 import { SurfaceView, type SurfaceAction } from "./surface-view";
@@ -128,6 +128,7 @@ export function RunnerPanel({
   backLabel,
   deviceRole = "desktop",
   onFull,
+  onBoard,
 }: {
   handoff: string;
   images?: PromptImage[];
@@ -136,6 +137,7 @@ export function RunnerPanel({
   backLabel?: string;
   deviceRole?: DeviceRole;
   onFull?: (full: boolean) => void;
+  onBoard?: (call: OpCall, kind: "op" | "confirm") => string;
 }) {
   const [online, setOnline] = useState<boolean | null>(null);
   const [agents, setAgents] = useState<string[]>([]);
@@ -209,9 +211,45 @@ export function RunnerPanel({
     (promptField.current ?? heading.current)?.focus();
   }, [picked, phase]);
 
-  function approve(action: SurfaceAction) {
-    if (action.name === "approve") void act("/runner/answer", action.context);
-    else setNote("The agent cannot take answers from its own buttons yet.");
+  function approve(action: SurfaceAction, surfaceId = "session") {
+    if (action.name === "approve") {
+      void act("/runner/answer", action.context);
+      return;
+    }
+    void take(surfaceId, action);
+  }
+
+  async function take(surfaceId: string, action: SurfaceAction) {
+    const reply = await fetch("/runner/action", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ surfaceId, action: { event: { name: action.name, context: action.context } } }),
+    });
+    const payload = (await reply.json().catch(() => ({}))) as Partial<SurfaceActionRoute> & { error?: string; call?: OpCall };
+    if (!reply.ok) {
+      setNote(("reason" in payload && payload.reason) || payload.error || "That did not go through.");
+      return;
+    }
+    switch (payload.kind) {
+      case "answer":
+        setNote(await post("/runner/answer", action.context));
+        return;
+      case "open":
+        setNote("");
+        return;
+      case "op":
+      case "confirm":
+        setNote(payload.call ? (onBoard?.(payload.call, payload.kind) ?? (payload.kind === "confirm" ? confirmLine(payload.call) : saidOf(payload.call, "human"))) : "That did not go through.");
+        return;
+      case "reply":
+        setNote("Sent to the agent.");
+        return;
+      case "rejected":
+        setNote(payload.reason ?? "That did not go through.");
+        return;
+      default:
+        setNote("That did not go through.");
+    }
   }
 
   function runDraft() {
@@ -314,10 +352,10 @@ export function RunnerPanel({
           ) : null}
           {fromAgent.map((agentSurface) => (
             <div key={agentSurface.surfaceId} className="min-w-0" data-surface={agentSurface.surfaceId}>
-              <SurfaceView surface={agentSurface} deviceRole={deviceRole} onAction={approve} />
+              <SurfaceView surface={agentSurface} deviceRole={deviceRole} onAction={(action) => approve(action, agentSurface.surfaceId)} />
             </div>
           ))}
-          {surface ? <div className="min-w-0"><SurfaceView surface={surface} deviceRole={deviceRole} onAction={approve} /></div> : null}
+          {surface ? <div className="min-w-0"><SurfaceView surface={surface} deviceRole={deviceRole} onAction={(action) => approve(action, surface.surfaceId)} /></div> : null}
         </>
       ) : null}
 

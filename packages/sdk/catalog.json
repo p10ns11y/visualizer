@@ -1,0 +1,698 @@
+{
+  "catalogVersion": "0.9.1",
+  "components": {
+    "Text": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "mobile",
+        "voice"
+      ],
+      "interactive": false,
+      "minTargetPx": 0,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "path": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "path"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "variant": {
+            "default": "body",
+            "type": "string",
+            "enum": [
+              "h3",
+              "body",
+              "caption"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Button": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "mobile",
+        "voice"
+      ],
+      "interactive": true,
+      "minTargetPx": 44,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "variant": {
+            "default": "default",
+            "type": "string",
+            "enum": [
+              "primary",
+              "default"
+            ]
+          },
+          "action": {
+            "type": "object",
+            "properties": {
+              "event": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "context": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {}
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "event"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "action"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Card": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "mobile",
+        "voice"
+      ],
+      "interactive": false,
+      "minTargetPx": 0,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "child": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "id",
+          "child"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Column": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "mobile",
+        "voice"
+      ],
+      "interactive": false,
+      "minTargetPx": 0,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "id",
+          "children"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Approval": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "mobile",
+        "voice"
+      ],
+      "interactive": true,
+      "minTargetPx": 44,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "requestId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "command",
+              "edit",
+              "write",
+              "read"
+            ]
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "detail": {
+            "default": "",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "requestId",
+          "kind",
+          "title"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "ToolCall": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "mobile",
+        "voice"
+      ],
+      "interactive": false,
+      "minTargetPx": 0,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "toolCallId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "failed"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "toolCallId",
+          "title",
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Diff": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "voice"
+      ],
+      "interactive": false,
+      "minTargetPx": 0,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "added": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "removed": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "added",
+          "removed"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Graph": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "mobile",
+        "voice"
+      ],
+      "interactive": false,
+      "minTargetPx": 0,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "children": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "from": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "to": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              },
+              "required": [
+                "from",
+                "to"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "id",
+          "children"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Step": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "mobile",
+        "voice"
+      ],
+      "interactive": false,
+      "minTargetPx": 0,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "done",
+              "failed"
+            ]
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "visual",
+              "engineering",
+              "review"
+            ]
+          },
+          "target": {
+            "type": "string",
+            "minLength": 1
+          },
+          "image": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "imageAlt": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "status",
+          "role",
+          "target"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "PlainDiff": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "mobile",
+        "voice"
+      ],
+      "interactive": false,
+      "minTargetPx": 0,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "before": {
+            "type": "string",
+            "maxLength": 8000
+          },
+          "after": {
+            "type": "string",
+            "maxLength": 8000
+          }
+        },
+        "required": [
+          "id",
+          "path",
+          "before",
+          "after"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Artifact": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "mobile",
+        "voice"
+      ],
+      "interactive": false,
+      "minTargetPx": 0,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1
+          },
+          "html": {
+            "type": "string",
+            "maxLength": 20000
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "html"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Schematic": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "mobile",
+        "voice"
+      ],
+      "interactive": false,
+      "minTargetPx": 0,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "children": {
+            "minItems": 1,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "id",
+          "children"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Shot": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "mobile",
+        "voice"
+      ],
+      "interactive": false,
+      "minTargetPx": 0,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "alt": {
+            "type": "string",
+            "minLength": 1
+          },
+          "src": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 500
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "page",
+              "map"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "alt",
+          "src",
+          "kind"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "Region": {
+      "roles": [
+        "tablet",
+        "desktop",
+        "mobile",
+        "voice"
+      ],
+      "interactive": false,
+      "minTargetPx": 0,
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "spoken": {
+            "type": "string",
+            "minLength": 1
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "x": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "y": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "w": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "h": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "changed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "x",
+          "y",
+          "w",
+          "h",
+          "changed"
+        ],
+        "additionalProperties": false
+      }
+    }
+  }
+}

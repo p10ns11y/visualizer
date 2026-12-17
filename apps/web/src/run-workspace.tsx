@@ -233,7 +233,7 @@ function PreviewPane({
   deviceRole: DeviceRole;
   onPlainDiff: (checked: boolean) => void;
   onAffected: (checked: boolean) => void;
-  onAction: (action: SurfaceAction) => void;
+  onAction: (action: SurfaceAction, surfaceId: string) => void;
 }) {
   const artifact = preview?.nodes.find((node) => node.component === "Artifact");
   const schematic = preview?.nodes.find((node) => node.component === "Schematic");
@@ -251,16 +251,16 @@ function PreviewPane({
           <div className="grid h-full place-items-center p-6 text-center text-sm text-muted-foreground">The built page appears here when the run finishes.</div>
         )}
         {affected && preview && schematic ? (
-          <SurfaceView surface={rooted(preview, schematic.id)} flags={{ regions: true }} deviceRole={deviceRole} onAction={onAction} />
+          <SurfaceView surface={rooted(preview, schematic.id)} flags={{ regions: true }} deviceRole={deviceRole} onAction={(action) => onAction(action, preview.surfaceId)} />
         ) : null}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-muted-foreground">Code stays on the pull request.</p>
         <PullLink />
       </div>
-      {open && preview ? <SurfaceView surface={rooted(preview, open.id)} deviceRole={deviceRole} onAction={onAction} /> : null}
+      {open && preview ? <SurfaceView surface={rooted(preview, open.id)} deviceRole={deviceRole} onAction={(action) => onAction(action, preview.surfaceId)} /> : null}
       {plainDiff && decisions ? (
-        <SurfaceView surface={decisions} flags={{ lines: true } satisfies SurfaceFlags} deviceRole={deviceRole} onAction={onAction} />
+        <SurfaceView surface={decisions} flags={{ lines: true } satisfies SurfaceFlags} deviceRole={deviceRole} onAction={(action) => onAction(action, decisions.surfaceId)} />
       ) : null}
     </section>
   );
@@ -283,7 +283,7 @@ export function RunWorkspace({
   full?: boolean;
   deviceRole?: DeviceRole;
   approval?: Surface;
-  onAction: (action: SurfaceAction) => void;
+  onAction: (action: SurfaceAction, surfaceId: string) => void;
 }) {
   const workflow = surfaces.find((surface) => surface.surfaceId === "workflow");
   const decisions = surfaces.find((surface) => surface.surfaceId === "decisions");
@@ -308,13 +308,13 @@ export function RunWorkspace({
     node.scrollTop = node.scrollHeight;
   }, [logLength]);
 
-  function act(action: SurfaceAction) {
+  function act(action: SurfaceAction, surfaceId: string) {
     if (action.name === "open_artifact") {
       const page = preview?.nodes.find((node) => node.component === "Artifact");
       if (page && page.component === "Artifact") openHtml(page.props.html);
       return;
     }
-    onAction(action);
+    onAction(action, surfaceId);
   }
 
   return (
@@ -326,7 +326,7 @@ export function RunWorkspace({
             <section key={turn.index} aria-label={`Turn ${turn.index}`} className="grid gap-3 rounded-xl border p-3">
               <h3 className="font-heading text-lg font-medium">Turn {turn.index}</h3>
               <p className="text-sm">{turn.prompt}</p>
-              {workflow ? <SurfaceView surface={workflow} deviceRole={deviceRole} onAction={onAction} /> : null}
+              {workflow ? <SurfaceView surface={workflow} deviceRole={deviceRole} onAction={(action) => act(action, workflow.surfaceId)} /> : null}
             </section>
           );
         })}
@@ -348,7 +348,7 @@ export function RunWorkspace({
         />
         {canvas === "workflow" ? (
           workflow ? (
-            <SurfaceView surface={workflow} deviceRole={deviceRole} onAction={act} />
+            <SurfaceView surface={workflow} deviceRole={deviceRole} onAction={(action) => act(action, workflow.surfaceId)} />
           ) : (
             <p className="text-sm text-muted-foreground">The graph appears when the run starts.</p>
           )
@@ -360,7 +360,7 @@ export function RunWorkspace({
               <PullLink />
             </div>
             {decisions ? (
-              <SurfaceView surface={decisions} flags={{ lines: true }} deviceRole={deviceRole} onAction={act} />
+              <SurfaceView surface={decisions} flags={{ lines: true }} deviceRole={deviceRole} onAction={(action) => act(action, decisions.surfaceId)} />
             ) : (
               <p className="text-sm text-muted-foreground">Documents appear when the run extracts them.</p>
             )}
@@ -389,7 +389,7 @@ export function RunWorkspace({
             </li>
           ))}
         </ol>
-        {approval ? <SurfaceView surface={approval} deviceRole={deviceRole} onAction={act} /> : null}
+        {approval ? <SurfaceView surface={approval} deviceRole={deviceRole} onAction={(action) => act(action, approval.surfaceId)} /> : null}
       </aside>
     </div>
   );

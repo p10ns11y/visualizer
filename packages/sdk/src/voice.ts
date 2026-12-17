@@ -109,6 +109,10 @@ const ASK: Partial<Record<OpCall["name"], string>> = {
   confirm: "Confirm this suggestion? Say yes to confirm.",
 };
 
+export function confirmLine(call: OpCall): string {
+  return ASK[call.name] ?? "Say yes to confirm.";
+}
+
 function run(state: Snapshot, op: OpCall): VoiceTurn {
   const result = applyOp(state, op, "human");
   if (result.error) return { voice: {}, state, say: result.error, undo: false, changed: false };
@@ -130,7 +134,7 @@ export function hear(voice: VoiceState, state: Snapshot, text: string, selection
       return { voice, state, say: `I didn't catch a command in "${heard.text}".`, undo: false, changed: false };
     case "op":
       return needsConfirm(heard.call)
-        ? { voice: { pending: heard.call }, state, say: ASK[heard.call.name] ?? "Say yes to confirm.", undo: false, changed: false }
+        ? { voice: { pending: heard.call }, state, say: confirmLine(heard.call), undo: false, changed: false }
         : run(state, heard.call);
     default: {
       const exhaustive: never = heard;
