@@ -359,7 +359,7 @@ export async function runWalkthrough(input: Walkthrough): Promise<void> {
       const title = pageTitle(input.prompt);
       emitSurface(sink, previewSurface(title, pageHtml(title, plan, signed), plan));
     }
-    await pause(input.stepMs, input.stopped);
+    await pause(input.stepMs, () => input.stopped());
   }
   if (input.stopped()) return;
   const last = router.route({ prompt: input.prompt, step: "done" });

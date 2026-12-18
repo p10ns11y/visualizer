@@ -202,7 +202,7 @@ async function expectTouchTargets(page: Page | ReturnType<Page["locator"]>) {
   for (let index = 0; index < count; index += 1) {
     const box = await buttons.nth(index).boundingBox();
     if (!box || box.width === 0 || box.height === 0) continue;
-    const name = (await buttons.nth(index).getAttribute("aria-label")) ?? (await buttons.nth(index).textContent());
+    const name = (await buttons.nth(index).getAttribute("aria-label")) ?? (await buttons.nth(index).textContent()) ?? undefined;
     expect(box.height, name).toBeGreaterThanOrEqual(44);
     expect(box.width, name).toBeGreaterThanOrEqual(44);
   }

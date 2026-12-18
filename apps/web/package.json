@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "test": "vitest run",
+    "dev": "vp dev",
+    "build": "tsc --noEmit && vp build",
+    "test": "vp test run",
     "typecheck": "tsc --noEmit",
     "check:ui": "playwright test"
   },
@@ -39,7 +39,8 @@
     "@vitejs/plugin-react": "^5.1.0",
     "jsdom": "^27.0.0",
     "typescript": "^5.9.3",
-    "vite": "^7.2.2",
-    "vitest": "^3.2.4"
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vite-plus": "catalog:"
   }
 }

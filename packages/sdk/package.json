@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "scripts": {
-    "test": "vitest run",
+    "test": "vp test run",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -19,6 +19,8 @@
     "@types/node": "^24.10.0",
     "fast-check": "^4.11.0",
     "typescript": "^5.9.3",
-    "vitest": "^3.2.4"
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vite-plus": "catalog:"
   }
 }

@@ -2,8 +2,7 @@ import path from "node:path";
 import type { AdapterFactory, HarnessCard, HarnessProbe, RunnerRoutes } from "@p10ns11y/runner";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
-import type { ViteDevServer } from "vite";
-import { defineConfig } from "vitest/config";
+import { defineConfig, type ViteDevServer, lazyPlugins } from "vite-plus";
 
 function header(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
@@ -25,6 +24,7 @@ function runnerDev() {
   return {
     name: "visualizer-runner",
     async configureServer(server: ViteDevServer) {
+      if (process.env.VITEST || server.config.mode === "test") return;
       const runner = (await server.ssrLoadModule("@p10ns11y/runner")) as RunnerModule;
       const probe = runner.processProbe();
       const harnesses = runner.harnessCatalog(probe);
@@ -69,7 +69,7 @@ function runnerDev() {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), runnerDev()],
+  plugins: lazyPlugins(() => [react(), tailwindcss(), runnerDev()]),
   resolve: { alias: { "@": path.resolve(import.meta.dirname, "src") } },
   define: {
     "process.env.IS_PREACT": JSON.stringify("false"),
@@ -77,6 +77,11 @@ export default defineConfig({
   server: { host: "127.0.0.1", port: 4317, strictPort: true, watch: { ignored: ["**/.visualizer-runs/**"] } },
   preview: { host: "127.0.0.1", port: 4317, strictPort: true },
   test: {
+    // Vitest v4 compatibility: preserve mock call history.
+    // Remove after tests no longer rely on calls from setup or earlier tests.
+    // https://viteplus.dev/guide/vitest-v5#remove-unneeded-compatibility-settings
+    // https://vitest.dev/guide/migration/#clearmocks-is-enabled-by-default
+    clearMocks: false,
     environment: "jsdom",
     globals: true,
     setupFiles: ["src/test-setup.ts"],

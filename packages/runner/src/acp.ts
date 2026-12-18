@@ -127,7 +127,7 @@ export class AcpAdapter implements Adapter {
     if (this.#sessionId && !this.#exited) {
       this.#send({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId: this.#sessionId } });
     }
-    for (const requestId of [...this.#permissions.keys()]) this.answer(requestId, false);
+    for (const requestId of Array.from(this.#permissions.keys())) this.answer(requestId, false);
     this.#child?.kill();
   }
 

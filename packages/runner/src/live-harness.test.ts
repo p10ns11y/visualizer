@@ -332,7 +332,7 @@ function fixedStepIds(runner: Runner): string[] {
 
 function workflowText(runner: Runner): string {
   const workflow = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
-  return (workflow?.nodes ?? []).flatMap((node) => (node.component === "Text" ? [String(node.props.text)] : [])).join("\n");
+  return (workflow?.nodes ?? []).flatMap((node) => (node.component === "Text" ? [typeof node.props.text === "string" ? node.props.text : JSON.stringify(node.props.text)] : [])).join("\n");
 }
 
 function workflowSteps(runner: Runner): { labels: string[]; statuses: string[]; edges: unknown } {

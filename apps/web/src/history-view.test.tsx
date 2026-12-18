@@ -39,7 +39,7 @@ describe("history view", () => {
     vi.stubGlobal("fetch", fetchMock);
     window.location.hash = "#history/month/2026-12-16";
     fetchMock.mockImplementation((input: RequestInfo | URL) => {
-      const url = String(input);
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (url.startsWith("/runner/history?")) return respond(payload({ "2026-12-16": [bakery], "2026-12-17": [event({ id: "runner:thread-2:run-2", start: "2026-12-16T23:30:00.000Z", title: "Late evening", agent: "grok" })] }));
       return respond({ id: "", turns: [], partial: [] });
     });
@@ -80,7 +80,7 @@ describe("history view", () => {
 
   it("names a missing source and keeps the loaded item", async () => {
     fetchMock.mockImplementation((input: RequestInfo | URL) => {
-      const url = String(input);
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (url.startsWith("/runner/history?")) return respond(payload({ "2026-12-16": [bakery] }, [{ source: "note", reason: "notes log is not configured" }]));
       return respond({ id: "", turns: [], partial: [] });
     });
@@ -130,7 +130,7 @@ describe("history view", () => {
       ],
     }));
     fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (url.startsWith("/runner/history/thread")) return respond({ id: "thread-1", turns, partial: [] });
       if (url === "/runner/history/pin") return respond({ id: bakery.id, pinned: true });
       if (init?.method === "POST") return respond({ id: bakery.id, pinned: true });
@@ -176,7 +176,7 @@ describe("history view", () => {
   it("hides filters and the partial banner on an item", async () => {
     const user = userEvent.setup();
     fetchMock.mockImplementation((input: RequestInfo | URL) => {
-      const url = String(input);
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (url.startsWith("/runner/history/thread")) return respond({ id: "thread-1", turns: [], partial: [] });
       if (url.startsWith("/runner/history?")) return respond(payload({ "2026-12-16": [bakery] }, [{ source: "note", reason: "notes log is not configured" }]));
       return respond({ id: "", turns: [], partial: [] });

@@ -22,7 +22,7 @@ function line(at: string, frame: Record<string, unknown>, speaker = "Replay") {
 }
 
 function letters(min: number, max: number) {
-  return fc.array(fc.constantFrom(..."abcdefghijklmnopqrstuvwxyz0123456789"), { minLength: min, maxLength: max }).map((chars) => chars.join(""));
+  return fc.array(fc.constantFrom(..."abcdefghijklmnopqrstuvwxyz0123456789".split("")), { minLength: min, maxLength: max }).map((chars) => chars.join(""));
 }
 
 describe("history paths", () => {

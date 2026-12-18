@@ -142,7 +142,7 @@ export async function captureViews(input: {
 
 export function shotPath(pathname: string, root = runsRoot()): string | undefined {
   const match = /^\/runner\/shots\/([a-z0-9-]+)\/(page|map)\.png$/.exec(pathname);
-  if (!match || !match[1] || !match[2]) return undefined;
+  if (!match?.[1] || !match[2]) return undefined;
   const file = join(root, match[1], `${match[2]}.png`);
   const prefix = root.endsWith(sep) ? root : `${root}${sep}`;
   if (!file.startsWith(prefix)) return undefined;

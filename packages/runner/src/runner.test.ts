@@ -6,7 +6,7 @@ import fc from "fast-check";
 import { AcpAdapter } from "./acp";
 import { ACP_SESSION } from "./acp-session.fixture";
 import { createAcpTranslator } from "./acp-translate";
-import type { Adapter, Capabilities, Mode, Sink } from "./adapter";
+import type { Adapter, Capabilities, Mode } from "./adapter";
 import { APPROVAL_KINDS, type AgUiEvent } from "./events";
 import { ReplayAdapter } from "./replay";
 import { Runner, type LogEntry } from "./runner";
@@ -126,7 +126,7 @@ describe("runner over a recorded ACP session", () => {
 class SilentAdapter implements Adapter {
   readonly capabilities: Capabilities = { label: "silent", modes: ["supervised", "autoEdits", "full"] };
   answers: [string, boolean][] = [];
-  async start(_: Sink) {}
+  async start() {}
   async prompt() {}
   answer(requestId: string, allow: boolean) {
     this.answers.push([requestId, allow]);
