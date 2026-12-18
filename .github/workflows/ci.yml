@@ -41,3 +41,5 @@ jobs:
       - run: pnpm exec vp run build
       - run: pnpm --filter @p10ns11y/web exec playwright install --with-deps chromium
       - run: pnpm check:ui
+        env:
+          TZ: UTC
