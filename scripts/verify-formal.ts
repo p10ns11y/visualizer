@@ -3,7 +3,8 @@ import { boardGraphEvents, boardStateKey } from "../packages/sdk/src/board.graph
 import { boardMachine } from "../packages/sdk/src/machine.ts";
 
 const require = createRequire(new URL("../packages/sdk/package.json", import.meta.url));
-const { adjacencyMapToArray, getAdjacencyMap, getShortestPaths } = require("xstate/graph") as typeof import("xstate/graph");
+const { adjacencyMapToArray, getAdjacencyMap, getShortestPaths } =
+  require("xstate/graph") as typeof import("xstate/graph");
 
 const started = performance.now();
 const shortest = getShortestPaths(boardMachine, { events: boardGraphEvents, limit: 20_000 });
@@ -24,7 +25,9 @@ const machineOnly = [...fromRows].filter(
 );
 const elapsed = Math.round(performance.now() - started);
 
-console.log(`formal reachable ${witnessed.size} adjacency ${fromRows.size} edges ${rows.length} changingSources ${changing.size} ms ${elapsed}`);
+console.log(
+  `formal reachable ${witnessed.size} adjacency ${fromRows.size} edges ${rows.length} changingSources ${changing.size} ms ${elapsed}`,
+);
 console.log(
   "SET_TYPE cannot clear the type outside composing, so reviewing and handedOff with typePicked false are not reachable. The earlier 90 counted those 30 machine-only states. Context fields do not add states: the walk only varies the SET_TYPE cases in boardGraphEvents.",
 );
@@ -36,7 +39,13 @@ console.log(
 );
 console.log(`machine-only reviewing or handedOff without a type: ${machineOnly.length}`);
 
-if (witnessed.size !== fromRows.size || dead.length > 0 || inactive.length > 0 || machineOnly.length > 0 || witnessed.size === 0) {
+if (
+  witnessed.size !== fromRows.size ||
+  dead.length > 0 ||
+  inactive.length > 0 ||
+  machineOnly.length > 0 ||
+  witnessed.size === 0
+) {
   console.error(
     JSON.stringify({
       witnessed: witnessed.size,

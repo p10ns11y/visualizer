@@ -5,7 +5,16 @@ import { fileURLToPath } from "node:url";
 import { Runner } from "./runner";
 import { VIEWPORT } from "./capture";
 import { ACP_AGENTS, checkSignIn, type AcpAgent, type SignIn } from "./acp";
-import { HARNESS_IDS, HARNESS_TARGETS, createHarness, describeReach, harnessCards, harnessCatalog, machineAlias, type HarnessProbe } from "./harness";
+import {
+  HARNESS_IDS,
+  HARNESS_TARGETS,
+  createHarness,
+  describeReach,
+  harnessCards,
+  harnessCatalog,
+  machineAlias,
+  type HarnessProbe,
+} from "./harness";
 import { acpAgentFor } from "./live-harness";
 
 const absent: HarnessProbe = { command: () => false };
@@ -46,9 +55,19 @@ describe("harness reach", () => {
 
   it("calls a card Live only when the agent is installed and signed in", async () => {
     const answers: Record<string, SignIn> = { npx: "unknown", grok: "signed-in" };
-    const mini: HarnessProbe = { machine: "mac-mini", command: () => true, signIn: async (agent) => (agent === ACP_AGENTS.gemini ? "signed-out" : (answers[agent.command] ?? "unknown")) };
+    const mini: HarnessProbe = {
+      machine: "mac-mini",
+      command: () => true,
+      signIn: async (agent) => (agent === ACP_AGENTS.gemini ? "signed-out" : (answers[agent.command] ?? "unknown")),
+    };
     const reach = Object.fromEntries((await harnessCards(mini)).map((card) => [card.id, card.reach]));
-    expect(reach).toEqual({ "claude-agent": "installed", "claude-mac-mini": "installed", "grok-tui": "live", "grok-4-7": "live", "gemini-4-neon": "signed-out" });
+    expect(reach).toEqual({
+      "claude-agent": "installed",
+      "claude-mac-mini": "installed",
+      "grok-tui": "live",
+      "grok-4-7": "live",
+      "gemini-4-neon": "signed-out",
+    });
     const cards = await harnessCards(mini);
     expect(cards.find((card) => card.id === "gemini-4-neon")?.reason).toMatch(/not signed in/);
     expect(cards.find((card) => card.id === "claude-agent")?.reason).toMatch(/does not say whether you are signed in/);
@@ -86,7 +105,9 @@ describe("harness reach", () => {
     expect(await checkSignIn(fake("broken"), 3_000)).toBe("unknown");
     expect(await checkSignIn(fake("exit"), 3_000)).toBe("unknown");
     const started = Date.now();
-    expect(await checkSignIn({ label: "Quiet", command: "node", args: ["-e", "setInterval(() => {}, 1000)"] }, 200)).toBe("unknown");
+    expect(
+      await checkSignIn({ label: "Quiet", command: "node", args: ["-e", "setInterval(() => {}, 1000)"] }, 200),
+    ).toBe("unknown");
     expect(Date.now() - started).toBeLessThan(2_000);
   });
 
@@ -96,7 +117,9 @@ describe("harness reach", () => {
     expect(describeReach("claude-mac-mini", claude).reason).toBe("This machine is not mac-mini.");
     const mini: HarnessProbe = { machine: "mac-mini", command: (name) => name === "claude" };
     expect(describeReach("claude-mac-mini", mini).reach).toBe("installed");
-    expect(describeReach("claude-mac-mini", { machine: "mac-mini", command: () => false }).reason).toBe("Not installed on this machine.");
+    expect(describeReach("claude-mac-mini", { machine: "mac-mini", command: () => false }).reason).toBe(
+      "Not installed on this machine.",
+    );
     const grok: HarnessProbe = { command: (name) => name === "grok" };
     expect(describeReach("grok-tui", grok).reach).toBe("installed");
     expect(describeReach("grok-4-7", grok).reach).toBe("installed");
@@ -116,9 +139,14 @@ describe("harness reach", () => {
 describe("replay walkthrough", () => {
   it("streams the graph, the decision diff, the preview, and a verification screenshot", async () => {
     const root = mkdtempSync(join(tmpdir(), "visualizer-shots-"));
-    const runner = new Runner(createHarness("claude-agent", absent, { stepMs: 0, replay: true, shoot: stubShoot, runsRoot: root }), { mode: "full" });
+    const runner = new Runner(
+      createHarness("claude-agent", absent, { stepMs: 0, replay: true, shoot: stubShoot, runsRoot: root }),
+      { mode: "full" },
+    );
     await runner.start();
-    await runner.prompt("A job-hunt matcher that proposes a shortlist for Kanithanj. SI proposes, rules decide, a person signs.");
+    await runner.prompt(
+      "A job-hunt matcher that proposes a shortlist for Kanithanj. SI proposes, rules decide, a person signs.",
+    );
     expect(runner.session.status).toBe("finished");
     expect(runner.rejected).toBe(0);
     const ids = runner.session.surfaces.map((surface) => surface.surfaceId);
@@ -127,7 +155,9 @@ describe("replay walkthrough", () => {
     const steps = workflow?.nodes.filter((node) => node.component === "Step");
     expect(steps?.every((node) => node.component === "Step" && node.props.status === "done")).toBe(true);
     const verification = steps?.find((node) => node.component === "Step" && node.id === "verification");
-    expect(verification && verification.component === "Step" ? verification.props.image : "").toMatch(/\/runner\/shots\/replay-.*\/page\.png$/);
+    expect(verification && verification.component === "Step" ? verification.props.image : "").toMatch(
+      /\/runner\/shots\/replay-.*\/page\.png$/,
+    );
     const decisions = runner.session.surfaces.find((surface) => surface.surfaceId === "decisions");
     const diff = decisions?.nodes.find((node) => node.component === "PlainDiff");
     expect(diff && diff.component === "PlainDiff" ? diff.props.path : "").toBe("decisions/match-rule.md");
@@ -144,7 +174,11 @@ describe("replay walkthrough", () => {
     expect(log).toMatch(/replay/i);
     expect(log).toMatch(/harness router/);
     expect(log).not.toMatch(/liturgy/);
-    expect(runner.session.approvals.some((approval) => approval.title.includes("sign-off.md") && approval.state === "allowed")).toBe(true);
+    expect(
+      runner.session.approvals.some(
+        (approval) => approval.title.includes("sign-off.md") && approval.state === "allowed",
+      ),
+    ).toBe(true);
   });
 
   it("keeps going when the screenshot browser fails", async () => {
@@ -170,7 +204,9 @@ describe("replay walkthrough", () => {
   });
 
   it("stops without leaving the run open", async () => {
-    const runner = new Runner(createHarness("grok-tui", absent, { stepMs: 5_000, replay: true, shoot: stubShoot }), { mode: "supervised" });
+    const runner = new Runner(createHarness("grok-tui", absent, { stepMs: 5_000, replay: true, shoot: stubShoot }), {
+      mode: "supervised",
+    });
     await runner.start();
     const pending = runner.prompt("a quiet page");
     await new Promise((resolve) => setTimeout(resolve, 30));

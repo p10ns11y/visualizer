@@ -6,7 +6,7 @@ export function lineDiff(before: string, after: string): DiffLine[] {
   const left = before.replace(/\r\n/g, "\n").split("\n");
   const right = after.replace(/\r\n/g, "\n").split("\n");
   const width = right.length + 1;
-  const scores = new Array<number>((left.length + 1) * width).fill(0);
+  const scores = Array.from({ length: (left.length + 1) * width }, () => 0);
   const at = (row: number, col: number) => scores[row * width + col] ?? 0;
   const set = (row: number, col: number, value: number) => {
     scores[row * width + col] = value;

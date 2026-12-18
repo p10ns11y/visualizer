@@ -12,7 +12,10 @@ export class ReplayAdapter implements Adapter {
   #declined = new Set<string>();
   readonly #translator = createAcpTranslator(() => "replay");
 
-  constructor(script: unknown[], capabilities: Capabilities = { label: "Replay", modes: ["supervised", "autoEdits", "full"] }) {
+  constructor(
+    script: unknown[],
+    capabilities: Capabilities = { label: "Replay", modes: ["supervised", "autoEdits", "full"] },
+  ) {
     this.#script = script;
     this.capabilities = capabilities;
   }

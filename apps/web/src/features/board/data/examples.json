@@ -1,0 +1,60 @@
+{
+  "typeLine": {
+    "website": "A page someone opens",
+    "webApp": "A tool someone uses",
+    "saas": "Accounts, plans, and a product",
+    "game": "A stage and a loop",
+    "three": "A scene in the browser",
+    "mobile": "A screen in the hand"
+  },
+  "typeGem": {
+    "website": "aquamarine",
+    "webApp": "sapphire",
+    "saas": "emerald",
+    "game": "topaz",
+    "three": "amethyst",
+    "mobile": "garnet"
+  },
+  "boilerplates": [
+    { "id": "host", "name": "Static host", "type": "website", "idea": "Static host serves studio pages from a photo bucket and a visit form.", "line": "Pages, a bucket, and mail" },
+    { "id": "records", "name": "Records service", "type": "webApp", "idea": "Records service is an API, a record store, and a session for the team.", "line": "API, store, session" }
+  ],
+  "icons": {
+    "website": [["r", 4, 5, 16, 14, 2], ["p", "M4 9h16"]],
+    "webApp": [["r", 4, 4, 7, 7, 1.5], ["r", 13, 4, 7, 7, 1.5], ["r", 4, 13, 16, 7, 1.5]],
+    "saas": [["p", "M7 16V8M12 16V5M17 16v-5"], ["p", "M5 19h14"]],
+    "game": [["r", 3, 8, 18, 10, 5], ["p", "M8 13h3M9.5 11.5v3M16 12h.01M18 14h.01"]],
+    "three": [["p", "M12 4l7 4v8l-7 4-7-4V8l7-4z"], ["p", "M12 12l7-4M12 12v8M12 12L5 8"]],
+    "mobile": [["r", 8, 3, 8, 18, 2], ["p", "M11 18h2"]],
+    "app": [["r", 4, 4, 16, 16, 2], ["p", "M4 9h16"]],
+    "system": [["c", 7, 8, 2], ["c", 17, 8, 2], ["c", 12, 17, 2], ["p", "M9 9.5l2 5.5M15 9.5l-2 5.5"]],
+    "connections": [["p", "M9 12a3 3 0 0 1 3-3h2"], ["p", "M15 12a3 3 0 0 1-3 3H10"]],
+    "free": [["p", "M7 4h7l5 5v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"], ["p", "M14 4v5h5"]]
+  },
+  "thumbs": {
+    "website": ["", ["h-2", "h-6"], ["flex flex-1 gap-1 !bg-transparent *:flex-1 *:rounded-sm *:bg-foreground/10", 3]],
+    "webApp": ["flex-row", ["w-1/4", "flex-1"]],
+    "saas": ["", ["h-2", "h-4 w-1/2", "flex-1"]],
+    "game": ["", ["flex-1"]],
+    "three": ["items-center justify-center", ["size-8 rotate-45"]],
+    "mobile": ["items-center", ["h-full w-8"]],
+    "host": ["flex-row items-center justify-center gap-3 *:size-5 *:rounded-full", ["", "", ""]],
+    "records": ["items-center justify-center gap-2", ["h-3 w-3/5"], ["flex w-3/5 gap-2 !bg-transparent *:h-4 *:flex-1 *:rounded-sm *:bg-foreground/10", 2]]
+  },
+  "worked": [
+    { "type": "website", "name": "Kiln & Co.", "line": "A ceramics studio, one page", "idea": "Kiln & Co. is a one-page site for a ceramics studio. The header carries the name, the shop, and a way to visit. The hero is the autumn firing on Saturday 18 April, with one sentence and a visit link. Three sections follow: the clay, the firing, and the visit. The system is static pages, a bucket of photos, and a visit form that sends mail. There is no account and nothing is stored as records. Change the studio name, the date, and the sentence about who it is for.", "who": "public", "hold": "nothing", "reach": "page", "words": "People who might visit the studio.", "key": "kiln", "tweak": 468, "sys": ["Studio pages", "Photo bucket", "Visit form"], "shapes": [["kiln-header", 48, 40, 840, 64, "Kiln & Co. · shop · visit"], ["kiln-hero", 48, 120, 840, 168, "Autumn firing, Saturday 18 April"], ["kiln-clay", 48, 304, 269.3333333333333, 144, "The clay"], ["kiln-firing", 333.3333333333333, 304, 269.3333333333333, 144, "The firing"], ["kiln-visit", 618.6666666666666, 304, 269.3333333333333, 144, "The visit"]] },
+    { "type": "webApp", "name": "Monthbook", "line": "One person, one month", "idea": "Monthbook is a web app for one person planning the month ahead. The side holds Month, Accounts, and Plan. The main area shows April's balance, the upcoming rent and groceries, and where the month goes. The system is an API, a database of that month's records, and a session for one person, signed in by email. Change the month, the categories, and the sentence about who it is for.", "who": "me", "hold": "records", "reach": "page", "words": "Just me, planning one month.", "auth": "email", "key": "month", "tweak": 480, "sys": ["Monthbook API", "Month records", "One session"], "shapes": [["month-nav", 48, 40, 220, 420, "Month · Accounts · Plan"], ["month-balance", 284, 40, 604, 120, "April balance"], ["month-upcoming", 284, 176, 292, 284, "Rent and groceries"], ["month-cats", 592, 176, 296, 284, "Where the month goes"]] },
+    { "type": "saas", "name": "Deskline", "line": "A team closes requests", "idea": "Deskline is a SaaS inbox for a support team. The bar shows open, waiting, and closed. Under it, a table of requests with the person, the owner, and the state. The system is the Deskline app, a database of request records, and team accounts by email. Change the team name, the states, and the sentence about who it is for.", "who": "team", "hold": "records", "reach": "page", "words": "A support team on one queue.", "auth": "email", "key": "desk", "tweak": 468, "sys": ["Deskline app", "Request records", "Team accounts"], "shapes": [["desk-bar", 48, 40, 840, 64, "Deskline · open, waiting, closed"], ["desk-metrics", 48, 120, 840, 96, "Open 12 · waiting 4 · closed 30"], ["desk-table", 48, 232, 840, 216, "Request, owner, state"]] },
+    { "type": "game", "name": "Rooftop", "line": "Jump to the water tower", "idea": "Rooftop is a small platform game in the browser. One stage runs from the first roof to a water tower. The player jumps, lands, and reaches the tower. Nothing is stored and there is no account. A best time stays on this device. Change the tower, the roofs, and the sentence about who it is for.", "who": "users", "hold": "nothing", "reach": "page", "words": "Someone playing for a few minutes.", "key": "roof", "tweak": 468, "sys": ["Game loop", "Nothing stored", "Best time on device"], "shapes": [["roof-stage", 48, 40, 840, 408, "Rooftops to the water tower"]] },
+    { "type": "three", "name": "Turntable", "line": "Orbit one lamp", "idea": "Turntable is a Three.js view of a single lamp you can orbit. Drag to turn it. The page loads one model file and keeps no account. Change the object, the material note, and the sentence about who it is for.", "who": "public", "hold": "files", "reach": "page", "words": "Anyone who wants a closer look.", "key": "turn", "tweak": 468, "sys": ["The viewer", "Lamp model", "No account"], "shapes": [["turn-view", 48, 40, 840, 408, "Orbit the lamp"]] },
+    { "type": "mobile", "name": "Pocket", "line": "A note and one photo", "idea": "Pocket is a mobile screen for notes taken away from the desk. The phone shows today's note and one photo. Notes stay on the device. People reach it by an install, and there is no account. Change the note, the photo, and the sentence about who it is for.", "who": "me", "hold": "files", "reach": "install", "words": "Me, away from the desk.", "key": "pocket", "tweak": 580, "sys": ["On the phone", "Notes on device", "No account"], "shapes": [["pocket-phone", 318, 40, 300, 520, "Today's note and one photo"]] }
+  ],
+  "runnable": [
+    { "type": "website", "name": "Studio page", "line": "A page someone opens", "idea": "Studio page is a website someone opens. The canvas is a header, a hero for one product, and three sections: the work, the offer, and the visit. It is for the public, it holds nothing yet, and people reach it as a page.", "who": "public", "hold": "nothing", "reach": "page", "words": "People opening one page.", "key": "run-page", "tweak": 468, "shapes": [["run-header", 48, 40, 840, 64, "Studio"], ["run-hero", 48, 120, 840, 168, "One product"], ["run-work", 48, 304, 269.3333333333333, 144, "The work"], ["run-offer", 333.3333333333333, 304, 269.3333333333333, 144, "The offer"], ["run-visit", 618.6666666666666, 304, 269.3333333333333, 144, "The visit"]] },
+    { "type": "webApp", "name": "Tool", "line": "A tool someone uses", "idea": "Tool is a web app someone uses. The canvas is a navigation column and the work they came to do. It is for users, it holds files, and people reach it as a page.", "who": "users", "hold": "files", "reach": "page", "words": "Someone using the tool.", "key": "run-tool", "tweak": 480, "shapes": [["run-nav", 48, 40, 220, 420, "The tool"], ["run-main", 284, 40, 604, 420, "What they came to do"]] }
+  ],
+  "infra": [
+    { "type": "website", "name": "Static host", "line": "Pages, a bucket, and mail", "idea": "Static host serves studio pages from a photo bucket and a visit form. Nothing is stored as records. The public reaches it as a page. The system canvas is Studio pages, Photo bucket, and Visit form, and the connections canvas links those three.", "who": "public", "hold": "nothing", "reach": "page", "words": "People opening the studio site.", "key": "host", "sys": ["Studio pages", "Photo bucket", "Visit form"], "shapes": [["host-header", 48, 40, 840, 64, "Studio pages"], ["host-hero", 48, 120, 840, 168, "Photo bucket"], ["host-form", 48, 304, 840, 144, "Visit form"]] },
+    { "type": "webApp", "name": "Records service", "line": "An API, records, and a session", "idea": "Records service is an API in front of a record store, with a session for the team, signed in by email. People reach it as a page. The system canvas is Records API, Record store, and Sessions, and the connections canvas links those three.", "who": "team", "hold": "records", "reach": "page", "words": "A team keeping records.", "auth": "email", "key": "records", "sys": ["Records API", "Record store", "Sessions"], "shapes": [["records-api", 48, 40, 269.3333333333333, 420, "Records API"], ["records-store", 333.3333333333333, 40, 269.3333333333333, 420, "Record store"], ["records-session", 618.6666666666666, 40, 269.3333333333333, 420, "Sessions"]] }
+  ]
+}

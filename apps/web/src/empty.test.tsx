@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
 
-vi.mock("./canvas-pane", () => ({
+vi.mock("./features/board/CanvasPane", () => ({
   CanvasPane: () => <div data-testid="canvas" />,
 }));
 
@@ -31,10 +31,12 @@ describe("first paint", () => {
     const user = userEvent.setup();
     render(<App />);
     expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Monthbook, Web app" }));
+    await user.click(screen.getByRole("button", { name: /Monthbook/ }));
     await user.click(screen.getByRole("button", { name: "Back to the start" }));
     const projects = screen.getByRole("complementary", { name: "Projects" });
-    const open = within(within(projects).getByRole("region", { name: "In progress" })).getAllByRole("button")[0] as HTMLElement;
+    const open = within(within(projects).getByRole("region", { name: "In progress" })).getAllByRole(
+      "button",
+    )[0] as HTMLElement;
     expect(open.textContent).toMatch(/Web app/);
     expect((screen.getByRole("textbox", { name: "Describe the idea" }) as HTMLTextAreaElement).value).toBe("");
     await user.click(open);
@@ -45,7 +47,7 @@ describe("first paint", () => {
   it("hides and shows the projects list, and remembers the choice", async () => {
     const user = userEvent.setup();
     const first = render(<App />);
-    await user.click(screen.getByRole("button", { name: "Monthbook, Web app" }));
+    await user.click(screen.getByRole("button", { name: /Monthbook/ }));
     await user.click(screen.getByRole("button", { name: "Back to the start" }));
     await user.click(screen.getByRole("button", { name: "Hide projects" }));
     const rail = screen.getByRole("complementary", { name: "Projects" });
@@ -120,7 +122,7 @@ describe("first paint", () => {
   it("opens a worked example from a chip", async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole("button", { name: "Monthbook, Web app" }));
+    await user.click(screen.getByRole("button", { name: /Monthbook/ }));
     expect(screen.getByRole("textbox", { name: "Tell the board" })).toBeTruthy();
     expect(screen.getByText("5 of 5 answered")).toBeTruthy();
     expect(screen.getByDisplayValue("Just me, planning one month.")).toBeTruthy();

@@ -81,7 +81,11 @@ rl.on("line", (line) => {
 });
 `;
 
-export function agent(mode: "ok" | "silent" | "crash" | "images" | "text" | "follow" | "drop" | "reload" | "echo" | "servers" | "record", setupTimeoutMs?: number, dir = mkdtempSync(join(tmpdir(), "acp-"))) {
+export function agent(
+  mode: "ok" | "silent" | "crash" | "images" | "text" | "follow" | "drop" | "reload" | "echo" | "servers" | "record",
+  setupTimeoutMs?: number,
+  dir = mkdtempSync(join(tmpdir(), "acp-")),
+) {
   const file = join(dir, "agent.cjs");
   writeFileSync(file, AGENT);
   return new AcpAdapter({ label: "Fake", command: process.execPath, args: [file, mode] }, dir, { setupTimeoutMs });
@@ -96,7 +100,9 @@ export async function until(check: () => boolean, ms = 3000) {
 }
 
 export function request(method: string, body?: unknown): IncomingMessage {
-  const stream = Readable.from(body === undefined ? [] : [Buffer.from(JSON.stringify(body))]) as unknown as IncomingMessage;
+  const stream = Readable.from(
+    body === undefined ? [] : [Buffer.from(JSON.stringify(body))],
+  ) as unknown as IncomingMessage;
   stream.method = method;
   return stream;
 }
@@ -118,4 +124,3 @@ export function response() {
 }
 
 export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-

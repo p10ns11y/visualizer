@@ -16,7 +16,12 @@ const common = { id: z.string().min(1), spoken: z.string().min(1).optional() };
 
 const SCHEMAS = {
   Text: z.strictObject({ ...common, text: dynamicString, variant: z.enum(["h3", "body", "caption"]).default("body") }),
-  Button: z.strictObject({ ...common, label: z.string().min(1), variant: z.enum(["primary", "default"]).default("default"), action }),
+  Button: z.strictObject({
+    ...common,
+    label: z.string().min(1),
+    variant: z.enum(["primary", "default"]).default("default"),
+    action,
+  }),
   Card: z.strictObject({ ...common, child: z.string().min(1) }),
   Column: z.strictObject({ ...common, children: z.array(z.string().min(1)) }),
   Approval: z.strictObject({
@@ -32,7 +37,12 @@ const SCHEMAS = {
     title: z.string().min(1),
     status: z.enum(["pending", "running", "done", "failed"]),
   }),
-  Diff: z.strictObject({ ...common, path: z.string().min(1), added: z.number().int().nonnegative(), removed: z.number().int().nonnegative() }),
+  Diff: z.strictObject({
+    ...common,
+    path: z.string().min(1),
+    added: z.number().int().nonnegative(),
+    removed: z.number().int().nonnegative(),
+  }),
   Graph: z.strictObject({
     ...common,
     children: z.array(z.string().min(1)).min(1),
@@ -47,7 +57,12 @@ const SCHEMAS = {
     image: z.string().min(1).max(500).optional(),
     imageAlt: z.string().min(1).max(200).optional(),
   }),
-  PlainDiff: z.strictObject({ ...common, path: z.string().min(1), before: z.string().max(8000), after: z.string().max(8000) }),
+  PlainDiff: z.strictObject({
+    ...common,
+    path: z.string().min(1),
+    before: z.string().max(8000),
+    after: z.string().max(8000),
+  }),
   Artifact: z.strictObject({ ...common, title: z.string().min(1), html: z.string().max(20000) }),
   Schematic: z.strictObject({ ...common, children: z.array(z.string().min(1)).min(1) }),
   Shot: z.strictObject({
@@ -80,7 +95,12 @@ type Meta<N extends ComponentName> = {
 const EVERY: readonly DeviceRole[] = DEVICE_ROLES;
 
 export const CATALOG: { readonly [N in ComponentName]: Meta<N> } = {
-  Text: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? (typeof p.text === "string" ? p.text : "") },
+  Text: {
+    roles: EVERY,
+    interactive: false,
+    minTargetPx: 0,
+    spoken: (p) => p.spoken ?? (typeof p.text === "string" ? p.text : ""),
+  },
   Button: { roles: EVERY, interactive: true, minTargetPx: MIN_TARGET_PX, spoken: (p) => p.spoken ?? p.label },
   Card: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? "" },
   Column: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? "" },
@@ -117,7 +137,12 @@ export const CATALOG: { readonly [N in ComponentName]: Meta<N> } = {
   Artifact: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? p.title },
   Schematic: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? "Affected areas" },
   Shot: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? p.alt },
-  Region: { roles: EVERY, interactive: false, minTargetPx: 0, spoken: (p) => p.spoken ?? (p.changed ? `${p.label}. This area changed.` : p.label) },
+  Region: {
+    roles: EVERY,
+    interactive: false,
+    minTargetPx: 0,
+    spoken: (p) => p.spoken ?? (p.changed ? `${p.label}. This area changed.` : p.label),
+  },
 };
 
 export const COMPONENT_NAMES = Object.keys(SCHEMAS) as ComponentName[];
@@ -138,7 +163,11 @@ const Envelope = z.strictObject({
   type: z.literal("A2UI_SURFACE"),
   surfaceId: z.string().min(1),
   rootId: z.string().min(1),
-  nodes: z.array(z.strictObject({ id: z.string().min(1), component: z.string().min(1), props: z.record(z.string(), z.unknown()) })).min(1),
+  nodes: z
+    .array(
+      z.strictObject({ id: z.string().min(1), component: z.string().min(1), props: z.record(z.string(), z.unknown()) }),
+    )
+    .min(1),
 });
 
 export function validateSurface(raw: unknown): SurfaceResult {
@@ -151,7 +180,8 @@ export function validateSurface(raw: unknown): SurfaceResult {
       return { ok: false, code: "UNKNOWN_NAME", detail: `${node.id}: ${node.component} is not in the catalog.` };
     }
     const props = parse(SCHEMAS[node.component] as never, { id: node.id, ...node.props });
-    if (!props.ok) return { ok: false, code: "INVALID_PROPS", detail: `${node.id}: props do not match ${node.component}.` };
+    if (!props.ok)
+      return { ok: false, code: "INVALID_PROPS", detail: `${node.id}: props do not match ${node.component}.` };
     nodes.push({ id: node.id, component: node.component, props: props.value } as SurfaceNode);
   }
   if (!nodes.some((node) => node.id === event.rootId)) {
@@ -187,7 +217,15 @@ export function a2uiCatalog(): {
     components: Object.fromEntries(
       COMPONENT_NAMES.map((name) => {
         const meta = CATALOG[name];
-        return [name, { roles: [...meta.roles], interactive: meta.interactive, minTargetPx: meta.minTargetPx, schema: z.toJSONSchema(SCHEMAS[name], { io: "input" }) }];
+        return [
+          name,
+          {
+            roles: [...meta.roles],
+            interactive: meta.interactive,
+            minTargetPx: meta.minTargetPx,
+            schema: z.toJSONSchema(SCHEMAS[name], { io: "input" }),
+          },
+        ];
       }),
     ),
   };

@@ -10,7 +10,10 @@ const replay = fileURLToPath(new URL("./fixture-replay.mjs", import.meta.url));
 
 export type ReplayPrompt = { method: string; text?: string; mcpServers?: unknown };
 
-export async function replayAcpFixture(jsonl: string, probe: HarnessProbe = { command: (name) => name === "grok" }): Promise<{
+export async function replayAcpFixture(
+  jsonl: string,
+  probe: HarnessProbe = { command: (name) => name === "grok" },
+): Promise<{
   runner: Runner;
   prompts: ReplayPrompt[];
   translated: unknown[];

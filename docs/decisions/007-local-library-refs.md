@@ -12,10 +12,10 @@ Do not store `repos/xstate` or `repos/adaptate` in git. `repos/.gitkeep` is the 
 
 `scripts/fetch-ref.sh <lib>` shallow-clones one pinned ref into `${XDG_CACHE_HOME:-$HOME/.cache}/visualizer-refs/<lib>` and symlinks `repos/<lib>` to that clone. A second run is a success with no clone when that checkout and symlink are already on the pin.
 
-| Lib | Remote | Ref |
-| :--- | :--- | :--- |
-| `xstate` | `https://github.com/statelyai/xstate` | `xstate@6.0.0-beta.5` |
-| `adaptate` | `https://github.com/p10ns11y/adaptate` | `main` |
+| Lib        | Remote                                 | Ref                   |
+| :--------- | :------------------------------------- | :-------------------- |
+| `xstate`   | `https://github.com/statelyai/xstate`  | `xstate@6.0.0-beta.5` |
+| `adaptate` | `https://github.com/p10ns11y/adaptate` | `main`                |
 
 The app imports `xstate`, `@adaptate/core`, and `@adaptate/utils`. It does not import `repos/`. CI does not run the script.
 

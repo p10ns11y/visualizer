@@ -1,4 +1,13 @@
-import { CATALOG, COMPONENT_NAMES, DEVICE_ROLES, MIN_TARGET_PX, spokenLabel, supports, validateSurface, variantFor } from "./surfaces";
+import {
+  CATALOG,
+  COMPONENT_NAMES,
+  DEVICE_ROLES,
+  MIN_TARGET_PX,
+  spokenLabel,
+  supports,
+  validateSurface,
+  variantFor,
+} from "./surfaces";
 
 const approval = {
   type: "A2UI_SURFACE",
@@ -44,7 +53,10 @@ describe("validateSurface", () => {
     expect(validateSurface(raw)).toMatchObject({ ok: false, code: "UNKNOWN_NAME" });
   });
   it("rejects props that do not match", () => {
-    const raw = { ...approval, nodes: [{ id: "card", component: "Diff", props: { path: "a", added: -1, removed: 0 } }] };
+    const raw = {
+      ...approval,
+      nodes: [{ id: "card", component: "Diff", props: { path: "a", added: -1, removed: 0 } }],
+    };
     expect(validateSurface(raw)).toMatchObject({ ok: false, code: "INVALID_PROPS" });
   });
   it("rejects a surface without its root", () => {
@@ -58,7 +70,11 @@ describe("validateSurface", () => {
       rootId: "graph",
       nodes: [
         { id: "graph", component: "Graph", props: { children: ["plan"] } },
-        { id: "plan", component: "Step", props: { label: "Planning", status: "running", role: "visual", target: "Gemini 4 Neon" } },
+        {
+          id: "plan",
+          component: "Step",
+          props: { label: "Planning", status: "running", role: "visual", target: "Gemini 4 Neon" },
+        },
         { id: "diff", component: "PlainDiff", props: { path: "decisions/handoff.md", before: "a", after: "b" } },
         { id: "area", component: "Region", props: { label: "Work", x: 0, y: 0, w: 100, h: 50, changed: true } },
       ],

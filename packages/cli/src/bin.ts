@@ -4,7 +4,18 @@ import { createInterface } from "node:readline";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { runPrompt } from "@p10ns11y/sdk";
-import { ACP_AGENTS, ACP_SESSION, AcpAdapter, ReplayAdapter, checkRequest, createRunnerRoutes, harnessCatalog, harnessFactories, processProbe, type AdapterFactory } from "@p10ns11y/runner";
+import {
+  ACP_AGENTS,
+  ACP_SESSION,
+  AcpAdapter,
+  ReplayAdapter,
+  checkRequest,
+  createRunnerRoutes,
+  harnessCatalog,
+  harnessFactories,
+  processProbe,
+  type AdapterFactory,
+} from "@p10ns11y/runner";
 import { freshState, mcpLine } from "./mcp";
 
 function readFlag(argv: string[], name: string): string | undefined {
@@ -68,7 +79,11 @@ export function createWebServer(root: string, port: number, cwd = process.cwd())
   const probe = processProbe();
   const harnesses = harnessCatalog(probe);
   void harnesses();
-  const routes = createRunnerRoutes(runnerAgents(cwd, probe), (entry) => process.stderr.write(`${JSON.stringify(entry)}\n`), { harnesses });
+  const routes = createRunnerRoutes(
+    runnerAgents(cwd, probe),
+    (entry) => process.stderr.write(`${JSON.stringify(entry)}\n`),
+    { harnesses },
+  );
   const server = createServer(async (request, response) => {
     const verdict = checkRequest(
       {
@@ -98,7 +113,9 @@ function serveFile(root: string, pathname: string, method: string, response: imp
   const rootPrefix = root.endsWith(sep) ? root : root + sep;
   const found = file.startsWith(rootPrefix) && existsSync(file) && statSync(file).isFile();
   const target = found ? file : join(root, "index.html");
-  response.writeHead(200, { "content-type": found ? (TYPES[extname(file)] ?? "application/octet-stream") : TYPES[".html"] });
+  response.writeHead(200, {
+    "content-type": found ? (TYPES[extname(file)] ?? "application/octet-stream") : TYPES[".html"],
+  });
   if (method === "HEAD") {
     response.end();
     return;
@@ -140,7 +157,7 @@ if (import.meta.url === invoked) {
     const port = Number(readFlag(argv, "--port") ?? 4317);
     serveWeb(webRoot(), Number.isInteger(port) && port > 0 && port < 65536 ? port : 4317);
   } else {
-    process.stdout.write("visualizer -p \"<prompt>\" [--pick webApp] [--answer who=users] [--decide auth=email]\n");
+    process.stdout.write('visualizer -p "<prompt>" [--pick webApp] [--answer who=users] [--decide auth=email]\n');
     process.stdout.write("visualizer start [--port 4317]\n");
     process.stdout.write("visualizer start mcp\n");
   }

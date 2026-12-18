@@ -30,7 +30,11 @@ describe("rule router", () => {
     const coding = router.route({ prompt: "A job-hunt matcher for Kanithanj", step: "coding" });
     expect(coding.decisions.map((doc) => doc.path)).toEqual(["decisions/match-rule.md", "decisions/sign-off.md"]);
     expect(coding.signature).toEqual([]);
-    expect(coding.regions.filter((region) => region.changed).map((region) => region.id)).toEqual(["nav", "work", "sign"]);
+    expect(coding.regions.filter((region) => region.changed).map((region) => region.id)).toEqual([
+      "nav",
+      "work",
+      "sign",
+    ]);
 
     const review = router.route({ prompt: "A job-hunt matcher for Kanithanj", step: "verification" });
     expect(review.signature.map((item) => item.path)).toEqual(["decisions/sign-off.md"]);
@@ -38,10 +42,9 @@ describe("rule router", () => {
   });
 
   it("uses the day view for a history prompt and the handoff otherwise", () => {
-    expect(router.route({ prompt: "calendar of Ensembly pulses", step: "coding" }).decisions.map((doc) => doc.path)).toEqual([
-      "decisions/day-view.md",
-      "decisions/pulse.md",
-    ]);
+    expect(
+      router.route({ prompt: "calendar of Ensembly pulses", step: "coding" }).decisions.map((doc) => doc.path),
+    ).toEqual(["decisions/day-view.md", "decisions/pulse.md"]);
     const handoff = router.route({ prompt: "a bakery order page", step: "done" });
     expect(handoff.decisions.map((doc) => doc.path)).toEqual(["decisions/audience.md", "decisions/handoff.md"]);
     expect(handoff.signature.map((item) => item.path)).toEqual(["decisions/handoff.md"]);

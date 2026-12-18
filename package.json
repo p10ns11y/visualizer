@@ -2,35 +2,27 @@
   "name": "visualizer",
   "private": true,
   "type": "module",
-  "packageManager": "pnpm@10.33.4",
   "scripts": {
     "dev": "pnpm --filter @p10ns11y/web dev",
     "build": "pnpm --filter @p10ns11y/web build && pnpm --filter @p10ns11y/visualizer build",
-    "test": "pnpm --filter @p10ns11y/sdk test && pnpm --filter @p10ns11y/runner test && pnpm --filter @p10ns11y/web test && pnpm --filter @p10ns11y/visualizer test",
+    "test": "vp test",
     "test:handoff": "pnpm --filter @p10ns11y/sdk test",
     "typecheck": "pnpm -r --if-present typecheck",
     "start": "pnpm --filter @p10ns11y/visualizer start",
-    "docs:mermaid": "tsx scripts/verify-mermaid.ts",
+    "docs:mermaid": "vpx scripts/verify-mermaid.ts",
     "check:ui": "pnpm --filter @p10ns11y/web check:ui",
-    "test:mbt": "pnpm --filter @p10ns11y/sdk exec vitest run --config vitest.mbt.config.ts",
-    "verify:formal": "tsx scripts/verify-formal.ts",
-    "lint": "biome lint",
-    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm test:mbt && pnpm verify:formal"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "esbuild"
-    ],
-    "overrides": {
-      "@ui-sdk/core": "0.1.0-beta.25"
-    }
+    "test:mbt": "pnpm --filter @p10ns11y/sdk exec vp test run --config vitest.mbt.config.ts",
+    "verify:formal": "vpx scripts/verify-formal.ts",
+    "fmt": "vp fmt",
+    "lint": "vp lint",
+    "check": "vp check && vp test && pnpm test:mbt && pnpm verify:formal"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
     "@types/node": "^22.17.2",
     "jsdom": "31.0.1",
     "mermaid": "12.4.0",
-    "tsx": "^4.20.3",
-    "typescript": "^5.9.2"
-  }
+    "typescript": "^5.9.2",
+    "vite-plus": "catalog:"
+  },
+  "packageManager": "pnpm@10.33.4"
 }

@@ -41,7 +41,11 @@ function commandOnPath(name: string, env: NodeJS.ProcessEnv): string | undefined
   return undefined;
 }
 
-export function findBrowser(env: NodeJS.ProcessEnv = process.env, platform = process.platform, macChrome = MAC_CHROME): string | undefined {
+export function findBrowser(
+  env: NodeJS.ProcessEnv = process.env,
+  platform = process.platform,
+  macChrome = MAC_CHROME,
+): string | undefined {
   const fromEnv = env.CHROME_PATH;
   if (fromEnv) {
     if (existsSync(fromEnv)) return fromEnv;
@@ -119,7 +123,12 @@ export async function captureViews(input: {
   const shots: ShotFile[] = [];
   const warnings: string[] = [];
   const views: { kind: "page" | "map"; html?: string; alt: string; missing: string }[] = [
-    { kind: "page", html: input.pageHtml, alt: "Built page at verification", missing: "The built page screenshot was not captured." },
+    {
+      kind: "page",
+      html: input.pageHtml,
+      alt: "Built page at verification",
+      missing: "The built page screenshot was not captured.",
+    },
     { kind: "map", html: input.mapHtml, alt: "Map at verification", missing: "The map screenshot was not captured." },
   ];
   for (const view of views) {
@@ -142,7 +151,7 @@ export async function captureViews(input: {
 
 export function shotPath(pathname: string, root = runsRoot()): string | undefined {
   const match = /^\/runner\/shots\/([a-z0-9-]+)\/(page|map)\.png$/.exec(pathname);
-  if (!match || !match[1] || !match[2]) return undefined;
+  if (!match?.[1] || !match[2]) return undefined;
   const file = join(root, match[1], `${match[2]}.png`);
   const prefix = root.endsWith(sep) ? root : `${root}${sep}`;
   if (!file.startsWith(prefix)) return undefined;

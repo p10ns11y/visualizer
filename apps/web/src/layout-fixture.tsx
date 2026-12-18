@@ -1,22 +1,18 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
-import { FilterBar, SectionHeader, Stack, ToolbarRow, ViewShell } from "@/components/layout";
-import { Button } from "@/components/ui/button";
-import { deviceRole } from "./roles";
+import { deviceRole } from "@/lib/media";
+import { Button, FilterBar, SectionHeader, Stack, ToolbarRow, ViewShell } from "@/ui";
 import "./index.css";
 
-function applyFixtureTheme() {
-  const stored = localStorage.getItem("visualizer:theme");
-  const theme = stored === "dark" ? "dark" : "light";
-  document.documentElement.dataset.theme = theme;
-  document.documentElement.classList.toggle("dark", theme === "dark");
-  const coarse = window.matchMedia("(pointer: coarse)").matches;
-  const anyFine = window.matchMedia("(any-pointer: fine)").matches;
-  document.documentElement.dataset.role = deviceRole({ coarse, anyFine, width: window.innerWidth });
-}
-
-applyFixtureTheme();
+const theme = localStorage.getItem("visualizer:theme") === "dark" ? "dark" : "light";
+document.documentElement.dataset.theme = theme;
+document.documentElement.classList.toggle("dark", theme === "dark");
+document.documentElement.dataset.role = deviceRole({
+  coarse: window.matchMedia("(pointer: coarse)").matches,
+  anyFine: window.matchMedia("(any-pointer: fine)").matches,
+  width: window.innerWidth,
+});
 
 function LayoutFixture() {
   return (
@@ -60,17 +56,18 @@ function LayoutFixture() {
     >
       <Stack gap={3}>
         <SectionHeader title="This month" meta="0 items" />
-        <p className="text-sm text-muted-foreground">No history yet. Sessions are saved from now on.</p>
+        <p data-slot="primary-content" className="text-sm text-muted-foreground">
+          No history yet. Sessions are saved from now on.
+        </p>
       </Stack>
     </ViewShell>
   );
 }
 
 const root = document.getElementById("root");
-if (root) {
+if (root)
   createRoot(root).render(
     <StrictMode>
       <LayoutFixture />
     </StrictMode>,
   );
-}

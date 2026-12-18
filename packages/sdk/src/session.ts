@@ -14,9 +14,7 @@ export const SnapshotSchema = z.object({
   version: z.literal(1),
   files: z.record(z.string(), BoardFileSchema).default({}),
   text: z.string().max(4000),
-  attachments: z
-    .array(z.object({ name: z.string(), type: z.string(), size: z.number(), lost: z.boolean() }))
-    .max(10),
+  attachments: z.array(z.object({ name: z.string(), type: z.string(), size: z.number(), lost: z.boolean() })).max(10),
   type: z.enum(APP_TYPES).optional(),
   answers: z.object({
     who: z.object({ choice: z.string(), by: z.enum(["human", "agent"]) }).optional(),

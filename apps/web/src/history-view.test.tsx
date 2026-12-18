@@ -2,11 +2,11 @@ import { dayKey, type HistoryEvent } from "@p10ns11y/sdk";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
-import { monthHeading } from "./history-model";
-import { HistoryView } from "./history-view";
-import type { Project } from "./projects";
+import { monthHeading } from "./features/history/model";
+import { HistoryView } from "./features/history/HistoryView";
+import type { Project } from "./lib/storage";
 
-vi.mock("./canvas-pane", () => ({
+vi.mock("./features/board/CanvasPane", () => ({
   CanvasPane: () => <div data-testid="canvas" />,
 }));
 
@@ -19,7 +19,9 @@ function payload(days: Record<string, HistoryEvent[]>, partial: { source: string
 }
 
 function respond(body: unknown, status = 200): Promise<Response> {
-  return Promise.resolve(new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }));
+  return Promise.resolve(
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } }),
+  );
 }
 
 const bakery = event({
@@ -39,8 +41,21 @@ describe("history view", () => {
     vi.stubGlobal("fetch", fetchMock);
     window.location.hash = "#history/month/2026-12-16";
     fetchMock.mockImplementation((input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.startsWith("/runner/history?")) return respond(payload({ "2026-12-16": [bakery], "2026-12-17": [event({ id: "runner:thread-2:run-2", start: "2026-12-16T23:30:00.000Z", title: "Late evening", agent: "grok" })] }));
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.startsWith("/runner/history?"))
+        return respond(
+          payload({
+            "2026-12-16": [bakery],
+            "2026-12-17": [
+              event({
+                id: "runner:thread-2:run-2",
+                start: "2026-12-16T23:30:00.000Z",
+                title: "Late evening",
+                agent: "grok",
+              }),
+            ],
+          }),
+        );
       return respond({ id: "", turns: [], partial: [] });
     });
   });
@@ -80,8 +95,11 @@ describe("history view", () => {
 
   it("names a missing source and keeps the loaded item", async () => {
     fetchMock.mockImplementation((input: RequestInfo | URL) => {
-      const url = String(input);
-      if (url.startsWith("/runner/history?")) return respond(payload({ "2026-12-16": [bakery] }, [{ source: "note", reason: "notes log is not configured" }]));
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url.startsWith("/runner/history?"))
+        return respond(
+          payload({ "2026-12-16": [bakery] }, [{ source: "note", reason: "notes log is not configured" }]),
+        );
       return respond({ id: "", turns: [], partial: [] });
     });
     render(<HistoryView projects={[]} onClose={vi.fn()} onOpenProject={vi.fn()} />);
@@ -107,9 +125,18 @@ describe("history view", () => {
 
   it("tells the reader to start the app when the runner is unreachable and still shows board projects", async () => {
     fetchMock.mockRejectedValue(new Error("offline"));
-    const project = { id: "shelf", title: "Shelf planner", type: "webApp", done: false, updatedAt: Date.parse("2026-12-16T12:00:00.000Z"), snapshot: {} } as Project;
+    const project = {
+      id: "shelf",
+      title: "Shelf planner",
+      type: "webApp",
+      done: false,
+      updatedAt: Date.parse("2026-12-16T12:00:00.000Z"),
+      snapshot: {},
+    } as Project;
     render(<HistoryView projects={[project]} onClose={vi.fn()} onOpenProject={vi.fn()} />);
-    expect((await screen.findAllByText("Start the app with visualizer start to see history.")).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText("Start the app with visualizer start to see history.")).length).toBeGreaterThan(
+      0,
+    );
     expect(screen.getByText("Board projects are the only source.")).toBeTruthy();
     expect(screen.getByRole("button", { name: /16 December,.*1 item/ })).toBeTruthy();
   });
@@ -130,7 +157,7 @@ describe("history view", () => {
       ],
     }));
     fetchMock.mockImplementation((input: RequestInfo | URL, init?: RequestInit) => {
-      const url = String(input);
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (url.startsWith("/runner/history/thread")) return respond({ id: "thread-1", turns, partial: [] });
       if (url === "/runner/history/pin") return respond({ id: bakery.id, pinned: true });
       if (init?.method === "POST") return respond({ id: bakery.id, pinned: true });
@@ -160,7 +187,14 @@ describe("history view", () => {
     expect(link).toContain("day=2026-12-16");
     expect(link).not.toContain("Keep");
     await user.click(screen.getByRole("button", { name: "Pin" }));
-    await waitFor(() => expect(fetchMock.mock.calls.some(([path, init]) => String(path) === "/runner/history/pin" && (init as RequestInit | undefined)?.method === "POST")).toBe(true));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([path, init]) =>
+            String(path) === "/runner/history/pin" && (init as RequestInit | undefined)?.method === "POST",
+        ),
+      ).toBe(true),
+    );
     expect(screen.queryByRole("region", { name: "Filters" })).toBeNull();
   });
 
@@ -176,9 +210,12 @@ describe("history view", () => {
   it("hides filters and the partial banner on an item", async () => {
     const user = userEvent.setup();
     fetchMock.mockImplementation((input: RequestInfo | URL) => {
-      const url = String(input);
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
       if (url.startsWith("/runner/history/thread")) return respond({ id: "thread-1", turns: [], partial: [] });
-      if (url.startsWith("/runner/history?")) return respond(payload({ "2026-12-16": [bakery] }, [{ source: "note", reason: "notes log is not configured" }]));
+      if (url.startsWith("/runner/history?"))
+        return respond(
+          payload({ "2026-12-16": [bakery] }, [{ source: "note", reason: "notes log is not configured" }]),
+        );
       return respond({ id: "", turns: [], partial: [] });
     });
     render(<HistoryView projects={[]} onClose={vi.fn()} onOpenProject={vi.fn()} />);
@@ -244,7 +281,16 @@ describe("history entry", () => {
     window.location.hash = "";
     vi.stubGlobal(
       "fetch",
-      vi.fn(() => respond(payload({}, [{ source: "runner", reason: "history is missing" }, { source: "decision", reason: "decision source is not configured" }, { source: "pulse", reason: "pulse pack is not configured" }, { source: "note", reason: "notes log is not configured" }]))),
+      vi.fn(() =>
+        respond(
+          payload({}, [
+            { source: "runner", reason: "history is missing" },
+            { source: "decision", reason: "decision source is not configured" },
+            { source: "pulse", reason: "pulse pack is not configured" },
+            { source: "note", reason: "notes log is not configured" },
+          ]),
+        ),
+      ),
     );
   });
 

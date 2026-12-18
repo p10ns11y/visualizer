@@ -34,14 +34,14 @@ stateDiagram-v2
   handedOff --> composing: RESET, keeps answers
 ```
 
-| Piece | Kind | Rule |
-| :--- | :--- | :--- |
-| `boardMachine` | XState v6 machine, `setup({ types, actors })` | Parallel regions: `flow` (above), `assist` and `acp` (below). No stages, no mode region. |
-| `startPhase(context)` | Pure function | `empty`, `drafting`, `picked`, `refining` from answers, settled cards and input. Drives what the canvas and sidebar show inside `composing`. |
-| `assist` region | Machine region | `idle → asking → options → idle` on `ASK_HELP`, `OPTIONS`, `DECIDE` or `ADD_TO_CANVAS`, `DISMISS`. |
-| `acp` region | Machine region with a `fromPromise` actor | `idle → connecting → sending → sent` or `failed`; `RETRY` from `failed`. |
-| Sidebar | UI state | `closed` or `open`, not persisted, closed on load and when the phase is `empty`. |
-| Sheets, answers, decisions | Data in `Context` | Changed only through SDK operations; never flow events. |
+| Piece                      | Kind                                          | Rule                                                                                                                                         |
+| :------------------------- | :-------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------------------- |
+| `boardMachine`             | XState v6 machine, `setup({ types, actors })` | Parallel regions: `flow` (above), `assist` and `acp` (below). No stages, no mode region.                                                     |
+| `startPhase(context)`      | Pure function                                 | `empty`, `drafting`, `picked`, `refining` from answers, settled cards and input. Drives what the canvas and sidebar show inside `composing`. |
+| `assist` region            | Machine region                                | `idle → asking → options → idle` on `ASK_HELP`, `OPTIONS`, `DECIDE` or `ADD_TO_CANVAS`, `DISMISS`.                                           |
+| `acp` region               | Machine region with a `fromPromise` actor     | `idle → connecting → sending → sent` or `failed`; `RETRY` from `failed`.                                                                     |
+| Sidebar                    | UI state                                      | `closed` or `open`, not persisted, closed on load and when the phase is `empty`.                                                             |
+| Sheets, answers, decisions | Data in `Context`                             | Changed only through SDK operations; never flow events.                                                                                      |
 
 `reviewing` lists open gaps by name and still allows Copy and Download. A log line is written only when the machine takes an event.
 
@@ -103,12 +103,12 @@ flowchart LR
 
 ## Agents drive the UI from the first prompt
 
-| WebMCP tool | Input | Effect |
-| :--- | :--- | :--- |
-| `snapshot` | none | Phase, flow state, active sheet, focused item, questions, open gaps, handoff readiness, control refs |
-| `act` | `{ ref, action, value? }` | One UI SDK component action: `press`, `select`, `setValue`, `toggle`, `setOpen`, `open`, `close`, `clear`, `add`, `remove` and the rest of the allow list |
-| `query` | `{ mark }` | Read-only marks: `start`, `ask`, `board`, `handoff` |
-| `prompt` · `pick` · `answer` · `sheet_add` · `decide` · `handoff` | as in the SDK | The same operations the MCP server exposes (RB) |
+| WebMCP tool                                                       | Input                     | Effect                                                                                                                                                    |
+| :---------------------------------------------------------------- | :------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `snapshot`                                                        | none                      | Phase, flow state, active sheet, focused item, questions, open gaps, handoff readiness, control refs                                                      |
+| `act`                                                             | `{ ref, action, value? }` | One UI SDK component action: `press`, `select`, `setValue`, `toggle`, `setOpen`, `open`, `close`, `clear`, `add`, `remove` and the rest of the allow list |
+| `query`                                                           | `{ mark }`                | Read-only marks: `start`, `ask`, `board`, `handoff`                                                                                                       |
+| `prompt` · `pick` · `answer` · `sheet_add` · `decide` · `handoff` | as in the SDK             | The same operations the MCP server exposes (RB)                                                                                                           |
 
 `act` refuses read-only marks. Agent picks stay `by: agent` until a person presses Confirm. A UI SDK agent marks the change source for 760 ms, so the log names the actor.
 
@@ -168,13 +168,13 @@ flowchart LR
   MI --> CFG["Client's MCP config points at start mcp"]
 ```
 
-| Command | Transport and port | Notes |
-| :--- | :--- | :--- |
-| `visualizer start` | HTTP on `127.0.0.1:4317` (RB), app files plus `POST /sdk/<operation>` | `--port` overrides; exits with a clear message if the port is taken |
-| `visualizer start sdk` | Same endpoint, no app files | For apps and scripts |
-| `visualizer start mcp` | stdio | Started by the harness, never by the browser |
-| `visualizer mcp init --client <name>` | writes a file | The app's MCP Start button calls this through the local server, then shows the result |
-| `visualizer -p "<prompt>"` | stdout | `--pick`, `--answer id=value` close gaps (RB flag names) |
+| Command                               | Transport and port                                                    | Notes                                                                                 |
+| :------------------------------------ | :-------------------------------------------------------------------- | :------------------------------------------------------------------------------------ |
+| `visualizer start`                    | HTTP on `127.0.0.1:4317` (RB), app files plus `POST /sdk/<operation>` | `--port` overrides; exits with a clear message if the port is taken                   |
+| `visualizer start sdk`                | Same endpoint, no app files                                           | For apps and scripts                                                                  |
+| `visualizer start mcp`                | stdio                                                                 | Started by the harness, never by the browser                                          |
+| `visualizer mcp init --client <name>` | writes a file                                                         | The app's MCP Start button calls this through the local server, then shows the result |
+| `visualizer -p "<prompt>"`            | stdout                                                                | `--pick`, `--answer id=value` close gaps (RB flag names)                              |
 
 ```json
 {

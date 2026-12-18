@@ -14,7 +14,10 @@ function fakeHome(name: string): string {
 describe("ACP recorder", () => {
   it("stays off unless VISUALIZER_ACP_RECORD is set", () => {
     const file = join(mkdtempSync(join(tmpdir(), "visualizer-record-")), "updates.jsonl");
-    recordSessionUpdate({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "plan" } } }, {});
+    recordSessionUpdate(
+      { jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "plan" } } },
+      {},
+    );
     expect(() => readFileSync(file, "utf8")).toThrow();
   });
 
@@ -97,10 +100,14 @@ describe("ACP recorder", () => {
   it("maps a configured host name onto an alias", () => {
     const home = fakeHome("place");
     const host = "workstation-alpha";
-    expect(redactForRecord({ note: `on ${host} and ${home}/notes` }, {}, home, "patron", { [host]: "laptop-1" })).toEqual({
+    expect(
+      redactForRecord({ note: `on ${host} and ${home}/notes` }, {}, home, "patron", { [host]: "laptop-1" }),
+    ).toEqual({
       note: "on laptop-1 and ~/notes",
     });
-    expect(redactForRecord({ note: "supernova and nova" }, {}, home, "patron", { nova: "box" })).toEqual({ note: "supernova and box" });
+    expect(redactForRecord({ note: "supernova and nova" }, {}, home, "patron", { nova: "box" })).toEqual({
+      note: "supernova and box",
+    });
   });
 
   it("replaces a URL-encoded username and leaves a username shorter than 3 characters", () => {

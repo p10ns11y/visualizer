@@ -1,10 +1,19 @@
-import { OP_NAMES, SESSION_KEY, canonical, emptySnapshot, handoffOf, hashMaterial, type Handoff, type Snapshot } from "@p10ns11y/sdk";
+import {
+  OP_NAMES,
+  SESSION_KEY,
+  canonical,
+  emptySnapshot,
+  handoffOf,
+  hashMaterial,
+  type Handoff,
+  type Snapshot,
+} from "@p10ns11y/sdk";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
-import { type BoardBridge, type BoardTool, boardTools } from "./webmcp";
+import { type BoardBridge, type BoardTool, boardTools } from "./lib/webmcp";
 
-vi.mock("./canvas-pane", () => ({ CanvasPane: () => <div data-testid="canvas" /> }));
+vi.mock("./features/board/CanvasPane", () => ({ CanvasPane: () => <div data-testid="canvas" /> }));
 
 function picked(): Snapshot {
   return { ...emptySnapshot(), text: "bakery pre-orders", type: "webApp" };
@@ -67,7 +76,10 @@ describe("board tools for WebMCP", () => {
   it("records picks, answers, and decisions as agent suggestions until confirmed", async () => {
     const { b, asked, now } = bridge(emptySnapshot(), true);
     const tools = boardTools(b);
-    expect(await tool(tools, "board_pick").execute({ appType: "webApp" })).toMatchObject({ ok: true, said: "Suggested Web app." });
+    expect(await tool(tools, "board_pick").execute({ appType: "webApp" })).toMatchObject({
+      ok: true,
+      said: "Suggested Web app.",
+    });
     expect(now().type).toBeUndefined();
     expect(now().suggestions.type).toEqual({ choice: "webApp", by: "agent" });
 
@@ -81,7 +93,10 @@ describe("board tools for WebMCP", () => {
     const no = bridge(picked(), false);
     await tool(boardTools(no.b), "board_review").execute({});
     const reviewing = no.now();
-    expect(await tool(boardTools(no.b), "board_hand_off").execute({})).toEqual({ ok: false, error: "The person said no." });
+    expect(await tool(boardTools(no.b), "board_hand_off").execute({})).toEqual({
+      ok: false,
+      error: "The person said no.",
+    });
     expect(no.asked).toHaveLength(1);
     expect(no.now()).toBe(reviewing);
 
@@ -160,7 +175,10 @@ describe("WebMCP in the app", () => {
     expect(beforeTypeConfirm.handoff.template).toBe("unset");
     expect(beforeTypeConfirm.handoff.answers.what).toBeUndefined();
 
-    expect(await askAndClick("board_confirm", { card: "type" }, "No")).toEqual({ ok: false, error: "The person said no." });
+    expect(await askAndClick("board_confirm", { card: "type" }, "No")).toEqual({
+      ok: false,
+      error: "The person said no.",
+    });
     expect(storedSnapshot().type).toBeUndefined();
     expect(storedSnapshot().suggestions.type).toEqual({ choice: "webApp", by: "agent" });
 
@@ -207,7 +225,12 @@ describe("WebMCP in the app", () => {
     expect(done.handoff.template).toBe("webApp");
     expect(done.handoff.answers).toEqual({ what: "webApp", who: "users", hold: "records", reach: "page" });
     expect(done.handoff.decisions).toEqual([{ card: "auth", choice: "email", by: "human", seq: 1 }]);
-    expect(done.handoff.sheets?.[0]?.items[0]).toMatchObject({ sheet: "system", text: "Orders database", x: 10, y: 20 });
+    expect(done.handoff.sheets?.[0]?.items[0]).toMatchObject({
+      sheet: "system",
+      text: "Orders database",
+      x: 10,
+      y: 20,
+    });
   });
 
   it("produces the same handoff SHA-256 through WebMCP and the UI", async () => {

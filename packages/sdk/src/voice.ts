@@ -73,7 +73,9 @@ const RULES: Rule[] = [
   {
     pattern: /^make (?:this|these|it) (?:an? )?(.+)$/i,
     read: ([, words = ""], { selection }) =>
-      selection.length ? call("items_label", { ids: selection, text: words.replace(/^./, (c) => c.toUpperCase()) }) : undefined,
+      selection.length
+        ? call("items_label", { ids: selection, text: words.replace(/^./, (c) => c.toUpperCase()) })
+        : undefined,
   },
   {
     pattern: /^(?:delete|remove) (?:this|these|it)$/i,

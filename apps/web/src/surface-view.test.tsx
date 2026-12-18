@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { validateSurface } from "@p10ns11y/sdk";
 import { StrictMode } from "react";
-import { SurfaceView } from "./surface-view";
+import { SurfaceView } from "./features/runner/SurfaceView";
 
 const result = validateSurface({
   type: "A2UI_SURFACE",
@@ -10,7 +10,11 @@ const result = validateSurface({
   nodes: [
     { id: "root", component: "Column", props: { children: ["note", "ask", "diff"] } },
     { id: "note", component: "Text", props: { text: "Touches one file", variant: "caption" } },
-    { id: "ask", component: "Approval", props: { requestId: "p1", kind: "edit", title: "Edit README.md", detail: "README.md lines 1-9" } },
+    {
+      id: "ask",
+      component: "Approval",
+      props: { requestId: "p1", kind: "edit", title: "Edit README.md", detail: "README.md lines 1-9" },
+    },
     { id: "diff", component: "Diff", props: { path: "README.md", added: 3, removed: 1 } },
   ],
 });

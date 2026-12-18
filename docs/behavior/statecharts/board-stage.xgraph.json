@@ -1,184 +1,182 @@
 {
- "xgraphSchemaVersion": "1.0.0",
- "id": "board",
- "type": "directed",
- "parentId": null,
- "initialNodeId": "board.composing",
- "nodes": [
-  {
-   "id": "board",
-   "parentId": null,
-   "data": {
-    "key": "board",
-    "initialId": "board.composing",
-    "description": "The board stage. Estimated from source; the app was not run for this model."
-   }
-  },
-  {
-   "id": "board.composing",
-   "parentId": "board",
-   "data": {
-    "key": "composing",
-    "description": "The person is still shaping the idea."
-   }
-  },
-  {
-   "id": "board.reviewing",
-   "parentId": "board",
-   "data": {
-    "key": "reviewing",
-    "description": "The pane lists what is still open, or says the spec is ready."
-   }
-  },
-  {
-   "id": "board.handedOff",
-   "parentId": "board",
-   "data": {
-    "key": "handedOff",
-    "description": "The spec is handed off. Back and start-over can leave it."
-   }
-  },
-  {
-   "id": "board.cleared",
-   "parentId": "board",
-   "data": {
-    "key": "cleared",
-    "description": "The board is empty. Undo restores it for nine seconds."
-   }
-  }
- ],
- "edges": [
-  {
-   "id": "board.review",
-   "sourceId": "board.composing",
-   "targetId": "board.reviewing",
-   "data": {
-    "guard": {
-     "type": "typePicked"
+  "xgraphSchemaVersion": "1.0.0",
+  "id": "board",
+  "type": "directed",
+  "parentId": null,
+  "initialNodeId": "board.composing",
+  "nodes": [
+    {
+      "id": "board",
+      "parentId": null,
+      "data": {
+        "key": "board",
+        "initialId": "board.composing",
+        "description": "The board stage. Estimated from source; the app was not run for this model."
+      }
     },
-    "eventType": "REVIEW",
-    "description": "A type is already picked"
-   }
-  },
-  {
-   "id": "board.reviewStays",
-   "sourceId": "board.composing",
-   "targetId": "board.composing",
-   "data": {
-    "eventType": "REVIEW",
-    "description": "No type is picked, so Review does not move"
-   }
-  },
-  {
-   "id": "board.editStays",
-   "sourceId": "board.composing",
-   "targetId": "board.composing",
-   "data": {
-    "eventType": "EDIT",
-    "description": "Already editing"
-   }
-  },
-  {
-   "id": "board.handoffEarly",
-   "sourceId": "board.composing",
-   "targetId": "board.composing",
-   "data": {
-    "eventType": "HANDOFF",
-    "description": "Review first, then hand off"
-   }
-  },
-  {
-   "id": "board.resetEarly",
-   "sourceId": "board.composing",
-   "targetId": "board.composing",
-   "data": {
-    "eventType": "RESET",
-    "description": "Only a handed-off board can start over"
-   }
-  },
-  {
-   "id": "board.edit",
-   "sourceId": "board.reviewing",
-   "targetId": "board.composing",
-   "data": {
-    "eventType": "EDIT"
-   }
-  },
-  {
-   "id": "board.handoff",
-   "sourceId": "board.reviewing",
-   "targetId": "board.handedOff",
-   "data": {
-    "eventType": "HANDOFF"
-   }
-  },
-  {
-   "id": "board.reviewAgain",
-   "sourceId": "board.reviewing",
-   "targetId": "board.reviewing",
-   "data": {
-    "eventType": "REVIEW",
-    "description": "Review does not move, and the command still says to pick a type"
-   }
-  },
-  {
-   "id": "board.resetEarlyReview",
-   "sourceId": "board.reviewing",
-   "targetId": "board.reviewing",
-   "data": {
-    "eventType": "RESET",
-    "description": "Start over is refused until handoff"
-   }
-  },
-  {
-   "id": "board.editDone",
-   "sourceId": "board.handedOff",
-   "targetId": "board.composing",
-   "data": {
-    "eventType": "EDIT"
-   }
-  },
-  {
-   "id": "board.reset",
-   "sourceId": "board.handedOff",
-   "targetId": "board.composing",
-   "data": {
-    "eventType": "RESET",
-    "description": "The stage returns to composing and the answers stay. This is not Clear."
-   }
-  },
-  {
-   "id": "board.handoffAgain",
-   "sourceId": "board.handedOff",
-   "targetId": "board.handedOff",
-   "data": {
-    "eventType": "HANDOFF",
-    "description": "Hand off does not move again"
-   }
-  },
-  {
-   "id": "board.clear",
-   "sourceId": "board.handedOff",
-   "targetId": "board.cleared",
-   "data": {
-    "eventType": "CLEAR",
-    "description": "Clear session empties the board and the start screen shows"
-   }
-  },
-  {
-   "id": "board.undo",
-   "sourceId": "board.cleared",
-   "targetId": "board.handedOff",
-   "data": {
-    "eventType": "UNDO",
-    "description": "Undo restores the handed-off board"
-   }
-  }
- ],
- "data": {},
- "tags": [
-  "stately.estimated"
- ],
- "layout": null,
- "annotations": []
+    {
+      "id": "board.composing",
+      "parentId": "board",
+      "data": {
+        "key": "composing",
+        "description": "The person is still shaping the idea."
+      }
+    },
+    {
+      "id": "board.reviewing",
+      "parentId": "board",
+      "data": {
+        "key": "reviewing",
+        "description": "The pane lists what is still open, or says the spec is ready."
+      }
+    },
+    {
+      "id": "board.handedOff",
+      "parentId": "board",
+      "data": {
+        "key": "handedOff",
+        "description": "The spec is handed off. Back and start-over can leave it."
+      }
+    },
+    {
+      "id": "board.cleared",
+      "parentId": "board",
+      "data": {
+        "key": "cleared",
+        "description": "The board is empty. Undo restores it for nine seconds."
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "board.review",
+      "sourceId": "board.composing",
+      "targetId": "board.reviewing",
+      "data": {
+        "guard": {
+          "type": "typePicked"
+        },
+        "eventType": "REVIEW",
+        "description": "A type is already picked"
+      }
+    },
+    {
+      "id": "board.reviewStays",
+      "sourceId": "board.composing",
+      "targetId": "board.composing",
+      "data": {
+        "eventType": "REVIEW",
+        "description": "No type is picked, so Review does not move"
+      }
+    },
+    {
+      "id": "board.editStays",
+      "sourceId": "board.composing",
+      "targetId": "board.composing",
+      "data": {
+        "eventType": "EDIT",
+        "description": "Already editing"
+      }
+    },
+    {
+      "id": "board.handoffEarly",
+      "sourceId": "board.composing",
+      "targetId": "board.composing",
+      "data": {
+        "eventType": "HANDOFF",
+        "description": "Review first, then hand off"
+      }
+    },
+    {
+      "id": "board.resetEarly",
+      "sourceId": "board.composing",
+      "targetId": "board.composing",
+      "data": {
+        "eventType": "RESET",
+        "description": "Only a handed-off board can start over"
+      }
+    },
+    {
+      "id": "board.edit",
+      "sourceId": "board.reviewing",
+      "targetId": "board.composing",
+      "data": {
+        "eventType": "EDIT"
+      }
+    },
+    {
+      "id": "board.handoff",
+      "sourceId": "board.reviewing",
+      "targetId": "board.handedOff",
+      "data": {
+        "eventType": "HANDOFF"
+      }
+    },
+    {
+      "id": "board.reviewAgain",
+      "sourceId": "board.reviewing",
+      "targetId": "board.reviewing",
+      "data": {
+        "eventType": "REVIEW",
+        "description": "Review does not move, and the command still says to pick a type"
+      }
+    },
+    {
+      "id": "board.resetEarlyReview",
+      "sourceId": "board.reviewing",
+      "targetId": "board.reviewing",
+      "data": {
+        "eventType": "RESET",
+        "description": "Start over is refused until handoff"
+      }
+    },
+    {
+      "id": "board.editDone",
+      "sourceId": "board.handedOff",
+      "targetId": "board.composing",
+      "data": {
+        "eventType": "EDIT"
+      }
+    },
+    {
+      "id": "board.reset",
+      "sourceId": "board.handedOff",
+      "targetId": "board.composing",
+      "data": {
+        "eventType": "RESET",
+        "description": "The stage returns to composing and the answers stay. This is not Clear."
+      }
+    },
+    {
+      "id": "board.handoffAgain",
+      "sourceId": "board.handedOff",
+      "targetId": "board.handedOff",
+      "data": {
+        "eventType": "HANDOFF",
+        "description": "Hand off does not move again"
+      }
+    },
+    {
+      "id": "board.clear",
+      "sourceId": "board.handedOff",
+      "targetId": "board.cleared",
+      "data": {
+        "eventType": "CLEAR",
+        "description": "Clear session empties the board and the start screen shows"
+      }
+    },
+    {
+      "id": "board.undo",
+      "sourceId": "board.cleared",
+      "targetId": "board.handedOff",
+      "data": {
+        "eventType": "UNDO",
+        "description": "Undo restores the handed-off board"
+      }
+    }
+  ],
+  "data": {},
+  "tags": ["stately.estimated"],
+  "layout": null,
+  "annotations": []
 }

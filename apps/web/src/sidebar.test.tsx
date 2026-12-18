@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import type { Handoff } from "@p10ns11y/sdk";
-import { HandoffSummary } from "./sidebar";
+import { HandoffSummary } from "./features/board/QuestionsSidebar";
 
 const handoff: Handoff = {
   model: "unset",
@@ -9,7 +9,14 @@ const handoff: Handoff = {
   design: { settled: [] },
   template: "webApp",
   tools: [],
-  sheets: [{ id: "app", kind: "app", title: "App", items: [{ id: "f1", sheet: "app", kind: "frame", x: 0, y: 0, text: "Sign in" }] }],
+  sheets: [
+    {
+      id: "app",
+      kind: "app",
+      title: "App",
+      items: [{ id: "f1", sheet: "app", kind: "frame", x: 0, y: 0, text: "Sign in" }],
+    },
+  ],
   screens: [{ id: "f1", sheet: "app", title: "Sign in", contents: [] }],
 };
 

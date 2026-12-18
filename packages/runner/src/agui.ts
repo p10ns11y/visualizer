@@ -12,10 +12,18 @@ export type AgUiFrame =
   | { type: "TOOL_CALL_START"; toolCallId: string; toolCallName: string }
   | { type: "TOOL_CALL_END"; toolCallId: string }
   | { type: "STATE_SNAPSHOT"; snapshot: Record<string, unknown> }
-  | { type: "CUSTOM"; name: "approval_request" | "approval_resolved" | "tool_call_status" | "a2ui_surface" | "decision"; value: unknown };
+  | {
+      type: "CUSTOM";
+      name: "approval_request" | "approval_resolved" | "tool_call_status" | "a2ui_surface" | "decision";
+      value: unknown;
+    };
 
 function decisionFrame(requestId: string, decision: Decision): AgUiFrame {
-  return { type: "CUSTOM", name: "decision", value: { requestId, verdict: decision.verdict, lane: decision.lane, reason: decision.reason } };
+  return {
+    type: "CUSTOM",
+    name: "decision",
+    value: { requestId, verdict: decision.verdict, lane: decision.lane, reason: decision.reason },
+  };
 }
 
 export function toAgUi(event: AgUiEvent, threadId: string): AgUiFrame[] {
@@ -49,7 +57,11 @@ export function toAgUi(event: AgUiEvent, threadId: string): AgUiFrame[] {
       return event.decision ? [request, decisionFrame(event.requestId, event.decision)] : [request];
     }
     case "APPROVAL_RESOLVED": {
-      const resolved: AgUiFrame = { type: "CUSTOM", name: "approval_resolved", value: { requestId: event.requestId, outcome: event.outcome } };
+      const resolved: AgUiFrame = {
+        type: "CUSTOM",
+        name: "approval_resolved",
+        value: { requestId: event.requestId, outcome: event.outcome },
+      };
       return event.decision ? [resolved, decisionFrame(event.requestId, event.decision)] : [resolved];
     }
     case "A2UI_SURFACE":

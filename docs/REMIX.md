@@ -2,9 +2,9 @@
 
 Two builders worked from the same [handoff pack](handoff/README.md). Claude read both, kept the stronger base, and wrote the missing pieces from the patterns that held up.
 
-| PR | Builder | What it is |
-| :--- | :--- | :--- |
-| [p10ns11y/visualizer#95](https://github.com/p10ns11y/visualizer/pull/95) | Grok Build, through cursor-agent | A pnpm workspace: `packages/sdk`, `apps/web`, `packages/cli`. Pure `apply*` reducers that return `{ state, error }`. |
+| PR                                                                       | Builder                                  | What it is                                                                                                                                                                   |
+| :----------------------------------------------------------------------- | :--------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [p10ns11y/visualizer#95](https://github.com/p10ns11y/visualizer/pull/95) | Grok Build, through cursor-agent         | A pnpm workspace: `packages/sdk`, `apps/web`, `packages/cli`. Pure `apply*` reducers that return `{ state, error }`.                                                         |
 | [p10ns11y/visualizer#94](https://github.com/p10ns11y/visualizer/pull/94) | Gemini Hydrogen, with follow-ups by Neon | One Vite app under `gemini-hydrogen/`: an A2UI surface registry, an AG-UI bridge checked with adaptate, a sturdy MCP over stdio, and one tool list for WebMCP, MCP and HTTP. |
 
 ```mermaid

@@ -15,13 +15,15 @@ export default defineConfig({
   globalTeardown: "./ui-check/global-teardown.ts",
   use: {
     baseURL: "http://127.0.0.1:4318",
+    timezoneId: "UTC",
   },
   webServer: {
-    command: "pnpm exec vite --host 127.0.0.1 --port 4318 --strictPort",
+    command: "pnpm exec vp dev --host 127.0.0.1 --port 4318 --strictPort",
     url: "http://127.0.0.1:4318",
     reuseExistingServer: !process.env.CI,
     env: {
       ...process.env,
+      TZ: "UTC",
       VISUALIZER_DATA_DIR: dataDir,
     },
   },

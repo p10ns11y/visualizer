@@ -35,11 +35,41 @@ export type HarnessTarget = {
 };
 
 export const HARNESS_TARGETS: readonly HarnessTarget[] = [
-  { id: "claude-agent", label: "Claude Agent", place: "review", detail: "Claude via claude-agent-acp here. Reviews what the SI proposed.", role: "review" },
-  { id: "claude-mac-mini", label: "Claude Code", place: "mac-mini", detail: "The same Claude bridge, only on mac-mini. Plain coding, no review role.", role: null },
-  { id: "grok-tui", label: "Grok TUI", place: "local", detail: "grok agent stdio here. Plain coding, no workflow role.", role: null },
-  { id: "grok-4-7", label: "Grok 4.7", place: "engineering", detail: "grok agent stdio here as engineering. Writes the diff and decision doc.", role: "engineering" },
-  { id: "gemini-4-neon", label: "Gemini 4 Neon", place: "visual", detail: "Gemini CLI over ACP here as visual. Draws the graph and changed areas.", role: "visual" },
+  {
+    id: "claude-agent",
+    label: "Claude Agent",
+    place: "review",
+    detail: "Claude via claude-agent-acp here. Reviews what the SI proposed.",
+    role: "review",
+  },
+  {
+    id: "claude-mac-mini",
+    label: "Claude Code",
+    place: "mac-mini",
+    detail: "The same Claude bridge, only on mac-mini. Plain coding, no review role.",
+    role: null,
+  },
+  {
+    id: "grok-tui",
+    label: "Grok TUI",
+    place: "local",
+    detail: "grok agent stdio here. Plain coding, no workflow role.",
+    role: null,
+  },
+  {
+    id: "grok-4-7",
+    label: "Grok 4.7",
+    place: "engineering",
+    detail: "grok agent stdio here as engineering. Writes the diff and decision doc.",
+    role: "engineering",
+  },
+  {
+    id: "gemini-4-neon",
+    label: "Gemini 4 Neon",
+    place: "visual",
+    detail: "Gemini CLI over ACP here as visual. Draws the graph and changed areas.",
+    role: "visual",
+  },
 ];
 
 export type Reach = "live" | "installed" | "signed-out" | "missing" | "replay";
@@ -87,7 +117,8 @@ const SIGN_IN_REACH: Record<SignIn, { reach: Reach; reason: string }> = {
 };
 
 export function describeReach(id: HarnessId, probe: HarnessProbe): { reach: Reach; reason: string } {
-  if (id === "claude-mac-mini" && probe.machine !== "mac-mini") return { reach: "missing", reason: "This machine is not mac-mini." };
+  if (id === "claude-mac-mini" && probe.machine !== "mac-mini")
+    return { reach: "missing", reason: "This machine is not mac-mini." };
   if (!binaryPresent(id, probe)) return { reach: "missing", reason: "Not installed on this machine." };
   return SIGN_IN_REACH.unknown;
 }
@@ -111,7 +142,11 @@ export async function harnessCards(probe: HarnessProbe): Promise<HarnessCard[]> 
   );
 }
 
-export function harnessCatalog(probe: HarnessProbe, ttlMs = 60_000, now: () => number = Date.now): () => Promise<HarnessCard[]> {
+export function harnessCatalog(
+  probe: HarnessProbe,
+  ttlMs = 60_000,
+  now: () => number = Date.now,
+): () => Promise<HarnessCard[]> {
   let cards: HarnessCard[] | undefined;
   let checkedAt = 0;
   let running: Promise<HarnessCard[]> | undefined;
@@ -191,7 +226,14 @@ function emitSurface(sink: Sink, raw: unknown): void {
   sink(raw);
 }
 
-function workflowSurface(status: Record<WorkflowStep, StepStatus>, label: string, reach: Reach, rule: string, shots: ShotFile[] = [], warning?: string): unknown {
+function workflowSurface(
+  status: Record<WorkflowStep, StepStatus>,
+  label: string,
+  reach: Reach,
+  rule: string,
+  shots: ShotFile[] = [],
+  warning?: string,
+): unknown {
   const page = shots.find((shot) => shot.kind === "page");
   const children = ["title", "meta", "graph", ...(warning ? ["warn"] : [])];
   return {
@@ -201,8 +243,16 @@ function workflowSurface(status: Record<WorkflowStep, StepStatus>, label: string
     nodes: [
       { id: "root", component: "Column", props: { children } },
       { id: "title", component: "Text", props: { text: label, variant: "h3" } },
-      { id: "meta", component: "Text", props: { text: reach === "replay" ? `Replay. ${rule}` : rule, variant: "caption" } },
-      { id: "graph", component: "Graph", props: { children: [...WORKFLOW_STEPS], edges: stepEdges([...WORKFLOW_STEPS]) } },
+      {
+        id: "meta",
+        component: "Text",
+        props: { text: reach === "replay" ? `Replay. ${rule}` : rule, variant: "caption" },
+      },
+      {
+        id: "graph",
+        component: "Graph",
+        props: { children: [...WORKFLOW_STEPS], edges: stepEdges([...WORKFLOW_STEPS]) },
+      },
       ...WORKFLOW_STEPS.map((step) => ({
         id: step,
         component: "Step",
@@ -227,22 +277,37 @@ function decisionsSurface(plan: RoutePlan, shots: ShotFile[] = [], warning?: str
     surfaceId: "decisions",
     rootId: "root",
     nodes: [
-      { id: "root", component: "Column", props: { children: ["title", "rule", ...cards, ...shotIds, ...(warning ? ["warn"] : []), "sign"] } },
+      {
+        id: "root",
+        component: "Column",
+        props: { children: ["title", "rule", ...cards, ...shotIds, ...(warning ? ["warn"] : []), "sign"] },
+      },
       { id: "title", component: "Text", props: { text: "Decisions that changed", variant: "h3" } },
       { id: "rule", component: "Text", props: { text: plan.rule, variant: "caption" } },
       ...plan.decisions.flatMap((doc) => [
         { id: `card-${doc.path}`, component: "Card", props: { child: `body-${doc.path}` } },
         { id: `body-${doc.path}`, component: "Column", props: { children: [`why-${doc.path}`, `diff-${doc.path}`] } },
         { id: `why-${doc.path}`, component: "Text", props: { text: doc.why, variant: "caption" } },
-        { id: `diff-${doc.path}`, component: "PlainDiff", props: { path: doc.path, before: doc.before, after: doc.after } },
+        {
+          id: `diff-${doc.path}`,
+          component: "PlainDiff",
+          props: { path: doc.path, before: doc.before, after: doc.after },
+        },
       ]),
-      ...shots.map((shot) => ({ id: `shot-${shot.kind}`, component: "Shot", props: { alt: shot.alt, src: shot.url, kind: shot.kind } })),
+      ...shots.map((shot) => ({
+        id: `shot-${shot.kind}`,
+        component: "Shot",
+        props: { alt: shot.alt, src: shot.url, kind: shot.kind },
+      })),
       ...(warning ? [{ id: "warn", component: "Text", props: { text: warning, variant: "caption" } }] : []),
       {
         id: "sign",
         component: "Text",
         props: {
-          text: plan.signature.length > 0 ? `Needs a signature: ${plan.signature.map((item) => item.path).join(", ")}` : "Nothing needs a signature yet.",
+          text:
+            plan.signature.length > 0
+              ? `Needs a signature: ${plan.signature.map((item) => item.path).join(", ")}`
+              : "Nothing needs a signature yet.",
           variant: plan.signature.length > 0 ? "body" : "caption",
         },
       },
@@ -337,9 +402,13 @@ export async function runWalkthrough(input: Walkthrough): Promise<void> {
       warning = captured.warning;
       if (warning) say(sink, `${input.runId}-shot`, warning);
     }
-    emitSurface(sink, workflowSurface(statuses(step, "running"), input.harness.label, input.reach, plan.rule, shots, warning));
+    emitSurface(
+      sink,
+      workflowSurface(statuses(step, "running"), input.harness.label, input.reach, plan.rule, shots, warning),
+    );
     say(sink, `${input.runId}-${step}`, logLine(step, input.harness.label, input.reach));
-    if (step === "coding" || step === "verification" || step === "done") emitSurface(sink, decisionsSurface(plan, shots, warning));
+    if (step === "coding" || step === "verification" || step === "done")
+      emitSurface(sink, decisionsSurface(plan, shots, warning));
     if (step === "verification") {
       if (plan.signature.length === 0) signed = false;
       for (const [index, item] of plan.signature.entries()) {
@@ -359,7 +428,7 @@ export async function runWalkthrough(input: Walkthrough): Promise<void> {
       const title = pageTitle(input.prompt);
       emitSurface(sink, previewSurface(title, pageHtml(title, plan, signed), plan));
     }
-    await pause(input.stepMs, input.stopped);
+    await pause(input.stepMs, () => input.stopped());
   }
   if (input.stopped()) return;
   const last = router.route({ prompt: input.prompt, step: "done" });
@@ -472,7 +541,12 @@ export function processProbe(env: NodeJS.ProcessEnv = process.env): HarnessProbe
     machine: machineAlias(env.VISUALIZER_MACHINE),
     command(name: string) {
       if (!/^[A-Za-z0-9._+-]+$/.test(name)) return false;
-      const result = spawnSync("command", ["-v", name], { encoding: "utf8", shell: true, timeout: 1500, stdio: ["ignore", "pipe", "ignore"] });
+      const result = spawnSync("command", ["-v", name], {
+        encoding: "utf8",
+        shell: true,
+        timeout: 1500,
+        stdio: ["ignore", "pipe", "ignore"],
+      });
       return result.status === 0;
     },
     signIn: (agent) => checkSignIn(agent),

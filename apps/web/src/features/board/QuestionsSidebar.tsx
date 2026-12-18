@@ -1,0 +1,331 @@
+import * as S from "@p10ns11y/sdk";
+import { CopyIcon, DownloadIcon, FileCodeIcon, Trash2Icon, XIcon } from "lucide-react";
+import { Button, ChoiceGroup, ChoiceItem, Field, FieldLabel, Separator, Textarea, type By } from "@/ui";
+
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
+const labelFor = (card: string, choice: string) =>
+  card === "type" && S.isAppType(choice)
+    ? S.TYPE_LABEL[choice]
+    : ((S.isQuestionId(card)
+        ? S.QUESTIONS[card].options
+        : (S.GAP_RULES.find((g) => g.id === card)?.options ?? [])
+      ).find((o) => o.value === choice)?.label ?? choice);
+
+const Choices = (p: {
+  label: string;
+  value: string | null;
+  options: { value: string; label: string }[];
+  cols?: boolean;
+  onChange: (v: string, by: By) => void;
+}) => (
+  <ChoiceGroup
+    value={p.value}
+    onChoose={p.onChange}
+    aria-label={p.label}
+    className={p.cols ? "grid-cols-2" : undefined}
+  >
+    {p.options.map((o) => (
+      <ChoiceItem key={o.value} value={o.value}>
+        {o.label}
+      </ChoiceItem>
+    ))}
+  </ChoiceGroup>
+);
+
+const Words = (p: { value: string; onChange: (t: string) => void; onDone: (t: string) => void }) => (
+  <Field>
+    <FieldLabel>In my words</FieldLabel>
+    <Textarea
+      value={p.value}
+      rows={2}
+      onChange={(e) => p.onChange(e.target.value)}
+      onBlur={(e) => p.onDone(e.target.value)}
+    />
+  </Field>
+);
+
+export function HandoffSummary({ handoff }: { handoff: S.Handoff }) {
+  const rows: [string, string][] = [
+    ["Type", S.isAppType(handoff.template) ? S.TYPE_LABEL[handoff.template] : "Not chosen"],
+    ...Object.entries(handoff.answers)
+      .filter(([id]) => id !== "what")
+      .map(([id, c]): [string, string] => [S.isQuestionId(id) ? S.QUESTIONS[id].prompt : id, labelFor(id, c)]),
+    ...(handoff.decisions ?? []).map((d): [string, string] => [
+      S.GAP_RULES.find((g) => g.id === d.card)?.prompt ?? d.card,
+      labelFor(d.card, d.choice),
+    ]),
+  ];
+  const [sheets, screens] = [handoff.sheets ?? [], handoff.screens ?? []];
+  return (
+    <div className="grid gap-3 rounded-lg border p-3 text-sm" data-lcv="must-show">
+      <dl className="cols-main-auto grid gap-x-3 gap-y-1">
+        {rows.map(([l, v]) => (
+          <div key={l} className="contents">
+            <dt className="text-muted-foreground">{l}</dt>
+            <dd className="text-right font-medium">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <p>
+        {sheets.length
+          ? sheets.map((s) => `${s.title}: ${plural(s.items.length, "item")}`).join(" · ")
+          : "Nothing drawn yet."}
+        {screens.length ? ` ${plural(screens.length, "screen")}: ${screens.map((s) => s.title).join(", ")}.` : ""}
+      </p>
+      <p className={handoff.open.length ? "text-destructive" : "text-muted-foreground"}>
+        {handoff.open.length
+          ? `Still open: ${handoff.open.map((id) => S.GAP_RULES.find((g) => g.id === id)?.prompt ?? id).join(", ")}`
+          : "Nothing left open."}
+      </p>
+    </div>
+  );
+}
+
+const lcv = (event: string, from: string, to: string) => ({
+  "data-lcv-event": event,
+  "data-lcv-from": from,
+  "data-lcv-to-success": to,
+  "data-lcv-to-fail": from,
+  "data-lcv-to-interrupted": from,
+});
+const pretty = (json: string) => {
+  try {
+    return JSON.stringify(JSON.parse(json) as unknown, null, 2);
+  } catch {
+    return json;
+  }
+};
+
+type Props = {
+  state: S.Snapshot;
+  commit: (next: { state: S.Snapshot; error?: string }) => void;
+  onClear: () => void;
+  onCopy: (text: string) => void;
+  onDownload: (filename: string, text: string) => void;
+};
+
+export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload }: Props) {
+  const count = S.progress(state);
+  const open = S.openIds(state);
+  const qId = state.flow === "composing" ? S.nextQuestion(state) : undefined;
+  const q = qId ? S.QUESTIONS[qId] : undefined;
+  const card =
+    (qId && state.suggestions[qId] ? qId : undefined) ??
+    S.QUESTION_IDS.find((id) => state.suggestions[id]) ??
+    (state.suggestions.auth ? "auth" : Object.keys(state.suggestions)[0]);
+  const pending = card ? state.suggestions[card] : undefined;
+  const exported = state.flow === "reviewing" || state.flow === "handedOff" ? S.handoffOf(state) : undefined;
+  const decisionOf = (id: string) => state.decisions.find((d) => d.card === id)?.choice ?? null;
+  const wordsDone = (id: S.QuestionId, t: string) => {
+    const w = S.applyWords(state, id, t);
+    commit(!w.state.answers[id] && t.trim() ? S.applyAnswer(w.state, id, "words", "human") : w);
+  };
+  const iconBtns: [boolean, string, typeof XIcon, () => void, Record<string, string>?][] = [
+    [Boolean(pending && card), "Dismiss", XIcon, () => card && commit(S.applyDismiss(state, card))],
+    [
+      Boolean(exported && state.flow !== "handedOff"),
+      "Copy JSON",
+      CopyIcon,
+      () => exported && onCopy(exported.json),
+      lcv("copy", state.flow, state.flow),
+    ],
+    [Boolean(exported), "Download JSON", DownloadIcon, () => exported && onDownload("handoff.json", exported.json)],
+    [
+      Boolean(exported),
+      "Download skeleton",
+      FileCodeIcon,
+      () => exported && onDownload("skeleton.html", exported.skeleton),
+    ],
+    [state.flow === "handedOff", "Clear session", Trash2Icon, onClear],
+  ];
+
+  return (
+    <aside
+      className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10"
+      aria-label="Questions"
+    >
+      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+        <p className="text-xs text-muted-foreground tabular-nums" data-lcv="must-show">
+          {count.answered} of {count.total} answered
+        </p>
+        {q ? (
+          <section className="grid gap-4">
+            <h2 className="text-2xl leading-tight tracking-tight" data-lcv="must-show">
+              {q.prompt}
+            </h2>
+            <Choices
+              label={q.prompt}
+              value={state.answers[q.id]?.choice ?? null}
+              options={q.options}
+              onChange={(v, by) => commit(S.applyAnswer(state, q.id, v, by))}
+            />
+            <Words
+              value={state.words[q.id] ?? ""}
+              onChange={(t) => commit(S.applyWords(state, q.id, t))}
+              onDone={(t) => wordsDone(q.id, t)}
+            />
+          </section>
+        ) : null}
+        {!q && state.type && state.flow === "composing" ? (
+          <section className="grid gap-4">
+            <h2 className="text-2xl leading-tight tracking-tight">Settled</h2>
+            {S.QUESTION_IDS.map((id) => (
+              <div key={id} className="grid gap-2">
+                <h3 className="text-sm font-medium">{S.QUESTIONS[id].prompt}</h3>
+                <Choices
+                  cols
+                  label={S.QUESTIONS[id].prompt}
+                  value={state.answers[id]?.choice ?? null}
+                  options={S.QUESTIONS[id].options}
+                  onChange={(c, by) => commit(S.applyAnswer(state, id, c, by))}
+                />
+              </div>
+            ))}
+            {S.GAP_RULES.filter((g) => S.activeGaps(state).some((og) => og.id === g.id)).map((g) => (
+              <div key={g.id} className="grid gap-2">
+                <h3 className="text-sm font-medium">{g.prompt}</h3>
+                <Choices
+                  cols
+                  label={g.prompt}
+                  value={decisionOf(g.id)}
+                  options={g.options}
+                  onChange={(c, by) => commit(S.applyDecide(state, g.id, c, by))}
+                />
+              </div>
+            ))}
+            <Words
+              value={state.words.who ?? ""}
+              onChange={(t) => commit(S.applyWords(state, "who", t))}
+              onDone={(t) => wordsDone("who", t)}
+            />
+          </section>
+        ) : null}
+        {state.flow === "composing" && q
+          ? S.GAP_RULES.filter((g) => open.includes(g.id)).map((g) => (
+              <section key={g.id} className="grid gap-2 rounded-lg border border-dashed p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-medium" data-lcv="must-show">
+                    {g.prompt}
+                  </h3>
+                  <span className="text-xs text-muted-foreground">Open</span>
+                </div>
+                <Choices
+                  label={g.prompt}
+                  value={decisionOf(g.id)}
+                  options={g.options}
+                  onChange={(v, by) => commit(S.applyDecide(state, g.id, v, by))}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="justify-self-start"
+                  onClick={() => commit(S.applyAsk(state, g.id))}
+                >
+                  Ask
+                </Button>
+              </section>
+            ))
+          : null}
+        {pending && card ? (
+          <p className="rounded-lg bg-muted px-3 py-2 text-sm">
+            Agent suggested this. {labelFor(card, pending.choice)}
+          </p>
+        ) : null}
+        {state.flow === "reviewing" ? (
+          <section className="grid gap-4">
+            <h2 className="text-2xl leading-tight tracking-tight">
+              {open.length ? "Still open" : "Ready to hand off"}
+            </h2>
+            {open.length ? (
+              <ul className="grid list-disc gap-1 pl-5 text-sm">
+                {open.map((id) => (
+                  <li key={id} data-lcv="must-show">
+                    {S.GAP_RULES.find((g) => g.id === id)?.prompt ?? id}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Every question has an answer. Hand off, or go back to change something.
+              </p>
+            )}
+          </section>
+        ) : null}
+        {state.flow === "handedOff" && exported ? (
+          <section className="grid gap-4" aria-label="Handoff">
+            <h2 className="text-2xl leading-tight tracking-tight">Handed off</h2>
+            <HandoffSummary handoff={exported.handoff} />
+            <details className="text-sm">
+              <summary className="cursor-pointer font-medium">View JSON</summary>
+              <div className="pt-2">
+                <pre className="max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5">
+                  {pretty(exported.json)}
+                </pre>
+              </div>
+            </details>
+          </section>
+        ) : null}
+      </div>
+      <Separator />
+      <div className="flex flex-wrap items-center justify-end gap-2 p-3">
+        {iconBtns.map(([show, label, Icon, onClick, extra]) =>
+          show ? (
+            <Button
+              key={label}
+              variant="outline"
+              size="icon"
+              aria-label={label}
+              title={label}
+              {...extra}
+              onClick={onClick}
+            >
+              <Icon />
+            </Button>
+          ) : null,
+        )}
+        {state.flow !== "composing" ? (
+          <Button variant="outline" className="mr-auto" onClick={() => commit(S.applyFlow(state, "EDIT"))}>
+            Back
+          </Button>
+        ) : null}
+        {pending && card ? (
+          <>
+            <Button
+              variant="outline"
+              onClick={() =>
+                commit(
+                  S.applyDismiss(
+                    S.applyAddItem(state, state.activeSheet, {
+                      kind: "note",
+                      text: labelFor(card, pending.choice),
+                      at: { x: 48, y: 48 },
+                    }).state,
+                    card,
+                  ),
+                )
+              }
+            >
+              On the board
+            </Button>
+            <Button {...lcv("confirm", "options", "idle")} onClick={() => commit(S.applyConfirm(state, card))}>
+              Confirm
+            </Button>
+          </>
+        ) : null}
+        {state.flow === "composing" && state.type ? (
+          <Button {...lcv("review", "composing", "reviewing")} onClick={() => commit(S.applyFlow(state, "REVIEW"))}>
+            Review
+          </Button>
+        ) : null}
+        {state.flow === "reviewing" ? (
+          <Button {...lcv("handoff", "reviewing", "handedOff")} onClick={() => commit(S.applyFlow(state, "HANDOFF"))}>
+            Hand off
+          </Button>
+        ) : null}
+        {state.flow === "handedOff" && exported ? (
+          <Button onClick={() => onCopy(exported.json)}>Copy JSON</Button>
+        ) : null}
+      </div>
+    </aside>
+  );
+}

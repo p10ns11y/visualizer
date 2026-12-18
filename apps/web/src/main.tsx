@@ -1,4 +1,4 @@
-import { createAgent, registerTools } from "@ui-sdk/react/agent";
+import { createAgent, registerTools } from "@/ui";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
@@ -10,7 +10,8 @@ const agent = createAgent();
 // registered in App through webmcp.ts.
 registerTools(agent, {
   allow: (step) =>
-    !step.confirm && (step.action !== "press" || !step.args.some((arg) => String(arg).toLowerCase().includes("confirm"))),
+    !step.confirm &&
+    (step.action !== "press" || !step.args.some((arg) => String(arg).toLowerCase().includes("confirm"))),
 });
 
 const root = document.getElementById("root");

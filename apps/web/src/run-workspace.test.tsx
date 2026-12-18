@@ -2,7 +2,7 @@ import { validateSurface } from "@p10ns11y/sdk";
 import { createAgent } from "@ui-sdk/react/agent";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { PromptBox, RunWorkspace } from "./run-workspace";
+import { PromptBox, RunWorkspace } from "./features/runner/RunWorkspace";
 
 function surface(raw: unknown) {
   const result = validateSurface(raw);
@@ -17,8 +17,16 @@ const workflow = surface({
   nodes: [
     { id: "root", component: "Column", props: { children: ["graph"] } },
     { id: "graph", component: "Graph", props: { children: ["planning", "coding"] } },
-    { id: "planning", component: "Step", props: { label: "Planning", status: "running", role: "visual", target: "Gemini 4 Neon" } },
-    { id: "coding", component: "Step", props: { label: "Coding", status: "pending", role: "engineering", target: "Grok 4.7" } },
+    {
+      id: "planning",
+      component: "Step",
+      props: { label: "Planning", status: "running", role: "visual", target: "Gemini 4 Neon" },
+    },
+    {
+      id: "coding",
+      component: "Step",
+      props: { label: "Coding", status: "pending", role: "engineering", target: "Grok 4.7" },
+    },
   ],
 });
 
@@ -49,13 +57,24 @@ const preview = surface({
     { id: "page", component: "Artifact", props: { title: "Kanithanj", html: "<p>Kanithanj</p>" } },
     { id: "areas", component: "Schematic", props: { children: ["work"] } },
     { id: "work", component: "Region", props: { label: "Work", x: 28, y: 18, w: 72, h: 64, changed: true } },
-    { id: "open", component: "Button", props: { label: "Open in a new tab", variant: "primary", action: { event: { name: "open_artifact" } } } },
+    {
+      id: "open",
+      component: "Button",
+      props: { label: "Open in a new tab", variant: "primary", action: { event: { name: "open_artifact" } } },
+    },
   ],
 });
 
 describe("run workspace", () => {
   it("highlights the running step and keeps the harness log beside it", () => {
-    render(<RunWorkspace surfaces={[workflow]} messages={[{ id: "m", text: "Gemini 4 Neon is planning the workflow. This run is simulated." }]} prompt="Kanithanj" onAction={() => {}} />);
+    render(
+      <RunWorkspace
+        surfaces={[workflow]}
+        messages={[{ id: "m", text: "Gemini 4 Neon is planning the workflow. This run is simulated." }]}
+        prompt="Kanithanj"
+        onAction={() => {}}
+      />,
+    );
     expect(document.querySelector('[data-step="planning"]')?.getAttribute("data-status")).toBe("running");
     expect(document.querySelector('[aria-label="Workflow"]')?.getAttribute("data-edges")).toBeNull();
     expect(document.querySelector('[data-step="planning"]')?.getAttribute("aria-current")).toBe("step");
@@ -83,9 +102,21 @@ describe("run workspace", () => {
                   ],
                 },
               },
-              { id: "step-0", component: "Step", props: { label: "Plan", status: "done", role: "engineering", target: "Grok 4.7" } },
-              { id: "step-1", component: "Step", props: { label: "Build", status: "failed", role: "engineering", target: "Grok 4.7" } },
-              { id: "step-2", component: "Step", props: { label: "Review", status: "pending", role: "engineering", target: "Grok 4.7" } },
+              {
+                id: "step-0",
+                component: "Step",
+                props: { label: "Plan", status: "done", role: "engineering", target: "Grok 4.7" },
+              },
+              {
+                id: "step-1",
+                component: "Step",
+                props: { label: "Build", status: "failed", role: "engineering", target: "Grok 4.7" },
+              },
+              {
+                id: "step-2",
+                component: "Step",
+                props: { label: "Review", status: "pending", role: "engineering", target: "Grok 4.7" },
+              },
             ],
           }),
         ]}
@@ -95,13 +126,23 @@ describe("run workspace", () => {
       />,
     );
     expect(screen.getByRole("heading", { name: "Build" }).closest("article")?.textContent).toMatch(/Failed/);
-    expect(document.querySelector('[aria-label="Workflow"]')?.getAttribute("data-edges")).toBe("step-0>step-1 step-1>step-2");
+    expect(document.querySelector('[aria-label="Workflow"]')?.getAttribute("data-edges")).toBe(
+      "step-0>step-1 step-1>step-2",
+    );
     expect(screen.queryByText("Skill selection")).toBeNull();
   });
 
   it("shows a plain before-and-after diff and the affected area on the built page", async () => {
     const user = userEvent.setup();
-    render(<RunWorkspace surfaces={[workflow, decisions, preview]} messages={[]} prompt="Kanithanj shortlist" full onAction={() => {}} />);
+    render(
+      <RunWorkspace
+        surfaces={[workflow, decisions, preview]}
+        messages={[]}
+        prompt="Kanithanj shortlist"
+        full
+        onAction={() => {}}
+      />,
+    );
     await user.click(screen.getByRole("radio", { name: "Decisions" }));
     expect(screen.getByText("A person signs it before it is sent.")).toBeTruthy();
     expect(screen.getByText(/The shortlist is sent when the run finishes/)).toBeTruthy();
@@ -114,7 +155,9 @@ describe("run workspace", () => {
     await user.click(screen.getByRole("switch", { name: "Affected area" }));
     expect(screen.queryByText(/This area changed/)).toBeNull();
     expect(screen.getByRole("button", { name: "Open in a new tab" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open pull requests" }).getAttribute("href")).toBe("https://github.com/p10ns11y/visualizer/pulls");
+    expect(screen.getByRole("link", { name: "Open pull requests" }).getAttribute("href")).toBe(
+      "https://github.com/p10ns11y/visualizer/pulls",
+    );
   });
 
   it("an agent can find the prompt, the run control, and the preview switches", () => {
@@ -128,7 +171,13 @@ describe("run workspace", () => {
               type: "A2UI_SURFACE",
               surfaceId: "workflow",
               rootId: "done",
-              nodes: [{ id: "done", component: "Step", props: { label: "Done", status: "done", role: "visual", target: "Gemini 4 Neon" } }],
+              nodes: [
+                {
+                  id: "done",
+                  component: "Step",
+                  props: { label: "Done", status: "done", role: "visual", target: "Gemini 4 Neon" },
+                },
+              ],
             }),
             decisions,
             preview,
@@ -145,5 +194,4 @@ describe("run workspace", () => {
     expect(names).toMatch(/Plain diff/);
     expect(names).toMatch(/Affected area/);
   });
-
 });

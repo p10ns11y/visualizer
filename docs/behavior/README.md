@@ -8,27 +8,27 @@ The handoff pack stays the historical build spec: [docs/handoff/README.md](../ha
 
 ## Files
 
-| File | What it holds |
-| :--- | :--- |
-| [feature-inventory.md](feature-inventory.md) | One row per capability, with a citation and an evidence kind. |
-| [feature-specs.md](feature-specs.md) | Five stories, Given/When/Then requirements, and the A2UI rule. |
-| [statecharts/board-stage.xgraph.json](statecharts/board-stage.xgraph.json) | Saved Board stage graph. |
-| [statecharts/command-confirmation.xgraph.json](statecharts/command-confirmation.xgraph.json) | Saved Command confirmation graph. |
-| [statecharts/local-agent-run.xgraph.json](statecharts/local-agent-run.xgraph.json) | Saved Local agent run graph. |
-| [statecharts/board-stage.mmd](statecharts/board-stage.mmd) | Mermaid for Board stage. |
-| [statecharts/command-confirmation.mmd](statecharts/command-confirmation.mmd) | Mermaid for Command confirmation. |
-| [statecharts/local-agent-run.mmd](statecharts/local-agent-run.mmd) | Mermaid for Local agent run. |
-| [statecharts/checks.md](statecharts/checks.md) | Validate, simulate, check, and diff results. |
+| File                                                                                         | What it holds                                                  |
+| :------------------------------------------------------------------------------------------- | :------------------------------------------------------------- |
+| [feature-inventory.md](feature-inventory.md)                                                 | One row per capability, with a citation and an evidence kind.  |
+| [feature-specs.md](feature-specs.md)                                                         | Five stories, Given/When/Then requirements, and the A2UI rule. |
+| [statecharts/board-stage.xgraph.json](statecharts/board-stage.xgraph.json)                   | Saved Board stage graph.                                       |
+| [statecharts/command-confirmation.xgraph.json](statecharts/command-confirmation.xgraph.json) | Saved Command confirmation graph.                              |
+| [statecharts/local-agent-run.xgraph.json](statecharts/local-agent-run.xgraph.json)           | Saved Local agent run graph.                                   |
+| [statecharts/board-stage.mmd](statecharts/board-stage.mmd)                                   | Mermaid for Board stage.                                       |
+| [statecharts/command-confirmation.mmd](statecharts/command-confirmation.mmd)                 | Mermaid for Command confirmation.                              |
+| [statecharts/local-agent-run.mmd](statecharts/local-agent-run.mmd)                           | Mermaid for Local agent run.                                   |
+| [statecharts/checks.md](statecharts/checks.md)                                               | Validate, simulate, check, and diff results.                   |
 
 ## Stately ids
 
 Read-only. These are the saved models. An older Board stage id, `c8ee3a5a-f7d4-406c-a15d-a3f96d2d273b`, is incomplete. Do not use it.
 
-| Flow | Machine id |
-| :--- | :--- |
-| Board stage | `3fdd98c9-6099-4210-8acf-5e51b1cc8c6b` |
+| Flow                 | Machine id                             |
+| :------------------- | :------------------------------------- |
+| Board stage          | `3fdd98c9-6099-4210-8acf-5e51b1cc8c6b` |
 | Command confirmation | `58f24121-ee94-413a-a0ff-9d81ac360712` |
-| Local agent run | `692527f5-eb97-440d-94da-05b00fdf1737` |
+| Local agent run      | `692527f5-eb97-440d-94da-05b00fdf1737` |
 
 The XGraph files match those models at editor revisions `710631d59c37`, `87ff6547033a`, and `b72279f338fa`. The comparison is in [statecharts/checks.md](statecharts/checks.md).
 
@@ -129,10 +129,10 @@ The same text is in [statecharts/local-agent-run.mmd](statecharts/local-agent-ru
 
 ## Evidence limits
 
-| Kind | Meaning |
-| :--- | :--- |
-| Source estimate | A person read the handlers, views, and tests at `fe51793`. |
-| Model check | `validate_machine`, `simulate_machine`, `check_machine`, or `diff_machines` ran on the saved graph. |
-| Application test | A test file in this repo asserts the outcome. This document does not claim a new run of the app. |
+| Kind             | Meaning                                                                                             |
+| :--------------- | :-------------------------------------------------------------------------------------------------- |
+| Source estimate  | A person read the handlers, views, and tests at `fe51793`.                                          |
+| Model check      | `validate_machine`, `simulate_machine`, `check_machine`, or `diff_machines` ran on the saved graph. |
+| Application test | A test file in this repo asserts the outcome. This document does not claim a new run of the app.    |
 
 Model checks do not prove application behavior. `simulate_machine` sets guards false, so guarded paths are not reported as simulated.

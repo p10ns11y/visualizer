@@ -1,12 +1,6 @@
 import { parse } from "@adaptate/core/result";
 import { z } from "zod";
-import {
-  gapById,
-  isAppType,
-  isQuestionId,
-  questionChoice,
-  type QuestionId,
-} from "./catalog";
+import { gapById, isAppType, isQuestionId, questionChoice, type QuestionId } from "./catalog";
 import { canonical, exportHandoff, skeletonHtml } from "./handoff";
 import { commitBoard, sendBoard, type MachineEvent } from "./machine";
 import { openIds } from "./phase";
@@ -84,7 +78,10 @@ export function applyPick(state: Snapshot, appType: string, by: Actor): ApplyRes
   if (!parsed.ok || !isAppType(parsed.value.appType)) return { state, error: "Pick one of the six types." };
   if (by === "agent") {
     return {
-      state: kept(state, { ...state, suggestions: { ...state.suggestions, type: { choice: parsed.value.appType, by: "agent" } } }),
+      state: kept(state, {
+        ...state,
+        suggestions: { ...state.suggestions, type: { choice: parsed.value.appType, by: "agent" } },
+      }),
     };
   }
   const changed = state.type !== undefined && state.type !== parsed.value.appType;
@@ -268,7 +265,12 @@ export function applyAddSheet(state: Snapshot): ApplyResult {
   return { state: kept(state, { ...state, freehand: [...state.freehand, { id, title }], activeSheet: id }) };
 }
 
-export function handoffOf(state: Snapshot): { handoff: ReturnType<typeof exportHandoff>; open: string[]; json: string; skeleton: string } {
+export function handoffOf(state: Snapshot): {
+  handoff: ReturnType<typeof exportHandoff>;
+  open: string[];
+  json: string;
+  skeleton: string;
+} {
   const open = openIds(state);
   const handoff = exportHandoff(state, open);
   return { handoff, open, json: canonical(handoff), skeleton: skeletonHtml(state, open) };

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { matchedType, orderedTypes } from "./catalog";
 import { createVisualizer, handoffOf, runPrompt } from "./apply";
 import { exportHandoff, hashMaterial } from "./handoff";
@@ -17,10 +17,27 @@ describe("handoff", () => {
     const state = {
       ...emptySnapshot(),
       items: [
-        { id: "f2", sheet: "app", kind: "frame" as const, text: "Dashboard", x: 600, y: 0, w: 400, h: 300 },
+        {
+          id: "f2",
+          sheet: "app",
+          kind: "frame" as const,
+          text: "Dashboard",
+          x: 600,
+          y: 0,
+          w: 400,
+          h: 300,
+        },
         { id: "f1", sheet: "app", kind: "frame" as const, x: 0, y: 0, w: 400, h: 300 },
         { id: "t1", sheet: "app", kind: "text" as const, text: "Email", x: 20, y: 40, frame: "f1" },
-        { id: "t2", sheet: "app", kind: "text" as const, text: "Balance", x: 620, y: 40, frame: "f2" },
+        {
+          id: "t2",
+          sheet: "app",
+          kind: "text" as const,
+          text: "Balance",
+          x: 620,
+          y: 40,
+          frame: "f2",
+        },
         { id: "t3", sheet: "app", kind: "text" as const, text: "Outside", x: 20, y: 400 },
       ],
     };
@@ -30,7 +47,9 @@ describe("handoff", () => {
       { id: "f2", sheet: "app", title: "Dashboard", contents: ["Balance"] },
     ]);
     expect(handoff.sheets?.[0]?.items.find((item) => item.id === "t1")?.frame).toBe("f1");
-    expect(exportHandoff({ ...state, items: state.items.filter((item) => item.kind !== "frame") }, []).screens).toBeUndefined();
+    expect(
+      exportHandoff({ ...state, items: state.items.filter((item) => item.kind !== "frame") }, []).screens,
+    ).toBeUndefined();
   });
 
   it("does not let free text pick a type", () => {
@@ -61,8 +80,17 @@ describe("handoff", () => {
     expect(first.json).toBe(second.json);
     expect(sha(hashMaterial(first.handoff))).toBe(sha(hashMaterial(second.handoff)));
     expect(first.open).toEqual([]);
-    expect(first.handoff.answers).toMatchObject({ what: "webApp", who: "users", hold: "records", reach: "page" });
-    expect(first.handoff.sheets?.[0]?.items[0]).toMatchObject({ text: "Orders database", x: 120, y: 80 });
+    expect(first.handoff.answers).toMatchObject({
+      what: "webApp",
+      who: "users",
+      hold: "records",
+      reach: "page",
+    });
+    expect(first.handoff.sheets?.[0]?.items[0]).toMatchObject({
+      text: "Orders database",
+      x: 120,
+      y: 80,
+    });
   });
 
   it("leaves an auth gap open until it is decided", () => {

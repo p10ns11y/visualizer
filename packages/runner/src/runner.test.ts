@@ -6,7 +6,7 @@ import fc from "fast-check";
 import { AcpAdapter } from "./acp";
 import { ACP_SESSION } from "./acp-session.fixture";
 import { createAcpTranslator } from "./acp-translate";
-import type { Adapter, Capabilities, Mode, Sink } from "./adapter";
+import type { Adapter, Capabilities, Mode } from "./adapter";
 import { APPROVAL_KINDS, type AgUiEvent } from "./events";
 import { ReplayAdapter } from "./replay";
 import { Runner, type LogEntry } from "./runner";
@@ -79,7 +79,13 @@ describe("runner over a recorded ACP session", () => {
     for (const reason of ["exited", "done"] as const) {
       let session = startSession({ label: "x", modes: ["supervised"] });
       session = reduce(session, { type: "RUN_STARTED", runId: "r" });
-      session = reduce(session, { type: "APPROVAL_REQUEST", requestId: "a", kind: "command", title: "rm -rf build", detail: "" });
+      session = reduce(session, {
+        type: "APPROVAL_REQUEST",
+        requestId: "a",
+        kind: "command",
+        title: "rm -rf build",
+        detail: "",
+      });
       session = reduce(session, { type: "RUN_FINISHED", runId: "r", reason });
       expect(pending(session)).toEqual([]);
       expect(session.approvals[0]?.state).toBe("cancelled");
@@ -104,7 +110,12 @@ describe("runner over a recorded ACP session", () => {
     const { runner, log } = await replayRunner();
     const before = runner.session;
     runner.ingest({ type: "TOOL_CALL_START", toolCallId: "t" });
-    runner.ingest({ type: "A2UI_SURFACE", surfaceId: "s", rootId: "r", nodes: [{ id: "r", component: "Iframe", props: {} }] });
+    runner.ingest({
+      type: "A2UI_SURFACE",
+      surfaceId: "s",
+      rootId: "r",
+      nodes: [{ id: "r", component: "Iframe", props: {} }],
+    });
     runner.ingest("not an event");
     await runner.settled();
     expect(runner.rejected).toBe(3);
@@ -116,7 +127,9 @@ describe("runner over a recorded ACP session", () => {
 
   it("LR-04: the session depends on events and capabilities, not the agent's name", async () => {
     const a = await replayRunner({ capabilities: { label: "Gemini", modes: ["supervised", "autoEdits", "full"] } });
-    const b = await replayRunner({ capabilities: { label: "Something else", modes: ["supervised", "autoEdits", "full"] } });
+    const b = await replayRunner({
+      capabilities: { label: "Something else", modes: ["supervised", "autoEdits", "full"] },
+    });
     await a.runner.prompt("x");
     await b.runner.prompt("x");
     expect(a.runner.session).toEqual(b.runner.session);
@@ -126,7 +139,7 @@ describe("runner over a recorded ACP session", () => {
 class SilentAdapter implements Adapter {
   readonly capabilities: Capabilities = { label: "silent", modes: ["supervised", "autoEdits", "full"] };
   answers: [string, boolean][] = [];
-  async start(_: Sink) {}
+  async start() {}
   async prompt() {}
   answer(requestId: string, allow: boolean) {
     this.answers.push([requestId, allow]);
@@ -143,8 +156,16 @@ const eventArb: fc.Arbitrary<AgUiEvent> = fc.oneof(
     title: fc.constant("act"),
     detail: fc.constant(""),
   }),
-  fc.record({ type: fc.constant("APPROVAL_RESOLVED" as const), requestId: fc.constantFrom("a", "b", "c", "d"), outcome: fc.constantFrom("allowed" as const, "declined" as const) }),
-  fc.record({ type: fc.constant("RUN_FINISHED" as const), runId: fc.constant("r"), reason: fc.constantFrom("done" as const, "stopped" as const, "exited" as const) }),
+  fc.record({
+    type: fc.constant("APPROVAL_RESOLVED" as const),
+    requestId: fc.constantFrom("a", "b", "c", "d"),
+    outcome: fc.constantFrom("allowed" as const, "declined" as const),
+  }),
+  fc.record({
+    type: fc.constant("RUN_FINISHED" as const),
+    runId: fc.constant("r"),
+    reason: fc.constantFrom("done" as const, "stopped" as const, "exited" as const),
+  }),
 );
 
 describe("session invariants", () => {
@@ -165,7 +186,10 @@ describe("session invariants", () => {
         for (const event of events) runner.ingest(event);
         await runner.settled();
         return runner.session.approvals.every(
-          (a) => a.state !== "allowed" || a.by === "person" || (a.kind === "read" && a.lane === "rule" && !isIrreversible(a)),
+          (a) =>
+            a.state !== "allowed" ||
+            a.by === "person" ||
+            (a.kind === "read" && a.lane === "rule" && !isIrreversible(a)),
         );
       }),
     );
@@ -173,16 +197,24 @@ describe("session invariants", () => {
 
   it("the runner answers the agent at most once per request, and only for allowed ones it did not ask about", async () => {
     await fc.assert(
-      fc.asyncProperty(fc.array(eventArb, { maxLength: 40 }), fc.constantFrom<Mode>("supervised", "autoEdits", "full"), async (events, mode) => {
-        const adapter = new SilentAdapter();
-        const runner = new Runner(adapter, { mode });
-        await runner.start();
-        for (const event of events) runner.ingest(event);
-        await runner.settled();
-        const ids = adapter.answers.map(([id]) => id);
-        const allowed = runner.session.approvals.filter((a) => a.state === "allowed" && a.by === "mode");
-        return new Set(ids).size === ids.length && adapter.answers.every(([, allow]) => allow) && allowed.every((a) => ids.includes(a.requestId));
-      }),
+      fc.asyncProperty(
+        fc.array(eventArb, { maxLength: 40 }),
+        fc.constantFrom<Mode>("supervised", "autoEdits", "full"),
+        async (events, mode) => {
+          const adapter = new SilentAdapter();
+          const runner = new Runner(adapter, { mode });
+          await runner.start();
+          for (const event of events) runner.ingest(event);
+          await runner.settled();
+          const ids = adapter.answers.map(([id]) => id);
+          const allowed = runner.session.approvals.filter((a) => a.state === "allowed" && a.by === "mode");
+          return (
+            new Set(ids).size === ids.length &&
+            adapter.answers.every(([, allow]) => allow) &&
+            allowed.every((a) => ids.includes(a.requestId))
+          );
+        },
+      ),
     );
   });
 });
@@ -240,8 +272,13 @@ describe("ACP translation", () => {
         },
       }),
     );
-    expect(added.events[0]).toMatchObject({ type: "PLAN_UPDATE", entries: [{ content: "Plan" }, { content: "Build" }, { content: "Test" }, { content: "Review" }] });
-    const thought = t.fromAgent(note({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "thinking" } }));
+    expect(added.events[0]).toMatchObject({
+      type: "PLAN_UPDATE",
+      entries: [{ content: "Plan" }, { content: "Build" }, { content: "Test" }, { content: "Review" }],
+    });
+    const thought = t.fromAgent(
+      note({ sessionUpdate: "agent_thought_chunk", content: { type: "text", text: "thinking" } }),
+    );
     const commands = t.fromAgent(note({ sessionUpdate: "available_commands_update", availableCommands: [] }));
     const info = t.fromAgent(note({ sessionUpdate: "session_info_update", title: "Workflow" }));
     const unknown = t.fromAgent(note({ sessionUpdate: "not_a_real_update" }));
@@ -268,14 +305,28 @@ describe("a trailing Next on path line", () => {
 
   function spoken(text: string) {
     const translator = createAcpTranslator(() => "run");
-    const events = [...translator.started(), ...translator.fromAgent(chunk(text)).events, ...translator.finished("done")];
+    const events = [
+      ...translator.started(),
+      ...translator.fromAgent(chunk(text)).events,
+      ...translator.finished("done"),
+    ];
     let session = startSession({ label: "x", modes: ["supervised"] });
     for (const event of events) {
-      if (event && typeof event === "object" && "type" in event && event.type !== "RUN_STARTED" && event.type !== "RUN_FINISHED") {
+      if (
+        event &&
+        typeof event === "object" &&
+        "type" in event &&
+        event.type !== "RUN_STARTED" &&
+        event.type !== "RUN_FINISHED"
+      ) {
         session = reduce(session, event as AgUiEvent);
       }
     }
-    const deltas = events.flatMap((event) => (event && typeof event === "object" && "type" in event && event.type === "TEXT_MESSAGE_CONTENT" && "delta" in event ? [String(event.delta)] : []));
+    const deltas = events.flatMap((event) =>
+      event && typeof event === "object" && "type" in event && event.type === "TEXT_MESSAGE_CONTENT" && "delta" in event
+        ? [String(event.delta)]
+        : [],
+    );
     return { events, session, deltas };
   }
 
@@ -287,7 +338,11 @@ describe("a trailing Next on path line", () => {
 
     let direct = startSession({ label: "x", modes: ["supervised"] });
     direct = reduce(direct, { type: "TEXT_MESSAGE_START", messageId: "m" });
-    direct = reduce(direct, { type: "TEXT_MESSAGE_CONTENT", messageId: "m", delta: "Built the page.\n\nNext on path: draw the board" });
+    direct = reduce(direct, {
+      type: "TEXT_MESSAGE_CONTENT",
+      messageId: "m",
+      delta: "Built the page.\n\nNext on path: draw the board",
+    });
     expect(direct.messages[0]?.text).toContain("Next on path:");
     direct = reduce(direct, { type: "TEXT_MESSAGE_END", messageId: "m" });
     expect(direct.messages).toEqual([{ id: "m", text: "Built the page.", done: true }]);
@@ -313,7 +368,10 @@ const PROVIDER_KEYS = [
 ] as const;
 
 function productionSource(): string {
-  const roots = [fileURLToPath(new URL(".", import.meta.url)), fileURLToPath(new URL("../../cli/src/", import.meta.url))];
+  const roots = [
+    fileURLToPath(new URL(".", import.meta.url)),
+    fileURLToPath(new URL("../../cli/src/", import.meta.url)),
+  ];
   const parts: string[] = [];
   const pending = [...roots];
   while (pending.length > 0) {
@@ -368,7 +426,9 @@ describe("LR-11 provider keys", () => {
     const openChild = source.slice(methodAt, source.indexOf("async #handshake", methodAt));
     expect(openChild).toContain("spawn(");
     expect(openChild).not.toMatch(/\benv\s*:/);
-    fc.assert(fc.property(fc.constantFrom(...PROVIDER_KEYS), (name) => !source.includes(name) && !openChild.includes(name)));
+    fc.assert(
+      fc.property(fc.constantFrom(...PROVIDER_KEYS), (name) => !source.includes(name) && !openChild.includes(name)),
+    );
   });
 
   it("leaves the child env unchanged and does not log or store a provider key", async () => {
@@ -392,7 +452,10 @@ describe("LR-11 provider keys", () => {
       expect(adapter.checksSignIn).toBe(true);
       const dumped = JSON.stringify({ log, session: runner.session });
       fc.assert(
-        fc.property(fc.constantFrom(...PROVIDER_KEYS), (name) => !dumped.includes(name) && !dumped.includes(sentinels[name] ?? "")),
+        fc.property(
+          fc.constantFrom(...PROVIDER_KEYS),
+          (name) => !dumped.includes(name) && !dumped.includes(sentinels[name] ?? ""),
+        ),
       );
     } finally {
       await runner.stop();

@@ -3,7 +3,22 @@ import { hostname, homedir, userInfo } from "node:os";
 import { HOST_ALIASES, type HostAlias } from "@p10ns11y/sdk";
 
 const SECRET_NAME = /secret|token|key|password|credential|auth|cookie|private/i;
-const SKIP_NAME = new Set(["PATH", "HOME", "SHELL", "TERM", "LANG", "LC_ALL", "USER", "LOGNAME", "NODE_ENV", "TMPDIR", "TMP", "TEMP", "PWD", "OLDPWD"]);
+const SKIP_NAME = new Set([
+  "PATH",
+  "HOME",
+  "SHELL",
+  "TERM",
+  "LANG",
+  "LC_ALL",
+  "USER",
+  "LOGNAME",
+  "NODE_ENV",
+  "TMPDIR",
+  "TMP",
+  "TEMP",
+  "PWD",
+  "OLDPWD",
+]);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null;
@@ -70,7 +85,7 @@ function hostPairs(env: NodeJS.ProcessEnv, hosts: Readonly<Record<string, HostAl
   try {
     const current = hostname();
     const configured = env.VISUALIZER_MACHINE;
-    add(current, isAlias(configured ?? "") ? configured ?? "box" : "box");
+    add(current, isAlias(configured ?? "") ? (configured ?? "box") : "box");
   } catch {
     // A missing host name still lets the rest of the line be recorded.
   }
@@ -86,7 +101,13 @@ function replaceHost(value: string, name: string, alias: string): string {
   return value.replace(new RegExp(`(?<![A-Za-z0-9])${escapeRegExp(name)}(?![A-Za-z0-9])`, "g"), alias);
 }
 
-function redactString(value: string, secrets: readonly string[], hosts: readonly [string, string][], home: string, username: string): string {
+function redactString(
+  value: string,
+  secrets: readonly string[],
+  hosts: readonly [string, string][],
+  home: string,
+  username: string,
+): string {
   let out = value;
   for (const secret of secrets) out = replaceAll(out, secret, "[redacted]");
   for (const form of identityForms(home)) out = replaceAll(out, form, "~");
@@ -123,7 +144,11 @@ export function redactForRecord(
 
 export type RecordIdentity = { home?: string; username?: string };
 
-export function recordSessionUpdate(message: unknown, env: NodeJS.ProcessEnv = process.env, identity: RecordIdentity = {}): void {
+export function recordSessionUpdate(
+  message: unknown,
+  env: NodeJS.ProcessEnv = process.env,
+  identity: RecordIdentity = {},
+): void {
   const file = env.VISUALIZER_ACP_RECORD;
   if (!file || !isRecord(message) || message.method !== "session/update") return;
   try {

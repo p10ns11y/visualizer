@@ -35,12 +35,18 @@ function fence(json) {
 lines.on("line", (line) => {
   const message = JSON.parse(line);
   if (message.method === "initialize") {
-    send({ jsonrpc: "2.0", id: message.id, result: { protocolVersion: 1, authMethods: mode === "open" ? [] : [{ id: "login", name: "Log in" }] } });
+    send({
+      jsonrpc: "2.0",
+      id: message.id,
+      result: { protocolVersion: 1, authMethods: mode === "open" ? [] : [{ id: "login", name: "Log in" }] },
+    });
     return;
   }
   if (message.method === "session/new") {
-    if (mode === "auth") send({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: "Authentication required" } });
-    else if (mode === "broken") send({ jsonrpc: "2.0", id: message.id, error: { code: -32603, message: "Internal error" } });
+    if (mode === "auth")
+      send({ jsonrpc: "2.0", id: message.id, error: { code: -32000, message: "Authentication required" } });
+    else if (mode === "broken")
+      send({ jsonrpc: "2.0", id: message.id, error: { code: -32603, message: "Internal error" } });
     else send({ jsonrpc: "2.0", id: message.id, result: { sessionId: "s1" } });
     return;
   }
@@ -54,7 +60,13 @@ lines.on("line", (line) => {
     asks += 1;
     const json =
       asks === 1
-        ? { steps: [{ id: "plan", title: "Plan" }, { id: "build", title: "Build" }], edges: [["plan", "build"]] }
+        ? {
+            steps: [
+              { id: "plan", title: "Plan" },
+              { id: "build", title: "Build" },
+            ],
+            edges: [["plan", "build"]],
+          }
         : {
             steps: [
               { id: "plan", title: "Plan" },
@@ -75,7 +87,13 @@ lines.on("line", (line) => {
       sessionUpdate: "agent_message_chunk",
       content: {
         type: "text",
-        text: `${fence({ steps: [{ id: "a", title: "Plan" }, { id: "a", title: "Again" }], edges: [["a", "missing"]] })}\nPlanning, Skill selection, Coding, Verification, Done.`,
+        text: `${fence({
+          steps: [
+            { id: "a", title: "Plan" },
+            { id: "a", title: "Again" },
+          ],
+          edges: [["a", "missing"]],
+        })}\nPlanning, Skill selection, Coding, Verification, Done.`,
       },
     });
     send({ jsonrpc: "2.0", id: message.id, result: { stopReason: "end_turn" } });
@@ -148,7 +166,10 @@ lines.on("line", (line) => {
   if (message.method === "session/prompt") {
     promptId = message.id;
     writeFileSync("map.html", "<!doctype html><title>Map</title><p>Map</p>");
-    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Plan: review the rules\nWorkspace ${process.cwd()}` } });
+    update({
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: `Plan: review the rules\nWorkspace ${process.cwd()}` },
+    });
     update({
       sessionUpdate: "tool_call",
       toolCallId: "t1",
@@ -157,7 +178,13 @@ lines.on("line", (line) => {
       status: "pending",
       ...(mode === "diff" ? { content: [diff] } : {}),
     });
-    if (mode === "late") update({ sessionUpdate: "tool_call_update", toolCallId: "t1", status: "in_progress", content: [{ ...diff, path: "decisions/late.md" }] });
+    if (mode === "late")
+      update({
+        sessionUpdate: "tool_call_update",
+        toolCallId: "t1",
+        status: "in_progress",
+        content: [{ ...diff, path: "decisions/late.md" }],
+      });
     if (mode === "disk") {
       writeFileSync("notes.md", "written without a diff message");
       writeFileSync("logo.bin", Buffer.from([0, 1, 2]));
@@ -179,14 +206,17 @@ lines.on("line", (line) => {
     return;
   }
   if (message.id === "perm-board") {
-    const outcome = message.result && message.result.outcome;
+    const outcome = message.result?.outcome;
     if (!outcome || typeof outcome !== "object") {
       update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "unwrapped outcome" } });
       send({ jsonrpc: "2.0", id: promptId, result: { stopReason: "end_turn" } });
       return;
     }
     const allowed = outcome.optionId === "allow";
-    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: allowed ? "drew outside" : "board refused" } });
+    update({
+      sessionUpdate: "agent_message_chunk",
+      content: { type: "text", text: allowed ? "drew outside" : "board refused" },
+    });
     send({ jsonrpc: "2.0", id: promptId, result: { stopReason: "end_turn" } });
     return;
   }

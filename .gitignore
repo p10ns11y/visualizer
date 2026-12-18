@@ -11,3 +11,4 @@ playwright-report
 test-results
 repos/*
 !repos/.gitkeep
+.vitest/

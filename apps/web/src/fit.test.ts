@@ -1,4 +1,4 @@
-import { READABLE_ZOOM, tabletView } from "./fit";
+import { READABLE_ZOOM, tabletView } from "./lib/fit";
 
 const pad = { top: 64, side: 16 };
 

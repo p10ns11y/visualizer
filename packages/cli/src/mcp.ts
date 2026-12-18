@@ -1,4 +1,13 @@
-import { applyOp, canonical, emptySnapshot, needsConfirm, handoffOf, opSchemas, parseOp, type Snapshot } from "@p10ns11y/sdk";
+import {
+  applyOp,
+  canonical,
+  emptySnapshot,
+  needsConfirm,
+  handoffOf,
+  opSchemas,
+  parseOp,
+  type Snapshot,
+} from "@p10ns11y/sdk";
 
 type Id = string | number | null;
 type Reply = { jsonrpc: "2.0"; id: Id; result?: unknown; error?: { code: number; message: string } };
@@ -60,7 +69,14 @@ export function mcpLine(state: Snapshot, line: string): McpTurn {
 function dispatch(state: Snapshot, { id = null, method, params }: Request): McpTurn {
   switch (method) {
     case "initialize":
-      return { state, reply: ok(id, { protocolVersion: "2024-11-05", capabilities: { tools: {} }, serverInfo: { name: "visualizer", version: "0.0.1" } }) };
+      return {
+        state,
+        reply: ok(id, {
+          protocolVersion: "2024-11-05",
+          capabilities: { tools: {} },
+          serverInfo: { name: "visualizer", version: "0.0.1" },
+        }),
+      };
     case "notifications/initialized":
       return { state };
     case "ping":
@@ -83,7 +99,14 @@ function call(state: Snapshot, id: Id, params: Request["params"]): McpTurn {
   const parsed = parseOp(name, params?.arguments ?? {});
   if (!parsed.ok) return { state, reply: fail(id, INVALID_PARAMS, parsed.error) };
   if (needsConfirm(parsed.call)) {
-    return { state, reply: text(id, { ok: false, error: "CONFIRM_HUMAN_ONLY", detail: `${name} needs the person to confirm it in the app.` }, true) };
+    return {
+      state,
+      reply: text(
+        id,
+        { ok: false, error: "CONFIRM_HUMAN_ONLY", detail: `${name} needs the person to confirm it in the app.` },
+        true,
+      ),
+    };
   }
   const result = applyOp(state, parsed.call, "agent");
   if (result.error) return { state, reply: text(id, { ok: false, error: result.error }, true) };

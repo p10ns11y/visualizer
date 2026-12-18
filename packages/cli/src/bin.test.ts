@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { applyConfirm, applyOp, canonical, emptySnapshot, handoffOf, hashMaterial, parseOp, type Handoff, type Snapshot } from "@p10ns11y/sdk";
-import { test } from "vitest";
+import {
+  applyConfirm,
+  applyOp,
+  canonical,
+  emptySnapshot,
+  handoffOf,
+  hashMaterial,
+  parseOp,
+  type Handoff,
+  type Snapshot,
+} from "@p10ns11y/sdk";
+import { test } from "vite-plus/test";
 import { promptFromArgv } from "./bin";
 import { PARSE_ERROR, mcpLine, mcpTools } from "./mcp";
 
@@ -15,11 +25,33 @@ function toolPayload(reply: ReturnType<typeof mcpLine>["reply"]): unknown {
 }
 
 test("a closed prompt prints the handoff and an open one prints the gap", () => {
-  const closed = promptFromArgv(["-p", "a bakery order web app", "--pick", "webApp", "--answer", "who=users", "--answer", "hold=files", "--answer", "reach=page"]);
+  const closed = promptFromArgv([
+    "-p",
+    "a bakery order web app",
+    "--pick",
+    "webApp",
+    "--answer",
+    "who=users",
+    "--answer",
+    "hold=files",
+    "--answer",
+    "reach=page",
+  ]);
   assert.equal(closed.code, 0);
   assert.match(closed.stdout, /"model":"unset"/);
 
-  const open = promptFromArgv(["-p", "a bakery order web app", "--pick", "webApp", "--answer", "who=users", "--answer", "hold=records", "--answer", "reach=page"]);
+  const open = promptFromArgv([
+    "-p",
+    "a bakery order web app",
+    "--pick",
+    "webApp",
+    "--answer",
+    "who=users",
+    "--answer",
+    "hold=records",
+    "--answer",
+    "reach=page",
+  ]);
   assert.equal(open.code, 2);
   assert.match(open.stdout, /auth/);
 });
@@ -29,7 +61,13 @@ function rpc(id: number, method: string, params?: unknown) {
 }
 
 test("the stdio server adds a sheet note and reads it back in the handoff", () => {
-  let turn = mcpLine(emptySnapshot(), rpc(1, "tools/call", { name: "sheet_add", arguments: { sheet: "system", text: "Orders database", x: 10, y: 20 } }));
+  let turn = mcpLine(
+    emptySnapshot(),
+    rpc(1, "tools/call", {
+      name: "sheet_add",
+      arguments: { sheet: "system", text: "Orders database", x: 10, y: 20 },
+    }),
+  );
   assert.equal(turn.state.items[0]?.text, "Orders database");
   turn = mcpLine(turn.state, rpc(2, "tools/call", { name: "handoff", arguments: {} }));
   assert.match(JSON.stringify(turn.reply), /Orders database/);
@@ -43,7 +81,10 @@ test("a line that is not JSON gets a parse error and the server keeps going", ()
 });
 
 test("a note on a sheet that does not exist is refused", () => {
-  const turn = mcpLine(emptySnapshot(), rpc(4, "tools/call", { name: "sheet_add", arguments: { sheet: "ghost", text: "x" } }));
+  const turn = mcpLine(
+    emptySnapshot(),
+    rpc(4, "tools/call", { name: "sheet_add", arguments: { sheet: "ghost", text: "x" } }),
+  );
   assert.match(JSON.stringify(turn.reply), /Unknown sheet: ghost/);
   assert.deepEqual(turn.state.items, []);
 });
@@ -79,7 +120,10 @@ test("MCP and human UI ops produce the same handoff SHA-256 for the same steps (
     mcpState = turn.state;
     if (step.confirmCard) {
       assert.equal(mcpState.suggestions[step.confirmCard]?.by, "agent");
-      const blocked = mcpLine(mcpState, rpc(nextId++, "tools/call", { name: "confirm", arguments: { card: step.confirmCard } }));
+      const blocked = mcpLine(
+        mcpState,
+        rpc(nextId++, "tools/call", { name: "confirm", arguments: { card: step.confirmCard } }),
+      );
       assert.equal((toolPayload(blocked.reply) as { error?: string }).error, "CONFIRM_HUMAN_ONLY");
       const confirmed = applyConfirm(mcpState, step.confirmCard);
       assert.equal(confirmed.error, undefined);

@@ -14,7 +14,9 @@ describe("checkRequest", () => {
 
   it("allows same-origin JSON writes and plain reads", () => {
     expect(checkRequest({ method: "GET", host: "localhost:4317" }, port)).toEqual({ ok: true });
-    expect(checkRequest({ method: "POST", origin: "http://127.0.0.1:4317", fetchSite: "same-origin", ...json }, port)).toEqual({ ok: true });
+    expect(
+      checkRequest({ method: "POST", origin: "http://127.0.0.1:4317", fetchSite: "same-origin", ...json }, port),
+    ).toEqual({ ok: true });
   });
 
   it("refuses a foreign Host (DNS rebinding)", () => {
@@ -22,18 +24,39 @@ describe("checkRequest", () => {
   });
 
   it("refuses a cross-site write even when it is a simple text/plain post", () => {
-    const evil = { method: "POST", host: "127.0.0.1:4317", origin: "https://evil.example", fetchSite: "cross-site", contentType: "text/plain" };
+    const evil = {
+      method: "POST",
+      host: "127.0.0.1:4317",
+      origin: "https://evil.example",
+      fetchSite: "cross-site",
+      contentType: "text/plain",
+    };
     expect(checkRequest(evil, port)).toMatchObject({ ok: false, status: 403 });
-    expect(checkRequest({ ...evil, origin: undefined, fetchSite: undefined }, port)).toMatchObject({ ok: false, status: 415 });
+    expect(checkRequest({ ...evil, origin: undefined, fetchSite: undefined }, port)).toMatchObject({
+      ok: false,
+      status: 415,
+    });
   });
 });
 
 type Reply = { status: number; body: string };
 
-function call(port: number, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<Reply> {
+function call(
+  port: number,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<Reply> {
   return new Promise((resolve, reject) => {
     const req = httpRequest(
-      { host: "127.0.0.1", port, method, path, headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}`, ...headers } },
+      {
+        host: "127.0.0.1",
+        port,
+        method,
+        path,
+        headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}`, ...headers },
+      },
       (res) => {
         let text = "";
         res.on("data", (chunk: Buffer) => (text += chunk.toString()));
@@ -52,7 +75,10 @@ describe("runner routes on loopback", () => {
   let port = 0;
 
   beforeAll(async () => {
-    routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]), gemini: () => new ReplayAdapter([...ACP_SESSION]) });
+    routes = createRunnerRoutes({
+      replay: () => new ReplayAdapter([...ACP_SESSION]),
+      gemini: () => new ReplayAdapter([...ACP_SESSION]),
+    });
     server = createServer(async (req, res) => {
       const verdict = checkRequest(
         {
@@ -100,7 +126,11 @@ describe("runner routes on loopback", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     stream.destroy();
 
-    const events = frames.join("").split("\n\n").filter(Boolean).map((frame) => JSON.parse(frame.replace(/^data: /, "")));
+    const events = frames
+      .join("")
+      .split("\n\n")
+      .filter(Boolean)
+      .map((frame) => JSON.parse(frame.replace(/^data: /, "")));
     const names = events.map((event) => (event.type === "CUSTOM" ? event.name : event.type));
     expect(names[0]).toBe("STATE_SNAPSHOT");
     expect(names).toContain("approval_request");
@@ -113,19 +143,35 @@ describe("runner routes on loopback", () => {
     });
     const decisions = events.filter((event) => event.type === "CUSTOM" && event.name === "decision");
     expect(decisions.map((event) => event.value)).toEqual([
-      { requestId: "perm-7", verdict: "ask", lane: "human", reason: "No rule decides this, so a person has to allow it." },
+      {
+        requestId: "perm-7",
+        verdict: "ask",
+        lane: "human",
+        reason: "No rule decides this, so a person has to allow it.",
+      },
       { requestId: "perm-7", verdict: "allow", lane: "human", reason: "The person allowed this." },
     ]);
-    expect(events.at(-1)?.snapshot?.session?.approvals?.[0]).toMatchObject({ state: "allowed", by: "person", lane: "human", verdict: "allow" });
+    expect(events.at(-1)?.snapshot?.session?.approvals?.[0]).toMatchObject({
+      state: "allowed",
+      by: "person",
+      lane: "human",
+      verdict: "allow",
+    });
     expect(names).not.toContain("SNAPSHOT");
     expect(names).not.toContain("EVENT");
     // Standard AG-UI fields, so a stock AG-UI client can attach.
     const started = events.find((event) => event.type === "RUN_STARTED");
     expect(started).toMatchObject({ threadId: "replay-1", runId: expect.any(String) });
-    expect(events.find((event) => event.type === "TOOL_CALL_START")).toMatchObject({ toolCallId: expect.any(String), toolCallName: expect.any(String) });
+    expect(events.find((event) => event.type === "TOOL_CALL_START")).toMatchObject({
+      toolCallId: expect.any(String),
+      toolCallName: expect.any(String),
+    });
     expect(events.find((event) => event.type === "TEXT_MESSAGE_START")).toMatchObject({ role: "assistant" });
     expect(names.filter((name) => name !== "STATE_SNAPSHOT").at(-1)).toBe("RUN_FINISHED");
-    expect(events.at(-1)).toMatchObject({ type: "STATE_SNAPSHOT", snapshot: { agent: "replay", session: { status: "finished" } } });
+    expect(events.at(-1)).toMatchObject({
+      type: "STATE_SNAPSHOT",
+      snapshot: { agent: "replay", session: { status: "finished" } },
+    });
   });
 
   it("refuses a prompt and a mode change after the run ends, then clears", async () => {
@@ -145,7 +191,13 @@ describe("runner routes on loopback", () => {
   });
 
   it("refuses a cross-site write before it reaches the runner", async () => {
-    const reply = await call(port, "POST", "/runner/start", { agent: "replay" }, { origin: "https://evil.example", "content-type": "text/plain" });
+    const reply = await call(
+      port,
+      "POST",
+      "/runner/start",
+      { agent: "replay" },
+      { origin: "https://evil.example", "content-type": "text/plain" },
+    );
     expect(reply.status).toBe(403);
   });
 
@@ -160,7 +212,10 @@ describe("runner routes on loopback", () => {
     const body = JSON.parse(reply.reply.body);
     expect(body.agents).toEqual(["replay", "gemini"]);
     expect(body).not.toHaveProperty("unfixed");
-    expect(body.harnesses.map((card: { id: string; reach: string }) => [card.id, card.reach])).toContainEqual(["gemini-4-neon", "signed-out"]);
+    expect(body.harnesses.map((card: { id: string; reach: string }) => [card.id, card.reach])).toContainEqual([
+      "gemini-4-neon",
+      "signed-out",
+    ]);
     await listing.close();
   });
 
@@ -203,13 +258,14 @@ describe("runner routes on loopback", () => {
     expect(started.status).toBe(200);
     expect(JSON.parse(started.body)).toMatchObject({ agent: "gemini", session: { status: "idle" } });
   });
-
 });
 
 describe("answer admit", () => {
   it("drops a bad answer, logs runner.rejected, and leaves the pending request", async () => {
     const log: { msg: string }[] = [];
-    const routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) }, (entry) => log.push(entry));
+    const routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) }, (entry) =>
+      log.push(entry),
+    );
     const server = createServer(async (req, res) => {
       const verdict = checkRequest(
         {

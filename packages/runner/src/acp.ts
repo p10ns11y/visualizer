@@ -32,7 +32,10 @@ export class AcpError extends Error {
 
 const STOP_REASON: Record<string, "done" | "stopped"> = { cancelled: "stopped" };
 
-function permissionResult(permission: Permission, allow: boolean): { outcome: { outcome: "selected"; optionId: string } | { outcome: "cancelled" } } {
+function permissionResult(
+  permission: Permission,
+  allow: boolean,
+): { outcome: { outcome: "selected"; optionId: string } | { outcome: "cancelled" } } {
   const optionId = allow ? permission.allowId : permission.rejectId;
   return { outcome: optionId ? { outcome: "selected", optionId } : { outcome: "cancelled" } };
 }
@@ -73,11 +76,13 @@ export class AcpAdapter implements Adapter {
     this.#sink = sink;
     this.#openChild();
     await this.#handshake();
-    const session = await this.#call("session/new", { cwd: this.#cwd, mcpServers: [] }, this.#setupTimeoutMs).catch((error: unknown) => {
-      const message = `${this.#agent.label} did not start a session: ${error instanceof Error ? error.message : String(error)}`;
-      this.#emit([{ type: "RUN_ERROR", message }]);
-      throw new AcpError(message, error instanceof AcpError ? error.code : undefined);
-    });
+    const session = await this.#call("session/new", { cwd: this.#cwd, mcpServers: [] }, this.#setupTimeoutMs).catch(
+      (error: unknown) => {
+        const message = `${this.#agent.label} did not start a session: ${error instanceof Error ? error.message : String(error)}`;
+        this.#emit([{ type: "RUN_ERROR", message }]);
+        throw new AcpError(message, error instanceof AcpError ? error.code : undefined);
+      },
+    );
     const sessionId = (session as { sessionId?: unknown })?.sessionId;
     if (typeof sessionId !== "string") throw new Error(`${this.#agent.label} returned no session.`);
     this.#sessionId = sessionId;
@@ -95,7 +100,10 @@ export class AcpAdapter implements Adapter {
     }
     this.#emit(this.#translator.started());
     try {
-      const result = await this.#call("session/prompt", { sessionId: this.#sessionId, prompt: this.#blocks(text, images) });
+      const result = await this.#call("session/prompt", {
+        sessionId: this.#sessionId,
+        prompt: this.#blocks(text, images),
+      });
       const reason = (result as { stopReason?: unknown })?.stopReason;
       this.#emit(this.#translator.finished(typeof reason === "string" ? (STOP_REASON[reason] ?? "done") : "done"));
     } catch (error) {
@@ -109,9 +117,17 @@ export class AcpAdapter implements Adapter {
   #blocks(text: string, images: readonly PromptImage[]): unknown[] {
     if (images.length === 0) return [{ type: "text", text }];
     if (!this.#takesImages) {
-      return [{ type: "text", text: `${text}\n\n(${images.length} picture${images.length === 1 ? "" : "s"} on the board were not sent: this agent does not accept images.)` }];
+      return [
+        {
+          type: "text",
+          text: `${text}\n\n(${images.length} picture${images.length === 1 ? "" : "s"} on the board were not sent: this agent does not accept images.)`,
+        },
+      ];
     }
-    return [{ type: "text", text }, ...images.map((image) => ({ type: "image", mimeType: image.mimeType, data: image.data }))];
+    return [
+      { type: "text", text },
+      ...images.map((image) => ({ type: "image", mimeType: image.mimeType, data: image.data })),
+    ];
   }
 
   answer(requestId: string, allow: boolean): void {
@@ -127,7 +143,7 @@ export class AcpAdapter implements Adapter {
     if (this.#sessionId && !this.#exited) {
       this.#send({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId: this.#sessionId } });
     }
-    for (const requestId of [...this.#permissions.keys()]) this.answer(requestId, false);
+    for (const requestId of Array.from(this.#permissions.keys())) this.answer(requestId, false);
     this.#child?.kill();
   }
 
@@ -140,7 +156,12 @@ export class AcpAdapter implements Adapter {
     }
     if (typeof message !== "object" || message === null) return;
     recordSessionUpdate(message);
-    const rpc = message as { id?: unknown; method?: unknown; result?: unknown; error?: { message?: string; code?: number } };
+    const rpc = message as {
+      id?: unknown;
+      method?: unknown;
+      result?: unknown;
+      error?: { message?: string; code?: number };
+    };
     if (typeof rpc.id === "number" && rpc.method === undefined) {
       const pending = this.#calls.get(rpc.id);
       if (!pending) return;
@@ -158,7 +179,10 @@ export class AcpAdapter implements Adapter {
   }
 
   #openChild(): void {
-    const child = spawn(this.#agent.command, [...this.#agent.args], { cwd: this.#cwd, stdio: ["pipe", "pipe", "pipe"] });
+    const child = spawn(this.#agent.command, [...this.#agent.args], {
+      cwd: this.#cwd,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
     this.#child = child;
     this.#exited = false;
     // Ignore async EPIPE/broken-pipe errors when writing to a child whose stdin just closed; exit is handled below.
@@ -177,7 +201,12 @@ export class AcpAdapter implements Adapter {
       { protocolVersion: 1, clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } } },
       this.#setupTimeoutMs,
     );
-    const facts = init as { agentCapabilities?: { loadSession?: unknown; promptCapabilities?: { image?: unknown } }; authMethods?: unknown } | undefined;
+    const facts = init as
+      | {
+          agentCapabilities?: { loadSession?: unknown; promptCapabilities?: { image?: unknown } };
+          authMethods?: unknown;
+        }
+      | undefined;
     const caps = facts?.agentCapabilities;
     this.#takesImages = caps?.promptCapabilities?.image === true;
     this.#loadSession = caps?.loadSession === true;
@@ -191,7 +220,11 @@ export class AcpAdapter implements Adapter {
     try {
       this.#openChild();
       await this.#handshake();
-      await this.#call("session/load", { sessionId: this.#sessionId, cwd: this.#cwd, mcpServers: [] }, this.#setupTimeoutMs);
+      await this.#call(
+        "session/load",
+        { sessionId: this.#sessionId, cwd: this.#cwd, mcpServers: [] },
+        this.#setupTimeoutMs,
+      );
       return true;
     } catch {
       return false;
@@ -201,7 +234,9 @@ export class AcpAdapter implements Adapter {
   #onExit(): void {
     const unexpected = !this.#stopping;
     this.#exited = true;
-    const reason = this.#sessionId ? `${this.#agent.label} exited.` : `${this.#agent.label} exited before the run started.`;
+    const reason = this.#sessionId
+      ? `${this.#agent.label} exited.`
+      : `${this.#agent.label} exited before the run started.`;
     for (const pending of this.#calls.values()) pending.reject(new Error(reason));
     this.#calls.clear();
     this.#permissions.clear();
@@ -223,10 +258,12 @@ export class AcpAdapter implements Adapter {
               this.#calls.delete(id);
               reject(new Error(`${this.#agent.label} did not answer ${method} within ${timeoutMs / 1000} s`));
             }, timeoutMs);
-      const settle = <T,>(fn: (value: T) => void) => (value: T) => {
-        clearTimeout(timer);
-        fn(value);
-      };
+      const settle =
+        <T>(fn: (value: T) => void) =>
+        (value: T) => {
+          clearTimeout(timer);
+          fn(value);
+        };
       this.#calls.set(id, { resolve: settle(resolve), reject: settle(reject) });
       this.#send({ jsonrpc: "2.0", id, method, params });
     });

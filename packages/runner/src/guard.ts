@@ -16,7 +16,8 @@ export function loopbackOrigins(port: number): string[] {
 
 export function checkRequest(facts: RequestFacts, port: number): Verdict {
   const hosts = LOOPBACK.map((host) => `${host}:${port}`);
-  if (!facts.host || !hosts.includes(facts.host)) return { ok: false, status: 421, reason: "host is not this loopback server" };
+  if (!facts.host || !hosts.includes(facts.host))
+    return { ok: false, status: 421, reason: "host is not this loopback server" };
   if (facts.method === "GET" || facts.method === "HEAD") return { ok: true };
   if (facts.origin !== undefined && !loopbackOrigins(port).includes(facts.origin)) {
     return { ok: false, status: 403, reason: "cross-origin write" };
@@ -24,6 +25,7 @@ export function checkRequest(facts: RequestFacts, port: number): Verdict {
   if (facts.fetchSite !== undefined && facts.fetchSite !== "same-origin" && facts.fetchSite !== "none") {
     return { ok: false, status: 403, reason: "cross-site write" };
   }
-  if (!facts.contentType?.startsWith("application/json")) return { ok: false, status: 415, reason: "writes must be JSON" };
+  if (!facts.contentType?.startsWith("application/json"))
+    return { ok: false, status: 415, reason: "writes must be JSON" };
   return { ok: true };
 }

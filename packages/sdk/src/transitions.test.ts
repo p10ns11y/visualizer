@@ -61,7 +61,14 @@ describe("board machine", () => {
     expect(cleared.assist).toBe("idle");
     expect(cleared.type).toBeUndefined();
     expect(cleared.answers.who?.choice).toBe("public");
-    expect(cleared.log.map((line) => line.event)).toEqual(["ASK_HELP", "OPTIONS", "REVIEW", "HANDOFF", "EDIT", "DISMISS"]);
+    expect(cleared.log.map((line) => line.event)).toEqual([
+      "ASK_HELP",
+      "OPTIONS",
+      "REVIEW",
+      "HANDOFF",
+      "EDIT",
+      "DISMISS",
+    ]);
     expect(boardKeyOf(cleared).endsWith("|false")).toBe(true);
   });
 
@@ -128,7 +135,8 @@ function step(state: Snapshot, roll: () => number): Snapshot {
     case 5:
       return applyDecide(state, "auth", ["email", "none", "later"][Math.floor(roll() * 3)] ?? "email", "human").state;
     case 6:
-      return applyFlow(state, (["REVIEW", "EDIT", "HANDOFF", "RESET"] as const)[Math.floor(roll() * 4)] ?? "REVIEW").state;
+      return applyFlow(state, (["REVIEW", "EDIT", "HANDOFF", "RESET"] as const)[Math.floor(roll() * 4)] ?? "REVIEW")
+        .state;
     case 7:
       return applySheet(state, (["app", "system", "connections"] as const)[Math.floor(roll() * 3)] ?? "app").state;
     case 8: {
@@ -198,7 +206,9 @@ describe("snapshot walks", () => {
     let state = applyPick(emptySnapshot(), "website", "human").state;
     state = applyAnswer(state, "who", "public", "human").state;
     state = applyPrompt(state, "Studio page").state;
-    const drawn = applySetItems(state, "app", [{ id: "drawn-1", sheet: "app", kind: "text", text: "Sketch", x: 8, y: 8 }]).state;
+    const drawn = applySetItems(state, "app", [
+      { id: "drawn-1", sheet: "app", kind: "text", text: "Sketch", x: 8, y: 8 },
+    ]).state;
     expect(drawn.answers.who?.choice).toBe("public");
     expect(drawn.text).toBe("Studio page");
     expect(drawn.type).toBe("website");

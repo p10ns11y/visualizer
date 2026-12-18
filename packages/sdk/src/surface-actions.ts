@@ -117,7 +117,11 @@ function reasonOf(failures: readonly VerifyFailure[]): string {
 
 type AdmitManifest = { mime?: string; custom: Verifier[] };
 
-async function admitChecked(bytes: Uint8Array, manifest: AdmitManifest, context?: { mime: string }): Promise<{ ok: true } | { ok: false; reason: string }> {
+async function admitChecked(
+  bytes: Uint8Array,
+  manifest: AdmitManifest,
+  context?: { mime: string },
+): Promise<{ ok: true } | { ok: false; reason: string }> {
   try {
     const result = await admit(bytes, manifest, context);
     return result.ok ? { ok: true } : { ok: false, reason: reasonOf(result.error) };
@@ -126,7 +130,9 @@ async function admitChecked(bytes: Uint8Array, manifest: AdmitManifest, context?
   }
 }
 
-export async function admitSurface(raw: unknown): Promise<{ ok: true; value: unknown } | { ok: false; reason: string }> {
+export async function admitSurface(
+  raw: unknown,
+): Promise<{ ok: true; value: unknown } | { ok: false; reason: string }> {
   let bytes: Uint8Array;
   try {
     const text = JSON.stringify(raw);
@@ -155,14 +161,20 @@ export async function admitJson<T>(
       return parsed.ok ? { ok: true, value: context.bytes } : failure(parsed.reason);
     },
   };
-  const admitted = await admitChecked(bytes, { mime: "application/json", custom: [sizeVerifier, jsonVerifier, schemaVerifier] }, actionContext);
+  const admitted = await admitChecked(
+    bytes,
+    { mime: "application/json", custom: [sizeVerifier, jsonVerifier, schemaVerifier] },
+    actionContext,
+  );
   if (!admitted.ok) return admitted;
   const body = readJsonBytes(bytes);
   if (!body.ok) return { ok: false, reason: "Payload is not JSON." };
   return read(body.value);
 }
 
-export async function admitAction(bytes: Uint8Array): Promise<{ ok: true; body: AdmittedAction } | { ok: false; reason: string }> {
+export async function admitAction(
+  bytes: Uint8Array,
+): Promise<{ ok: true; body: AdmittedAction } | { ok: false; reason: string }> {
   const admitted = await admitChecked(bytes, actionManifest, actionContext);
   if (!admitted.ok) return admitted;
   const read = readJsonBytes(bytes);
@@ -211,7 +223,12 @@ function fromSurface(surface: Surface, action: ButtonAction): boolean {
   const wanted = stable(context);
   const approvalKeys = Object.keys(context).sort().join(",");
   for (const node of surface.nodes) {
-    if (node.component === "Button" && node.props.action.event.name === name && stable(node.props.action.event.context ?? {}) === wanted) return true;
+    if (
+      node.component === "Button" &&
+      node.props.action.event.name === name &&
+      stable(node.props.action.event.context ?? {}) === wanted
+    )
+      return true;
     if (
       node.component === "Approval" &&
       name === "approve" &&
@@ -244,9 +261,13 @@ export function replyPrompt(name: string, context: Record<string, unknown> | und
   return `${name}\n${JSON.stringify(context ?? {})}`;
 }
 
-export async function admitAndRouteAction(bytes: Uint8Array, surface: Surface | undefined): Promise<SurfaceActionRoute> {
+export async function admitAndRouteAction(
+  bytes: Uint8Array,
+  surface: Surface | undefined,
+): Promise<SurfaceActionRoute> {
   const admitted = await admitAction(bytes);
   if (!admitted.ok) return { kind: "rejected", reason: admitted.reason };
-  if (!surface || surface.surfaceId !== admitted.body.surfaceId) return { kind: "rejected", reason: "That surface is not in this session." };
+  if (!surface || surface.surfaceId !== admitted.body.surfaceId)
+    return { kind: "rejected", reason: "That surface is not in this session." };
   return routeSurfaceAction(surface, admitted.body.action);
 }
