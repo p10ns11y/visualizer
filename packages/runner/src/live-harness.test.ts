@@ -75,7 +75,10 @@ describe("live ACP harness", () => {
   });
 
   it("runs the Gemini card live when gemini is on this machine", async () => {
-    expect((await harnessCards({ ...gemini, signIn: async () => "signed-in" })).find((card) => card.id === "gemini-4-neon")?.reach).toBe("live");
+    expect(
+      (await harnessCards({ ...gemini, signIn: async () => "signed-in" })).find((card) => card.id === "gemini-4-neon")
+        ?.reach,
+    ).toBe("live");
     const runner = new Runner(harness("gemini-4-neon", gemini), { mode: "supervised" });
     expect(runner.label).toBe("Gemini 4 Neon · live");
     await runner.start();
@@ -97,13 +100,18 @@ describe("live ACP harness", () => {
     expect(start.reply.status).toBe(502);
     expect(JSON.parse(start.reply.body).error).toBe("Gemini 4 Neon did not start a session: Authentication required");
     const events = stream.frames.map((frame) => JSON.parse(frame.replace(/^data: /, "")));
-    expect(events).toContainEqual({ type: "RUN_ERROR", message: "Gemini 4 Neon did not start a session: Authentication required" });
+    expect(events).toContainEqual({
+      type: "RUN_ERROR",
+      message: "Gemini 4 Neon did not start a session: Authentication required",
+    });
     expect(routes.runner).toBeUndefined();
     await routes.close();
   });
 
   it("names the harness when its agent exits before the run starts", async () => {
-    const routes = createRunnerRoutes({ "grok-4-7": () => harness("grok-4-7", { command: (name) => name === "grok" }, "exit") });
+    const routes = createRunnerRoutes({
+      "grok-4-7": () => harness("grok-4-7", { command: (name) => name === "grok" }, "exit"),
+    });
     const start = response();
     await routes.handle(request("POST", { agent: "grok-4-7" }), start.res, "/runner/start");
     expect(start.reply.status).toBe(502);
@@ -113,7 +121,9 @@ describe("live ACP harness", () => {
   });
 
   it("shows a diff that arrives only in a later tool_call_update", async () => {
-    const runner = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "late"), { mode: "supervised" });
+    const runner = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "late"), {
+      mode: "supervised",
+    });
     await runner.start();
     await allowedTurn(runner, "A quiet page");
     expect(diffPaths(runner)).toEqual(["decisions/late.md"]);
@@ -145,7 +155,9 @@ describe("live ACP harness", () => {
     );
     await runner.start();
     const pending = runner.prompt("A shortlist for Kanithanj");
-    await waitFor(() => runner.session.status === "finished" && JSON.stringify(runner.session.surfaces).includes("page.png"));
+    await waitFor(
+      () => runner.session.status === "finished" && JSON.stringify(runner.session.surfaces).includes("page.png"),
+    );
     await pending;
     const body = JSON.stringify(runner.session.surfaces);
     expect(body).toMatch(/\/runner\/shots\/live-.*\/page\.png/);
@@ -156,7 +168,10 @@ describe("live ACP harness", () => {
 
   it("draws the graph from plan updates, including a follow-up that adds a step", async () => {
     const log: LogEntry[] = [];
-    const runner = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "plan"), { mode: "supervised", log: (entry) => log.push(entry) });
+    const runner = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "plan"), {
+      mode: "supervised",
+      log: (entry) => log.push(entry),
+    });
     await runner.start();
     await runner.prompt("Build the page");
     const first = workflowSteps(runner);
@@ -180,7 +195,12 @@ describe("live ACP harness", () => {
     expect(said).not.toContain("agent_thought_chunk");
     expect(said).not.toContain("not_a_real_update");
     expect(log.map((entry) => entry.msg)).toEqual(
-      expect.arrayContaining(["ACP update: available_commands_update", "ACP update: agent_thought_chunk", "ACP update: session_info_update", "ACP update: not_a_real_update"]),
+      expect.arrayContaining([
+        "ACP update: available_commands_update",
+        "ACP update: agent_thought_chunk",
+        "ACP update: session_info_update",
+        "ACP update: not_a_real_update",
+      ]),
     );
     expect(runner.rejected).toBe(0);
     await runner.stop();
@@ -222,7 +242,9 @@ describe("live ACP harness", () => {
   });
 
   it("draws a follow-up block, and lets the next turn add a step", async () => {
-    const runner = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "block"), { mode: "supervised" });
+    const runner = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "block"), {
+      mode: "supervised",
+    });
     await runner.start();
     await runner.prompt("Build the page");
     const first = workflowSteps(runner);
@@ -242,15 +264,21 @@ describe("live ACP harness", () => {
   });
 
   it("shows no workflow when the block is invalid or only prose", async () => {
-    const bad = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "badblock"), { mode: "supervised" });
+    const bad = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "badblock"), {
+      mode: "supervised",
+    });
     await bad.start();
     await bad.prompt("Build the page");
     expect(workflowText(bad)).toContain("No workflow reported");
-    expect(workflowSteps(bad).labels).not.toEqual(expect.arrayContaining(["Planning", "Skill selection", "Coding", "Verification", "Done"]));
+    expect(workflowSteps(bad).labels).not.toEqual(
+      expect.arrayContaining(["Planning", "Skill selection", "Coding", "Verification", "Done"]),
+    );
     expect(fixedStepIds(bad)).toEqual([]);
     await bad.stop();
 
-    const prose = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "prose"), { mode: "supervised" });
+    const prose = new Runner(harness("grok-4-7", { command: (name) => name === "grok" }, "prose"), {
+      mode: "supervised",
+    });
     await prose.start();
     await prose.prompt("Build the page");
     expect(workflowText(prose)).toContain("No workflow reported");
@@ -260,11 +288,17 @@ describe("live ACP harness", () => {
 
   // Synthetic: grok-c94c4d29-no-plan.jsonl is a hand-made mix of the kinds from that session, not a raw recording.
   it("replays a no-plan Grok mix into the fallback, never the fixed pipeline", async () => {
-    const jsonl = readFileSync(fileURLToPath(new URL("./fixtures/grok-c94c4d29-no-plan.jsonl", import.meta.url)), "utf8");
+    const jsonl = readFileSync(
+      fileURLToPath(new URL("./fixtures/grok-c94c4d29-no-plan.jsonl", import.meta.url)),
+      "utf8",
+    );
     const kinds = jsonl
       .split("\n")
       .filter((line) => line.trim().startsWith("{"))
-      .map((line) => (JSON.parse(line) as { params?: { update?: { sessionUpdate?: string } } }).params?.update?.sessionUpdate);
+      .map(
+        (line) =>
+          (JSON.parse(line) as { params?: { update?: { sessionUpdate?: string } } }).params?.update?.sessionUpdate,
+      );
     expect(kinds.filter((kind) => kind === "agent_thought_chunk").length).toBeGreaterThan(0);
     expect(kinds.filter((kind) => kind === "available_commands_update").length).toBeGreaterThan(0);
     expect(kinds.filter((kind) => kind === "session_info_update")).toHaveLength(2);
@@ -283,7 +317,9 @@ describe("live ACP harness", () => {
     expect(second?.text).toContain("```visualizer-workflow");
     expect(workflowText(runner)).toContain("No workflow reported");
     expect(fixedStepIds(runner)).toEqual([]);
-    expect(workflowSteps(runner).labels).not.toEqual(expect.arrayContaining(["Planning", "Skill selection", "Coding", "Verification", "Done"]));
+    expect(workflowSteps(runner).labels).not.toEqual(
+      expect.arrayContaining(["Planning", "Skill selection", "Coding", "Verification", "Done"]),
+    );
     await runner.stop();
   });
 
@@ -332,7 +368,13 @@ function fixedStepIds(runner: Runner): string[] {
 
 function workflowText(runner: Runner): string {
   const workflow = runner.session.surfaces.find((surface) => surface.surfaceId === "workflow");
-  return (workflow?.nodes ?? []).flatMap((node) => (node.component === "Text" ? [typeof node.props.text === "string" ? node.props.text : JSON.stringify(node.props.text)] : [])).join("\n");
+  return (workflow?.nodes ?? [])
+    .flatMap((node) =>
+      node.component === "Text"
+        ? [typeof node.props.text === "string" ? node.props.text : JSON.stringify(node.props.text)]
+        : [],
+    )
+    .join("\n");
 }
 
 function workflowSteps(runner: Runner): { labels: string[]; statuses: string[]; edges: unknown } {

@@ -43,17 +43,41 @@ export const boardFeature: FeatureDef = {
     const lastEvent = ctx.state.log.at(-1)?.event;
     return (
       <div className="flex min-w-0 items-center gap-2">
-        <Button variant="outline" size="icon" aria-label="Back to the start" onClick={ctx.leaveProject}><ChevronLeftIcon /></Button>
-        <div className="flex h-8 items-center gap-1 rounded-full border border-phase bg-phase-wash pr-0.5 pl-3 text-phase transition-colors duration-200 ease-(--ease-gem)" data-chrome>
+        <Button variant="outline" size="icon" aria-label="Back to the start" onClick={ctx.leaveProject}>
+          <ChevronLeftIcon />
+        </Button>
+        <div
+          className="flex h-8 items-center gap-1 rounded-full border border-phase bg-phase-wash pr-0.5 pl-3 text-phase transition-colors duration-200 ease-(--ease-gem)"
+          data-chrome
+        >
           <span className="size-2 rounded-full bg-phase ring-4 ring-phase/20" aria-hidden="true" />
           <span className="pl-1 font-mono text-xs">{STAGE_LABEL[uiState]}</span>
-          {lastEvent && !STAGE_EVENTS.has(lastEvent) ? <Badge variant="secondary" className="ml-1">{LOG_LABEL[lastEvent] ?? lastEvent}</Badge> : null}
+          {lastEvent && !STAGE_EVENTS.has(lastEvent) ? (
+            <Badge variant="secondary">{LOG_LABEL[lastEvent] ?? lastEvent}</Badge>
+          ) : null}
           <Separator orientation="vertical" className="mx-1 h-4 self-center" />
-          <Button ref={ctx.toggleRef} variant="ghost" size="sm" className={PILL} aria-label="Questions" aria-expanded={ctx.panel === "questions"} onClick={() => ctx.setPanel((o) => (o === "questions" ? "none" : "questions"))}>
-            <PanelRightIcon /><span className="max-sm:hidden">Questions</span>
+          <Button
+            ref={ctx.toggleRef}
+            variant="ghost"
+            size="sm"
+            className={PILL}
+            aria-label="Questions"
+            aria-expanded={ctx.panel === "questions"}
+            onClick={() => ctx.setPanel((o) => (o === "questions" ? "none" : "questions"))}
+          >
+            <PanelRightIcon />
+            <span className="max-sm:hidden">Questions</span>
           </Button>
-          <Button variant="ghost" size="sm" className={PILL} aria-label="Local agent" aria-expanded={ctx.panel === "agent"} onClick={() => ctx.setPanel((o) => (o === "agent" ? "none" : "agent"))}>
-            <TerminalIcon /><span className="max-sm:hidden">Agent</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={PILL}
+            aria-label="Local agent"
+            aria-expanded={ctx.panel === "agent"}
+            onClick={() => ctx.setPanel((o) => (o === "agent" ? "none" : "agent"))}
+          >
+            <TerminalIcon />
+            <span className="max-sm:hidden">Agent</span>
           </Button>
         </div>
       </div>

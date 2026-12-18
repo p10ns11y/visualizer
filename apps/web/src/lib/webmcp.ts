@@ -34,7 +34,10 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
           const parsed = parseOp(name, input ?? {});
           if (!parsed.ok) return { ok: false, error: parsed.error };
           if (needsConfirm(parsed.call)) {
-            const yes = await bridge.ask(`A browser agent asks to: ${description.replace(/\.$/, "")}.`, context?.signal);
+            const yes = await bridge.ask(
+              `A browser agent asks to: ${description.replace(/\.$/, "")}.`,
+              context?.signal,
+            );
             if (!yes) return { ok: false, error: "The person said no." };
           }
           const before = bridge.read();
@@ -49,7 +52,9 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
   ];
 }
 
-type ModelContext = { registerTool: (tool: BoardTool, options: { signal: AbortSignal }) => Promise<unknown> | undefined };
+type ModelContext = {
+  registerTool: (tool: BoardTool, options: { signal: AbortSignal }) => Promise<unknown> | undefined;
+};
 
 export function registerBoardTools(bridge: BoardBridge): () => void {
   const ctx =

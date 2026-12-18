@@ -81,7 +81,8 @@ function ruleFor(input: DecisionInput): Decision | undefined {
   if (outsideDesign(input.title, input.detail)) {
     return { verdict: "reject", lane: "rule", reason: "This asks for a design tool outside this session." };
   }
-  if (policy(input.mode, input.kind) === "allow") return { verdict: "allow", lane: "rule", reason: allowReason(input.mode, input.kind) };
+  if (policy(input.mode, input.kind) === "allow")
+    return { verdict: "allow", lane: "rule", reason: allowReason(input.mode, input.kind) };
   return undefined;
 }
 
@@ -117,11 +118,17 @@ export async function classify(input: DecisionInput, tieBreak: TieBreak = noTieB
   }
   if (isIrreversible(input) || !isUsable(vote)) {
     if (isIrreversible(input)) return { verdict: "ask", lane: "human", reason: IRREVERSIBLE_REASON };
-    const low = vote !== undefined && typeof vote.confidence === "number" && Number.isFinite(vote.confidence) && vote.confidence < CONFIDENCE;
+    const low =
+      vote !== undefined &&
+      typeof vote.confidence === "number" &&
+      Number.isFinite(vote.confidence) &&
+      vote.confidence < CONFIDENCE;
     return {
       verdict: "ask",
       lane: "human",
-      reason: low ? "The tie-break is below 0.7, so a person has to allow it." : "No rule decides this, so a person has to allow it.",
+      reason: low
+        ? "The tie-break is below 0.7, so a person has to allow it."
+        : "No rule decides this, so a person has to allow it.",
     };
   }
   return { verdict: vote.verdict, lane: "si", reason: siReason(vote.verdict) };
@@ -132,12 +139,16 @@ function readApproval(value: unknown): { ok: true; value: ApprovalRequest } | { 
   return parsed.success ? { ok: true, value: parsed.data } : { ok: false, reason: SCHEMA_REASON };
 }
 
-export async function admitApprovalBytes(bytes: Uint8Array): Promise<{ ok: true; request: ApprovalRequest } | { ok: false; reason: string }> {
+export async function admitApprovalBytes(
+  bytes: Uint8Array,
+): Promise<{ ok: true; request: ApprovalRequest } | { ok: false; reason: string }> {
   const admitted = await admitJson(bytes, readApproval);
   return admitted.ok ? { ok: true, request: admitted.value } : admitted;
 }
 
-export async function admitApproval(raw: unknown): Promise<{ ok: true; request: ApprovalRequest } | { ok: false; reason: string }> {
+export async function admitApproval(
+  raw: unknown,
+): Promise<{ ok: true; request: ApprovalRequest } | { ok: false; reason: string }> {
   let bytes: Uint8Array;
   try {
     const text = JSON.stringify(raw);

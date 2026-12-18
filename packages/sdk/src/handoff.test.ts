@@ -48,8 +48,7 @@ describe("handoff", () => {
     ]);
     expect(handoff.sheets?.[0]?.items.find((item) => item.id === "t1")?.frame).toBe("f1");
     expect(
-      exportHandoff({ ...state, items: state.items.filter((item) => item.kind !== "frame") }, [])
-        .screens,
+      exportHandoff({ ...state, items: state.items.filter((item) => item.kind !== "frame") }, []).screens,
     ).toBeUndefined();
   });
 
@@ -73,9 +72,7 @@ describe("handoff", () => {
       visualizer.answer("hold", "records");
       visualizer.answer("reach", "page");
       visualizer.decide("auth", "email");
-      visualizer.canvas
-        .sheet("system")
-        .add({ kind: "note", text: "Orders database", at: { x: 120.4, y: 80.2 } });
+      visualizer.canvas.sheet("system").add({ kind: "note", text: "Orders database", at: { x: 120.4, y: 80.2 } });
       return handoffOf(visualizer.getState());
     };
     const first = run();
@@ -188,10 +185,7 @@ describe("handoff", () => {
     expect(actor).toBeTruthy();
     const reviewing = stepMachine({ ...emptySnapshot(), type: "webApp" }, { type: "REVIEW" });
     expect(reviewing.flow).toBe("reviewing");
-    const done = stepMachine(
-      { ...emptySnapshot(), type: "webApp", flow: "reviewing" },
-      { type: "HANDOFF" },
-    );
+    const done = stepMachine({ ...emptySnapshot(), type: "webApp", flow: "reviewing" }, { type: "HANDOFF" });
     expect(done.flow).toBe("handedOff");
   });
 

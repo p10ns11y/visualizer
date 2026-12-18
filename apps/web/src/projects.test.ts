@@ -1,12 +1,29 @@
 import { emptySnapshot } from "@p10ns11y/sdk";
-import { ago, keeps, loadProjects, PROJECTS_KEY, removeProject, saveProjects, titleOf, upsertProject } from "./lib/storage";
+import {
+  ago,
+  keeps,
+  loadProjects,
+  PROJECTS_KEY,
+  removeProject,
+  saveProjects,
+  titleOf,
+  upsertProject,
+} from "./lib/storage";
 
 function memory() {
   const data = new Map<string, string>();
-  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => void data.set(key, value) };
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+  };
 }
 
-const board = (text: string, flow: "composing" | "handedOff" = "composing") => ({ ...emptySnapshot(), type: "webApp" as const, text, flow });
+const board = (text: string, flow: "composing" | "handedOff" = "composing") => ({
+  ...emptySnapshot(),
+  type: "webApp" as const,
+  text,
+  flow,
+});
 
 describe("projects", () => {
   it("keeps only boards with a type, newest first, and survives a reload", () => {

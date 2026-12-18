@@ -28,7 +28,13 @@ function buttonSurface(name: string, context?: Record<string, unknown>, surfaceI
     type: "A2UI_SURFACE",
     surfaceId,
     rootId: "b",
-    nodes: [{ id: "b", component: "Button", props: { label: "Go", action: { event: { name, ...(context ? { context } : {}) } } } }],
+    nodes: [
+      {
+        id: "b",
+        component: "Button",
+        props: { label: "Go", action: { event: { name, ...(context ? { context } : {}) } } },
+      },
+    ],
   });
 }
 
@@ -46,10 +52,14 @@ describe("routeSurfaceAction", () => {
       type: "A2UI_SURFACE",
       surfaceId: "ask",
       rootId: "a",
-      nodes: [{ id: "a", component: "Approval", props: { requestId: "perm-9", kind: "write", title: "Write cache.ts" } }],
+      nodes: [
+        { id: "a", component: "Approval", props: { requestId: "perm-9", kind: "write", title: "Write cache.ts" } },
+      ],
     });
     const state = emptySnapshot();
-    expect(routeSurfaceAction(surface, action("approve", { requestId: "perm-9", allow: true }))).toEqual({ kind: "answer" });
+    expect(routeSurfaceAction(surface, action("approve", { requestId: "perm-9", allow: true }))).toEqual({
+      kind: "answer",
+    });
     expect(state).toBe(state);
     expect(routeSurfaceAction(surface, action("approve", { requestId: "other", allow: true })).kind).toBe("rejected");
   });
@@ -68,7 +78,10 @@ describe("routeSurfaceAction", () => {
     expect(held.kind).toBe("confirm");
     if (held.kind === "confirm") expect(needsConfirm(held.call)).toBe(true);
     const bad = buttonSurface("pick", { appType: "nope" });
-    expect(routeSurfaceAction(bad, action("pick", { appType: "nope" }))).toEqual({ kind: "rejected", reason: "Invalid input for pick" });
+    expect(routeSurfaceAction(bad, action("pick", { appType: "nope" }))).toEqual({
+      kind: "rejected",
+      reason: "Invalid input for pick",
+    });
   });
 
   it("replies with any other name that is actually on the surface", () => {
@@ -93,7 +106,13 @@ describe("admit", () => {
     type: "A2UI_SURFACE",
     surfaceId: "s",
     rootId: "b",
-    nodes: [{ id: "b", component: "Button", props: { label: "Go", action: { event: { name: "pick", context: { appType: "website" } } } } }],
+    nodes: [
+      {
+        id: "b",
+        component: "Button",
+        props: { label: "Go", action: { event: { name: "pick", context: { appType: "website" } } } },
+      },
+    ],
   };
 
   it("admits a surface and an action, and rejects the three bad payloads", async () => {
@@ -101,7 +120,10 @@ describe("admit", () => {
     expect(surface.ok).toBe(true);
     const unknown = await admitSurface({ ...valid, nodes: [{ id: "b", component: "Iframe", props: {} }] });
     expect(unknown.ok).toBe(false);
-    const invalid = await admitSurface({ ...valid, nodes: [{ id: "b", component: "Diff", props: { path: "a", added: -1, removed: 0 } }] });
+    const invalid = await admitSurface({
+      ...valid,
+      nodes: [{ id: "b", component: "Diff", props: { path: "a", added: -1, removed: 0 } }],
+    });
     expect(invalid.ok).toBe(false);
     const body = encode({ surfaceId: "s", action: { event: { name: "pick", context: { appType: "website" } } } });
     expect((await admitAction(body)).ok).toBe(true);
@@ -109,7 +131,9 @@ describe("admit", () => {
     expect((await admitAction(new Uint8Array(ADMIT_BYTE_CAP + 1))).ok).toBe(false);
     expect((await admitAction(encode({ surfaceId: "", action: {} }))).ok).toBe(false);
     const read = (value: unknown) =>
-      value && typeof value === "object" && "ok" in value ? { ok: true as const, value } : { ok: false as const, reason: "no" };
+      value && typeof value === "object" && "ok" in value
+        ? { ok: true as const, value }
+        : { ok: false as const, reason: "no" };
     expect((await admitJson(encoder.encode(JSON.stringify({ ok: 1 })), read)).ok).toBe(true);
     expect((await admitJson(encoder.encode("<<<"), read)).ok).toBe(false);
     expect((await admitJson(new Uint8Array(ADMIT_BYTE_CAP + 1), read)).ok).toBe(false);
@@ -151,9 +175,13 @@ function oneKind(result: SurfaceActionRoute): boolean {
 
 describe("surface action properties", () => {
   const nameArb = fc.string({ minLength: 1, maxLength: 24 });
-  const contextArb = fc.dictionary(fc.string({ minLength: 1, maxLength: 8 }), fc.oneof(fc.string({ maxLength: 12 }), fc.integer(), fc.boolean(), fc.constant(null)), {
-    maxKeys: 4,
-  });
+  const contextArb = fc.dictionary(
+    fc.string({ minLength: 1, maxLength: 8 }),
+    fc.oneof(fc.string({ maxLength: 12 }), fc.integer(), fc.boolean(), fc.constant(null)),
+    {
+      maxKeys: 4,
+    },
+  );
 
   it("never throws, returns one kind, and an op round-trips through parseOp", () => {
     fc.assert(
@@ -183,7 +211,12 @@ describe("surface action properties", () => {
           const applied = applyOp(state, result.call, "human");
           return applied.error !== undefined || applied.state !== state;
         }
-        if (result.kind === "reply") return !OP_NAMES.includes(result.name as (typeof OP_NAMES)[number]) && result.name !== "approve" && result.name !== "open_artifact";
+        if (result.kind === "reply")
+          return (
+            !OP_NAMES.includes(result.name as (typeof OP_NAMES)[number]) &&
+            result.name !== "approve" &&
+            result.name !== "open_artifact"
+          );
         return state.flow === before;
       }),
     );
@@ -231,7 +264,12 @@ describe("surface action properties", () => {
         try {
           const admitted = await admitAction(bytes);
           if (!admitted.ok) return true;
-          const routed = routeSurfaceAction(admitted.body.surfaceId === surface.surfaceId ? surface : buttonSurface("pick", { appType: "website" }, admitted.body.surfaceId), admitted.body.action);
+          const routed = routeSurfaceAction(
+            admitted.body.surfaceId === surface.surfaceId
+              ? surface
+              : buttonSurface("pick", { appType: "website" }, admitted.body.surfaceId),
+            admitted.body.action,
+          );
           return oneKind(routed);
         } catch {
           return false;

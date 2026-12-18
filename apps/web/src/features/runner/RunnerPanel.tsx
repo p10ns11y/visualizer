@@ -1,4 +1,12 @@
-import { confirmLine, saidOf, validateSurface, type DeviceRole, type OpCall, type Surface, type SurfaceActionRoute } from "@p10ns11y/sdk";
+import {
+  confirmLine,
+  saidOf,
+  validateSurface,
+  type DeviceRole,
+  type OpCall,
+  type Surface,
+  type SurfaceActionRoute,
+} from "@p10ns11y/sdk";
 import { Maximize2Icon, Minimize2Icon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Segmented } from "@/ui";
@@ -12,7 +20,13 @@ export type RunnerSession = {
   status: "idle" | "running" | "finished" | "stopped" | "exited" | "failed";
   messages: { id: string; text: string }[];
   tools: { id: string; title: string; status: "running" | "done" | "failed" }[];
-  approvals: { requestId: string; kind: "read" | "edit" | "write" | "command"; title: string; detail: string; state: string }[];
+  approvals: {
+    requestId: string;
+    kind: "read" | "edit" | "write" | "command";
+    title: string;
+    detail: string;
+    state: string;
+  }[];
   surfaces?: Surface[];
   turns?: RunTurn[];
   thread?: "open" | "closed" | "once";
@@ -63,9 +77,21 @@ export function sessionSurface(session: RunnerSession): Surface | undefined {
     surfaceId: "session",
     rootId: "root",
     nodes: [
-      { id: "root", component: "Column", props: { children: [...asks.map((a) => `ask-${a.requestId}`), ...tools.map((t) => `tool-${t.id}`)] } },
-      ...asks.map(({ requestId, kind, title: t, detail }) => ({ id: `ask-${requestId}`, component: "Approval", props: { requestId, kind, title: t, detail } })),
-      ...tools.map(({ id, title: t, status }) => ({ id: `tool-${id}`, component: "ToolCall", props: { toolCallId: id, title: t, status } })),
+      {
+        id: "root",
+        component: "Column",
+        props: { children: [...asks.map((a) => `ask-${a.requestId}`), ...tools.map((t) => `tool-${t.id}`)] },
+      },
+      ...asks.map(({ requestId, kind, title: t, detail }) => ({
+        id: `ask-${requestId}`,
+        component: "Approval",
+        props: { requestId, kind, title: t, detail },
+      })),
+      ...tools.map(({ id, title: t, status }) => ({
+        id: `tool-${id}`,
+        component: "ToolCall",
+        props: { toolCallId: id, title: t, status },
+      })),
     ],
   });
   return res.ok ? res.surface : undefined;
@@ -78,7 +104,11 @@ export const agentSurfaces = (session: RunnerSession): Surface[] =>
   });
 
 async function post(path: string, body: unknown): Promise<string> {
-  const reply = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  const reply = await fetch(path, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+  });
   if (reply.ok) return "";
   return ((await reply.json().catch(() => ({}))) as { error?: string }).error ?? "That did not go through.";
 }
@@ -127,7 +157,10 @@ export function RunnerPanel({
         setOnline(true);
         source = new EventSource("/runner/events");
         source.onmessage = (m) => {
-          const frame = JSON.parse(m.data as string) as { type: string; snapshot?: { agent?: string; label?: string; session?: RunnerSession } };
+          const frame = JSON.parse(m.data as string) as {
+            type: string;
+            snapshot?: { agent?: string; label?: string; session?: RunnerSession };
+          };
           if (frame.type !== "STATE_SNAPSHOT" || !frame.snapshot) return;
           setSession(frame.snapshot.session ?? null);
           setAgent(frame.snapshot.agent);
@@ -180,7 +213,9 @@ export function RunnerPanel({
     if (p.kind === "reply") return setNote("Sent to the agent.");
     if (p.kind === "rejected") return setNote(p.reason ?? "That did not go through.");
     if ((p.kind === "op" || p.kind === "confirm") && p.call) {
-      return setNote(onBoard?.(p.call, p.kind) ?? (p.kind === "confirm" ? confirmLine(p.call) : saidOf(p.call, "human")));
+      return setNote(
+        onBoard?.(p.call, p.kind) ?? (p.kind === "confirm" ? confirmLine(p.call) : saidOf(p.call, "human")),
+      );
     }
     setNote("That did not go through.");
   }
@@ -195,62 +230,154 @@ export function RunnerPanel({
   };
 
   return (
-    <section className="flex h-full w-full min-w-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-foreground/10" aria-label="Local agent" data-lcv="runner" data-phase={phase}>
+    <section
+      className="flex h-full w-full min-w-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-foreground/10"
+      aria-label="Local agent"
+      data-lcv="runner"
+      data-phase={phase}
+    >
       <header className="cols-main-auto grid gap-x-2 gap-y-1">
-        <h2 ref={heading} tabIndex={-1} className="text-2xl leading-tight tracking-tight outline-none">{label || "Local agent"}</h2>
-        <Button variant="ghost" size="icon" className="size-11" aria-label={full ? (backLabel ?? "Back to the side") : "Full view"} aria-pressed={full} onClick={() => onFull?.(!full)}>
+        <h2 ref={heading} tabIndex={-1} className="text-2xl leading-tight tracking-tight outline-none">
+          {label || "Local agent"}
+        </h2>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11"
+          aria-label={full ? (backLabel ?? "Back to the side") : "Full view"}
+          aria-pressed={full}
+          onClick={() => onFull?.(!full)}
+        >
           {full ? <Minimize2Icon className="size-5" /> : <Maximize2Icon className="size-5" />}
         </Button>
-        <p className="col-span-2 text-sm text-muted-foreground" role="status">{note || sentence(phase, session)}</p>
+        <p className="col-span-2 text-sm text-muted-foreground" role="status">
+          {note || sentence(phase, session)}
+        </p>
       </header>
-      {phase === "choose" && harnesses.length > 0 ? <HarnessPicker cards={harnesses} onStart={(id) => void pick(id)} onReplay={() => void pick("sample-replay")} /> : null}
+      {phase === "choose" && harnesses.length > 0 ? (
+        <HarnessPicker cards={harnesses} onStart={(id) => void pick(id)} onReplay={() => void pick("sample-replay")} />
+      ) : null}
       {phase === "choose" && harnesses.length === 0 ? (
-        <div className="flex flex-wrap gap-2">{agents.map((n) => <Button key={n} onClick={() => void act("/runner/start", { agent: n })}>Start {title(n)}</Button>)}</div>
+        <div className="flex flex-wrap gap-2">
+          {agents.map((n) => (
+            <Button key={n} onClick={() => void act("/runner/start", { agent: n })}>
+              Start {title(n)}
+            </Button>
+          ))}
+        </div>
       ) : null}
       {(phase === "ready" || phase === "ended") && agent && agents.includes(agent) && agents.length > 1 ? (
-        <Segmented label="Agent" value={agent} options={agents.map((n) => ({ value: n, label: title(n) }))} onChange={(n) => { if (n !== agent) void act("/runner/start", { agent: n, mode: session?.mode }); }} className="w-full" />
+        <Segmented
+          label="Agent"
+          value={agent}
+          options={agents.map((n) => ({ value: n, label: title(n) }))}
+          onChange={(n) => {
+            if (n !== agent) void act("/runner/start", { agent: n, mode: session?.mode });
+          }}
+          className="w-full"
+        />
       ) : null}
       {phase === "ready" && session ? (
-        <Segmented label="Permission mode" value={session.mode} options={session.offered.map((m) => ({ value: m, label: MODE[m].label }))} onChange={(mode) => void act("/runner/mode", { mode })} className="w-full" />
+        <Segmented
+          label="Permission mode"
+          value={session.mode}
+          options={session.offered.map((m) => ({ value: m, label: MODE[m].label }))}
+          onChange={(mode) => void act("/runner/mode", { mode })}
+          className="w-full"
+        />
       ) : null}
-      {inHarness && phase === "ready" ? <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} fieldRef={promptField} /> : null}
+      {inHarness && phase === "ready" ? (
+        <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} fieldRef={promptField} />
+      ) : null}
       {inHarness && showLog && session ? (
-        <RunWorkspace surfaces={fromAgent} messages={liveMessages} turns={turns} prompt={sent || draft} full={full} deviceRole={deviceRole} approval={surface} onAction={approve} />
+        <RunWorkspace
+          surfaces={fromAgent}
+          messages={liveMessages}
+          turns={turns}
+          prompt={sent || draft}
+          full={full}
+          deviceRole={deviceRole}
+          approval={surface}
+          onAction={approve}
+        />
       ) : null}
       {inHarness && phase === "ended" && session?.thread === "open" ? (
         <div className="grid gap-2">
           <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} label="Follow-up" action="Send" />
-          {agent === "sample-replay" ? <p className="text-sm text-muted-foreground">Replay plays this prompt through the recorded walkthrough. It keeps the thread, not a live ACP session.</p> : null}
+          {agent === "sample-replay" ? (
+            <p className="text-sm text-muted-foreground">
+              Replay plays this prompt through the recorded walkthrough. It keeps the thread, not a live ACP session.
+            </p>
+          ) : null}
         </div>
       ) : null}
       {showLog && session && !inHarness ? (
         <>
           {session.messages.length > 0 ? (
             <ol className="grid gap-2 text-sm">
-              {session.messages.map((m) => <li key={m.id} className="min-w-0 rounded-lg bg-muted px-3 py-2 break-words whitespace-pre-wrap">{m.text.trim().replace(/\n{3,}/g, "\n\n")}</li>)}
+              {session.messages.map((m) => (
+                <li key={m.id} className="min-w-0 rounded-lg bg-muted px-3 py-2 break-words whitespace-pre-wrap">
+                  {m.text.trim().replace(/\n{3,}/g, "\n\n")}
+                </li>
+              ))}
             </ol>
           ) : null}
-          {fromAgent.map((s) => <div key={s.surfaceId} className="min-w-0" data-surface={s.surfaceId}><SurfaceView surface={s} deviceRole={deviceRole} onAction={(a) => approve(a, s.surfaceId)} /></div>)}
-          {surface ? <div className="min-w-0"><SurfaceView surface={surface} deviceRole={deviceRole} onAction={(a) => approve(a, surface.surfaceId)} /></div> : null}
+          {fromAgent.map((s) => (
+            <div key={s.surfaceId} className="min-w-0" data-surface={s.surfaceId}>
+              <SurfaceView surface={s} deviceRole={deviceRole} onAction={(a) => approve(a, s.surfaceId)} />
+            </div>
+          ))}
+          {surface ? (
+            <div className="min-w-0">
+              <SurfaceView surface={surface} deviceRole={deviceRole} onAction={(a) => approve(a, surface.surfaceId)} />
+            </div>
+          ) : null}
         </>
       ) : null}
       {inHarness && showLog ? null : (
         <div className="mt-auto grid border-t text-sm">
-          <details className="border-b py-2"><summary className="cursor-pointer font-medium outline-none">ACP</summary><p className="text-muted-foreground">Runs a coding agent on this machine with the handoff.</p><p className="text-muted-foreground">{agents.length > 0 ? `Agents here: ${agents.map(title).join(", ")}` : "No agents found. Start the app with visualizer start."}</p></details>
-          <details className="border-b py-2"><summary className="cursor-pointer font-medium outline-none">MCP</summary><p className="font-mono text-xs text-muted-foreground">visualizer start mcp</p><p className="text-muted-foreground">stdio, no port</p></details>
-          <details className="border-b py-2"><summary className="cursor-pointer font-medium outline-none">SDK</summary><p className="font-mono text-xs text-muted-foreground">createVisualizer() from @p10ns11y/sdk</p></details>
+          <details className="border-b py-2">
+            <summary className="cursor-pointer font-medium outline-none">ACP</summary>
+            <p className="text-muted-foreground">Runs a coding agent on this machine with the handoff.</p>
+            <p className="text-muted-foreground">
+              {agents.length > 0
+                ? `Agents here: ${agents.map(title).join(", ")}`
+                : "No agents found. Start the app with visualizer start."}
+            </p>
+          </details>
+          <details className="border-b py-2">
+            <summary className="cursor-pointer font-medium outline-none">MCP</summary>
+            <p className="font-mono text-xs text-muted-foreground">visualizer start mcp</p>
+            <p className="text-muted-foreground">stdio, no port</p>
+          </details>
+          <details className="border-b py-2">
+            <summary className="cursor-pointer font-medium outline-none">SDK</summary>
+            <p className="font-mono text-xs text-muted-foreground">createVisualizer() from @p10ns11y/sdk</p>
+          </details>
         </div>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2 pt-1 empty:hidden">
-        {phase === "ready" && !selected ? <Button onClick={() => void act("/runner/prompt", { text: handoff, images })}>Send the handoff</Button> : null}
+        {phase === "ready" && !selected ? (
+          <Button onClick={() => void act("/runner/prompt", { text: handoff, images })}>Send the handoff</Button>
+        ) : null}
         {phase === "running" || phase === "asking" ? (
           <>
-            <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>{inHarness ? "New session" : "New run"}</Button>
-            <Button variant="outline" onClick={() => void act("/runner/stop")}>Stop</Button>
+            <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>
+              {inHarness ? "New session" : "New run"}
+            </Button>
+            <Button variant="outline" onClick={() => void act("/runner/stop")}>
+              Stop
+            </Button>
           </>
         ) : null}
-        {phase === "ended" && agent && session?.thread !== "open" ? <Button onClick={() => void act("/runner/start", { agent, mode: session?.mode })}>Run again</Button> : null}
-        {phase === "ready" || phase === "ended" ? <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>{inHarness ? "New session" : "Clear"}</Button> : null}
+        {phase === "ended" && agent && session?.thread !== "open" ? (
+          <Button onClick={() => void act("/runner/start", { agent, mode: session?.mode })}>Run again</Button>
+        ) : null}
+        {phase === "ready" || phase === "ended" ? (
+          <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>
+            {inHarness ? "New session" : "Clear"}
+          </Button>
+        ) : null}
       </div>
     </section>
   );

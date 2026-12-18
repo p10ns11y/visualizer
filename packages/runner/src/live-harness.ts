@@ -177,7 +177,10 @@ export class LiveHarness implements Adapter {
     await this.#capture();
     this.#closeSteps();
     this.#graph();
-    this.#say("verification", `${ownerLabel("review")} is reviewing what the SI proposed, and keeping only the items that need a person's signature.`);
+    this.#say(
+      "verification",
+      `${ownerLabel("review")} is reviewing what the SI proposed, and keeping only the items that need a person's signature.`,
+    );
     if (this.#warning) this.#say("shot", this.#warning);
     this.#emitDecisions();
     this.#preview();
@@ -216,7 +219,8 @@ export class LiveHarness implements Adapter {
 
   #note(event: unknown): void {
     if (!isRecord(event)) return;
-    if (this.#reading && event.type === "TEXT_MESSAGE_CONTENT" && typeof event.delta === "string") this.#reply += event.delta;
+    if (this.#reading && event.type === "TEXT_MESSAGE_CONTENT" && typeof event.delta === "string")
+      this.#reply += event.delta;
     if (event.type === "PLAN_UPDATE" && Array.isArray(event.entries)) {
       const steps: ReportedStep[] = [];
       for (const [index, entry] of event.entries.entries()) {
@@ -243,8 +247,14 @@ export class LiveHarness implements Adapter {
 
   #mergeDisk(): boolean {
     const base = (this.#decisions ?? EMPTY_DECISIONS).filter((node) => !node.id.startsWith("disk-"));
-    const covered = new Set(base.flatMap((node) => (node.component === "PlainDiff" && typeof node.props.path === "string" ? [this.#relative(node.props.path)] : [])));
-    const changed = [...textFiles(this.scratch)].filter(([path, after]) => path !== "map.html" && !covered.has(path) && this.#before.get(path) !== after);
+    const covered = new Set(
+      base.flatMap((node) =>
+        node.component === "PlainDiff" && typeof node.props.path === "string" ? [this.#relative(node.props.path)] : [],
+      ),
+    );
+    const changed = [...textFiles(this.scratch)].filter(
+      ([path, after]) => path !== "map.html" && !covered.has(path) && this.#before.get(path) !== after,
+    );
     const nodes: LooseNode[] = changed.map(([path, after]) => ({
       id: `disk-${path}`,
       component: "PlainDiff",
@@ -254,7 +264,16 @@ export class LiveHarness implements Adapter {
     this.#decisions = [
       ...base.map((node) =>
         node.id === "root" && Array.isArray(node.props.children)
-          ? { ...node, props: { ...node.props, children: [...node.props.children.filter((id) => typeof id !== "string" || !id.startsWith("disk-")), ...nodes.map((item) => item.id)] } }
+          ? {
+              ...node,
+              props: {
+                ...node.props,
+                children: [
+                  ...node.props.children.filter((id) => typeof id !== "string" || !id.startsWith("disk-")),
+                  ...nodes.map((item) => item.id),
+                ],
+              },
+            }
           : node,
       ),
       ...nodes,
@@ -300,7 +319,11 @@ export class LiveHarness implements Adapter {
     }));
     const ids = steps.map((step) => step.id);
     const nodes: LooseNode[] = [
-      { id: "root", component: "Column", props: { children: ["title", "meta", "graph", ...(this.#warning ? ["warn"] : [])] } },
+      {
+        id: "root",
+        component: "Column",
+        props: { children: ["title", "meta", "graph", ...(this.#warning ? ["warn"] : [])] },
+      },
       { id: "title", component: "Text", props: { text: this.#target.label, variant: "h3" } },
       { id: "meta", component: "Text", props: { text: this.#rule || "Live", variant: "caption" } },
       { id: "graph", component: "Graph", props: { children: ids, edges: this.#reported.edges } },
@@ -316,23 +339,36 @@ export class LiveHarness implements Adapter {
         },
       })),
     ];
-    if (this.#warning) nodes.push({ id: "warn", component: "Text", props: { text: this.#warning, variant: "caption" } });
+    if (this.#warning)
+      nodes.push({ id: "warn", component: "Text", props: { text: this.#warning, variant: "caption" } });
     this.#surface("workflow", nodes);
   }
 
   #plainGraph(): LooseNode[] {
     const shotIds = this.#shots.map((shot) => `shot-${shot.kind}`);
-    const children = ["title", "meta", ...(this.#missing ? ["empty"] : []), ...shotIds, ...(this.#warning ? ["warn"] : [])];
+    const children = [
+      "title",
+      "meta",
+      ...(this.#missing ? ["empty"] : []),
+      ...shotIds,
+      ...(this.#warning ? ["warn"] : []),
+    ];
     const nodes: LooseNode[] = [
       { id: "root", component: "Column", props: { children } },
       { id: "title", component: "Text", props: { text: this.#target.label, variant: "h3" } },
       { id: "meta", component: "Text", props: { text: this.#rule || "Live", variant: "caption" } },
     ];
-    if (this.#missing) nodes.push({ id: "empty", component: "Text", props: { text: "No workflow reported", variant: "body" } });
+    if (this.#missing)
+      nodes.push({ id: "empty", component: "Text", props: { text: "No workflow reported", variant: "body" } });
     for (const shot of this.#shots) {
-      nodes.push({ id: `shot-${shot.kind}`, component: "Shot", props: { alt: shot.alt, src: shot.url, kind: shot.kind } });
+      nodes.push({
+        id: `shot-${shot.kind}`,
+        component: "Shot",
+        props: { alt: shot.alt, src: shot.url, kind: shot.kind },
+      });
     }
-    if (this.#warning) nodes.push({ id: "warn", component: "Text", props: { text: this.#warning, variant: "caption" } });
+    if (this.#warning)
+      nodes.push({ id: "warn", component: "Text", props: { text: this.#warning, variant: "caption" } });
     return nodes;
   }
 
@@ -343,12 +379,19 @@ export class LiveHarness implements Adapter {
       component: "Shot",
       props: { alt: shot.alt, src: shot.url, kind: shot.kind },
     }));
-    if (this.#warning) extras.push({ id: "warn", component: "Text", props: { text: this.#warning, variant: "caption" } });
+    if (this.#warning)
+      extras.push({ id: "warn", component: "Text", props: { text: this.#warning, variant: "caption" } });
     const kept = base.filter((node) => node.id !== "warn" && !node.id.startsWith("shot-"));
     const root = kept.find((node) => node.id === "root");
-    const children = Array.isArray(root?.props.children) ? root.props.children.filter((id): id is string => typeof id === "string" && id !== "warn" && !id.startsWith("shot-")) : ["title"];
+    const children = Array.isArray(root?.props.children)
+      ? root.props.children.filter(
+          (id): id is string => typeof id === "string" && id !== "warn" && !id.startsWith("shot-"),
+        )
+      : ["title"];
     const nextChildren = [...children, ...extras.map((node) => node.id)];
-    const nodes = kept.map((node) => (node.id === "root" ? { ...node, props: { ...node.props, children: nextChildren } } : node));
+    const nodes = kept.map((node) =>
+      node.id === "root" ? { ...node, props: { ...node.props, children: nextChildren } } : node,
+    );
     this.#surface("decisions", [...nodes, ...extras]);
   }
 

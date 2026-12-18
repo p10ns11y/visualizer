@@ -59,8 +59,18 @@ describe("history calendar model", () => {
   });
 
   it("labels a repeated 02:30 with the Stockholm offset and keeps endpoint order", () => {
-    const early = event({ id: "runner:thread-1:run-early", start: "2026-10-25T00:30:00.000Z", title: "Before the clock falls back", agent: "grok" });
-    const late = event({ id: "runner:thread-1:run-late", start: "2026-10-25T01:30:00.000Z", title: "After the clock falls back", agent: "grok" });
+    const early = event({
+      id: "runner:thread-1:run-early",
+      start: "2026-10-25T00:30:00.000Z",
+      title: "Before the clock falls back",
+      agent: "grok",
+    });
+    const late = event({
+      id: "runner:thread-1:run-late",
+      start: "2026-10-25T01:30:00.000Z",
+      title: "After the clock falls back",
+      agent: "grok",
+    });
     const labels = timeLabels([early, late]);
     expect(labels.get(early.id)).toBe("02:30 (CEST)");
     expect(labels.get(late.id)).toBe("02:30 (CET)");
@@ -71,7 +81,12 @@ describe("history calendar model", () => {
   it("groups runner sessions by agent and leaves harness unset agents on that agent", () => {
     const events = [
       event({ id: "runner:t:grok", start: "2026-12-16T13:05:00.000Z", title: "Bakery order", agent: "grok-4-7" }),
-      event({ id: "runner:t:claude", start: "2026-12-16T14:05:00.000Z", title: "Shelf planner", agent: "claude-mac-mini" }),
+      event({
+        id: "runner:t:claude",
+        start: "2026-12-16T14:05:00.000Z",
+        title: "Shelf planner",
+        agent: "claude-mac-mini",
+      }),
       event({ id: "runner:t:replay", start: "2026-12-16T15:05:00.000Z", title: "Replay walk", agent: "replay" }),
       event({ id: "note:1", source: "note", kind: "note", start: "2026-12-16T16:05:00.000Z", title: "A note" }),
     ];
@@ -89,7 +104,9 @@ describe("history calendar model", () => {
     expect(dayButtonName("2026-12-17", 3, 0, 0, true)).toBe("17 December, today, 3 items");
     expect(dayButtonName("2026-12-16", 5, 1, 2, false)).toBe("16 December, 5 items, 1 important, 2 pinned");
     expect(dayButtonName("2026-12-14", 0, 0, 0, false)).toBe("14 December, no items");
-    expect(emptyFilterCopy({ providers: ["grok"], sources: [], important: false, pinned: false }, "day")).toBe("No Grok sessions on this day.");
+    expect(emptyFilterCopy({ providers: ["grok"], sources: [], important: false, pinned: false }, "day")).toBe(
+      "No Grok sessions on this day.",
+    );
     expect(partialSentence("note")).toBe("Notes could not be read.");
     expect(partialSentence("ledger")).toBe("ledger could not be read.");
     expect(gapCopy(3)).toBe("3 days with no items");
@@ -105,7 +122,11 @@ describe("history calendar model", () => {
     expect(parsed?.view).toBe("item");
     expect(parsed?.day).toBe("2026-12-16");
     expect(parsed?.itemId).toBe("runner:thread-1:person:2026-12-16T13:05:00.000Z");
-    expect(threadIdOf(event({ id: parsed?.itemId ?? "", start: "2026-12-16T13:05:00.000Z", title: "Prompt", actor: "person" }))).toBe("thread-1");
+    expect(
+      threadIdOf(
+        event({ id: parsed?.itemId ?? "", start: "2026-12-16T13:05:00.000Z", title: "Prompt", actor: "person" }),
+      ),
+    ).toBe("thread-1");
   });
 
   it("moves the grid by a day, a week, a month, and a year", () => {
@@ -115,7 +136,12 @@ describe("history calendar model", () => {
     expect(gridTarget("2026-12-16", "End", false)).toBe(addDays(weekStart("2026-12-16"), 6));
     expect(gridTarget("2026-12-16", "PageDown", false)).toBe("2027-01-16");
     expect(gridTarget("2026-12-16", "PageUp", true)).toBe("2025-12-16");
-    const span = fetchSpan({ view: "month", day: "2026-12-16", via: "month", filters: { providers: [], sources: [], important: false, pinned: false } });
+    const span = fetchSpan({
+      view: "month",
+      day: "2026-12-16",
+      via: "month",
+      filters: { providers: [], sources: [], important: false, pinned: false },
+    });
     const days = (Date.parse(`${span.to}T00:00:00.000Z`) - Date.parse(`${span.from}T00:00:00.000Z`)) / 86_400_000 + 1;
     expect(days).toBeLessThanOrEqual(42);
   });
@@ -124,20 +150,46 @@ describe("history calendar model", () => {
     const copied = chatPlainText([
       {
         id: "turn-1",
-        events: [event({ id: "runner:thread-1:person:2026-12-16T13:05:00.000Z", start: "2026-12-16T13:05:00.000Z", title: "Prompt", summary: "See [redacted]", actor: "person", agent: "claude" })],
+        events: [
+          event({
+            id: "runner:thread-1:person:2026-12-16T13:05:00.000Z",
+            start: "2026-12-16T13:05:00.000Z",
+            title: "Prompt",
+            summary: "See [redacted]",
+            actor: "person",
+            agent: "claude",
+          }),
+        ],
       },
     ]);
     expect(copied).toContain("[redacted]");
     expect(copied.startsWith("You, 14:05\n")).toBe(true);
     const merged = mergeHistory(
       {
-        days: { "2026-12-16": [event({ id: "runner:thread-1:run-1", start: "2026-12-16T13:05:00.000Z", title: "Bakery order", agent: "claude" })] },
+        days: {
+          "2026-12-16": [
+            event({
+              id: "runner:thread-1:run-1",
+              start: "2026-12-16T13:05:00.000Z",
+              title: "Bakery order",
+              agent: "claude",
+            }),
+          ],
+        },
         partial: [
           { source: "board", reason: "that source is not read by this route" },
           { source: "note", reason: "notes log is not configured" },
         ],
       },
-      [{ id: "shelf", title: "Shelf planner", type: "webApp", done: false, updatedAt: Date.parse("2026-12-16T12:00:00.000Z") }],
+      [
+        {
+          id: "shelf",
+          title: "Shelf planner",
+          type: "webApp",
+          done: false,
+          updatedAt: Date.parse("2026-12-16T12:00:00.000Z"),
+        },
+      ],
       "2026-12-01",
       "2026-12-31",
     );
@@ -145,14 +197,24 @@ describe("history calendar model", () => {
     expect(merged.days["2026-12-16"]?.some((item) => item.id === "board:shelf")).toBe(true);
     expect(neverRecorded({}, [{ source: "runner", reason: "history is missing" }])).toBe(true);
     expect(parseHistoryPayload({ days: [], partial: [] })).toBeUndefined();
-    const round = parseHistoryHash(formatHistoryHash({ view: "week", day: "2026-12-14", via: "month", filters: { providers: ["grok"], sources: ["note"], important: true, pinned: false } }), "2026-12-01");
+    const round = parseHistoryHash(
+      formatHistoryHash({
+        view: "week",
+        day: "2026-12-14",
+        via: "month",
+        filters: { providers: ["grok"], sources: ["note"], important: true, pinned: false },
+      }),
+      "2026-12-01",
+    );
     expect(round?.view).toBe("week");
     expect(round?.filters.providers).toEqual(["grok"]);
     expect(round?.filters.important).toBe(true);
   });
 
   it("adds no raw hex in the calendar files", () => {
-    const source = ["features/history/model.ts", "features/history/HistoryView.tsx", "history-model.test.ts"].map((name) => readFileSync(join(here, name), "utf8")).join("\n");
+    const source = ["features/history/model.ts", "features/history/HistoryView.tsx", "history-model.test.ts"]
+      .map((name) => readFileSync(join(here, name), "utf8"))
+      .join("\n");
     expect(source).not.toMatch(/#[0-9a-fA-F]{6}\b/);
     expect(source).not.toMatch(/#[0-9a-fA-F]{3}\b/);
   });

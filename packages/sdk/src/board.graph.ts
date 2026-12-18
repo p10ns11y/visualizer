@@ -3,10 +3,7 @@ import { adjacencyMapToArray, getAdjacencyMap } from "xstate/graph";
 import { boardMachine } from "./machine";
 
 export const boardGraphEvents = {
-  SET_TYPE: [
-    { typePicked: true },
-    { typePicked: false },
-  ] as [{ typePicked: true }, { typePicked: false }],
+  SET_TYPE: [{ typePicked: true }, { typePicked: false }] as [{ typePicked: true }, { typePicked: false }],
 };
 
 export type BoardGraphEvent = { type: string; typePicked?: boolean; actorId?: string };
@@ -14,9 +11,7 @@ export type BoardGraphEvent = { type: string; typePicked?: boolean; actorId?: st
 export function boardStateKey(snapshot: { value: unknown; context: { typePicked?: boolean } }): string {
   const value = snapshot.value;
   const region =
-    typeof value === "object" && value !== null
-      ? (value as { flow?: string; assist?: string; acp?: string })
-      : {};
+    typeof value === "object" && value !== null ? (value as { flow?: string; assist?: string; acp?: string }) : {};
   return `${region.flow ?? "composing"}|${region.assist ?? "idle"}|${region.acp ?? "idle"}|${Boolean(snapshot.context.typePicked)}`;
 }
 

@@ -90,20 +90,11 @@ test("a note on a sheet that does not exist is refused", () => {
 });
 
 test("an agent cannot hand off, start over, or confirm on its own", () => {
-  const handOff = mcpLine(
-    emptySnapshot(),
-    rpc(5, "tools/call", { name: "hand_off", arguments: {} }),
-  );
+  const handOff = mcpLine(emptySnapshot(), rpc(5, "tools/call", { name: "hand_off", arguments: {} }));
   assert.match(JSON.stringify(handOff.reply), /CONFIRM_HUMAN_ONLY/);
 
-  const suggested = mcpLine(
-    emptySnapshot(),
-    rpc(6, "tools/call", { name: "pick", arguments: { appType: "webApp" } }),
-  );
-  const confirm = mcpLine(
-    suggested.state,
-    rpc(7, "tools/call", { name: "confirm", arguments: { card: "type" } }),
-  );
+  const suggested = mcpLine(emptySnapshot(), rpc(6, "tools/call", { name: "pick", arguments: { appType: "webApp" } }));
+  const confirm = mcpLine(suggested.state, rpc(7, "tools/call", { name: "confirm", arguments: { card: "type" } }));
   assert.match(JSON.stringify(confirm.reply), /CONFIRM_HUMAN_ONLY/);
   assert.equal(confirm.state.type, undefined);
   assert.deepEqual(confirm.state.suggestions.type, { choice: "webApp", by: "agent" });
@@ -124,10 +115,7 @@ test("MCP and human UI ops produce the same handoff SHA-256 for the same steps (
   let mcpState: Snapshot = emptySnapshot();
   let nextId = 10;
   for (const step of steps) {
-    const turn = mcpLine(
-      mcpState,
-      rpc(nextId++, "tools/call", { name: step.name, arguments: step.input }),
-    );
+    const turn = mcpLine(mcpState, rpc(nextId++, "tools/call", { name: step.name, arguments: step.input }));
     assert.equal((toolPayload(turn.reply) as { ok?: boolean }).ok, true);
     mcpState = turn.state;
     if (step.confirmCard) {
@@ -142,10 +130,7 @@ test("MCP and human UI ops produce the same handoff SHA-256 for the same steps (
       mcpState = confirmed.state;
     }
   }
-  const mcpReply = mcpLine(
-    mcpState,
-    rpc(nextId++, "tools/call", { name: "handoff", arguments: {} }),
-  );
+  const mcpReply = mcpLine(mcpState, rpc(nextId++, "tools/call", { name: "handoff", arguments: {} }));
   const mcpExport = toolPayload(mcpReply.reply) as { handoff: Handoff; open: string[] };
 
   // Human UI path: identical op calls with actor "human".

@@ -93,7 +93,10 @@ describe("ops table", () => {
   it("publishes a JSON schema per op, derived from its zod input", () => {
     const schemas = opSchemas();
     expect(schemas.map((s) => s.name)).toEqual(OP_NAMES);
-    const note = schemas.find((s) => s.name === "sheet_add")?.inputSchema as { required?: string[]; properties?: object };
+    const note = schemas.find((s) => s.name === "sheet_add")?.inputSchema as {
+      required?: string[];
+      properties?: object;
+    };
     expect(note.required).toContain("text");
     expect(Object.keys(note.properties ?? {})).toEqual(["sheet", "text", "x", "y"]);
   });
@@ -102,14 +105,25 @@ describe("ops table", () => {
 const actorArb: fc.Arbitrary<Actor> = fc.constantFrom("human", "agent");
 
 const callArb: fc.Arbitrary<{ name: string; input: unknown; by: Actor }> = fc.oneof(
-  fc.record({ name: fc.constant("prompt"), input: fc.record({ text: fc.string({ minLength: 1, maxLength: 40 }) }), by: actorArb }),
+  fc.record({
+    name: fc.constant("prompt"),
+    input: fc.record({ text: fc.string({ minLength: 1, maxLength: 40 }) }),
+    by: actorArb,
+  }),
   fc.record({ name: fc.constant("pick"), input: fc.record({ appType: fc.constantFrom(...APP_TYPES) }), by: actorArb }),
   fc.record({
     name: fc.constant("answer"),
-    input: fc.record({ id: fc.constantFrom(...QUESTION_IDS), choice: fc.constantFrom("users", "team", "records", "files", "page", "install", "nothing") }),
+    input: fc.record({
+      id: fc.constantFrom(...QUESTION_IDS),
+      choice: fc.constantFrom("users", "team", "records", "files", "page", "install", "nothing"),
+    }),
     by: actorArb,
   }),
-  fc.record({ name: fc.constant("decide"), input: fc.record({ card: fc.constant("auth"), choice: fc.constantFrom("email", "none", "later") }), by: actorArb }),
+  fc.record({
+    name: fc.constant("decide"),
+    input: fc.record({ card: fc.constant("auth"), choice: fc.constantFrom("email", "none", "later") }),
+    by: actorArb,
+  }),
   fc.record({
     name: fc.constant("confirm"),
     input: fc.record({ card: fc.constantFrom("type", ...QUESTION_IDS, "auth") }),
@@ -117,7 +131,10 @@ const callArb: fc.Arbitrary<{ name: string; input: unknown; by: Actor }> = fc.on
   }),
   fc.record({
     name: fc.constant("sheet_add"),
-    input: fc.record({ sheet: fc.constantFrom("app", "system", "connections", "freehand-1", "ghost"), text: fc.string({ minLength: 1, maxLength: 20 }) }),
+    input: fc.record({
+      sheet: fc.constantFrom("app", "system", "connections", "freehand-1", "ghost"),
+      text: fc.string({ minLength: 1, maxLength: 20 }),
+    }),
     by: actorArb,
   }),
   fc.record({ name: fc.constantFrom("review", "edit", "hand_off", "reset"), input: fc.constant({}), by: actorArb }),

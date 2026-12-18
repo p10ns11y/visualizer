@@ -62,7 +62,27 @@ const canvasPalette = () => {
 };
 
 export function BoardView({ ctx }: { ctx: AppContext }) {
-  const { state, setState, commit, projects, openProject, leaveProject, forgetProject, panel, agentFull, setAgentFull, setHarnessOpen, role, setStatus, setUndo, onBoard, setSelection, face, setFace, appearance } = ctx;
+  const {
+    state,
+    setState,
+    commit,
+    projects,
+    openProject,
+    leaveProject,
+    forgetProject,
+    panel,
+    agentFull,
+    setAgentFull,
+    setHarnessOpen,
+    role,
+    setStatus,
+    setUndo,
+    onBoard,
+    setSelection,
+    face,
+    setFace,
+    appearance,
+  } = ctx;
   const typesRef = useRef<HTMLElement>(null);
   const narrow = useMedia("(max-width: 720px)");
   const [sidebarPx, setSidebarPx] = useState(() => clampSidebar(Math.round(window.innerWidth * 0.38)));
@@ -77,13 +97,20 @@ export function BoardView({ ctx }: { ctx: AppContext }) {
     const trimmed = text.replace(/\s+/g, " ").trim();
     if (state.type) {
       if (trimmed) commit(applyPrompt(state, text));
-      (document.querySelector<HTMLElement>(".sidebar .choice") ?? document.querySelector<HTMLElement>(".sidebar .actions .primary"))?.focus();
+      (
+        document.querySelector<HTMLElement>(".sidebar .choice") ??
+        document.querySelector<HTMLElement>(".sidebar .actions .primary")
+      )?.focus();
       return;
     }
     if (!trimmed) return focusLeadingType("");
     const known = exampleMatchingPrompt(trimmed);
     const prompted = applyPrompt(state, text);
-    if (known) { setFace("board"); commit(applyWorkedExample(prompted.state, known.type)); return; }
+    if (known) {
+      setFace("board");
+      commit(applyWorkedExample(prompted.state, known.type));
+      return;
+    }
     commit(prompted);
     requestAnimationFrame(() => focusLeadingType(trimmed));
   }
@@ -94,7 +121,8 @@ export function BoardView({ ctx }: { ctx: AppContext }) {
       value={state.type ?? null}
       onChoose={(value, by) => {
         setFace("board");
-        if (!state.type && (value === "website" || value === "webApp")) return commit(applyRunnable(withoutExamples(state), value));
+        if (!state.type && (value === "website" || value === "webApp"))
+          return commit(applyRunnable(withoutExamples(state), value));
         commit(applyPick(state, value, by));
       }}
       aria-label="What are you making?"
@@ -113,8 +141,12 @@ export function BoardView({ ctx }: { ctx: AppContext }) {
         >
           {gallery ? <Thumb type={type} /> : <TypeIcon type={type} />}
           <span className={gallery ? "grid gap-0.5 px-1 pb-1" : "contents"}>
-            <span className="font-medium whitespace-nowrap" id={`type-${type}-name`}>{TYPE_LABEL[type]}</span>
-            <span className={gallery ? "text-xs text-muted-foreground" : "sr-only"} id={`type-${type}-line`}>{TYPE_LINE[type]}</span>
+            <span className="font-medium whitespace-nowrap" id={`type-${type}-name`}>
+              {TYPE_LABEL[type]}
+            </span>
+            <span className={gallery ? "text-xs text-muted-foreground" : "sr-only"} id={`type-${type}-line`}>
+              {TYPE_LINE[type]}
+            </span>
           </span>
         </Radio>
       ))}
@@ -124,7 +156,15 @@ export function BoardView({ ctx }: { ctx: AppContext }) {
   if (!state.type) {
     return (
       <div className="flex min-h-0 flex-1 gap-3 max-md:flex-col">
-        {projects.length > 0 ? <ProjectsSidebar projects={projects} gem={(t) => TYPE_GEM[t as AppType] ?? "pearl"} onOpen={openProject} onNew={leaveProject} onRemove={forgetProject} /> : null}
+        {projects.length > 0 ? (
+          <ProjectsSidebar
+            projects={projects}
+            gem={(t) => TYPE_GEM[t as AppType] ?? "pearl"}
+            onOpen={openProject}
+            onNew={leaveProject}
+            onRemove={forgetProject}
+          />
+        ) : null}
         <main className="studio-main @container relative -mx-3 flex min-h-0 flex-1 flex-col items-center gap-10 overflow-x-hidden overflow-y-auto px-3 pb-8">
           <GemDust />
           <div className="relative flex w-full max-w-2xl flex-col items-center gap-6">
@@ -134,7 +174,9 @@ export function BoardView({ ctx }: { ctx: AppContext }) {
             </div>
             <div data-slot="primary-content" className="flex w-full flex-col items-center gap-6">
               <BoardDock ctx={ctx} studio onAdvance={advanceIdea} />
-              <Button variant="outline" className="min-h-11 bg-card" onClick={() => setHarnessOpen(true)}>Run a harness</Button>
+              <Button variant="outline" className="min-h-11 bg-card" onClick={() => setHarnessOpen(true)}>
+                Run a harness
+              </Button>
               <div className="flex flex-wrap justify-center gap-2">
                 {WORKED_EXAMPLES.map((example) => (
                   <Button
@@ -173,11 +215,16 @@ export function BoardView({ ctx }: { ctx: AppContext }) {
                     data-gem={TYPE_GEM[plate.type]}
                     className="h-auto flex-col items-stretch gap-3 rounded-2xl border bg-card p-3 text-left text-sm font-normal whitespace-normal transition-colors duration-200 ease-(--ease-gem) hover:border-gem hover:bg-card hover:shadow-soft"
                     aria-labelledby={`plate-${plate.id}`}
-                    onClick={() => { setFace("board"); commit(applyInfra(withoutExamples(state), plate.name)); }}
+                    onClick={() => {
+                      setFace("board");
+                      commit(applyInfra(withoutExamples(state), plate.name));
+                    }}
                   >
                     <BoilerThumb id={plate.id} />
                     <span className="grid gap-0.5 px-1 pb-1">
-                      <span className="font-medium" id={`plate-${plate.id}`}>{plate.name}</span>
+                      <span className="font-medium" id={`plate-${plate.id}`}>
+                        {plate.name}
+                      </span>
                       <span className="text-xs text-muted-foreground">{plate.line}</span>
                     </span>
                   </Button>
@@ -186,10 +233,19 @@ export function BoardView({ ctx }: { ctx: AppContext }) {
             </div>
             {state.suggestions.type ? (
               <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-sm sm:col-span-2">
-                <p>Agent suggested this. {isAppType(state.suggestions.type.choice) ? TYPE_LABEL[state.suggestions.type.choice] : state.suggestions.type.choice}</p>
+                <p>
+                  Agent suggested this.{" "}
+                  {isAppType(state.suggestions.type.choice)
+                    ? TYPE_LABEL[state.suggestions.type.choice]
+                    : state.suggestions.type.choice}
+                </p>
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" size="sm" onClick={() => commit(applyDismiss(state, "type"))}>Dismiss</Button>
-                  <Button size="sm" onClick={() => commit(applyConfirm(state, "type"))}>Confirm</Button>
+                  <Button variant="outline" size="sm" onClick={() => commit(applyDismiss(state, "type"))}>
+                    Dismiss
+                  </Button>
+                  <Button size="sm" onClick={() => commit(applyConfirm(state, "type"))}>
+                    Confirm
+                  </Button>
                 </div>
               </div>
             ) : null}
@@ -206,17 +262,23 @@ export function BoardView({ ctx }: { ctx: AppContext }) {
   const sheets = ["app", "system", "connections", ...state.freehand.map((s) => s.id)];
   const onApp = state.activeSheet === "app";
   const showRun = onApp && face !== "board";
-  const runnable = state.items.some((i) => i.id.startsWith("ex-run-")) && (state.type === "website" || state.type === "webApp");
+  const runnable =
+    state.items.some((i) => i.id.startsWith("ex-run-")) && (state.type === "website" || state.type === "webApp");
   const caption = captionFor(state.activeSheet, state.items);
   const sheetNotes = state.items.filter((i) => i.sheet === state.activeSheet && i.text && !i.text.startsWith("Tweak"));
 
   return (
     <>
-      <section ref={typesRef} aria-label="App type" className="shrink-0">{typeChoices(orderedTypes(state.text), false)}</section>
+      <section ref={typesRef} aria-label="App type" className="shrink-0">
+        {typeChoices(orderedTypes(state.text), false)}
+      </section>
       <div className="flex min-h-0 flex-1 gap-3 max-md:flex-col">
         <section
           data-slot="primary-content"
-          className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10", full && "hidden")}
+          className={cn(
+            "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10",
+            full && "hidden",
+          )}
           data-lcv="preview"
           aria-label={!showRun ? "Canvas" : face === "code" ? "Code" : "Preview"}
         >
@@ -229,38 +291,96 @@ export function BoardView({ ctx }: { ctx: AppContext }) {
                   size="sm"
                   className="text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
                   aria-pressed={state.activeSheet === sheet}
-                  onClick={() => { setFace("board"); commit(applySheet(state, sheet)); }}
+                  onClick={() => {
+                    setFace("board");
+                    commit(applySheet(state, sheet));
+                  }}
                 >
                   <SheetIcon sheet={sheet} />
-                  {sheet === "app" ? "App" : sheet === "system" ? "System" : sheet === "connections" ? "Connections" : state.freehand.find((i) => i.id === sheet)?.title}
+                  {sheet === "app"
+                    ? "App"
+                    : sheet === "system"
+                      ? "System"
+                      : sheet === "connections"
+                        ? "Connections"
+                        : state.freehand.find((i) => i.id === sheet)?.title}
                 </Button>
               ))}
-              <Button variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label="Add a freehand sheet" onClick={() => commit(applyAddSheet(state))}><PlusIcon /></Button>
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                className="text-muted-foreground"
+                aria-label="Add a freehand sheet"
+                onClick={() => commit(applyAddSheet(state))}
+              >
+                <PlusIcon />
+              </Button>
             </div>
             <div className="flex min-h-8 items-center justify-between gap-3">
-              <p className="min-w-0 truncate text-xs text-muted-foreground" title={caption}>{caption}</p>
+              <p className="min-w-0 truncate text-xs text-muted-foreground" title={caption}>
+                {caption}
+              </p>
               {onApp ? (
-                <Segmented label="How to look at the app" value={face} options={[{ value: "board", label: "Board" }, { value: "code", label: "Code" }, { value: "preview", label: "Preview" }]} onChange={setFace} className="shrink-0" />
+                <Segmented
+                  label="How to look at the app"
+                  value={face}
+                  options={[
+                    { value: "board", label: "Board" },
+                    { value: "code", label: "Code" },
+                    { value: "preview", label: "Preview" },
+                  ]}
+                  onChange={setFace}
+                  className="shrink-0"
+                />
               ) : null}
             </div>
           </div>
           {showRun ? (
             runnable && (state.type === "website" || state.type === "webApp") ? (
-              <div className="min-h-0 flex-1 overflow-auto p-4"><RunView type={state.type} labels={frameLabels(state.type, state.items)} face={face === "code" ? "code" : "preview"} /></div>
+              <div className="min-h-0 flex-1 overflow-auto p-4">
+                <RunView
+                  type={state.type}
+                  labels={frameLabels(state.type, state.items)}
+                  face={face === "code" ? "code" : "preview"}
+                />
+              </div>
             ) : (
               <div className="grid flex-1 place-items-center p-6 text-center">
                 <div className="grid max-w-xs gap-1">
                   <p className="text-sm font-medium">{face === "code" ? "No code yet" : "No preview yet"}</p>
-                  <p className="text-sm text-muted-foreground">{face === "code" ? "Code the agent writes for this app shows up here." : "A preview of what the agent builds shows up here."}</p>
+                  <p className="text-sm text-muted-foreground">
+                    {face === "code"
+                      ? "Code the agent writes for this app shows up here."
+                      : "A preview of what the agent builds shows up here."}
+                  </p>
                 </div>
               </div>
             )
           ) : narrow && role !== "tablet" ? (
             <div className="flex min-h-0 flex-1 flex-col">
-              <CanvasPane sheet={state.activeSheet} type={state.type} items={state.items} ink={ink} paper={paper} appearance={appearance} readOnly files={state.files} onItems={() => {}} />
-              <ul className="grid max-h-40 shrink-0 content-start gap-2 overflow-auto border-t p-3 text-sm" aria-label="Notes on this sheet">
-                {sheetNotes.length === 0 ? <li className="text-muted-foreground">Notes you add on this sheet show up here.</li> : null}
-                {sheetNotes.map((i) => <li key={i.id} className="rounded-lg border bg-background px-3 py-2">{i.text}</li>)}
+              <CanvasPane
+                sheet={state.activeSheet}
+                type={state.type}
+                items={state.items}
+                ink={ink}
+                paper={paper}
+                appearance={appearance}
+                readOnly
+                files={state.files}
+                onItems={() => {}}
+              />
+              <ul
+                className="grid max-h-40 shrink-0 content-start gap-2 overflow-auto border-t p-3 text-sm"
+                aria-label="Notes on this sheet"
+              >
+                {sheetNotes.length === 0 ? (
+                  <li className="text-muted-foreground">Notes you add on this sheet show up here.</li>
+                ) : null}
+                {sheetNotes.map((i) => (
+                  <li key={i.id} className="rounded-lg border bg-background px-3 py-2">
+                    {i.text}
+                  </li>
+                ))}
               </ul>
             </div>
           ) : (
@@ -279,7 +399,16 @@ export function BoardView({ ctx }: { ctx: AppContext }) {
               onItems={(items) => {
                 const sheet = state.activeSheet;
                 const drawn = items.filter((i) => !i.id.startsWith("ex-"));
-                setState((cur) => cur.activeSheet !== sheet ? cur : withUsedFiles(applySetItems(cur, sheet, [...cur.items.filter((i) => i.sheet === sheet && i.id.startsWith("ex-")), ...drawn]).state));
+                setState((cur) =>
+                  cur.activeSheet !== sheet
+                    ? cur
+                    : withUsedFiles(
+                        applySetItems(cur, sheet, [
+                          ...cur.items.filter((i) => i.sheet === sheet && i.id.startsWith("ex-")),
+                          ...drawn,
+                        ]).state,
+                      ),
+                );
               }}
             />
           )}
@@ -294,36 +423,72 @@ export function BoardView({ ctx }: { ctx: AppContext }) {
             aria-valuemax={440}
             aria-valuenow={sidebarPx}
             tabIndex={0}
-            onKeyDown={(e) => { if (e.key === "ArrowLeft") setSidebarPx((v) => clampSidebar(v + 16)); if (e.key === "ArrowRight") setSidebarPx((v) => clampSidebar(v - 16)); }}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowLeft") setSidebarPx((v) => clampSidebar(v + 16));
+              if (e.key === "ArrowRight") setSidebarPx((v) => clampSidebar(v - 16));
+            }}
             onPointerDown={(e) => {
               const [startX, start] = [e.clientX, sidebarPx];
               const move = (p: PointerEvent) => setSidebarPx(clampSidebar(start + (startX - p.clientX)));
-              const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); };
+              const up = () => {
+                window.removeEventListener("pointermove", move);
+                window.removeEventListener("pointerup", up);
+              };
               window.addEventListener("pointermove", move);
               window.addEventListener("pointerup", up);
             }}
           />
         ) : null}
         {sidebarOpen ? (
-          <div className={cn("sidebar-drawer flex min-h-0 shrink-0 max-md:w-full", full && "flex-1 max-md:h-auto")} style={{ width: narrow || full ? undefined : sidebarPx }}>
+          <div
+            className={cn("sidebar-drawer flex min-h-0 shrink-0 max-md:w-full", full && "flex-1 max-md:h-auto")}
+            style={{ width: narrow || full ? undefined : sidebarPx }}
+          >
             {agentOpen ? (
-              <RunnerPanel handoff={handoffOf(state).json} images={boardImages(state)} prompt={state.text} full={agentFull} deviceRole={role} onFull={setAgentFull} onBoard={onBoard} />
+              <RunnerPanel
+                handoff={handoffOf(state).json}
+                images={boardImages(state)}
+                prompt={state.text}
+                full={agentFull}
+                deviceRole={role}
+                onFull={setAgentFull}
+                onBoard={onBoard}
+              />
             ) : (
               <QuestionsSidebar
                 state={state}
                 onAnswer={(id, c, by) => commit(applyAnswer(state, id, c, by))}
                 onWords={(id, t) => commit(applyWords(state, id, t))}
-                onWordsDone={(id, t) => { const w = applyWords(state, id, t); commit(!w.state.answers[id] && t.trim() ? applyAnswer(w.state, id, "words", "human") : w); }}
+                onWordsDone={(id, t) => {
+                  const w = applyWords(state, id, t);
+                  commit(!w.state.answers[id] && t.trim() ? applyAnswer(w.state, id, "words", "human") : w);
+                }}
                 onAsk={(c) => commit(applyAsk(state, c))}
                 onConfirm={(c) => commit(applyConfirm(state, c))}
                 onDismiss={(c) => commit(applyDismiss(state, c))}
                 onDecide={(c, ch, by) => commit(applyDecide(state, c, ch, by))}
-                onBoard={(c, t) => commit(applyDismiss(applyAddItem(state, state.activeSheet, { kind: "note", text: t, at: { x: 48, y: 48 } }).state, c))}
+                onBoard={(c, t) =>
+                  commit(
+                    applyDismiss(
+                      applyAddItem(state, state.activeSheet, { kind: "note", text: t, at: { x: 48, y: 48 } }).state,
+                      c,
+                    ),
+                  )
+                }
                 onReview={() => commit(applyFlow(state, "REVIEW"))}
                 onHandoff={() => commit(applyFlow(state, "HANDOFF"))}
                 onEdit={() => commit(applyFlow(state, "EDIT"))}
-                onClear={() => { setUndo(state); setState(emptySnapshot()); setStatus("Session cleared."); }}
-                onCopy={(t) => void navigator.clipboard.writeText(t).then(() => setStatus("Copied."), () => setStatus("Copy did not finish."))}
+                onClear={() => {
+                  setUndo(state);
+                  setState(emptySnapshot());
+                  setStatus("Session cleared.");
+                }}
+                onCopy={(t) =>
+                  void navigator.clipboard.writeText(t).then(
+                    () => setStatus("Copied."),
+                    () => setStatus("Copy did not finish."),
+                  )
+                }
                 onDownload={downloadText}
               />
             )}

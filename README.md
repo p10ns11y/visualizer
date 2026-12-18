@@ -51,11 +51,11 @@ After a turn finishes, the ACP process and its session stay open. A follow-up is
 
 Routing does not go through workflow-liturgy. Liturgy has no routing row for flowingstack, so a trial guessed that route at about 1.05M tokens (about $0.72) ([ensembly#122](https://github.com/thecuriousts/ensembly/issues/122)). This prototype routes straight through the harness router. The router decides the canvas and which decisions to show. It is one interface, so a later SI can replace the rules. Role routing is fixed:
 
-| Role | Target | Owns |
-| :--- | :--- | :--- |
-| Visual | Gemini 4 Neon | Workflow graph, canvas rendering, and the affected-area diagram. |
-| Engineering | Grok 4.7 | Compiler-facing logic, diff computation, and the decision document. |
-| Review | Claude Agent | Review of what the SI proposes, and only the items that need a person's signature. |
+| Role        | Target        | Owns                                                                               |
+| :---------- | :------------ | :--------------------------------------------------------------------------------- |
+| Visual      | Gemini 4 Neon | Workflow graph, canvas rendering, and the affected-area diagram.                   |
+| Engineering | Grok 4.7      | Compiler-facing logic, diff computation, and the decision document.                |
+| Review      | Claude Agent  | Review of what the SI proposes, and only the items that need a person's signature. |
 
 The same screen also offers Claude Code on mac-mini and the local Grok TUI.
 
@@ -96,19 +96,19 @@ flowchart LR
 
 ## Docs
 
-| Path | What it holds |
-| :--- | :--- |
-| [docs/handoff/](docs/handoff/README.md) | The handoff pack: problem, outcomes, specs, mechanics, design system, build prompts, decisions and credits |
-| [docs/decisions/](docs/decisions/005-dynamic-ui-catalog.md) | Accepted decisions [005](docs/decisions/005-dynamic-ui-catalog.md) (dynamic UI catalog) and [007](docs/decisions/007-local-library-refs.md) (local library refs) |
-| [docs/design/](docs/design/TOKENS.md) | [TOKENS.md](docs/design/TOKENS.md), [DESIGN-SYSTEM.md](docs/design/DESIGN-SYSTEM.md), [TOKEN-LAYER-PLAN.md](docs/design/TOKEN-LAYER-PLAN.md) and the [design references](docs/design/refs/README.md) |
-| [docs/diagrams/](docs/diagrams/) | The token diagram and the gem palette images |
-| [docs/REMIX.md](docs/REMIX.md) | How this build remixed the Grok Build board (#95) and the Gemini Hydrogen app (#94) |
-| [docs/design/UI-STATES.md](docs/design/UI-STATES.md) | Every UI state machine, and the bugs found by walking them |
-| [docs/behavior/](docs/behavior/README.md) | Cited behavior inventory, feature specs, and the three saved statecharts |
-| [docs/GAPS.md](docs/GAPS.md) | Defaults chosen while building the board, and what is still open |
-| [docs/TECH-CHOICES.md](docs/TECH-CHOICES.md) | Provenance of the tech choices |
-| [agent-patterns/adaptate.md](agent-patterns/adaptate.md) | How adaptate validates boundary input |
-| [CREDITS.md](CREDITS.md) | Credits at the repo root |
+| Path                                                        | What it holds                                                                                                                                                                                        |
+| :---------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [docs/handoff/](docs/handoff/README.md)                     | The handoff pack: problem, outcomes, specs, mechanics, design system, build prompts, decisions and credits                                                                                           |
+| [docs/decisions/](docs/decisions/005-dynamic-ui-catalog.md) | Accepted decisions [005](docs/decisions/005-dynamic-ui-catalog.md) (dynamic UI catalog) and [007](docs/decisions/007-local-library-refs.md) (local library refs)                                     |
+| [docs/design/](docs/design/TOKENS.md)                       | [TOKENS.md](docs/design/TOKENS.md), [DESIGN-SYSTEM.md](docs/design/DESIGN-SYSTEM.md), [TOKEN-LAYER-PLAN.md](docs/design/TOKEN-LAYER-PLAN.md) and the [design references](docs/design/refs/README.md) |
+| [docs/diagrams/](docs/diagrams/)                            | The token diagram and the gem palette images                                                                                                                                                         |
+| [docs/REMIX.md](docs/REMIX.md)                              | How this build remixed the Grok Build board (#95) and the Gemini Hydrogen app (#94)                                                                                                                  |
+| [docs/design/UI-STATES.md](docs/design/UI-STATES.md)        | Every UI state machine, and the bugs found by walking them                                                                                                                                           |
+| [docs/behavior/](docs/behavior/README.md)                   | Cited behavior inventory, feature specs, and the three saved statecharts                                                                                                                             |
+| [docs/GAPS.md](docs/GAPS.md)                                | Defaults chosen while building the board, and what is still open                                                                                                                                     |
+| [docs/TECH-CHOICES.md](docs/TECH-CHOICES.md)                | Provenance of the tech choices                                                                                                                                                                       |
+| [agent-patterns/adaptate.md](agent-patterns/adaptate.md)    | How adaptate validates boundary input                                                                                                                                                                |
+| [CREDITS.md](CREDITS.md)                                    | Credits at the repo root                                                                                                                                                                             |
 
 ## Checks
 

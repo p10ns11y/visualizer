@@ -258,7 +258,13 @@ function isAcp(value: unknown): value is Acp {
 function isPlainSnapshot(raw: unknown): raw is Snapshot {
   if (typeof raw !== "object" || raw === null) return false;
   const value = raw as Partial<Snapshot>;
-  return value.version === 1 && isFlow(value.flow) && isAssist(value.assist) && isAcp(value.acp) && Array.isArray(value.items);
+  return (
+    value.version === 1 &&
+    isFlow(value.flow) &&
+    isAssist(value.assist) &&
+    isAcp(value.acp) &&
+    Array.isArray(value.items)
+  );
 }
 
 function isPersistedBoard(raw: unknown): raw is { status: string; context: BoardContext; value: Regions } {

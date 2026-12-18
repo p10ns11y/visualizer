@@ -11,7 +11,12 @@ import type { HarnessCard } from "./features/runner/RunWorkspace";
 
 vi.mock("./features/board/CanvasPane", () => ({
   CanvasPane: (props: { penMode?: boolean; fitWidth?: boolean; readOnly?: boolean }) => (
-    <div data-testid="canvas" data-pen={String(props.penMode)} data-fit-width={String(props.fitWidth)} data-read-only={String(props.readOnly)} />
+    <div
+      data-testid="canvas"
+      data-pen={String(props.penMode)}
+      data-fit-width={String(props.fitWidth)}
+      data-read-only={String(props.readOnly)}
+    />
   ),
 }));
 
@@ -54,7 +59,11 @@ describe("mobile continues a flow started elsewhere", () => {
     expect(within(chips).getByRole("button", { name: "Review" })).toBeTruthy();
     const box = screen.getByRole("textbox", { name: "Tell the board" });
     await user.type(box, "rev");
-    expect(within(chips).getAllByRole("button").map((b) => b.textContent)).toEqual(["Review"]);
+    expect(
+      within(chips)
+        .getAllByRole("button")
+        .map((b) => b.textContent),
+    ).toEqual(["Review"]);
     expect(screen.getByText(/Enter adds this as a note on/)).toBeTruthy();
     await user.type(box, "iew");
     expect(screen.getByText("Enter runs this.")).toBeTruthy();
@@ -76,7 +85,9 @@ describe("mobile continues a flow started elsewhere", () => {
     await waitFor(() => expect(screen.getByText(/Note added to System: queue\./)).toBeTruthy());
     await user.type(box, "/");
     await waitFor(() => expect(screen.getByRole("option", { name: /Review/, hidden: true })).toBeTruthy());
-    expect(screen.getAllByRole("option", { hidden: true }).map((option) => option.textContent)).toContain("Note to Connections");
+    expect(screen.getAllByRole("option", { hidden: true }).map((option) => option.textContent)).toContain(
+      "Note to Connections",
+    );
   });
 
   it("resumes the stored session and applies one small tweak by command", async () => {
@@ -135,7 +146,12 @@ describe("tablet canvas", () => {
 });
 
 function media(matching: string[]) {
-  return (query: string) => ({ matches: matching.includes(query), media: query, addEventListener() {}, removeEventListener() {} });
+  return (query: string) => ({
+    matches: matching.includes(query),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  });
 }
 
 describe("voice confirmation on screen", () => {
@@ -277,7 +293,9 @@ describe("runner panel", () => {
     );
     render(<RunnerPanel handoff="{}" />);
     await screen.findByRole("button", { name: "Start Replay" });
-    frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "replay", label: "Replay", session: ran("finished") })) });
+    frames[0]?.onmessage?.({
+      data: JSON.stringify(state({ agent: "replay", label: "Replay", session: ran("finished") })),
+    });
     // Plain AG-UI events between snapshots change nothing on their own.
     frames[0]?.onmessage?.({ data: JSON.stringify({ type: "RUN_FINISHED", threadId: "replay-1", runId: "r" }) });
     expect(await screen.findByRole("button", { name: "Run again" })).toBeTruthy();
@@ -291,7 +309,10 @@ describe("runner panel", () => {
 
   it("keeps a follow-up box on an open thread, and says when the session has ended", async () => {
     const frames: { onmessage?: (message: { data: string }) => void }[] = [];
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay"], harnesses: [] }) }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay"], harnesses: [] }) }),
+    );
     vi.stubGlobal(
       "EventSource",
       class {
@@ -316,7 +337,11 @@ describe("runner panel", () => {
     expect(screen.getByRole("button", { name: "New session" })).toBeTruthy();
     expect(screen.getByText("Finished. Send a follow-up in this session.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
-    frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "sample-replay", label: "Replay", session: { ...ran("finished"), thread: "closed" } })) });
+    frames[0]?.onmessage?.({
+      data: JSON.stringify(
+        state({ agent: "sample-replay", label: "Replay", session: { ...ran("finished"), thread: "closed" } }),
+      ),
+    });
     expect(await screen.findByText("session ended, start new")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
     vi.unstubAllGlobals();
@@ -360,7 +385,11 @@ describe("runner panel", () => {
           nodes: [
             { id: "root", component: "Column", props: { children: ["t", "ask"] } },
             { id: "t", component: "Text", props: { text: "Plan: add a cache" } },
-            { id: "ask", component: "Approval", props: { requestId: "perm-9", kind: "write", title: "Write cache.ts", detail: "" } },
+            {
+              id: "ask",
+              component: "Approval",
+              props: { requestId: "perm-9", kind: "write", title: "Write cache.ts", detail: "" },
+            },
           ],
         },
         { surfaceId: "bad", rootId: "root", nodes: [{ id: "root", component: "Iframe", props: {} }] },
@@ -392,7 +421,9 @@ describe("runner panel", () => {
     const user = userEvent.setup();
     render(<RunnerPanel handoff="{}" />);
     await screen.findByRole("button", { name: "Start Replay" });
-    frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "replay", label: "Replay", session: ran("finished") })) });
+    frames[0]?.onmessage?.({
+      data: JSON.stringify(state({ agent: "replay", label: "Replay", session: ran("finished") })),
+    });
     const picker = await screen.findByRole("radiogroup", { name: "Agent" });
     await user.click(within(picker).getByRole("radio", { name: "Claude" }));
     const start = fetchMock.mock.calls.find(([path]) => path === "/runner/start");
@@ -401,10 +432,42 @@ describe("runner panel", () => {
   });
 
   const cards: HarnessCard[] = [
-    { id: "claude-agent", label: "Claude Agent", place: "review", detail: "Claude via claude-agent-acp here.", reach: "installed", reason: "Installed. It does not say whether you are signed in until it runs.", role: "review" },
-    { id: "claude-mac-mini", label: "Claude Code", place: "mac-mini", detail: "The same Claude bridge, only on mac-mini.", reach: "missing", reason: "This machine is not mac-mini.", role: null },
-    { id: "grok-4-7", label: "Grok 4.7", place: "engineering", detail: "grok agent stdio here as engineering.", reach: "live", reason: "Installed and signed in.", role: "engineering" },
-    { id: "gemini-4-neon", label: "Gemini 4 Neon", place: "visual", detail: "Gemini CLI over ACP here as visual.", reach: "signed-out", reason: "Installed, but not signed in.", role: "visual" },
+    {
+      id: "claude-agent",
+      label: "Claude Agent",
+      place: "review",
+      detail: "Claude via claude-agent-acp here.",
+      reach: "installed",
+      reason: "Installed. It does not say whether you are signed in until it runs.",
+      role: "review",
+    },
+    {
+      id: "claude-mac-mini",
+      label: "Claude Code",
+      place: "mac-mini",
+      detail: "The same Claude bridge, only on mac-mini.",
+      reach: "missing",
+      reason: "This machine is not mac-mini.",
+      role: null,
+    },
+    {
+      id: "grok-4-7",
+      label: "Grok 4.7",
+      place: "engineering",
+      detail: "grok agent stdio here as engineering.",
+      reach: "live",
+      reason: "Installed and signed in.",
+      role: "engineering",
+    },
+    {
+      id: "gemini-4-neon",
+      label: "Gemini 4 Neon",
+      place: "visual",
+      detail: "Gemini CLI over ACP here as visual.",
+      reach: "signed-out",
+      reason: "Installed, but not signed in.",
+      role: "visual",
+    },
   ];
 
   function servePicker(start: { ok: boolean; error?: string } = { ok: true }) {
@@ -458,7 +521,11 @@ describe("runner panel", () => {
     card.focus();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => path === "/runner/start")).toBe(true));
-    act(() => frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "grok-4-7", label: "Grok 4.7 · live", session: ran("idle") })) }));
+    act(() =>
+      frames[0]?.onmessage?.({
+        data: JSON.stringify(state({ agent: "grok-4-7", label: "Grok 4.7 · live", session: ran("idle") })),
+      }),
+    );
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Prompt" })));
     vi.unstubAllGlobals();
   });
@@ -469,7 +536,11 @@ describe("runner panel", () => {
     render(<RunnerPanel handoff="{}" />);
     (await screen.findByRole("button", { name: "Replay" })).focus();
     await user.keyboard("{Enter}");
-    act(() => frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "sample-replay", label: "Replay", session: ran("running") })) }));
+    act(() =>
+      frames[0]?.onmessage?.({
+        data: JSON.stringify(state({ agent: "sample-replay", label: "Replay", session: ran("running") })),
+      }),
+    );
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Replay" })));
     vi.unstubAllGlobals();
   });
@@ -583,7 +654,10 @@ describe("board box routing and pill menu", () => {
         stop() {}
       },
     );
-    vi.stubGlobal("speechSynthesis", { cancel() {}, speak: (utterance: { text: string }) => spoken.push(utterance.text) });
+    vi.stubGlobal("speechSynthesis", {
+      cancel() {},
+      speak: (utterance: { text: string }) => spoken.push(utterance.text),
+    });
     vi.stubGlobal(
       "SpeechSynthesisUtterance",
       class {
@@ -595,7 +669,9 @@ describe("board box routing and pill menu", () => {
     render(<App />);
     await user.click(screen.getByRole("button", { name: "Talk" }));
     const said = (words: string) =>
-      act(() => heard[0]?.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: words }], { isFinal: true })] }));
+      act(() =>
+        heard[0]?.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: words }], { isFinal: true })] }),
+      );
     said("cache layer on System");
     await waitFor(() => expect(screen.getByText(/Note added to System: cache layer\./)).toBeTruthy());
     said("shorter checkout");
@@ -615,7 +691,9 @@ describe("board box routing and pill menu", () => {
     const pill = await within(box).findByText("Note to System");
     await user.click(pill);
     const commandMenu = () => {
-      const node = document.querySelector<HTMLElement>('[data-slot="popover-content"][aria-label="Command"][data-open]');
+      const node = document.querySelector<HTMLElement>(
+        '[data-slot="popover-content"][aria-label="Command"][data-open]',
+      );
       if (!node) throw new Error("command menu is not open");
       return node;
     };

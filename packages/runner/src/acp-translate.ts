@@ -38,7 +38,11 @@ const MessageChunk = z.object({
 });
 const ToolUpdate = z.object({ sessionUpdate: z.literal("tool_call") }).extend(ToolCall.shape);
 const ToolStatus = z.object({ sessionUpdate: z.literal("tool_call_update") }).extend(ToolCall.shape);
-const PlanEntry = z.object({ content: z.string().optional(), status: z.string().optional(), priority: z.string().optional() });
+const PlanEntry = z.object({
+  content: z.string().optional(),
+  status: z.string().optional(),
+  priority: z.string().optional(),
+});
 const PlanUpdate = z.object({
   sessionUpdate: z.literal("plan"),
   entries: z.array(PlanEntry).optional(),
@@ -68,7 +72,6 @@ function debugUpdate(name: string): unknown[] {
   return [{ type: "ACP_DEBUG", message: `ACP update: ${name}` }];
 }
 
-
 const Notification = z.object({ method: z.literal("session/update"), params: z.object({ update: z.unknown() }) });
 
 const PermissionRequest = z.object({
@@ -80,7 +83,13 @@ const PermissionRequest = z.object({
   }),
 });
 
-export type Permission = { rpcId: string | number; requestId: string; toolCallId: string; allowId?: string; rejectId?: string };
+export type Permission = {
+  rpcId: string | number;
+  requestId: string;
+  toolCallId: string;
+  allowId?: string;
+  rejectId?: string;
+};
 
 export function toolCallIdOf(message: unknown): string | undefined {
   const note = Notification.safeParse(message);
@@ -214,7 +223,12 @@ export function createAcpTranslator(runId: () => string) {
         return {
           events: [
             ...endMessage(),
-            { type: "TOOL_CALL_START", toolCallId: tool.data.toolCallId, title: tool.data.title ?? tool.data.toolCallId, kind: approvalKind(tool.data.kind) },
+            {
+              type: "TOOL_CALL_START",
+              toolCallId: tool.data.toolCallId,
+              title: tool.data.title ?? tool.data.toolCallId,
+              kind: approvalKind(tool.data.kind),
+            },
             ...diffSurface(tool.data.content),
           ],
         };
@@ -227,10 +241,18 @@ export function createAcpTranslator(runId: () => string) {
         const title = titles.get(status.data.toolCallId);
         titles.delete(status.data.toolCallId);
         const ended = status.data.status === "completed" ? "done" : "failed";
-        return { events: [...surface, { type: "TOOL_CALL_END", toolCallId: status.data.toolCallId, status: ended, ...(title ? { title } : {}) }] };
+        return {
+          events: [
+            ...surface,
+            { type: "TOOL_CALL_END", toolCallId: status.data.toolCallId, status: ended, ...(title ? { title } : {}) },
+          ],
+        };
       }
       const thought = NamedUpdate.safeParse(raw);
-      if (thought.success && (thought.data.sessionUpdate === "agent_thought_chunk" || thought.data.sessionUpdate === "user_message_chunk")) {
+      if (
+        thought.success &&
+        (thought.data.sessionUpdate === "agent_thought_chunk" || thought.data.sessionUpdate === "user_message_chunk")
+      ) {
         return { events: debugUpdate(thought.data.sessionUpdate) };
       }
       const plan = PlanUpdate.safeParse(raw);

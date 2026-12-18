@@ -97,19 +97,35 @@ export function reduce(session: Session, event: AgUiEvent): Session {
     case "TEXT_MESSAGE_CONTENT": {
       const known = session.messages.some((m) => m.id === event.messageId);
       const messages = known ? session.messages : [...session.messages, { id: event.messageId, text: "", done: false }];
-      return { ...session, messages: messages.map((m) => (m.id === event.messageId ? { ...m, text: m.text + event.delta } : m)) };
+      return {
+        ...session,
+        messages: messages.map((m) => (m.id === event.messageId ? { ...m, text: m.text + event.delta } : m)),
+      };
     }
     case "TEXT_MESSAGE_END":
       return {
         ...session,
-        messages: session.messages.map((m) => (m.id === event.messageId ? { ...m, text: stripTrailingNextOnPath(m.text), done: true } : m)),
+        messages: session.messages.map((m) =>
+          m.id === event.messageId ? { ...m, text: stripTrailingNextOnPath(m.text), done: true } : m,
+        ),
       };
     case "TOOL_CALL_START":
       return session.tools.some((t) => t.id === event.toolCallId)
         ? session
-        : { ...session, tools: [...session.tools, { id: event.toolCallId, title: event.title, kind: event.kind, status: "running" }] };
+        : {
+            ...session,
+            tools: [
+              ...session.tools,
+              { id: event.toolCallId, title: event.title, kind: event.kind, status: "running" },
+            ],
+          };
     case "TOOL_CALL_END":
-      return { ...session, tools: session.tools.map((t) => (t.id === event.toolCallId ? { ...t, status: event.status, title: event.title ?? t.title } : t)) };
+      return {
+        ...session,
+        tools: session.tools.map((t) =>
+          t.id === event.toolCallId ? { ...t, status: event.status, title: event.title ?? t.title } : t,
+        ),
+      };
     case "APPROVAL_REQUEST": {
       if (!isOpen(session) || session.approvals.some((a) => a.requestId === event.requestId)) return session;
       const decided = settlement(event.decision?.verdict);
@@ -121,7 +137,9 @@ export function reduce(session: Session, event: AgUiEvent): Session {
         ...(event.acpKind ? { acpKind: event.acpKind } : {}),
         state: decided.state,
         by: decided.by,
-        ...(event.decision ? { verdict: event.decision.verdict, lane: event.decision.lane, reason: event.decision.reason } : {}),
+        ...(event.decision
+          ? { verdict: event.decision.verdict, lane: event.decision.lane, reason: event.decision.reason }
+          : {}),
       };
       return { ...session, approvals: [...session.approvals, approval] };
     }
@@ -134,7 +152,9 @@ export function reduce(session: Session, event: AgUiEvent): Session {
             ...a,
             state: event.outcome,
             by: "person",
-            ...(event.decision ? { verdict: event.decision.verdict, lane: event.decision.lane, reason: event.decision.reason } : {}),
+            ...(event.decision
+              ? { verdict: event.decision.verdict, lane: event.decision.lane, reason: event.decision.reason }
+              : {}),
           };
         }),
       };
@@ -150,7 +170,10 @@ export function reduce(session: Session, event: AgUiEvent): Session {
     case "RUN_ERROR":
       return { ...session, errors: [...session.errors, event.message] };
     case "A2UI_SURFACE":
-      return { ...session, surfaces: [...session.surfaces.filter((s) => s.surfaceId !== event.surface.surfaceId), event.surface] };
+      return {
+        ...session,
+        surfaces: [...session.surfaces.filter((s) => s.surfaceId !== event.surface.surfaceId), event.surface],
+      };
     default: {
       const exhaustive: never = event;
       return exhaustive;

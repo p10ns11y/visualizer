@@ -55,7 +55,11 @@ const PIN_ID = /^(runner|board|github|cloud|routine|bot|pulse|decision|note):[^\
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-export function resolveDataDir(env: NodeJS.ProcessEnv = process.env, platform = process.platform, home?: string): string {
+export function resolveDataDir(
+  env: NodeJS.ProcessEnv = process.env,
+  platform = process.platform,
+  home?: string,
+): string {
   if (env.VISUALIZER_DATA_DIR) return env.VISUALIZER_DATA_DIR;
   const root = home ?? homedir();
   if (platform === "win32") return join(env.LOCALAPPDATA ?? join(root, "AppData", "Local"), "visualizer");
@@ -103,8 +107,17 @@ function dataDirOf(options: HistoryWriteOptions): string {
   return options.dataDir ?? resolveDataDir(options.env ?? process.env);
 }
 
-export async function appendHistoryLine(line: unknown, options: HistoryWriteOptions = {}): Promise<"written" | "rejected" | "failed"> {
-  const redacted = redactForRecord(line, options.env ?? process.env, options.home ?? homedir(), options.username ?? userInfo().username, options.hosts ?? {});
+export async function appendHistoryLine(
+  line: unknown,
+  options: HistoryWriteOptions = {},
+): Promise<"written" | "rejected" | "failed"> {
+  const redacted = redactForRecord(
+    line,
+    options.env ?? process.env,
+    options.home ?? homedir(),
+    options.username ?? userInfo().username,
+    options.hosts ?? {},
+  );
   let text: string;
   try {
     const encoded = JSON.stringify(redacted);
@@ -120,7 +133,9 @@ export async function appendHistoryLine(line: unknown, options: HistoryWriteOpti
   const bytes = encoder.encode(text);
   const admitted = await admitJson(bytes, (value) => {
     const parsed = historyLineSchema.safeParse(value);
-    return parsed.success ? { ok: true as const, value: parsed.data } : { ok: false as const, reason: "History line does not match the schema." };
+    return parsed.success
+      ? { ok: true as const, value: parsed.data }
+      : { ok: false as const, reason: "History line does not match the schema." };
   });
   if (!admitted.ok) {
     warn(options.log, "runner.rejected", admitted.reason);
@@ -146,10 +161,12 @@ export class HistoryLog {
   ) {}
 
   append(line: unknown): void {
-    this.#tail = this.#tail.then(() => appendHistoryLine(line, { ...this.options, log: this.log })).then(
-      () => undefined,
-      () => undefined,
-    );
+    this.#tail = this.#tail
+      .then(() => appendHistoryLine(line, { ...this.options, log: this.log }))
+      .then(
+        () => undefined,
+        () => undefined,
+      );
   }
 
   flush(): Promise<void> {
@@ -166,7 +183,10 @@ function inDayRange(at: string, from: string, to: string): boolean {
   return day >= from && day <= to;
 }
 
-function loadHistoryLines(dataDir: string, range?: { from: string; to: string }): { lines: HistoryLine[]; partial: HistoryPartial[] } {
+function loadHistoryLines(
+  dataDir: string,
+  range?: { from: string; to: string },
+): { lines: HistoryLine[]; partial: HistoryPartial[] } {
   const dir = join(dataDir, "history");
   if (!existsSync(dir)) return { lines: [], partial: [{ source: "runner", reason: "history is missing" }] };
   let names: string[];
@@ -228,9 +248,11 @@ export function readPins(dataDir: string): { ids: Set<string>; partial: HistoryP
   if (!existsSync(file)) return { ids: new Set(), partial: [] };
   try {
     const parsed: unknown = JSON.parse(readFileSync(file, "utf8"));
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return { ids: new Set(), partial: [{ source: "runner", reason: "pins could not be read" }] };
+    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed))
+      return { ids: new Set(), partial: [{ source: "runner", reason: "pins could not be read" }] };
     const ids = (parsed as { ids?: unknown }).ids;
-    if (!Array.isArray(ids)) return { ids: new Set(), partial: [{ source: "runner", reason: "pins could not be read" }] };
+    if (!Array.isArray(ids))
+      return { ids: new Set(), partial: [{ source: "runner", reason: "pins could not be read" }] };
     const kept = new Set<string>();
     for (const id of ids) {
       if (typeof id === "string" && PIN_ID.test(id)) kept.add(id);
@@ -241,7 +263,12 @@ export function readPins(dataDir: string): { ids: Set<string>; partial: HistoryP
   }
 }
 
-export function savePin(dataDir: string, id: string, pinned: boolean, log?: HistoryWriteOptions["log"]): "written" | "failed" {
+export function savePin(
+  dataDir: string,
+  id: string,
+  pinned: boolean,
+  log?: HistoryWriteOptions["log"],
+): "written" | "failed" {
   if (!PIN_ID.test(id)) {
     warn(log, "runner.rejected", "Pin does not match the schema.");
     return "failed";
@@ -265,16 +292,21 @@ export function savePin(dataDir: string, id: string, pinned: boolean, log?: Hist
 
 const pinSchema = {
   check(value: unknown): { ok: true; value: { id: string; pinned: boolean } } | { ok: false; reason: string } {
-    if (typeof value !== "object" || value === null || Array.isArray(value)) return { ok: false, reason: "Pin does not match the schema." };
+    if (typeof value !== "object" || value === null || Array.isArray(value))
+      return { ok: false, reason: "Pin does not match the schema." };
     const record = value as { id?: unknown; pinned?: unknown };
     const keys = Object.keys(record);
-    if (keys.length !== 2 || !keys.includes("id") || !keys.includes("pinned")) return { ok: false, reason: "Pin does not match the schema." };
-    if (typeof record.id !== "string" || !PIN_ID.test(record.id) || typeof record.pinned !== "boolean") return { ok: false, reason: "Pin does not match the schema." };
+    if (keys.length !== 2 || !keys.includes("id") || !keys.includes("pinned"))
+      return { ok: false, reason: "Pin does not match the schema." };
+    if (typeof record.id !== "string" || !PIN_ID.test(record.id) || typeof record.pinned !== "boolean")
+      return { ok: false, reason: "Pin does not match the schema." };
     return { ok: true, value: { id: record.id, pinned: record.pinned } };
   },
 };
 
-export async function admitPin(bytes: Uint8Array): Promise<{ ok: true; value: { id: string; pinned: boolean } } | { ok: false; reason: string }> {
+export async function admitPin(
+  bytes: Uint8Array,
+): Promise<{ ok: true; value: { id: string; pinned: boolean } } | { ok: false; reason: string }> {
   return admitJson(bytes, (value) => pinSchema.check(value));
 }
 
@@ -288,7 +320,11 @@ function applyPin(event: HistoryEvent, pinned: boolean): HistoryEvent {
   return next;
 }
 
-function finishEvents(events: HistoryEvent[], paths: HistoryPaths, partial: HistoryPartial[]): { events: HistoryEvent[]; partial: HistoryPartial[] } {
+function finishEvents(
+  events: HistoryEvent[],
+  paths: HistoryPaths,
+  partial: HistoryPartial[],
+): { events: HistoryEvent[]; partial: HistoryPartial[] } {
   const pins = readPins(dataDirOf(paths));
   const kept: HistoryEvent[] = [];
   const extra = [...partial, ...pins.partial];
@@ -303,7 +339,11 @@ function finishEvents(events: HistoryEvent[], paths: HistoryPaths, partial: Hist
   return { events: kept, partial: extra };
 }
 
-function readText(file: string | undefined, source: string, label: string): { text?: string; partial: HistoryPartial[] } {
+function readText(
+  file: string | undefined,
+  source: string,
+  label: string,
+): { text?: string; partial: HistoryPartial[] } {
   if (!file) return { partial: [{ source, reason: `${label} is not configured` }] };
   try {
     if (!existsSync(file)) return { partial: [{ source, reason: `${label} is missing` }] };
@@ -317,7 +357,10 @@ function readDecisions(file: string | undefined): HistoryRead {
   const read = readText(file, "decision", "decision source");
   if (read.text === undefined) return { events: [], partial: read.partial };
   const trimmed = read.text.trim();
-  const mapped = file?.endsWith(".jsonl") || trimmed.startsWith("{") ? mapDecisionRecordLog(read.text) : mapDecisionMarkdown(read.text);
+  const mapped =
+    file?.endsWith(".jsonl") || trimmed.startsWith("{")
+      ? mapDecisionRecordLog(read.text)
+      : mapDecisionMarkdown(read.text);
   return mapped;
 }
 
@@ -362,7 +405,13 @@ function readServer(source: ServerSource, paths: HistoryPaths, range: { from: st
 }
 
 function redactText(value: string, options: HistoryWriteOptions): string {
-  const next = redactForRecord(value, options.env ?? process.env, options.home ?? homedir(), options.username ?? userInfo().username, options.hosts ?? {});
+  const next = redactForRecord(
+    value,
+    options.env ?? process.env,
+    options.home ?? homedir(),
+    options.username ?? userInfo().username,
+    options.hosts ?? {},
+  );
   return typeof next === "string" ? next : value;
 }
 
@@ -370,7 +419,10 @@ function redactEvent(event: HistoryEvent, options: HistoryWriteOptions): History
   const next: HistoryEvent = {
     ...event,
     title: redactText(event.title, options),
-    links: event.links.map((link) => ({ label: redactText(link.label, options), href: redactText(link.href, options) })),
+    links: event.links.map((link) => ({
+      label: redactText(link.label, options),
+      href: redactText(link.href, options),
+    })),
   };
   if (event.summary !== undefined) next.summary = redactText(event.summary, options);
   if (event.actor !== undefined) next.actor = redactText(event.actor, options);
@@ -452,7 +504,12 @@ function bundleTurns(events: readonly HistoryEvent[]): HistoryTurn[] {
   return turns;
 }
 
-export function readThread(id: string, cursor: string | undefined, paths: HistoryPaths = {}, page = HISTORY_THREAD_PAGE): HistoryThread {
+export function readThread(
+  id: string,
+  cursor: string | undefined,
+  paths: HistoryPaths = {},
+  page = HISTORY_THREAD_PAGE,
+): HistoryThread {
   if (!THREAD_ID.test(id)) return { id: "", turns: [], partial: [{ source: "runner", reason: "thread is missing" }] };
   const loaded = loadHistoryLines(dataDirOf(paths));
   const mapped = mapRunnerLines(loaded.lines.filter((line) => line.threadId === id));
@@ -462,7 +519,11 @@ export function readThread(id: string, cursor: string | undefined, paths: Histor
   if (cursor) {
     const at = turns.findIndex((turn) => turn.id === cursor);
     if (at < 0 || cursor.length > 300 || cursor.includes("/") || cursor.includes("\\")) {
-      return { id, turns: [], partial: [...finished.partial, { source: "runner", reason: "cursor is not in this thread" }] };
+      return {
+        id,
+        turns: [],
+        partial: [...finished.partial, { source: "runner", reason: "cursor is not in this thread" }],
+      };
     }
     start = at + 1;
   }

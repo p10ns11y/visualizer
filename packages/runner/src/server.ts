@@ -6,7 +6,17 @@ import { MODES, type Adapter, type Mode, type PromptImage } from "./adapter";
 import { toAgUi, type AgUiFrame } from "./agui";
 import { shotPath } from "./capture";
 import { REPLAY_ID, isHarnessId, type HarnessCard } from "./harness";
-import { admitPin, collectHistory, HistoryLog, isDay, readThread, resolveDataDir, savePin, withinHistoryRange, type HistoryPaths } from "./history";
+import {
+  admitPin,
+  collectHistory,
+  HistoryLog,
+  isDay,
+  readThread,
+  resolveDataDir,
+  savePin,
+  withinHistoryRange,
+  type HistoryPaths,
+} from "./history";
 import { Runner, type LogEntry } from "./runner";
 
 export type AdapterFactory = () => Adapter;
@@ -15,16 +25,28 @@ const Start = z.object({ agent: z.string().min(1), mode: z.enum(MODES).optional(
 const Prompt = z.object({
   text: z.string().min(1).max(20000),
   images: z
-    .array(z.object({ mimeType: z.string().regex(/^image\/(png|jpeg|gif|webp)$/), data: z.string().regex(/^[A-Za-z0-9+/=]+$/).max(2_800_000) }))
+    .array(
+      z.object({
+        mimeType: z.string().regex(/^image\/(png|jpeg|gif|webp)$/),
+        data: z
+          .string()
+          .regex(/^[A-Za-z0-9+/=]+$/)
+          .max(2_800_000),
+      }),
+    )
     .max(8)
     .default([]),
 });
 const Answer = z.object({ requestId: z.string().min(1), allow: z.boolean() });
 
-export async function admitAnswer(bytes: Uint8Array): Promise<{ ok: true; requestId: string; allow: boolean } | { ok: false; reason: string }> {
+export async function admitAnswer(
+  bytes: Uint8Array,
+): Promise<{ ok: true; requestId: string; allow: boolean } | { ok: false; reason: string }> {
   const admitted = await admitJson(bytes, (value) => {
     const parsed = Answer.safeParse(value);
-    return parsed.success ? { ok: true, value: parsed.data } : { ok: false, reason: "Answer does not match the schema." };
+    return parsed.success
+      ? { ok: true, value: parsed.data }
+      : { ok: false, reason: "Answer does not match the schema." };
   });
   return admitted.ok ? { ok: true, requestId: admitted.value.requestId, allow: admitted.value.allow } : admitted;
 }
@@ -75,7 +97,11 @@ export type RunnerRoutes = {
   readonly runner: Runner | undefined;
 };
 
-export type RunnerCatalog = { harnesses?: () => Promise<readonly HarnessCard[]>; idleMs?: number; history?: HistoryPaths };
+export type RunnerCatalog = {
+  harnesses?: () => Promise<readonly HarnessCard[]>;
+  idleMs?: number;
+  history?: HistoryPaths;
+};
 
 const IDLE_MS = 10 * 60 * 1000;
 
@@ -86,7 +112,11 @@ export function listedAgents(names: readonly string[]): string[] {
   return ["grok", ...listed.slice(0, grokAt), ...listed.slice(grokAt + 1)];
 }
 
-export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: (entry: LogEntry) => void = () => {}, catalog: RunnerCatalog = {}): RunnerRoutes {
+export function createRunnerRoutes(
+  agents: Record<string, AdapterFactory>,
+  log: (entry: LogEntry) => void = () => {},
+  catalog: RunnerCatalog = {},
+): RunnerRoutes {
   let runner: Runner | undefined;
   let agent: string | undefined;
   let threadId = "";
@@ -108,7 +138,10 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
     };
   }
 
-  function recordLine(speaker: string, frame: AgUiFrame | { type: "PERSON_PROMPT"; text: string; imageCount: number }): void {
+  function recordLine(
+    speaker: string,
+    frame: AgUiFrame | { type: "PERSON_PROMPT"; text: string; imageCount: number },
+  ): void {
     if (!agent || !threadId) return;
     history.append({
       v: 1,
@@ -164,7 +197,13 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
 
   function state(): Record<string, unknown> {
     return runner
-      ? { threadId, agent, label: runner.label, session: { ...runner.session, turns: runner.turns, thread: runner.follow() }, rejected: runner.rejected }
+      ? {
+          threadId,
+          agent,
+          label: runner.label,
+          session: { ...runner.session, turns: runner.turns, thread: runner.follow() },
+          rejected: runner.rejected,
+        }
       : {};
   }
 
@@ -232,7 +271,9 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       if (runner.session.status !== "idle") return [409, { error: "Choose the mode before sending the handoff." }];
       const ok = runner.mode(input.data.mode);
       broadcast(stateFrame());
-      return ok ? [200, snapshot()] : [409, { error: "This agent cannot enforce that mode", offered: runner.session.offered }];
+      return ok
+        ? [200, snapshot()]
+        : [409, { error: "This agent cannot enforce that mode", offered: runner.session.offered }];
     }
     if (path === "/runner/stop") {
       await runner.stop();
@@ -242,7 +283,8 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
   }
 
   function queuePrompt(current: Runner, text: string, images: PromptImage[] = []): [number, unknown] {
-    if (current.session.status === "running") return [409, { error: "The agent is still working. Wait for it, or stop it." }];
+    if (current.session.status === "running")
+      return [409, { error: "The agent is still working. Wait for it, or stop it." }];
     if (current.session.status !== "idle") {
       if (current.session.status === "finished" && current.continues()) {
         current.archive();
@@ -255,7 +297,9 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
       }
     }
     recordPerson(text, images.length);
-    void current.prompt(text, images).catch((error: unknown) => log({ level: "warn", msg: "prompt failed", detail: String(error) }));
+    void current
+      .prompt(text, images)
+      .catch((error: unknown) => log({ level: "warn", msg: "prompt failed", detail: String(error) }));
     return [202, { ok: true }];
   }
 
@@ -297,7 +341,11 @@ export function createRunnerRoutes(agents: Record<string, AdapterFactory>, log: 
     async handle(request, response, path) {
       if (!path.startsWith("/runner/")) return false;
       if (request.method === "GET" && path === "/runner/events") {
-        response.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-store", connection: "keep-alive" });
+        response.writeHead(200, {
+          "content-type": "text/event-stream",
+          "cache-control": "no-store",
+          connection: "keep-alive",
+        });
         response.write(frameOf(stateFrame()));
         streams.add(response);
         request.on("close", () => streams.delete(response));

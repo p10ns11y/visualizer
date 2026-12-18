@@ -2,8 +2,24 @@ import { handoffOf, type Snapshot } from "@p10ns11y/sdk";
 import type { FeatureDef } from "@/shell/registry";
 import { RunnerPanel } from "./RunnerPanel";
 
-export { RunnerPanel, agentSurfaces, endLine, runnerPhase, sessionSurface, type Phase, type RunnerSession } from "./RunnerPanel";
-export { HarnessPicker, PULLS_URL, PromptBox, RunWorkspace, openHtml, type HarnessCard, type RunTurn } from "./RunWorkspace";
+export {
+  RunnerPanel,
+  agentSurfaces,
+  endLine,
+  runnerPhase,
+  sessionSurface,
+  type Phase,
+  type RunnerSession,
+} from "./RunnerPanel";
+export {
+  HarnessPicker,
+  PULLS_URL,
+  PromptBox,
+  RunWorkspace,
+  openHtml,
+  type HarnessCard,
+  type RunTurn,
+} from "./RunWorkspace";
 export { SurfaceView, type SurfaceAction, type SurfaceFlags } from "./SurfaceView";
 
 export const boardImages = (snapshot: Snapshot) =>

@@ -1,4 +1,10 @@
-import { isOutsideDesignRequest, parseWorkflowBlock, PLAN_INSTRUCTION, withPlanInstruction, WORKFLOW_FOLLOW_UP } from "./workflow-report";
+import {
+  isOutsideDesignRequest,
+  parseWorkflowBlock,
+  PLAN_INSTRUCTION,
+  withPlanInstruction,
+  WORKFLOW_FOLLOW_UP,
+} from "./workflow-report";
 
 const block = (json: unknown) => `Working.\n\`\`\`visualizer-workflow\n${JSON.stringify(json)}\n\`\`\``;
 
@@ -10,9 +16,7 @@ describe("workflow report", () => {
           { id: "plan", title: "Plan" },
           { id: "build", title: "Build" },
         ],
-        edges: [
-          ["plan", "build"],
-        ],
+        edges: [["plan", "build"]],
       }),
     );
     expect(report).toEqual({
@@ -22,7 +26,8 @@ describe("workflow report", () => {
       ],
       edges: [["plan", "build"]],
     });
-    const prose = '{"steps":[{"id":"planning","title":"Planning"}],"edges":[]} The workflow is Planning, Skill selection, Coding, Verification, Done.';
+    const prose =
+      '{"steps":[{"id":"planning","title":"Planning"}],"edges":[]} The workflow is Planning, Skill selection, Coding, Verification, Done.';
     expect(parseWorkflowBlock(prose)).toBeUndefined();
     expect(
       parseWorkflowBlock(

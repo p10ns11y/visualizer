@@ -20,7 +20,7 @@
     "fast-check": "^4.11.0",
     "typescript": "^5.9.3",
     "vite": "catalog:",
-    "vitest": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "vitest": "catalog:"
   }
 }

@@ -34,7 +34,9 @@ describe("first paint", () => {
     await user.click(screen.getByRole("button", { name: /Monthbook/ }));
     await user.click(screen.getByRole("button", { name: "Back to the start" }));
     const projects = screen.getByRole("complementary", { name: "Projects" });
-    const open = within(within(projects).getByRole("region", { name: "In progress" })).getAllByRole("button")[0] as HTMLElement;
+    const open = within(within(projects).getByRole("region", { name: "In progress" })).getAllByRole(
+      "button",
+    )[0] as HTMLElement;
     expect(open.textContent).toMatch(/Web app/);
     expect((screen.getByRole("textbox", { name: "Describe the idea" }) as HTMLTextAreaElement).value).toBe("");
     await user.click(open);

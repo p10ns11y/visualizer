@@ -40,10 +40,19 @@ export function ProjectsSidebar({
 
   if (collapsed) {
     return (
-      <aside aria-label="Projects" className="flex shrink-0 flex-col items-center gap-2 rounded-xl bg-card p-2 ring-1 ring-foreground/10 max-md:flex-row">
-        <Button variant="ghost" size="icon" aria-label="Show projects" aria-expanded={false} onClick={toggle}><PanelLeftOpenIcon /></Button>
-        <Button variant="ghost" size="icon" aria-label="New app" onClick={onNew}><PlusIcon /></Button>
-        <span className="text-micro font-mono text-muted-foreground" aria-hidden="true">{projects.length}</span>
+      <aside
+        aria-label="Projects"
+        className="flex shrink-0 flex-col items-center gap-2 rounded-xl bg-card p-2 ring-1 ring-foreground/10 max-md:flex-row"
+      >
+        <Button variant="ghost" size="icon" aria-label="Show projects" aria-expanded={false} onClick={toggle}>
+          <PanelLeftOpenIcon />
+        </Button>
+        <Button variant="ghost" size="icon" aria-label="New app" onClick={onNew}>
+          <PlusIcon />
+        </Button>
+        <span className="text-micro font-mono text-muted-foreground" aria-hidden="true">
+          {projects.length}
+        </span>
       </aside>
     );
   }
@@ -54,17 +63,29 @@ export function ProjectsSidebar({
   ].filter((g) => g.items.length > 0);
 
   return (
-    <aside aria-label="Projects" className="flex w-64 shrink-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-3 ring-1 ring-foreground/10 max-md:max-h-56 max-md:w-full">
+    <aside
+      aria-label="Projects"
+      className="flex w-64 shrink-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-3 ring-1 ring-foreground/10 max-md:max-h-56 max-md:w-full"
+    >
       <div className="flex items-center gap-1">
-        <Button variant="outline" className="flex-1 justify-start gap-2" onClick={onNew}><PlusIcon />New app</Button>
-        <Button variant="ghost" size="icon" aria-label="Hide projects" aria-expanded={true} onClick={toggle}><PanelLeftCloseIcon /></Button>
+        <Button variant="outline" className="flex-1 justify-start gap-2" onClick={onNew}>
+          <PlusIcon />
+          New app
+        </Button>
+        <Button variant="ghost" size="icon" aria-label="Hide projects" aria-expanded={true} onClick={toggle}>
+          <PanelLeftCloseIcon />
+        </Button>
       </div>
       {groups.map((g) => (
         <section key={g.name} className="grid gap-1" aria-label={g.name}>
           <h2 className="text-micro px-2 font-mono tracking-wide text-muted-foreground uppercase">{g.name}</h2>
           <ul className="grid gap-0.5">
             {g.items.map((project) => (
-              <li key={project.id} className="flex items-center gap-1 rounded-lg hover:bg-muted" data-gem={gem(project.type)}>
+              <li
+                key={project.id}
+                className="flex items-center gap-1 rounded-lg pr-1 hover:bg-muted"
+                data-gem={gem(project.type)}
+              >
                 <Button
                   type="button"
                   variant="ghost"
@@ -75,14 +96,29 @@ export function ProjectsSidebar({
                   <span className="grid min-w-0">
                     <span className="truncate text-sm">{project.title}</span>
                     <span className="truncate text-xs text-muted-foreground">
-                      {TYPE_LABEL[project.type as keyof typeof TYPE_LABEL] ?? project.type} · {ago(project.updatedAt, now)}
+                      {TYPE_LABEL[project.type as keyof typeof TYPE_LABEL] ?? project.type} ·{" "}
+                      {ago(project.updatedAt, now)}
                     </span>
                   </span>
                 </Button>
                 {confirming === project.id ? (
-                  <Button size="sm" variant="destructive" className="mr-1 h-7" onClick={() => onRemove(project)} onBlur={() => setConfirming(undefined)}>Remove</Button>
+                  <Button
+                    size="sm"
+                    variant="destructive"
+                    className="h-7"
+                    onClick={() => onRemove(project)}
+                    onBlur={() => setConfirming(undefined)}
+                  >
+                    Remove
+                  </Button>
                 ) : (
-                  <Button size="icon-sm" variant="ghost" className="mr-1 text-muted-foreground" aria-label={`Remove ${project.title}`} onClick={() => setConfirming(project.id)}>
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    className="text-muted-foreground"
+                    aria-label={`Remove ${project.title}`}
+                    onClick={() => setConfirming(project.id)}
+                  >
                     <Trash2Icon />
                   </Button>
                 )}

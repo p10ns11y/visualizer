@@ -91,7 +91,10 @@ describe("session setup", () => {
       await runner.start();
       await runner.prompt("Build the page");
       await runner.stop();
-      const lines = readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line) as { method?: string });
+      const lines = readFileSync(file, "utf8")
+        .trim()
+        .split("\n")
+        .map((line) => JSON.parse(line) as { method?: string });
       expect(lines.length).toBeGreaterThan(0);
       expect(lines.every((line) => line.method === "session/update")).toBe(true);
       const body = readFileSync(file, "utf8");
@@ -133,7 +136,11 @@ describe("board pictures", () => {
     const routes = createRunnerRoutes({ fake: () => agent("images") });
     await routes.handle(request("POST", { agent: "fake" }), response().res, "/runner/start");
     const reply = response();
-    await routes.handle(request("POST", { text: "go", images: [{ mimeType: "text/html", data: "PGI+" }] }), reply.res, "/runner/prompt");
+    await routes.handle(
+      request("POST", { text: "go", images: [{ mimeType: "text/html", data: "PGI+" }] }),
+      reply.res,
+      "/runner/prompt",
+    );
     expect(reply.reply.status).toBe(400);
     await routes.close();
   });
@@ -188,9 +195,36 @@ describe("runner lifecycle over a real child process (Stately counterexamples)",
 });
 
 const GROK_SURFACE_FIXTURE: readonly unknown[] = [
-  { jsonrpc: "2.0", method: "session/update", params: { sessionId: "grok-lr10", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Reading the note." } } } },
-  { jsonrpc: "2.0", method: "session/update", params: { sessionId: "grok-lr10", update: { sessionUpdate: "tool_call", toolCallId: "tool-read", title: "Read notes.md", kind: "read", status: "pending" } } },
-  { jsonrpc: "2.0", method: "session/update", params: { sessionId: "grok-lr10", update: { sessionUpdate: "tool_call_update", toolCallId: "tool-read", status: "completed" } } },
+  {
+    jsonrpc: "2.0",
+    method: "session/update",
+    params: {
+      sessionId: "grok-lr10",
+      update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Reading the note." } },
+    },
+  },
+  {
+    jsonrpc: "2.0",
+    method: "session/update",
+    params: {
+      sessionId: "grok-lr10",
+      update: {
+        sessionUpdate: "tool_call",
+        toolCallId: "tool-read",
+        title: "Read notes.md",
+        kind: "read",
+        status: "pending",
+      },
+    },
+  },
+  {
+    jsonrpc: "2.0",
+    method: "session/update",
+    params: {
+      sessionId: "grok-lr10",
+      update: { sessionUpdate: "tool_call_update", toolCallId: "tool-read", status: "completed" },
+    },
+  },
   {
     jsonrpc: "2.0",
     method: "session/update",
@@ -229,7 +263,13 @@ function approvalAndToolSurface(runner: Runner) {
     surfaceId: "session",
     rootId: "root",
     nodes: [
-      { id: "root", component: "Column", props: { children: [...asks.map((approval) => `ask-${approval.requestId}`), ...tools.map((tool) => `tool-${tool.id}`)] } },
+      {
+        id: "root",
+        component: "Column",
+        props: {
+          children: [...asks.map((approval) => `ask-${approval.requestId}`), ...tools.map((tool) => `tool-${tool.id}`)],
+        },
+      },
       ...asks.map((approval) => ({
         id: `ask-${approval.requestId}`,
         component: "Approval",
@@ -255,7 +295,9 @@ function recheck(surface: Surface) {
 
 describe("LR-10 Grok surfaces", () => {
   it("a replayed Grok fixture produces ToolCall, Approval and PlainDiff surfaces that pass validateSurface", async () => {
-    const runner = new Runner(new ReplayAdapter([...GROK_SURFACE_FIXTURE], { label: "Grok Build", modes: ["supervised", "autoEdits", "full"] }));
+    const runner = new Runner(
+      new ReplayAdapter([...GROK_SURFACE_FIXTURE], { label: "Grok Build", modes: ["supervised", "autoEdits", "full"] }),
+    );
     await runner.start();
     try {
       await runner.prompt("edit the note");
@@ -269,7 +311,10 @@ describe("LR-10 Grok surfaces", () => {
         ...stored.flatMap((result) => (result.ok ? result.surface.nodes.map((node) => node.component) : [])),
       ];
       expect(components).toEqual(expect.arrayContaining(["ToolCall", "Approval", "PlainDiff"]));
-      const nodes = [...sessionSurface.surface.nodes, ...stored.flatMap((result) => (result.ok ? result.surface.nodes : []))];
+      const nodes = [
+        ...sessionSurface.surface.nodes,
+        ...stored.flatMap((result) => (result.ok ? result.surface.nodes : [])),
+      ];
       for (const node of nodes) {
         expect(node.props).not.toHaveProperty("mode");
         expect(node.props).not.toHaveProperty("thread");

@@ -113,7 +113,13 @@ const JOB_DOCS: readonly DecisionDoc[] = [
     path: "decisions/sign-off.md",
     title: "Sign-off",
     before: lines("# Sign-off", "", "The shortlist is sent when the run finishes."),
-    after: lines("# Sign-off", "", "SI proposes the shortlist.", "Rules rank it.", "A person signs it before it is sent."),
+    after: lines(
+      "# Sign-off",
+      "",
+      "SI proposes the shortlist.",
+      "Rules rank it.",
+      "A person signs it before it is sent.",
+    ),
     needsSignature: true,
     why: "Sending the shortlist needs a person's signature.",
   },
@@ -124,7 +130,12 @@ const HISTORY_DOCS: readonly DecisionDoc[] = [
     path: "decisions/day-view.md",
     title: "Day view",
     before: lines("# Day view", "", "A day lists sessions in the order they finished."),
-    after: lines("# Day view", "", "A day lists sessions, notes, and decisions in Stockholm time.", "Important items stay marked on the day."),
+    after: lines(
+      "# Day view",
+      "",
+      "A day lists sessions, notes, and decisions in Stockholm time.",
+      "Important items stay marked on the day.",
+    ),
     needsSignature: false,
     why: "The day view now keeps notes and decisions with the sessions.",
   },
@@ -132,7 +143,12 @@ const HISTORY_DOCS: readonly DecisionDoc[] = [
     path: "decisions/pulse.md",
     title: "Pulse",
     before: lines("# Pulse", "", "Notes stay in the session."),
-    after: lines("# Pulse", "", "A pulse can be read into the day.", "Ensembly stays the only writer, and a person signs a new decision."),
+    after: lines(
+      "# Pulse",
+      "",
+      "A pulse can be read into the day.",
+      "Ensembly stays the only writer, and a person signs a new decision.",
+    ),
     needsSignature: true,
     why: "A new decision needs a person's signature.",
   },
@@ -151,7 +167,12 @@ const HANDOFF_DOCS: readonly DecisionDoc[] = [
     path: "decisions/handoff.md",
     title: "Handoff",
     before: lines("# Handoff", "", "The notes are the spec."),
-    after: lines("# Handoff", "", "The handoff lists only the decisions that changed.", "A person signs it before an implementer builds from it."),
+    after: lines(
+      "# Handoff",
+      "",
+      "The handoff lists only the decisions that changed.",
+      "A person signs it before an implementer builds from it.",
+    ),
     needsSignature: true,
     why: "Handing the spec to an implementer needs a person's signature.",
   },
@@ -216,7 +237,9 @@ function signatureFor(step: WorkflowStep, docs: readonly DecisionDoc[]): Signatu
       return [];
     case "verification":
     case "done":
-      return docs.filter((doc) => doc.needsSignature).map((doc) => ({ path: doc.path, title: doc.title, why: doc.why }));
+      return docs
+        .filter((doc) => doc.needsSignature)
+        .map((doc) => ({ path: doc.path, title: doc.title, why: doc.why }));
     default: {
       const exhaustive: never = step;
       return exhaustive;

@@ -34,11 +34,10 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm typecheck
-      - run: pnpm lint
-      - run: pnpm test
+      - run: pnpm exec vp check
+      - run: pnpm exec vp test
       - run: pnpm test:mbt
       - run: pnpm verify:formal
-      - run: pnpm build
+      - run: pnpm exec vp run build
       - run: pnpm --filter @p10ns11y/web exec playwright install --with-deps chromium
       - run: pnpm check:ui

@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { expect, test, type Page } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
 import { findRawHex } from "./raw-hex";
 
 const WIDTHS = [
@@ -14,15 +14,114 @@ const WIDTHS = [
 const THEMES = ["light", "dark"] as const;
 const MOTIONS = ["no-preference", "reduce"] as const;
 
-const ROUTES = [
-  { id: "board", path: "/", first: "h1" },
-  { id: "history", path: "/#history/month/2026-12-01", first: "#history-period" },
-  { id: "layout", path: "/layout-fixture.html", first: "[data-slot='section-header']" },
-] as const;
+const POPULATED_HISTORY = {
+  days: {
+    "2026-12-03": [
+      {
+        id: "runner:t-1:r-1",
+        source: "runner",
+        kind: "session",
+        start: "2026-12-03T09:15:00.000Z",
+        end: "2026-12-03T09:42:00.000Z",
+        title: "Scaffold studio landing page",
+        agent: "claude",
+        status: "finished",
+        important: false,
+        links: [],
+      },
+    ],
+    "2026-12-09": [
+      {
+        id: "runner:t-2:r-1",
+        source: "runner",
+        kind: "session",
+        start: "2026-12-09T13:10:00.000Z",
+        end: "2026-12-09T13:35:00.000Z",
+        title: "Audit calendar keyboard navigation",
+        agent: "gemini",
+        status: "finished",
+        important: true,
+        importantWhy: ["decision"],
+        links: [],
+      },
+      {
+        id: "decision:d-1",
+        source: "decision",
+        kind: "decision",
+        start: "2026-12-09T14:00:00.000Z",
+        title: "Use semantic gem tokens only",
+        status: "approved",
+        pinned: true,
+        important: true,
+        links: [],
+      },
+    ],
+    "2026-12-16": [
+      {
+        id: "runner:t-3:r-1",
+        source: "runner",
+        kind: "session",
+        start: "2026-12-16T10:05:00.000Z",
+        end: "2026-12-16T10:28:00.000Z",
+        title: "Refine Monthbook budget layout",
+        agent: "grok",
+        status: "finished",
+        important: false,
+        links: [],
+      },
+      {
+        id: "note:n-1",
+        source: "note",
+        kind: "note",
+        start: "2026-12-16T11:20:00.000Z",
+        title: "Check narrow viewport targets",
+        important: false,
+        links: [],
+      },
+    ],
+    "2026-12-18": [
+      {
+        id: "pulse:p-1",
+        source: "pulse",
+        kind: "pulse",
+        start: "2026-12-18T08:30:00.000Z",
+        title: "Weekly release readiness check",
+        status: "ok",
+        important: false,
+        links: [],
+      },
+    ],
+  },
+  partial: [],
+};
+
+const EMPTY_HISTORY = {
+  days: {},
+  partial: [{ source: "runner", reason: "history is missing" }],
+};
+
+type RouteDef = {
+  id: "board" | "history" | "history-populated" | "layout";
+  path: string;
+  fixture?: "empty" | "populated";
+};
+
+const ROUTES: readonly RouteDef[] = [
+  { id: "board", path: "/" },
+  { id: "history", path: "/#history/month/2026-12-01", fixture: "empty" },
+  { id: "history-populated", path: "/#history/month/2026-12-01", fixture: "populated" },
+  { id: "layout", path: "/layout-fixture.html" },
+];
+
+const TRACKED_AXE: Record<RouteDef["id"], ReadonlySet<string>> = {
+  board: new Set(),
+  history: new Set(),
+  "history-populated": new Set(),
+  layout: new Set(),
+};
 
 test("static raw hex scan", () => {
-  const root = path.resolve(import.meta.dirname, "../src");
-  expect(findRawHex(root)).toEqual([]);
+  expect(findRawHex(path.resolve(import.meta.dirname, "../src"))).toEqual([]);
 });
 
 for (const route of ROUTES) {
@@ -30,22 +129,35 @@ for (const route of ROUTES) {
     for (const theme of THEMES) {
       for (const motion of MOTIONS) {
         test(`${route.id} ${theme} ${viewport.width}x${viewport.height} ${motion}`, async ({ page }) => {
-          await openRoute(page, route.path, theme, motion, viewport);
-          await expectInFirstViewport(page, route.first);
+          await openRoute(page, route, theme, motion, viewport);
+          const ratio = viewport.width >= 1024 ? 0.55 : 0.65;
+          await expectInFirstViewport(page, "[data-slot='primary-content']", ratio);
           await expectNoHorizontalOverflow(page);
+          await expectAtMostOnePrimaryCta(page);
+          await expectNoInitialFocusRing(page);
           await expectWcag(page, route.id);
           if (motion === "reduce") await expectInstantMotion(page);
           if (route.id === "layout") await expectLayoutGeometry(page, viewport.width);
-          if (route.id === "history") {
+          if (route.id === "history" || route.id === "history-populated") {
             await expectPairedNav(page);
-            await expectSharedLeftEdge(page, ["header", "[data-slot='toolbar-row']", "[data-slot='filter-bar']", "[data-slot='view-shell-content']"]);
+            await expectSharedLeftEdge(page, [
+              "header",
+              "[data-slot='toolbar-row']",
+              "[data-slot='filter-bar']",
+              "[data-slot='view-shell-content']",
+            ]);
           }
           if (motion === "no-preference" && process.env.UI_SCREENSHOTS) {
             const dir = process.env.UI_SCREENSHOTS;
             mkdirSync(dir, { recursive: true });
             await page.screenshot({ path: path.join(dir, `pr1-${route.id}-${theme}-${viewport.width}.png`) });
           }
-          if (route.id === "layout" || route.id === "history") await expectOpenFiltersStillFit(page, route.first);
+          if (route.id === "layout" || route.id === "history" || route.id === "history-populated") {
+            await expectOpenFiltersStillFit(
+              page,
+              route.id === "layout" ? "[data-slot='section-header']" : "#history-period",
+            );
+          }
           if (viewport.width <= 599) {
             await page.waitForFunction(() => {
               const role = document.documentElement.dataset.role;
@@ -61,7 +173,7 @@ for (const route of ROUTES) {
 
 async function openRoute(
   page: Page,
-  url: string,
+  route: RouteDef,
   theme: (typeof THEMES)[number],
   motion: (typeof MOTIONS)[number],
   viewport: { width: number; height: number },
@@ -71,30 +183,36 @@ async function openRoute(
   }, theme);
   await page.emulateMedia({ colorScheme: theme, reducedMotion: motion });
   await page.setViewportSize(viewport);
-  if (url.includes("#history")) {
-    await page.route("**/runner/history?**", async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: "application/json",
-        body: JSON.stringify({ days: {}, partial: [{ source: "runner", reason: "history is missing" }] }),
-      });
+  if (route.fixture) {
+    const body = JSON.stringify(route.fixture === "populated" ? POPULATED_HISTORY : EMPTY_HISTORY);
+    await page.route("**/runner/history?**", async (req) => {
+      await req.fulfill({ status: 200, contentType: "application/json", body });
     });
   }
-  await page.goto(url);
+  await page.goto(route.path);
   await page.evaluate(() => document.fonts.ready);
-  if (url.includes("#history")) {
+  if (route.fixture === "empty") {
     await page.getByText("No history yet. Sessions are saved from now on.").waitFor();
+  } else if (route.fixture === "populated") {
+    await page
+      .getByText("Loading history…")
+      .waitFor({ state: "detached" })
+      .catch(() => undefined);
+    await page.locator("[data-slot='primary-content'] button").first().waitFor();
   }
 }
 
-async function expectInFirstViewport(page: Page, selector: string) {
+async function expectInFirstViewport(page: Page, selector: string, maxRatio: number) {
   const target = page.locator(selector).first();
   await expect(target).toBeVisible();
   const box = await target.boundingBox();
   expect(box, selector).not.toBeNull();
   if (!box) return;
   const height = page.viewportSize()?.height ?? 0;
-  expect(box.y, `${selector} top ${box.y} viewport ${height}`).toBeLessThan(height);
+  expect(
+    box.y,
+    `${selector} top ${box.y}px > ${(maxRatio * height).toFixed(0)}px (${maxRatio} * ${height})`,
+  ).toBeLessThan(maxRatio * height);
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -102,63 +220,74 @@ async function expectNoHorizontalOverflow(page: Page) {
     scrollWidth: document.documentElement.scrollWidth,
     innerWidth: window.innerWidth,
   }));
-  expect(measured.scrollWidth, `scrollWidth ${measured.scrollWidth} innerWidth ${measured.innerWidth}`).toBeLessThanOrEqual(measured.innerWidth);
+  expect(
+    measured.scrollWidth,
+    `scrollWidth ${measured.scrollWidth} innerWidth ${measured.innerWidth}`,
+  ).toBeLessThanOrEqual(measured.innerWidth);
 }
 
-// Pre-existing WCAG 2.5.3 label-content-name-mismatch on the board, which this change does not rebuild.
-// Board project cards: aria-label is "Name, Kind" (Kiln & Co., Website) while the visible name omits the kind.
-// History filter counts are rendered in the control, so the accessible name starts with that visible text.
-// The layout fixture has no exception.
-const TRACKED_AXE: Record<(typeof ROUTES)[number]["id"], ReadonlySet<string>> = {
-  board: new Set(["label-content-name-mismatch"]),
-  history: new Set(),
-  layout: new Set(),
-};
+async function expectAtMostOnePrimaryCta(page: Page) {
+  const count = await page.evaluate(() => {
+    const nodes = [...document.querySelectorAll<HTMLElement>(".bg-primary")];
+    return nodes.filter((el) => {
+      const style = getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden" || Number(style.opacity) === 0) return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    }).length;
+  });
+  expect(count, `visible bg-primary CTAs: ${count}`).toBeLessThanOrEqual(1);
+}
 
-async function expectWcag(page: Page, route: (typeof ROUTES)[number]["id"]) {
+async function expectNoInitialFocusRing(page: Page) {
+  const active = await page.evaluate(() => {
+    const el = document.activeElement;
+    if (!el || el === document.body || el === document.documentElement) return null;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || (el instanceof HTMLElement && el.isContentEditable))
+      return null;
+    const style = getComputedStyle(el);
+    const hasOutline = style.outlineStyle !== "none" && Number.parseFloat(style.outlineWidth) > 0;
+    const hasRing = style.boxShadow !== "none" && el.matches(":focus-visible");
+    return hasOutline || hasRing ? `${el.tagName.toLowerCase()}#${el.id || "(no-id)"}` : null;
+  });
+  expect(active, `non-input element has visible initial focus ring: ${active}`).toBeNull();
+}
+
+async function expectWcag(page: Page, route: RouteDef["id"]) {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   const allowed = TRACKED_AXE[route];
-  const fresh = results.violations.filter((violation) => !allowed.has(violation.id));
-  expect(fresh).toEqual([]);
+  expect(results.violations.filter((v) => !allowed.has(v.id))).toEqual([]);
 }
 
 async function expectInstantMotion(page: Page) {
-  const duration = await page.locator("button").first().evaluate((node) => getComputedStyle(node).transitionDuration);
-  for (const part of duration.split(",")) {
-    expect(part.trim()).toBe("0s");
-  }
+  const duration = await page
+    .locator("button")
+    .first()
+    .evaluate((node) => getComputedStyle(node).transitionDuration);
+  for (const part of duration.split(",")) expect(part.trim()).toBe("0s");
 }
 
 async function expectLayoutGeometry(page: Page, width: number) {
-  await expect(page.locator("[data-slot='view-shell']")).toHaveClass(/\bflex\b/);
-  await expect(page.locator("[data-slot='view-shell']")).toHaveClass(/\bh-dvh\b/);
-  await expect(page.locator("[data-slot='view-shell']")).toHaveClass(/\boverflow-hidden\b/);
-  await expect(page.locator("[data-slot='view-shell']")).toHaveClass(/\bp-3\b/);
+  const shell = page.locator("[data-slot='view-shell']");
+  for (const cls of [/\bflex\b/, /\bh-dvh\b/, /\boverflow-hidden\b/, /\bp-3\b/]) await expect(shell).toHaveClass(cls);
   await expect(page.locator("[data-slot='toolbar-row']").first()).toHaveClass(/\bmin-h-9\b/);
   await expect(page.locator("[data-slot='toolbar-nav']")).toHaveClass(/\bflex-nowrap\b/);
-
-  const edges = ["[data-slot='toolbar-row']", "[data-slot='filter-bar']", "[data-slot='section-header']", "[data-slot='view-shell-content']"];
-  const xs: number[] = [];
-  for (const selector of edges) {
-    const box = await page.locator(selector).first().boundingBox();
-    expect(box, selector).not.toBeNull();
-    if (box) xs.push(box.x);
-  }
-  expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(1);
-
+  await expectSharedLeftEdge(page, [
+    "[data-slot='toolbar-row']",
+    "[data-slot='filter-bar']",
+    "[data-slot='section-header']",
+    "[data-slot='view-shell-content']",
+  ]);
   for (const row of await page.locator("[data-slot='toolbar-row']").all()) {
     const heights: number[] = [];
     for (const control of await row.locator("button").all()) {
       const box = await control.boundingBox();
-      if (!box) continue;
-      heights.push(box.height);
+      if (box) heights.push(box.height);
     }
-    if (heights.length < 2) continue;
-    expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
+    if (heights.length >= 2) expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(1);
   }
-
   await expectPairedNav(page);
-  if (width <= 599) await expectTouchTargets(page.locator("[data-slot='view-shell']"));
+  if (width <= 599) await expectTouchTargets(shell);
 }
 
 async function expectSharedLeftEdge(page: Page, selectors: string[]) {
@@ -175,8 +304,7 @@ async function expectPairedNav(page: Page) {
   const previous = page.getByRole("button", { name: "Previous" });
   const next = page.getByRole("button", { name: "Next" });
   if ((await previous.count()) === 0) return;
-  const a = await previous.boundingBox();
-  const b = await next.boundingBox();
+  const [a, b] = [await previous.boundingBox(), await next.boundingBox()];
   expect(a).not.toBeNull();
   expect(b).not.toBeNull();
   if (!a || !b) return;
@@ -188,21 +316,22 @@ async function expectPairedNav(page: Page) {
   expect(b.x + b.width).toBeLessThanOrEqual(width + 1);
 }
 
-async function expectOpenFiltersStillFit(page: Page, first: string) {
+async function expectOpenFiltersStillFit(page: Page, headerSelector: string) {
   const toggle = page.getByRole("button", { name: /^Filters,/ });
   if ((await toggle.count()) === 0) return;
   await toggle.click();
   await expectNoHorizontalOverflow(page);
-  await expectInFirstViewport(page, first);
+  // Expanded inline filter rows wrap past 568px at 44px touch targets on 320px; keep the header anchored.
+  await expectInFirstViewport(page, headerSelector, 1);
 }
 
 async function expectTouchTargets(page: Page | ReturnType<Page["locator"]>) {
   const buttons = page.locator("button:visible");
   const count = await buttons.count();
-  for (let index = 0; index < count; index += 1) {
-    const box = await buttons.nth(index).boundingBox();
+  for (let i = 0; i < count; i += 1) {
+    const box = await buttons.nth(i).boundingBox();
     if (!box || box.width === 0 || box.height === 0) continue;
-    const name = (await buttons.nth(index).getAttribute("aria-label")) ?? (await buttons.nth(index).textContent()) ?? undefined;
+    const name = (await buttons.nth(i).getAttribute("aria-label")) ?? (await buttons.nth(i).textContent()) ?? undefined;
     expect(box.height, name).toBeGreaterThanOrEqual(44);
     expect(box.width, name).toBeGreaterThanOrEqual(44);
   }

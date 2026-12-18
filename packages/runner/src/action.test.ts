@@ -32,11 +32,23 @@ const valid = {
   rootId: "root",
   nodes: [
     { id: "root", component: "Column", props: { children: ["pick", "hold", "save", "open", "bad", "ask"] } },
-    { id: "pick", component: "Button", props: { label: "Website", action: { event: { name: "pick", context: { appType: "website" } } } } },
+    {
+      id: "pick",
+      component: "Button",
+      props: { label: "Website", action: { event: { name: "pick", context: { appType: "website" } } } },
+    },
     { id: "hold", component: "Button", props: { label: "Hand off", action: { event: { name: "hand_off" } } } },
-    { id: "save", component: "Button", props: { label: "Save", action: { event: { name: "save_draft", context: { sheet: "app" } } } } },
+    {
+      id: "save",
+      component: "Button",
+      props: { label: "Save", action: { event: { name: "save_draft", context: { sheet: "app" } } } },
+    },
     { id: "open", component: "Button", props: { label: "Open", action: { event: { name: "open_artifact" } } } },
-    { id: "bad", component: "Button", props: { label: "Bad", action: { event: { name: "pick", context: { appType: "nope" } } } } },
+    {
+      id: "bad",
+      component: "Button",
+      props: { label: "Bad", action: { event: { name: "pick", context: { appType: "nope" } } } },
+    },
     { id: "ask", component: "Approval", props: { requestId: "perm-9", kind: "write", title: "Write cache.ts" } },
   ],
 };
@@ -55,11 +67,23 @@ const invalid = {
   nodes: [{ id: "root", component: "Diff", props: { path: "a", added: -1, removed: 0 } }],
 };
 
-function call(port: number, method: string, path: string, body?: unknown, headers: Record<string, string> = {}): Promise<{ status: number; body: string }> {
+function call(
+  port: number,
+  method: string,
+  path: string,
+  body?: unknown,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; body: string }> {
   return raw(port, method, path, body === undefined ? undefined : Buffer.from(JSON.stringify(body)), headers);
 }
 
-function raw(port: number, method: string, path: string, body?: Buffer, headers: Record<string, string> = {}): Promise<{ status: number; body: string }> {
+function raw(
+  port: number,
+  method: string,
+  path: string,
+  body?: Buffer,
+  headers: Record<string, string> = {},
+): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
     const req = httpRequest(
       {
@@ -67,7 +91,12 @@ function raw(port: number, method: string, path: string, body?: Buffer, headers:
         port,
         method,
         path,
-        headers: { "content-type": "application/json", origin: `http://127.0.0.1:${port}`, ...(body ? { "content-length": body.length } : {}), ...headers },
+        headers: {
+          "content-type": "application/json",
+          origin: `http://127.0.0.1:${port}`,
+          ...(body ? { "content-length": body.length } : {}),
+          ...headers,
+        },
       },
       (res) => {
         const chunks: Buffer[] = [];
@@ -117,7 +146,10 @@ describe("AC-20 button actions", () => {
   });
 
   it("admits a surface onto the event stream and rejects unknown or invalid ones", async () => {
-    const catalog = JSON.parse(readFileSync(new URL("../../sdk/catalog.json", import.meta.url), "utf8")) as { catalogVersion: string; components: Record<string, unknown> };
+    const catalog = JSON.parse(readFileSync(new URL("../../sdk/catalog.json", import.meta.url), "utf8")) as {
+      catalogVersion: string;
+      components: Record<string, unknown>;
+    };
     expect(catalog.catalogVersion).toBe("0.9.1");
     expect(catalog.components).toHaveProperty("Button");
     expect(catalog.components).toHaveProperty("Approval");
@@ -141,30 +173,68 @@ describe("AC-20 button actions", () => {
       .join("")
       .split("\n\n")
       .filter(Boolean)
-      .map((frame) => JSON.parse(frame.replace(/^data: /, "")) as { type: string; name?: string; value?: { surfaceId?: string } });
-    expect(names.some((event) => event.type === "CUSTOM" && event.name === "a2ui_surface" && event.value?.surfaceId === "board")).toBe(true);
+      .map(
+        (frame) =>
+          JSON.parse(frame.replace(/^data: /, "")) as { type: string; name?: string; value?: { surfaceId?: string } },
+      );
+    expect(
+      names.some(
+        (event) => event.type === "CUSTOM" && event.name === "a2ui_surface" && event.value?.surfaceId === "board",
+      ),
+    ).toBe(true);
     expect(names.some((event) => event.type === "CUSTOM" && event.value?.surfaceId === "unknown")).toBe(false);
     stream.destroy();
   });
 
   it("routes an op, a confirm, a reply, an open, an answer, a bad input, and a missing node", async () => {
-    const op = await call(port, "POST", "/runner/action", { surfaceId: "board", action: { event: { name: "pick", context: { appType: "website" } } } });
+    const op = await call(port, "POST", "/runner/action", {
+      surfaceId: "board",
+      action: { event: { name: "pick", context: { appType: "website" } } },
+    });
     expect(op.status).toBe(200);
     expect(JSON.parse(op.body)).toEqual({ kind: "op", call: { name: "pick", input: { appType: "website" } } });
 
-    const held = JSON.parse((await call(port, "POST", "/runner/action", { surfaceId: "board", action: { event: { name: "hand_off" } } })).body);
+    const held = JSON.parse(
+      (await call(port, "POST", "/runner/action", { surfaceId: "board", action: { event: { name: "hand_off" } } }))
+        .body,
+    );
     expect(held.kind).toBe("confirm");
     expect(held.call).toEqual({ name: "hand_off", input: {} });
 
-    const reply = JSON.parse((await call(port, "POST", "/runner/action", { surfaceId: "board", action: { event: { name: "save_draft", context: { sheet: "app" } } } })).body);
+    const reply = JSON.parse(
+      (
+        await call(port, "POST", "/runner/action", {
+          surfaceId: "board",
+          action: { event: { name: "save_draft", context: { sheet: "app" } } },
+        })
+      ).body,
+    );
     expect(reply).toEqual({ kind: "reply", name: "save_draft", context: { sheet: "app" } });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(holding.prompts).toEqual([replyPrompt("save_draft", { sheet: "app" })]);
 
-    expect(JSON.parse((await call(port, "POST", "/runner/action", { surfaceId: "board", action: { event: { name: "open_artifact" } } })).body)).toEqual({ kind: "open" });
+    expect(
+      JSON.parse(
+        (
+          await call(port, "POST", "/runner/action", {
+            surfaceId: "board",
+            action: { event: { name: "open_artifact" } },
+          })
+        ).body,
+      ),
+    ).toEqual({ kind: "open" });
     expect(holding.prompts).toHaveLength(1);
 
-    expect(JSON.parse((await call(port, "POST", "/runner/action", { surfaceId: "board", action: { event: { name: "approve", context: { requestId: "perm-9", allow: false } } } })).body)).toEqual({
+    expect(
+      JSON.parse(
+        (
+          await call(port, "POST", "/runner/action", {
+            surfaceId: "board",
+            action: { event: { name: "approve", context: { requestId: "perm-9", allow: false } } },
+          })
+        ).body,
+      ),
+    ).toEqual({
       kind: "answer",
     });
     holding.emit({ type: "APPROVAL_REQUEST", requestId: "perm-9", kind: "write", title: "Write cache.ts", detail: "" });
@@ -172,9 +242,23 @@ describe("AC-20 button actions", () => {
     expect((await call(port, "POST", "/runner/answer", { requestId: "perm-9", allow: false })).status).toBe(200);
     expect(routes.runner?.session.approvals[0]).toMatchObject({ state: "declined", by: "person" });
 
-    const bad = JSON.parse((await call(port, "POST", "/runner/action", { surfaceId: "board", action: { event: { name: "pick", context: { appType: "nope" } } } })).body);
+    const bad = JSON.parse(
+      (
+        await call(port, "POST", "/runner/action", {
+          surfaceId: "board",
+          action: { event: { name: "pick", context: { appType: "nope" } } },
+        })
+      ).body,
+    );
     expect(bad).toEqual({ kind: "rejected", reason: "Invalid input for pick" });
-    const missing = JSON.parse((await call(port, "POST", "/runner/action", { surfaceId: "board", action: { event: { name: "not_on_the_surface" } } })).body);
+    const missing = JSON.parse(
+      (
+        await call(port, "POST", "/runner/action", {
+          surfaceId: "board",
+          action: { event: { name: "not_on_the_surface" } },
+        })
+      ).body,
+    );
     expect(missing.kind).toBe("rejected");
   });
 
@@ -187,10 +271,16 @@ describe("AC-20 button actions", () => {
     expect(oversized.status).toBe(400);
     expect(JSON.parse(oversized.body).kind).toBe("rejected");
     expect(holding.prompts).toHaveLength(before);
-    const foreign = await call(port, "POST", "/runner/action", { surfaceId: "board", action: { event: { name: "pick", context: { appType: "website" } } } }, {
-      origin: "https://evil.example",
-      "content-type": "text/plain",
-    });
+    const foreign = await call(
+      port,
+      "POST",
+      "/runner/action",
+      { surfaceId: "board", action: { event: { name: "pick", context: { appType: "website" } } } },
+      {
+        origin: "https://evil.example",
+        "content-type": "text/plain",
+      },
+    );
     expect(foreign.status).toBe(403);
   });
 });

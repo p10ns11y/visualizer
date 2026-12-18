@@ -107,14 +107,16 @@ export class Runner {
       return;
     }
     this.#queued += 1;
-    this.#tail = this.#tail.then(() => this.#take(raw)).then(
-      () => {
-        this.#queued -= 1;
-      },
-      () => {
-        this.#queued -= 1;
-      },
-    );
+    this.#tail = this.#tail
+      .then(() => this.#take(raw))
+      .then(
+        () => {
+          this.#queued -= 1;
+        },
+        () => {
+          this.#queued -= 1;
+        },
+      );
   }
 
   async prompt(text: string, images: readonly PromptImage[] = []): Promise<void> {
@@ -182,7 +184,10 @@ export class Runner {
     }
     const request = admitted.request;
     if (!isOpen(this.#session) || this.#session.approvals.some((a) => a.requestId === request.requestId)) return;
-    const decision = await classify(decisionInput(request, { agent: this.label, mode: this.#session.mode }), this.#tieBreak);
+    const decision = await classify(
+      decisionInput(request, { agent: this.label, mode: this.#session.mode }),
+      this.#tieBreak,
+    );
     this.#logDecision(request.requestId, decision);
     this.#apply({ ...request, decision });
     const approval = this.#session.approvals.find((a) => a.requestId === request.requestId);

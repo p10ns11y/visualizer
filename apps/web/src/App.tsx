@@ -59,7 +59,9 @@ export function App() {
   const [addOpen, setAddOpen] = useState(false);
   const [agentAsk, setAgentAsk] = useState<{ sentence: string; answer: (yes: boolean) => void } | null>(null);
   const [projects, setProjects] = useState<Project[]>(() => loadProjects(localStorage));
-  const [projectId, setProjectId] = useState<string | undefined>(() => sessionStorage.getItem(CURRENT_KEY) ?? undefined);
+  const [projectId, setProjectId] = useState<string | undefined>(
+    () => sessionStorage.getItem(CURRENT_KEY) ?? undefined,
+  );
   const role = useDeviceRole();
   const toggleRef = useRef<HTMLButtonElement>(null);
   const historyRef = useRef<HTMLButtonElement>(null);
@@ -82,8 +84,16 @@ export function App() {
     }
     const before = stateRef.current;
     const res = applyOp(before, parsed.call, "human");
-    if (res.error) { setStatus(res.error); return res.error; }
-    if (res.state !== before) { quietUndo.current = true; setUndo(before); stateRef.current = res.state; setState(res.state); }
+    if (res.error) {
+      setStatus(res.error);
+      return res.error;
+    }
+    if (res.state !== before) {
+      quietUndo.current = true;
+      setUndo(before);
+      stateRef.current = res.state;
+      setState(res.state);
+    }
     const said = saidOf(parsed.call, "human");
     setStatus(said);
     return said;
@@ -103,7 +113,11 @@ export function App() {
         ask: (sentence, signal) =>
           new Promise<boolean>((resolve) => {
             if (signal?.aborted) return resolve(false);
-            const finish = (yes: boolean) => { signal?.removeEventListener("abort", cancel); setAgentAsk(null); resolve(yes); };
+            const finish = (yes: boolean) => {
+              signal?.removeEventListener("abort", cancel);
+              setAgentAsk(null);
+              resolve(yes);
+            };
             const cancel = () => finish(false);
             signal?.addEventListener("abort", cancel, { once: true });
             setAgentAsk({ sentence, answer: finish });
@@ -113,8 +127,11 @@ export function App() {
   );
 
   useEffect(() => {
-    try { sessionStorage.setItem(SESSION_KEY, JSON.stringify(state)); }
-    catch { setStatus("This board is too big for the browser to keep. Remove a picture to keep working safely."); }
+    try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(state));
+    } catch {
+      setStatus("This board is too big for the browser to keep. Remove a picture to keep working safely.");
+    }
   }, [state]);
 
   useEffect(() => {
@@ -122,8 +139,15 @@ export function App() {
     const id = projectId ?? crypto.randomUUID();
     if (!projectId) setProjectId(id);
     setProjects((list) => {
-      const next = upsertProject(list, id, state, titleOf(state, TYPE_LABEL[state.type as keyof typeof TYPE_LABEL]), Date.now());
-      if (!saveProjects(localStorage, next)) setStatus("Browser storage is full. Remove an old project or a picture so this board is kept.");
+      const next = upsertProject(
+        list,
+        id,
+        state,
+        titleOf(state, TYPE_LABEL[state.type as keyof typeof TYPE_LABEL]),
+        Date.now(),
+      );
+      if (!saveProjects(localStorage, next))
+        setStatus("Browser storage is full. Remove an old project or a picture so this board is kept.");
       return next;
     });
   }, [state, projectId]);
@@ -133,11 +157,18 @@ export function App() {
     else sessionStorage.removeItem(CURRENT_KEY);
   }, [projectId]);
 
-  useEffect(() => { applyTheme(theme); localStorage.setItem(THEME_KEY, theme); setAppearance(resolvedAppearance()); }, [theme]);
+  useEffect(() => {
+    applyTheme(theme);
+    localStorage.setItem(THEME_KEY, theme);
+    setAppearance(resolvedAppearance());
+  }, [theme]);
   useEffect(() => {
     if (theme !== "system" || typeof window.matchMedia !== "function") return undefined;
     const m = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = () => { applyTheme("system"); setAppearance(resolvedAppearance()); };
+    const onChange = () => {
+      applyTheme("system");
+      setAppearance(resolvedAppearance());
+    };
     m.addEventListener("change", onChange);
     return () => m.removeEventListener("change", onChange);
   }, [theme]);
@@ -150,21 +181,82 @@ export function App() {
   }, []);
   useEffect(() => {
     if (panel === "none") return undefined;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape" && !addOpen) { setPanel("none"); toggleRef.current?.focus(); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !addOpen) {
+        setPanel("none");
+        toggleRef.current?.focus();
+      }
+    };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [panel, addOpen]);
 
   const ctx: AppContext = {
-    state, setState, commit, projects, theme, panel, setPanel, toggleRef, historyOn, historyRef,
-    harnessOpen, setHarnessOpen, role, status, setStatus, undo, setUndo, quietUndo, onBoard, agentAsk,
-    selection, setSelection, face, setFace, agentFull, setAgentFull, addOpen, setAddOpen, voiceHoldRef, appearance,
-    chooseTheme: (next) => { applyTheme(next); setTheme(next); setAppearance(resolvedAppearance()); },
-    leaveProject: () => { setAddOpen(false); setUndo(null); setStatus(""); setProjectId(undefined); setState(emptySnapshot()); },
-    openProject: (p) => { setUndo(null); setStatus(""); setFace("board"); setProjectId(p.id); setState(p.snapshot); },
-    forgetProject: (p) => setProjects((list) => { const next = removeProject(list, p.id); saveProjects(localStorage, next); return next; }),
-    openHistory: () => { if (!window.location.hash.startsWith("#history")) window.location.hash = `#history/month/${dayKey(new Date().toISOString())}`; setHistoryOn(true); },
-    closeHistory: () => { window.history.pushState(null, "", `${window.location.pathname}${window.location.search}`); setHistoryOn(false); historyRef.current?.focus(); },
+    state,
+    setState,
+    commit,
+    projects,
+    theme,
+    panel,
+    setPanel,
+    toggleRef,
+    historyOn,
+    historyRef,
+    harnessOpen,
+    setHarnessOpen,
+    role,
+    status,
+    setStatus,
+    undo,
+    setUndo,
+    quietUndo,
+    onBoard,
+    agentAsk,
+    selection,
+    setSelection,
+    face,
+    setFace,
+    agentFull,
+    setAgentFull,
+    addOpen,
+    setAddOpen,
+    voiceHoldRef,
+    appearance,
+    chooseTheme: (next) => {
+      applyTheme(next);
+      setTheme(next);
+      setAppearance(resolvedAppearance());
+    },
+    leaveProject: () => {
+      setAddOpen(false);
+      setUndo(null);
+      setStatus("");
+      setProjectId(undefined);
+      setState(emptySnapshot());
+    },
+    openProject: (p) => {
+      setUndo(null);
+      setStatus("");
+      setFace("board");
+      setProjectId(p.id);
+      setState(p.snapshot);
+    },
+    forgetProject: (p) =>
+      setProjects((list) => {
+        const next = removeProject(list, p.id);
+        saveProjects(localStorage, next);
+        return next;
+      }),
+    openHistory: () => {
+      if (!window.location.hash.startsWith("#history"))
+        window.location.hash = `#history/month/${dayKey(new Date().toISOString())}`;
+      setHistoryOn(true);
+    },
+    closeHistory: () => {
+      window.history.pushState(null, "", `${window.location.pathname}${window.location.search}`);
+      setHistoryOn(false);
+      historyRef.current?.focus();
+    },
   };
 
   const phase = startPhase(state);

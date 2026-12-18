@@ -3,10 +3,32 @@ import { z } from "zod";
 export const HOST_ALIASES = ["laptop-1", "laptop-2", "mac-mini", "box"] as const;
 export type HostAlias = (typeof HOST_ALIASES)[number];
 
-export const HISTORY_SOURCES = ["runner", "board", "github", "cloud", "routine", "bot", "pulse", "decision", "note"] as const;
+export const HISTORY_SOURCES = [
+  "runner",
+  "board",
+  "github",
+  "cloud",
+  "routine",
+  "bot",
+  "pulse",
+  "decision",
+  "note",
+] as const;
 export type HistorySource = (typeof HISTORY_SOURCES)[number];
 
-export const HISTORY_KINDS = ["session", "tool_call", "approval", "board", "pr", "commit", "cloud_run", "routine", "pulse", "decision", "note"] as const;
+export const HISTORY_KINDS = [
+  "session",
+  "tool_call",
+  "approval",
+  "board",
+  "pr",
+  "commit",
+  "cloud_run",
+  "routine",
+  "pulse",
+  "decision",
+  "note",
+] as const;
 export type HistoryKind = (typeof HISTORY_KINDS)[number];
 
 export type HistoryLink = { label: string; href: string };
@@ -61,7 +83,10 @@ export const historyEventSchema = z.strictObject({
 
 export const historyLineSchema = z.strictObject({
   v: z.literal(1),
-  at: z.string().regex(RFC3339_UTC).refine((value) => !Number.isNaN(Date.parse(value)), "at is not a time"),
+  at: z
+    .string()
+    .regex(RFC3339_UTC)
+    .refine((value) => !Number.isNaN(Date.parse(value)), "at is not a time"),
   threadId: z.string().min(1).max(200),
   runId: z.string().min(1).max(200),
   agent: z.string().min(1).max(200),
@@ -115,7 +140,14 @@ export function dayKey(at: string): string {
 
 function offsetMs(ms: number): number {
   const parts = clockParts(ms);
-  const asUtc = Date.UTC(Number(parts.year), Number(parts.month) - 1, Number(parts.day), Number(parts.hour), Number(parts.minute), Number(parts.second));
+  const asUtc = Date.UTC(
+    Number(parts.year),
+    Number(parts.month) - 1,
+    Number(parts.day),
+    Number(parts.hour),
+    Number(parts.minute),
+    Number(parts.second),
+  );
   return asUtc - ms;
 }
 
@@ -140,7 +172,20 @@ export function clip(text: string, max = 120): string {
   return `${flat.slice(0, max - 1)}…`;
 }
 
-function withOptionals(event: HistoryEvent, extra: { end?: string; summary?: string; actor?: string; host?: HostAlias; agent?: string; harness?: string; importantWhy?: string[]; status?: string; supersedes?: string }): HistoryEvent {
+function withOptionals(
+  event: HistoryEvent,
+  extra: {
+    end?: string;
+    summary?: string;
+    actor?: string;
+    host?: HostAlias;
+    agent?: string;
+    harness?: string;
+    importantWhy?: string[];
+    status?: string;
+    supersedes?: string;
+  },
+): HistoryEvent {
   const next: HistoryEvent = { ...event };
   if (extra.end) next.end = extra.end;
   if (extra.summary) next.summary = extra.summary;
@@ -180,7 +225,16 @@ export function mapBoardProjects(input: unknown): HistoryRead {
   const events: HistoryEvent[] = [];
   let skipped = false;
   for (const entry of input) {
-    if (!isRecord(entry) || typeof entry.id !== "string" || entry.id.length === 0 || typeof entry.title !== "string" || typeof entry.type !== "string" || typeof entry.done !== "boolean" || typeof entry.updatedAt !== "number" || !Number.isFinite(entry.updatedAt)) {
+    if (
+      !isRecord(entry) ||
+      typeof entry.id !== "string" ||
+      entry.id.length === 0 ||
+      typeof entry.title !== "string" ||
+      typeof entry.type !== "string" ||
+      typeof entry.done !== "boolean" ||
+      typeof entry.updatedAt !== "number" ||
+      !Number.isFinite(entry.updatedAt)
+    ) {
       skipped = true;
       continue;
     }
@@ -189,13 +243,27 @@ export function mapBoardProjects(input: unknown): HistoryRead {
       skipped = true;
       continue;
     }
-    events.push(withOptionals(baseEvent(`board:${entry.id}`, "board", "board", start, clip(entry.title) || entry.type), { summary: entry.type, status: entry.done ? "handed off" : "open" }));
+    events.push(
+      withOptionals(baseEvent(`board:${entry.id}`, "board", "board", start, clip(entry.title) || entry.type), {
+        summary: entry.type,
+        status: entry.done ? "handed off" : "open",
+      }),
+    );
   }
   if (events.length === 0 && skipped) return emptyRead("board", "board projects could not be read");
   return { events, partial: skipped ? [{ source: "board", reason: "a board project was skipped" }] : [] };
 }
 
-type DecisionRow = { key: string; date: string; kind: string; fact: string; source: string; status: string; supersedes: string; lock: string };
+type DecisionRow = {
+  key: string;
+  date: string;
+  kind: string;
+  fact: string;
+  source: string;
+  status: string;
+  supersedes: string;
+  lock: string;
+};
 
 function decisionEvent(row: DecisionRow): HistoryEvent | undefined {
   const start = normalizeStamp(row.date);
@@ -204,7 +272,11 @@ function decisionEvent(row: DecisionRow): HistoryEvent | undefined {
   if (row.lock === "locked") why.push("locked");
   if (row.status === "user-stated") why.push("user-stated");
   if (row.kind === "decision") why.push("decision");
-  const supersedes = row.supersedes ? (row.supersedes.startsWith("decision:") ? row.supersedes : `decision:${row.supersedes}`) : "";
+  const supersedes = row.supersedes
+    ? row.supersedes.startsWith("decision:")
+      ? row.supersedes
+      : `decision:${row.supersedes}`
+    : "";
   return withOptionals(baseEvent(`decision:${row.key}`, "decision", "decision", start, clip(row.fact)), {
     summary: row.fact,
     status: row.status,
@@ -258,7 +330,10 @@ export function mapDecisionRecordLog(text: string): HistoryRead {
 function cells(line: string): string[] {
   const trimmed = line.trim();
   if (!trimmed.startsWith("|") || !trimmed.endsWith("|")) return [];
-  return trimmed.split("|").slice(1, -1).map((cell) => cell.trim());
+  return trimmed
+    .split("|")
+    .slice(1, -1)
+    .map((cell) => cell.trim());
 }
 
 function isRule(row: string[]): boolean {
@@ -271,7 +346,16 @@ function headerIndex(header: string[]): Record<string, number> | undefined {
     index[cell.toLowerCase()] = place;
   });
   const fact = index["fact or decision"] ?? index.fact ?? index.decision;
-  if (index.key === undefined || index.date === undefined || index.kind === undefined || fact === undefined || index.source === undefined || index.status === undefined || index.supersedes === undefined) return undefined;
+  if (
+    index.key === undefined ||
+    index.date === undefined ||
+    index.kind === undefined ||
+    fact === undefined ||
+    index.source === undefined ||
+    index.status === undefined ||
+    index.supersedes === undefined
+  )
+    return undefined;
   return { ...index, fact };
 }
 
@@ -282,7 +366,10 @@ function cellAt(row: string[], index: Record<string, number>, name: string): str
 }
 
 export function mapDecisionMarkdown(text: string): HistoryRead {
-  const rows = text.split(/\r?\n/).map(cells).filter((row) => row.length > 0);
+  const rows = text
+    .split(/\r?\n/)
+    .map(cells)
+    .filter((row) => row.length > 0);
   const header = rows[0];
   if (!header) return emptyRead("decision", "decision mirror has no table");
   const index = headerIndex(header);
@@ -336,7 +423,8 @@ function traceEvent(trace: Record<string, unknown>, host: HostAlias | undefined)
 }
 
 export function mapPulsePack(input: unknown): HistoryRead {
-  if (!isRecord(input) || input.format !== "pulse-pack-v1" || !Array.isArray(input.traces)) return emptyRead("pulse", "pulse pack is missing or not pulse-pack-v1");
+  if (!isRecord(input) || input.format !== "pulse-pack-v1" || !Array.isArray(input.traces))
+    return emptyRead("pulse", "pulse pack is missing or not pulse-pack-v1");
   const host = typeof input.host === "string" && isHostAlias(input.host) ? input.host : undefined;
   const events: HistoryEvent[] = [];
   const supersededBy = new Map<string, string>();
@@ -389,7 +477,12 @@ export function mapNotes(text: string): HistoryRead {
     const body = match[6];
     const start = stockholmLocalToUtc(year, month, day, hour, minute);
     const stamp = `${match[1]}-${match[2]}-${match[3]}T${match[4]}:${match[5]}`;
-    events.push(withOptionals(baseEvent(`note:${stamp}:${fnv(body)}`, "note", "note", start, clip(body) || "Note"), { summary: body, importantWhy: ["note"] }));
+    events.push(
+      withOptionals(baseEvent(`note:${stamp}:${fnv(body)}`, "note", "note", start, clip(body) || "Note"), {
+        summary: body,
+        importantWhy: ["note"],
+      }),
+    );
   }
   return { events, partial: [] };
 }
@@ -410,7 +503,11 @@ function stringField(record: Record<string, unknown>, key: string): string {
 }
 
 function sessionEvent(line: HistoryLine, id: string, title: string, actor: string): HistoryEvent {
-  return withOptionals(baseEvent(id, "runner", "session", line.at, title), { actor, agent: line.agent, harness: line.harness });
+  return withOptionals(baseEvent(id, "runner", "session", line.at, title), {
+    actor,
+    agent: line.agent,
+    harness: line.harness,
+  });
 }
 
 function ensureSession(fold: Fold, line: HistoryLine): HistoryEvent {
@@ -427,7 +524,17 @@ function applyPerson(fold: Fold, line: HistoryLine): void {
   const images = line.frame.imageCount;
   const count = typeof images === "number" && Number.isFinite(images) ? images : 0;
   const summary = count > 0 ? `${text}${text ? " " : ""}[${count} images]` : text;
-  fold.people.push(withOptionals(sessionEvent(line, `runner:${line.threadId}:person:${line.at}`, clip(text) || (count > 0 ? `${count} images` : "Prompt"), "person"), { summary }));
+  fold.people.push(
+    withOptionals(
+      sessionEvent(
+        line,
+        `runner:${line.threadId}:person:${line.at}`,
+        clip(text) || (count > 0 ? `${count} images` : "Prompt"),
+        "person",
+      ),
+      { summary },
+    ),
+  );
 }
 
 function applyCustom(fold: Fold, line: HistoryLine): void {
@@ -444,7 +551,15 @@ function applyCustom(fold: Fold, line: HistoryLine): void {
     if (!requestId) return;
     const detail = stringField(value, "detail");
     const title = stringField(value, "title") || "Approval";
-    fold.approvals.set(requestId, withOptionals(baseEvent(`runner:${requestId}`, "runner", "approval", line.at, title), { summary: detail, actor: line.speaker, agent: line.agent, harness: line.harness }));
+    fold.approvals.set(
+      requestId,
+      withOptionals(baseEvent(`runner:${requestId}`, "runner", "approval", line.at, title), {
+        summary: detail,
+        actor: line.speaker,
+        agent: line.agent,
+        harness: line.harness,
+      }),
+    );
     return;
   }
   if (name === "approval_resolved") {
@@ -460,7 +575,11 @@ function applyCustom(fold: Fold, line: HistoryLine): void {
   if (name === "decision") {
     const requestId = stringField(value, "requestId");
     if (!requestId) return;
-    fold.decisions.set(requestId, { lane: stringField(value, "lane"), reason: stringField(value, "reason"), verdict: stringField(value, "verdict") });
+    fold.decisions.set(requestId, {
+      lane: stringField(value, "lane"),
+      reason: stringField(value, "reason"),
+      verdict: stringField(value, "verdict"),
+    });
   }
 }
 
@@ -498,7 +617,19 @@ function applyFrame(fold: Fold, line: HistoryLine): void {
     case "TOOL_CALL_START": {
       const toolCallId = stringField(line.frame, "toolCallId");
       if (!toolCallId) return;
-      fold.tools.set(toolCallId, withOptionals(baseEvent(`runner:${toolCallId}`, "runner", "tool_call", line.at, stringField(line.frame, "toolCallName") || "tool"), { actor: line.speaker, agent: line.agent, harness: line.harness }));
+      fold.tools.set(
+        toolCallId,
+        withOptionals(
+          baseEvent(
+            `runner:${toolCallId}`,
+            "runner",
+            "tool_call",
+            line.at,
+            stringField(line.frame, "toolCallName") || "tool",
+          ),
+          { actor: line.speaker, agent: line.agent, harness: line.harness },
+        ),
+      );
       return;
     }
     case "TOOL_CALL_END": {

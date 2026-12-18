@@ -117,7 +117,9 @@ describe("a follow-up stays on the same session", () => {
   });
 
   it("plays a replay follow-up as the next turn of the recorded walkthrough", async () => {
-    const runner = new Runner(new HarnessAdapter("claude-agent", { stepMs: 0, shoot: async () => {} }), { mode: "full" });
+    const runner = new Runner(new HarnessAdapter("claude-agent", { stepMs: 0, shoot: async () => {} }), {
+      mode: "full",
+    });
     await runner.start();
     await runner.prompt("first words for Kanithanj");
     expect(runner.continues()).toBe(true);

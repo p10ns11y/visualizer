@@ -29,11 +29,29 @@ const Wire = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("TEXT_MESSAGE_START"), messageId: id }),
   z.strictObject({ type: z.literal("TEXT_MESSAGE_CONTENT"), messageId: id, delta: z.string() }),
   z.strictObject({ type: z.literal("TEXT_MESSAGE_END"), messageId: id }),
-  z.strictObject({ type: z.literal("TOOL_CALL_START"), toolCallId: id, title: z.string().min(1), kind: z.enum(APPROVAL_KINDS) }),
-  z.strictObject({ type: z.literal("TOOL_CALL_END"), toolCallId: id, status: z.enum(["done", "failed"]), title: z.string().min(1).optional() }),
+  z.strictObject({
+    type: z.literal("TOOL_CALL_START"),
+    toolCallId: id,
+    title: z.string().min(1),
+    kind: z.enum(APPROVAL_KINDS),
+  }),
+  z.strictObject({
+    type: z.literal("TOOL_CALL_END"),
+    toolCallId: id,
+    status: z.enum(["done", "failed"]),
+    title: z.string().min(1).optional(),
+  }),
   approvalRequestSchema,
-  z.strictObject({ type: z.literal("APPROVAL_RESOLVED"), requestId: id, outcome: z.enum(["allowed", "declined", "cancelled"]) }),
-  z.strictObject({ type: z.literal("RUN_FINISHED"), runId: id, reason: z.enum(["done", "stopped", "exited", "failed"]) }),
+  z.strictObject({
+    type: z.literal("APPROVAL_RESOLVED"),
+    requestId: id,
+    outcome: z.enum(["allowed", "declined", "cancelled"]),
+  }),
+  z.strictObject({
+    type: z.literal("RUN_FINISHED"),
+    runId: id,
+    reason: z.enum(["done", "stopped", "exited", "failed"]),
+  }),
   z.strictObject({ type: z.literal("RUN_ERROR"), message: z.string().min(1) }),
   z.strictObject({
     type: z.literal("PLAN_UPDATE"),
@@ -68,5 +86,7 @@ export function parseEvent(raw: unknown): EventResult {
   const event = wire.value as WireEvent;
   if (event.type !== "A2UI_SURFACE") return { ok: true, event };
   const surface = validateSurface(raw);
-  return surface.ok ? { ok: true, event: { type: "A2UI_SURFACE", surface: surface.surface } } : { ok: false, reason: surface.detail };
+  return surface.ok
+    ? { ok: true, event: { type: "A2UI_SURFACE", surface: surface.surface } }
+    : { ok: false, reason: surface.detail };
 }

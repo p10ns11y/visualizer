@@ -1,4 +1,12 @@
-import { ROLE_ASSIGNMENTS, createRuleRouter, isWorkflowStep, type CanvasId, type DeviceRole, type Surface, type WorkflowStep } from "@p10ns11y/sdk";
+import {
+  ROLE_ASSIGNMENTS,
+  createRuleRouter,
+  isWorkflowStep,
+  type CanvasId,
+  type DeviceRole,
+  type Surface,
+  type WorkflowStep,
+} from "@p10ns11y/sdk";
 import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { cn } from "@/lib/utils";
 import { Badge, Button, Field, FieldLabel, Segmented, SwitchField, Textarea } from "@/ui";
@@ -34,18 +42,38 @@ const reachBadge = (c: HarnessCard) =>
             ? "Not this machine"
             : "Not installed";
 
-export function HarnessPicker({ cards, onStart, onReplay }: { cards: readonly HarnessCard[]; onStart: (id: string) => void; onReplay: () => void }) {
+export function HarnessPicker({
+  cards,
+  onStart,
+  onReplay,
+}: {
+  cards: readonly HarnessCard[];
+  onStart: (id: string) => void;
+  onReplay: () => void;
+}) {
   const body = (c: HarnessCard, clickable: boolean) => (
     <>
       <span className="flex w-full items-center justify-between gap-2">
         <span className={cn("font-medium", !clickable && "text-sm")}>{c.label}</span>
-        <Badge variant={c.reach === "live" ? "default" : c.reach === "installed" ? "secondary" : c.reach === "signed-out" ? "destructive" : "outline"}>
+        <Badge
+          variant={
+            c.reach === "live"
+              ? "default"
+              : c.reach === "installed"
+                ? "secondary"
+                : c.reach === "signed-out"
+                  ? "destructive"
+                  : "outline"
+          }
+        >
           {reachBadge(c)}
         </Badge>
       </span>
       <span className={cn("text-xs text-muted-foreground", clickable && "font-normal")}>{c.place}</span>
       <span className={cn("text-xs", clickable && "font-normal")}>{c.detail}</span>
-      {c.reach === "live" ? null : <span className={cn("text-xs text-muted-foreground", clickable && "font-normal")}>{c.reason}</span>}
+      {c.reach === "live" ? null : (
+        <span className={cn("text-xs text-muted-foreground", clickable && "font-normal")}>{c.reason}</span>
+      )}
     </>
   );
   return (
@@ -53,29 +81,49 @@ export function HarnessPicker({ cards, onStart, onReplay }: { cards: readonly Ha
       <div className="grid gap-2 sm:grid-cols-2">
         {cards.map((c) =>
           c.reach === "live" || c.reach === "installed" ? (
-            <Button key={c.id} variant="outline" className="h-auto min-h-11 w-full flex-col items-start gap-1 px-3 py-3 text-left whitespace-normal" onClick={() => onStart(c.id)}>
+            <Button
+              key={c.id}
+              variant="outline"
+              className="h-auto min-h-11 w-full flex-col items-start gap-1 px-3 py-3 text-left whitespace-normal"
+              onClick={() => onStart(c.id)}
+            >
               {body(c, true)}
             </Button>
           ) : (
-            <div key={c.id} className="grid min-h-11 gap-1 rounded-lg border px-3 py-3 text-left">{body(c, false)}</div>
+            <div key={c.id} className="grid min-h-11 gap-1 rounded-lg border px-3 py-3 text-left">
+              {body(c, false)}
+            </div>
           ),
         )}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">Replay plays a recorded run. It does not start Claude, Grok or Gemini.</p>
-        <Button variant="outline" className="min-h-11" onClick={onReplay}>Replay</Button>
+        <p className="text-sm text-muted-foreground">
+          Replay plays a recorded run. It does not start Claude, Grok or Gemini.
+        </p>
+        <Button variant="outline" className="min-h-11" onClick={onReplay}>
+          Replay
+        </Button>
       </div>
       <table className="w-full text-left text-sm">
-        <caption className="pb-2 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase">Role routing</caption>
+        <caption className="pb-2 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          Role routing
+        </caption>
         <thead className="text-xs text-muted-foreground">
-          <tr><th className="py-1 pr-3 font-medium">Role</th><th className="py-1 pr-3 font-medium">Target</th><th className="py-1 font-medium">Owns</th></tr>
+          <tr>
+            <th className="py-1 pr-3 font-medium">Role</th>
+            <th className="py-1 pr-3 font-medium">Target</th>
+            <th className="py-1 font-medium">Owns</th>
+          </tr>
         </thead>
         <tbody>
           {ROLE_ASSIGNMENTS.map((row) => (
             <tr key={row.role} className="border-t align-top">
               <th className="py-2 pr-3 font-medium">{ROLE_NAME[row.role]}</th>
               <td className="py-2 pr-3">{row.targetLabel}</td>
-              <td className="py-2 text-muted-foreground">{row.owns}{row.transport ? `. ${row.transport}.` : ""}</td>
+              <td className="py-2 text-muted-foreground">
+                {row.owns}
+                {row.transport ? `. ${row.transport}.` : ""}
+              </td>
             </tr>
           ))}
         </tbody>
@@ -106,7 +154,9 @@ export function PromptBox({
         <Textarea ref={fieldRef} value={value} onValueChange={onValueChange} />
       </Field>
       <div className="flex justify-end">
-        <Button className="min-h-11" onClick={onRun} disabled={value.trim().length === 0}>{action}</Button>
+        <Button className="min-h-11" onClick={onRun} disabled={value.trim().length === 0}>
+          {action}
+        </Button>
       </div>
     </div>
   );
@@ -171,7 +221,9 @@ export function RunWorkspace({
     }
     onAction(action, surfaceId);
   };
-  const show = (s: Surface, flags?: SurfaceFlags) => <SurfaceView surface={s} flags={flags} deviceRole={deviceRole} onAction={(a) => act(a, s.surfaceId)} />;
+  const show = (s: Surface, flags?: SurfaceFlags) => (
+    <SurfaceView surface={s} flags={flags} deviceRole={deviceRole} onAction={(a) => act(a, s.surfaceId)} />
+  );
   const artifact = preview?.nodes.find((n) => n.component === "Artifact");
   const schematic = preview?.nodes.find((n) => n.component === "Schematic");
   const openBtn = preview?.nodes.find((n) => n.component === "Button" && n.props.label === "Open in a new tab");
@@ -198,17 +250,33 @@ export function RunWorkspace({
         <Segmented
           label="Run canvas"
           value={canvas}
-          options={[{ value: "workflow", label: "Graph" }, { value: "decisions", label: "Decisions" }, { value: "preview", label: "Built page" }]}
+          options={[
+            { value: "workflow", label: "Graph" },
+            { value: "decisions", label: "Decisions" },
+            { value: "preview", label: "Built page" },
+          ]}
           onChange={setPin}
         />
-        {canvas === "workflow" ? (workflow ? show(workflow) : <p className="text-sm text-muted-foreground">The graph appears when the run starts.</p>) : null}
+        {canvas === "workflow" ? (
+          workflow ? (
+            show(workflow)
+          ) : (
+            <p className="text-sm text-muted-foreground">The graph appears when the run starts.</p>
+          )
+        ) : null}
         {canvas === "decisions" ? (
           <div className="grid gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">Only the decision documents that changed. Code stays on the pull request.</p>
+              <p className="text-sm text-muted-foreground">
+                Only the decision documents that changed. Code stays on the pull request.
+              </p>
               <PullLink />
             </div>
-            {decisions ? show(decisions, { lines: true }) : <p className="text-sm text-muted-foreground">Documents appear when the run extracts them.</p>}
+            {decisions ? (
+              show(decisions, { lines: true })
+            ) : (
+              <p className="text-sm text-muted-foreground">Documents appear when the run extracts them.</p>
+            )}
           </div>
         ) : null}
         {canvas === "preview" ? (
@@ -219,9 +287,16 @@ export function RunWorkspace({
             </div>
             <div className="preview-frame-h relative min-h-80 overflow-auto rounded-xl border bg-card">
               {artifact?.component === "Artifact" ? (
-                <iframe title={artifact.props.title} sandbox="allow-same-origin" srcDoc={artifact.props.html} className="absolute inset-0 h-full w-full border-0 bg-background" />
+                <iframe
+                  title={artifact.props.title}
+                  sandbox="allow-same-origin"
+                  srcDoc={artifact.props.html}
+                  className="absolute inset-0 h-full w-full border-0 bg-background"
+                />
               ) : (
-                <div className="grid h-full place-items-center p-6 text-center text-sm text-muted-foreground">The built page appears here when the run finishes.</div>
+                <div className="grid h-full place-items-center p-6 text-center text-sm text-muted-foreground">
+                  The built page appears here when the run finishes.
+                </div>
               )}
               {affected && preview && schematic ? show({ ...preview, rootId: schematic.id }, { regions: true }) : null}
             </div>
@@ -234,11 +309,18 @@ export function RunWorkspace({
           </section>
         ) : null}
       </div>
-      <aside aria-label="Harness log" className="grid min-h-40 content-start gap-3 overflow-auto rounded-xl bg-muted/50 p-3">
+      <aside
+        aria-label="Harness log"
+        className="grid min-h-40 content-start gap-3 overflow-auto rounded-xl bg-muted/50 p-3"
+      >
         <h3 className="text-sm font-medium">Harness log</h3>
         <ol ref={logRef} className="grid max-h-80 gap-2 overflow-auto text-sm lg:max-h-none">
           {messages.length === 0 ? <li className="text-muted-foreground">The harness log streams here.</li> : null}
-          {messages.map((m) => <li key={m.id} className="rounded-lg bg-background px-3 py-2 break-words whitespace-pre-wrap">{m.text.trim()}</li>)}
+          {messages.map((m) => (
+            <li key={m.id} className="rounded-lg bg-background px-3 py-2 break-words whitespace-pre-wrap">
+              {m.text.trim()}
+            </li>
+          ))}
         </ol>
         {approval ? show(approval) : null}
       </aside>
