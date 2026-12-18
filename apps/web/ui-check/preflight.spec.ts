@@ -36,7 +36,10 @@ for (const route of ROUTES) {
           await expectWcag(page, route.id);
           if (motion === "reduce") await expectInstantMotion(page);
           if (route.id === "layout") await expectLayoutGeometry(page, viewport.width);
-          if (route.id === "history") await expectPairedNav(page);
+          if (route.id === "history") {
+            await expectPairedNav(page);
+            await expectSharedLeftEdge(page, ["header", "[data-slot='toolbar-row']", "[data-slot='filter-bar']", "[data-slot='view-shell-content']"]);
+          }
           if (motion === "no-preference" && process.env.UI_SCREENSHOTS) {
             const dir = process.env.UI_SCREENSHOTS;
             mkdirSync(dir, { recursive: true });
@@ -102,13 +105,13 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(measured.scrollWidth, `scrollWidth ${measured.scrollWidth} innerWidth ${measured.innerWidth}`).toBeLessThanOrEqual(measured.innerWidth);
 }
 
-// Pre-existing WCAG 2.5.3 label-content-name-mismatch on routes this PR does not rebuild.
+// Pre-existing WCAG 2.5.3 label-content-name-mismatch on the board, which this change does not rebuild.
 // Board project cards: aria-label is "Name, Kind" (Kiln & Co., Website) while the visible name omits the kind.
-// History filter pills (desktop, filters inline): aria-label is "Label, count" (All, 0) while the visible label omits the count.
-// Narrow history hides those pills, so the mismatch is absent there. The layout fixture has no exception.
+// History filter counts are rendered in the control, so the accessible name starts with that visible text.
+// The layout fixture has no exception.
 const TRACKED_AXE: Record<(typeof ROUTES)[number]["id"], ReadonlySet<string>> = {
   board: new Set(["label-content-name-mismatch"]),
-  history: new Set(["label-content-name-mismatch"]),
+  history: new Set(),
   layout: new Set(),
 };
 
@@ -156,6 +159,16 @@ async function expectLayoutGeometry(page: Page, width: number) {
 
   await expectPairedNav(page);
   if (width <= 599) await expectTouchTargets(page.locator("[data-slot='view-shell']"));
+}
+
+async function expectSharedLeftEdge(page: Page, selectors: string[]) {
+  const xs: number[] = [];
+  for (const selector of selectors) {
+    const box = await page.locator(selector).first().boundingBox();
+    expect(box, selector).not.toBeNull();
+    if (box) xs.push(box.x);
+  }
+  expect(Math.max(...xs) - Math.min(...xs)).toBeLessThanOrEqual(1);
 }
 
 async function expectPairedNav(page: Page) {

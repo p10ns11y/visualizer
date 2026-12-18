@@ -9,12 +9,34 @@ or {
             severity = "warn"
         )
     },
-    `"$x"` as $str where {
-        $x <: r".*-[\[#].*",
-        register_diagnostic(
-            span = $str,
-            message = "Avoid arbitrary Tailwind values such as p-[13px] or bg-[#fff]. Use the spacing scale and semantic tokens.",
-            severity = "warn"
-        )
+    `className={$expr}` as $attr where {
+        $expr <: contains `"$s"` as $str where {
+            $s <: r".*-[\[#].*",
+            register_diagnostic(
+                span = $str,
+                message = "Avoid arbitrary Tailwind values such as p-[13px] or bg-[#fff]. Use the spacing scale and semantic tokens.",
+                severity = "warn"
+            )
+        }
+    },
+    `cn($args)` where {
+        $args <: contains `"$s"` as $str where {
+            $s <: r".*-[\[#].*",
+            register_diagnostic(
+                span = $str,
+                message = "Avoid arbitrary Tailwind values such as p-[13px] or bg-[#fff]. Use the spacing scale and semantic tokens.",
+                severity = "warn"
+            )
+        }
+    },
+    `cva($args)` where {
+        $args <: contains `"$s"` as $str where {
+            $s <: r".*-[\[#].*",
+            register_diagnostic(
+                span = $str,
+                message = "Avoid arbitrary Tailwind values such as p-[13px] or bg-[#fff]. Use the spacing scale and semantic tokens.",
+                severity = "warn"
+            )
+        }
     }
 }

@@ -11,6 +11,8 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: "list",
+  metadata: { dataDir },
+  globalTeardown: "./ui-check/global-teardown.ts",
   use: {
     baseURL: "http://127.0.0.1:4318",
   },

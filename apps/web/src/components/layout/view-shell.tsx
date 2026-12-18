@@ -1,17 +1,16 @@
-import type { ReactNode } from "react";
+import type { ComponentProps, ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export interface ViewShellProps {
+export interface ViewShellProps extends Omit<ComponentProps<"main">, "children"> {
   header?: ReactNode;
   toolbar?: ReactNode;
   filters?: ReactNode;
   children: ReactNode;
-  className?: string;
 }
 
-export function ViewShell({ header, toolbar, filters, children, className }: ViewShellProps) {
+export function ViewShell({ header, toolbar, filters, children, className, ...props }: ViewShellProps) {
   return (
-    <main data-slot="view-shell" className={cn("flex h-dvh min-w-0 flex-col gap-3 overflow-hidden bg-background p-3 text-foreground", className)}>
+    <main data-slot="view-shell" {...props} className={cn("flex h-dvh min-w-0 flex-col gap-3 overflow-hidden bg-background p-3 text-foreground", className)}>
       {header}
       {toolbar}
       {filters}

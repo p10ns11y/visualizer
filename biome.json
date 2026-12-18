@@ -73,7 +73,6 @@
         "apps/web/src/components/**",
         "apps/web/src/App.tsx",
         "apps/web/src/board-box.tsx",
-        "apps/web/src/history-view.tsx",
         "apps/web/src/projects-sidebar.tsx"
       ],
       "linter": {
