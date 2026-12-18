@@ -4,12 +4,12 @@ import { SESSION_KEY, emptySnapshot, type Snapshot } from "@p10ns11y/sdk";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
-import { deviceRole } from "./roles";
-import { routeOf } from "./board-box";
-import { RunnerPanel, endLine, runnerPhase, sessionSurface, type RunnerSession } from "./runner-panel";
-import type { HarnessCard } from "./run-workspace";
+import { deviceRole } from "./lib/media";
+import { routeOf } from "./features/board/BoardBox";
+import { RunnerPanel, endLine, runnerPhase, sessionSurface, type RunnerSession } from "./features/runner/RunnerPanel";
+import type { HarnessCard } from "./features/runner/RunWorkspace";
 
-vi.mock("./canvas-pane", () => ({
+vi.mock("./features/board/CanvasPane", () => ({
   CanvasPane: (props: { penMode?: boolean; fitWidth?: boolean; readOnly?: boolean }) => (
     <div data-testid="canvas" data-pen={String(props.penMode)} data-fit-width={String(props.fitWidth)} data-read-only={String(props.readOnly)} />
   ),
@@ -202,10 +202,13 @@ describe("side panel is one state", () => {
 
 describe("nothing depends on hover or right-click", () => {
   const dir = __dirname;
-  const sources = [
-    ...readdirSync(dir).filter((file) => file.endsWith(".tsx") && !file.endsWith(".test.tsx")),
-    ...readdirSync(join(dir, "components")).filter((file) => file.endsWith(".tsx")).map((file) => join("components", file)),
-  ].map((file) => readFileSync(join(dir, file), "utf8"));
+  const walk = (base: string): string[] =>
+    readdirSync(base, { withFileTypes: true }).flatMap((entry) => {
+      const full = join(base, entry.name);
+      if (entry.isDirectory()) return entry.name === "ui" ? [] : walk(full);
+      return entry.name.endsWith(".tsx") && !entry.name.endsWith(".test.tsx") ? [readFileSync(full, "utf8")] : [];
+    });
+  const sources = walk(dir);
   const css = readFileSync(join(dir, "index.css"), "utf8");
 
   it("hover classes only decorate; they never reveal or hide", () => {

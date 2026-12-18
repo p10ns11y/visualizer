@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import type { Handoff } from "@p10ns11y/sdk";
-import { HandoffSummary } from "./sidebar";
+import { HandoffSummary } from "./features/board/QuestionsSidebar";
 
 const handoff: Handoff = {
   model: "unset",

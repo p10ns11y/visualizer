@@ -24,7 +24,7 @@ import {
   timeLabels,
   threadIdOf,
   weekStart,
-} from "./history-model";
+} from "./features/history/model";
 
 const here = dirname(fileURLToPath(import.meta.url));
 
@@ -152,7 +152,7 @@ describe("history calendar model", () => {
   });
 
   it("adds no raw hex in the calendar files", () => {
-    const source = ["history-model.ts", "history-view.tsx", "history-model.test.ts"].map((name) => readFileSync(join(here, name), "utf8")).join("\n");
+    const source = ["features/history/model.ts", "features/history/HistoryView.tsx", "history-model.test.ts"].map((name) => readFileSync(join(here, name), "utf8")).join("\n");
     expect(source).not.toMatch(/#[0-9a-fA-F]{6}\b/);
     expect(source).not.toMatch(/#[0-9a-fA-F]{3}\b/);
   });

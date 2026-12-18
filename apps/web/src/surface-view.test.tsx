@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { validateSurface } from "@p10ns11y/sdk";
 import { StrictMode } from "react";
-import { SurfaceView } from "./surface-view";
+import { SurfaceView } from "./features/runner/SurfaceView";
 
 const result = validateSurface({
   type: "A2UI_SURFACE",

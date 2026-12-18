@@ -283,34 +283,6 @@
   }
 }
 
-/*
- * Touch roles. useDeviceRole sets data-role on <html>. Every control a finger
- * can reach is at least 44px. Unlayered, so it outranks the Tailwind utilities
- * with no important flag; min-* wins over h-8 / size-8 by itself.
- */
-:root:is([data-role="tablet"], [data-role="mobile"]) {
-  & :is(button, [role="radio"], input:not([type="radio"], [type="checkbox"], [type="file"]), textarea, select):not(.canvas-host *) {
-    min-height: 44px;
-  }
-  & :is(button, [role="radio"]):not(.canvas-host *) {
-    min-width: 44px;
-  }
-  & [data-slot="segmented-control"] {
-    min-height: 48px;
-  }
-  /* Excalidraw's tools, Undo, Redo and zoom: its size variables, and a floor for the rules that hard-code 2rem or less. */
-  & .canvas-host .excalidraw {
-    --default-button-size: 44px;
-    --lg-button-size: 44px;
-    --default-icon-size: 1.25rem;
-    --lg-icon-size: 1.25rem;
-    & :is(.ToolIcon__icon, .zoom-button, .undo-redo-buttons button, .dropdown-menu-button) {
-      min-width: 44px;
-      min-height: 44px;
-    }
-  }
-}
-
 /* History calendar. Every control is at least 44px on desktop as well as tablet and mobile. */
 [data-history-root] :is(button, [role="radio"]) {
   min-height: 44px;
@@ -330,7 +302,6 @@
   & .excalidraw-container {
     height: 100%;
   }
-
 
   & :is(.layer-ui__library, .sidebar-trigger, .main-menu-trigger, .help-icon, .HintViewer, .mobile-misc-tools-container) {
     display: none;
@@ -381,6 +352,29 @@
   & .ttd-dialog-input { border-radius: var(--radius); border-color: var(--border); background: var(--card); color: var(--foreground); }
   & .ttd-dialog-output-wrapper { border-radius: var(--radius); border-color: var(--border); }
   & .ttd-dialog-panel-button.excalidraw-button { border-radius: 9999px; background: var(--primary); color: var(--primary-foreground); }
+}
+
+/* Touch roles. useDeviceRole sets data-role on <html>. Every control a finger can reach is at least 44px. */
+:root:is([data-role="tablet"], [data-role="mobile"]) {
+  & :is(button, [role="radio"], input:not([type="radio"], [type="checkbox"], [type="file"]), textarea, select):not(.canvas-host *) {
+    min-height: 44px;
+  }
+  & :is(button, [role="radio"]):not(.canvas-host *) {
+    min-width: 44px;
+  }
+  & [data-slot="segmented-control"] {
+    min-height: 48px;
+  }
+  & .canvas-host .excalidraw {
+    --default-button-size: 44px;
+    --lg-button-size: 44px;
+    --default-icon-size: 1.25rem;
+    --lg-icon-size: 1.25rem;
+    & :is(.ToolIcon__icon, .zoom-button, .undo-redo-buttons button, .dropdown-menu-button) {
+      min-width: 44px;
+      min-height: 44px;
+    }
+  }
 }
 /* Product flow on the landing page. Each step owns a 2 s slot of a 10 s loop. */
 @keyframes flow-focus {
@@ -516,11 +510,51 @@
   64%, 82% { opacity: 1; }
   94%, 100% { opacity: 0; }
 }
-.feature-floats * {
-  animation-fill-mode: backwards;
+.feature-floats * { animation-fill-mode: backwards; }
+.product-flow * { animation-fill-mode: backwards; }
+
+/* Semantic layout and typography helpers replacing arbitrary bracket utilities. */
+.text-micro { font-size: 11px; line-height: 1rem; }
+.text-nano { font-size: 10px; line-height: 1rem; }
+.studio-main { padding-top: 12vh; }
+.board-editor[data-empty]::before { content: attr(aria-placeholder); pointer-events: none; color: var(--muted-foreground); }
+.segmented-indicator { transition: left 200ms, width 200ms; }
+.segmented-indicator[data-activation-direction="none"] { transition: none; }
+.cols-main-auto { grid-template-columns: minmax(0, 1fr) auto; }
+.preview-frame-h { height: min(68vh, 560px); }
+.run-page-grid { grid-template-rows: auto minmax(6rem, 1fr) auto; }
+.run-cards-grid { grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr)); }
+.run-tool-grid { grid-template-columns: 10rem 1fr; }
+.region-tag { max-width: calc(100% - 16px); }
+.aspect-card { aspect-ratio: 16 / 10; }
+.scene-line { fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; }
+.scene-self { transform-box: fill-box; transform-origin: center; }
+.scene-laser { filter: drop-shadow(0 0 3px var(--gem)); }
+.gem-shadow { filter: drop-shadow(0 1px 2px rgb(31 27 22 / 12%)); }
+.photo-card { border-radius: 3px; }
+.photo-inner { border-radius: 2px; }
+@media (max-width: 767px) { .sidebar-drawer { height: 42vh; } }
+@media (min-width: 1024px) { .run-split-full { grid-template-columns: minmax(0, 1fr) 22rem; } }
+@media (min-width: 1280px) { .history-day-grid { grid-template-columns: minmax(0, 1fr) 16rem; } }
+@media (max-width: 359px) { .history-chat-actions { width: 100%; flex-direction: column; } }
+@container (min-width: 80rem) {
+  .feature-floats-stage { height: max(calc(100% - 2rem), 50rem); }
+  .feature-float-item { left: var(--l); right: var(--r); top: var(--t); scale: var(--s); opacity: var(--o); }
 }
-.product-flow * {
-  animation-fill-mode: backwards;
+@media (prefers-reduced-motion: no-preference) {
+  .anim-run { animation: var(--run); }
+  .anim-drift { animation: float-drift 9s ease-in-out infinite; }
+  .anim-gem { animation: gem-float var(--drift) ease-in-out infinite alternate; }
+  .anim-glint { animation: gem-glint var(--drift) ease-in-out infinite; }
+  .anim-wave { animation: float-wave 0.9s ease-in-out infinite; }
+  .anim-dash { animation: scene-dash 1s linear infinite; }
+  .anim-orbit { animation: scene-orbit 5s linear infinite; }
+  .anim-blink { animation: flow-blink 1s steps(1) infinite; }
+  .anim-flow-draw { animation: flow-draw var(--loop) ease-in-out infinite; }
+  .anim-flow-type { animation: flow-type var(--loop) steps(22) infinite; }
+  .anim-flow-pop { animation: flow-pop var(--loop) ease-out infinite; }
+  .anim-flow-rise { animation: flow-rise var(--loop) ease-out infinite; }
+  .anim-flow-focus { animation: flow-focus var(--loop) ease-in-out infinite; }
 }
 
 @media (prefers-reduced-motion: reduce) {

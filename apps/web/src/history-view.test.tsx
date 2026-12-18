@@ -2,11 +2,11 @@ import { dayKey, type HistoryEvent } from "@p10ns11y/sdk";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
-import { monthHeading } from "./history-model";
-import { HistoryView } from "./history-view";
-import type { Project } from "./projects";
+import { monthHeading } from "./features/history/model";
+import { HistoryView } from "./features/history/HistoryView";
+import type { Project } from "./lib/storage";
 
-vi.mock("./canvas-pane", () => ({
+vi.mock("./features/board/CanvasPane", () => ({
   CanvasPane: () => <div data-testid="canvas" />,
 }));
 

@@ -1,5 +1,5 @@
 import { emptySnapshot } from "@p10ns11y/sdk";
-import { ago, keeps, loadProjects, PROJECTS_KEY, removeProject, saveProjects, titleOf, upsertProject } from "./projects";
+import { ago, keeps, loadProjects, PROJECTS_KEY, removeProject, saveProjects, titleOf, upsertProject } from "./lib/storage";
 
 function memory() {
   const data = new Map<string, string>();

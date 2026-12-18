@@ -2,7 +2,7 @@ import { validateSurface } from "@p10ns11y/sdk";
 import { createAgent } from "@ui-sdk/react/agent";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { PromptBox, RunWorkspace } from "./run-workspace";
+import { PromptBox, RunWorkspace } from "./features/runner/RunWorkspace";
 
 function surface(raw: unknown) {
   const result = validateSurface(raw);

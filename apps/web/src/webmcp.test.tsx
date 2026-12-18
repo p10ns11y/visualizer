@@ -2,9 +2,9 @@ import { OP_NAMES, SESSION_KEY, canonical, emptySnapshot, handoffOf, hashMateria
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
-import { type BoardBridge, type BoardTool, boardTools } from "./webmcp";
+import { type BoardBridge, type BoardTool, boardTools } from "./lib/webmcp";
 
-vi.mock("./canvas-pane", () => ({ CanvasPane: () => <div data-testid="canvas" /> }));
+vi.mock("./features/board/CanvasPane", () => ({ CanvasPane: () => <div data-testid="canvas" /> }));
 
 function picked(): Snapshot {
   return { ...emptySnapshot(), text: "bakery pre-orders", type: "webApp" };
