@@ -4,32 +4,22 @@ import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as 
 import { createPortal } from "react-dom";
 import { speechCtor, useVoiceCommands } from "@/lib/use-voice";
 import { cn } from "@/lib/utils";
-import type { AppContext } from "@/shell/registry";
 import { Badge, Button, FileInput, Textarea, createTokenInputController } from "@/ui";
 import { BoardBox, boxText, commandToken, routeOf, sheetLabel, type BoardCommand } from "./BoardBox";
+import type { BoardState } from "./index";
 
-const accepted = (f: File) =>
-  /\.(md|json|pdf)$/i.test(f.name) ||
-  f.type.startsWith("text/") ||
-  f.type.startsWith("image/") ||
-  f.type.startsWith("audio/");
-
+const accepted = (f: File) => /\.(md|json|pdf)$/i.test(f.name) || /^(text|image|audio)\//.test(f.type);
+const SHEET_LABEL: Record<string, string> = { app: "App", system: "System", connections: "Connections" };
 const sheetName = (s: Snapshot) =>
-  s.activeSheet === "app"
-    ? "App"
-    : s.activeSheet === "system"
-      ? "System"
-      : s.activeSheet === "connections"
-        ? "Connections"
-        : (s.freehand.find((i) => i.id === s.activeSheet)?.title ?? "this sheet");
+  SHEET_LABEL[s.activeSheet] ?? s.freehand.find((i) => i.id === s.activeSheet)?.title ?? "this sheet";
 
-function suggestionsFor(state: Snapshot, hasSel: boolean): BoardCommand[] {
-  if (state.flow === "reviewing")
+function suggestionsFor(s: Snapshot, hasSel: boolean): BoardCommand[] {
+  if (s.flow === "reviewing")
     return [
       { label: "Hand off", command: "hand off" },
       { label: "Keep editing", command: "edit" },
     ];
-  if (state.flow === "handedOff")
+  if (s.flow === "handedOff")
     return [
       { label: "Keep editing", command: "edit" },
       { label: "Start over", command: "start over" },
@@ -43,12 +33,12 @@ function suggestionsFor(state: Snapshot, hasSel: boolean): BoardCommand[] {
       : []),
     { label: "Review", command: "review" },
     ...(["app", "system", "connections"] as const)
-      .filter((s) => s !== state.activeSheet)
-      .map((s) => ({ label: `Note to ${sheetLabel(s)}…`, command: `note to ${s} `, fill: true })),
+      .filter((k) => k !== s.activeSheet)
+      .map((k) => ({ label: `Note to ${sheetLabel(k)}…`, command: `note to ${k} `, fill: true })),
   ];
 }
 
-function placeAddMenu(anchor: HTMLElement): CSSProperties {
+function placeMenu(anchor: HTMLElement): CSSProperties {
   const r = anchor.getBoundingClientRect();
   const width = Math.min(392, window.innerWidth - 24);
   const left = Math.min(Math.max(12, r.left), window.innerWidth - width - 12);
@@ -60,12 +50,23 @@ function placeAddMenu(anchor: HTMLElement): CSSProperties {
     : { left, width, maxHeight, top: r.bottom + 10 };
 }
 
+const YesNo = ({ onAnswer }: { onAnswer: (yes: boolean) => void }) => (
+  <>
+    <Button size="sm" onClick={() => onAnswer(true)}>
+      Yes
+    </Button>
+    <Button variant="outline" size="sm" onClick={() => onAnswer(false)}>
+      No
+    </Button>
+  </>
+);
+
 export function BoardDock({
-  ctx,
+  board,
   studio,
   onAdvance,
 }: {
-  ctx: AppContext;
+  board: BoardState;
   studio: boolean;
   onAdvance: (text: string) => void;
 }) {
@@ -83,22 +84,26 @@ export function BoardDock({
     addOpen,
     setAddOpen,
     voiceHoldRef,
-  } = ctx;
+  } = board;
   const [draft, setDraft] = useState("");
   const [box] = useState(createTokenInputController);
   const [addPane, setAddPane] = useState<"menu" | "camera">("menu");
   const [addNote, setAddNote] = useState("");
   const [menuBox, setMenuBox] = useState<CSSProperties>({});
-  const undoRef = useRef<HTMLButtonElement>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const cameraRef = useRef<HTMLInputElement>(null);
-  const plusRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const videoRef = useRef<HTMLVideoElement>(null);
+  const [undoRef, fileRef, cameraRef, plusRef, menuRef, videoRef] = [
+    useRef<HTMLButtonElement>(null),
+    useRef<HTMLInputElement>(null),
+    useRef<HTMLInputElement>(null),
+    useRef<HTMLButtonElement>(null),
+    useRef<HTMLDivElement>(null),
+    useRef<HTMLVideoElement>(null),
+  ];
 
   const voice = useVoiceCommands({
     state,
     selection,
+    onSay: setStatus,
+    route: routeOf,
     onState: (next, prev) => {
       quietUndo.current = true;
       setUndo(prev);
@@ -109,16 +114,12 @@ export function BoardDock({
       setState(undo);
       setUndo(null);
     },
-    onSay: setStatus,
-    route: routeOf,
   });
   voiceHoldRef.current = voice.hold;
 
   useEffect(() => {
     if (!addOpen) return undefined;
-    const place = () => {
-      if (plusRef.current) setMenuBox(placeAddMenu(plusRef.current));
-    };
+    const place = () => plusRef.current && setMenuBox(placeMenu(plusRef.current));
     place();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -130,15 +131,15 @@ export function BoardDock({
       if (e.target instanceof Node && !plusRef.current?.contains(e.target) && !menuRef.current?.contains(e.target))
         setAddOpen(false);
     };
-    window.addEventListener("keydown", onKey);
-    window.addEventListener("pointerdown", onPtr);
-    window.addEventListener("resize", place);
-    window.addEventListener("scroll", place, true);
+    const evs: [keyof WindowEventMap, EventListener, boolean?][] = [
+      ["keydown", onKey as EventListener],
+      ["pointerdown", onPtr as EventListener],
+      ["resize", place],
+      ["scroll", place, true],
+    ];
+    for (const [k, fn, c] of evs) window.addEventListener(k, fn, c);
     return () => {
-      window.removeEventListener("keydown", onKey);
-      window.removeEventListener("pointerdown", onPtr);
-      window.removeEventListener("resize", place);
-      window.removeEventListener("scroll", place, true);
+      for (const [k, fn, c] of evs) window.removeEventListener(k, fn, c);
     };
   }, [addOpen, addPane, setAddOpen]);
 
@@ -147,17 +148,11 @@ export function BoardDock({
     const video = videoRef.current;
     let stream: MediaStream | null = null;
     let cancelled = false;
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setAddNote("Camera is unavailable in this browser.");
-      return undefined;
-    }
+    if (!navigator.mediaDevices?.getUserMedia) return (setAddNote("Camera is unavailable in this browser."), undefined);
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: "environment" } })
       .then((next) => {
-        if (cancelled) {
-          for (const t of next.getTracks()) t.stop();
-          return;
-        }
+        if (cancelled) return next.getTracks().forEach((t) => t.stop());
         stream = next;
         if (video) {
           video.srcObject = next;
@@ -167,7 +162,7 @@ export function BoardDock({
       .catch(() => setAddNote("Camera permission was blocked. Choose a photo instead."));
     return () => {
       cancelled = true;
-      for (const t of stream?.getTracks() ?? []) t.stop();
+      stream?.getTracks().forEach((t) => t.stop());
       if (video) video.srcObject = null;
     };
   }, [addOpen, addPane]);
@@ -176,19 +171,18 @@ export function BoardDock({
     if (!undo) return undefined;
     if (quietUndo.current) quietUndo.current = false;
     else undoRef.current?.focus();
-    const timer = window.setTimeout(() => setUndo(null), 9000);
-    return () => window.clearTimeout(timer);
+    const t = window.setTimeout(() => setUndo(null), 9000);
+    return () => window.clearTimeout(t);
   }, [undo, quietUndo, setUndo]);
 
   function addFiles(files: FileList | File[]) {
-    let next = state;
-    let error = "";
-    for (const file of files) {
-      if (!accepted(file)) {
+    let [next, error] = [state, ""];
+    for (const f of files) {
+      if (!accepted(f)) {
         error = "Use a text, image, audio, PDF, Markdown, or JSON file.";
         continue;
       }
-      const r = applyAttach(next, { name: file.name, type: file.type, size: file.size });
+      const r = applyAttach(next, { name: f.name, type: f.type, size: f.size });
       next = r.state;
       if (r.error) error = r.error;
     }
@@ -205,9 +199,9 @@ export function BoardDock({
     if (!c) return setAddNote("This photo could not be saved.");
     c.drawImage(v, 0, 0);
     canvas.toBlob(
-      (blob) =>
-        blob
-          ? addFiles([new File([blob], `sketch-${Date.now()}.png`, { type: "image/png" })])
+      (b) =>
+        b
+          ? addFiles([new File([b], `sketch-${Date.now()}.png`, { type: "image/png" })])
           : setAddNote("This photo could not be saved."),
       "image/png",
     );
@@ -216,8 +210,7 @@ export function BoardDock({
   function dictate() {
     const Ctor = speechCtor();
     if (!Ctor) return;
-    const rec = new Ctor();
-    rec.lang = "en";
+    const rec = Object.assign(new Ctor(), { lang: "en" });
     rec.onresult = (e) => {
       const said = Array.from(e.results)
         .filter((r) => r.isFinal)
@@ -228,8 +221,8 @@ export function BoardDock({
     rec.start();
   }
 
-  const sendDraft = (text: string) => {
-    voice.send(text);
+  const sendDraft = (t: string) => {
+    voice.send(t);
     setDraft("");
   };
   const submitDraft = () => {
@@ -247,11 +240,12 @@ export function BoardDock({
   };
   const commands = suggestionsFor(state, selection.length > 0);
   const typed = draft.trim().toLowerCase();
-  const canDictate = speechCtor() !== undefined;
-  const openPane = (pane: "menu" | "camera") => {
-    setAddPane(pane);
+  const openPane = (p: "menu" | "camera") => {
+    setAddPane(p);
     setAddNote("");
   };
+  const trimmed = draft.trim();
+  const routed = routeOf(trimmed);
 
   return (
     <form
@@ -352,7 +346,7 @@ export function BoardDock({
             >
               <MicIcon />
             </Button>
-          ) : canDictate ? (
+          ) : speechCtor() ? (
             <Button variant="ghost" size="icon" type="button" aria-label="Dictate" onClick={dictate}>
               <MicIcon />
             </Button>
@@ -367,13 +361,13 @@ export function BoardDock({
           </Button>
         </div>
       </div>
-      {!studio && draft.trim() ? (
+      {!studio && trimmed ? (
         <p className="px-1 text-xs text-muted-foreground" data-name="dock-hint">
-          {/^note to (app|system|connections)\b/i.test(draft.trim())
-            ? `Enter adds this as a note on ${sheetLabel(draft.trim().split(/\s+/)[2]?.toLowerCase() ?? "app")}.`
-            : voice.recognises(draft.trim())
+          {/^note to (app|system|connections)\b/i.test(trimmed)
+            ? `Enter adds this as a note on ${sheetLabel(trimmed.split(/\s+/)[2]?.toLowerCase() ?? "app")}.`
+            : voice.recognises(trimmed)
               ? "Enter runs this."
-              : `Enter adds this as a note on ${routeOf(draft.trim()) ? sheetLabel((routeOf(draft.trim()) as { sheet: string }).sheet) : sheetName(state)}.`}
+              : `Enter adds this as a note on ${routed ? sheetLabel(routed.sheet) : sheetName(state)}.`}
         </p>
       ) : null}
       <p
@@ -383,23 +377,13 @@ export function BoardDock({
         {status}
         {!studio && voice.pending ? (
           <span className="inline-flex gap-1.5">
-            <Button size="sm" onClick={() => voice.answer(true)}>
-              Yes
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => voice.answer(false)}>
-              No
-            </Button>
+            <YesNo onAnswer={voice.answer} />
           </span>
         ) : null}
         {agentAsk ? (
           <span className="inline-flex flex-wrap items-center gap-1.5" data-name="agent-ask">
             <span>{agentAsk.sentence}</span>
-            <Button size="sm" onClick={() => agentAsk.answer(true)}>
-              Yes
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => agentAsk.answer(false)}>
-              No
-            </Button>
+            <YesNo onAnswer={agentAsk.answer} />
           </span>
         ) : null}
         {undo ? (

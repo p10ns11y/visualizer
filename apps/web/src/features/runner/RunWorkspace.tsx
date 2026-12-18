@@ -24,23 +24,27 @@ export type HarnessCard = {
 };
 export const PULLS_URL = "https://github.com/p10ns11y/visualizer/pulls";
 const ROLE_NAME = { visual: "Visual", engineering: "Engineering", review: "Review" } as const;
+const REACH_LABEL = {
+  live: "Live",
+  installed: "Sign-in unknown",
+  "signed-out": "Not signed in",
+  replay: "Replay",
+} as const;
+const REACH_VAR = {
+  live: "default",
+  installed: "secondary",
+  "signed-out": "destructive",
+  missing: "outline",
+  replay: "outline",
+} as const;
+const CANVASES = [
+  { value: "workflow", label: "Graph" },
+  { value: "decisions", label: "Decisions" },
+  { value: "preview", label: "Built page" },
+] as const;
 
-export function openHtml(html: string) {
+export const openHtml = (html: string) =>
   window.open(URL.createObjectURL(new Blob([html], { type: "text/html" })), "_blank", "noopener,noreferrer");
-}
-
-const reachBadge = (c: HarnessCard) =>
-  c.reach === "live"
-    ? "Live"
-    : c.reach === "installed"
-      ? "Sign-in unknown"
-      : c.reach === "signed-out"
-        ? "Not signed in"
-        : c.reach === "replay"
-          ? "Replay"
-          : c.reason.includes("mac-mini")
-            ? "Not this machine"
-            : "Not installed";
 
 export function HarnessPicker({
   cards,
@@ -51,28 +55,22 @@ export function HarnessPicker({
   onStart: (id: string) => void;
   onReplay: () => void;
 }) {
-  const body = (c: HarnessCard, clickable: boolean) => (
+  const body = (c: HarnessCard, click: boolean) => (
     <>
       <span className="flex w-full items-center justify-between gap-2">
-        <span className={cn("font-medium", !clickable && "text-sm")}>{c.label}</span>
-        <Badge
-          variant={
-            c.reach === "live"
-              ? "default"
-              : c.reach === "installed"
-                ? "secondary"
-                : c.reach === "signed-out"
-                  ? "destructive"
-                  : "outline"
-          }
-        >
-          {reachBadge(c)}
+        <span className={cn("font-medium", !click && "text-sm")}>{c.label}</span>
+        <Badge variant={REACH_VAR[c.reach]}>
+          {c.reach === "missing"
+            ? c.reason.includes("mac-mini")
+              ? "Not this machine"
+              : "Not installed"
+            : REACH_LABEL[c.reach]}
         </Badge>
       </span>
-      <span className={cn("text-xs text-muted-foreground", clickable && "font-normal")}>{c.place}</span>
-      <span className={cn("text-xs", clickable && "font-normal")}>{c.detail}</span>
+      <span className={cn("text-xs text-muted-foreground", click && "font-normal")}>{c.place}</span>
+      <span className={cn("text-xs", click && "font-normal")}>{c.detail}</span>
       {c.reach === "live" ? null : (
-        <span className={cn("text-xs text-muted-foreground", clickable && "font-normal")}>{c.reason}</span>
+        <span className={cn("text-xs text-muted-foreground", click && "font-normal")}>{c.reason}</span>
       )}
     </>
   );
@@ -132,7 +130,7 @@ export function HarnessPicker({
   );
 }
 
-export function PromptBox({
+export const PromptBox = ({
   value,
   onValueChange,
   onRun,
@@ -146,21 +144,19 @@ export function PromptBox({
   fieldRef?: Ref<HTMLTextAreaElement>;
   label?: string;
   action?: string;
-}) {
-  return (
-    <div className="grid gap-3">
-      <Field>
-        <FieldLabel>{label}</FieldLabel>
-        <Textarea ref={fieldRef} value={value} onValueChange={onValueChange} />
-      </Field>
-      <div className="flex justify-end">
-        <Button className="min-h-11" onClick={onRun} disabled={value.trim().length === 0}>
-          {action}
-        </Button>
-      </div>
+}) => (
+  <div className="grid gap-3">
+    <Field>
+      <FieldLabel>{label}</FieldLabel>
+      <Textarea ref={fieldRef} value={value} onValueChange={onValueChange} />
+    </Field>
+    <div className="flex justify-end">
+      <Button className="min-h-11" onClick={onRun} disabled={!value.trim().length}>
+        {action}
+      </Button>
     </div>
-  );
-}
+  </div>
+);
 
 function currentStep(surface?: Surface): WorkflowStep {
   const steps = surface?.nodes.filter((n) => n.component === "Step") ?? [];
@@ -170,11 +166,25 @@ function currentStep(surface?: Surface): WorkflowStep {
   return steps.length > 0 && !steps.some((n) => n.props.status === "pending") ? "done" : "planning";
 }
 
-const PullLink = () => (
-  <a className="text-sm font-medium underline underline-offset-4" href={PULLS_URL} target="_blank" rel="noreferrer">
-    Open pull requests
-  </a>
+const PullRow = ({ text }: { text: string }) => (
+  <div className="flex flex-wrap items-center justify-between gap-3">
+    <p className="text-sm text-muted-foreground">{text}</p>
+    <a className="text-sm font-medium underline underline-offset-4" href={PULLS_URL} target="_blank" rel="noreferrer">
+      Open pull requests
+    </a>
+  </div>
 );
+
+type Props = {
+  surfaces: Surface[];
+  messages: { id: string; text: string }[];
+  turns?: RunTurn[];
+  prompt: string;
+  full?: boolean;
+  deviceRole?: DeviceRole;
+  approval?: Surface;
+  onAction: (a: SurfaceAction, surfaceId: string) => void;
+};
 
 export function RunWorkspace({
   surfaces,
@@ -185,16 +195,7 @@ export function RunWorkspace({
   deviceRole = "desktop",
   approval,
   onAction,
-}: {
-  surfaces: Surface[];
-  messages: { id: string; text: string }[];
-  turns?: RunTurn[];
-  prompt: string;
-  full?: boolean;
-  deviceRole?: DeviceRole;
-  approval?: Surface;
-  onAction: (action: SurfaceAction, surfaceId: string) => void;
-}) {
+}: Props) {
   const byId = (id: string) => surfaces.find((s) => s.surfaceId === id);
   const [workflow, decisions, preview] = [byId("workflow"), byId("decisions"), byId("preview")];
   const step = currentStep(workflow);
@@ -247,16 +248,7 @@ export function RunWorkspace({
             {prompt ? <p className="text-sm">{prompt}</p> : null}
           </div>
         ) : null}
-        <Segmented
-          label="Run canvas"
-          value={canvas}
-          options={[
-            { value: "workflow", label: "Graph" },
-            { value: "decisions", label: "Decisions" },
-            { value: "preview", label: "Built page" },
-          ]}
-          onChange={setPin}
-        />
+        <Segmented label="Run canvas" value={canvas} options={CANVASES} onChange={setPin} />
         {canvas === "workflow" ? (
           workflow ? (
             show(workflow)
@@ -266,12 +258,7 @@ export function RunWorkspace({
         ) : null}
         {canvas === "decisions" ? (
           <div className="grid gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">
-                Only the decision documents that changed. Code stays on the pull request.
-              </p>
-              <PullLink />
-            </div>
+            <PullRow text="Only the decision documents that changed. Code stays on the pull request." />
             {decisions ? (
               show(decisions, { lines: true })
             ) : (
@@ -300,10 +287,7 @@ export function RunWorkspace({
               )}
               {affected && preview && schematic ? show({ ...preview, rootId: schematic.id }, { regions: true }) : null}
             </div>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-sm text-muted-foreground">Code stays on the pull request.</p>
-              <PullLink />
-            </div>
+            <PullRow text="Code stays on the pull request." />
             {openBtn && preview ? show({ ...preview, rootId: openBtn.id }) : null}
             {plainDiff && decisions ? show(decisions, { lines: true }) : null}
           </section>
@@ -315,7 +299,7 @@ export function RunWorkspace({
       >
         <h3 className="text-sm font-medium">Harness log</h3>
         <ol ref={logRef} className="grid max-h-80 gap-2 overflow-auto text-sm lg:max-h-none">
-          {messages.length === 0 ? <li className="text-muted-foreground">The harness log streams here.</li> : null}
+          {!messages.length ? <li className="text-muted-foreground">The harness log streams here.</li> : null}
           {messages.map((m) => (
             <li key={m.id} className="rounded-lg bg-background px-3 py-2 break-words whitespace-pre-wrap">
               {m.text.trim()}

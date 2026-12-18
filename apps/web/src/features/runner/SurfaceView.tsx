@@ -1,14 +1,4 @@
-import {
-  diffCounts,
-  lineDiff,
-  spokenLabel,
-  supports,
-  variantFor,
-  type DeviceRole,
-  type Surface,
-  type SurfaceNode,
-  type Variant,
-} from "@p10ns11y/sdk";
+import * as S from "@p10ns11y/sdk";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui";
@@ -29,6 +19,20 @@ const STEP_DOT = {
   failed: "bg-destructive",
   pending: "bg-muted-foreground/40",
 } as const;
+const TOOL_DOT = {
+  done: "bg-foreground",
+  failed: "bg-destructive",
+  running: "animate-pulse bg-muted-foreground",
+  pending: "animate-pulse bg-muted-foreground",
+} as const;
+
+const DiffRow = (p: { path: string; added: number; removed: number }) => (
+  <p className="flex items-center gap-2 font-mono text-xs">
+    <span className="min-w-0 flex-1 truncate">{p.path}</span>
+    <span>+{p.added}</span>
+    <span className="text-destructive">−{p.removed}</span>
+  </p>
+);
 
 export function SurfaceView({
   surface,
@@ -36,23 +40,23 @@ export function SurfaceView({
   flags,
   onAction,
 }: {
-  surface: Surface;
-  deviceRole?: DeviceRole;
+  surface: S.Surface;
+  deviceRole?: S.DeviceRole;
   flags?: SurfaceFlags;
   onAction: (action: SurfaceAction) => void;
 }) {
   const byId = new Map(surface.nodes.map((n) => [n.id, n]));
-  const variant = variantFor(role);
+  const variant = S.variantFor(role);
   const view: Required<SurfaceFlags> = { lines: flags?.lines ?? false, regions: flags?.regions ?? false };
   const render = (id: string, trail: readonly string[] = []): ReactNode => {
     if (trail.includes(id)) return null;
     const node = byId.get(id);
-    if (!node || !supports(node, role)) return null;
+    if (!node || !S.supports(node, role)) return null;
     return (
       <Node
         key={id}
         node={node}
-        variant={variant}
+        compact={variant === "compact"}
         flags={view}
         render={(c) => render(c, [...trail, id])}
         onAction={onAction}
@@ -68,19 +72,18 @@ export function SurfaceView({
 
 function Node({
   node,
-  variant,
+  compact,
   flags,
   render,
   onAction,
 }: {
-  node: SurfaceNode;
-  variant: Variant;
+  node: S.SurfaceNode;
+  compact: boolean;
   flags: Required<SurfaceFlags>;
   render: (id: string) => ReactNode;
   onAction: (a: SurfaceAction) => void;
 }) {
-  const label = spokenLabel(node) || undefined;
-  const compact = variant === "compact";
+  const label = S.spokenLabel(node) || undefined;
   switch (node.component) {
     case "Text": {
       const text = typeof node.props.text === "string" ? node.props.text : "";
@@ -121,21 +124,22 @@ function Node({
             {detail && !compact ? <p className="font-mono text-xs break-all text-muted-foreground">{detail}</p> : null}
           </div>
           <div className={cn("gap-2", compact ? "grid grid-cols-2" : "flex")}>
-            <Button
-              className="min-h-11"
-              aria-label={`Allow: ${title}`}
-              onClick={() => onAction({ name: "approve", context: { requestId, allow: true } })}
-            >
-              Allow
-            </Button>
-            <Button
-              className="min-h-11"
-              variant="outline"
-              aria-label={`Decline: ${title}`}
-              onClick={() => onAction({ name: "approve", context: { requestId, allow: false } })}
-            >
-              Decline
-            </Button>
+            {(
+              [
+                ["Allow", true, "default"],
+                ["Decline", false, "outline"],
+              ] as const
+            ).map(([t, allow, variant]) => (
+              <Button
+                key={t}
+                className="min-h-11"
+                variant={variant}
+                aria-label={`${t}: ${title}`}
+                onClick={() => onAction({ name: "approve", context: { requestId, allow } })}
+              >
+                {t}
+              </Button>
+            ))}
           </div>
         </fieldset>
       );
@@ -144,17 +148,7 @@ function Node({
       const code = /^`([^`]+)`$/.exec(node.props.title.trim())?.[1];
       return (
         <p className="flex min-w-0 items-center gap-2">
-          <span
-            className={cn(
-              "size-2 shrink-0 rounded-full",
-              node.props.status === "done"
-                ? "bg-foreground"
-                : node.props.status === "failed"
-                  ? "bg-destructive"
-                  : "animate-pulse bg-muted-foreground",
-            )}
-            aria-hidden="true"
-          />
+          <span className={cn("size-2 shrink-0 rounded-full", TOOL_DOT[node.props.status])} aria-hidden="true" />
           {code ? (
             <code className="min-w-0 flex-1 truncate font-mono text-xs" title={code}>
               {code}
@@ -169,13 +163,7 @@ function Node({
       );
     }
     case "Diff":
-      return (
-        <p className="flex items-center gap-2 font-mono text-xs">
-          <span className="min-w-0 flex-1 truncate">{node.props.path}</span>
-          <span>+{node.props.added}</span>
-          <span className="text-destructive">−{node.props.removed}</span>
-        </p>
-      );
+      return <DiffRow {...node.props} />;
     case "Graph":
       return (
         <ol
@@ -213,8 +201,39 @@ function Node({
           ) : null}
         </article>
       );
-    case "PlainDiff":
-      return <PlainDiffView {...node.props} lines={flags.lines} />;
+    case "PlainDiff": {
+      const lines = S.lineDiff(node.props.before, node.props.after);
+      if (!flags.lines) return <DiffRow path={node.props.path} {...S.diffCounts(lines)} />;
+      const seen = new Map<string, number>();
+      return (
+        <div className="grid gap-2">
+          <p className="font-mono text-xs">{node.props.path}</p>
+          <pre className="overflow-x-auto rounded-lg bg-muted p-2 font-mono text-xs leading-5">
+            {lines.map((line) => {
+              const base = `${line.kind}:${line.text}`;
+              const n = seen.get(base) ?? 0;
+              seen.set(base, n + 1);
+              return (
+                <div
+                  key={`${base}:${n}`}
+                  className={cn(
+                    "px-2 text-foreground",
+                    line.kind === "add" && "bg-gem-emerald-light",
+                    line.kind === "remove" && "bg-gem-ruby-light",
+                  )}
+                >
+                  <span className="sr-only">
+                    {line.kind === "add" ? "added " : line.kind === "remove" ? "removed " : ""}
+                  </span>
+                  <span aria-hidden="true">{line.kind === "add" ? "+ " : line.kind === "remove" ? "- " : "  "}</span>
+                  {line.text || " "}
+                </div>
+              );
+            })}
+          </pre>
+        </div>
+      );
+    }
     case "Artifact":
       return (
         <iframe
@@ -261,62 +280,5 @@ function Node({
           )}
         </div>
       );
-    default: {
-      const exhaustive: never = node;
-      return exhaustive;
-    }
   }
-}
-
-function PlainDiffView({
-  path,
-  before,
-  after,
-  lines: showLines,
-}: {
-  path: string;
-  before: string;
-  after: string;
-  lines: boolean;
-}) {
-  const lines = lineDiff(before, after);
-  if (!showLines) {
-    const counts = diffCounts(lines);
-    return (
-      <p className="flex items-center gap-2 font-mono text-xs">
-        <span className="min-w-0 flex-1 truncate">{path}</span>
-        <span>+{counts.added}</span>
-        <span className="text-destructive">−{counts.removed}</span>
-      </p>
-    );
-  }
-  const seen = new Map<string, number>();
-  return (
-    <div className="grid gap-2">
-      <p className="font-mono text-xs">{path}</p>
-      <pre className="overflow-x-auto rounded-lg bg-muted p-2 font-mono text-xs leading-5">
-        {lines.map((line) => {
-          const base = `${line.kind}:${line.text}`;
-          const count = seen.get(base) ?? 0;
-          seen.set(base, count + 1);
-          return (
-            <div
-              key={`${base}:${count}`}
-              className={cn(
-                "px-2 text-foreground",
-                line.kind === "add" && "bg-gem-emerald-light",
-                line.kind === "remove" && "bg-gem-ruby-light",
-              )}
-            >
-              <span className="sr-only">
-                {line.kind === "add" ? "added " : line.kind === "remove" ? "removed " : ""}
-              </span>
-              <span aria-hidden="true">{line.kind === "add" ? "+ " : line.kind === "remove" ? "- " : "  "}</span>
-              {line.text || " "}
-            </div>
-          );
-        })}
-      </pre>
-    </div>
-  );
 }

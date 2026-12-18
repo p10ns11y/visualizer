@@ -2,15 +2,15 @@ import { useEffect, useState } from "react";
 
 export type Role = "tablet" | "desktop" | "mobile";
 export type Pointer = { coarse: boolean; anyFine: boolean; width: number };
-export const MOBILE_MAX = 599;
-export const DESKTOP_MIN = 1024;
+export const [MOBILE_MAX, DESKTOP_MIN] = [599, 1024] as const;
 
-const match = (q: string) => typeof window.matchMedia === "function" && window.matchMedia(q).matches;
+const hasMM = () => typeof window.matchMedia === "function";
+const match = (q: string) => hasMM() && window.matchMedia(q).matches;
 
 export function useMedia(query: string): boolean {
   const [on, setOn] = useState(() => match(query));
   useEffect(() => {
-    if (typeof window.matchMedia !== "function") return undefined;
+    if (!hasMM()) return undefined;
     const list = window.matchMedia(query);
     const update = () => setOn(list.matches);
     update();
@@ -22,11 +22,8 @@ export function useMedia(query: string): boolean {
 
 export const useNarrow = () => useMedia("(max-width: 767px)");
 
-export function deviceRole({ coarse, anyFine, width }: Pointer): Role {
-  if (width <= MOBILE_MAX) return "mobile";
-  if (coarse) return "tablet";
-  return width >= DESKTOP_MIN || anyFine ? "desktop" : "tablet";
-}
+export const deviceRole = ({ coarse, anyFine, width }: Pointer): Role =>
+  width <= MOBILE_MAX ? "mobile" : coarse ? "tablet" : width >= DESKTOP_MIN || anyFine ? "desktop" : "tablet";
 
 const readPointer = (): Pointer => ({
   coarse: match("(pointer: coarse)"),
@@ -38,28 +35,20 @@ export function useDeviceRole(): Role {
   const [role, setRole] = useState<Role>(() => deviceRole(readPointer()));
   useEffect(() => {
     const update = () => setRole(deviceRole(readPointer()));
-    const lists =
-      typeof window.matchMedia === "function"
-        ? ["(pointer: coarse)", "(any-pointer: fine)"].map((q) => window.matchMedia(q))
-        : [];
+    const lists = hasMM() ? ["(pointer: coarse)", "(any-pointer: fine)"].map((q) => window.matchMedia(q)) : [];
     window.addEventListener("resize", update);
-    for (const list of lists) list.addEventListener("change", update);
+    for (const l of lists) l.addEventListener("change", update);
     return () => {
       window.removeEventListener("resize", update);
-      for (const list of lists) list.removeEventListener("change", update);
+      for (const l of lists) l.removeEventListener("change", update);
     };
   }, []);
-  useEffect(() => {
-    document.documentElement.dataset.role = role;
-  }, [role]);
+  useEffect(() => void (document.documentElement.dataset.role = role), [role]);
   return role;
 }
 
 export function downloadText(filename: string, text: string) {
   const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.click();
+  Object.assign(document.createElement("a"), { href: url, download: filename }).click();
   URL.revokeObjectURL(url);
 }

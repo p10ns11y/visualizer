@@ -1,95 +1,68 @@
-import {
-  GAP_RULES,
-  QUESTION_IDS,
-  QUESTIONS,
-  TYPE_LABEL,
-  activeGaps,
-  handoffOf,
-  isAppType,
-  isQuestionId,
-  nextQuestion,
-  openIds,
-  progress,
-  type Handoff,
-  type QuestionId,
-  type Snapshot,
-} from "@p10ns11y/sdk";
+import * as S from "@p10ns11y/sdk";
 import { CopyIcon, DownloadIcon, FileCodeIcon, Trash2Icon, XIcon } from "lucide-react";
 import { Button, ChoiceGroup, ChoiceItem, Field, FieldLabel, Separator, Textarea, type By } from "@/ui";
 
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const labelFor = (card: string, choice: string) =>
-  card === "type" && isAppType(choice)
-    ? TYPE_LABEL[choice]
-    : ((isQuestionId(card) ? QUESTIONS[card].options : (GAP_RULES.find((g) => g.id === card)?.options ?? [])).find(
-        (o) => o.value === choice,
-      )?.label ?? choice);
+  card === "type" && S.isAppType(choice)
+    ? S.TYPE_LABEL[choice]
+    : ((S.isQuestionId(card)
+        ? S.QUESTIONS[card].options
+        : (S.GAP_RULES.find((g) => g.id === card)?.options ?? [])
+      ).find((o) => o.value === choice)?.label ?? choice);
 
-function ChoiceList({
-  label,
-  value,
-  options,
-  onChange,
-}: {
+const Choices = (p: {
   label: string;
   value: string | null;
   options: { value: string; label: string }[];
+  cols?: boolean;
   onChange: (v: string, by: By) => void;
-}) {
-  return (
-    <div className="grid gap-2">
-      <h3 className="text-sm font-medium">{label}</h3>
-      <ChoiceGroup value={value} onChoose={onChange} aria-label={label} className="grid-cols-2">
-        {options.map((o) => (
-          <ChoiceItem key={o.value} value={o.value}>
-            {o.label}
-          </ChoiceItem>
-        ))}
-      </ChoiceGroup>
-    </div>
-  );
-}
-
-const Words = ({
-  value,
-  onChange,
-  onDone,
-}: {
-  value: string;
-  onChange: (t: string) => void;
-  onDone: (t: string) => void;
 }) => (
+  <ChoiceGroup
+    value={p.value}
+    onChoose={p.onChange}
+    aria-label={p.label}
+    className={p.cols ? "grid-cols-2" : undefined}
+  >
+    {p.options.map((o) => (
+      <ChoiceItem key={o.value} value={o.value}>
+        {o.label}
+      </ChoiceItem>
+    ))}
+  </ChoiceGroup>
+);
+
+const Words = (p: { value: string; onChange: (t: string) => void; onDone: (t: string) => void }) => (
   <Field>
     <FieldLabel>In my words</FieldLabel>
     <Textarea
-      value={value}
+      value={p.value}
       rows={2}
-      onChange={(e) => onChange(e.target.value)}
-      onBlur={(e) => onDone(e.target.value)}
+      onChange={(e) => p.onChange(e.target.value)}
+      onBlur={(e) => p.onDone(e.target.value)}
     />
   </Field>
 );
 
-export function HandoffSummary({ handoff }: { handoff: Handoff }) {
+export function HandoffSummary({ handoff }: { handoff: S.Handoff }) {
   const rows: [string, string][] = [
-    ["Type", isAppType(handoff.template) ? TYPE_LABEL[handoff.template] : "Not chosen"],
+    ["Type", S.isAppType(handoff.template) ? S.TYPE_LABEL[handoff.template] : "Not chosen"],
     ...Object.entries(handoff.answers)
       .filter(([id]) => id !== "what")
-      .map(([id, c]): [string, string] => [isQuestionId(id) ? QUESTIONS[id].prompt : id, labelFor(id, c)]),
+      .map(([id, c]): [string, string] => [S.isQuestionId(id) ? S.QUESTIONS[id].prompt : id, labelFor(id, c)]),
     ...(handoff.decisions ?? []).map((d): [string, string] => [
-      GAP_RULES.find((g) => g.id === d.card)?.prompt ?? d.card,
+      S.GAP_RULES.find((g) => g.id === d.card)?.prompt ?? d.card,
       labelFor(d.card, d.choice),
     ]),
   ];
-  const sheets = handoff.sheets ?? [];
-  const screens = handoff.screens ?? [];
+  const [sheets, screens] = [handoff.sheets ?? [], handoff.screens ?? []];
   return (
     <div className="grid gap-3 rounded-lg border p-3 text-sm" data-lcv="must-show">
       <dl className="cols-main-auto grid gap-x-3 gap-y-1">
-        {rows.map(([label, value]) => (
-          <div key={label} className="contents">
-            <dt className="text-muted-foreground">{label}</dt>
-            <dd className="text-right font-medium">{value}</dd>
+        {rows.map(([l, v]) => (
+          <div key={l} className="contents">
+            <dt className="text-muted-foreground">{l}</dt>
+            <dd className="text-right font-medium">{v}</dd>
           </div>
         ))}
       </dl>
@@ -101,7 +74,7 @@ export function HandoffSummary({ handoff }: { handoff: Handoff }) {
       </p>
       <p className={handoff.open.length ? "text-destructive" : "text-muted-foreground"}>
         {handoff.open.length
-          ? `Still open: ${handoff.open.map((id) => GAP_RULES.find((g) => g.id === id)?.prompt ?? id).join(", ")}`
+          ? `Still open: ${handoff.open.map((id) => S.GAP_RULES.find((g) => g.id === id)?.prompt ?? id).join(", ")}`
           : "Nothing left open."}
       </p>
     </div>
@@ -115,43 +88,56 @@ const lcv = (event: string, from: string, to: string) => ({
   "data-lcv-to-fail": from,
   "data-lcv-to-interrupted": from,
 });
+const pretty = (json: string) => {
+  try {
+    return JSON.stringify(JSON.parse(json) as unknown, null, 2);
+  } catch {
+    return json;
+  }
+};
 
-export function QuestionsSidebar(props: {
-  state: Snapshot;
-  onAnswer: (id: QuestionId, choice: string, by: By) => void;
-  onWords: (id: QuestionId, text: string) => void;
-  onWordsDone: (id: QuestionId, text: string) => void;
-  onAsk: (card: string) => void;
-  onConfirm: (card: string) => void;
-  onDismiss: (card: string) => void;
-  onDecide: (card: string, choice: string, by: By) => void;
-  onBoard: (card: string, text: string) => void;
-  onReview: () => void;
-  onHandoff: () => void;
-  onEdit: () => void;
+type Props = {
+  state: S.Snapshot;
+  commit: (next: { state: S.Snapshot; error?: string }) => void;
   onClear: () => void;
   onCopy: (text: string) => void;
   onDownload: (filename: string, text: string) => void;
-}) {
-  const { state } = props;
-  const count = progress(state);
-  const open = openIds(state);
-  const qId = state.flow === "composing" ? nextQuestion(state) : undefined;
-  const q = qId ? QUESTIONS[qId] : undefined;
+};
+
+export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload }: Props) {
+  const count = S.progress(state);
+  const open = S.openIds(state);
+  const qId = state.flow === "composing" ? S.nextQuestion(state) : undefined;
+  const q = qId ? S.QUESTIONS[qId] : undefined;
   const card =
     (qId && state.suggestions[qId] ? qId : undefined) ??
-    QUESTION_IDS.find((id) => state.suggestions[id]) ??
+    S.QUESTION_IDS.find((id) => state.suggestions[id]) ??
     (state.suggestions.auth ? "auth" : Object.keys(state.suggestions)[0]);
   const pending = card ? state.suggestions[card] : undefined;
-  const exported = state.flow === "reviewing" || state.flow === "handedOff" ? handoffOf(state) : undefined;
-  const pretty = (json: string) => {
-    try {
-      return JSON.stringify(JSON.parse(json) as unknown, null, 2);
-    } catch {
-      return json;
-    }
-  };
+  const exported = state.flow === "reviewing" || state.flow === "handedOff" ? S.handoffOf(state) : undefined;
   const decisionOf = (id: string) => state.decisions.find((d) => d.card === id)?.choice ?? null;
+  const wordsDone = (id: S.QuestionId, t: string) => {
+    const w = S.applyWords(state, id, t);
+    commit(!w.state.answers[id] && t.trim() ? S.applyAnswer(w.state, id, "words", "human") : w);
+  };
+  const iconBtns: [boolean, string, typeof XIcon, () => void, Record<string, string>?][] = [
+    [Boolean(pending && card), "Dismiss", XIcon, () => card && commit(S.applyDismiss(state, card))],
+    [
+      Boolean(exported && state.flow !== "handedOff"),
+      "Copy JSON",
+      CopyIcon,
+      () => exported && onCopy(exported.json),
+      lcv("copy", state.flow, state.flow),
+    ],
+    [Boolean(exported), "Download JSON", DownloadIcon, () => exported && onDownload("handoff.json", exported.json)],
+    [
+      Boolean(exported),
+      "Download skeleton",
+      FileCodeIcon,
+      () => exported && onDownload("skeleton.html", exported.skeleton),
+    ],
+    [state.flow === "handedOff", "Clear session", Trash2Icon, onClear],
+  ];
 
   return (
     <aside
@@ -167,54 +153,55 @@ export function QuestionsSidebar(props: {
             <h2 className="text-2xl leading-tight tracking-tight" data-lcv="must-show">
               {q.prompt}
             </h2>
-            <ChoiceGroup
+            <Choices
+              label={q.prompt}
               value={state.answers[q.id]?.choice ?? null}
-              onChoose={(v, by) => props.onAnswer(q.id, v, by)}
-              aria-label={q.prompt}
-            >
-              {q.options.map((o) => (
-                <ChoiceItem key={o.value} value={o.value}>
-                  {o.label}
-                </ChoiceItem>
-              ))}
-            </ChoiceGroup>
+              options={q.options}
+              onChange={(v, by) => commit(S.applyAnswer(state, q.id, v, by))}
+            />
             <Words
               value={state.words[q.id] ?? ""}
-              onChange={(t) => props.onWords(q.id, t)}
-              onDone={(t) => props.onWordsDone(q.id, t)}
+              onChange={(t) => commit(S.applyWords(state, q.id, t))}
+              onDone={(t) => wordsDone(q.id, t)}
             />
           </section>
         ) : null}
         {!q && state.type && state.flow === "composing" ? (
           <section className="grid gap-4">
             <h2 className="text-2xl leading-tight tracking-tight">Settled</h2>
-            {QUESTION_IDS.map((id) => (
-              <ChoiceList
-                key={id}
-                label={QUESTIONS[id].prompt}
-                value={state.answers[id]?.choice ?? null}
-                options={QUESTIONS[id].options}
-                onChange={(c, by) => props.onAnswer(id, c, by)}
-              />
+            {S.QUESTION_IDS.map((id) => (
+              <div key={id} className="grid gap-2">
+                <h3 className="text-sm font-medium">{S.QUESTIONS[id].prompt}</h3>
+                <Choices
+                  cols
+                  label={S.QUESTIONS[id].prompt}
+                  value={state.answers[id]?.choice ?? null}
+                  options={S.QUESTIONS[id].options}
+                  onChange={(c, by) => commit(S.applyAnswer(state, id, c, by))}
+                />
+              </div>
             ))}
-            {GAP_RULES.filter((g) => activeGaps(state).some((og) => og.id === g.id)).map((g) => (
-              <ChoiceList
-                key={g.id}
-                label={g.prompt}
-                value={decisionOf(g.id)}
-                options={g.options}
-                onChange={(c, by) => props.onDecide(g.id, c, by)}
-              />
+            {S.GAP_RULES.filter((g) => S.activeGaps(state).some((og) => og.id === g.id)).map((g) => (
+              <div key={g.id} className="grid gap-2">
+                <h3 className="text-sm font-medium">{g.prompt}</h3>
+                <Choices
+                  cols
+                  label={g.prompt}
+                  value={decisionOf(g.id)}
+                  options={g.options}
+                  onChange={(c, by) => commit(S.applyDecide(state, g.id, c, by))}
+                />
+              </div>
             ))}
             <Words
               value={state.words.who ?? ""}
-              onChange={(t) => props.onWords("who", t)}
-              onDone={(t) => props.onWordsDone("who", t)}
+              onChange={(t) => commit(S.applyWords(state, "who", t))}
+              onDone={(t) => wordsDone("who", t)}
             />
           </section>
         ) : null}
         {state.flow === "composing" && q
-          ? GAP_RULES.filter((g) => open.includes(g.id)).map((g) => (
+          ? S.GAP_RULES.filter((g) => open.includes(g.id)).map((g) => (
               <section key={g.id} className="grid gap-2 rounded-lg border border-dashed p-3">
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="text-sm font-medium" data-lcv="must-show">
@@ -222,18 +209,18 @@ export function QuestionsSidebar(props: {
                   </h3>
                   <span className="text-xs text-muted-foreground">Open</span>
                 </div>
-                <ChoiceGroup
+                <Choices
+                  label={g.prompt}
                   value={decisionOf(g.id)}
-                  onChoose={(v, by) => props.onDecide(g.id, v, by)}
-                  aria-label={g.prompt}
+                  options={g.options}
+                  onChange={(v, by) => commit(S.applyDecide(state, g.id, v, by))}
+                />
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="justify-self-start"
+                  onClick={() => commit(S.applyAsk(state, g.id))}
                 >
-                  {g.options.map((o) => (
-                    <ChoiceItem key={o.value} value={o.value}>
-                      {o.label}
-                    </ChoiceItem>
-                  ))}
-                </ChoiceGroup>
-                <Button variant="outline" size="sm" className="justify-self-start" onClick={() => props.onAsk(g.id)}>
                   Ask
                 </Button>
               </section>
@@ -253,7 +240,7 @@ export function QuestionsSidebar(props: {
               <ul className="grid list-disc gap-1 pl-5 text-sm">
                 {open.map((id) => (
                   <li key={id} data-lcv="must-show">
-                    {GAP_RULES.find((g) => g.id === id)?.prompt ?? id}
+                    {S.GAP_RULES.find((g) => g.id === id)?.prompt ?? id}
                   </li>
                 ))}
               </ul>
@@ -281,89 +268,62 @@ export function QuestionsSidebar(props: {
       </div>
       <Separator />
       <div className="flex flex-wrap items-center justify-end gap-2 p-3">
-        {pending && card ? (
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Dismiss"
-            title="Dismiss"
-            onClick={() => props.onDismiss(card)}
-          >
-            <XIcon />
-          </Button>
-        ) : null}
-        {exported && state.flow !== "handedOff" ? (
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Copy JSON"
-            title="Copy JSON"
-            {...lcv("copy", state.flow, state.flow)}
-            onClick={() => props.onCopy(exported.json)}
-          >
-            <CopyIcon />
-          </Button>
-        ) : null}
-        {exported ? (
-          <>
+        {iconBtns.map(([show, label, Icon, onClick, extra]) =>
+          show ? (
             <Button
+              key={label}
               variant="outline"
               size="icon"
-              aria-label="Download JSON"
-              title="Download JSON"
-              onClick={() => props.onDownload("handoff.json", exported.json)}
+              aria-label={label}
+              title={label}
+              {...extra}
+              onClick={onClick}
             >
-              <DownloadIcon />
+              <Icon />
             </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              aria-label="Download skeleton"
-              title="Download skeleton"
-              onClick={() => props.onDownload("skeleton.html", exported.skeleton)}
-            >
-              <FileCodeIcon />
-            </Button>
-          </>
-        ) : null}
-        {state.flow === "handedOff" ? (
-          <Button
-            variant="outline"
-            size="icon"
-            aria-label="Clear session"
-            title="Clear session"
-            onClick={props.onClear}
-          >
-            <Trash2Icon />
-          </Button>
-        ) : null}
+          ) : null,
+        )}
         {state.flow !== "composing" ? (
-          <Button variant="outline" className="mr-auto" onClick={props.onEdit}>
+          <Button variant="outline" className="mr-auto" onClick={() => commit(S.applyFlow(state, "EDIT"))}>
             Back
           </Button>
         ) : null}
         {pending && card ? (
           <>
-            <Button variant="outline" onClick={() => props.onBoard(card, labelFor(card, pending.choice))}>
+            <Button
+              variant="outline"
+              onClick={() =>
+                commit(
+                  S.applyDismiss(
+                    S.applyAddItem(state, state.activeSheet, {
+                      kind: "note",
+                      text: labelFor(card, pending.choice),
+                      at: { x: 48, y: 48 },
+                    }).state,
+                    card,
+                  ),
+                )
+              }
+            >
               On the board
             </Button>
-            <Button {...lcv("confirm", "options", "idle")} onClick={() => props.onConfirm(card)}>
+            <Button {...lcv("confirm", "options", "idle")} onClick={() => commit(S.applyConfirm(state, card))}>
               Confirm
             </Button>
           </>
         ) : null}
         {state.flow === "composing" && state.type ? (
-          <Button {...lcv("review", "composing", "reviewing")} onClick={props.onReview}>
+          <Button {...lcv("review", "composing", "reviewing")} onClick={() => commit(S.applyFlow(state, "REVIEW"))}>
             Review
           </Button>
         ) : null}
         {state.flow === "reviewing" ? (
-          <Button {...lcv("handoff", "reviewing", "handedOff")} onClick={props.onHandoff}>
+          <Button {...lcv("handoff", "reviewing", "handedOff")} onClick={() => commit(S.applyFlow(state, "HANDOFF"))}>
             Hand off
           </Button>
         ) : null}
         {state.flow === "handedOff" && exported ? (
-          <Button onClick={() => props.onCopy(exported.json)}>Copy JSON</Button>
+          <Button onClick={() => onCopy(exported.json)}>Copy JSON</Button>
         ) : null}
       </div>
     </aside>

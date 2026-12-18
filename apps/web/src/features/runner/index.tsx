@@ -1,48 +1,45 @@
-import { handoffOf, type Snapshot } from "@p10ns11y/sdk";
+import { handoffOf, type OpCall, type Snapshot } from "@p10ns11y/sdk";
+import { useState } from "react";
+import type { Role } from "@/lib/media";
 import type { FeatureDef } from "@/shell/registry";
 import { RunnerPanel } from "./RunnerPanel";
 
-export {
-  RunnerPanel,
-  agentSurfaces,
-  endLine,
-  runnerPhase,
-  sessionSurface,
-  type Phase,
-  type RunnerSession,
-} from "./RunnerPanel";
-export {
-  HarnessPicker,
-  PULLS_URL,
-  PromptBox,
-  RunWorkspace,
-  openHtml,
-  type HarnessCard,
-  type RunTurn,
-} from "./RunWorkspace";
-export { SurfaceView, type SurfaceAction, type SurfaceFlags } from "./SurfaceView";
-
-export const boardImages = (snapshot: Snapshot) =>
-  Object.values(snapshot.files)
+const boardImages = (s: Snapshot) =>
+  Object.values(s.files)
     .filter((f) => f.mimeType !== "image/svg+xml")
     .map((f) => ({ mimeType: f.mimeType, data: f.dataURL.slice(f.dataURL.indexOf(",") + 1) }));
 
-export const runnerFeature: FeatureDef = {
-  id: "runner",
-  order: 20,
-  matches: (ctx) => !ctx.historyOn && !ctx.state.type && ctx.harnessOpen,
-  render: (ctx) => (
-    <div className="flex min-h-0 flex-1">
-      <RunnerPanel
-        handoff={handoffOf(ctx.state).json}
-        images={boardImages(ctx.state)}
-        prompt={ctx.state.text}
-        full
-        backLabel="Back to the start"
-        deviceRole={ctx.role}
-        onFull={() => ctx.setHarnessOpen(false)}
-        onBoard={ctx.onBoard}
-      />
-    </div>
-  ),
-};
+const panelFor = (
+  s: Snapshot,
+  role: Role,
+  onBoard: (c: OpCall, k: "op" | "confirm") => string,
+  p: { full: boolean; onFull: (v: boolean) => void; backLabel?: string },
+) => (
+  <RunnerPanel
+    handoff={handoffOf(s).json}
+    images={boardImages(s)}
+    prompt={s.text}
+    deviceRole={role}
+    onBoard={onBoard}
+    {...p}
+  />
+);
+
+export function useRunnerSlice() {
+  const [harnessOpen, setHarnessOpen] = useState(false);
+  const feature: FeatureDef = {
+    id: "runner",
+    order: 20,
+    matches: (ctx) => !ctx.state.type && harnessOpen,
+    render: (ctx) => (
+      <div className="flex min-h-0 flex-1">
+        {panelFor(ctx.state, ctx.role, ctx.onBoard, {
+          full: true,
+          backLabel: "Back to the start",
+          onFull: () => setHarnessOpen(false),
+        })}
+      </div>
+    ),
+  };
+  return { openHarness: () => setHarnessOpen(true), renderPanel: panelFor, feature };
+}

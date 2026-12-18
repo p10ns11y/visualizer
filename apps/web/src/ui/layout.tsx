@@ -17,43 +17,28 @@ const GAP: Record<SpaceToken, string> = {
 };
 const ALIGN = { center: "items-center", baseline: "items-baseline", start: "items-start" } as const;
 
-export function Stack({ gap = 3, children, className }: { gap?: SpaceToken; children: ReactNode; className?: string }) {
-  return (
-    <div data-slot="stack" className={cn("flex min-w-0 flex-col", GAP[gap], className)}>
-      {children}
-    </div>
-  );
-}
+export const Stack = (p: { gap?: SpaceToken; children: ReactNode; className?: string }) => (
+  <div data-slot="stack" className={cn("flex min-w-0 flex-col", GAP[p.gap ?? 3], p.className)}>
+    {p.children}
+  </div>
+);
 
-export function Inline({
-  gap = 2,
-  align = "center",
-  nowrap = false,
-  children,
-  className,
-}: {
+export const Inline = (p: {
   gap?: SpaceToken;
-  align?: "center" | "baseline" | "start";
+  align?: keyof typeof ALIGN;
   nowrap?: boolean;
   children: ReactNode;
   className?: string;
-}) {
-  return (
-    <div data-slot="inline" className={cn("flex min-w-0", ALIGN[align], GAP[gap], nowrap && "flex-nowrap", className)}>
-      {children}
-    </div>
-  );
-}
+}) => (
+  <div
+    data-slot="inline"
+    className={cn("flex min-w-0", ALIGN[p.align ?? "center"], GAP[p.gap ?? 2], p.nowrap && "flex-nowrap", p.className)}
+  >
+    {p.children}
+  </div>
+);
 
-export function SectionHeader({
-  title,
-  meta,
-  action,
-  className,
-  titleId,
-  titleRef,
-  titleTabIndex,
-}: {
+export const SectionHeader = (p: {
   title: ReactNode;
   meta?: ReactNode;
   action?: ReactNode;
@@ -61,65 +46,45 @@ export function SectionHeader({
   titleId?: string;
   titleRef?: Ref<HTMLHeadingElement>;
   titleTabIndex?: number;
-}) {
-  return (
-    <div data-slot="section-header" className={cn("flex min-w-0 items-baseline justify-between gap-2", className)}>
-      <div className="flex min-w-0 items-baseline gap-2">
-        <h2
-          id={titleId}
-          ref={titleRef}
-          tabIndex={titleTabIndex}
-          className="min-w-0 font-heading text-2xl font-medium tracking-tight break-words outline-none focus-visible:ring-2 focus-visible:ring-ring"
-        >
-          {title}
-        </h2>
-        {meta ? <div className="text-sm text-muted-foreground">{meta}</div> : null}
-      </div>
-      {action ? <div className="shrink-0">{action}</div> : null}
+}) => (
+  <div data-slot="section-header" className={cn("flex min-w-0 items-baseline justify-between gap-2", p.className)}>
+    <div className="flex min-w-0 items-baseline gap-2">
+      <h2
+        id={p.titleId}
+        ref={p.titleRef}
+        tabIndex={p.titleTabIndex}
+        className="min-w-0 font-heading text-2xl font-medium tracking-tight break-words outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        {p.title}
+      </h2>
+      {p.meta ? <div className="text-sm text-muted-foreground">{p.meta}</div> : null}
     </div>
-  );
-}
+    {p.action ? <div className="shrink-0">{p.action}</div> : null}
+  </div>
+);
 
-export function ToolbarRow({
-  start,
-  nav,
-  end,
-  className,
-}: {
-  start?: ReactNode;
-  nav?: ReactNode;
-  end?: ReactNode;
-  className?: string;
-}) {
-  return (
-    <div
-      data-slot="toolbar-row"
-      className={cn("flex min-h-9 min-w-0 shrink-0 items-center justify-between gap-2", className)}
-    >
-      <div data-slot="toolbar-start" className="flex min-w-0 items-center gap-2">
-        {start}
+export const ToolbarRow = (p: { start?: ReactNode; nav?: ReactNode; end?: ReactNode; className?: string }) => (
+  <div
+    data-slot="toolbar-row"
+    className={cn("flex min-h-9 min-w-0 shrink-0 items-center justify-between gap-2", p.className)}
+  >
+    <div data-slot="toolbar-start" className="flex min-w-0 items-center gap-2">
+      {p.start}
+    </div>
+    {p.nav ? (
+      <div data-slot="toolbar-nav" className="flex shrink-0 flex-nowrap items-center gap-2">
+        {p.nav}
       </div>
-      {nav ? (
-        <div data-slot="toolbar-nav" className="flex shrink-0 flex-nowrap items-center gap-2">
-          {nav}
-        </div>
-      ) : null}
+    ) : null}
+    {p.end ? (
       <div data-slot="toolbar-end" className="flex shrink-0 items-center gap-2">
-        {end}
+        {p.end}
       </div>
-    </div>
-  );
-}
+    ) : null}
+  </div>
+);
 
-export function FilterBar({
-  activeCount,
-  open,
-  onOpenChange,
-  contentId,
-  contentLabel,
-  children,
-  className,
-}: {
+export function FilterBar(p: {
   activeCount: number;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -129,46 +94,44 @@ export function FilterBar({
   className?: string;
 }) {
   const narrow = useNarrow();
-  const [localOpen, setLocalOpen] = useState(false);
-  const shown = open ?? localOpen;
-  const setShown = onOpenChange ?? setLocalOpen;
+  const [local, setLocal] = useState(false);
   if (!narrow) {
     return (
       <div
         data-slot="filter-bar"
         data-state="inline"
-        className={cn("flex min-w-0 flex-wrap items-center gap-2", className)}
+        className={cn("flex min-w-0 flex-wrap items-center gap-2", p.className)}
       >
-        {contentId ? (
-          <section id={contentId} aria-label={contentLabel} className="contents">
-            {children}
+        {p.contentId ? (
+          <section id={p.contentId} aria-label={p.contentLabel} className="contents">
+            {p.children}
           </section>
         ) : (
-          children
+          p.children
         )}
       </div>
     );
   }
   return (
-    <div data-slot="filter-bar" data-state="disclosure" className={cn("min-w-0", className)}>
-      <Collapsible open={shown} onOpenChange={setShown}>
+    <div data-slot="filter-bar" data-state="disclosure" className={cn("min-w-0", p.className)}>
+      <Collapsible open={p.open ?? local} onOpenChange={p.onOpenChange ?? setLocal}>
         <CollapsibleTrigger render={<Button variant="outline" className="min-h-11 w-fit" />}>
-          Filters, <Badge variant="secondary">{activeCount}</Badge>
+          Filters, <Badge variant="secondary">{p.activeCount}</Badge>
         </CollapsibleTrigger>
         <CollapsibleContent
-          id={contentId}
-          aria-label={contentLabel}
-          role={contentLabel ? "region" : undefined}
+          id={p.contentId}
+          aria-label={p.contentLabel}
+          role={p.contentLabel ? "region" : undefined}
           className="flex min-w-0 flex-wrap items-center gap-2 pt-2"
         >
-          {children}
+          {p.children}
         </CollapsibleContent>
       </Collapsible>
     </div>
   );
 }
 
-export function ViewShell({
+export const ViewShell = ({
   header,
   toolbar,
   filters,
@@ -180,19 +143,17 @@ export function ViewShell({
   toolbar?: ReactNode;
   filters?: ReactNode;
   children: ReactNode;
-}) {
-  return (
-    <main
-      data-slot="view-shell"
-      {...props}
-      className={cn("flex h-dvh min-w-0 flex-col gap-3 overflow-hidden bg-background p-3 text-foreground", className)}
-    >
-      {header}
-      {toolbar}
-      {filters}
-      <div data-slot="view-shell-content" className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
-        {children}
-      </div>
-    </main>
-  );
-}
+}) => (
+  <main
+    data-slot="view-shell"
+    {...props}
+    className={cn("flex h-dvh min-w-0 flex-col gap-3 overflow-hidden bg-background p-3 text-foreground", className)}
+  >
+    {header}
+    {toolbar}
+    {filters}
+    <div data-slot="view-shell-content" className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
+      {children}
+    </div>
+  </main>
+);

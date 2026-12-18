@@ -38,26 +38,35 @@ const MODE: Record<Mode, { label: string; line: string }> = {
   autoEdits: { label: "Edits", line: "File edits go ahead. Commands and new files ask." },
   full: { label: "Full", line: "Nothing asks. Use only in a throwaway folder." },
 };
-const title = (name: string) => name.charAt(0).toUpperCase() + name.slice(1);
+const title = (n: string) => n.charAt(0).toUpperCase() + n.slice(1);
+const END: Record<string, string> = { finished: "Finished.", stopped: "Stopped.", failed: "A step failed." };
 
-export function runnerPhase(online: boolean | null, session: RunnerSession | null): Phase {
-  if (online === null) return "checking";
-  if (!online) return "offline";
-  if (!session) return "choose";
-  if (session.status === "idle") return "ready";
-  if (session.status !== "running") return "ended";
-  return session.approvals.some((a) => a.state === "pending") ? "asking" : "running";
-}
+export const runnerPhase = (online: boolean | null, s: RunnerSession | null): Phase =>
+  online === null
+    ? "checking"
+    : !online
+      ? "offline"
+      : !s
+        ? "choose"
+        : s.status === "idle"
+          ? "ready"
+          : s.status !== "running"
+            ? "ended"
+            : s.approvals.some((a) => a.state === "pending")
+              ? "asking"
+              : "running";
 
-export const endLine = (s: RunnerSession["status"] | undefined) =>
-  s === "finished" ? "Finished." : s === "stopped" ? "Stopped." : s === "failed" ? "A step failed." : "The agent quit.";
+export const endLine = (s: RunnerSession["status"] | undefined) => (s && END[s]) || "The agent quit.";
 
 function sentence(phase: Phase, s: RunnerSession | null): string {
-  if (phase === "ended") {
-    if (s?.thread === "closed") return "session ended, start new";
-    if (s?.status === "failed") return endLine("failed");
-    return s?.thread === "open" ? "Finished. Send a follow-up in this session." : endLine(s?.status);
-  }
+  if (phase === "ended")
+    return s?.thread === "closed"
+      ? "session ended, start new"
+      : s?.status === "failed"
+        ? endLine("failed")
+        : s?.thread === "open"
+          ? "Finished. Send a follow-up in this session."
+          : endLine(s?.status);
   return {
     checking: "Looking for agents on this machine.",
     offline: "Start the app with visualizer start to run an agent here.",
@@ -97,9 +106,9 @@ export function sessionSurface(session: RunnerSession): Surface | undefined {
   return res.ok ? res.surface : undefined;
 }
 
-export const agentSurfaces = (session: RunnerSession): Surface[] =>
-  (session.surfaces ?? []).flatMap((s) => {
-    const res = validateSurface({ type: "A2UI_SURFACE", ...s });
+export const agentSurfaces = (s: RunnerSession): Surface[] =>
+  (s.surfaces ?? []).flatMap((x) => {
+    const res = validateSurface({ type: "A2UI_SURFACE", ...x });
     return res.ok ? [res.surface] : [];
   });
 
@@ -109,9 +118,21 @@ async function post(path: string, body: unknown): Promise<string> {
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   });
-  if (reply.ok) return "";
-  return ((await reply.json().catch(() => ({}))) as { error?: string }).error ?? "That did not go through.";
+  return reply.ok
+    ? ""
+    : (((await reply.json().catch(() => ({}))) as { error?: string }).error ?? "That did not go through.");
 }
+
+type Props = {
+  handoff: string;
+  images?: { mimeType: string; data: string }[];
+  prompt?: string;
+  full?: boolean;
+  backLabel?: string;
+  deviceRole?: DeviceRole;
+  onFull?: (full: boolean) => void;
+  onBoard?: (call: OpCall, kind: "op" | "confirm") => string;
+};
 
 export function RunnerPanel({
   handoff,
@@ -122,16 +143,7 @@ export function RunnerPanel({
   deviceRole = "desktop",
   onFull,
   onBoard,
-}: {
-  handoff: string;
-  images?: { mimeType: string; data: string }[];
-  prompt?: string;
-  full?: boolean;
-  backLabel?: string;
-  deviceRole?: DeviceRole;
-  onFull?: (full: boolean) => void;
-  onBoard?: (call: OpCall, kind: "op" | "confirm") => string;
-}) {
+}: Props) {
   const [online, setOnline] = useState<boolean | null>(null);
   const [agents, setAgents] = useState<string[]>([]);
   const [harnesses, setHarnesses] = useState<HarnessCard[]>([]);
@@ -167,9 +179,7 @@ export function RunnerPanel({
           setLabel(frame.snapshot.label ?? "");
         };
       })
-      .catch(() => {
-        if (!closed) setOnline(false);
-      });
+      .catch(() => !closed && setOnline(false));
     return () => {
       closed = true;
       source?.close();
@@ -212,15 +222,14 @@ export function RunnerPanel({
     if (p.kind === "open") return setNote("");
     if (p.kind === "reply") return setNote("Sent to the agent.");
     if (p.kind === "rejected") return setNote(p.reason ?? "That did not go through.");
-    if ((p.kind === "op" || p.kind === "confirm") && p.call) {
+    if ((p.kind === "op" || p.kind === "confirm") && p.call)
       return setNote(
         onBoard?.(p.call, p.kind) ?? (p.kind === "confirm" ? confirmLine(p.call) : saidOf(p.call, "human")),
       );
-    }
     setNote("That did not go through.");
   }
-  const approve = (action: SurfaceAction, surfaceId = "session") =>
-    action.name === "approve" ? void act("/runner/answer", action.context) : void take(surfaceId, action);
+  const approve = (a: SurfaceAction, surfaceId = "session") =>
+    void (a.name === "approve" ? act("/runner/answer", a.context) : take(surfaceId, a));
   const runDraft = () => {
     const text = draft.trim();
     if (!text) return;
@@ -228,6 +237,17 @@ export function RunnerPanel({
     setDraft("");
     void act("/runner/prompt", { text });
   };
+  const info: [string, string, string?][] = [
+    [
+      "ACP",
+      "Runs a coding agent on this machine with the handoff.",
+      agents.length
+        ? `Agents here: ${agents.map(title).join(", ")}`
+        : "No agents found. Start the app with visualizer start.",
+    ],
+    ["MCP", "visualizer start mcp", "stdio, no port"],
+    ["SDK", "createVisualizer() from @p10ns11y/sdk"],
+  ];
 
   return (
     <section
@@ -257,7 +277,7 @@ export function RunnerPanel({
       {phase === "choose" && harnesses.length > 0 ? (
         <HarnessPicker cards={harnesses} onStart={(id) => void pick(id)} onReplay={() => void pick("sample-replay")} />
       ) : null}
-      {phase === "choose" && harnesses.length === 0 ? (
+      {phase === "choose" && !harnesses.length ? (
         <div className="flex flex-wrap gap-2">
           {agents.map((n) => (
             <Button key={n} onClick={() => void act("/runner/start", { agent: n })}>
@@ -271,9 +291,7 @@ export function RunnerPanel({
           label="Agent"
           value={agent}
           options={agents.map((n) => ({ value: n, label: title(n) }))}
-          onChange={(n) => {
-            if (n !== agent) void act("/runner/start", { agent: n, mode: session?.mode });
-          }}
+          onChange={(n) => n !== agent && void act("/runner/start", { agent: n, mode: session?.mode })}
           className="w-full"
         />
       ) : null}
@@ -336,24 +354,13 @@ export function RunnerPanel({
       ) : null}
       {inHarness && showLog ? null : (
         <div className="mt-auto grid border-t text-sm">
-          <details className="border-b py-2">
-            <summary className="cursor-pointer font-medium outline-none">ACP</summary>
-            <p className="text-muted-foreground">Runs a coding agent on this machine with the handoff.</p>
-            <p className="text-muted-foreground">
-              {agents.length > 0
-                ? `Agents here: ${agents.map(title).join(", ")}`
-                : "No agents found. Start the app with visualizer start."}
-            </p>
-          </details>
-          <details className="border-b py-2">
-            <summary className="cursor-pointer font-medium outline-none">MCP</summary>
-            <p className="font-mono text-xs text-muted-foreground">visualizer start mcp</p>
-            <p className="text-muted-foreground">stdio, no port</p>
-          </details>
-          <details className="border-b py-2">
-            <summary className="cursor-pointer font-medium outline-none">SDK</summary>
-            <p className="font-mono text-xs text-muted-foreground">createVisualizer() from @p10ns11y/sdk</p>
-          </details>
+          {info.map(([h, a, b]) => (
+            <details key={h} className="border-b py-2">
+              <summary className="cursor-pointer font-medium outline-none">{h}</summary>
+              <p className={h === "ACP" ? "text-muted-foreground" : "font-mono text-xs text-muted-foreground"}>{a}</p>
+              {b ? <p className="text-muted-foreground">{b}</p> : null}
+            </details>
+          ))}
         </div>
       )}
       <div className="flex flex-wrap items-center justify-end gap-2 pt-1 empty:hidden">
@@ -361,21 +368,16 @@ export function RunnerPanel({
           <Button onClick={() => void act("/runner/prompt", { text: handoff, images })}>Send the handoff</Button>
         ) : null}
         {phase === "running" || phase === "asking" ? (
-          <>
-            <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>
-              {inHarness ? "New session" : "New run"}
-            </Button>
-            <Button variant="outline" onClick={() => void act("/runner/stop")}>
-              Stop
-            </Button>
-          </>
+          <Button variant="outline" onClick={() => void act("/runner/stop")}>
+            Stop
+          </Button>
         ) : null}
         {phase === "ended" && agent && session?.thread !== "open" ? (
           <Button onClick={() => void act("/runner/start", { agent, mode: session?.mode })}>Run again</Button>
         ) : null}
-        {phase === "ready" || phase === "ended" ? (
+        {phase === "running" || phase === "asking" || phase === "ready" || phase === "ended" ? (
           <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>
-            {inHarness ? "New session" : "Clear"}
+            {inHarness ? "New session" : phase === "running" || phase === "asking" ? "New run" : "Clear"}
           </Button>
         ) : null}
       </div>

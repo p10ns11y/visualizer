@@ -1,11 +1,12 @@
 import { SESSION_KEY, emptySnapshot, restoreSession, type Snapshot } from "@p10ns11y/sdk";
 
 export type ThemeChoice = "system" | "light" | "dark";
-export const THEME_KEY = "visualizer:theme";
-export const PROJECTS_KEY = "visualizer:projects:v1";
-export const CURRENT_KEY = "visualizer:current:v1";
-const LIMIT = 40;
-const FRAME_LABELS = new Set(
+export const [THEME_KEY, PROJECTS_KEY, CURRENT_KEY] = [
+  "visualizer:theme",
+  "visualizer:projects:v1",
+  "visualizer:current:v1",
+] as const;
+const FRAMES = new Set(
   "Header Hero Section Navigation Content SaaS Metrics Table Game Three.js Mobile Website services storage deployment".split(
     " ",
   ),
@@ -14,17 +15,17 @@ const FRAME_LABELS = new Set(
 export type Project = { id: string; title: string; type: string; done: boolean; updatedAt: number; snapshot: Snapshot };
 
 export function loadTheme(): ThemeChoice {
-  const stored = localStorage.getItem(THEME_KEY);
-  return stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
+  const v = localStorage.getItem(THEME_KEY);
+  return v === "light" || v === "dark" || v === "system" ? v : "system";
 }
 
-export function resolvedAppearance(): "light" | "dark" {
-  const forced = document.documentElement.dataset.theme;
-  if (forced === "dark" || forced === "light") return forced;
+export const resolvedAppearance = (): "light" | "dark" => {
+  const f = document.documentElement.dataset.theme;
+  if (f === "dark" || f === "light") return f;
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
     : "light";
-}
+};
 
 export function applyTheme(theme: ThemeChoice) {
   if (theme === "system") delete document.documentElement.dataset.theme;
@@ -32,37 +33,33 @@ export function applyTheme(theme: ThemeChoice) {
   document.documentElement.classList.toggle("dark", resolvedAppearance() === "dark");
 }
 
-function dropLeakedFrames(state: Snapshot): Snapshot {
-  return {
-    ...state,
-    items: state.items.filter(
-      (i) =>
-        i.sheet !== "app" ||
-        (!i.id.startsWith("tpl-") &&
-          !(i.kind === "text" && !i.id.startsWith("ex-") && i.text !== undefined && FRAME_LABELS.has(i.text))),
-    ),
-  };
-}
+const dropLeaked = (s: Snapshot): Snapshot => ({
+  ...s,
+  items: s.items.filter(
+    (i) =>
+      i.sheet !== "app" ||
+      (!i.id.startsWith("tpl-") &&
+        !(i.kind === "text" && !i.id.startsWith("ex-") && i.text !== undefined && FRAMES.has(i.text))),
+  ),
+});
 
 export function loadSession(): Snapshot {
   try {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (!raw) return emptySnapshot();
     const restored = restoreSession(JSON.parse(raw) as unknown);
-    if (restored) return dropLeakedFrames(restored);
+    if (restored) return dropLeaked(restored);
   } catch {
-    // ignore corrupt session storage
+    /* corrupt session */
   }
   sessionStorage.removeItem(SESSION_KEY);
   return emptySnapshot();
 }
 
-export const keeps = (snapshot: Snapshot) => snapshot.type !== undefined;
-
-export function titleOf(snapshot: Snapshot, fallback: string): string {
-  const words = snapshot.text.trim().replace(/\s+/g, " ");
-  if (!words) return fallback;
-  return words.length > 48 ? `${words.slice(0, 47)}…` : words;
+export const keeps = (s: Snapshot) => s.type !== undefined;
+export function titleOf(s: Snapshot, fallback: string): string {
+  const w = s.text.trim().replace(/\s+/g, " ");
+  return !w ? fallback : w.length > 48 ? `${w.slice(0, 47)}…` : w;
 }
 
 export function loadProjects(storage: Pick<Storage, "getItem">): Project[] {
@@ -71,37 +68,37 @@ export function loadProjects(storage: Pick<Storage, "getItem">): Project[] {
     if (!Array.isArray(raw)) return [];
     return raw.flatMap((e: Partial<Project>) => {
       const snapshot = restoreSession(e?.snapshot);
-      if (!snapshot || typeof e.id !== "string" || !keeps(snapshot)) return [];
-      return [
-        {
-          id: e.id,
-          title: String(e.title ?? ""),
-          type: snapshot.type as string,
-          done: snapshot.flow === "handedOff",
-          updatedAt: Number(e.updatedAt) || 0,
-          snapshot,
-        },
-      ];
+      return !snapshot || typeof e.id !== "string" || !keeps(snapshot)
+        ? []
+        : [
+            {
+              id: e.id,
+              title: String(e.title ?? ""),
+              type: snapshot.type as string,
+              done: snapshot.flow === "handedOff",
+              updatedAt: Number(e.updatedAt) || 0,
+              snapshot,
+            },
+          ];
     });
   } catch {
     return [];
   }
 }
 
-export function upsertProject(list: Project[], id: string, snapshot: Snapshot, title: string, now: number): Project[] {
-  const entry: Project = {
-    id,
-    title,
-    type: snapshot.type as string,
-    done: snapshot.flow === "handedOff",
-    updatedAt: now,
-    snapshot,
-  };
-  return [entry, ...list.filter((p) => p.id !== id)].slice(0, LIMIT);
-}
+export const upsertProject = (
+  list: Project[],
+  id: string,
+  snapshot: Snapshot,
+  title: string,
+  updatedAt: number,
+): Project[] =>
+  [
+    { id, title, type: snapshot.type as string, done: snapshot.flow === "handedOff", updatedAt, snapshot },
+    ...list.filter((p) => p.id !== id),
+  ].slice(0, 40);
 
 export const removeProject = (list: Project[], id: string) => list.filter((p) => p.id !== id);
-
 export function saveProjects(storage: Pick<Storage, "setItem">, list: Project[]): boolean {
   try {
     storage.setItem(PROJECTS_KEY, JSON.stringify(list));

@@ -19,6 +19,28 @@
     { "id": "host", "name": "Static host", "type": "website", "idea": "Static host serves studio pages from a photo bucket and a visit form.", "line": "Pages, a bucket, and mail" },
     { "id": "records", "name": "Records service", "type": "webApp", "idea": "Records service is an API, a record store, and a session for the team.", "line": "API, store, session" }
   ],
+  "icons": {
+    "website": [["r", 4, 5, 16, 14, 2], ["p", "M4 9h16"]],
+    "webApp": [["r", 4, 4, 7, 7, 1.5], ["r", 13, 4, 7, 7, 1.5], ["r", 4, 13, 16, 7, 1.5]],
+    "saas": [["p", "M7 16V8M12 16V5M17 16v-5"], ["p", "M5 19h14"]],
+    "game": [["r", 3, 8, 18, 10, 5], ["p", "M8 13h3M9.5 11.5v3M16 12h.01M18 14h.01"]],
+    "three": [["p", "M12 4l7 4v8l-7 4-7-4V8l7-4z"], ["p", "M12 12l7-4M12 12v8M12 12L5 8"]],
+    "mobile": [["r", 8, 3, 8, 18, 2], ["p", "M11 18h2"]],
+    "app": [["r", 4, 4, 16, 16, 2], ["p", "M4 9h16"]],
+    "system": [["c", 7, 8, 2], ["c", 17, 8, 2], ["c", 12, 17, 2], ["p", "M9 9.5l2 5.5M15 9.5l-2 5.5"]],
+    "connections": [["p", "M9 12a3 3 0 0 1 3-3h2"], ["p", "M15 12a3 3 0 0 1-3 3H10"]],
+    "free": [["p", "M7 4h7l5 5v11a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"], ["p", "M14 4v5h5"]]
+  },
+  "thumbs": {
+    "website": ["", ["h-2", "h-6"], ["flex flex-1 gap-1 !bg-transparent *:flex-1 *:rounded-sm *:bg-foreground/10", 3]],
+    "webApp": ["flex-row", ["w-1/4", "flex-1"]],
+    "saas": ["", ["h-2", "h-4 w-1/2", "flex-1"]],
+    "game": ["", ["flex-1"]],
+    "three": ["items-center justify-center", ["size-8 rotate-45"]],
+    "mobile": ["items-center", ["h-full w-8"]],
+    "host": ["flex-row items-center justify-center gap-3 *:size-5 *:rounded-full", ["", "", ""]],
+    "records": ["items-center justify-center gap-2", ["h-3 w-3/5"], ["flex w-3/5 gap-2 !bg-transparent *:h-4 *:flex-1 *:rounded-sm *:bg-foreground/10", 2]]
+  },
   "worked": [
     { "type": "website", "name": "Kiln & Co.", "line": "A ceramics studio, one page", "idea": "Kiln & Co. is a one-page site for a ceramics studio. The header carries the name, the shop, and a way to visit. The hero is the autumn firing on Saturday 18 April, with one sentence and a visit link. Three sections follow: the clay, the firing, and the visit. The system is static pages, a bucket of photos, and a visit form that sends mail. There is no account and nothing is stored as records. Change the studio name, the date, and the sentence about who it is for.", "who": "public", "hold": "nothing", "reach": "page", "words": "People who might visit the studio.", "key": "kiln", "tweak": 468, "sys": ["Studio pages", "Photo bucket", "Visit form"], "shapes": [["kiln-header", 48, 40, 840, 64, "Kiln & Co. · shop · visit"], ["kiln-hero", 48, 120, 840, 168, "Autumn firing, Saturday 18 April"], ["kiln-clay", 48, 304, 269.3333333333333, 144, "The clay"], ["kiln-firing", 333.3333333333333, 304, 269.3333333333333, 144, "The firing"], ["kiln-visit", 618.6666666666666, 304, 269.3333333333333, 144, "The visit"]] },
     { "type": "webApp", "name": "Monthbook", "line": "One person, one month", "idea": "Monthbook is a web app for one person planning the month ahead. The side holds Month, Accounts, and Plan. The main area shows April's balance, the upcoming rent and groceries, and where the month goes. The system is an API, a database of that month's records, and a session for one person, signed in by email. Change the month, the categories, and the sentence about who it is for.", "who": "me", "hold": "records", "reach": "page", "words": "Just me, planning one month.", "auth": "email", "key": "month", "tweak": 480, "sys": ["Monthbook API", "Month records", "One session"], "shapes": [["month-nav", 48, 40, 220, 420, "Month · Accounts · Plan"], ["month-balance", 284, 40, 604, 120, "April balance"], ["month-upcoming", 284, 176, 292, 284, "Rent and groceries"], ["month-cats", 592, 176, 296, 284, "Where the month goes"]] },
