@@ -14,7 +14,6 @@ import {
   type Snapshot,
 } from "@p10ns11y/sdk";
 import { ChevronLeftIcon, PanelRightIcon, TerminalIcon } from "lucide-react";
-import { createActor } from "xstate";
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import {
   CURRENT_KEY,
@@ -27,6 +26,7 @@ import {
   upsertProject,
   type Project,
 } from "@/lib/storage";
+import { useMachineActor } from "@/lib/actor";
 import { registerBoardTools } from "@/lib/webmcp";
 import type { FeatureDef } from "@/shell/registry";
 import { Badge, Button, Separator } from "@/ui";
@@ -105,8 +105,8 @@ export function useBoardSlice() {
   const stateRef = useRef(state);
   stateRef.current = state;
   const voiceHoldRef = useRef<((call: OpCall) => void) | null>(null);
-  const sessionActor = useRef(createActor(boardSessionMachine).start());
-  const askActor = useRef(createActor(webMcpAskMachine).start());
+  const sessionActor = useMachineActor(boardSessionMachine);
+  const askActor = useMachineActor(webMcpAskMachine);
   const commit = (next: { state: Snapshot; error?: string }) => {
     sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
     setState(next.state);

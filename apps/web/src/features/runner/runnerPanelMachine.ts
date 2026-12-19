@@ -19,7 +19,7 @@ export const runnerPanelMachine = setup({
   },
   guards: {
     underRetryCap: (retries: number) => retries < MAX_RETRIES,
-    currentSend: (acked: number, seq: number) => seq === acked + 1,
+    currentSend: (sendSeq: number, seq: number) => seq === sendSeq,
   },
 }).createMachine({
   id: "runnerPanel",
@@ -53,14 +53,18 @@ export const runnerPanelMachine = setup({
       on: {
         SEND_PROMPT: undefined,
         SEND_ACK: ({ context, event, guards }) =>
-          guards.currentSend(context.acked, event.seq) ? { target: "open", context: { acked: event.seq } } : undefined,
+          guards.currentSend(context.sendSeq, event.seq)
+            ? { target: "open", context: { acked: event.seq } }
+            : undefined,
         SEND_ERROR: ({ context, event, guards }) =>
-          guards.currentSend(context.acked, event.seq) ? { target: "open", context: { acked: event.seq } } : undefined,
+          guards.currentSend(context.sendSeq, event.seq)
+            ? { target: "open", context: { acked: event.seq } }
+            : undefined,
         SSE_ERROR: ({ context, guards }) =>
           guards.underRetryCap(context.retries)
-            ? { target: "backoff", context: { retries: context.retries + 1 } }
-            : { target: "disconnected" },
-        CLOSE: { target: "disconnected" },
+            ? { target: "backoff", context: { retries: context.retries + 1, acked: context.sendSeq } }
+            : { target: "disconnected", context: { acked: context.sendSeq } },
+        CLOSE: ({ context }) => ({ target: "disconnected", context: { acked: context.sendSeq } }),
       },
     },
     backoff: {

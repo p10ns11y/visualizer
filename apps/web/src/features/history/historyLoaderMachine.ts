@@ -67,12 +67,20 @@ export const historyLoaderMachine = setup({
           target: "loading",
           context: { span: event.span, seq: context.seq + 1 },
         }),
+        REFRESH: ({ context, event }) => ({
+          target: "loading",
+          context: { span: event.span, seq: context.seq + 1 },
+        }),
       },
     },
     error: {
       on: {
         RETRY: ({ context }) => ({ target: "loading", context: { seq: context.seq + 1 } }),
         LOAD: ({ context, event }) => ({
+          target: "loading",
+          context: { span: event.span, seq: context.seq + 1 },
+        }),
+        REFRESH: ({ context, event }) => ({
           target: "loading",
           context: { span: event.span, seq: context.seq + 1 },
         }),

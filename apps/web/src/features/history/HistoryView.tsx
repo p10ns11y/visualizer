@@ -1,7 +1,7 @@
 import { dayKey, type HistoryEvent, type HistoryPartial } from "@p10ns11y/sdk";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, PinIcon } from "lucide-react";
-import { createActor } from "xstate";
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useMachineActor } from "@/lib/actor";
 import { useMedia } from "@/lib/media";
 import type { Project } from "@/lib/storage";
 import { cn } from "@/lib/utils";
@@ -197,7 +197,7 @@ export function HistoryView({
   const cache = useRef<{ from: string; to: string } | null>(null);
   const loadedReload = useRef(-1);
   const seen = useRef(false);
-  const loader = useRef(createActor(historyLoaderMachine).start());
+  const loader = useMachineActor(historyLoaderMachine);
   const pinSeq = useRef(new Map<string, number>());
   const placeRef = useRef(place);
   placeRef.current = place;
@@ -258,7 +258,9 @@ export function HistoryView({
       return undefined;
     const ctrl = new AbortController();
     const first = !seen.current;
-    const event = first || loader.current.getSnapshot().matches("idle") ? "LOAD" : "REFRESH";
+    const snap = loader.current.getSnapshot();
+    const event =
+      first || snap.matches("idle") || snap.matches("offline") || snap.matches("error") ? "LOAD" : "REFRESH";
     loader.current.send({ type: event, span: { from: span.from, to: span.to } });
     const seq = loader.current.getSnapshot().context.seq;
     if (first) setPhase("loading");

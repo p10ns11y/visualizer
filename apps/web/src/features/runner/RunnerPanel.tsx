@@ -8,8 +8,8 @@ import {
   type SurfaceActionRoute,
 } from "@p10ns11y/sdk";
 import { Maximize2Icon, Minimize2Icon } from "lucide-react";
-import { createActor } from "xstate";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useMachineActor } from "@/lib/actor";
 import { Button, Segmented } from "@/ui";
 import { HarnessPicker, PromptBox, RunWorkspace, type HarnessCard, type RunTurn } from "./RunWorkspace";
 import { runnerPanelMachine } from "./runnerPanelMachine";
@@ -158,7 +158,7 @@ export function RunnerPanel({
   const [picked, setPicked] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const promptField = useRef<HTMLTextAreaElement>(null);
-  const panel = useRef(createActor(runnerPanelMachine).start());
+  const panel = useMachineActor(runnerPanelMachine);
 
   useEffect(() => {
     let source: EventSource | undefined;
@@ -183,6 +183,7 @@ export function RunnerPanel({
         }, wait);
       };
       source.onmessage = (m) => {
+        if (panel.current.getSnapshot().matches("connecting")) panel.current.send({ type: "SSE_OPEN" });
         const frame = JSON.parse(m.data as string) as {
           type: string;
           snapshot?: { agent?: string; label?: string; session?: RunnerSession };
@@ -205,7 +206,7 @@ export function RunnerPanel({
       .catch(() => !closed && setOnline(false));
     return () => {
       closed = true;
-      panel.current.send({ type: "CLOSE" });
+      panel.current?.send({ type: "CLOSE" });
       if (retry) window.clearTimeout(retry);
       source?.close();
     };

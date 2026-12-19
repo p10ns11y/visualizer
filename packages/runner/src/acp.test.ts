@@ -24,6 +24,16 @@ describe("AcpAdapter over a real child process", () => {
     await runner.stop();
   });
 
+  it("fails loudly when initialize never answers", async () => {
+    const runner = new Runner(agent("mute", 300));
+    const message = await runner.start().then(
+      () => "started",
+      (error: Error) => error.message,
+    );
+    expect(message).toMatch(/did not answer initialize within 0.3 s/);
+    await runner.stop();
+  });
+
   it("fails loudly when the agent never opens a session", async () => {
     const runner = new Runner(agent("silent", 300));
     const message = await runner.start().then(

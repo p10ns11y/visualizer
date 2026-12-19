@@ -377,6 +377,65 @@ describe("runner panel", () => {
     vi.unstubAllGlobals();
   });
 
+  it("sends the next prompt after an SSE drop during a send", async () => {
+    const frames: {
+      onopen?: () => void;
+      onerror?: () => void;
+      onmessage?: (message: { data: string }) => void;
+    }[] = [];
+    let releasePrompt: ((value: { ok: boolean; json: () => Promise<object> }) => void) | undefined;
+    const fetchMock = vi.fn(async (path: string) => {
+      if (path === "/runner/prompt") {
+        if (!releasePrompt) {
+          return new Promise<{ ok: boolean; json: () => Promise<object> }>((resolve) => {
+            releasePrompt = resolve;
+          });
+        }
+        return { ok: true, json: async () => ({}) };
+      }
+      return { ok: true, json: async () => ({ agents: ["replay"], harnesses: cards }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal(
+      "EventSource",
+      class {
+        onopen?: () => void;
+        onerror?: () => void;
+        onmessage?: (message: { data: string }) => void;
+        constructor() {
+          frames.push(this);
+        }
+        close() {}
+      },
+    );
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await screen.findByRole("button", { name: /Grok 4\.7/ });
+    frames[0]?.onopen?.();
+    const open = {
+      ...ran("finished"),
+      thread: "open" as const,
+      turns: [{ index: 1, prompt: "first words", messages: [], surfaces: [] }],
+    };
+    frames[0]?.onmessage?.({
+      data: JSON.stringify(state({ agent: "grok-4-7", label: "Grok 4.7", session: open })),
+    });
+    await user.type(await screen.findByRole("textbox", { name: "Follow-up" }), "still here");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => path === "/runner/prompt")).toBe(true));
+    frames[0]?.onerror?.();
+    releasePrompt?.({ ok: true, json: async () => ({}) });
+    await waitFor(() => expect(frames.length).toBeGreaterThan(1), { timeout: 2000 });
+    frames[1]?.onopen?.();
+    frames[1]?.onmessage?.({
+      data: JSON.stringify(state({ agent: "grok-4-7", label: "Grok 4.7", session: open })),
+    });
+    await user.type(await screen.findByRole("textbox", { name: "Follow-up" }), "after reconnect");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([path]) => path === "/runner/prompt")).toHaveLength(2));
+    vi.unstubAllGlobals();
+  });
+
   it("renders pending approvals and tool calls through the checked catalog", () => {
     const surface = sessionSurface({
       mode: "supervised",

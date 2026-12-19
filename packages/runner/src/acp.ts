@@ -79,7 +79,12 @@ export class AcpAdapter implements Adapter {
     this.#sink = sink;
     this.#process.send({ type: "SPAWN" });
     this.#openChild();
-    await this.#handshake();
+    try {
+      await this.#handshake();
+    } catch (error) {
+      if (this.#process.getSnapshot().can({ type: "SPAWN_ERROR" })) this.#process.send({ type: "SPAWN_ERROR" });
+      throw error;
+    }
     const session = await this.#call("session/new", { cwd: this.#cwd, mcpServers: [] }, this.#setupTimeoutMs).catch(
       (error: unknown) => {
         const message = `${this.#agent.label} did not start a session: ${error instanceof Error ? error.message : String(error)}`;

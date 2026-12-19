@@ -378,8 +378,8 @@ export function BoardView({
                 state={state}
                 commit={commit}
                 onClear={() => {
-                  board.setUndo(state);
                   board.leaveProject();
+                  board.setUndo(state);
                   board.setStatus("Session cleared.");
                 }}
                 onCopy={(t) =>

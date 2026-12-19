@@ -78,6 +78,7 @@ export function CanvasPane({
   const api = useRef<ExcalidrawImperativeAPI | null>(null);
   const canvasRev = useRef(revision);
   const applying = useRef(false);
+  const localEcho = useRef(false);
   const initialFiles: BinaryFiles = Object.fromEntries(
     Object.entries(files).map(([id, f]) => [
       id,
@@ -117,6 +118,10 @@ export function CanvasPane({
     const canvas = api.current;
     if (!canvas || revision === canvasRev.current) return;
     canvasRev.current = revision;
+    if (localEcho.current) {
+      localEcho.current = false;
+      return;
+    }
     applying.current = true;
     canvas.updateScene({ elements });
     seen.current = JSON.stringify(
@@ -236,6 +241,7 @@ export function CanvasPane({
             const serial = JSON.stringify(exported);
             if (serial !== seen.current) {
               seen.current = serial;
+              localEcho.current = true;
               onItems(exported);
             }
           }}

@@ -123,6 +123,73 @@ describe("history view", () => {
     expect(await screen.findByRole("button", { name: /16 December,.*1 item/ })).toBeTruthy();
   });
 
+  it("recovers after offline or error and drops a stale span fetch", async () => {
+    const user = userEvent.setup();
+    let mode: "offline" | "error" | "ok" = "offline";
+    const pending: { resolve: (value: Response) => void; url: string }[] = [];
+    fetchMock.mockImplementation((input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (!url.startsWith("/runner/history?")) return respond({ id: "", turns: [], partial: [] });
+      if (mode === "offline") return Promise.reject(new Error("offline"));
+      if (mode === "error") return respond({ error: "nope" }, 500);
+      return new Promise<Response>((resolve) => pending.push({ resolve, url }));
+    });
+    render(<HistoryView projects={[]} onClose={vi.fn()} onOpenProject={vi.fn()} />);
+    expect((await screen.findAllByText("Start the app with visualizer start to see history.")).length).toBeGreaterThan(
+      0,
+    );
+    mode = "error";
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    expect((await screen.findAllByText("History could not be loaded.")).length).toBeGreaterThan(0);
+    mode = "ok";
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(pending.length).toBe(1));
+    pending.shift()?.resolve(
+      new Response(
+        JSON.stringify(
+          payload({
+            "2027-01-16": [
+              event({ id: "runner:jan:run", start: "2027-01-16T13:05:00.000Z", title: "January session" }),
+            ],
+          }),
+        ),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    expect(await screen.findByRole("button", { name: /16 January,.*1 item/ })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(pending.length).toBe(1));
+    const stale = pending.shift();
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(pending.length).toBe(1));
+    const fresh = pending.shift();
+    stale?.resolve(
+      new Response(
+        JSON.stringify(
+          payload({
+            "2027-02-16": [event({ id: "runner:stale:run", start: "2027-02-16T13:05:00.000Z", title: "Stale month" })],
+          }),
+        ),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    fresh?.resolve(
+      new Response(
+        JSON.stringify(
+          payload({
+            "2027-03-16": [event({ id: "runner:fresh:run", start: "2027-03-16T13:05:00.000Z", title: "Fresh month" })],
+          }),
+        ),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+    );
+    expect(await screen.findByRole("heading", { name: "March 2027" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /16 March,.*1 item/ }));
+    expect(await screen.findByRole("button", { name: /Fresh month/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Stale month/ })).toBeNull();
+  });
+
   it("tells the reader to start the app when the runner is unreachable and still shows board projects", async () => {
     fetchMock.mockRejectedValue(new Error("offline"));
     const project = {
