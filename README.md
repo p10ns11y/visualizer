@@ -48,7 +48,7 @@ When a run reaches verification, the runner takes a screenshot of the built page
 
 After a turn finishes, the ACP process and its session stay open. A follow-up is another `session/prompt` on that same sessionId, stacked under the earlier turn. New session closes it. An idle session closes after 10 minutes. If the process dies and the agent advertised `session/load`, the runner resumes that sessionId. Otherwise the page says `session ended, start new` and does not start a fresh one on its own. Replay can take a follow-up too: it plays the recorded walkthrough again with the new words and keeps the thread. It does not continue a live ACP session.
 
-Routing does not go through Liturgy Flow. Liturgy has no routing row for flowingstack, so a trial guessed that route at about 1.05M tokens (about $0.72) ([ensembly#122](https://github.com/thecuriousts/ensembly/issues/122)). This prototype routes straight through the harness router. The router decides the canvas and which decisions to show. It is one interface, so a later SI can replace the rules. Role routing is fixed:
+Routing does not go through Liturgy Workflow. Liturgy has no routing row for flowingstack, so a trial guessed that route at about 1.05M tokens (about $0.72) ([ensembly#122](https://github.com/thecuriousts/ensembly/issues/122)). This prototype routes straight through the harness router. The router decides the canvas and which decisions to show. It is one interface, so a later SI can replace the rules. Role routing is fixed:
 
 | Role        | Target        | Owns                                                                               |
 | :---------- | :------------ | :--------------------------------------------------------------------------------- |
