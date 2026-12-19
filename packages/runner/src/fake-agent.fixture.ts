@@ -111,11 +111,20 @@ export async function until(check: () => boolean, ms = 3000) {
   }
 }
 
-export function request(method: string, body?: unknown): IncomingMessage {
-  const stream = Readable.from(
-    body === undefined ? [] : [Buffer.from(JSON.stringify(body))],
-  ) as unknown as IncomingMessage;
+const LOOPBACK_HEADERS = {
+  host: "127.0.0.1:4317",
+  origin: "http://127.0.0.1:4317",
+  "content-type": "application/json",
+};
+
+export function request(method: string, body?: unknown, headers: Record<string, string> = {}): IncomingMessage {
+  return rawRequest(method, body === undefined ? undefined : JSON.stringify(body), headers);
+}
+
+export function rawRequest(method: string, body?: string, headers: Record<string, string> = {}): IncomingMessage {
+  const stream = Readable.from(body === undefined ? [] : [Buffer.from(body)]) as unknown as IncomingMessage;
   stream.method = method;
+  stream.headers = { ...LOOPBACK_HEADERS, ...headers };
   return stream;
 }
 

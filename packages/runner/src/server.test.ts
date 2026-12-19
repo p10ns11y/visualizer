@@ -2,7 +2,7 @@ import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import fc from "fast-check";
 import { ACP_SESSION } from "./acp-session.fixture";
-import { request, response } from "./fake-agent.fixture";
+import { rawRequest, request, response } from "./fake-agent.fixture";
 import { checkRequest } from "./guard";
 import { HARNESS_IDS, harnessCards, isHarnessId } from "./harness";
 import { ReplayAdapter } from "./replay";
@@ -257,6 +257,142 @@ describe("runner routes on loopback", () => {
     const started = await call(port, "POST", "/runner/start", { agent: "gemini" });
     expect(started.status).toBe(200);
     expect(JSON.parse(started.body)).toMatchObject({ agent: "gemini", session: { status: "idle" } });
+  });
+});
+
+describe("runner handle request checks", () => {
+  it("accepts a valid loopback read and write", async () => {
+    const routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) });
+    const listed = response();
+    await routes.handle(request("GET"), listed.res, "/runner/agents");
+    expect(listed.reply.status).toBe(200);
+    const started = response();
+    await routes.handle(request("POST", { agent: "replay" }), started.res, "/runner/start");
+    expect(started.reply.status).toBe(200);
+    await routes.close();
+  });
+
+  it("rejects a foreign host, a foreign origin, and a non-JSON write", async () => {
+    const routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) });
+    const host = response();
+    await routes.handle(request("GET", undefined, { host: "evil.example:4317" }), host.res, "/runner/agents");
+    expect(host.reply.status).toBe(421);
+    expect(JSON.parse(host.reply.body)).toEqual({ error: "host is not this loopback server" });
+
+    const origin = response();
+    await routes.handle(
+      request("POST", { agent: "replay" }, { origin: "https://evil.example" }),
+      origin.res,
+      "/runner/start",
+    );
+    expect(origin.reply.status).toBe(403);
+    expect(JSON.parse(origin.reply.body)).toEqual({ error: "cross-origin write" });
+
+    const type = response();
+    await routes.handle(
+      request("POST", { agent: "replay" }, { "content-type": "text/plain" }),
+      type.res,
+      "/runner/start",
+    );
+    expect(type.reply.status).toBe(415);
+    expect(JSON.parse(type.reply.body)).toEqual({ error: "writes must be JSON" });
+    expect(routes.runner).toBeUndefined();
+    await routes.close();
+  });
+
+  it("returns 400 for a malformed JSON payload", async () => {
+    const routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) });
+    const reply = response();
+    await routes.handle(rawRequest("POST", "<<<"), reply.res, "/runner/start");
+    expect(reply.reply.status).toBe(400);
+    expect(JSON.parse(reply.reply.body)).toEqual({ error: "Body must be JSON" });
+    expect(routes.runner).toBeUndefined();
+    await routes.close();
+  });
+});
+
+describe("runner routes enforce request checks on the socket", () => {
+  let server: Server;
+  let routes: RunnerRoutes;
+  let port = 0;
+
+  beforeAll(async () => {
+    routes = createRunnerRoutes({
+      replay: () => new ReplayAdapter([...ACP_SESSION]),
+    });
+    server = createServer(async (req, res) => {
+      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      if (!(await routes.handle(req, res, url.pathname))) res.writeHead(404).end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    port = (server.address() as AddressInfo).port;
+  });
+
+  afterAll(async () => {
+    await routes.close();
+    await new Promise((resolve) => server.close(resolve));
+  });
+
+  function raw(
+    method: string,
+    path: string,
+    body: Buffer | undefined,
+    headers: Record<string, string> = {},
+  ): Promise<Reply> {
+    return new Promise((resolve, reject) => {
+      const req = httpRequest(
+        {
+          hostname: "127.0.0.1",
+          port,
+          method,
+          path,
+          headers: {
+            "content-type": "application/json",
+            origin: `http://127.0.0.1:${port}`,
+            ...headers,
+          },
+        },
+        (res) => {
+          let text = "";
+          res.on("data", (chunk: Buffer) => (text += chunk.toString()));
+          res.on("end", () => resolve({ status: res.statusCode ?? 0, body: text }));
+        },
+      );
+      req.on("error", reject);
+      if (body !== undefined) req.write(body);
+      req.end();
+    });
+  }
+
+  it("accepts a valid loopback request", async () => {
+    const listed = await raw("GET", "/runner/agents", undefined);
+    expect(listed.status).toBe(200);
+    const started = await raw("POST", "/runner/start", Buffer.from(JSON.stringify({ agent: "replay" })));
+    expect(started.status).toBe(200);
+  });
+
+  it("rejects a foreign host, a foreign origin, and a non-JSON write", async () => {
+    const host = await raw("GET", "/runner/agents", undefined, { host: `evil.example:${port}` });
+    expect(host.status).toBe(421);
+    expect(JSON.parse(host.body)).toEqual({ error: "host is not this loopback server" });
+
+    const origin = await raw("POST", "/runner/start", Buffer.from(JSON.stringify({ agent: "replay" })), {
+      origin: "https://evil.example",
+    });
+    expect(origin.status).toBe(403);
+    expect(JSON.parse(origin.body)).toEqual({ error: "cross-origin write" });
+
+    const type = await raw("POST", "/runner/prompt", Buffer.from(JSON.stringify({ text: "tidy" })), {
+      "content-type": "text/plain",
+    });
+    expect(type.status).toBe(415);
+    expect(JSON.parse(type.body)).toEqual({ error: "writes must be JSON" });
+  });
+
+  it("returns 400 for a malformed JSON payload", async () => {
+    const bad = await raw("POST", "/runner/start", Buffer.from("<<<"));
+    expect(bad.status).toBe(400);
+    expect(JSON.parse(bad.body)).toEqual({ error: "Body must be JSON" });
   });
 });
 
