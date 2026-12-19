@@ -23,6 +23,8 @@ describe("first paint", () => {
     expect(screen.getByRole("radio", { name: "Web app" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Describe the idea" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "How it works" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Easy to miss" })).toBeTruthy();
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(document.querySelector("[data-chrome]")).toBeNull();
     expect(screen.queryByRole("complementary", { name: "Questions" })).toBeNull();
