@@ -1,0 +1,7 @@
+{
+  "id": "boardSession",
+  "rules": [
+    { "id": "NoAutosaveAfterClear", "forbid": "COMMIT_SNAPSHOT after CLEAR_SESSION must not restore projectId" },
+    { "id": "NoStaleClosureCommit", "require": "commits go through the actor, not a captured projectId" }
+  ]
+}

@@ -8,9 +8,11 @@ import {
   type SurfaceActionRoute,
 } from "@p10ns11y/sdk";
 import { Maximize2Icon, Minimize2Icon } from "lucide-react";
+import { createActor } from "xstate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, Segmented } from "@/ui";
 import { HarnessPicker, PromptBox, RunWorkspace, type HarnessCard, type RunTurn } from "./RunWorkspace";
+import { runnerPanelMachine } from "./runnerPanelMachine";
 import { SurfaceView, type SurfaceAction } from "./SurfaceView";
 
 type Mode = "supervised" | "autoEdits" | "full";
@@ -156,10 +158,41 @@ export function RunnerPanel({
   const [picked, setPicked] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const promptField = useRef<HTMLTextAreaElement>(null);
+  const panel = useRef(createActor(runnerPanelMachine).start());
 
   useEffect(() => {
     let source: EventSource | undefined;
     let closed = false;
+    let retry: number | undefined;
+    const connect = () => {
+      panel.current.send({ type: "CONNECT" });
+      source = new EventSource("/runner/events");
+      source.onopen = () => panel.current.send({ type: "SSE_OPEN" });
+      source.onerror = () => {
+        source?.close();
+        panel.current.send({ type: "SSE_ERROR" });
+        const snap = panel.current.getSnapshot();
+        if (closed || snap.matches("disconnected")) {
+          setOnline(false);
+          return;
+        }
+        const wait = Math.min(8_000, 400 * 2 ** snap.context.retries);
+        retry = window.setTimeout(() => {
+          panel.current.send({ type: "RETRY_TIMER" });
+          connect();
+        }, wait);
+      };
+      source.onmessage = (m) => {
+        const frame = JSON.parse(m.data as string) as {
+          type: string;
+          snapshot?: { agent?: string; label?: string; session?: RunnerSession };
+        };
+        if (frame.type !== "STATE_SNAPSHOT" || !frame.snapshot) return;
+        setSession(frame.snapshot.session ?? null);
+        setAgent(frame.snapshot.agent);
+        setLabel(frame.snapshot.label ?? "");
+      };
+    };
     fetch("/runner/agents")
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error("offline"))))
       .then((body: { agents: string[]; harnesses?: HarnessCard[] }) => {
@@ -167,21 +200,13 @@ export function RunnerPanel({
         setAgents(body.agents);
         setHarnesses(body.harnesses ?? []);
         setOnline(true);
-        source = new EventSource("/runner/events");
-        source.onmessage = (m) => {
-          const frame = JSON.parse(m.data as string) as {
-            type: string;
-            snapshot?: { agent?: string; label?: string; session?: RunnerSession };
-          };
-          if (frame.type !== "STATE_SNAPSHOT" || !frame.snapshot) return;
-          setSession(frame.snapshot.session ?? null);
-          setAgent(frame.snapshot.agent);
-          setLabel(frame.snapshot.label ?? "");
-        };
+        connect();
       })
       .catch(() => !closed && setOnline(false));
     return () => {
       closed = true;
+      panel.current.send({ type: "CLOSE" });
+      if (retry) window.clearTimeout(retry);
       source?.close();
     };
   }, []);
@@ -193,7 +218,7 @@ export function RunnerPanel({
   const kept = new Set(turns.flatMap((t) => t.messages.map((m) => m.id)));
   const liveMessages = (session?.messages ?? []).filter((m) => !kept.has(m.id));
   const selected = harnesses.find((c) => c.id === agent);
-  const inHarness = Boolean(selected) || agent === "sample-replay";
+  const inHarness = Boolean(selected);
   const showLog = phase === "running" || phase === "asking" || phase === "ended";
 
   useEffect(() => setDraft((cur) => (cur.trim() ? cur : prompt)), [prompt]);
@@ -203,7 +228,18 @@ export function RunnerPanel({
     (promptField.current ?? heading.current)?.focus();
   }, [picked, phase]);
 
-  const act = async (path: string, body: unknown = {}) => setNote(await post(path, body));
+  const act = async (path: string, body: unknown = {}) => {
+    if (path === "/runner/prompt") {
+      if (!panel.current.getSnapshot().can({ type: "SEND_PROMPT" })) return;
+      panel.current.send({ type: "SEND_PROMPT" });
+      const seq = panel.current.getSnapshot().context.sendSeq;
+      const err = await post(path, body);
+      panel.current.send({ type: err ? "SEND_ERROR" : "SEND_ACK", seq });
+      setNote(err);
+      return;
+    }
+    setNote(await post(path, body));
+  };
   async function pick(id: string) {
     setPicked(true);
     const err = await post("/runner/start", { agent: id });
@@ -275,7 +311,7 @@ export function RunnerPanel({
         </p>
       </header>
       {phase === "choose" && harnesses.length > 0 ? (
-        <HarnessPicker cards={harnesses} onStart={(id) => void pick(id)} onReplay={() => void pick("sample-replay")} />
+        <HarnessPicker cards={harnesses} onStart={(id) => void pick(id)} />
       ) : null}
       {phase === "choose" && !harnesses.length ? (
         <div className="flex flex-wrap gap-2">
@@ -322,11 +358,6 @@ export function RunnerPanel({
       {inHarness && phase === "ended" && session?.thread === "open" ? (
         <div className="grid gap-2">
           <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} label="Follow-up" action="Send" />
-          {agent === "sample-replay" ? (
-            <p className="text-sm text-muted-foreground">
-              Replay plays this prompt through the recorded walkthrough. It keeps the thread, not a live ACP session.
-            </p>
-          ) : null}
         </div>
       ) : null}
       {showLog && session && !inHarness ? (

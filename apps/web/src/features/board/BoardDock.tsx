@@ -1,5 +1,5 @@
 import { applyAttach, applyPrompt, type Snapshot } from "@p10ns11y/sdk";
-import { ArrowUpIcon, CameraIcon, ChevronLeftIcon, MicIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, CameraIcon, MicIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { speechCtor, useVoiceCommands } from "@/lib/use-voice";
@@ -87,16 +87,13 @@ export function BoardDock({
   } = board;
   const [draft, setDraft] = useState("");
   const [box] = useState(createTokenInputController);
-  const [addPane, setAddPane] = useState<"menu" | "camera">("menu");
-  const [addNote, setAddNote] = useState("");
   const [menuBox, setMenuBox] = useState<CSSProperties>({});
-  const [undoRef, fileRef, cameraRef, plusRef, menuRef, videoRef] = [
+  const [undoRef, fileRef, cameraRef, plusRef, menuRef] = [
     useRef<HTMLButtonElement>(null),
     useRef<HTMLInputElement>(null),
     useRef<HTMLInputElement>(null),
     useRef<HTMLButtonElement>(null),
     useRef<HTMLDivElement>(null),
-    useRef<HTMLVideoElement>(null),
   ];
 
   const voice = useVoiceCommands({
@@ -141,31 +138,7 @@ export function BoardDock({
     return () => {
       for (const [k, fn, c] of evs) window.removeEventListener(k, fn, c);
     };
-  }, [addOpen, addPane, setAddOpen]);
-
-  useEffect(() => {
-    if (!addOpen || addPane !== "camera") return undefined;
-    const video = videoRef.current;
-    let stream: MediaStream | null = null;
-    let cancelled = false;
-    if (!navigator.mediaDevices?.getUserMedia) return (setAddNote("Camera is unavailable in this browser."), undefined);
-    navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: "environment" } })
-      .then((next) => {
-        if (cancelled) return next.getTracks().forEach((t) => t.stop());
-        stream = next;
-        if (video) {
-          video.srcObject = next;
-          void video.play();
-        }
-      })
-      .catch(() => setAddNote("Camera permission was blocked. Choose a photo instead."));
-    return () => {
-      cancelled = true;
-      stream?.getTracks().forEach((t) => t.stop());
-      if (video) video.srcObject = null;
-    };
-  }, [addOpen, addPane]);
+  }, [addOpen, setAddOpen]);
 
   useEffect(() => {
     if (!undo) return undefined;
@@ -189,22 +162,6 @@ export function BoardDock({
     setState(next);
     setStatus(error);
     setAddOpen(false);
-  }
-
-  function snapPhoto() {
-    const v = videoRef.current;
-    if (!v || v.videoWidth === 0) return setAddNote("The camera has no picture yet.");
-    const canvas = Object.assign(document.createElement("canvas"), { width: v.videoWidth, height: v.videoHeight });
-    const c = canvas.getContext("2d");
-    if (!c) return setAddNote("This photo could not be saved.");
-    c.drawImage(v, 0, 0);
-    canvas.toBlob(
-      (b) =>
-        b
-          ? addFiles([new File([b], `sketch-${Date.now()}.png`, { type: "image/png" })])
-          : setAddNote("This photo could not be saved."),
-      "image/png",
-    );
   }
 
   function dictate() {
@@ -240,10 +197,6 @@ export function BoardDock({
   };
   const commands = suggestionsFor(state, selection.length > 0);
   const typed = draft.trim().toLowerCase();
-  const openPane = (p: "menu" | "camera") => {
-    setAddPane(p);
-    setAddNote("");
-  };
   const trimmed = draft.trim();
   const routed = routeOf(trimmed);
 
@@ -307,7 +260,6 @@ export function BoardDock({
           aria-controls="add-menu"
           onClick={() => {
             setAddOpen((o) => !o);
-            openPane("menu");
           }}
         >
           {addOpen ? <XIcon /> : <PlusIcon />}
@@ -411,68 +363,29 @@ export function BoardDock({
               role="dialog"
               aria-label="Add"
             >
-              {addPane === "menu" ? (
-                <>
-                  <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">Add</p>
-                  <div className={cn("grid gap-1.5", studio && "grid-cols-2")}>
-                    <Button
-                      variant="outline"
-                      className="h-10 justify-start"
-                      type="button"
-                      onClick={() => fileRef.current?.click()}
-                    >
-                      <UploadIcon />
-                      Upload files
-                    </Button>
-                    {studio ? (
-                      <Button
-                        variant="outline"
-                        className="h-10 justify-start"
-                        type="button"
-                        onClick={() => openPane("camera")}
-                      >
-                        <CameraIcon />
-                        Camera
-                      </Button>
-                    ) : null}
-                  </div>
-                </>
-              ) : (
-                <div className="grid w-72 gap-2">
+              <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">Add</p>
+              <div className={cn("grid gap-1.5", studio && "grid-cols-2")}>
+                <Button
+                  variant="outline"
+                  className="h-10 justify-start"
+                  type="button"
+                  onClick={() => fileRef.current?.click()}
+                >
+                  <UploadIcon />
+                  Upload files
+                </Button>
+                {studio ? (
                   <Button
-                    variant="ghost"
-                    size="sm"
-                    className="justify-self-start"
+                    variant="outline"
+                    className="h-10 justify-start"
                     type="button"
-                    onClick={() => openPane("menu")}
+                    onClick={() => cameraRef.current?.click()}
                   >
-                    <ChevronLeftIcon />
-                    Back
+                    <CameraIcon />
+                    Camera
                   </Button>
-                  <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">Camera</p>
-                  <video
-                    ref={videoRef}
-                    className="aspect-video w-full rounded-lg bg-muted object-cover"
-                    muted
-                    playsInline
-                    autoPlay
-                  />
-                  {addNote ? <p className="px-1 text-sm text-muted-foreground">{addNote}</p> : null}
-                  <div className="flex gap-2">
-                    <Button type="button" onClick={snapPhoto}>
-                      Use this photo
-                    </Button>
-                    <Button
-                      variant="outline"
-                      className="h-10 justify-start"
-                      type="button"
-                      onClick={() => cameraRef.current?.click()}
-                    >
-                      Choose a photo
-                    </Button>
-                  </div>
-                </div>
-              )}
+                ) : null}
+              </div>
             </div>,
             document.body,
           )

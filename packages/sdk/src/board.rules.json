@@ -1,0 +1,7 @@
+{
+  "id": "board",
+  "rules": [
+    { "id": "TwelveStates", "require": "flow x assist x typePicked yields 12 reachable states" },
+    { "id": "NamedSetTypeGuards", "require": "SET_TYPE uses named guards typePicked and mayWriteType" }
+  ]
+}

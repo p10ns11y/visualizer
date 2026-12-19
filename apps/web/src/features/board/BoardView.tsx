@@ -12,7 +12,6 @@ import type { BoardState } from "./index";
 import { ProjectsSidebar } from "./ProjectsSidebar";
 import { QuestionsSidebar } from "./QuestionsSidebar";
 import { RunView, frameLabels } from "./RunPreview";
-import { FeatureFloats, GemDust, ProductFlow } from "./Showcase";
 
 const clamp = (v: number) => Math.min(440, Math.max(320, v));
 const noEx = (s: S.Snapshot): S.Snapshot => ({ ...s, items: s.items.filter((i) => !i.id.startsWith("ex-")) });
@@ -119,7 +118,6 @@ export function BoardView({
           />
         ) : null}
         <main className="studio-main @container relative -mx-3 flex min-h-0 flex-1 flex-col items-center gap-10 overflow-x-hidden overflow-y-auto px-3 pb-8">
-          <GemDust />
           <div className="relative flex w-full max-w-2xl flex-col items-center gap-6">
             <div className="grid gap-2 text-center">
               <h1 className="text-4xl tracking-tight text-balance sm:text-5xl">What are you making?</h1>
@@ -150,8 +148,6 @@ export function BoardView({
               </div>
             </div>
           </div>
-          <ProductFlow />
-          <FeatureFloats />
           <section ref={typesRef} aria-label="App type" className="relative grid w-full max-w-3xl gap-6 sm:grid-cols-2">
             <div className="grid content-start gap-2">
               <h2 className="font-mono text-xs text-muted-foreground uppercase">Templates</h2>
@@ -167,7 +163,6 @@ export function BoardView({
                     variant="outline"
                     data-gem={C.TYPE_GEM[pl.type]}
                     className={PLATE_CLS}
-                    aria-labelledby={`plate-${pl.id}`}
                     onClick={() => {
                       setFace("board");
                       commit(C.applyInfra(noEx(state), pl.name));
@@ -175,9 +170,7 @@ export function BoardView({
                   >
                     <C.BoilerThumb id={pl.id} />
                     <span className="grid gap-0.5 px-1 pb-1">
-                      <span className="font-medium" id={`plate-${pl.id}`}>
-                        {pl.name}
-                      </span>
+                      <span className="font-medium">{pl.name}</span>
                       <span className="text-xs text-muted-foreground">{pl.line}</span>
                     </span>
                   </UI.Button>
@@ -224,6 +217,7 @@ export function BoardView({
     paper,
     appearance: shell.appearance,
     files: state.files,
+    revision: state.revision,
   };
 
   return (
@@ -385,7 +379,7 @@ export function BoardView({
                 commit={commit}
                 onClear={() => {
                   board.setUndo(state);
-                  setState(S.emptySnapshot());
+                  board.leaveProject();
                   board.setStatus("Session cleared.");
                 }}
                 onCopy={(t) =>

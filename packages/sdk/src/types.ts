@@ -68,6 +68,7 @@ export type Snapshot = {
   acp: Acp;
   log: { event: string; seq: number }[];
   seq: number;
+  revision: number;
   // Pictures placed on the canvas, by file id, as data URLs.
   files: Record<string, BoardFile>;
 };
@@ -92,6 +93,7 @@ export function emptySnapshot(): Snapshot {
     acp: "idle",
     log: [],
     seq: 0,
+    revision: 0,
     files: {},
   };
 }

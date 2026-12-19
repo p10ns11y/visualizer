@@ -9,7 +9,20 @@ export type Heard =
   | { kind: "no" }
   | { kind: "unknown"; text: string };
 
-export type VoiceState = { pending?: OpCall };
+export type VoiceState = { pending?: OpCall; targetIds?: string[] };
+
+export function targetIdsOf(call: OpCall | undefined): string[] {
+  if (!call) return [];
+  if (call.name !== "items_delete" && call.name !== "items_label") return [];
+  const ids = (call.input as { ids?: unknown }).ids;
+  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+}
+
+export function pendingTargetsPresent(voice: VoiceState, state: Snapshot): boolean {
+  const ids = voice.targetIds ?? targetIdsOf(voice.pending);
+  if (!ids.length) return true;
+  return ids.every((id) => state.items.some((item) => item.id === id));
+}
 
 export type VoiceTurn = { voice: VoiceState; state: Snapshot; say: string; undo: boolean; changed: boolean };
 
@@ -122,21 +135,28 @@ function run(state: Snapshot, op: OpCall): VoiceTurn {
 }
 
 export function hear(voice: VoiceState, state: Snapshot, text: string, selection: string[] = []): VoiceTurn {
+  const live = voice.pending && !pendingTargetsPresent(voice, state) ? {} : voice;
   const heard = hearCommand(text, { state, selection });
   switch (heard.kind) {
     case "yes":
-      return voice.pending
-        ? run(state, voice.pending)
-        : { voice, state, say: "Nothing to confirm.", undo: false, changed: false };
+      return live.pending
+        ? run(state, live.pending)
+        : { voice: live, state, say: "Nothing to confirm.", undo: false, changed: false };
     case "no":
-      return { voice: {}, state, say: voice.pending ? "Cancelled." : "Okay.", undo: false, changed: false };
+      return { voice: {}, state, say: live.pending ? "Cancelled." : "Okay.", undo: false, changed: false };
     case "undo":
       return { voice: {}, state, say: "Undone.", undo: true, changed: false };
     case "unknown":
-      return { voice, state, say: `I didn't catch a command in "${heard.text}".`, undo: false, changed: false };
+      return { voice: live, state, say: `I didn't catch a command in "${heard.text}".`, undo: false, changed: false };
     case "op":
       return needsConfirm(heard.call)
-        ? { voice: { pending: heard.call }, state, say: confirmLine(heard.call), undo: false, changed: false }
+        ? {
+            voice: { pending: heard.call, targetIds: targetIdsOf(heard.call) },
+            state,
+            say: confirmLine(heard.call),
+            undo: false,
+            changed: false,
+          }
         : run(state, heard.call);
     default: {
       const exhaustive: never = heard;

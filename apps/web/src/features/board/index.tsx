@@ -14,6 +14,7 @@ import {
   type Snapshot,
 } from "@p10ns11y/sdk";
 import { ChevronLeftIcon, PanelRightIcon, TerminalIcon } from "lucide-react";
+import { createActor } from "xstate";
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import {
   CURRENT_KEY,
@@ -30,6 +31,8 @@ import { registerBoardTools } from "@/lib/webmcp";
 import type { FeatureDef } from "@/shell/registry";
 import { Badge, Button, Separator } from "@/ui";
 import { BoardView } from "./BoardView";
+import { boardSessionMachine } from "./boardSessionMachine";
+import { webMcpAskMachine } from "./webMcpAskMachine";
 
 type PanelMode = "none" | "questions" | "agent";
 type Face = "board" | "code" | "preview";
@@ -102,8 +105,10 @@ export function useBoardSlice() {
   const stateRef = useRef(state);
   stateRef.current = state;
   const voiceHoldRef = useRef<((call: OpCall) => void) | null>(null);
-
+  const sessionActor = useRef(createActor(boardSessionMachine).start());
+  const askActor = useRef(createActor(webMcpAskMachine).start());
   const commit = (next: { state: Snapshot; error?: string }) => {
+    sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
     setState(next.state);
     setStatus(next.error ?? "");
   };
@@ -148,9 +153,13 @@ export function useBoardSlice() {
               setAgentAsk(null);
               resolve(yes);
             };
-            const cancel = () => finish(false);
+            const cancel = () => askActor.current.send({ type: "ABORT" });
             signal?.addEventListener("abort", cancel, { once: true });
-            setAgentAsk({ sentence, answer: finish });
+            askActor.current.send({ type: "ASK", sentence, settle: finish });
+            setAgentAsk({
+              sentence,
+              answer: (yes) => askActor.current.send({ type: "ANSWER", yes }),
+            });
           }),
       }),
     [],
@@ -166,7 +175,11 @@ export function useBoardSlice() {
 
   useEffect(() => {
     if (!keeps(state)) return;
+    if (sessionActor.current.getSnapshot().matches("draft") && projectId === undefined && stateRef.current !== state)
+      return;
     const id = projectId ?? crypto.randomUUID();
+    if (sessionActor.current.getSnapshot().matches("draft"))
+      sessionActor.current.send({ type: "BIND_PROJECT", projectId: id });
     if (!projectId) setProjectId(id);
     setProjects((list) => {
       const next = upsertProject(
@@ -204,6 +217,8 @@ export function useBoardSlice() {
     setAddOpen(false);
     setUndo(null);
     setStatus("");
+    sessionActor.current.send({ type: "CLEAR_SESSION" });
+    askActor.current.send({ type: "ABORT" });
     setProjectId(undefined);
     setState(emptySnapshot());
   };
@@ -211,6 +226,7 @@ export function useBoardSlice() {
     setUndo(null);
     setStatus("");
     setFace("board");
+    sessionActor.current.send({ type: "BIND_PROJECT", projectId: p.id });
     setProjectId(p.id);
     setState(p.snapshot);
   };

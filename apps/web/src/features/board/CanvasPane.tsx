@@ -5,7 +5,7 @@ import type { FileId } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFiles, ExcalidrawImperativeAPI, NormalizedZoomValue } from "@excalidraw/excalidraw/types";
 import type { BoardFile, SheetItem } from "@p10ns11y/sdk";
 import { FrameIcon, ImageIcon, PointerIcon, WorkflowIcon } from "lucide-react";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { tabletView } from "@/lib/fit";
 import { Button } from "@/ui";
 import { templateFor, type Skeleton } from "./catalog";
@@ -52,6 +52,7 @@ export function CanvasPane({
   fitWidth = false,
   readOnly = false,
   files = {},
+  revision = 0,
   onItems,
   onFiles,
   onSelection,
@@ -66,6 +67,7 @@ export function CanvasPane({
   fitWidth?: boolean;
   readOnly?: boolean;
   files?: Record<string, BoardFile>;
+  revision?: number;
   onItems: (items: SheetItem[]) => void;
   onFiles?: (files: Record<string, BoardFile>) => void;
   onSelection?: (ids: string[]) => void;
@@ -74,6 +76,8 @@ export function CanvasPane({
   const picked = useRef("");
   const known = useRef(new Set(Object.keys(files)));
   const api = useRef<ExcalidrawImperativeAPI | null>(null);
+  const canvasRev = useRef(revision);
+  const applying = useRef(false);
   const initialFiles: BinaryFiles = Object.fromEntries(
     Object.entries(files).map(([id, f]) => [
       id,
@@ -108,6 +112,28 @@ export function CanvasPane({
     [...templateFor(sheet, type, items), ...userShapes].map((s) => toSkeleton(s, ink)),
     { regenerateIds: false },
   );
+
+  useEffect(() => {
+    const canvas = api.current;
+    if (!canvas || revision === canvasRev.current) return;
+    canvasRev.current = revision;
+    applying.current = true;
+    canvas.updateScene({ elements });
+    seen.current = JSON.stringify(
+      items
+        .filter((i) => i.sheet === sheet)
+        .map((i) => ({
+          id: i.id,
+          sheet,
+          kind: i.kind === "note" ? "text" : i.kind,
+          x: i.x,
+          y: i.y,
+          w: i.w,
+          h: i.h,
+        })),
+    );
+    applying.current = false;
+  }, [revision, elements, items, sheet]);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
@@ -167,7 +193,7 @@ export function CanvasPane({
             window.setTimeout(fit, 280);
           }}
           onChange={(next, appState, binary) => {
-            if (readOnly) return;
+            if (readOnly || applying.current) return;
             const fresh: Record<string, BoardFile> = {};
             for (const el of next) {
               if (el.type === "image" && !el.isDeleted && el.fileId && !known.current.has(el.fileId)) {

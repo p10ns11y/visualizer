@@ -162,7 +162,7 @@ describe("snapshot walks", () => {
       const next = step(state, roll);
       invariant(next);
       expect(next.log.slice(0, state.log.length)).toEqual(state.log);
-      const moved = next.flow !== state.flow || next.assist !== state.assist || next.acp !== state.acp;
+      const moved = next.flow !== state.flow || next.assist !== state.assist;
       if (moved) expect(next.log.length).toBeGreaterThan(state.log.length);
       else expect(next.log).toEqual(state.log);
       if (next.flow === "reviewing" || next.flow === "handedOff") expect(boardKeyOf(next).endsWith("|true")).toBe(true);

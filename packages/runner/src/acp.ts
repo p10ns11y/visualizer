@@ -4,7 +4,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { recordSessionUpdate } from "./acp-record";
+import { createActor } from "xstate";
 import { createAcpTranslator, type Permission } from "./acp-translate";
+import { acpProcessMachine } from "./acpProcessMachine";
 import type { Adapter, Capabilities, PromptImage, Sink } from "./adapter";
 
 export type AcpAgent = { label: string; command: string; args: readonly string[] };
@@ -58,6 +60,7 @@ export class AcpAdapter implements Adapter {
   #signInMethods = 0;
   #loadSession = false;
   readonly #setupTimeoutMs: number;
+  readonly #process = createActor(acpProcessMachine).start();
 
   constructor(agent: AcpAgent, cwd: string, options: { setupTimeoutMs?: number } = {}) {
     this.#agent = agent;
@@ -74,11 +77,13 @@ export class AcpAdapter implements Adapter {
 
   async start(sink: Sink): Promise<void> {
     this.#sink = sink;
+    this.#process.send({ type: "SPAWN" });
     this.#openChild();
     await this.#handshake();
     const session = await this.#call("session/new", { cwd: this.#cwd, mcpServers: [] }, this.#setupTimeoutMs).catch(
       (error: unknown) => {
         const message = `${this.#agent.label} did not start a session: ${error instanceof Error ? error.message : String(error)}`;
+        if (this.#process.getSnapshot().can({ type: "SPAWN_ERROR" })) this.#process.send({ type: "SPAWN_ERROR" });
         this.#emit([{ type: "RUN_ERROR", message }]);
         throw new AcpError(message, error instanceof AcpError ? error.code : undefined);
       },
@@ -86,6 +91,7 @@ export class AcpAdapter implements Adapter {
     const sessionId = (session as { sessionId?: unknown })?.sessionId;
     if (typeof sessionId !== "string") throw new Error(`${this.#agent.label} returned no session.`);
     this.#sessionId = sessionId;
+    this.#process.send({ type: "READY", pid: this.#child?.pid });
   }
 
   get checksSignIn(): boolean {
@@ -98,6 +104,7 @@ export class AcpAdapter implements Adapter {
       this.#emit([{ type: "RUN_ERROR", message: "session ended, start new" }]);
       return;
     }
+    if (this.#process.getSnapshot().can({ type: "SEND_PROMPT" })) this.#process.send({ type: "SEND_PROMPT" });
     this.#emit(this.#translator.started());
     try {
       const result = await this.#call("session/prompt", {
@@ -106,7 +113,9 @@ export class AcpAdapter implements Adapter {
       });
       const reason = (result as { stopReason?: unknown })?.stopReason;
       this.#emit(this.#translator.finished(typeof reason === "string" ? (STOP_REASON[reason] ?? "done") : "done"));
+      if (this.#process.getSnapshot().matches("prompting")) this.#process.send({ type: "TURN_DONE" });
     } catch (error) {
+      if (this.#process.getSnapshot().matches("prompting")) this.#process.send({ type: "TURN_DONE" });
       if (this.#stopping) return;
       this.#emit([{ type: "RUN_ERROR", message: error instanceof Error ? error.message : "prompt failed" }]);
       if (!this.#exited) this.#emit(this.#translator.finished("done"));
@@ -140,6 +149,7 @@ export class AcpAdapter implements Adapter {
   async stop(): Promise<void> {
     if (this.#stopping) return;
     this.#stopping = true;
+    if (this.#process.getSnapshot().can({ type: "KILL" })) this.#process.send({ type: "KILL" });
     if (this.#sessionId && !this.#exited) {
       this.#send({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId: this.#sessionId } });
     }
@@ -242,6 +252,8 @@ export class AcpAdapter implements Adapter {
     this.#permissions.clear();
     if (this.#child) this.#emit(this.#translator.finished(this.#stopping ? "stopped" : "exited"));
     this.#child = undefined;
+    if (this.#stopping && this.#process.getSnapshot().matches("stopping")) this.#process.send({ type: "EXIT" });
+    else if (unexpected && this.#process.getSnapshot().can({ type: "CRASH" })) this.#process.send({ type: "CRASH" });
     if (unexpected && !this.#loadSession && this.#sessionId) {
       this.#dead = true;
       this.#emit([{ type: "RUN_ERROR", message: "session ended, start new" }]);

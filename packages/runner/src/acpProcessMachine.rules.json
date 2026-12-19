@@ -1,0 +1,7 @@
+{
+  "id": "acpProcess",
+  "rules": [
+    { "id": "OnePromptAtATime", "forbid": "SEND_PROMPT while prompting" },
+    { "id": "KillReachesExited", "require": "KILL then EXIT lands in exited" }
+  ]
+}

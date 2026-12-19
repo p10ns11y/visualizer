@@ -139,9 +139,9 @@ describe("first paint", () => {
   it("starts a system from a boilerplate", async () => {
     const user = userEvent.setup();
     render(<App />);
-    expect(screen.getByRole("button", { name: "Static host" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Records service" })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Records service" }));
+    expect(screen.getByRole("button", { name: /Static host/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Records service/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Records service/ }));
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
     expect(screen.getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("Records API · Record store · Sessions")).toBeTruthy();

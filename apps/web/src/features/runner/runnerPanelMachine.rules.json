@@ -1,0 +1,7 @@
+{
+  "id": "runnerPanel",
+  "rules": [
+    { "id": "BoundedBackoff", "require": "retries stop at MAX_RETRIES" },
+    { "id": "SequencedSend", "forbid": "SEND_PROMPT while sending" }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "id": "coordinator",
+  "rules": [
+    { "id": "NoOrphanStart", "require": "a second START waits until the first child is stopped" },
+    { "id": "NoOverlappingPrompt", "forbid": "PROMPT while prompting" }
+  ]
+}

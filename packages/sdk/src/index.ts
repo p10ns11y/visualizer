@@ -78,7 +78,16 @@ export {
   type OpName,
   type ParsedOp,
 } from "./ops";
-export { confirmLine, hear, hearCommand, type Heard, type VoiceState, type VoiceTurn } from "./voice";
+export {
+  confirmLine,
+  hear,
+  hearCommand,
+  pendingTargetsPresent,
+  targetIdsOf,
+  type Heard,
+  type VoiceState,
+  type VoiceTurn,
+} from "./voice";
 export { diffCounts, lineDiff, type DiffKind, type DiffLine } from "./line-diff";
 export {
   ROLE_ASSIGNMENTS,
