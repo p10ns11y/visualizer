@@ -1,7 +1,7 @@
 import { adjacencyMapToArray, getAdjacencyMap, getShortestPaths, getSimplePaths } from "xstate/graph";
 import { applyMachineEvent } from "./apply";
 import { boardGraphEvents, boardGraphExport, boardStateKey, type BoardGraphEvent } from "./board.graph";
-import { boardKeyOf, boardMachine, commitBoard, completeAcp, type MachineEvent } from "./machine";
+import { boardKeyOf, boardMachine, commitBoard, type MachineEvent } from "./machine";
 import { emptySnapshot, type Snapshot } from "./types";
 
 type GraphSnapshot = Parameters<typeof boardStateKey>[0];
@@ -37,14 +37,6 @@ function asMachineEvent(event: BoardGraphEvent): MachineEvent | undefined {
       return { type: "ADD_TO_CANVAS" };
     case "DISMISS":
       return { type: "DISMISS" };
-    case "CONNECT":
-      return { type: "CONNECT" };
-    case "FAIL":
-      return { type: "FAIL" };
-    case "SENT":
-      return { type: "SENT" };
-    case "RETRY":
-      return { type: "RETRY" };
     default:
       return undefined;
   }
@@ -52,11 +44,6 @@ function asMachineEvent(event: BoardGraphEvent): MachineEvent | undefined {
 
 async function play(state: Snapshot, event: BoardGraphEvent): Promise<Snapshot> {
   if (event.type === "xstate.init") return state;
-  if (event.type === "xstate.done.actor" || event.type === "xstate.error.actor") {
-    completeAcp(state, event.type === "xstate.done.actor" ? "done" : "error");
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    return state;
-  }
   const machineEvent = asMachineEvent(event);
   if (!machineEvent) throw new Error(`No SDK event for ${event.type}`);
   const stepped = applyMachineEvent(state, machineEvent);
@@ -136,7 +123,7 @@ describe("board graph", () => {
     );
     expect(uncovered).toEqual([]);
     expect(hidden).toEqual([]);
-    expect(keys.length).toBeGreaterThan(0);
+    expect(keys.length).toBe(12);
   }, 120_000);
 
   it("exports a stable serializable graph", () => {
@@ -146,8 +133,9 @@ describe("board graph", () => {
     expect(first.states).toEqual(second.states);
     expect(first.machine).toBeTruthy();
     expect(first.edges.length).toBeGreaterThan(0);
-    expect(first.states).toContain("composing|idle|idle|false");
-    expect(first.states).toContain("reviewing|idle|idle|true");
-    expect(first.states).toContain("handedOff|idle|idle|true");
+    expect(first.states).toContain("composing|idle|false");
+    expect(first.states).toContain("reviewing|idle|true");
+    expect(first.states).toContain("handedOff|idle|true");
+    expect(first.states).toHaveLength(12);
   });
 });

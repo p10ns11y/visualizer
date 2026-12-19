@@ -21,7 +21,6 @@ The first screen is the board: two runnable templates, two system designs, a pla
 pnpm test
 pnpm build
 pnpm docs:mermaid
-pnpm exec visualizer -p "a bakery order web app" --pick webApp --answer who=users --answer hold=files --answer reach=page
 pnpm exec visualizer start
 ```
 
@@ -35,7 +34,7 @@ Claude Agent is the first harness. When `claude` is on PATH it runs through `npx
 
 ![Harness picker with Claude, Grok and Gemini cards](docs/screenshots/pr-115/picker-light-1280.png)
 
-If `claude`, `grok` or `gemini` is missing, the card says `not installed on this machine`. Claude Code says `This machine is not mac-mini.` unless `VISUALIZER_MACHINE=mac-mini` and `claude` is installed. Replay is a separate button. It plays the recorded walkthrough and is labelled Replay. It is never the silent default.
+If `claude`, `grok` or `gemini` is missing, the card says `not installed on this machine`. Claude Code says `This machine is not mac-mini.` unless `VISUALIZER_MACHINE=mac-mini` and `claude` is installed.
 
 On laptop-1:
 

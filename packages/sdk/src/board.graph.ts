@@ -10,9 +10,8 @@ export type BoardGraphEvent = { type: string; typePicked?: boolean; actorId?: st
 
 export function boardStateKey(snapshot: { value: unknown; context: { typePicked?: boolean } }): string {
   const value = snapshot.value;
-  const region =
-    typeof value === "object" && value !== null ? (value as { flow?: string; assist?: string; acp?: string }) : {};
-  return `${region.flow ?? "composing"}|${region.assist ?? "idle"}|${region.acp ?? "idle"}|${Boolean(snapshot.context.typePicked)}`;
+  const region = typeof value === "object" && value !== null ? (value as { flow?: string; assist?: string }) : {};
+  return `${region.flow ?? "composing"}|${region.assist ?? "idle"}|${Boolean(snapshot.context.typePicked)}`;
 }
 
 function eventRow(event: { type: string; typePicked?: boolean; actorId?: string }): BoardGraphEvent {

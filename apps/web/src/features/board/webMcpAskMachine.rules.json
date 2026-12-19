@@ -1,0 +1,7 @@
+{
+  "id": "webMcpAsk",
+  "rules": [
+    { "id": "SupersededAskSettlesFalse", "require": "a new ASK settles the previous ask with false" },
+    { "id": "AbortedAskSettlesFalse", "require": "ABORT settles the open ask with false" }
+  ]
+}

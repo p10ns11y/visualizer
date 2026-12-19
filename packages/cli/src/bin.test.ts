@@ -12,7 +12,6 @@ import {
   type Snapshot,
 } from "@p10ns11y/sdk";
 import { test } from "vite-plus/test";
-import { promptFromArgv } from "./bin";
 import { PARSE_ERROR, mcpLine, mcpTools } from "./mcp";
 
 function sha256(value: string): string {
@@ -23,38 +22,6 @@ function toolPayload(reply: ReturnType<typeof mcpLine>["reply"]): unknown {
   const result = reply?.result as { content?: { text?: string }[] } | undefined;
   return JSON.parse(result?.content?.[0]?.text ?? "{}");
 }
-
-test("a closed prompt prints the handoff and an open one prints the gap", () => {
-  const closed = promptFromArgv([
-    "-p",
-    "a bakery order web app",
-    "--pick",
-    "webApp",
-    "--answer",
-    "who=users",
-    "--answer",
-    "hold=files",
-    "--answer",
-    "reach=page",
-  ]);
-  assert.equal(closed.code, 0);
-  assert.match(closed.stdout, /"model":"unset"/);
-
-  const open = promptFromArgv([
-    "-p",
-    "a bakery order web app",
-    "--pick",
-    "webApp",
-    "--answer",
-    "who=users",
-    "--answer",
-    "hold=records",
-    "--answer",
-    "reach=page",
-  ]);
-  assert.equal(open.code, 2);
-  assert.match(open.stdout, /auth/);
-});
 
 function rpc(id: number, method: string, params?: unknown) {
   return JSON.stringify({ jsonrpc: "2.0", id, method, params });

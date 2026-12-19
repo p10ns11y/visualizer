@@ -16,8 +16,6 @@ import { captureViews, type Shoot, type ShotFile } from "./capture";
 import { LiveHarness, acpAgentFor, stepEdges } from "./live-harness";
 import { pageHtml, pageTitle } from "./page";
 
-export const REPLAY_ID = "sample-replay";
-
 export const HARNESS_IDS = ["claude-agent", "claude-mac-mini", "grok-tui", "grok-4-7", "gemini-4-neon"] as const;
 export type HarnessId = (typeof HARNESS_IDS)[number];
 
@@ -594,6 +592,5 @@ export function createHarness(id: HarnessId, probe: HarnessProbe, options: Harne
 export function harnessFactories(probe: HarnessProbe): Record<string, () => Adapter> {
   const factories: Record<string, () => Adapter> = {};
   for (const id of HARNESS_IDS) factories[id] = () => createHarness(id, probe);
-  factories[REPLAY_ID] = () => createHarness("claude-agent", probe, { replay: true });
   return factories;
 }

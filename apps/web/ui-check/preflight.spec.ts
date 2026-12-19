@@ -133,6 +133,7 @@ for (const route of ROUTES) {
           const ratio = viewport.width >= 1024 ? 0.55 : 0.65;
           await expectInFirstViewport(page, "[data-slot='primary-content']", ratio);
           await expectNoHorizontalOverflow(page);
+          if (route.id === "board") await expectStartScreenFits(page);
           await expectAtMostOnePrimaryCta(page);
           await expectNoInitialFocusRing(page);
           await expectWcag(page, route.id);
@@ -213,6 +214,74 @@ async function expectInFirstViewport(page: Page, selector: string, maxRatio: num
     box.y,
     `${selector} top ${box.y}px > ${(maxRatio * height).toFixed(0)}px (${maxRatio} * ${height})`,
   ).toBeLessThan(maxRatio * height);
+}
+
+async function expectStartScreenFits(page: Page) {
+  const measured = await page.evaluate(() => {
+    const main = document.querySelector<HTMLElement>(".studio-start");
+    const floats = [...document.querySelectorAll<HTMLElement>(".feature-float-item")].filter((el) => {
+      const style = getComputedStyle(el);
+      if (style.display === "none" || style.visibility === "hidden") return false;
+      const r = el.getBoundingClientRect();
+      return r.width > 0 && r.height > 0;
+    });
+    const boxes = (selector: string) => {
+      const el = document.querySelector<HTMLElement>(selector);
+      return el ? el.getBoundingClientRect() : null;
+    };
+    const overlap = (a: DOMRect, b: DOMRect) =>
+      a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1;
+    const input = boxes("[data-slot='primary-content']");
+    const how = boxes("[data-slot='how-it-works']");
+    const types = boxes("[aria-label='App type']");
+    const examples = boxes(".studio-examples");
+    const collisions = floats.flatMap((el) => {
+      const r = el.getBoundingClientRect();
+      const hits: string[] = [];
+      if (input && overlap(r, input)) hits.push("input");
+      if (how && overlap(r, how)) hits.push("how-it-works");
+      if (types && overlap(r, types)) hits.push("templates");
+      if (examples && overlap(r, examples)) hits.push("examples");
+      return hits.length ? [`${el.dataset.float}:${hits.join("+")}`] : [];
+    });
+    const viewportHeight = window.innerHeight;
+    const clipped = (
+      [
+        ["input", input],
+        ["examples", examples],
+        ["how-it-works", how],
+        ["templates", types],
+      ] as const
+    ).flatMap(([name, box]) => (box && (box.top < -1 || box.bottom > viewportHeight + 1) ? [name] : []));
+    return {
+      docScroll: document.documentElement.scrollHeight,
+      docClient: document.documentElement.clientHeight,
+      docWidth: document.documentElement.scrollWidth,
+      docClientWidth: document.documentElement.clientWidth,
+      mainScroll: main?.scrollHeight ?? 0,
+      mainClient: main?.clientHeight ?? 0,
+      collisions,
+      clipped,
+      visibleFloats: floats.length,
+      width: window.innerWidth,
+    };
+  });
+  expect(measured.docScroll, `document scrollHeight ${measured.docScroll}`).toBeLessThanOrEqual(measured.docClient + 1);
+  expect(measured.docWidth, `document scrollWidth ${measured.docWidth}`).toBeLessThanOrEqual(
+    measured.docClientWidth + 1,
+  );
+  expect(measured.mainScroll, `start screen scrollHeight ${measured.mainScroll}`).toBeLessThanOrEqual(
+    measured.mainClient + 1,
+  );
+  expect(measured.clipped, `anchors clipped out of the first viewport: ${measured.clipped.join(", ")}`).toEqual([]);
+  expect(measured.collisions, `feature explainer collisions: ${measured.collisions.join(", ")}`).toEqual([]);
+  if (measured.width >= 1280) {
+    expect(measured.visibleFloats, "desktop start screen shows all 12 feature explainers").toBe(12);
+  } else {
+    expect(measured.visibleFloats, "mobile and tablet start screens keep feature explainers out of the anchors").toBe(
+      0,
+    );
+  }
 }
 
 async function expectNoHorizontalOverflow(page: Page) {

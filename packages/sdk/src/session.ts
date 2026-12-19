@@ -58,6 +58,7 @@ export const SnapshotSchema = z.object({
   acp: z.enum(["idle", "connecting", "sending", "sent", "failed"]),
   log: z.array(z.object({ event: z.string(), seq: z.number() })),
   seq: z.number(),
+  revision: z.number().default(0),
 });
 
 export const SESSION_KEY = "visualizer:state:v1";

@@ -1,0 +1,7 @@
+{
+  "id": "historyLoader",
+  "rules": [
+    { "id": "StaleLoadDropped", "require": "LOADED/OFFLINE/FAILED with an old seq is ignored" },
+    { "id": "ThreadKeyedReader", "require": "OPEN_THREAD stores the thread id used by the reader" }
+  ]
+}

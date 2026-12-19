@@ -10,12 +10,23 @@ import { RunnerPanel, endLine, runnerPhase, sessionSurface, type RunnerSession }
 import type { HarnessCard } from "./features/runner/RunWorkspace";
 
 vi.mock("./features/board/CanvasPane", () => ({
-  CanvasPane: (props: { penMode?: boolean; fitWidth?: boolean; readOnly?: boolean }) => (
+  CanvasPane: (props: {
+    penMode?: boolean;
+    fitWidth?: boolean;
+    readOnly?: boolean;
+    revision?: number;
+    items?: { text?: string }[];
+  }) => (
     <div
       data-testid="canvas"
       data-pen={String(props.penMode)}
       data-fit-width={String(props.fitWidth)}
       data-read-only={String(props.readOnly)}
+      data-revision={String(props.revision ?? 0)}
+      data-notes={(props.items ?? [])
+        .map((item) => item.text)
+        .filter(Boolean)
+        .join("|")}
     />
   ),
 }));
@@ -100,6 +111,25 @@ describe("mobile continues a flow started elsewhere", () => {
     await waitFor(() => expect(screen.getByText(/Note added to App: shorter checkout\./)).toBeTruthy());
     const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;
     expect(stored.items.map((item) => item.text)).toContain("shorter checkout");
+  });
+
+  it("keeps an undone note off the canvas after the next store write", async () => {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
+    const user = userEvent.setup();
+    render(<App />);
+    const box = screen.getByRole("textbox", { name: "Tell the board" });
+    await user.type(box, "add note shorter checkout{Enter}");
+    await waitFor(() => expect(screen.getByTestId("canvas").dataset.notes).toContain("shorter checkout"));
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(screen.getByTestId("canvas").dataset.notes ?? "").not.toContain("shorter checkout"));
+    const afterUndo = Number(screen.getByTestId("canvas").dataset.revision);
+    await user.type(box, "add note later stroke{Enter}");
+    await waitFor(() => expect(screen.getByTestId("canvas").dataset.notes).toContain("later stroke"));
+    expect(screen.getByTestId("canvas").dataset.notes ?? "").not.toContain("shorter checkout");
+    expect(Number(screen.getByTestId("canvas").dataset.revision)).toBeGreaterThan(afterUndo);
+    const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;
+    expect(stored.items.map((item) => item.text)).toContain("later stroke");
+    expect(stored.items.map((item) => item.text)).not.toContain("shorter checkout");
   });
 
   it("shows the sketch it left, read-only, with the notes under it", () => {
@@ -311,7 +341,7 @@ describe("runner panel", () => {
     const frames: { onmessage?: (message: { data: string }) => void }[] = [];
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay"], harnesses: [] }) }),
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay"], harnesses: cards }) }),
     );
     vi.stubGlobal(
       "EventSource",
@@ -324,13 +354,13 @@ describe("runner panel", () => {
       },
     );
     render(<RunnerPanel handoff="{}" />);
-    await screen.findByRole("button", { name: "Start Replay" });
+    await screen.findByRole("button", { name: /Grok 4\.7/ });
     const open = {
       ...ran("finished"),
       thread: "open" as const,
       turns: [{ index: 1, prompt: "first words", messages: [], surfaces: [] }],
     };
-    frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "sample-replay", label: "Replay", session: open })) });
+    frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "grok-4-7", label: "Grok 4.7", session: open })) });
     expect(await screen.findByRole("region", { name: "Turn 1" })).toBeTruthy();
     expect(screen.getByText("first words")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
@@ -339,11 +369,70 @@ describe("runner panel", () => {
     expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
     frames[0]?.onmessage?.({
       data: JSON.stringify(
-        state({ agent: "sample-replay", label: "Replay", session: { ...ran("finished"), thread: "closed" } }),
+        state({ agent: "grok-4-7", label: "Grok 4.7", session: { ...ran("finished"), thread: "closed" } }),
       ),
     });
     expect(await screen.findByText("session ended, start new")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Send" })).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("sends the next prompt after an SSE drop during a send", async () => {
+    const frames: {
+      onopen?: () => void;
+      onerror?: () => void;
+      onmessage?: (message: { data: string }) => void;
+    }[] = [];
+    let releasePrompt: ((value: { ok: boolean; json: () => Promise<object> }) => void) | undefined;
+    const fetchMock = vi.fn(async (path: string) => {
+      if (path === "/runner/prompt") {
+        if (!releasePrompt) {
+          return new Promise<{ ok: boolean; json: () => Promise<object> }>((resolve) => {
+            releasePrompt = resolve;
+          });
+        }
+        return { ok: true, json: async () => ({}) };
+      }
+      return { ok: true, json: async () => ({ agents: ["replay"], harnesses: cards }) };
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal(
+      "EventSource",
+      class {
+        onopen?: () => void;
+        onerror?: () => void;
+        onmessage?: (message: { data: string }) => void;
+        constructor() {
+          frames.push(this);
+        }
+        close() {}
+      },
+    );
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await screen.findByRole("button", { name: /Grok 4\.7/ });
+    frames[0]?.onopen?.();
+    const open = {
+      ...ran("finished"),
+      thread: "open" as const,
+      turns: [{ index: 1, prompt: "first words", messages: [], surfaces: [] }],
+    };
+    frames[0]?.onmessage?.({
+      data: JSON.stringify(state({ agent: "grok-4-7", label: "Grok 4.7", session: open })),
+    });
+    await user.type(await screen.findByRole("textbox", { name: "Follow-up" }), "still here");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => path === "/runner/prompt")).toBe(true));
+    frames[0]?.onerror?.();
+    releasePrompt?.({ ok: true, json: async () => ({}) });
+    await waitFor(() => expect(frames.length).toBeGreaterThan(1), { timeout: 2000 });
+    frames[1]?.onopen?.();
+    frames[1]?.onmessage?.({
+      data: JSON.stringify(state({ agent: "grok-4-7", label: "Grok 4.7", session: open })),
+    });
+    await user.type(await screen.findByRole("textbox", { name: "Follow-up" }), "after reconnect");
+    await user.click(screen.getByRole("button", { name: "Send" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([path]) => path === "/runner/prompt")).toHaveLength(2));
     vi.unstubAllGlobals();
   });
 
@@ -508,7 +597,7 @@ describe("runner panel", () => {
     expect(screen.getByText("The same Claude bridge, only on mac-mini.")).toBeTruthy();
     expect(screen.getByText("This machine is not mac-mini.")).toBeTruthy();
     expect(screen.queryAllByRole("button", { name: /^Start / })).toEqual([]);
-    expect(screen.getAllByRole("button", { name: "Replay" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Replay" })).toBeNull();
     expect(screen.getByRole("button", { name: "Back to the start" }).className).toMatch(/\bsize-11\b/);
     vi.unstubAllGlobals();
   });
@@ -530,18 +619,18 @@ describe("runner panel", () => {
     vi.unstubAllGlobals();
   });
 
-  it("moves focus to the heading when Replay starts before a prompt field exists", async () => {
+  it("moves focus to the heading when a harness starts before a prompt field exists", async () => {
     const { frames } = servePicker();
     const user = userEvent.setup();
     render(<RunnerPanel handoff="{}" />);
-    (await screen.findByRole("button", { name: "Replay" })).focus();
+    (await screen.findByRole("button", { name: /Grok 4\.7/ })).focus();
     await user.keyboard("{Enter}");
     act(() =>
       frames[0]?.onmessage?.({
-        data: JSON.stringify(state({ agent: "sample-replay", label: "Replay", session: ran("running") })),
+        data: JSON.stringify(state({ agent: "grok-4-7", label: "Grok 4.7", session: ran("running") })),
       }),
     );
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Replay" })));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Grok 4.7" })));
     vi.unstubAllGlobals();
   });
 

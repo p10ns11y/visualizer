@@ -1,4 +1,12 @@
-import { confirmLine, hear, hearCommand, type OpCall, type Snapshot, type VoiceState } from "@p10ns11y/sdk";
+import {
+  confirmLine,
+  hear,
+  hearCommand,
+  targetIdsOf,
+  type OpCall,
+  type Snapshot,
+  type VoiceState,
+} from "@p10ns11y/sdk";
 import { useEffect, useRef, useState } from "react";
 
 export type SpeechRec = {
@@ -70,9 +78,9 @@ export function useVoiceCommands(opts: Options): VoiceCommands {
 
   useEffect(() => () => rec.current?.stop(), []);
 
-  function run(text: string, base?: Snapshot) {
+  function run(text: string, _base?: Snapshot) {
     const cur = latest.current;
-    const from = base ?? cur.state;
+    const from = cur.state;
     const turn = hear(cur.voice, from, text, cur.selection);
     setVoice(turn.voice);
     cur.onSay(turn.say);
@@ -96,7 +104,7 @@ export function useVoiceCommands(opts: Options): VoiceCommands {
   }
 
   function hold(call: OpCall) {
-    setVoice({ pending: call });
+    setVoice({ pending: call, targetIds: targetIdsOf(call) });
     const say = confirmLine(call);
     latest.current.onSay(say);
     if (hearing.current) speak(say);

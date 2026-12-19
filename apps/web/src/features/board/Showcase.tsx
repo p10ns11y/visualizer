@@ -185,7 +185,8 @@ const STEP_ART: ReactNode[] = [
 export const ProductFlow = () => (
   <section
     aria-label="How it works"
-    className="product-flow relative grid w-full max-w-4xl gap-3"
+    data-slot="how-it-works"
+    className="product-flow relative z-10 grid w-full max-w-4xl gap-3"
     style={{ ["--loop" as string]: "10s" }}
   >
     <h2 className="text-center font-mono text-xs tracking-wide text-muted-foreground uppercase">How it works</h2>
@@ -197,13 +198,13 @@ export const ProductFlow = () => (
           className="anim-flow-focus group/step relative grid gap-2 rounded-2xl bg-card p-2 ring-1 ring-foreground/10"
           style={{ animationDelay: `${i * 2}s` }}
         >
-          <div className="h-20 overflow-hidden rounded-xl bg-gem-wash text-gem">{STEP_ART[i]}</div>
+          <div className="product-flow-art h-20 overflow-hidden rounded-xl bg-gem-wash text-gem">{STEP_ART[i]}</div>
           <div className="grid gap-0.5 px-1 pb-1">
             <p className="flex items-baseline gap-1.5 text-sm font-medium">
               <span className="text-micro font-mono text-gem">{i + 1}</span>
               {title}
             </p>
-            <p className="text-xs leading-snug text-muted-foreground">{line}</p>
+            <p className="product-flow-line text-xs leading-snug text-muted-foreground">{line}</p>
           </div>
         </li>
       ))}
@@ -218,19 +219,19 @@ const inset = (f: number) => `calc(max(0px, (100% - 56rem) / 2 - 10rem) * ${f} +
 export const FeatureFloats = () => (
   <section
     aria-label="Easy to miss"
-    className="feature-floats feature-floats-stage grid w-full max-w-4xl grid-cols-1 justify-items-center gap-6 sm:grid-cols-2 lg:grid-cols-3 @7xl:pointer-events-none @7xl:absolute @7xl:inset-x-0 @7xl:top-4 @7xl:block @7xl:max-w-none"
+    data-slot="feature-floats"
+    className="feature-floats feature-floats-stage pointer-events-none absolute inset-0 z-0 overflow-hidden"
     style={{ ["--loop" as string]: "8s" }}
   >
-    <h2 className="text-micro col-span-full text-center font-mono tracking-wide text-muted-foreground uppercase @7xl:sr-only">
-      Easy to miss
-    </h2>
+    <h2 className="sr-only">Easy to miss</h2>
     {FLOATS.map(([title, line, gem, over, nodes], i) => {
       const [side, f, top, depth] = SPOTS[i] ?? ["left", 0, 0, 1];
       return (
         <figure
           key={title}
           data-gem={gem}
-          className={`feature-float-item anim-drift group relative isolate w-40 gap-2 @7xl:absolute ${i < 6 ? "grid" : "hidden @7xl:grid"}`}
+          data-float={i}
+          className="feature-float-item anim-drift group absolute isolate w-40 gap-2"
           style={{
             ["--l" as string]: side === "left" ? inset(f) : "auto",
             ["--r" as string]: side === "right" ? inset(f) : "auto",
@@ -242,7 +243,7 @@ export const FeatureFloats = () => (
           }}
         >
           <span
-            className="anim-run pointer-events-none absolute -inset-x-5 -inset-y-4 -z-10 rounded-full bg-gem-wash opacity-50 blur-2xl"
+            className="anim-run pointer-events-none absolute inset-0 -z-10 rounded-full bg-gem-wash opacity-40 blur-md"
             style={run("scene-glow", -i * 0.7, "ease-in-out", "6s")}
             aria-hidden="true"
           />

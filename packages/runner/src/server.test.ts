@@ -4,7 +4,7 @@ import fc from "fast-check";
 import { ACP_SESSION } from "./acp-session.fixture";
 import { request, response } from "./fake-agent.fixture";
 import { checkRequest } from "./guard";
-import { HARNESS_IDS, REPLAY_ID, harnessCards, isHarnessId } from "./harness";
+import { HARNESS_IDS, harnessCards, isHarnessId } from "./harness";
 import { ReplayAdapter } from "./replay";
 import { createRunnerRoutes, listedAgents, takeAnswer, type RunnerRoutes } from "./server";
 
@@ -234,11 +234,11 @@ describe("runner routes on loopback", () => {
   });
 
   it("keeps grok first for every insertion order, and drops harness ids", () => {
-    const pool = ["replay", "claude", "grok", "gemini", ...HARNESS_IDS, REPLAY_ID];
+    const pool = ["replay", "claude", "grok", "gemini", ...HARNESS_IDS];
     fc.assert(
       fc.property(fc.shuffledSubarray(pool, { minLength: 0 }), (names) => {
         const listed = listedAgents(names);
-        const visible = names.filter((name) => !isHarnessId(name) && name !== REPLAY_ID);
+        const visible = names.filter((name) => !isHarnessId(name));
         const hasGrok = visible.includes("grok");
         if (listed.includes("grok") !== hasGrok) return false;
         if (hasGrok && listed[0] !== "grok") return false;

@@ -1,6 +1,6 @@
-import { createActor, createAsyncLogic, setup, types, type Actor } from "xstate";
+import { createActor, setup, types, type Actor } from "xstate";
 import { restoreActor } from "xstate/persist";
-import type { Acp, Assist, Decision, Flow, FreehandSheet, SheetItem, Snapshot } from "./types";
+import type { Assist, Decision, Flow, FreehandSheet, SheetItem, Snapshot } from "./types";
 import { emptySnapshot } from "./types";
 
 export type MachineEvent =
@@ -13,11 +13,7 @@ export type MachineEvent =
   | { type: "OPTIONS" }
   | { type: "DECIDE" }
   | { type: "ADD_TO_CANVAS" }
-  | { type: "DISMISS" }
-  | { type: "CONNECT" }
-  | { type: "FAIL" }
-  | { type: "SENT" }
-  | { type: "RETRY" };
+  | { type: "DISMISS" };
 
 export type BoardContext = {
   typePicked: boolean;
@@ -30,23 +26,7 @@ export type BoardContext = {
 
 type BoardData = Pick<BoardContext, "items" | "freehand" | "activeSheet" | "answers" | "decisions">;
 
-type Regions = { flow: Flow; assist: Assist; acp: Acp };
-
-type AcpSettlement = {
-  resolve: (value: undefined) => void;
-  reject: (error: unknown) => void;
-};
-
-// xstate@6.0.0-beta.12 names the promise actor createAsyncLogic. Handoff still calls it fromPromise.
-const acpPending = new Map<string, AcpSettlement>();
-
-const acpWork = createAsyncLogic({
-  id: "acpWork",
-  run: ({ input }: { input: string }) =>
-    new Promise<undefined>((resolve, reject) => {
-      acpPending.set(input, { resolve, reject });
-    }),
-});
+type Regions = { flow: Flow; assist: Assist };
 
 const boardInbox = new WeakMap<object, BoardData>();
 
@@ -55,16 +35,6 @@ function mirror(context: BoardContext, typePicked: boolean, self: object): Board
   if (!incoming) return { ...context, typePicked };
   return { ...incoming, typePicked };
 }
-
-function assignType(allowClear: boolean) {
-  return ({ context, event, self }: { context: BoardContext; event: { typePicked: boolean }; self: object }) => {
-    if (!allowClear && !event.typePicked) return { context };
-    return { context: mirror(context, event.typePicked, self) };
-  };
-}
-
-const keepType = assignType(false);
-const setType = assignType(true);
 
 export const boardMachine = setup({
   schemas: {
@@ -80,13 +50,12 @@ export const boardMachine = setup({
       DECIDE: types<Record<string, never>>(),
       ADD_TO_CANVAS: types<Record<string, never>>(),
       DISMISS: types<Record<string, never>>(),
-      CONNECT: types<Record<string, never>>(),
-      FAIL: types<Record<string, never>>(),
-      SENT: types<Record<string, never>>(),
-      RETRY: types<Record<string, never>>(),
     },
   },
-  actors: { acpWork },
+  guards: {
+    typePicked: (picked: boolean) => picked,
+    mayWriteType: (allowClear: boolean, typePicked: boolean) => allowClear || typePicked,
+  },
 }).createMachine({
   id: "board",
   type: "parallel",
@@ -104,20 +73,30 @@ export const boardMachine = setup({
       states: {
         composing: {
           on: {
-            SET_TYPE: setType,
-            REVIEW: ({ context }) => (context.typePicked ? { target: "reviewing" } : undefined),
+            SET_TYPE: ({ context, event, self, guards }) => {
+              if (!guards.mayWriteType(true, event.typePicked)) return;
+              return { context: mirror(context, event.typePicked, self) };
+            },
+            REVIEW: ({ context, guards }) =>
+              guards.typePicked(context.typePicked) ? { target: "reviewing" } : undefined,
           },
         },
         reviewing: {
           on: {
-            SET_TYPE: keepType,
+            SET_TYPE: ({ context, event, self, guards }) => {
+              if (!guards.mayWriteType(false, event.typePicked)) return { context };
+              return { context: mirror(context, event.typePicked, self) };
+            },
             EDIT: { target: "composing" },
             HANDOFF: { target: "handedOff" },
           },
         },
         handedOff: {
           on: {
-            SET_TYPE: keepType,
+            SET_TYPE: ({ context, event, self, guards }) => {
+              if (!guards.mayWriteType(false, event.typePicked)) return { context };
+              return { context: mirror(context, event.typePicked, self) };
+            },
             EDIT: { target: "composing" },
             RESET: { target: "composing" },
           },
@@ -143,40 +122,6 @@ export const boardMachine = setup({
         },
       },
     },
-    acp: {
-      initial: "idle",
-      states: {
-        idle: { on: { CONNECT: { target: "connecting" } } },
-        connecting: {
-          invoke: {
-            src: "acpWork",
-            id: "acpWork",
-            input: ({ self }) => self.sessionId ?? "",
-            onDone: { target: "sending" },
-            onError: { target: "failed" },
-          },
-          on: {
-            SENT: { target: "sending" },
-            FAIL: { target: "failed" },
-          },
-        },
-        sending: {
-          invoke: {
-            src: "acpWork",
-            id: "acpWork",
-            input: ({ self }) => self.sessionId ?? "",
-            onDone: { target: "sent" },
-            onError: { target: "failed" },
-          },
-          on: {
-            SENT: { target: "sent" },
-            FAIL: { target: "failed" },
-          },
-        },
-        sent: {},
-        failed: { on: { RETRY: { target: "connecting" } } },
-      },
-    },
   },
 });
 
@@ -189,13 +134,12 @@ function regionsOf(value: unknown): Regions {
   return {
     flow: region.flow ?? "composing",
     assist: region.assist ?? "idle",
-    acp: region.acp ?? "idle",
   };
 }
 
 function regionKey(actor: BoardActor): string {
   const regions = regionsOf(actor.getSnapshot().value);
-  return `${regions.flow}|${regions.assist}|${regions.acp}`;
+  return `${regions.flow}|${regions.assist}`;
 }
 
 function live(state: Snapshot): BoardActor {
@@ -207,7 +151,7 @@ function live(state: Snapshot): BoardActor {
 export function boardKeyOf(state: Snapshot): string {
   const snapshot = live(state).getSnapshot();
   const regions = regionsOf(snapshot.value);
-  return `${regions.flow}|${regions.assist}|${regions.acp}|${snapshot.context.typePicked}`;
+  return `${regions.flow}|${regions.assist}|${snapshot.context.typePicked}`;
 }
 
 export function boardContextOf(state: Snapshot): BoardContext {
@@ -251,20 +195,10 @@ function isAssist(value: unknown): value is Assist {
   return value === "idle" || value === "asking" || value === "options";
 }
 
-function isAcp(value: unknown): value is Acp {
-  return value === "idle" || value === "connecting" || value === "sending" || value === "sent" || value === "failed";
-}
-
 function isPlainSnapshot(raw: unknown): raw is Snapshot {
   if (typeof raw !== "object" || raw === null) return false;
   const value = raw as Partial<Snapshot>;
-  return (
-    value.version === 1 &&
-    isFlow(value.flow) &&
-    isAssist(value.assist) &&
-    isAcp(value.acp) &&
-    Array.isArray(value.items)
-  );
+  return value.version === 1 && isFlow(value.flow) && isAssist(value.assist) && Array.isArray(value.items);
 }
 
 function isPersistedBoard(raw: unknown): raw is { status: string; context: BoardContext; value: Regions } {
@@ -272,7 +206,7 @@ function isPersistedBoard(raw: unknown): raw is { status: string; context: Board
   const value = raw as { status?: unknown; context?: unknown; value?: unknown };
   if (value.status !== "active" || typeof value.value !== "object" || value.value === null) return false;
   const regions = value.value as Partial<Regions>;
-  return isFlow(regions.flow) && isAssist(regions.assist) && isAcp(regions.acp);
+  return isFlow(regions.flow) && isAssist(regions.assist);
 }
 
 function plainToPersisted(state: Snapshot) {
@@ -285,7 +219,7 @@ function plainToPersisted(state: Snapshot) {
       typePicked: Boolean(base.type),
       ...dataOf(base),
     },
-    value: { flow: base.flow, assist: base.assist, acp: base.acp },
+    value: { flow: base.flow, assist: base.assist },
     children: {},
     timers: [],
     historyValue: {},
@@ -366,9 +300,11 @@ function follow(previous: Snapshot, next: Snapshot, actor: BoardActor): Snapshot
 
 export function commitBoard(previous: Snapshot, next: Snapshot): Snapshot {
   const actor = actors.get(next) ?? actors.get(previous);
-  if (!actor) return follow(previous, next, restoreBoard(next));
-  sync(actor, next);
-  return follow(previous, next, actor);
+  const revision = Math.max(previous.revision ?? 0, next.revision ?? 0) + 1;
+  const stamped = { ...next, revision };
+  if (!actor) return follow(previous, stamped, restoreBoard(stamped));
+  sync(actor, stamped);
+  return follow(previous, stamped, actor);
 }
 
 function project(state: Snapshot, actor: BoardActor): Snapshot {
@@ -391,17 +327,7 @@ export function sendBoard(state: Snapshot, event: MachineEvent): { state: Snapsh
   return { state: project(state, actor), taken: true };
 }
 
-export function completeAcp(state: Snapshot, outcome: "done" | "error"): Snapshot {
-  const actor = actors.get(state) ?? restoreBoard(state);
-  actors.set(state, actor);
-  const pending = acpPending.get(actor.sessionId);
-  if (!pending) return state;
-  if (outcome === "done") pending.resolve(undefined);
-  else pending.reject(new Error("acp"));
-  return state;
-}
-
-export function stepMachine(state: Pick<Snapshot, "flow" | "assist" | "acp" | "type">, event: MachineEvent): Regions {
+export function stepMachine(state: Pick<Snapshot, "flow" | "assist" | "type">, event: MachineEvent): Regions {
   const snapshot: Snapshot = { ...emptySnapshot(), ...state };
   const stepped = sendBoard(snapshot, event);
   return regionsOf(actors.get(stepped.state)?.getSnapshot().value);

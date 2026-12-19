@@ -118,19 +118,19 @@ export function BoardView({
             onRemove={board.forgetProject}
           />
         ) : null}
-        <main className="studio-main @container relative -mx-3 flex min-h-0 flex-1 flex-col items-center gap-10 overflow-x-hidden overflow-y-auto px-3 pb-8">
+        <main className="studio-main studio-start @container relative -mx-3 flex min-h-0 flex-1 flex-col items-center gap-10 overflow-x-hidden overflow-y-auto px-3 pb-8">
           <GemDust />
-          <div className="relative flex w-full max-w-2xl flex-col items-center gap-6">
+          <div className="studio-hero relative z-10 flex w-full max-w-2xl flex-col items-center gap-6">
             <div className="grid gap-2 text-center">
               <h1 className="text-4xl tracking-tight text-balance sm:text-5xl">What are you making?</h1>
-              <p className="text-muted-foreground">Describe it in a sentence, or start from an example.</p>
+              <p className="studio-lead text-muted-foreground">Describe it in a sentence, or start from an example.</p>
             </div>
             <div data-slot="primary-content" className="flex w-full flex-col items-center gap-6">
               <BoardDock board={board} studio onAdvance={advanceIdea} />
               <UI.Button variant="outline" className="min-h-11 bg-card" onClick={shell.openHarness}>
                 Run a harness
               </UI.Button>
-              <div className="flex flex-wrap justify-center gap-2">
+              <div className="studio-examples flex flex-wrap justify-center gap-2">
                 {C.WORKED_EXAMPLES.map((ex) => (
                   <UI.Button
                     key={ex.type}
@@ -143,7 +143,7 @@ export function BoardView({
                     <C.TypeIcon type={ex.type} />
                     <span className="grid text-left leading-tight">
                       <span className="text-sm font-medium">{ex.name}</span>
-                      <span className="text-xs font-normal text-muted-foreground">{ex.line}</span>
+                      <span className="studio-example-line text-xs font-normal text-muted-foreground">{ex.line}</span>
                     </span>
                   </UI.Button>
                 ))}
@@ -152,7 +152,11 @@ export function BoardView({
           </div>
           <ProductFlow />
           <FeatureFloats />
-          <section ref={typesRef} aria-label="App type" className="relative grid w-full max-w-3xl gap-6 sm:grid-cols-2">
+          <section
+            ref={typesRef}
+            aria-label="App type"
+            className="studio-types relative z-10 grid w-full max-w-3xl gap-6 sm:grid-cols-2"
+          >
             <div className="grid content-start gap-2">
               <h2 className="font-mono text-xs text-muted-foreground uppercase">Templates</h2>
               {typeChoices(["website", "webApp"], true)}
@@ -167,7 +171,6 @@ export function BoardView({
                     variant="outline"
                     data-gem={C.TYPE_GEM[pl.type]}
                     className={PLATE_CLS}
-                    aria-labelledby={`plate-${pl.id}`}
                     onClick={() => {
                       setFace("board");
                       commit(C.applyInfra(noEx(state), pl.name));
@@ -175,9 +178,7 @@ export function BoardView({
                   >
                     <C.BoilerThumb id={pl.id} />
                     <span className="grid gap-0.5 px-1 pb-1">
-                      <span className="font-medium" id={`plate-${pl.id}`}>
-                        {pl.name}
-                      </span>
+                      <span className="font-medium">{pl.name}</span>
                       <span className="text-xs text-muted-foreground">{pl.line}</span>
                     </span>
                   </UI.Button>
@@ -224,6 +225,7 @@ export function BoardView({
     paper,
     appearance: shell.appearance,
     files: state.files,
+    revision: state.revision,
   };
 
   return (
@@ -384,8 +386,8 @@ export function BoardView({
                 state={state}
                 commit={commit}
                 onClear={() => {
+                  board.leaveProject();
                   board.setUndo(state);
-                  setState(S.emptySnapshot());
                   board.setStatus("Session cleared.");
                 }}
                 onCopy={(t) =>

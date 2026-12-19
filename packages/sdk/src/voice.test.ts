@@ -72,4 +72,17 @@ describe("hands-off voice", () => {
   it("speaks a refusal when an op is not allowed yet", () => {
     expect(hear({}, emptySnapshot(), "review").say).toBe("Pick a type before review.");
   });
+
+  it("drops a pending delete when the target item is gone", () => {
+    const base = speak(["pick website", "add note hero banner"]).state;
+    const id = base.items[0]?.id ?? "";
+    const asked = hear({}, base, "delete this", [id]);
+    expect(asked.voice.pending?.name).toBe("items_delete");
+    expect(asked.voice.targetIds).toEqual([id]);
+    const gone = { ...base, items: [] };
+    const yes = hear(asked.voice, gone, "yes");
+    expect(yes.changed).toBe(false);
+    expect(yes.say).toBe("Nothing to confirm.");
+    expect(yes.state.items).toEqual([]);
+  });
 });

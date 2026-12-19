@@ -113,6 +113,37 @@ class Settle implements fc.AsyncCommand<Model, Real> {
   toString = () => "settle";
 }
 
+describe("runner routes, concurrent", () => {
+  it("serializes unawaited starts and leaves one live runner", async () => {
+    const routes = createRunnerRoutes({ fake: () => agent("ok") });
+    try {
+      const [a, b] = await Promise.all([
+        post({ routes, frames: [] }, "/runner/start", { agent: "fake" }),
+        post({ routes, frames: [] }, "/runner/start", { agent: "fake" }),
+      ]);
+      expect([a, b].every((status) => status === 200)).toBe(true);
+      expect(routes.runner).toBeTruthy();
+    } finally {
+      await routes.close();
+    }
+  });
+
+  it("refuses overlapping unawaited prompts", async () => {
+    const routes = createRunnerRoutes({ fake: () => agent("ok") });
+    try {
+      expect(await post({ routes, frames: [] }, "/runner/start", { agent: "fake" })).toBe(200);
+      const [first, second] = await Promise.all([
+        post({ routes, frames: [] }, "/runner/prompt", { text: "one" }),
+        post({ routes, frames: [] }, "/runner/prompt", { text: "two" }),
+      ]);
+      expect([first, second].sort((a, b) => a - b)).toEqual([202, 409]);
+      await until(() => pending(routes.runner?.session ?? ({ approvals: [] } as never)).length === 1);
+    } finally {
+      await routes.close();
+    }
+  });
+});
+
 describe("runner routes, model-based", () => {
   it("keeps the lifecycle rules over random sequences of starts, prompts, answers, stops and clears", async () => {
     const commands = [

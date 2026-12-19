@@ -3,12 +3,9 @@ import { createServer } from "node:http";
 import { createInterface } from "node:readline";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { runPrompt } from "@p10ns11y/sdk";
 import {
   ACP_AGENTS,
-  ACP_SESSION,
   AcpAdapter,
-  ReplayAdapter,
   checkRequest,
   createRunnerRoutes,
   harnessCatalog,
@@ -22,29 +19,6 @@ function readFlag(argv: string[], name: string): string | undefined {
   const index = argv.indexOf(name);
   if (index === -1) return undefined;
   return argv[index + 1];
-}
-
-function readPairs(argv: string[], name: string): [string, string][] {
-  const pairs: [string, string][] = [];
-  argv.forEach((arg, index) => {
-    if (arg !== name) return;
-    const value = argv[index + 1] ?? "";
-    const eq = value.indexOf("=");
-    if (eq === -1) return;
-    pairs.push([value.slice(0, eq), value.slice(eq + 1)]);
-  });
-  return pairs;
-}
-
-export function promptFromArgv(argv: string[]): { code: number; stdout: string } {
-  const textIndex = argv.indexOf("-p");
-  const text = textIndex === -1 ? "" : (argv[textIndex + 1] ?? "");
-  return runPrompt({
-    text,
-    pick: readFlag(argv, "--pick"),
-    answers: readPairs(argv, "--answer"),
-    decisions: readPairs(argv, "--decide"),
-  });
 }
 
 const TYPES: Record<string, string> = {
@@ -63,7 +37,6 @@ export function webRoot(): string {
 
 export function runnerAgents(cwd: string, probe = processProbe()): Record<string, AdapterFactory> {
   return {
-    replay: () => new ReplayAdapter([...ACP_SESSION]),
     claude: () => new AcpAdapter(ACP_AGENTS.claude, cwd),
     grok: () => new AcpAdapter(ACP_AGENTS.grok, cwd),
     gemini: () => new AcpAdapter(ACP_AGENTS.gemini, cwd),
@@ -147,17 +120,12 @@ function serveMcp() {
 const invoked = process.argv[1] ? pathToFileURL(process.argv[1]).href : "";
 if (import.meta.url === invoked) {
   const argv = process.argv.slice(2);
-  if (argv[0] === "-p") {
-    const result = promptFromArgv(argv);
-    process.stdout.write(result.stdout);
-    process.exit(result.code);
-  } else if (argv[0] === "start" && argv[1] === "mcp") {
+  if (argv[0] === "start" && argv[1] === "mcp") {
     serveMcp();
   } else if (argv[0] === "start") {
     const port = Number(readFlag(argv, "--port") ?? 4317);
     serveWeb(webRoot(), Number.isInteger(port) && port > 0 && port < 65536 ? port : 4317);
   } else {
-    process.stdout.write('visualizer -p "<prompt>" [--pick webApp] [--answer who=users] [--decide auth=email]\n');
     process.stdout.write("visualizer start [--port 4317]\n");
     process.stdout.write("visualizer start mcp\n");
   }

@@ -1,10 +1,12 @@
 import { dayKey, type HistoryEvent, type HistoryPartial } from "@p10ns11y/sdk";
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, PinIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useMachineActor } from "@/lib/actor";
 import { useMedia } from "@/lib/media";
 import type { Project } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import * as UI from "@/ui";
+import { historyLoaderMachine } from "./historyLoaderMachine";
 import * as H from "./model";
 
 type Intent = "mount" | "open" | "back" | "shift" | "quiet";
@@ -195,6 +197,8 @@ export function HistoryView({
   const cache = useRef<{ from: string; to: string } | null>(null);
   const loadedReload = useRef(-1);
   const seen = useRef(false);
+  const loader = useMachineActor(historyLoaderMachine);
+  const pinSeq = useRef(new Map<string, number>());
   const placeRef = useRef(place);
   placeRef.current = place;
   const intent = useRef<Intent>("mount");
@@ -254,6 +258,11 @@ export function HistoryView({
       return undefined;
     const ctrl = new AbortController();
     const first = !seen.current;
+    const snap = loader.current.getSnapshot();
+    const event =
+      first || snap.matches("idle") || snap.matches("offline") || snap.matches("error") ? "LOAD" : "REFRESH";
+    loader.current.send({ type: event, span: { from: span.from, to: span.to } });
+    const seq = loader.current.getSnapshot().context.seq;
     if (first) setPhase("loading");
     else setUpdating(true);
     setSlow(false);
@@ -262,6 +271,7 @@ export function HistoryView({
     const req = reloadKey;
     void H.loadHistory(span.from, span.to, fetch, ctrl.signal).then((res) => {
       if (ctrl.signal.aborted || (!res.ok && res.kind === "aborted")) return;
+      if (seq !== loader.current.getSnapshot().context.seq) return;
       window.clearTimeout(tSlow);
       window.clearTimeout(tLate);
       setSlow(false);
@@ -274,6 +284,7 @@ export function HistoryView({
         }
         seen.current = true;
         if (res.kind === "offline") {
+          loader.current.send({ type: "OFFLINE", seq });
           setPhase("offline");
           setErrorText("");
           setLive("Start the app with visualizer start to see history.");
@@ -282,11 +293,13 @@ export function HistoryView({
         const msg = res.kind === "range" ? "Pick a shorter range." : "History could not be loaded.";
         setErrorText(msg);
         setLive(msg);
+        loader.current.send({ type: "FAILED", seq });
         setPhase(first ? "error" : "ready");
         return;
       }
       seen.current = true;
       loadedReload.current = req;
+      loader.current.send({ type: "LOADED", seq });
       setPhase("ready");
       setErrorText("");
       setDays((cur) => ({
@@ -399,6 +412,8 @@ export function HistoryView({
 
   async function pin(ev: HistoryEvent) {
     const next = ev.pinned !== true;
+    const seq = (pinSeq.current.get(ev.id) ?? 0) + 1;
+    pinSeq.current.set(ev.id, seq);
     setDays((cur) => mapEvent(cur, ev.id, (i) => ({ ...i, pinned: next, important: next ? true : i.important })));
     try {
       const res = await fetch("/runner/history/pin", {
@@ -407,9 +422,11 @@ export function HistoryView({
         body: JSON.stringify({ id: ev.id, pinned: next }),
       });
       if (!res.ok) throw new Error("pin");
+      if (pinSeq.current.get(ev.id) !== seq) return;
       announce(next ? "Pinned." : "Unpinned.");
       retry();
     } catch {
+      if (pinSeq.current.get(ev.id) !== seq) return;
       setDays((cur) => mapEvent(cur, ev.id, (i) => ({ ...i, pinned: ev.pinned, important: ev.important })));
       announce("Pin could not be saved.");
     }
@@ -972,9 +989,15 @@ function ItemPanel({
   useEffect(() => {
     if (!threadId) return undefined;
     const ctrl = new AbortController();
-    void fetchPages(threadId, [], undefined, H.READER_PAGE, ctrl.signal)
-      .then((res) => !ctrl.signal.aborted && (res ? setThread(res) : setFailed(true)))
-      .catch(() => !ctrl.signal.aborted && setFailed(true));
+    const wanted = threadId;
+    void fetchPages(wanted, [], undefined, H.READER_PAGE, ctrl.signal)
+      .then((res) => {
+        if (ctrl.signal.aborted || wanted !== threadId) return;
+        if (res && res.id !== wanted) return;
+        if (res) setThread(res);
+        else setFailed(true);
+      })
+      .catch(() => !ctrl.signal.aborted && wanted === threadId && setFailed(true));
     return () => ctrl.abort();
   }, [threadId]);
 
@@ -1054,8 +1077,9 @@ function ItemPanel({
                 void (async () => {
                   const target = shown + H.READER_PAGE;
                   if (threadId && thread.turns.length < target && thread.next) {
-                    const u = await fetchPages(threadId, thread.turns, thread.next, target);
-                    if (u) setThread(u);
+                    const wanted = threadId;
+                    const u = await fetchPages(wanted, thread.turns, thread.next, target);
+                    if (u && u.id === wanted) setThread(u);
                   }
                   setShown(target);
                 })()

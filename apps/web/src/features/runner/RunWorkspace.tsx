@@ -46,15 +46,7 @@ const CANVASES = [
 export const openHtml = (html: string) =>
   window.open(URL.createObjectURL(new Blob([html], { type: "text/html" })), "_blank", "noopener,noreferrer");
 
-export function HarnessPicker({
-  cards,
-  onStart,
-  onReplay,
-}: {
-  cards: readonly HarnessCard[];
-  onStart: (id: string) => void;
-  onReplay: () => void;
-}) {
+export function HarnessPicker({ cards, onStart }: { cards: readonly HarnessCard[]; onStart: (id: string) => void }) {
   const body = (c: HarnessCard, click: boolean) => (
     <>
       <span className="flex w-full items-center justify-between gap-2">
@@ -93,14 +85,6 @@ export function HarnessPicker({
             </div>
           ),
         )}
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-foreground">
-          Replay plays a recorded run. It does not start Claude, Grok or Gemini.
-        </p>
-        <Button variant="outline" className="min-h-11" onClick={onReplay}>
-          Replay
-        </Button>
       </div>
       <table className="w-full text-left text-sm">
         <caption className="pb-2 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase">

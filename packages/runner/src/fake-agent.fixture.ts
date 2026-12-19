@@ -21,7 +21,7 @@ const record = (m, sessionId) => fs.appendFileSync("requests.log", JSON.stringif
 rl.on("line", (line) => {
   const m = JSON.parse(line);
   if (m.method && m.method !== "session/new") record(m, m.params && m.params.sessionId);
-  if (m.method === "initialize") return send({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: mode === "reload", promptCapabilities: { image: mode === "images" } } } });
+  if (m.method === "initialize") { if (mode === "mute") return; return send({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: mode === "reload", promptCapabilities: { image: mode === "images" } } } }); }
   if (m.method === "session/new") { mcp = m.params && m.params.mcpServers; if (mode === "silent") return record(m); serial += 1; record(m, "s" + serial); return send({ jsonrpc: "2.0", id: m.id, result: { sessionId: "s" + serial } }); }
   if (m.method === "session/load") {
     prompts = fs.existsSync("turns.json") ? JSON.parse(fs.readFileSync("turns.json", "utf8")) : [];
@@ -82,7 +82,19 @@ rl.on("line", (line) => {
 `;
 
 export function agent(
-  mode: "ok" | "silent" | "crash" | "images" | "text" | "follow" | "drop" | "reload" | "echo" | "servers" | "record",
+  mode:
+    | "ok"
+    | "silent"
+    | "mute"
+    | "crash"
+    | "images"
+    | "text"
+    | "follow"
+    | "drop"
+    | "reload"
+    | "echo"
+    | "servers"
+    | "record",
   setupTimeoutMs?: number,
   dir = mkdtempSync(join(tmpdir(), "acp-")),
 ) {

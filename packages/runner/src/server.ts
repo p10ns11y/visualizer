@@ -5,7 +5,7 @@ import { z } from "zod";
 import { MODES, type Adapter, type Mode, type PromptImage } from "./adapter";
 import { toAgUi, type AgUiFrame } from "./agui";
 import { shotPath } from "./capture";
-import { REPLAY_ID, isHarnessId, type HarnessCard } from "./harness";
+import { isHarnessId, type HarnessCard } from "./harness";
 import {
   admitPin,
   collectHistory,
@@ -17,6 +17,8 @@ import {
   withinHistoryRange,
   type HistoryPaths,
 } from "./history";
+import { createActor } from "xstate";
+import { coordinatorMachine } from "./coordinatorMachine";
 import { Runner, type LogEntry } from "./runner";
 
 export type AdapterFactory = () => Adapter;
@@ -106,7 +108,7 @@ export type RunnerCatalog = {
 const IDLE_MS = 10 * 60 * 1000;
 
 export function listedAgents(names: readonly string[]): string[] {
-  const listed = names.filter((name) => !isHarnessId(name) && name !== REPLAY_ID);
+  const listed = names.filter((name) => !isHarnessId(name));
   const grokAt = listed.indexOf("grok");
   if (grokAt <= 0) return listed;
   return ["grok", ...listed.slice(0, grokAt), ...listed.slice(grokAt + 1)];
@@ -126,6 +128,16 @@ export function createRunnerRoutes(
   const idleMs = catalog.idleMs ?? IDLE_MS;
   const streams = new Set<ServerResponse>();
   const history = new HistoryLog(catalog.history ?? {}, log);
+  const coordinator = createActor(coordinatorMachine).start();
+  let chain = Promise.resolve();
+  const serialize = <T>(work: () => Promise<T>): Promise<T> => {
+    const run = chain.then(work, work);
+    chain = run.then(
+      () => undefined,
+      () => undefined,
+    );
+    return run;
+  };
 
   function historyPaths(): HistoryPaths {
     const env = catalog.history?.env ?? process.env;
@@ -218,52 +230,25 @@ export function createRunnerRoutes(
 
   async function post(path: string, body: unknown): Promise<[number, unknown]> {
     if (path === "/runner/start") {
-      const input = Start.safeParse(body);
-      if (!input.success) return [400, { error: "agent is required" }];
-      const factory = agents[input.data.agent];
-      if (!factory) return [404, { error: `No agent named ${input.data.agent}`, agents: Object.keys(agents) }];
-      clearIdle();
-      await runner?.stop();
-      const next = new Runner(factory(), { mode: input.data.mode as Mode | undefined, log });
-      const thread = `${input.data.agent}-${++threads}`;
-      runId = "pending";
-      next.subscribe((event) => {
-        if (runner !== next) return;
-        if (event.type === "RUN_STARTED") clearIdle();
-        broadcast(...toAgUi(event, thread), stateFrame());
-        if (event.type === "RUN_FINISHED" && next.session.status === "finished" && next.continues()) armIdle(next);
-      });
-      runner = next;
-      threadId = thread;
-      agent = input.data.agent;
-      try {
-        await next.start();
-      } catch (error) {
-        if (runner === next) {
-          runner = undefined;
-          agent = undefined;
-        }
-        await next.stop();
-        broadcast(stateFrame());
-        return [502, { error: error instanceof Error ? error.message : "The agent did not start" }];
-      }
-      if (runner !== next) return [409, { error: "Another start replaced this one." }];
-      broadcast(stateFrame());
-      return [200, snapshot()];
+      return serialize(() => startRun(body));
     }
     if (path === "/runner/clear") {
-      clearIdle();
-      await runner?.stop();
-      runner = undefined;
-      agent = undefined;
-      broadcast(stateFrame());
-      return [200, snapshot()];
+      return serialize(() => clearRun());
     }
     if (!runner) return [409, { error: "Start a session first" }];
     if (path === "/runner/prompt") {
-      const input = Prompt.safeParse(body);
-      if (!input.success) return [400, { error: "text is required" }];
-      return queuePrompt(runner, input.data.text, input.data.images);
+      return serialize(async () => {
+        if (!runner) return [409, { error: "Start a session first" }];
+        const input = Prompt.safeParse(body);
+        if (!input.success) return [400, { error: "text is required" }];
+        if (coordinator.getSnapshot().matches("prompting"))
+          return [409, { error: "The agent is still working. Wait for it, or stop it." }];
+        if (coordinator.getSnapshot().can({ type: "PROMPT" })) coordinator.send({ type: "PROMPT" });
+        const queued = queuePrompt(runner, input.data.text, input.data.images);
+        if (queued[0] !== 202 && coordinator.getSnapshot().matches("prompting"))
+          coordinator.send({ type: "PROMPT_DONE" });
+        return queued;
+      });
     }
     if (path === "/runner/mode") {
       const input = ModeBody.safeParse(body);
@@ -276,10 +261,74 @@ export function createRunnerRoutes(
         : [409, { error: "This agent cannot enforce that mode", offered: runner.session.offered }];
     }
     if (path === "/runner/stop") {
-      await runner.stop();
-      return [200, snapshot()];
+      return serialize(() => stopRun());
     }
     return [404, { error: "Unknown runner route" }];
+  }
+
+  async function haltCurrent(): Promise<void> {
+    const snap = coordinator.getSnapshot();
+    if (snap.matches("ready") || snap.matches("prompting")) coordinator.send({ type: "STOP" });
+    clearIdle();
+    await runner?.stop();
+    if (coordinator.getSnapshot().matches("stopping")) coordinator.send({ type: "STOPPED" });
+  }
+
+  async function startRun(body: unknown): Promise<[number, unknown]> {
+    const input = Start.safeParse(body);
+    if (!input.success) return [400, { error: "agent is required" }];
+    const factory = agents[input.data.agent];
+    if (!factory) return [404, { error: `No agent named ${input.data.agent}`, agents: Object.keys(agents) }];
+    await haltCurrent();
+    coordinator.send({ type: "START" });
+    const next = new Runner(factory(), { mode: input.data.mode as Mode | undefined, log });
+    const thread = `${input.data.agent}-${++threads}`;
+    runId = "pending";
+    next.subscribe((event) => {
+      if (runner !== next) return;
+      if (event.type === "RUN_STARTED") clearIdle();
+      broadcast(...toAgUi(event, thread), stateFrame());
+      if (event.type === "RUN_FINISHED") {
+        if (coordinator.getSnapshot().matches("prompting")) coordinator.send({ type: "PROMPT_DONE" });
+        if (next.session.status === "finished" && next.continues()) armIdle(next);
+      }
+    });
+    runner = next;
+    threadId = thread;
+    agent = input.data.agent;
+    try {
+      await next.start();
+    } catch (error) {
+      if (runner === next) {
+        runner = undefined;
+        agent = undefined;
+      }
+      await next.stop();
+      coordinator.send({ type: "START_FAILED" });
+      broadcast(stateFrame());
+      return [502, { error: error instanceof Error ? error.message : "The agent did not start" }];
+    }
+    if (runner !== next) return [409, { error: "Another start replaced this one." }];
+    coordinator.send({ type: "STARTED" });
+    broadcast(stateFrame());
+    return [200, snapshot()];
+  }
+
+  async function clearRun(): Promise<[number, unknown]> {
+    await haltCurrent();
+    runner = undefined;
+    agent = undefined;
+    broadcast(stateFrame());
+    return [200, snapshot()];
+  }
+
+  async function stopRun(): Promise<[number, unknown]> {
+    if (!runner) return [409, { error: "Start a session first" }];
+    if (coordinator.getSnapshot().matches("ready") || coordinator.getSnapshot().matches("prompting"))
+      coordinator.send({ type: "STOP" });
+    await runner.stop();
+    if (coordinator.getSnapshot().matches("stopping")) coordinator.send({ type: "STOPPED" });
+    return [200, snapshot()];
   }
 
   function queuePrompt(current: Runner, text: string, images: PromptImage[] = []): [number, unknown] {
@@ -448,8 +497,11 @@ export function createRunnerRoutes(
       return history.flush();
     },
     async close() {
+      if (coordinator.getSnapshot().can({ type: "CLOSE" })) coordinator.send({ type: "CLOSE" });
       clearIdle();
       await runner?.stop();
+      if (coordinator.getSnapshot().matches("stopping")) coordinator.send({ type: "STOPPED" });
+      coordinator.stop();
       await history.flush();
       for (const stream of streams) stream.end();
       streams.clear();

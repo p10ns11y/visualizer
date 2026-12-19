@@ -1,3 +1,4 @@
+import { SESSION_KEY, emptySnapshot, type Snapshot } from "@p10ns11y/sdk";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
@@ -22,6 +23,8 @@ describe("first paint", () => {
     expect(screen.getByRole("radio", { name: "Web app" })).toBeTruthy();
     expect(screen.getByRole("textbox", { name: "Describe the idea" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "How it works" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Easy to miss" })).toBeTruthy();
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(document.querySelector("[data-chrome]")).toBeNull();
     expect(screen.queryByRole("complementary", { name: "Questions" })).toBeNull();
@@ -139,9 +142,9 @@ describe("first paint", () => {
   it("starts a system from a boilerplate", async () => {
     const user = userEvent.setup();
     render(<App />);
-    expect(screen.getByRole("button", { name: "Static host" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Records service" })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Records service" }));
+    expect(screen.getByRole("button", { name: /Static host/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Records service/ })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Records service/ }));
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
     expect(screen.getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("Records API · Record store · Sessions")).toBeTruthy();
@@ -152,6 +155,31 @@ describe("first paint", () => {
     await user.click(screen.getByRole("button", { name: "Connections" }));
     expect(screen.getByRole("button", { name: "Connections" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText("Records API · Record store · Sessions")).toBeTruthy();
+  });
+
+  it("restores the board when Undo follows Clear session", async () => {
+    const handed: Snapshot = {
+      ...emptySnapshot(),
+      text: "bakery pre-orders",
+      type: "webApp",
+      flow: "handedOff",
+      answers: {
+        who: { choice: "users", by: "human" },
+        hold: { choice: "records", by: "human" },
+        reach: { choice: "page", by: "human" },
+      },
+      decisions: [{ card: "auth", choice: "email", by: "human", seq: 1 }],
+    };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(handed));
+    const user = userEvent.setup();
+    render(<App />);
+    expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Clear session" }));
+    expect(await screen.findByRole("heading", { name: "What are you making?" })).toBeTruthy();
+    expect(screen.getByText("Session cleared.")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Undo" }));
+    expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
+    expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).text).toBe("bakery pre-orders");
   });
 
   it("returns to the opening screen from the board", async () => {

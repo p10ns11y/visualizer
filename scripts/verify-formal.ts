@@ -1,6 +1,9 @@
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { resolve } from "node:path";
 import { boardGraphEvents, boardStateKey } from "../packages/sdk/src/board.graph.ts";
 import { boardMachine } from "../packages/sdk/src/machine.ts";
+import { machineRegistry } from "./machine-registry.ts";
 
 const require = createRequire(new URL("../packages/sdk/package.json", import.meta.url));
 const { adjacencyMapToArray, getAdjacencyMap, getShortestPaths } =
@@ -28,23 +31,30 @@ const elapsed = Math.round(performance.now() - started);
 console.log(
   `formal reachable ${witnessed.size} adjacency ${fromRows.size} edges ${rows.length} changingSources ${changing.size} ms ${elapsed}`,
 );
-console.log(
-  "SET_TYPE cannot clear the type outside composing, so reviewing and handedOff with typePicked false are not reachable. The earlier 90 counted those 30 machine-only states. Context fields do not add states: the walk only varies the SET_TYPE cases in boardGraphEvents.",
-);
-console.log(
-  "Graph traversal does not enter the acp child actor. connecting and sending still expose parent edges for xstate.done.actor and xstate.error.actor. The default promise never settles on its own, so CONNECT, SENT, FAIL and RETRY keep their meaning.",
-);
-console.log(
-  "boardMachine has no offline state and no final state. offline belongs to the saved Local agent run chart, where the runner panel reports a failed /runner/agents call. cleared and undo live in App.tsx (behavior R4). Both are outside this machine.",
-);
 console.log(`machine-only reviewing or handedOff without a type: ${machineOnly.length}`);
+
+const registryErrors: string[] = [];
+for (const entry of machineRegistry) {
+  if (!entry.config) registryErrors.push(`${entry.id} has no live config`);
+  const rules = resolve(entry.rulesPath);
+  const test = resolve(entry.testPath);
+  if (!existsSync(rules)) registryErrors.push(`${entry.id} missing rules ${entry.rulesPath}`);
+  else {
+    const parsed = JSON.parse(readFileSync(rules, "utf8")) as { id?: string; rules?: unknown[] };
+    if (parsed.id !== entry.id) registryErrors.push(`${entry.id} rules id mismatch`);
+    if (!Array.isArray(parsed.rules) || parsed.rules.length === 0) registryErrors.push(`${entry.id} rules empty`);
+  }
+  if (!existsSync(test)) registryErrors.push(`${entry.id} missing concurrency test ${entry.testPath}`);
+}
+console.log(`registry machines ${machineRegistry.length}`);
 
 if (
   witnessed.size !== fromRows.size ||
   dead.length > 0 ||
   inactive.length > 0 ||
   machineOnly.length > 0 ||
-  witnessed.size === 0
+  witnessed.size !== 12 ||
+  registryErrors.length > 0
 ) {
   console.error(
     JSON.stringify({
@@ -53,6 +63,7 @@ if (
       dead,
       inactive: inactive.length,
       machineOnly,
+      registryErrors,
     }),
   );
   process.exit(1);
