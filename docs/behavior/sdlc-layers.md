@@ -20,8 +20,8 @@ flowchart LR
 | Layer | Job | Examples in our stack |
 |---|---|---|
 | SI | Proposes: drafts code, picks between close options, explains | cloud agents, the S2 lane, model tie-break in `choose()` |
-| Deterministic | Decides what is checkable: graphs, routes, checks, byte-stable outputs | flowMachine (XState v6), Liturgy Guard checks, Liturgy Flow (`workflow-liturgy`) `routes.json`, route TABLE, MBT paths |
-| Decision model | Decides who acts next: rules first, SI only as tie-break, human for anything irreversible | engine lanes (det / S1 / S2 / human), Liturgy Flow (`workflow-liturgy`) `next.tsv`, keeper 2-of-3, signed approvals |
+| Deterministic | Decides what is checkable: graphs, routes, checks, byte-stable outputs | flowMachine (XState v6), Liturgy Guard checks, Liturgy Workflow (Liturgy Workflow) `routes.json`, route TABLE, MBT paths |
+| Decision model | Decides who acts next: rules first, SI only as tie-break, human for anything irreversible | engine lanes (det / S1 / S2 / human), Liturgy Workflow (Liturgy Workflow) `next.tsv`, keeper 2-of-3, signed approvals |
 
 ```mermaid
 flowchart TD
@@ -46,7 +46,7 @@ flowchart TD
   L5 -->|"evidence"| L4["L4 Checks<br/>Liturgy Guard, seeded faults, MBT, formal, golden diff"]
   L4 --> L3a["L3a Product flow<br/>flowMachine"]
   L4 --> L3b["L3b Apply flow<br/>route TABLE as a machine"]
-  L4 --> L3c["L3c Skill workflow<br/>Liturgy Flow routes"]
+  L4 --> L3c["L3c Skill workflow<br/>Liturgy Workflow routes"]
   L3a -->|"machine JSON"| L2["L2 Graph core<br/>std-only Rust: index, Kahn order, byte-stable writer"]
   L3b -->|"machine JSON"| L2
   L3c -->|"routes.json"| L2
@@ -64,7 +64,7 @@ Where each layer sits: SI lives in L3 (proposals inside a flow) and never writes
 | L0 ↔ L1 | `approve(action_digest) → SignedApproval`; nothing irreversible without one |
 | L1 ↔ L2 | `ontology.tsv`: id, layer, parent, kind; `subgraph(intent)` |
 | L2 ↔ L3 | Graph JSON: nodes, edges, guards, always, back + retry limit |
-| L3 ↔ L4 | `machineToJSON` export or `routes.json`; failing-spec queue; **Liturgy Flow** Validation Phase entry artifact (`/workspace/ops/rules/liturgy-flow-validation.md`) prescribed by Flow and executed in CI by **Liturgy Guard** |
+| L3 ↔ L4 | `machineToJSON` export or `routes.json`; failing-spec queue; **Liturgy Workflow** Validation Phase entry artifact (`/workspace/ops/rules/liturgy-workflow-validation.md`) prescribed by Flow and executed in CI by **Liturgy Guard** |
 | L4 ↔ L5 | Evidence row: artifact, digest, verdict, run id |
 | L5 ↔ L6 | AG-UI run events; A2UI v0.9.1 messages validated by adaptate |
 
