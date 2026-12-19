@@ -17,11 +17,11 @@ flowchart LR
 
 ## The three layers
 
-| Layer | Job | Examples in our stack |
-|---|---|---|
-| SI | Proposes: drafts code, picks between close options, explains | cloud agents, the S2 lane, model tie-break in `choose()` |
-| Deterministic | Decides what is checkable: graphs, routes, checks, byte-stable outputs | flowMachine (XState v6), Liturgy Guard checks, Liturgy Workflow (Liturgy Workflow) `routes.json`, route TABLE, MBT paths |
-| Decision model | Decides who acts next: rules first, SI only as tie-break, human for anything irreversible | engine lanes (det / S1 / S2 / human), Liturgy Workflow (Liturgy Workflow) `next.tsv`, keeper 2-of-3, signed approvals |
+| Layer          | Job                                                                                       | Examples in our stack                                                                                                    |
+| -------------- | ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| SI             | Proposes: drafts code, picks between close options, explains                              | cloud agents, the S2 lane, model tie-break in `choose()`                                                                 |
+| Deterministic  | Decides what is checkable: graphs, routes, checks, byte-stable outputs                    | flowMachine (XState v6), Liturgy Guard checks, Liturgy Workflow (Liturgy Workflow) `routes.json`, route TABLE, MBT paths |
+| Decision model | Decides who acts next: rules first, SI only as tie-break, human for anything irreversible | engine lanes (det / S1 / S2 / human), Liturgy Workflow (Liturgy Workflow) `next.tsv`, keeper 2-of-3, signed approvals    |
 
 ```mermaid
 flowchart TD
@@ -59,14 +59,14 @@ Where each layer sits: SI lives in L3 (proposals inside a flow) and never writes
 
 ## Seams and contracts
 
-| Seam | Contract |
-|---|---|
-| L0 ↔ L1 | `approve(action_digest) → SignedApproval`; nothing irreversible without one |
-| L1 ↔ L2 | `ontology.tsv`: id, layer, parent, kind; `subgraph(intent)` |
-| L2 ↔ L3 | Graph JSON: nodes, edges, guards, always, back + retry limit |
+| Seam    | Contract                                                                                                                                                                                                                             |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| L0 ↔ L1 | `approve(action_digest) → SignedApproval`; nothing irreversible without one                                                                                                                                                          |
+| L1 ↔ L2 | `ontology.tsv`: id, layer, parent, kind; `subgraph(intent)`                                                                                                                                                                          |
+| L2 ↔ L3 | Graph JSON: nodes, edges, guards, always, back + retry limit                                                                                                                                                                         |
 | L3 ↔ L4 | `machineToJSON` export or `routes.json`; failing-spec queue; **Liturgy Workflow** Validation Phase entry artifact (`/workspace/ops/rules/liturgy-workflow-validation.md`) prescribed by Flow and executed in CI by **Liturgy Guard** |
-| L4 ↔ L5 | Evidence row: artifact, digest, verdict, run id |
-| L5 ↔ L6 | AG-UI run events; A2UI v0.9.1 messages validated by adaptate |
+| L4 ↔ L5 | Evidence row: artifact, digest, verdict, run id                                                                                                                                                                                      |
+| L5 ↔ L6 | AG-UI run events; A2UI v0.9.1 messages validated by adaptate                                                                                                                                                                         |
 
 ## Scope of this issue
 
