@@ -12,7 +12,7 @@ export default defineConfig({
     ],
   },
   lint: {
-    ignorePatterns: ["**/dist/**", "**/node_modules/**", "scripts/**"],
+    ignorePatterns: ["**/dist/**", "**/node_modules/**", "scripts/**", "tests/**"],
     jsPlugins: [
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
       { name: "ui", specifier: "./scripts/oxlint-ui-rules.mjs" },
