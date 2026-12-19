@@ -14,12 +14,25 @@ const fake = fileURLToPath(new URL("./fake-acp.mjs", import.meta.url));
 const claude: HarnessProbe = { machine: "laptop-1", command: (name) => name === "claude" };
 const gemini: HarnessProbe = { machine: "mac-mini", command: (name) => name === "gemini" };
 
-async function waitFor(ready: () => boolean): Promise<void> {
-  const start = Date.now();
-  while (!ready()) {
-    if (Date.now() - start > 4_000) throw new Error("timed out");
-    await new Promise((resolve) => setTimeout(resolve, 20));
-  }
+async function waitFor(runner: Runner, ready: () => boolean): Promise<void> {
+  if (ready()) return;
+  await new Promise<void>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      stop();
+      reject(new Error("timed out"));
+    }, 4_000);
+    const stop = runner.subscribe(() => {
+      if (!ready()) return;
+      clearTimeout(timer);
+      stop();
+      resolve();
+    });
+    if (ready()) {
+      clearTimeout(timer);
+      stop();
+      resolve();
+    }
+  });
 }
 
 function harness(id: HarnessId, probe: HarnessProbe, mode = "diff") {
@@ -35,7 +48,7 @@ function harness(id: HarnessId, probe: HarnessProbe, mode = "diff") {
 
 async function allowedTurn(runner: Runner, text: string): Promise<void> {
   const pending = runner.prompt(text);
-  await waitFor(() => runner.session.approvals.some((approval) => approval.state === "pending"));
+  await waitFor(runner, () => runner.session.approvals.some((approval) => approval.state === "pending"));
   const requestId = runner.session.approvals[0]?.requestId;
   if (!requestId) throw new Error("missing approval");
   expect(runner.answer(requestId, true)).toBe(true);
@@ -52,7 +65,7 @@ describe("live ACP harness", () => {
     const runner = new Runner(harness("claude-agent", claude), { mode: "supervised" });
     await runner.start();
     const pending = runner.prompt("A job-hunt matcher for Kanithanj");
-    await waitFor(() => runner.session.approvals.some((approval) => approval.state === "pending"));
+    await waitFor(runner, () => runner.session.approvals.some((approval) => approval.state === "pending"));
     expect(runner.session.approvals[0]?.state).toBe("pending");
     const body = JSON.stringify(runner.session.surfaces);
     expect(body).toMatch(/\/runner\/shots\/live-.*\/page\.png/);
@@ -156,6 +169,7 @@ describe("live ACP harness", () => {
     await runner.start();
     const pending = runner.prompt("A shortlist for Kanithanj");
     await waitFor(
+      runner,
       () => runner.session.status === "finished" && JSON.stringify(runner.session.surfaces).includes("page.png"),
     );
     await pending;

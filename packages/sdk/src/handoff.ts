@@ -1,4 +1,3 @@
-import { activeGaps } from "./phase";
 import type { SheetItem, Snapshot } from "./types";
 
 export type HandoffSheet = {
@@ -200,13 +199,4 @@ export function skeletonHtml(state: Snapshot, open: string[]): string {
 
 function escapeHtml(value: string): string {
   return value.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
-}
-
-export function gapInputs(state: Snapshot) {
-  return {
-    type: state.type,
-    hold: state.answers.hold?.choice,
-    reach: state.answers.reach?.choice,
-    gaps: activeGaps(state).map((gap) => gap.id),
-  };
 }

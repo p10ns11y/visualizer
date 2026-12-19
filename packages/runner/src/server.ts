@@ -19,6 +19,7 @@ import {
 } from "./history";
 import { createActor } from "xstate";
 import { coordinatorMachine } from "./coordinatorMachine";
+import { checkRequest } from "./guard";
 import { Runner, type LogEntry } from "./runner";
 
 export type AdapterFactory = () => Adapter;
@@ -90,6 +91,31 @@ async function readBytes(request: IncomingMessage): Promise<Uint8Array> {
 function send(response: ServerResponse, status: number, body: unknown): void {
   response.writeHead(status, { "content-type": "application/json" });
   response.end(JSON.stringify(body));
+}
+
+function headerValue(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function requestPort(request: IncomingMessage): number {
+  const local = request.socket?.localPort;
+  if (typeof local === "number" && local > 0) return local;
+  const host = headerValue(request.headers.host);
+  const matched = host?.match(/:(\d{1,5})$/);
+  if (!matched) return 4317;
+  const port = Number(matched[1]);
+  return port > 0 && port < 65536 ? port : 4317;
+}
+
+function readFailure(error: unknown): string {
+  if (error instanceof Error && error.message === "body too large") return "Body must be JSON under 24 MB";
+  return "Body could not be read";
+}
+
+function parseFailure(error: unknown): string {
+  if (error instanceof SyntaxError) return "Body must be JSON";
+  if (error instanceof Error && error.message.length > 0) return error.message;
+  return "Body must be JSON";
 }
 
 export type RunnerRoutes = {
@@ -389,6 +415,20 @@ export function createRunnerRoutes(
     },
     async handle(request, response, path) {
       if (!path.startsWith("/runner/")) return false;
+      const verdict = checkRequest(
+        {
+          method: request.method ?? "GET",
+          host: headerValue(request.headers.host),
+          origin: headerValue(request.headers.origin),
+          fetchSite: headerValue(request.headers["sec-fetch-site"]),
+          contentType: headerValue(request.headers["content-type"]),
+        },
+        requestPort(request),
+      );
+      if (!verdict.ok) {
+        send(response, verdict.status, { error: verdict.reason });
+        return true;
+      }
       if (request.method === "GET" && path === "/runner/events") {
         response.writeHead(200, {
           "content-type": "text/event-stream",
@@ -451,8 +491,8 @@ export function createRunnerRoutes(
       let bytes: Uint8Array;
       try {
         bytes = await readBytes(request);
-      } catch {
-        send(response, 400, { error: "Body must be JSON under 24 MB" });
+      } catch (error) {
+        send(response, 400, { error: readFailure(error) });
         return true;
       }
       if (path === "/runner/action") {
@@ -485,8 +525,8 @@ export function createRunnerRoutes(
       try {
         const text = Buffer.from(bytes).toString("utf8");
         body = JSON.parse(text || "{}");
-      } catch {
-        send(response, 400, { error: "Body must be JSON under 24 MB" });
+      } catch (error) {
+        send(response, 400, { error: parseFailure(error) });
         return true;
       }
       const [status, payload] = await post(path, body);
