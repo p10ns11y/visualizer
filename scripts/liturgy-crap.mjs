@@ -26,6 +26,7 @@ const coverage = spawnSync(
     "--test",
     "tests/bdd/board-flow.test.mjs",
     "tests/tdd/phase-guard-parsers.test.mjs",
+    "tests/tdd/apply-ops.test.mjs",
     "tests/mbt/board-transitions.test.mjs",
     "tests/pbt/invariants.test.mjs",
   ],

@@ -11,3 +11,6 @@ LITURGY_ROOT="$root"
 # shellcheck source=scripts/liturgy-node.sh
 source "$root/scripts/liturgy-node.sh"
 liturgy_node --test "$dir"/*.test.mjs
+if [[ -f packages/sdk/src/board.mbt.test.ts ]]; then
+  pnpm test:mbt
+fi

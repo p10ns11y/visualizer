@@ -16,6 +16,8 @@
     "fmt": "vp fmt",
     "lint": "vp lint",
     "check": "vp check && vp test && pnpm test:mbt && pnpm verify:formal",
+    "liturgy": "bash scripts/liturgy-guard-liturgy.sh",
+    "liturgy:snapshot": "bash scripts/liturgy-snapshot.sh",
     "liturgy:bdd": "bash scripts/liturgy-guard-bdd.sh",
     "liturgy:tdd": "bash scripts/liturgy-guard-tdd.sh",
     "liturgy:mbt": "bash scripts/liturgy-guard-mbt.sh",
