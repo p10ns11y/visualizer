@@ -117,137 +117,53 @@ const OVER: Record<string, ReactNode> = {
   ),
 };
 
-const STEP_ART: ReactNode[] = [
-  <div key={0} className="grid h-full content-center gap-2 px-3">
-    <div className="text-micro h-7 overflow-hidden rounded-md border border-gem/40 bg-card px-2 font-mono leading-7 whitespace-nowrap">
-      <span className="anim-flow-type inline-block overflow-hidden align-top">a ceramics studio, one page</span>
-      <span className="anim-blink ml-px inline-block h-3.5 w-px bg-current align-middle" />
-    </div>
-  </div>,
-  <svg key={1} viewBox="0 0 120 72" className="h-full w-full p-2" aria-hidden="true">
-    {(
-      [
-        ["M8 8h104v14H8z", 240, 2],
-        ["M8 28h48v36H8z", 170, 2.3],
-        ["M64 28h48v36H64z", 170, 2.6],
-      ] as const
-    ).map(([d, len, delay]) => (
-      <path
-        key={d}
-        d={d}
-        className="scene-line anim-flow-draw"
-        strokeWidth={2}
-        style={{ strokeDasharray: len, ["--len" as string]: len, animationDelay: `${delay}s` }}
-      />
-    ))}
-  </svg>,
-  <div key={2} className="grid h-full content-center gap-1 px-3">
-    {["Just me", "Records", "A page"].map((l, i) => (
-      <div key={l} className="text-nano flex items-center gap-2 rounded-md border border-gem/30 bg-card px-2 py-0.5">
-        <span className="grid size-3 place-items-center rounded-full border border-gem">
-          <span
-            className="anim-flow-pop size-1.5 rounded-full bg-gem opacity-100"
-            style={{ animationDelay: `${4 + i * 0.35}s` }}
-          />
-        </span>
-        {l}
-      </div>
-    ))}
-  </div>,
-  <div key={3} className="text-nano grid h-full content-center gap-1 px-3 font-mono">
-    {["read handoff.json", "write index.html", "Allow?  yes"].map((l, i) => (
-      <div
-        key={l}
-        className="anim-flow-rise truncate rounded bg-card px-2 py-0.5"
-        style={{ animationDelay: `${6 + i * 0.4}s` }}
-      >
-        <span className="text-gem">›</span> {l}
-      </div>
-    ))}
-  </div>,
-  <div key={4} className="grid h-full place-items-center p-2">
-    <div
-      className="anim-flow-rise w-full overflow-hidden rounded-md border border-gem/40 bg-card"
-      style={{ animationDelay: "8s" }}
-    >
-      <div className="flex gap-1 border-b border-gem/20 px-1.5 py-1">
-        <span className="size-1.5 rounded-full bg-gem/50" />
-        <span className="size-1.5 rounded-full bg-gem/30" />
-      </div>
-      <div className="grid gap-1 p-1.5">
-        <span className="h-2 w-2/3 rounded-sm bg-gem/40" />
-        <span className="h-6 rounded-sm bg-gem-wash" />
-      </div>
-    </div>
-  </div>,
-];
-
 export const ProductFlow = () => (
   <section
     aria-label="How it works"
     data-slot="how-it-works"
-    className="product-flow relative z-10 grid w-full max-w-4xl gap-3"
+    className="product-flow relative z-10 grid w-full gap-2"
     style={{ ["--loop" as string]: "10s" }}
   >
     <h2 className="text-center font-mono text-xs tracking-wide text-muted-foreground uppercase">How it works</h2>
-    <ol className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+    <ol className="product-flow-grid grid grid-cols-5 gap-2">
       {(data.steps as [string, string, string][]).map(([title, line, gem], i) => (
         <li
           key={title}
           data-gem={gem}
-          className="anim-flow-focus group/step relative grid gap-2 rounded-2xl bg-card p-2 ring-1 ring-foreground/10"
+          className="anim-flow-focus group/step relative flex flex-col gap-1 rounded-xl border border-border bg-card px-2.5 py-2"
           style={{ animationDelay: `${i * 2}s` }}
         >
-          <div className="product-flow-art h-20 overflow-hidden rounded-xl bg-gem-wash text-gem">{STEP_ART[i]}</div>
-          <div className="grid gap-0.5 px-1 pb-1">
-            <p className="flex items-baseline gap-1.5 text-sm font-medium">
-              <span className="text-micro font-mono text-gem">{i + 1}</span>
-              {title}
-            </p>
-            <p className="product-flow-line text-xs leading-snug text-muted-foreground">{line}</p>
-          </div>
+          <p className="flex min-w-0 items-center gap-1.5 text-xs font-medium sm:text-sm">
+            <span className="grid size-4 shrink-0 place-items-center rounded-full bg-gem-wash font-mono text-nano text-gem">
+              {i + 1}
+            </span>
+            <span className="truncate">{title}</span>
+          </p>
+          <p className="product-flow-line text-micro leading-snug text-muted-foreground">{line}</p>
         </li>
       ))}
     </ol>
   </section>
 );
 
-const SPOTS = data.spots as ["left" | "right", number, number, number][];
 const FLOATS = data.floats as [string, string, string, string | null, SvgSpec[]][];
-const inset = (f: number) => `calc(max(0px, (100% - 56rem) / 2 - 10rem) * ${f} + 0.5rem)`;
+const FLOAT_ENTRIES = FLOATS.map((entry, index) => ({ entry, index }));
+const LEFT_FLOATS = FLOAT_ENTRIES.filter((_, i) => i % 2 === 0);
+const RIGHT_FLOATS = FLOAT_ENTRIES.filter((_, i) => i % 2 === 1);
 
-export const FeatureFloats = () => (
-  <section
-    aria-label="Easy to miss"
-    data-slot="feature-floats"
-    className="feature-floats feature-floats-stage pointer-events-none absolute inset-0 z-0 overflow-hidden"
-    style={{ ["--loop" as string]: "8s" }}
+const FloatRail = ({ items, side }: { items: typeof FLOAT_ENTRIES; side: "left" | "right" }) => (
+  <div
+    className={`feature-rail feature-rail-${side} absolute inset-y-2 grid w-48 grid-rows-6 gap-1.5 ${side === "left" ? "left-3" : "right-3"}`}
   >
-    <h2 className="sr-only">Easy to miss</h2>
-    {FLOATS.map(([title, line, gem, over, nodes], i) => {
-      const [side, f, top, depth] = SPOTS[i] ?? ["left", 0, 0, 1];
-      return (
-        <figure
-          key={title}
-          data-gem={gem}
-          data-float={i}
-          className="feature-float-item anim-drift group absolute isolate w-40 gap-2"
-          style={{
-            ["--l" as string]: side === "left" ? inset(f) : "auto",
-            ["--r" as string]: side === "right" ? inset(f) : "auto",
-            ["--t" as string]: `${top}%`,
-            ["--s" as string]: depth,
-            ["--o" as string]: (depth - 0.3).toFixed(2),
-            animationDelay: `${-i * 1.7}s`,
-            ["--tilt" as string]: `${(i % 2 ? 1 : -1) * (1 + (i % 3) * 0.5)}deg`,
-          }}
-        >
-          <span
-            className="anim-run pointer-events-none absolute inset-0 -z-10 rounded-full bg-gem-wash opacity-40 blur-md"
-            style={run("scene-glow", -i * 0.7, "ease-in-out", "6s")}
-            aria-hidden="true"
-          />
-          <div className="relative text-gem" style={{ width: 160, height: 64 }} aria-hidden="true">
+    {items.map(({ entry: [title, line, gem, over, nodes], index: i }) => (
+      <figure
+        key={title}
+        data-gem={gem}
+        data-float={i}
+        className="feature-float-item relative flex min-h-0 flex-col justify-center gap-0.5 overflow-hidden px-1"
+      >
+        <div className="feature-float-scene relative shrink-0 text-gem" aria-hidden="true">
+          <div className="feature-float-canvas relative" style={{ width: 160, height: 64 }}>
             <svg
               width={160}
               height={64}
@@ -259,13 +175,26 @@ export const FeatureFloats = () => (
             </svg>
             {over ? OVER[over] : null}
           </div>
-          <figcaption className="grid gap-0.5 pl-1">
-            <span className="font-heading text-lg leading-tight italic">{title}</span>
-            <span className="text-xs leading-snug text-muted-foreground">{line}</span>
-          </figcaption>
-        </figure>
-      );
-    })}
+        </div>
+        <figcaption className="grid gap-0.5">
+          <span className="truncate font-heading text-sm leading-tight italic">{title}</span>
+          <span className="line-clamp-2 text-micro leading-tight text-muted-foreground">{line}</span>
+        </figcaption>
+      </figure>
+    ))}
+  </div>
+);
+
+export const FeatureFloats = () => (
+  <section
+    aria-label="Easy to miss"
+    data-slot="feature-floats"
+    className="feature-floats feature-floats-stage pointer-events-none absolute inset-0 z-0 overflow-hidden"
+    style={{ ["--loop" as string]: "8s" }}
+  >
+    <h2 className="sr-only">Easy to miss</h2>
+    <FloatRail items={LEFT_FLOATS} side="left" />
+    <FloatRail items={RIGHT_FLOATS} side="right" />
   </section>
 );
 
