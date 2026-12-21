@@ -900,6 +900,29 @@
   font-size: 10px;
   line-height: 1rem;
 }
+.type-display {
+  font-family: var(--font-heading);
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+.type-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.type-mono-num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
+}
+.type-ui-label {
+  font-family: var(--font-sans);
+  font-weight: 500;
+}
 .studio-main {
   padding-top: 12vh;
 }

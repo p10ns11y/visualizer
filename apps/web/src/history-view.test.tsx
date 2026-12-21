@@ -1,9 +1,8 @@
-import { dayKey, type HistoryEvent } from "@p10ns11y/sdk";
+import { type HistoryEvent } from "@p10ns11y/sdk";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
-import { monthHeading } from "./features/history/model";
-import { HistoryView } from "./features/history/HistoryView";
+import { HistoryView } from "./archive/history/HistoryView";
 import type { Project } from "./lib/storage";
 
 vi.mock("./features/board/CanvasPane", () => ({
@@ -366,16 +365,8 @@ describe("history entry", () => {
     vi.unstubAllGlobals();
   });
 
-  it("opens the month from History and returns focus on Escape", async () => {
-    const user = userEvent.setup();
+  it("keeps the archived History tab unmounted from App", () => {
     render(<App />);
-    const history = screen.getByRole("button", { name: "History" });
-    await user.click(history);
-    const today = dayKey(new Date().toISOString());
-    expect(await screen.findByText("No history yet. Sessions are saved from now on.")).toBeTruthy();
-    expect(screen.getByRole("heading", { name: monthHeading(today) })).toBeTruthy();
-    await user.keyboard("{Escape}");
-    expect(screen.queryByRole("heading", { name: monthHeading(today) })).toBeNull();
-    expect(document.activeElement).toBe(history);
+    expect(screen.queryByRole("button", { name: "History" })).toBeNull();
   });
 });

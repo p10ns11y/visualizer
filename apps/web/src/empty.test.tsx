@@ -16,42 +16,49 @@ describe("first paint", () => {
     delete document.documentElement.dataset.theme;
   });
 
-  it("shows the board, two templates, the dock, and Settings", () => {
+  it("shows the clean start screen, two examples, the dock, and Settings without Model id", async () => {
+    const user = userEvent.setup();
     render(<App />);
-    expect(screen.getAllByRole("radio")).toHaveLength(2);
-    expect(screen.getByRole("radio", { name: "Website" })).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "Web app" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Run a harness" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Templates" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Boilerplates" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Kiln & Co\./ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Monthbook/ })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Deskline/ })).toBeNull();
     expect(screen.getByRole("textbox", { name: "Describe the idea" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Settings" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "How it works" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "Easy to miss" })).toBeTruthy();
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(document.querySelector("[data-chrome]")).toBeNull();
     expect(screen.queryByRole("complementary", { name: "Questions" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Settings" }));
+    expect(await screen.findByRole("radiogroup", { name: "Theme", hidden: true })).toBeTruthy();
+    expect(screen.queryByText("Model id")).toBeNull();
   });
 
-  it("Back keeps the board as a project that opens again from the start screen", async () => {
+  it("Back keeps the board as a project that resumes from a single Continue button on the start screen", async () => {
     const user = userEvent.setup();
     render(<App />);
     expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
     await user.click(screen.getByRole("button", { name: /Monthbook/ }));
     await user.click(screen.getByRole("button", { name: "Back to the start" }));
+    expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
+    const resume = screen.getByRole("button", { name: /Continue / });
+    expect((screen.getByRole("textbox", { name: "Describe the idea" }) as HTMLTextAreaElement).value).toBe("");
+    await user.click(resume);
+    expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
+    expect(document.querySelector("[data-chrome]")).not.toBeNull();
     const projects = screen.getByRole("complementary", { name: "Projects" });
     const open = within(within(projects).getByRole("region", { name: "In progress" })).getAllByRole(
       "button",
     )[0] as HTMLElement;
     expect(open.textContent).toMatch(/Web app/);
-    expect((screen.getByRole("textbox", { name: "Describe the idea" }) as HTMLTextAreaElement).value).toBe("");
-    await user.click(open);
-    expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
-    expect(document.querySelector("[data-chrome]")).not.toBeNull();
   });
 
-  it("hides and shows the projects list, and remembers the choice", async () => {
+  it("hides and shows the editor projects sidebar, and remembers the choice", async () => {
     const user = userEvent.setup();
     const first = render(<App />);
     await user.click(screen.getByRole("button", { name: /Monthbook/ }));
-    await user.click(screen.getByRole("button", { name: "Back to the start" }));
     await user.click(screen.getByRole("button", { name: "Hide projects" }));
     const rail = screen.getByRole("complementary", { name: "Projects" });
     expect(within(rail).queryByRole("region", { name: "In progress" })).toBeNull();
@@ -62,39 +69,32 @@ describe("first paint", () => {
     expect(screen.getByRole("region", { name: "In progress" })).toBeTruthy();
   });
 
-  it("Enter keeps the idea, picks no type, and hands focus to the type cards", async () => {
+  it("Enter keeps the idea and opens the board with an inferred type", async () => {
     const user = userEvent.setup();
     render(<App />);
     const field = screen.getByRole("textbox", { name: "Describe the idea" });
     await user.type(field, "personal finance app{Enter}");
-    expect((field as HTMLTextAreaElement).value).toBe("personal finance app");
-    await waitFor(() => expect(document.activeElement?.getAttribute("role")).toBe("radio"));
-    expect(screen.getAllByRole("radio").every((card) => card.getAttribute("aria-checked") !== "true")).toBe(true);
-    expect(screen.queryByText("Who is it for?")).toBeNull();
+    expect(document.querySelector("[data-chrome]")).not.toBeNull();
+    expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).text).toBe("personal finance app");
   });
 
-  it("Enter on a named type focuses that card without picking it", async () => {
+  it("Enter on a named type opens the board preserving the typed prompt", async () => {
     const user = userEvent.setup();
     render(<App />);
     const field = screen.getByRole("textbox", { name: "Describe the idea" });
     await user.type(field, "a bakery order web app{Enter}");
-    const card = screen.getByRole("radio", { name: "Web app" });
-    await waitFor(() => expect(document.activeElement).toBe(card));
-    expect(card.getAttribute("aria-checked")).not.toBe("true");
-    await user.click(card);
+    expect(document.querySelector("[data-chrome]")).not.toBeNull();
     expect(screen.getByRole("radio", { name: "Web app" }).getAttribute("aria-checked")).toBe("true");
     expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).text).toBe("a bakery order web app");
   });
 
-  it("preserves a typed prompt when picking a template or boilerplate", async () => {
+  it("New app in the editor sidebar returns to the start screen and focuses the prompt input", async () => {
     const user = userEvent.setup();
     render(<App />);
+    await user.click(screen.getByRole("button", { name: /Monthbook/ }));
+    await user.click(screen.getByRole("button", { name: "New app" }));
     const field = screen.getByRole("textbox", { name: "Describe the idea" });
-    await user.type(field, "Helios microgrid energy dashboard");
-    await user.click(screen.getByRole("button", { name: /Records service/ }));
-    expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).text).toBe(
-      "Helios microgrid energy dashboard",
-    );
+    await waitFor(() => expect(document.activeElement).toBe(field));
   });
 
   it("Enter on an example prompt opens that example", async () => {
@@ -122,7 +122,6 @@ describe("first paint", () => {
     expect(within(menu).queryByRole("button", { name: "Web app" })).toBeNull();
     await user.keyboard("{Escape}");
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a web app for tracking plants{Enter}");
-    await user.click(screen.getByRole("radio", { name: "Web app" }));
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
     expect(screen.queryByRole("dialog", { name: "Add" })).toBeNull();
     expect(screen.getByRole("radio", { name: "Web app" }).getAttribute("aria-checked")).toBe("true");
@@ -151,22 +150,10 @@ describe("first paint", () => {
     expect(screen.getByRole("radio", { name: "Just me" }).getAttribute("aria-checked")).toBe("false");
   });
 
-  it("starts a system from a boilerplate", async () => {
-    const user = userEvent.setup();
+  it("keeps Templates and Boilerplates archived off the start screen", () => {
     render(<App />);
-    expect(screen.getByRole("button", { name: /Static host/ })).toBeTruthy();
-    expect(screen.getByRole("button", { name: /Records service/ })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: /Records service/ }));
-    expect(document.querySelector("[data-chrome]")).not.toBeNull();
-    expect(screen.getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("Records API · Record store · Sessions")).toBeTruthy();
-    expect(screen.getByText("5 of 5 answered")).toBeTruthy();
-    expect(screen.getByRole("radio", { name: "A team" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByRole("radio", { name: "Records" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByRole("radio", { name: "Email" }).getAttribute("aria-checked")).toBe("true");
-    await user.click(screen.getByRole("button", { name: "Connections" }));
-    expect(screen.getByRole("button", { name: "Connections" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText("Records API · Record store · Sessions")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Static host/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Records service/ })).toBeNull();
   });
 
   it("restores the board when Undo follows Clear session", async () => {
@@ -197,40 +184,29 @@ describe("first paint", () => {
   it("returns to the opening screen from the board", async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole("radio", { name: "Web app" }));
+    await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a bakery order web app{Enter}");
     expect(screen.getByRole("button", { name: "Add" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Attach" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Back to the start" }));
     expect(document.querySelector("[data-chrome]")).toBeNull();
     expect(screen.getByRole("heading", { name: "What are you making?" })).toBeTruthy();
-    expect(screen.getAllByRole("radio")).toHaveLength(2);
+    expect(screen.getByRole("textbox", { name: "Describe the idea" })).toBeTruthy();
   });
 
-  it("opens a template whose canvas, code, preview, and questions match", async () => {
+  it("opens a worked example whose canvas, questions, and type switching match", async () => {
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole("radio", { name: "Website" }));
+    await user.click(screen.getByRole("button", { name: /Kiln & Co\./ }));
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
     expect(screen.getByText("4 of 4 answered")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "The public" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("radio", { name: "Nothing yet" }).getAttribute("aria-checked")).toBe("true");
     expect(screen.getByRole("radio", { name: "A page" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByText("Studio · One product · The work · The offer · The visit")).toBeTruthy();
-    await user.click(screen.getByRole("radio", { name: "Preview" }));
-    expect(screen.getByRole("region", { name: "Preview" })).toBeTruthy();
-    expect(screen.getByText("One product")).toBeTruthy();
-    expect(screen.getByText("The visit")).toBeTruthy();
-    await user.click(screen.getByRole("radio", { name: "Code" }));
-    const source = document.querySelector('[data-name="run-code"]')?.textContent ?? "";
-    expect(source).toContain("<header>Studio</header>");
-    expect(source).toContain("<section>The visit</section>");
-    await user.click(screen.getByRole("radio", { name: "Board" }));
     expect(screen.getByTestId("canvas")).toBeTruthy();
     await user.click(screen.getByRole("radio", { name: "Game" }));
     expect(screen.getByText("Who is it for?")).toBeTruthy();
     expect(screen.getByText("1 of 4 answered")).toBeTruthy();
-    expect(screen.queryByText(/One product/)).toBeNull();
   });
 
   it("applies the chosen theme on the document", async () => {

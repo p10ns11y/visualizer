@@ -10,6 +10,7 @@ import * as UI from "@/ui";
 import { BoardDock } from "./BoardDock";
 import { CanvasPane } from "./CanvasPane";
 import * as C from "./catalog";
+import { ProjectsSidebar } from "./ProjectsSidebar";
 import type { BoardState } from "./index";
 import { QuestionsSidebar } from "./QuestionsSidebar";
 import { RunView, frameLabels } from "./RunPreview";
@@ -45,7 +46,7 @@ export function BoardView({
     return startFlow.capabilities.profile === "mobile" ? (
       <MobileStartScreen board={board} flow={startFlow} />
     ) : (
-      <DesktopStartScreen board={board} flow={startFlow} openHarness={shell.openHarness} />
+      <DesktopStartScreen board={board} flow={startFlow} />
     );
   }
 
@@ -112,6 +113,20 @@ export function BoardView({
         {typeChoices(S.orderedTypes(state.text))}
       </section>
       <div className="flex min-h-0 flex-1 gap-3 max-md:flex-col">
+        {board.projects.length > 0 && !full ? (
+          <ProjectsSidebar
+            projects={board.projects}
+            gem={(t) => C.TYPE_GEM[t as S.AppType] ?? "pearl"}
+            onOpen={board.openProject}
+            onNew={() => {
+              board.leaveProject();
+              requestAnimationFrame(() => {
+                document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Describe the idea"]')?.focus();
+              });
+            }}
+            onRemove={board.forgetProject}
+          />
+        ) : null}
         <section
           data-slot="primary-content"
           className={cn(

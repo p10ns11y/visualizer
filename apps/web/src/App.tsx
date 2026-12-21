@@ -1,7 +1,6 @@
 import { startPhase } from "@p10ns11y/sdk";
 import { Fragment } from "react";
 import { useBoardSlice } from "@/features/board";
-import { useHistorySlice } from "@/features/history";
 import { useRunnerSlice } from "@/features/runner";
 import { useSettingsSlice } from "@/features/settings";
 import { useDeviceRole } from "@/lib/media";
@@ -11,7 +10,6 @@ import { activeFeature, type AppContext } from "@/shell/registry";
 export function App() {
   const role = useDeviceRole();
   const settings = useSettingsSlice();
-  const history = useHistorySlice();
   const runner = useRunnerSlice();
   const board = useBoardSlice();
 
@@ -27,7 +25,7 @@ export function App() {
     renderAgent: (p) => runner.renderPanel(board.state, role, board.onBoard, p),
   };
 
-  const features = [history.feature, runner.feature, board.feature, settings.feature].sort((a, b) => a.order - b.order);
+  const features = [runner.feature, board.feature, settings.feature].sort((a, b) => a.order - b.order);
   const phase = startPhase(board.state);
   const active = activeFeature(features, ctx);
 

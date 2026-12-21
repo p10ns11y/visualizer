@@ -22,31 +22,26 @@ export function MobileStartScreen({ flow }: { board: BoardState; flow: StartScre
         <GemDust />
         <div className="studio-center relative z-10 flex w-full max-w-md flex-col items-center gap-4">
           <div className="grid gap-1 text-center">
-            <h1 className="text-2xl tracking-tight text-balance">Current session</h1>
+            <h1 className="type-display text-2xl text-balance">Current session</h1>
             <p className="text-sm text-muted-foreground">Pick up the latest session right where you left off.</p>
           </div>
           <div data-slot="primary-content" className="flex w-full flex-col gap-3">
             {latest ? (
-              <UI.Card data-gem={gem} className="w-full border-border bg-card">
-                <UI.CardHeader className="gap-2">
-                  <div className="flex items-center justify-between gap-2">
-                    <UI.Badge variant="secondary" className="bg-gem-wash text-gem">
-                      {typeLabel}
-                    </UI.Badge>
-                    <span className="font-mono text-xs text-muted-foreground">
-                      {latest.done ? "Done" : "In progress"} · {ago(latest.updatedAt, Date.now())}
-                    </span>
-                  </div>
-                  <UI.CardTitle className="font-heading text-lg leading-snug">{latest.title}</UI.CardTitle>
-                  <UI.CardDescription>
-                    Full canvas editing opens on desktop. Mobile stays focused on your single latest session.
-                  </UI.CardDescription>
-                </UI.CardHeader>
-              </UI.Card>
+              <UI.SurfaceCard
+                gem={gem}
+                eyebrow={`${latest.done ? "Done" : "In progress"} · ${ago(latest.updatedAt, Date.now())}`}
+                title={latest.title}
+                description="Full canvas editing opens on desktop. Mobile stays focused on your single latest session."
+                badge={
+                  <UI.StatusPill gem={gem} dot>
+                    {typeLabel}
+                  </UI.StatusPill>
+                }
+              />
             ) : (
-              <UI.Empty className="w-full rounded-xl border border-border bg-card">
+              <UI.Empty className="w-full rounded-2xl border border-border bg-card">
                 <UI.EmptyHeader>
-                  <UI.EmptyTitle>No active session yet</UI.EmptyTitle>
+                  <UI.EmptyTitle className="type-display text-lg">No active session yet</UI.EmptyTitle>
                   <UI.EmptyDescription>
                     Start a session on desktop and your latest session will appear here.
                   </UI.EmptyDescription>

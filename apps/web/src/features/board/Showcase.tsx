@@ -1,5 +1,6 @@
 import { HandIcon, MousePointer2Icon, PenIcon } from "lucide-react";
 import { createElement, type CSSProperties, type ReactNode } from "react";
+import { MonoLabel } from "@/ui";
 import data from "./data/showcase.json";
 
 type Anim = [string, number?, string?, string?] | number | null | undefined;
@@ -124,7 +125,9 @@ export const ProductFlow = () => (
     className="product-flow relative z-10 grid w-full gap-2"
     style={{ ["--loop" as string]: "10s" }}
   >
-    <h2 className="text-center font-mono text-xs tracking-wide text-muted-foreground uppercase">How it works</h2>
+    <MonoLabel as="h2" className="text-center">
+      How it works
+    </MonoLabel>
     <ol className="product-flow-grid grid grid-cols-5 gap-2">
       {(data.steps as [string, string, string][]).map(([title, line, gem], i) => (
         <li

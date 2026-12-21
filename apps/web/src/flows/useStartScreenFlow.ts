@@ -45,10 +45,22 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
       }
       return;
     }
-    if (!trimmed) return focusType("");
+    if (!trimmed) {
+      const cards = [...(typesRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])];
+      if (cards.length > 0) return focusType("");
+      document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Describe the idea"]')?.focus();
+      return;
+    }
     const known = C.exampleMatchingPrompt(trimmed);
     const prompted = S.applyPrompt(state, text);
     if (known) return (setFace("board"), commit(C.applyWorkedExample(prompted.state, known.type)));
+    const cards = [...(typesRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])];
+    if (cards.length === 0) {
+      const inferred = S.orderedTypes(trimmed)[0] ?? "webApp";
+      setFace("board");
+      commit(S.applyPick(prompted.state, inferred, "human"));
+      return;
+    }
     commit(prompted);
     requestAnimationFrame(() => focusType(trimmed));
   }
