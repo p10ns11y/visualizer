@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visualizer — Interactive Architecture & Docs</title>
+    <meta
+      name="description"
+      content="Interactive architecture map, statechart lifecycles, runner sequence, handoff dataflow, one-page explainer, and guided story for Visualizer."
+    />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #fafafa;
+        --surface: #ffffff;
+        --surface-hover: #f4f4f5;
+        --border: #e4e4e7;
+        --text: #18181b;
+        --muted: #52525b;
+        --accent: #0f766e;
+        --accent-soft: #ccfbf1;
+        --accent-ink: #115e59;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #09090b;
+          --surface: #18181b;
+          --surface-hover: #27272a;
+          --border: #27272a;
+          --text: #f4f4f5;
+          --muted: #a1a1aa;
+          --accent: #2dd4bf;
+          --accent-soft: #134e4a;
+          --accent-ink: #99f6e4;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family:
+          ui-sans-serif,
+          system-ui,
+          -apple-system,
+          BlinkMacSystemFont,
+          "Segoe UI",
+          Roboto,
+          sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.55;
+      }
+      main {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 40px 20px 64px;
+      }
+      header {
+        margin-bottom: 32px;
+      }
+      .eyebrow {
+        font-size: 0.78rem;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent);
+        margin: 0 0 8px;
+      }
+      h1 {
+        font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+        line-height: 1.15;
+        margin: 0 0 12px;
+        letter-spacing: -0.02em;
+      }
+      .lead {
+        margin: 0;
+        max-width: 68ch;
+        color: var(--muted);
+        font-size: 1.02rem;
+      }
+      .top-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 18px;
+      }
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 7px 13px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        text-decoration: none;
+        font-size: 0.88rem;
+        font-weight: 500;
+      }
+      .pill:hover {
+        background: var(--surface-hover);
+        border-color: var(--accent);
+      }
+      .pill.primary {
+        background: var(--accent-soft);
+        border-color: transparent;
+        color: var(--accent-ink);
+      }
+      h2 {
+        font-size: 0.92rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin: 34px 0 14px;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+        gap: 14px;
+      }
+      .card {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        padding: 18px 20px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: inherit;
+        text-decoration: none;
+        transition:
+          border-color 0.15s ease,
+          background-color 0.15s ease,
+          transform 0.15s ease;
+      }
+      .card:hover {
+        border-color: var(--accent);
+        background: var(--surface-hover);
+        transform: translateY(-1px);
+      }
+      .card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .card-title {
+        font-size: 1.04rem;
+        font-weight: 650;
+      }
+      .badge {
+        font-size: 0.72rem;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent-ink);
+        white-space: nowrap;
+      }
+      .card p {
+        margin: 0;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      .fixture-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+      footer {
+        margin-top: 44px;
+        padding-top: 18px;
+        border-top: 1px solid var(--border);
+        font-size: 0.85rem;
+        color: var(--muted);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      footer a {
+        color: inherit;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">p10ns11y / visualizer</p>
+        <h1>Visualizer Interactive Architecture &amp; Walkthroughs</h1>
+        <p class="lead">
+          Repo-evidenced interactive diagrams, statecharts, one-page explainer, and guided story player
+          for Visualizer — the layer before the build.
+        </p>
+        <div class="top-links">
+          <a class="pill primary" href="architecture.html">Open Architecture Map &rarr;</a>
+          <a class="pill" href="explainer.html">One-Page Explainer</a>
+          <a class="pill" href="visualizer-story.stage.html">Guided Story Player</a>
+          <a class="pill" href="https://github.com/p10ns11y/visualizer">GitHub Repository</a>
+        </div>
+      </header>
+
+      <section aria-labelledby="diagrams-heading">
+        <h2 id="diagrams-heading">Interactive Diagrams</h2>
+        <div class="grid">
+          <a class="card" href="architecture.html">
+            <div class="card-head">
+              <span class="card-title">System Architecture</span>
+              <span class="badge">Architecture</span>
+            </div>
+            <p>
+              Thin surfaces, Excalidraw workspace, Core SDK, loopback/MCP CLI, ACP coordinator, and AG-UI SSE
+              with click-through drill-downs.
+            </p>
+          </a>
+
+          <a class="card" href="handoff-dataflow.html">
+            <div class="card-head">
+              <span class="card-title">Deterministic Handoff</span>
+              <span class="badge">Dataflow</span>
+            </div>
+            <p>
+              Excalidraw shapes and answers through <code>exportHandoff</code>, <code>stripVolatile</code>,
+              and canonical SHA-256 JSON to ACP or MCP.
+            </p>
+          </a>
+
+          <a class="card" href="runner-sequence.html">
+            <div class="card-head">
+              <span class="card-title">Runner &amp; AG-UI Approvals</span>
+              <span class="badge">Sequence</span>
+            </div>
+            <p>
+              Board UI, loopback server (<code>127.0.0.1</code>), ACP stdio harnesses, SSE streaming,
+              human approval gate, and 400/409 rejection paths.
+            </p>
+          </a>
+
+          <a class="card" href="statecharts-lifecycle.html">
+            <div class="card-head">
+              <span class="card-title">Workspace &amp; Board Statecharts</span>
+              <span class="badge">Lifecycle</span>
+            </div>
+            <p>
+              Formally verified <code>boardMachine</code> (<code>typePicked</code> guard) and
+              <code>workspaceUiMachine</code> (<code>chrome</code>, <code>zenQuiet</code>, <code>zenListening</code>).
+            </p>
+          </a>
+        </div>
+      </section>
+
+      <section aria-labelledby="walkthroughs-heading">
+        <h2 id="walkthroughs-heading">Explainer &amp; Story</h2>
+        <div class="grid">
+          <a class="card" href="explainer.html">
+            <div class="card-head">
+              <span class="card-title">How Visualizer Works</span>
+              <span class="badge">Explainer</span>
+            </div>
+            <p>
+              One-page product overview with embedded workflow and sequence diagrams, Desktop/Tablet/Mobile
+              capability matrix, and verification checklist.
+            </p>
+          </a>
+
+          <a class="card" href="visualizer-story.stage.html">
+            <div class="card-head">
+              <span class="card-title">Sketch to Coding-Agent Spec</span>
+              <span class="badge">Story Stage</span>
+            </div>
+            <p>
+              Interactive 3-step animated walkthrough across the architecture and handoff dataflow views
+              with playback scrubbing and video export.
+            </p>
+          </a>
+        </div>
+      </section>
+
+      <section aria-labelledby="fixtures-heading">
+        <h2 id="fixtures-heading">Excalidraw Fixtures &amp; Story SVGs</h2>
+        <div class="fixture-list">
+          <a class="pill" href="diagrams/excalidraw/visualizer-architecture.excalidraw">visualizer-architecture.excalidraw</a>
+          <a class="pill" href="diagrams/excalidraw/handoff-dataflow.excalidraw">handoff-dataflow.excalidraw</a>
+          <a class="pill" href="diagrams/excalidraw/runner-sequence.excalidraw">runner-sequence.excalidraw</a>
+          <a class="pill" href="diagrams/excalidraw/statecharts-lifecycle.excalidraw">statecharts-lifecycle.excalidraw</a>
+          <a class="pill" href="diagrams/visualizer-story-light.svg">visualizer-story-light.svg</a>
+          <a class="pill" href="diagrams/visualizer-story-dark.svg">visualizer-story-dark.svg</a>
+        </div>
+      </section>
+
+      <footer>
+        <span>Published from <code>docs/</code> on GitHub Pages.</span>
+        <span>
+          <a href="https://github.com/p10ns11y/visualizer/blob/main/docs/ARCHITECTURE.md">ARCHITECTURE.md</a>
+          &middot;
+          <a href="https://github.com/p10ns11y/visualizer/blob/main/docs/RUNNER.md">RUNNER.md</a>
+          &middot;
+          <a href="https://github.com/p10ns11y/visualizer/blob/main/DESIGN.md">DESIGN.md</a>
+        </span>
+      </footer>
+    </main>
+  </body>
+</html>
