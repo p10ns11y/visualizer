@@ -14,109 +14,18 @@ const WIDTHS = [
 const THEMES = ["light", "dark"] as const;
 const MOTIONS = ["no-preference", "reduce"] as const;
 
-const POPULATED_HISTORY = {
-  days: {
-    "2026-12-03": [
-      {
-        id: "runner:t-1:r-1",
-        source: "runner",
-        kind: "session",
-        start: "2026-12-03T09:15:00.000Z",
-        end: "2026-12-03T09:42:00.000Z",
-        title: "Scaffold studio landing page",
-        agent: "claude",
-        status: "finished",
-        important: false,
-        links: [],
-      },
-    ],
-    "2026-12-09": [
-      {
-        id: "runner:t-2:r-1",
-        source: "runner",
-        kind: "session",
-        start: "2026-12-09T13:10:00.000Z",
-        end: "2026-12-09T13:35:00.000Z",
-        title: "Audit calendar keyboard navigation",
-        agent: "gemini",
-        status: "finished",
-        important: true,
-        importantWhy: ["decision"],
-        links: [],
-      },
-      {
-        id: "decision:d-1",
-        source: "decision",
-        kind: "decision",
-        start: "2026-12-09T14:00:00.000Z",
-        title: "Use semantic gem tokens only",
-        status: "approved",
-        pinned: true,
-        important: true,
-        links: [],
-      },
-    ],
-    "2026-12-16": [
-      {
-        id: "runner:t-3:r-1",
-        source: "runner",
-        kind: "session",
-        start: "2026-12-16T10:05:00.000Z",
-        end: "2026-12-16T10:28:00.000Z",
-        title: "Refine Monthbook budget layout",
-        agent: "grok",
-        status: "finished",
-        important: false,
-        links: [],
-      },
-      {
-        id: "note:n-1",
-        source: "note",
-        kind: "note",
-        start: "2026-12-16T11:20:00.000Z",
-        title: "Check narrow viewport targets",
-        important: false,
-        links: [],
-      },
-    ],
-    "2026-12-18": [
-      {
-        id: "pulse:p-1",
-        source: "pulse",
-        kind: "pulse",
-        start: "2026-12-18T08:30:00.000Z",
-        title: "Weekly release readiness check",
-        status: "ok",
-        important: false,
-        links: [],
-      },
-    ],
-  },
-  partial: [],
-};
-
-const EMPTY_HISTORY = {
-  days: {},
-  partial: [{ source: "runner", reason: "history is missing" }],
-};
-
 type RouteDef = {
-  id: "board" | "history" | "history-populated" | "layout";
+  id: "board" | "layout";
   path: string;
-  fixture?: "empty" | "populated";
 };
 
 const ROUTES: readonly RouteDef[] = [
   { id: "board", path: "/" },
-  { id: "history", path: "/#history/month/2026-12-01", fixture: "empty" },
-  { id: "history-populated", path: "/#history/month/2026-12-01", fixture: "populated" },
   { id: "layout", path: "/layout-fixture.html" },
 ];
 
 const TRACKED_AXE: Record<RouteDef["id"], ReadonlySet<string>> = {
   board: new Set(),
-  history: new Set(),
-  "history-populated": new Set(),
   layout: new Set(),
 };
 
@@ -133,32 +42,23 @@ for (const route of ROUTES) {
           const ratio = viewport.width >= 1024 ? 0.55 : 0.65;
           await expectInFirstViewport(page, "[data-slot='primary-content']", ratio);
           await expectNoHorizontalOverflow(page);
-          if (route.id === "board") await expectStartScreenFits(page);
+          if (route.id === "board") {
+            await expectStartScreenFits(page);
+            await expect(page.getByRole("button", { name: "History" })).toHaveCount(0);
+          }
           await expectAtMostOnePrimaryCta(page);
           await expectNoInitialFocusRing(page);
           await expectWcag(page, route.id);
           if (motion === "reduce") await expectInstantMotion(page);
           if (route.id === "layout") await expectLayoutGeometry(page, viewport.width);
-          if (route.id === "history" || route.id === "history-populated") {
-            await expectPairedNav(page);
-            await expectSharedLeftEdge(page, [
-              "header",
-              "[data-slot='toolbar-row']",
-              "[data-slot='filter-bar']",
-              "[data-slot='view-shell-content']",
-            ]);
-          }
           if (motion === "no-preference" && process.env.UI_SCREENSHOTS) {
             const dir = process.env.UI_SCREENSHOTS;
             mkdirSync(dir, { recursive: true });
             const tag = viewport.width === 1280 ? `${viewport.width}x${viewport.height}` : `${viewport.width}`;
             await page.screenshot({ path: path.join(dir, `pr1-${route.id}-${theme}-${tag}.png`) });
           }
-          if (route.id === "layout" || route.id === "history" || route.id === "history-populated") {
-            await expectOpenFiltersStillFit(
-              page,
-              route.id === "layout" ? "[data-slot='section-header']" : "#history-period",
-            );
+          if (route.id === "layout") {
+            await expectOpenFiltersStillFit(page, "[data-slot='section-header']");
           }
           if (viewport.width <= 599) {
             await page.waitForFunction(() => {
@@ -192,18 +92,20 @@ for (const theme of THEMES) {
     });
   }
 
-  test(`board ${theme} 1280x800 with ProjectsSidebar open`, async ({ page }) => {
+  test(`board ${theme} 1280x800 returning user shows Continue without Start Screen sidebar`, async ({ page }) => {
     await openRoute(page, { id: "board", path: "/" }, theme, "no-preference", { width: 1280, height: 800 });
     await page.getByRole("button", { name: "Monthbook" }).click();
-    await page.getByRole("button", { name: "Back to the start" }).click();
     await expect(page.getByRole("complementary", { name: "Projects" })).toBeVisible();
+    await page.getByRole("button", { name: "Back to the start" }).click();
+    await expect(page.getByRole("complementary", { name: "Projects" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Continue / })).toBeVisible();
     await expectNoHorizontalOverflow(page);
-    await expectStartScreenFits(page, { sidebarOpen: true });
+    await expectStartScreenFits(page);
     await expectWcag(page, "board");
     if (process.env.UI_SCREENSHOTS) {
       const dir = process.env.UI_SCREENSHOTS;
       mkdirSync(dir, { recursive: true });
-      await page.screenshot({ path: path.join(dir, `pr1-board-${theme}-1280x800-sidebar.png`) });
+      await page.screenshot({ path: path.join(dir, `pr1-board-${theme}-1280x800-returning.png`) });
     }
   });
 }
@@ -220,23 +122,8 @@ async function openRoute(
   }, theme);
   await page.emulateMedia({ colorScheme: theme, reducedMotion: motion });
   await page.setViewportSize(viewport);
-  if (route.fixture) {
-    const body = JSON.stringify(route.fixture === "populated" ? POPULATED_HISTORY : EMPTY_HISTORY);
-    await page.route("**/runner/history?**", async (req) => {
-      await req.fulfill({ status: 200, contentType: "application/json", body });
-    });
-  }
   await page.goto(route.path);
   await page.evaluate(() => document.fonts.ready);
-  if (route.fixture === "empty") {
-    await page.getByText("No history yet. Sessions are saved from now on.").waitFor();
-  } else if (route.fixture === "populated") {
-    await page
-      .getByText("Loading history…")
-      .waitFor({ state: "detached" })
-      .catch(() => undefined);
-    await page.locator("[data-slot='primary-content'] button").first().waitFor();
-  }
 }
 
 async function expectInFirstViewport(page: Page, selector: string, maxRatio: number) {
@@ -315,15 +202,16 @@ async function expectStartScreenFits(page: Page, options?: { sidebarOpen?: boole
         ["templates", types],
       ] as const
     ).flatMap(([name, box]) => (box && (box.top < -1 || box.bottom > viewportHeight + 1) ? [name] : []));
-    const headingsVisible = ["Templates", "Boilerplates"].every((label) => {
-      const h = [...document.querySelectorAll<HTMLElement>("[aria-label='App type'] h2")].find(
-        (n) => n.textContent?.trim() === label,
-      );
+    const howItWorksVisible = (() => {
+      const h = document.querySelector<HTMLElement>("[aria-label='How it works']");
       if (!h) return false;
       const st = getComputedStyle(h);
       const r = h.getBoundingClientRect();
       return st.display !== "none" && st.visibility !== "hidden" && r.width > 0 && r.height > 0;
-    });
+    })();
+    const archivedControlsPresent =
+      document.querySelector("[aria-label='App type']") !== null ||
+      [...document.querySelectorAll("button")].some((b) => b.textContent?.trim() === "Run a harness");
     const surface = document.querySelector<HTMLElement>("[data-surface-profile]");
     const surfaceProfile = surface?.dataset.surfaceProfile ?? null;
     const canEnterWorkspace = surface?.dataset.canEnterWorkspace ?? null;
@@ -339,7 +227,8 @@ async function expectStartScreenFits(page: Page, options?: { sidebarOpen?: boole
       floatCollisions,
       floatClipped,
       clipped,
-      headingsVisible,
+      howItWorksVisible,
+      archivedControlsPresent,
       surfaceProfile,
       canEnterWorkspace,
       visibleFloats: floats.length,
@@ -362,7 +251,8 @@ async function expectStartScreenFits(page: Page, options?: { sidebarOpen?: boole
   if (measured.width >= 768) {
     expect(measured.surfaceProfile).toBe("desktop");
     expect(measured.canEnterWorkspace).toBe("true");
-    expect(measured.headingsVisible, "Templates and Boilerplates headings must remain visible").toBe(true);
+    expect(measured.howItWorksVisible, "How it works strip must remain visible").toBe(true);
+    expect(measured.archivedControlsPresent, "Archived Templates/Boilerplates/Run a harness stay hidden").toBe(false);
   } else {
     expect(measured.surfaceProfile).toBe("mobile");
     expect(measured.canEnterWorkspace).toBe("false");

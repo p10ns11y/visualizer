@@ -1,4 +1,3 @@
-import { applyModel } from "@p10ns11y/sdk";
 import { SettingsIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import { THEME_KEY, applyTheme, loadTheme, resolvedAppearance, type ThemeChoice } from "@/lib/storage";
@@ -13,9 +12,7 @@ const THEMES = [
 
 type SettingsProps = {
   theme: ThemeChoice;
-  model: string;
   onTheme: (t: ThemeChoice) => void;
-  onModel: (m: string) => void;
 };
 
 export const Settings = (p: SettingsProps) => (
@@ -32,15 +29,6 @@ export const Settings = (p: SettingsProps) => (
         <span className="text-sm font-medium">Theme</span>
         <UI.Segmented label="Theme" value={p.theme} options={THEMES} onChange={p.onTheme} className="w-full" />
       </div>
-      <UI.Field>
-        <UI.FieldLabel>Model id</UI.FieldLabel>
-        <UI.Input
-          value={p.model === "unset" ? "" : p.model}
-          placeholder="unset"
-          onChange={(e) => p.onModel(e.target.value)}
-        />
-        <UI.FieldDescription>Written into the handoff.</UI.FieldDescription>
-      </UI.Field>
     </UI.DialogContent>
   </UI.Dialog>
 );
@@ -75,14 +63,7 @@ export function useSettingsSlice() {
   const feature: FeatureDef = {
     id: "settings",
     order: 90,
-    headerEnd: (ctx) => (
-      <Settings
-        theme={theme}
-        model={ctx.state.model}
-        onTheme={choose}
-        onModel={(m) => ctx.commit(applyModel(ctx.state, m))}
-      />
-    ),
+    headerEnd: () => <Settings theme={theme} onTheme={choose} />,
   };
   return { appearance, feature };
 }

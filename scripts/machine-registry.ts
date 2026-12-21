@@ -3,7 +3,7 @@ import { coordinatorMachine } from "../packages/runner/src/coordinatorMachine.ts
 import { boardMachine } from "../packages/sdk/src/machine.ts";
 import { boardSessionMachine } from "../apps/web/src/features/board/boardSessionMachine.ts";
 import { webMcpAskMachine } from "../apps/web/src/features/board/webMcpAskMachine.ts";
-import { historyLoaderMachine } from "../apps/web/src/features/history/historyLoaderMachine.ts";
+import { historyLoaderMachine } from "../apps/web/src/archive/history/historyLoaderMachine.ts";
 import { runnerPanelMachine } from "../apps/web/src/features/runner/runnerPanelMachine.ts";
 
 export type MachineRegistration = {
@@ -41,8 +41,8 @@ export const machineRegistry: MachineRegistration[] = [
   {
     id: "historyLoader",
     config: historyLoaderMachine,
-    rulesPath: "apps/web/src/features/history/historyLoaderMachine.rules.json",
-    testPath: "apps/web/src/features/history/historyLoaderMachine.test.ts",
+    rulesPath: "apps/web/src/archive/history/historyLoaderMachine.rules.json",
+    testPath: "apps/web/src/archive/history/historyLoaderMachine.test.ts",
   },
   {
     id: "runnerPanel",

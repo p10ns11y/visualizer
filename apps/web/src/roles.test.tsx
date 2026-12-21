@@ -212,7 +212,7 @@ describe("voice confirmation on screen", () => {
     const user = userEvent.setup();
     render(<App />);
     sessionStorage.clear();
-    await user.click(screen.getByRole("radio", { name: "Web app" }));
+    await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a budget web app{Enter}");
     const box = screen.getByRole("textbox", { name: "Tell the board" });
     await user.type(box, "Totals at the top{Enter}");
     await waitFor(() => expect(box.textContent?.trim()).toBe(""));

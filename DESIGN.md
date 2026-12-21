@@ -8,7 +8,11 @@ All visual tokens live in `apps/web/src/index.css`. Components consume semantic 
 
 - **Semantic surfaces, ink & accent:** Light (`:root`) maps warm paper (`--background`), elevated card (`--card`), warm ink (`--foreground`), muted ink (`--muted-foreground`), a single deep-teal primary (`--primary`), soft teal wash (`--accent`), destructive (`--destructive`), border/input (`--border`, `--input`), and focus ring (`--ring`). Dark (`.dark`) remaps every token onto dark warm surfaces with light teal `--primary`. `--ui-*` variables mirror the palette for `@ui-sdk/core/web.css`.
 - **12 gem tokens:** `pearl`, `topaz`, `aquamarine`, `sapphire`, `citrine`, `emerald`, `amethyst`, `garnet`, `peridot`, `ruby`, `onyx`, `rosequartz` (each defines `--gem-<name>` and `--gem-<name>-light`). Set `data-gem="<name>"` on a container and style with `bg-gem-wash`, `text-gem`, `border-gem`. Phase chrome uses `data-phase` / `data-flow` with `text-phase`, `bg-phase-wash`, `border-phase`.
-- **Typography:** Headings (`h1`, `h2`) use `--font-heading` (`Newsreader Variable`); UI copy uses `--font-sans` (`Inter Variable`); code, IDs, and stage badges use `--font-mono` (`JetBrains Mono Variable`).
+- **Typography (4 calibrated voices):**
+  - **Display Serif (`--font-heading`, `Newsreader Variable` / `Iowan Old Style`):** weight `400`–`500` (never `700`), `-0.02em` tracking, tight `1.05`–`1.15` line-height for page headings (`h1`) and card titles (`h2`). Utility: `.type-display`.
+  - **UI Sans (`--font-sans`, `Inter Variable`):** weight `400` for body copy, `500` for controls/buttons/pills; `-0.011em` light / `0.012em` dark. Utility: `.type-ui-label`.
+  - **Mono Labels (`--font-mono`, `JetBrains Mono Variable`):** weight `400`–`500`, uppercase, `+0.07em` tracking (`0.72rem`) for section kickers and status labels. Utility: `.type-eyebrow` / `MonoLabel`.
+  - **Mono Data & Code (`--font-mono`, `JetBrains Mono Variable`):** weight `400`–`500` with `font-variant-numeric: tabular-nums` for readouts, timestamps, diffs, JSON, and code. Utility: `.type-mono-num`.
 - **Strict token rules:**
   - Never write raw hex color literals (`#...`) in `apps/web/src/**` outside `apps/web/src/index.css`.
   - Meet WCAG AA contrast in both light and dark themes: at least `4.5:1` for normal text and `3:1` for large text, UI controls, and focus indicators.
@@ -32,6 +36,7 @@ All UI controls, layout primitives, and `@ui-sdk/react` bindings sit behind a si
 ### Installed Primitives (`@/ui`)
 
 - **Controls & feedback:** `Alert`, `Badge`, `Button`, `Card`, `Collapsible`, `Dialog`, `Empty`, `Field`, `FileInput`, `Input`, `Popover`, `Radio`, `Separator`, `SwitchField`, `Textarea`, `Toggle`, `ToggleGroup`, `TokenInput`, `TriggerMenu`, `ChoiceGroup` / `ChoiceItem`, `Segmented`.
+- **Observatory & surface primitives:** `MonoLabel`, `StatusPill`, `SurfaceCard`, `MetricReadout`, `ErrorFallbackCard`.
 - **Layout:** `ViewShell`, `ToolbarRow`, `FilterBar`, `SectionHeader`, `Stack`, `Inline` (`SpaceToken = 1 | 2 | 3 | 4 | 5 | 6 | 8`).
 - **Agent bridge:** `createAgent`, `registerTools`, `createTokenInputController`.
 
