@@ -245,4 +245,48 @@ describe("first paint", () => {
     await user.click(within(theme).getByRole("radio", { name: "System", hidden: true }));
     expect(document.documentElement.dataset.theme).toBeUndefined();
   });
+
+  it("locks mobile to the single latest session without new-session or Surface 2 entry", () => {
+    const prevWidth = window.innerWidth;
+    Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    try {
+      const first = render(<App />);
+      const surface = document.querySelector("[data-surface-profile]");
+      expect(surface?.getAttribute("data-surface-profile")).toBe("mobile");
+      expect(surface?.getAttribute("data-can-enter-workspace")).toBe("false");
+      expect(surface?.getAttribute("data-can-start-new-session")).toBe("false");
+      expect(screen.getByText("No active session yet")).toBeTruthy();
+      expect(screen.queryByRole("textbox", { name: "Describe the idea" })).toBeNull();
+      expect(screen.queryByRole("radio", { name: "Website" })).toBeNull();
+      first.unmount();
+
+      localStorage.setItem(
+        "visualizer:projects:v1",
+        JSON.stringify([
+          {
+            id: "older",
+            title: "Older draft",
+            type: "website",
+            done: false,
+            updatedAt: Date.now() - 120_000,
+            snapshot: { ...emptySnapshot(), text: "Older draft", type: "website" },
+          },
+          {
+            id: "latest",
+            title: "Helios microgrid control",
+            type: "webApp",
+            done: false,
+            updatedAt: Date.now() - 5_000,
+            snapshot: { ...emptySnapshot(), text: "Helios microgrid control", type: "webApp" },
+          },
+        ]),
+      );
+      render(<App />);
+      expect(screen.getByText("Helios microgrid control")).toBeTruthy();
+      expect(screen.queryByText("Older draft")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Back to the start" })).toBeNull();
+    } finally {
+      Object.defineProperty(window, "innerWidth", { configurable: true, value: prevWidth });
+    }
+  });
 });

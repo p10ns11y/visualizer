@@ -1,0 +1,87 @@
+import * as S from "@p10ns11y/sdk";
+import { useRef, type RefObject } from "react";
+import * as C from "@/features/board/catalog";
+import type { BoardState } from "@/features/board";
+import type { Project } from "@/lib/storage";
+
+const noEx = (s: S.Snapshot): S.Snapshot => ({ ...s, items: s.items.filter((i) => !i.id.startsWith("ex-")) });
+
+export type StartScreenFlow = {
+  capabilities: S.SurfaceCapabilities;
+  latestSession: Project | undefined;
+  typesRef: RefObject<HTMLElement | null>;
+  advanceIdea: (text: string) => void;
+  pickTemplate: (type: S.AppType, by: S.Actor) => void;
+  pickBoilerplate: (name: string) => void;
+  pickWorkedExample: (type: S.AppType) => void;
+};
+
+export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): StartScreenFlow {
+  const { state, commit, setFace, setStatus } = board;
+  const typesRef = useRef<HTMLElement>(null);
+  const capabilities = S.capabilitiesFor({
+    role,
+    width: typeof window === "undefined" ? undefined : window.innerWidth,
+  });
+  const latestSession = [...board.projects].sort((a, b) => b.updatedAt - a.updatedAt)[0];
+
+  const focusType = (text: string) => {
+    const label = S.TYPE_LABEL[S.orderedTypes(text)[0] ?? "website"];
+    const cards = [...(typesRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])];
+    (cards.find((n) => n.textContent?.includes(label)) ?? cards[0])?.focus();
+  };
+
+  function advanceIdea(text: string) {
+    const trimmed = text.replace(/\s+/g, " ").trim();
+    if (state.type) {
+      if (trimmed) commit(S.applyPrompt(state, text));
+      document.querySelector<HTMLElement>(".sidebar .choice, .sidebar .actions .primary")?.focus();
+      return;
+    }
+    if (!capabilities.canEnterWorkspace) {
+      if (trimmed) {
+        commit(S.applyPrompt(state, text));
+        setStatus("Saved on this device. Open on desktop to enter the workspace.");
+      }
+      return;
+    }
+    if (!trimmed) return focusType("");
+    const known = C.exampleMatchingPrompt(trimmed);
+    const prompted = S.applyPrompt(state, text);
+    if (known) return (setFace("board"), commit(C.applyWorkedExample(prompted.state, known.type)));
+    commit(prompted);
+    requestAnimationFrame(() => focusType(trimmed));
+  }
+
+  function pickTemplate(type: S.AppType, by: S.Actor) {
+    if (!capabilities.canEnterWorkspace) return;
+    setFace("board");
+    commit(
+      !state.type && (type === "website" || type === "webApp")
+        ? C.applyRunnable(noEx(state), type)
+        : S.applyPick(state, type, by),
+    );
+  }
+
+  function pickBoilerplate(name: string) {
+    if (!capabilities.canEnterWorkspace) return;
+    setFace("board");
+    commit(C.applyInfra(noEx(state), name));
+  }
+
+  function pickWorkedExample(type: S.AppType) {
+    if (!capabilities.canEnterWorkspace) return;
+    setFace("board");
+    commit(C.applyWorkedExample(state, type));
+  }
+
+  return {
+    capabilities,
+    latestSession,
+    typesRef,
+    advanceIdea,
+    pickTemplate,
+    pickBoilerplate,
+    pickWorkedExample,
+  };
+}

@@ -490,6 +490,10 @@
     {
       "id": "INV-019",
       "statement": "Surface 1 enforces one-viewport fit, zero horizontal overflow, `<= 1` visible primary CTA, `44×44 px` touch targets on `<= 599px` viewports, WCAG AA contrast in light and dark themes, and semantic tokens in `apps/web/src/index.css` only."
+    },
+    {
+      "id": "INV-020",
+      "statement": "`capabilitiesFor` selects `desktop`, `tablet`, or `mobile` from device role and viewport width: `desktop` enables full studio and agent telemetry, `tablet` enables pen-first canvas workspace entry (`penFirstCanvas = true`), and `mobile` focuses Surface 1 on the single latest session (`canEnterWorkspace = false`, `canStartNewSession = false`, `showLatestSessionOnly = true`)."
     }
   ]
 }

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { applyPick, applyPrompt } from "../../packages/sdk/src/apply.ts";
+import { capabilitiesFor } from "../../packages/sdk/src/capabilities.ts";
 import { orderedTypes } from "../../packages/sdk/src/catalog.ts";
 import { startPhase } from "../../packages/sdk/src/phase.ts";
 import { emptySnapshot } from "../../packages/sdk/src/types.ts";
@@ -37,5 +38,17 @@ describe("BDD Surface 1 start screen (empty -> drafting -> pick)", () => {
 
     assert.equal(startPhase(finalState), "picked");
     assert.equal(finalState.text, templateIdea);
+  });
+
+  it("Given a mobile viewport When resolving surface capabilities Then workspace entry is disabled while desktop enables it", () => {
+    const mobile = capabilitiesFor({ role: "mobile", width: 390 });
+    assert.equal(mobile.profile, "mobile");
+    assert.equal(mobile.canEnterWorkspace, false);
+    assert.equal(mobile.showTemplates, false);
+
+    const desktop = capabilitiesFor({ role: "desktop", width: 1280 });
+    assert.equal(desktop.profile, "desktop");
+    assert.equal(desktop.canEnterWorkspace, true);
+    assert.equal(desktop.showTemplates, true);
   });
 });

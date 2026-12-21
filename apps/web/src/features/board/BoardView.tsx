@@ -1,21 +1,20 @@
 import * as S from "@p10ns11y/sdk";
 import { PlusIcon } from "lucide-react";
-import { useRef, useState } from "react";
+import { useState } from "react";
+import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { downloadText, useMedia } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import type { AppContext } from "@/shell/registry";
+import { DesktopStartScreen, MobileStartScreen } from "@/surfaces";
 import * as UI from "@/ui";
 import { BoardDock } from "./BoardDock";
 import { CanvasPane } from "./CanvasPane";
 import * as C from "./catalog";
 import type { BoardState } from "./index";
-import { ProjectsSidebar } from "./ProjectsSidebar";
 import { QuestionsSidebar } from "./QuestionsSidebar";
 import { RunView, frameLabels } from "./RunPreview";
-import { FeatureFloats, GemDust, ProductFlow } from "./Showcase";
 
 const clamp = (v: number) => Math.min(440, Math.max(320, v));
-const noEx = (s: S.Snapshot): S.Snapshot => ({ ...s, items: s.items.filter((i) => !i.id.startsWith("ex-")) });
 const pruneFiles = (s: S.Snapshot): S.Snapshot => {
   const used = new Set(s.items.flatMap((i) => (i.kind === "image" && i.file ? [i.file] : [])));
   const files = Object.fromEntries(Object.entries(s.files).filter(([id]) => used.has(id)));
@@ -29,8 +28,6 @@ const FACES = [
 const SHEET_NAMES: Record<string, string> = { app: "App", system: "System", connections: "Connections" };
 const RADIO_CLS =
   "group/type flex h-auto w-auto shrink-0 border border-border bg-card text-left text-sm text-foreground outline-none transition-colors duration-200 ease-(--ease-gem) hover:border-gem focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:border-gem data-checked:bg-gem-wash [&_svg]:text-gem";
-const PLATE_CLS =
-  "h-auto flex-col items-stretch gap-2 rounded-xl border bg-card p-2.5 text-left text-sm font-normal whitespace-normal transition-colors duration-200 ease-(--ease-gem) hover:border-gem hover:bg-card";
 
 export function BoardView({
   board,
@@ -40,43 +37,26 @@ export function BoardView({
   shell: Pick<AppContext, "role" | "appearance" | "openHarness" | "renderAgent">;
 }) {
   const { state, setState, commit, panel, agentFull, setAgentFull, face, setFace } = board;
-  const typesRef = useRef<HTMLElement>(null);
+  const startFlow = useStartScreenFlow(board, shell.role);
   const narrow = useMedia("(max-width: 720px)");
   const [sidebarPx, setSidebarPx] = useState(() => clamp(Math.round(window.innerWidth * 0.38)));
 
-  const focusType = (text: string) => {
-    const label = S.TYPE_LABEL[S.orderedTypes(text)[0] ?? "website"];
-    const cards = [...(typesRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])];
-    (cards.find((n) => n.textContent?.includes(label)) ?? cards[0])?.focus();
-  };
-
-  function advanceIdea(text: string) {
-    const trimmed = text.replace(/\s+/g, " ").trim();
-    if (state.type) {
-      if (trimmed) commit(S.applyPrompt(state, text));
-      document.querySelector<HTMLElement>(".sidebar .choice, .sidebar .actions .primary")?.focus();
-      return;
-    }
-    if (!trimmed) return focusType("");
-    const known = C.exampleMatchingPrompt(trimmed);
-    const prompted = S.applyPrompt(state, text);
-    if (known) return (setFace("board"), commit(C.applyWorkedExample(prompted.state, known.type)));
-    commit(prompted);
-    requestAnimationFrame(() => focusType(trimmed));
+  if (!state.type) {
+    return startFlow.capabilities.profile === "mobile" ? (
+      <MobileStartScreen board={board} flow={startFlow} />
+    ) : (
+      <DesktopStartScreen board={board} flow={startFlow} openHarness={shell.openHarness} />
+    );
   }
 
-  const typeChoices = (list: S.AppType[], gallery: boolean) => (
+  const typeChoices = (list: S.AppType[]) => (
     <UI.ChoiceGroup
-      className={gallery ? "grid-cols-2" : "flex flex-row gap-2 overflow-x-auto pb-0.5"}
+      className="flex flex-row gap-2 overflow-x-auto pb-0.5"
       value={state.type ?? null}
       aria-label="What are you making?"
       onChoose={(v, by) => {
         setFace("board");
-        commit(
-          !state.type && (v === "website" || v === "webApp")
-            ? C.applyRunnable(noEx(state), v)
-            : S.applyPick(state, v, by),
-        );
+        commit(S.applyPick(state, v, by));
       }}
     >
       {list.map((type) => (
@@ -86,17 +66,14 @@ export function BoardView({
           data-gem={C.TYPE_GEM[type]}
           aria-labelledby={`type-${type}-name`}
           aria-describedby={`type-${type}-line`}
-          className={cn(
-            RADIO_CLS,
-            gallery ? "flex-col gap-2 rounded-xl p-2.5" : "h-9 items-center gap-2 rounded-full px-3",
-          )}
+          className={cn(RADIO_CLS, "h-9 items-center gap-2 rounded-full px-3")}
         >
-          {gallery ? <C.Thumb type={type} /> : <C.TypeIcon type={type} />}
-          <span className={gallery ? "grid gap-0.5 px-1 pb-1" : "contents"}>
+          <C.TypeIcon type={type} />
+          <span className="contents">
             <span className="font-medium whitespace-nowrap" id={`type-${type}-name`}>
               {S.TYPE_LABEL[type]}
             </span>
-            <span className={gallery ? "text-xs text-muted-foreground" : "sr-only"} id={`type-${type}-line`}>
+            <span className="sr-only" id={`type-${type}-line`}>
               {C.TYPE_LINE[type]}
             </span>
           </span>
@@ -104,103 +81,6 @@ export function BoardView({
       ))}
     </UI.ChoiceGroup>
   );
-
-  if (!state.type) {
-    const sug = state.suggestions.type;
-    return (
-      <div className="flex min-h-0 flex-1 gap-3 max-md:flex-col">
-        {board.projects.length > 0 ? (
-          <ProjectsSidebar
-            projects={board.projects}
-            gem={(t) => C.TYPE_GEM[t as S.AppType] ?? "pearl"}
-            onOpen={board.openProject}
-            onNew={board.leaveProject}
-            onRemove={board.forgetProject}
-          />
-        ) : null}
-        <main className="studio-start @container relative -mx-3 flex min-h-0 flex-1 flex-col items-center overflow-x-hidden overflow-y-auto px-3">
-          <GemDust />
-          <FeatureFloats />
-          <div className="studio-center relative z-10 flex w-full max-w-3xl flex-col items-center gap-5">
-            <div className="studio-hero flex w-full max-w-2xl flex-col items-center gap-4">
-              <div className="grid gap-1 text-center">
-                <h1 className="text-3xl tracking-tight text-balance sm:text-4xl">What are you making?</h1>
-                <p className="studio-lead text-sm text-muted-foreground">
-                  Describe it in a sentence, or start from an example.
-                </p>
-              </div>
-              <div data-slot="primary-content" className="flex w-full flex-col items-center gap-3">
-                <BoardDock board={board} studio onAdvance={advanceIdea} />
-                <UI.Button variant="outline" className="bg-card" onClick={shell.openHarness}>
-                  Run a harness
-                </UI.Button>
-                <div className="studio-examples flex flex-wrap justify-center gap-1.5">
-                  {C.WORKED_EXAMPLES.map((ex) => (
-                    <UI.Button
-                      key={ex.type}
-                      variant="outline"
-                      size="sm"
-                      data-gem={C.TYPE_GEM[ex.type]}
-                      className="rounded-full bg-card px-2.5 [&_svg]:text-gem"
-                      title={`${ex.name} — ${ex.line}`}
-                      onClick={() => commit(C.applyWorkedExample(state, ex.type))}
-                    >
-                      <C.TypeIcon type={ex.type} />
-                      <span className="truncate text-sm font-medium">{ex.name}</span>
-                    </UI.Button>
-                  ))}
-                </div>
-              </div>
-            </div>
-            <ProductFlow />
-            <section ref={typesRef} aria-label="App type" className="studio-types grid w-full grid-cols-2 gap-4">
-              <div className="grid content-start gap-2">
-                <h2 className="font-mono text-xs text-muted-foreground uppercase">Templates</h2>
-                {typeChoices(["website", "webApp"], true)}
-              </div>
-              <div className="grid content-start gap-2">
-                <h2 className="font-mono text-xs text-muted-foreground uppercase">Boilerplates</h2>
-                <div className="grid grid-cols-2 gap-2">
-                  {C.BOILERPLATES.map((pl) => (
-                    <UI.Button
-                      key={pl.id}
-                      type="button"
-                      variant="outline"
-                      data-gem={C.TYPE_GEM[pl.type]}
-                      className={PLATE_CLS}
-                      onClick={() => {
-                        setFace("board");
-                        commit(C.applyInfra(noEx(state), pl.name));
-                      }}
-                    >
-                      <C.BoilerThumb id={pl.id} />
-                      <span className="grid gap-0.5 px-1 pb-0.5">
-                        <span className="studio-card-title truncate font-medium">{pl.name}</span>
-                        <span className="studio-card-line truncate text-xs text-muted-foreground">{pl.line}</span>
-                      </span>
-                    </UI.Button>
-                  ))}
-                </div>
-              </div>
-              {sug ? (
-                <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
-                  <p>Agent suggested this. {S.isAppType(sug.choice) ? S.TYPE_LABEL[sug.choice] : sug.choice}</p>
-                  <div className="flex items-center gap-2">
-                    <UI.Button variant="outline" size="sm" onClick={() => commit(S.applyDismiss(state, "type"))}>
-                      Dismiss
-                    </UI.Button>
-                    <UI.Button size="sm" onClick={() => commit(S.applyConfirm(state, "type"))}>
-                      Confirm
-                    </UI.Button>
-                  </div>
-                </div>
-              ) : null}
-            </section>
-          </div>
-        </main>
-      </div>
-    );
-  }
 
   const sidebarOpen = panel !== "none";
   const agentOpen = panel === "agent";
@@ -228,8 +108,8 @@ export function BoardView({
 
   return (
     <>
-      <section ref={typesRef} aria-label="App type" className="shrink-0">
-        {typeChoices(S.orderedTypes(state.text), false)}
+      <section aria-label="App type" className="shrink-0">
+        {typeChoices(S.orderedTypes(state.text))}
       </section>
       <div className="flex min-h-0 flex-1 gap-3 max-md:flex-col">
         <section
@@ -400,7 +280,7 @@ export function BoardView({
           </div>
         ) : null}
       </div>
-      <BoardDock board={board} studio={false} onAdvance={advanceIdea} />
+      <BoardDock board={board} studio={false} onAdvance={startFlow.advanceIdea} />
     </>
   );
 }
