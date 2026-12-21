@@ -1,6 +1,6 @@
 # Visualizer Architecture
 
-> **Interactive Diagram:** Open [docs/architecture.html](architecture.html) in a browser for the standalone interactive SVG architecture map (built in the standalone HTML+SVG diagram style of [tt-a1i/archify](https://github.com/tt-a1i/archify), with light/dark theme toggle, node search, upstream/downstream tracing, and source file references).
+> **Interactive Docs Hub (GitHub Pages):** Open [p10ns11y.github.io/visualizer](https://p10ns11y.github.io/visualizer/) (published on `gh-pages`) for the repo-evidenced [Architecture Map](https://p10ns11y.github.io/visualizer/architecture.html), [Handoff Dataflow](https://p10ns11y.github.io/visualizer/handoff-dataflow.html), [Runner Sequence](https://p10ns11y.github.io/visualizer/runner-sequence.html), [Statechart Lifecycles](https://p10ns11y.github.io/visualizer/statecharts-lifecycle.html), [One-Page Explainer](https://p10ns11y.github.io/visualizer/explainer.html), [Guided Story Player](https://p10ns11y.github.io/visualizer/visualizer-story.stage.html), and `.excalidraw` fixtures.
 
 ## Surfaces & Capability Matrix
 

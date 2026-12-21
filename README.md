@@ -18,7 +18,7 @@ pnpm start        # built board + local loopback runner
 
 [![Interactive Architecture Map](docs/screenshots/architecture-map-light-1280.png)](https://p10ns11y.github.io/visualizer/architecture.html)
 
-- **Interactive Map:** Open [docs/architecture.html](https://p10ns11y.github.io/visualizer/architecture.html) (standalone Archify-style SVG+HTML viewer, inspired by [tt-a1i/archify](https://github.com/tt-a1i/archify)) or read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+- **Interactive Docs Hub (GitHub Pages):** Open [p10ns11y.github.io/visualizer](https://p10ns11y.github.io/visualizer/) for all interactive views: [Architecture Map](https://p10ns11y.github.io/visualizer/architecture.html), [Handoff Dataflow](https://p10ns11y.github.io/visualizer/handoff-dataflow.html), [Runner & AG-UI Sequence](https://p10ns11y.github.io/visualizer/runner-sequence.html), [Statechart Lifecycles](https://p10ns11y.github.io/visualizer/statecharts-lifecycle.html), [One-Page Explainer](https://p10ns11y.github.io/visualizer/explainer.html), and the [Guided Story Player](https://p10ns11y.github.io/visualizer/visualizer-story.stage.html). Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the prose summary.
 - **Packages:**
   - `apps/web` — Thin surfaces (`desktop` / `tablet` / `mobile`), headless flows, `@/ui` design boundary, Excalidraw full-viewport canvas, and `src/archive/`.
   - `packages/sdk` — `boardMachine`, `SurfaceCapabilities`, Snapshot v1, and deterministic handoff SHA-256.
@@ -27,15 +27,15 @@ pnpm start        # built board + local loopback runner
 
 ## Documentation
 
-| Path                                             | What it covers                                                                     |
-| :----------------------------------------------- | :--------------------------------------------------------------------------------- |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)     | Surface capability matrix, `workspaceUiMachine` statechart, archive-first rule     |
-| [docs/architecture.html](docs/architecture.html) | Interactive standalone SVG architecture diagram (light/dark, search, edge tracing) |
-| [docs/RUNNER.md](docs/RUNNER.md)                 | Local harnesses (Claude, Grok, Gemini), MCP, WebMCP, role routing, AG-UI SSE       |
-| [DESIGN.md](DESIGN.md)                           | Tokens, codified typography voices, `@/ui` swap boundary, viewport invariants      |
-| [AGENTS.md](AGENTS.md)                           | Contributor & coding-agent rules, statechart & PR enforcement                      |
-| [docs/handoff/README.md](docs/handoff/README.md) | Handoff pack: specs, mechanics, build prompts, decisions                           |
-| [docs/GAPS.md](docs/GAPS.md)                     | Open defaults and tracked product gaps                                             |
+| Path                                                      | What it covers                                                                                 |
+| :-------------------------------------------------------- | :--------------------------------------------------------------------------------------------- |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)              | Surface capability matrix, `workspaceUiMachine` statechart, archive-first rule                 |
+| [docs/index.html](https://p10ns11y.github.io/visualizer/) | Interactive GitHub Pages hub: Architecture, Dataflow, Sequence, Statecharts, Explainer & Story |
+| [docs/RUNNER.md](docs/RUNNER.md)                          | Local harnesses (Claude, Grok, Gemini), MCP, WebMCP, role routing, AG-UI SSE                   |
+| [DESIGN.md](DESIGN.md)                                    | Tokens, codified typography voices, `@/ui` swap boundary, viewport invariants                  |
+| [AGENTS.md](AGENTS.md)                                    | Contributor & coding-agent rules, statechart & PR enforcement                                  |
+| [docs/handoff/README.md](docs/handoff/README.md)          | Handoff pack: specs, mechanics, build prompts, decisions                                       |
+| [docs/GAPS.md](docs/GAPS.md)                              | Open defaults and tracked product gaps                                                         |
 
 ## Verification
 
