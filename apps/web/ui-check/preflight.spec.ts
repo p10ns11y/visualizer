@@ -151,7 +151,8 @@ for (const route of ROUTES) {
           if (motion === "no-preference" && process.env.UI_SCREENSHOTS) {
             const dir = process.env.UI_SCREENSHOTS;
             mkdirSync(dir, { recursive: true });
-            await page.screenshot({ path: path.join(dir, `pr1-${route.id}-${theme}-${viewport.width}.png`) });
+            const tag = viewport.width === 1280 ? `${viewport.width}x${viewport.height}` : `${viewport.width}`;
+            await page.screenshot({ path: path.join(dir, `pr1-${route.id}-${theme}-${tag}.png`) });
           }
           if (route.id === "layout" || route.id === "history" || route.id === "history-populated") {
             await expectOpenFiltersStillFit(
@@ -170,6 +171,41 @@ for (const route of ROUTES) {
       }
     }
   }
+}
+
+for (const theme of THEMES) {
+  for (const motion of MOTIONS) {
+    test(`board ${theme} 1280x720 ${motion}`, async ({ page }) => {
+      await openRoute(page, { id: "board", path: "/" }, theme, motion, { width: 1280, height: 720 });
+      await expectInFirstViewport(page, "[data-slot='primary-content']", 0.55);
+      await expectNoHorizontalOverflow(page);
+      await expectStartScreenFits(page);
+      await expectAtMostOnePrimaryCta(page);
+      await expectNoInitialFocusRing(page);
+      await expectWcag(page, "board");
+      if (motion === "reduce") await expectInstantMotion(page);
+      if (motion === "no-preference" && process.env.UI_SCREENSHOTS) {
+        const dir = process.env.UI_SCREENSHOTS;
+        mkdirSync(dir, { recursive: true });
+        await page.screenshot({ path: path.join(dir, `pr1-board-${theme}-1280x720.png`) });
+      }
+    });
+  }
+
+  test(`board ${theme} 1280x800 with ProjectsSidebar open`, async ({ page }) => {
+    await openRoute(page, { id: "board", path: "/" }, theme, "no-preference", { width: 1280, height: 800 });
+    await page.getByRole("button", { name: "Monthbook" }).click();
+    await page.getByRole("button", { name: "Back to the start" }).click();
+    await expect(page.getByRole("complementary", { name: "Projects" })).toBeVisible();
+    await expectNoHorizontalOverflow(page);
+    await expectStartScreenFits(page, { sidebarOpen: true });
+    await expectWcag(page, "board");
+    if (process.env.UI_SCREENSHOTS) {
+      const dir = process.env.UI_SCREENSHOTS;
+      mkdirSync(dir, { recursive: true });
+      await page.screenshot({ path: path.join(dir, `pr1-board-${theme}-1280x800-sidebar.png`) });
+    }
+  });
 }
 
 async function openRoute(
@@ -216,9 +252,10 @@ async function expectInFirstViewport(page: Page, selector: string, maxRatio: num
   ).toBeLessThan(maxRatio * height);
 }
 
-async function expectStartScreenFits(page: Page) {
+async function expectStartScreenFits(page: Page, options?: { sidebarOpen?: boolean }) {
   const measured = await page.evaluate(() => {
     const main = document.querySelector<HTMLElement>(".studio-start");
+    const mainBox = main?.getBoundingClientRect() ?? null;
     const floats = [...document.querySelectorAll<HTMLElement>(".feature-float-item")].filter((el) => {
       const style = getComputedStyle(el);
       if (style.display === "none" || style.visibility === "hidden") return false;
@@ -244,6 +281,31 @@ async function expectStartScreenFits(page: Page) {
       if (examples && overlap(r, examples)) hits.push("examples");
       return hits.length ? [`${el.dataset.float}:${hits.join("+")}`] : [];
     });
+    const floatCollisions: string[] = [];
+    for (let i = 0; i < floats.length; i += 1) {
+      const first = floats[i];
+      if (!first) continue;
+      const a = first.getBoundingClientRect();
+      for (let j = i + 1; j < floats.length; j += 1) {
+        const second = floats[j];
+        if (!second) continue;
+        const b = second.getBoundingClientRect();
+        if (overlap(a, b)) floatCollisions.push(`${first.dataset.float}x${second.dataset.float}`);
+      }
+    }
+    const floatClipped = floats.flatMap((el) => {
+      if (!mainBox) return [];
+      const r = el.getBoundingClientRect();
+      if (
+        r.top < mainBox.top - 1 ||
+        r.bottom > mainBox.bottom + 1 ||
+        r.left < mainBox.left - 1 ||
+        r.right > mainBox.right + 1
+      ) {
+        return [el.dataset.float ?? "?"];
+      }
+      return [];
+    });
     const viewportHeight = window.innerHeight;
     const clipped = (
       [
@@ -253,6 +315,15 @@ async function expectStartScreenFits(page: Page) {
         ["templates", types],
       ] as const
     ).flatMap(([name, box]) => (box && (box.top < -1 || box.bottom > viewportHeight + 1) ? [name] : []));
+    const headingsVisible = ["Templates", "Boilerplates"].every((label) => {
+      const h = [...document.querySelectorAll<HTMLElement>("[aria-label='App type'] h2")].find(
+        (n) => n.textContent?.trim() === label,
+      );
+      if (!h) return false;
+      const st = getComputedStyle(h);
+      const r = h.getBoundingClientRect();
+      return st.display !== "none" && st.visibility !== "hidden" && r.width > 0 && r.height > 0;
+    });
     return {
       docScroll: document.documentElement.scrollHeight,
       docClient: document.documentElement.clientHeight,
@@ -260,8 +331,12 @@ async function expectStartScreenFits(page: Page) {
       docClientWidth: document.documentElement.clientWidth,
       mainScroll: main?.scrollHeight ?? 0,
       mainClient: main?.clientHeight ?? 0,
+      mainWidth: mainBox?.width ?? 0,
       collisions,
+      floatCollisions,
+      floatClipped,
       clipped,
+      headingsVisible,
       visibleFloats: floats.length,
       width: window.innerWidth,
     };
@@ -275,12 +350,15 @@ async function expectStartScreenFits(page: Page) {
   );
   expect(measured.clipped, `anchors clipped out of the first viewport: ${measured.clipped.join(", ")}`).toEqual([]);
   expect(measured.collisions, `feature explainer collisions: ${measured.collisions.join(", ")}`).toEqual([]);
-  if (measured.width >= 1280) {
+  expect(measured.floatCollisions, `float-on-float collisions: ${measured.floatCollisions.join(", ")}`).toEqual([]);
+  expect(measured.floatClipped, `floats clipped outside .studio-start: ${measured.floatClipped.join(", ")}`).toEqual(
+    [],
+  );
+  expect(measured.headingsVisible, "Templates and Boilerplates headings must remain visible").toBe(true);
+  if (measured.mainWidth >= 1180 && !options?.sidebarOpen) {
     expect(measured.visibleFloats, "desktop start screen shows all 12 feature explainers").toBe(12);
   } else {
-    expect(measured.visibleFloats, "mobile and tablet start screens keep feature explainers out of the anchors").toBe(
-      0,
-    );
+    expect(measured.visibleFloats, "narrow or sidebar-open start screens hide feature explainers cleanly").toBe(0);
   }
 }
 

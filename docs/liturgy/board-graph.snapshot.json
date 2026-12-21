@@ -470,6 +470,26 @@
     {
       "id": "INV-014",
       "statement": "`admitJson` rejects non-JSON bytes and payloads over `ADMIT_BYTE_CAP`."
+    },
+    {
+      "id": "INV-015",
+      "statement": "Start screen has no viewport-height cliff (`759px`/`640px`) hiding `Templates` or `Boilerplates` headings or mutating step structure across `1280×800` and `1280×720`."
+    },
+    {
+      "id": "INV-016",
+      "statement": "`FeatureFloats` use `@container` width on `.studio-start` (never viewport `@media`), render in non-overlapping side rails when gutter width allows (`>= 1180px`), and hide cleanly when `ProjectsSidebar` opens or width narrows, with zero float-on-float collisions, zero center-column overlap, and zero bottom clipping."
+    },
+    {
+      "id": "INV-017",
+      "statement": "`GemDust` watermarks stay strictly in quiet outer margins (never dead-center over headlines or bottom whitespace) and stop under `prefers-reduced-motion: reduce`."
+    },
+    {
+      "id": "INV-018",
+      "statement": "Typing an idea on the start screen and picking a template or boilerplate preserves the user's non-empty prompt rather than silently overwriting it (`#119`)."
+    },
+    {
+      "id": "INV-019",
+      "statement": "Surface 1 enforces one-viewport fit, zero horizontal overflow, `<= 1` visible primary CTA, `44×44 px` touch targets on `<= 599px` viewports, WCAG AA contrast in light and dark themes, and semantic tokens in `apps/web/src/index.css` only."
     }
   ]
 }

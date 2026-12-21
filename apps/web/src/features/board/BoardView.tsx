@@ -30,7 +30,7 @@ const SHEET_NAMES: Record<string, string> = { app: "App", system: "System", conn
 const RADIO_CLS =
   "group/type flex h-auto w-auto shrink-0 border border-border bg-card text-left text-sm text-foreground outline-none transition-colors duration-200 ease-(--ease-gem) hover:border-gem focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:border-gem data-checked:bg-gem-wash [&_svg]:text-gem";
 const PLATE_CLS =
-  "h-auto flex-col items-stretch gap-3 rounded-2xl border bg-card p-3 text-left text-sm font-normal whitespace-normal transition-colors duration-200 ease-(--ease-gem) hover:border-gem hover:bg-card hover:shadow-soft";
+  "h-auto flex-col items-stretch gap-2 rounded-xl border bg-card p-2.5 text-left text-sm font-normal whitespace-normal transition-colors duration-200 ease-(--ease-gem) hover:border-gem hover:bg-card";
 
 export function BoardView({
   board,
@@ -88,7 +88,7 @@ export function BoardView({
           aria-describedby={`type-${type}-line`}
           className={cn(
             RADIO_CLS,
-            gallery ? "flex-col gap-3 rounded-2xl p-3 hover:shadow-soft" : "h-9 items-center gap-2 rounded-full px-3",
+            gallery ? "flex-col gap-2 rounded-xl p-2.5" : "h-9 items-center gap-2 rounded-full px-3",
           )}
         >
           {gallery ? <C.Thumb type={type} /> : <C.TypeIcon type={type} />}
@@ -118,87 +118,85 @@ export function BoardView({
             onRemove={board.forgetProject}
           />
         ) : null}
-        <main className="studio-main studio-start @container relative -mx-3 flex min-h-0 flex-1 flex-col items-center gap-10 overflow-x-hidden overflow-y-auto px-3 pb-8">
+        <main className="studio-start @container relative -mx-3 flex min-h-0 flex-1 flex-col items-center overflow-x-hidden overflow-y-auto px-3">
           <GemDust />
-          <div className="studio-hero relative z-10 flex w-full max-w-2xl flex-col items-center gap-6">
-            <div className="grid gap-2 text-center">
-              <h1 className="text-4xl tracking-tight text-balance sm:text-5xl">What are you making?</h1>
-              <p className="studio-lead text-muted-foreground">Describe it in a sentence, or start from an example.</p>
-            </div>
-            <div data-slot="primary-content" className="flex w-full flex-col items-center gap-6">
-              <BoardDock board={board} studio onAdvance={advanceIdea} />
-              <UI.Button variant="outline" className="min-h-11 bg-card" onClick={shell.openHarness}>
-                Run a harness
-              </UI.Button>
-              <div className="studio-examples flex flex-wrap justify-center gap-2">
-                {C.WORKED_EXAMPLES.map((ex) => (
-                  <UI.Button
-                    key={ex.type}
-                    variant="outline"
-                    data-gem={C.TYPE_GEM[ex.type]}
-                    className="h-auto gap-2 rounded-full bg-card py-1.5 pr-4 pl-2 [&_svg]:text-gem"
-                    title={ex.idea}
-                    onClick={() => commit(C.applyWorkedExample(state, ex.type))}
-                  >
-                    <C.TypeIcon type={ex.type} />
-                    <span className="grid text-left leading-tight">
-                      <span className="text-sm font-medium">{ex.name}</span>
-                      <span className="studio-example-line text-xs font-normal text-muted-foreground">{ex.line}</span>
-                    </span>
-                  </UI.Button>
-                ))}
-              </div>
-            </div>
-          </div>
-          <ProductFlow />
           <FeatureFloats />
-          <section
-            ref={typesRef}
-            aria-label="App type"
-            className="studio-types relative z-10 grid w-full max-w-3xl gap-6 sm:grid-cols-2"
-          >
-            <div className="grid content-start gap-2">
-              <h2 className="font-mono text-xs text-muted-foreground uppercase">Templates</h2>
-              {typeChoices(["website", "webApp"], true)}
-            </div>
-            <div className="grid content-start gap-2">
-              <h2 className="font-mono text-xs text-muted-foreground uppercase">Boilerplates</h2>
-              <div className="grid grid-cols-2 gap-1.5">
-                {C.BOILERPLATES.map((pl) => (
-                  <UI.Button
-                    key={pl.id}
-                    type="button"
-                    variant="outline"
-                    data-gem={C.TYPE_GEM[pl.type]}
-                    className={PLATE_CLS}
-                    onClick={() => {
-                      setFace("board");
-                      commit(C.applyInfra(noEx(state), pl.name));
-                    }}
-                  >
-                    <C.BoilerThumb id={pl.id} />
-                    <span className="grid gap-0.5 px-1 pb-1">
-                      <span className="font-medium">{pl.name}</span>
-                      <span className="text-xs text-muted-foreground">{pl.line}</span>
-                    </span>
-                  </UI.Button>
-                ))}
+          <div className="studio-center relative z-10 flex w-full max-w-3xl flex-col items-center gap-5">
+            <div className="studio-hero flex w-full max-w-2xl flex-col items-center gap-4">
+              <div className="grid gap-1 text-center">
+                <h1 className="text-3xl tracking-tight text-balance sm:text-4xl">What are you making?</h1>
+                <p className="studio-lead text-sm text-muted-foreground">
+                  Describe it in a sentence, or start from an example.
+                </p>
               </div>
-            </div>
-            {sug ? (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-sm sm:col-span-2">
-                <p>Agent suggested this. {S.isAppType(sug.choice) ? S.TYPE_LABEL[sug.choice] : sug.choice}</p>
-                <div className="flex items-center gap-2">
-                  <UI.Button variant="outline" size="sm" onClick={() => commit(S.applyDismiss(state, "type"))}>
-                    Dismiss
-                  </UI.Button>
-                  <UI.Button size="sm" onClick={() => commit(S.applyConfirm(state, "type"))}>
-                    Confirm
-                  </UI.Button>
+              <div data-slot="primary-content" className="flex w-full flex-col items-center gap-3">
+                <BoardDock board={board} studio onAdvance={advanceIdea} />
+                <UI.Button variant="outline" className="bg-card" onClick={shell.openHarness}>
+                  Run a harness
+                </UI.Button>
+                <div className="studio-examples flex flex-wrap justify-center gap-1.5">
+                  {C.WORKED_EXAMPLES.map((ex) => (
+                    <UI.Button
+                      key={ex.type}
+                      variant="outline"
+                      size="sm"
+                      data-gem={C.TYPE_GEM[ex.type]}
+                      className="rounded-full bg-card px-2.5 [&_svg]:text-gem"
+                      title={`${ex.name} — ${ex.line}`}
+                      onClick={() => commit(C.applyWorkedExample(state, ex.type))}
+                    >
+                      <C.TypeIcon type={ex.type} />
+                      <span className="truncate text-sm font-medium">{ex.name}</span>
+                    </UI.Button>
+                  ))}
                 </div>
               </div>
-            ) : null}
-          </section>
+            </div>
+            <ProductFlow />
+            <section ref={typesRef} aria-label="App type" className="studio-types grid w-full grid-cols-2 gap-4">
+              <div className="grid content-start gap-2">
+                <h2 className="font-mono text-xs text-muted-foreground uppercase">Templates</h2>
+                {typeChoices(["website", "webApp"], true)}
+              </div>
+              <div className="grid content-start gap-2">
+                <h2 className="font-mono text-xs text-muted-foreground uppercase">Boilerplates</h2>
+                <div className="grid grid-cols-2 gap-2">
+                  {C.BOILERPLATES.map((pl) => (
+                    <UI.Button
+                      key={pl.id}
+                      type="button"
+                      variant="outline"
+                      data-gem={C.TYPE_GEM[pl.type]}
+                      className={PLATE_CLS}
+                      onClick={() => {
+                        setFace("board");
+                        commit(C.applyInfra(noEx(state), pl.name));
+                      }}
+                    >
+                      <C.BoilerThumb id={pl.id} />
+                      <span className="grid gap-0.5 px-1 pb-0.5">
+                        <span className="studio-card-title truncate font-medium">{pl.name}</span>
+                        <span className="studio-card-line truncate text-xs text-muted-foreground">{pl.line}</span>
+                      </span>
+                    </UI.Button>
+                  ))}
+                </div>
+              </div>
+              {sug ? (
+                <div className="col-span-2 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
+                  <p>Agent suggested this. {S.isAppType(sug.choice) ? S.TYPE_LABEL[sug.choice] : sug.choice}</p>
+                  <div className="flex items-center gap-2">
+                    <UI.Button variant="outline" size="sm" onClick={() => commit(S.applyDismiss(state, "type"))}>
+                      Dismiss
+                    </UI.Button>
+                    <UI.Button size="sm" onClick={() => commit(S.applyConfirm(state, "type"))}>
+                      Confirm
+                    </UI.Button>
+                  </div>
+                </div>
+              ) : null}
+            </section>
+          </div>
         </main>
       </div>
     );

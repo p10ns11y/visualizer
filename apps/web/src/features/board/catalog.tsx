@@ -1,6 +1,7 @@
 import * as S from "@p10ns11y/sdk";
 import { cn } from "@/lib/utils";
 import data from "./data/examples.json";
+import { resolveTemplateIdea } from "./prompt-preserve";
 
 const [LEFT, BOARD, GAP] = [48, 840, 16];
 const COL = (BOARD - GAP * 2) / 3;
@@ -182,11 +183,17 @@ export const captionFor = (sheet: string, items: { sheet: string; kind: string; 
     .join(" · ") ||
   (FALLBACK_CAP[sheet] ?? "Freehand");
 
-function fill(state: S.Snapshot, item: WorkedExample | undefined, sheet: string, missing: string) {
+function fill(
+  state: S.Snapshot,
+  item: WorkedExample | undefined,
+  sheet: string,
+  missing: string,
+  preservePrompt = false,
+) {
   if (!item) return { state, error: missing };
   const steps: ((s: S.Snapshot) => { state: S.Snapshot; error?: string })[] = [
     (s) => S.applyPick({ ...s, items: s.items.filter((i) => !i.id.startsWith("ex-")) }, item.type, "human"),
-    (s) => S.applyPrompt(s, item.idea),
+    (s) => S.applyPrompt(s, preservePrompt ? resolveTemplateIdea(s.text, item.idea) : item.idea),
     ...(["who", "hold", "reach"] as const).flatMap((id) => [
       ...(item.answers[id] ? [(s: S.Snapshot) => S.applyAnswer(s, id, item.answers[id] as string, "human")] : []),
       ...(item.words[id] ? [(s: S.Snapshot) => S.applyWords(s, id, item.words[id] as string)] : []),
@@ -212,6 +219,7 @@ export const applyRunnable = (s: S.Snapshot, t: S.AppType) =>
     RUNNABLE.find((i) => i.type === t),
     "app",
     "That template is not runnable yet.",
+    true,
   );
 export const applyInfra = (s: S.Snapshot, n: string) =>
   fill(
@@ -219,6 +227,7 @@ export const applyInfra = (s: S.Snapshot, n: string) =>
     INFRA.find((i) => i.name === n),
     "system",
     "That boilerplate is not in the set.",
+    true,
   );
 export const applyWorkedExample = (s: S.Snapshot, t: S.AppType) =>
   fill(

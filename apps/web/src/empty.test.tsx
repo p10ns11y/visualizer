@@ -83,6 +83,18 @@ describe("first paint", () => {
     expect(card.getAttribute("aria-checked")).not.toBe("true");
     await user.click(card);
     expect(screen.getByRole("radio", { name: "Web app" }).getAttribute("aria-checked")).toBe("true");
+    expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).text).toBe("a bakery order web app");
+  });
+
+  it("preserves a typed prompt when picking a template or boilerplate", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    const field = screen.getByRole("textbox", { name: "Describe the idea" });
+    await user.type(field, "Helios microgrid energy dashboard");
+    await user.click(screen.getByRole("button", { name: /Records service/ }));
+    expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).text).toBe(
+      "Helios microgrid energy dashboard",
+    );
   });
 
   it("Enter on an example prompt opens that example", async () => {
