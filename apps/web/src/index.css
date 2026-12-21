@@ -923,6 +923,22 @@
   font-family: var(--font-sans);
   font-weight: 500;
 }
+.type-strong {
+  font-family: var(--font-sans);
+  font-weight: 600;
+}
+.type-emphasis {
+  font-family: var(--font-heading);
+  font-style: italic;
+  font-weight: 400;
+}
+.type-log {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 300;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
 .studio-main {
   padding-top: 12vh;
 }

@@ -41,6 +41,7 @@ export const SnapshotSchema = z.object({
       id: z.string(),
       sheet: z.string(),
       kind: z.enum(["note", "text", "shape", "arrow", "stroke", "frame", "image"]),
+      shape: z.enum(["rectangle", "diamond", "ellipse"]).optional(),
       text: z.string().optional(),
       frame: z.string().optional(),
       file: z.string().optional(),

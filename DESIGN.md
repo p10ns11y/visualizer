@@ -8,11 +8,19 @@ All visual tokens live in `apps/web/src/index.css`. Components consume semantic 
 
 - **Semantic surfaces, ink & accent:** Light (`:root`) maps warm paper (`--background`), elevated card (`--card`), warm ink (`--foreground`), muted ink (`--muted-foreground`), a single deep-teal primary (`--primary`), soft teal wash (`--accent`), destructive (`--destructive`), border/input (`--border`, `--input`), and focus ring (`--ring`). Dark (`.dark`) remaps every token onto dark warm surfaces with light teal `--primary`. `--ui-*` variables mirror the palette for `@ui-sdk/core/web.css`.
 - **12 gem tokens:** `pearl`, `topaz`, `aquamarine`, `sapphire`, `citrine`, `emerald`, `amethyst`, `garnet`, `peridot`, `ruby`, `onyx`, `rosequartz` (each defines `--gem-<name>` and `--gem-<name>-light`). Set `data-gem="<name>"` on a container and style with `bg-gem-wash`, `text-gem`, `border-gem`. Phase chrome uses `data-phase` / `data-flow` with `text-phase`, `bg-phase-wash`, `border-phase`.
-- **Typography (4 calibrated voices):**
-  - **Display Serif (`--font-heading`, `Newsreader Variable` / `Iowan Old Style`):** weight `400`–`500` (never `700`), `-0.02em` tracking, tight `1.05`–`1.15` line-height for page headings (`h1`) and card titles (`h2`). Utility: `.type-display`.
-  - **UI Sans (`--font-sans`, `Inter Variable`):** weight `400` for body copy, `500` for controls/buttons/pills; `-0.011em` light / `0.012em` dark. Utility: `.type-ui-label`.
-  - **Mono Labels (`--font-mono`, `JetBrains Mono Variable`):** weight `400`–`500`, uppercase, `+0.07em` tracking (`0.72rem`) for section kickers and status labels. Utility: `.type-eyebrow` / `MonoLabel`.
-  - **Mono Data & Code (`--font-mono`, `JetBrains Mono Variable`):** weight `400`–`500` with `font-variant-numeric: tabular-nums` for readouts, timestamps, diffs, JSON, and code. Utility: `.type-mono-num`.
+- **Typography (codified voices, weights & italics):**
+
+  | Voice                | Font Family                               | Weight / Style                    | Tracking & Line-Height            | Utility / Component                | When to Use                                             |
+  | :------------------- | :---------------------------------------- | :-------------------------------- | :-------------------------------- | :--------------------------------- | :------------------------------------------------------ |
+  | **Display Serif**    | `--font-heading` (`Newsreader Variable`)  | `400`–`500` (never `700`)         | `-0.02em`, `1.05`–`1.15`          | `.type-display` (`h1`, `h2`)       | Page headings, surface titles, section headers          |
+  | **Editorial Italic** | `--font-heading` (`Newsreader Variable`)  | `400 italic`                      | normal                            | `.type-emphasis`                   | Subtle hints, conceptual callouts, quotes               |
+  | **UI Body**          | `--font-sans` (`Inter Variable`)          | `400`                             | `-0.011em` light / `0.012em` dark | default body                       | Descriptions, helper text, prose                        |
+  | **UI Control**       | `--font-sans` (`Inter Variable`)          | `500`                             | `-0.011em` light / `0.012em` dark | `.type-ui-label`                   | Buttons, pills, tabs, nav items, form labels            |
+  | **UI Strong**        | `--font-sans` (`Inter Variable`)          | `600`                             | `-0.011em`                        | `.type-strong`                     | High-signal emphasis inside body copy or alerts         |
+  | **Mono Label**       | `--font-mono` (`JetBrains Mono Variable`) | `500` uppercase                   | `+0.07em`, `0.72rem`              | `.type-eyebrow` / `MonoLabel`      | Section kickers, status badges (`SAVED`, `IN PROGRESS`) |
+  | **Mono Data**        | `--font-mono` (`JetBrains Mono Variable`) | `500` `tabular-nums`              | normal                            | `.type-mono-num` / `MetricReadout` | Timestamps, counts, metrics, diffs, JSON                |
+  | **Agent Log Mono**   | `--font-mono` (`JetBrains Mono Variable`) | `300` (light/thin) `tabular-nums` | `0.78rem`, `1.5`                  | `.type-log`                        | Streaming agent logs, tool traces, console output       |
+
 - **Strict token rules:**
   - Never write raw hex color literals (`#...`) in `apps/web/src/**` outside `apps/web/src/index.css`.
   - Meet WCAG AA contrast in both light and dark themes: at least `4.5:1` for normal text and `3:1` for large text, UI controls, and focus indicators.
@@ -44,9 +52,21 @@ All UI controls, layout primitives, and `@ui-sdk/react` bindings sit behind a si
 
 `apps/web/src/shell/AppShell.tsx` renders the single canonical full-viewport frame (`flex h-dvh flex-col gap-3 overflow-hidden bg-background p-3 text-foreground`) with one top `<header className="flex min-h-9 shrink-0 items-center justify-between gap-2">`.
 
-- **`headerStart`:** Active context chrome (Back button, stage/phase badge, panel toggles).
-- **`headerEnd`:** Top-level navigation and utility controls contributed by registered features (`History`, `Settings`).
+- **`headerStart`:** Active context chrome (Back button and stage/phase badge on Surface 2).
+- **`headerEnd`:** Right-aligned workspace overlay toggles (`Questions`, `Agent`, `Zen`) and `Settings` (`System / Light / Dark`).
 - **`children`:** The active feature view. Never invent a second top-level application header bar inside a feature view.
+
+### Device Surface Profiles & Workspace Layers
+
+`packages/sdk/src/capabilities.ts` resolves every viewport into one of three profiles:
+
+- **Desktop:** Deep focus — sidebar-free Surface 1 (with compact `Continue` pill for returning users), full-viewport Surface 2 canvas (`100% × 100%`) with floating left `Projects` rail, floating right `Agent` / `Questions` drawer (closed by default), and `Zen` mode (`100vw × 100vh` isolated canvas + pulsing voice indicator).
+- **Tablet:** Pen-first full-viewport canvas hero with floating overlays.
+- **Mobile:** Calm single latest-session companion surface; no heavy editor or new-session creation until dedicated mobile flows ship.
+
+### Archive-First Rule
+
+When simplifying a surface or removing unbacked UI, move the code to `apps/web/src/archive/` rather than deleting it or leaving dead controls visible. Every visible click must work end-to-end.
 
 ### Declarative Feature Registry (`apps/web/src/shell/registry.ts`)
 

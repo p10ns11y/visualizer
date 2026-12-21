@@ -84,8 +84,9 @@ describe("first paint", () => {
     const field = screen.getByRole("textbox", { name: "Describe the idea" });
     await user.type(field, "a bakery order web app{Enter}");
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
-    expect(screen.getByRole("radio", { name: "Web app" }).getAttribute("aria-checked")).toBe("true");
-    expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).text).toBe("a bakery order web app");
+    const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;
+    expect(stored.type).toBe("webApp");
+    expect(stored.text).toBe("a bakery order web app");
   });
 
   it("New app in the editor sidebar returns to the start screen and focuses the prompt input", async () => {
@@ -106,6 +107,8 @@ describe("first paint", () => {
       "Kiln & Co. is a one-page site for a ceramics studio. The header carries the name, the shop, and a way to visit. The hero is the autumn firing on Saturday 18 April, with one sentence and a visit link. Three sections follow: the clay, the firing, and the visit. The system is static pages, a bucket of photos, and a visit form that sends mail. There is no account and nothing is stored as records. Change the studio name, the date, and the sentence about who it is for.",
     );
     await user.keyboard("{Enter}");
+    expect(screen.queryByRole("complementary", { name: "Questions" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Questions" }));
     expect(screen.getByText("4 of 4 answered")).toBeTruthy();
     expect(screen.getByDisplayValue("People who might visit the studio.")).toBeTruthy();
   });
@@ -116,7 +119,8 @@ describe("first paint", () => {
     await user.click(screen.getByRole("button", { name: "Add" }));
     const menu = screen.getByRole("dialog", { name: "Add" });
     expect(within(menu).getByRole("button", { name: "Upload files" })).toBeTruthy();
-    expect(within(menu).getByRole("button", { name: "Camera" })).toBeTruthy();
+    expect(within(menu).queryByRole("button", { name: "Camera" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Dictate" })).toBeNull();
     // Sources that only saved a name, and a second type list, are hidden until they do real work.
     expect(within(menu).queryByRole("button", { name: "From a link" })).toBeNull();
     expect(within(menu).queryByRole("button", { name: "Web app" })).toBeNull();
@@ -124,7 +128,7 @@ describe("first paint", () => {
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a web app for tracking plants{Enter}");
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
     expect(screen.queryByRole("dialog", { name: "Add" })).toBeNull();
-    expect(screen.getByRole("radio", { name: "Web app" }).getAttribute("aria-checked")).toBe("true");
+    expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).type).toBe("webApp");
     await user.click(screen.getByRole("button", { name: "Add" }));
     const boardMenu = screen.getByRole("dialog", { name: "Add" });
     expect(within(boardMenu).getByRole("button", { name: "Upload files" })).toBeTruthy();
@@ -138,6 +142,7 @@ describe("first paint", () => {
     render(<App />);
     await user.click(screen.getByRole("button", { name: /Monthbook/ }));
     expect(screen.getByRole("textbox", { name: "Tell the board" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Questions" }));
     expect(screen.getByText("5 of 5 answered")).toBeTruthy();
     expect(screen.getByDisplayValue("Just me, planning one month.")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "Email" }).getAttribute("aria-checked")).toBe("true");
@@ -173,6 +178,7 @@ describe("first paint", () => {
     const user = userEvent.setup();
     render(<App />);
     expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Questions" }));
     await user.click(screen.getByRole("button", { name: "Clear session" }));
     expect(await screen.findByRole("heading", { name: "What are you making?" })).toBeTruthy();
     expect(screen.getByText("Session cleared.")).toBeTruthy();
@@ -194,19 +200,23 @@ describe("first paint", () => {
     expect(screen.getByRole("textbox", { name: "Describe the idea" })).toBeTruthy();
   });
 
-  it("opens a worked example whose canvas, questions, and type switching match", async () => {
+  it("opens a worked example with full-viewport canvas, Zen mode, and toggleable Questions", async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole("button", { name: /Kiln & Co\./ }));
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Questions" })).toBeNull();
+    expect(screen.getByTestId("canvas")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Questions" }));
     expect(screen.getByText("4 of 4 answered")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "The public" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByRole("radio", { name: "Nothing yet" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByRole("radio", { name: "A page" }).getAttribute("aria-checked")).toBe("true");
-    expect(screen.getByTestId("canvas")).toBeTruthy();
-    await user.click(screen.getByRole("radio", { name: "Game" }));
-    expect(screen.getByText("Who is it for?")).toBeTruthy();
-    expect(screen.getByText("1 of 4 answered")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Zen mode" }));
+    expect(document.querySelector('[data-zen="true"]')).not.toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Questions" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Talk in Zen mode" }));
+    expect(screen.getByText("Listening…")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: "Exit Zen mode" }));
+    expect(document.querySelector('[data-zen="true"]')).toBeNull();
   });
 
   it("applies the chosen theme on the document", async () => {

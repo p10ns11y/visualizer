@@ -33,7 +33,7 @@ function toSkeleton(s: Skeleton, ink: string): ExcalidrawElementSkeleton {
     return { type: "text", ...base, text: s.text ?? "", strokeColor: ink, fontSize: 20, fontFamily: 2 };
   if (s.type === "arrow") return { type: "arrow", ...base, strokeColor: ink, roughness: 0 };
   return {
-    type: "rectangle",
+    type: s.type === "diamond" || s.type === "ellipse" ? s.type : "rectangle",
     ...base,
     strokeColor: ink,
     roughness: 0,
@@ -98,7 +98,7 @@ export function CanvasPane({
           ? i.kind
           : i.kind === "text" || i.kind === "note"
             ? "text"
-            : "rectangle",
+            : (i.shape ?? "rectangle"),
       frame: i.frame,
       file: i.file,
       id: i.id,
@@ -226,6 +226,7 @@ export function CanvasPane({
                   el.type === "frame" || el.type === "image" || el.type === "arrow" || el.type === "text"
                     ? el.type
                     : "shape",
+                ...(el.type === "diamond" || el.type === "ellipse" ? { shape: el.type } : {}),
                 x: Math.round(el.x),
                 y: Math.round(el.y),
                 w: Math.round(el.width),

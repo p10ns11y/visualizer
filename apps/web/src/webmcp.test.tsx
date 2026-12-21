@@ -238,9 +238,9 @@ describe("WebMCP in the app", () => {
     const uiRender = render(<App />);
     await waitFor(() => expect(registered.some((t) => t.name === "board_pick")).toBe(true));
 
-    // Drive the UI as a human: submit a prompt from the start screen, switch to SaaS (clean board), answer questions, decide auth, review, hand off.
+    // Drive the UI as a human: submit a SaaS prompt from the start screen, open Questions, answer questions, decide auth, review, hand off.
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a team inbox saas{Enter}");
-    await user.click(screen.getByRole("radio", { name: /SaaS/i }));
+    await user.click(screen.getByRole("button", { name: "Questions" }));
     const sidebar = within(screen.getByRole("complementary", { name: "Questions" }));
     await user.click(sidebar.getByRole("radio", { name: "Users" }));
     await user.click(sidebar.getByRole("radio", { name: "Records" }));

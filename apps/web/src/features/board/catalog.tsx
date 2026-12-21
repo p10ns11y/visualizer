@@ -7,7 +7,7 @@ const [LEFT, BOARD, GAP] = [48, 840, 16];
 const COL = (BOARD - GAP * 2) / 3;
 
 export type Skeleton = {
-  type: "rectangle" | "text" | "arrow" | "frame" | "image";
+  type: "rectangle" | "diamond" | "ellipse" | "text" | "arrow" | "frame" | "image";
   id: string;
   x: number;
   y: number;

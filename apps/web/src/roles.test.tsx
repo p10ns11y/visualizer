@@ -106,6 +106,7 @@ describe("mobile continues a flow started elsewhere", () => {
     const user = userEvent.setup();
     render(<App />);
     expect(document.documentElement.dataset.role).toBe("mobile");
+    await user.click(screen.getByRole("button", { name: "Questions" }));
     expect(screen.getByText("What will it hold?")).toBeTruthy();
     await user.type(screen.getByRole("textbox", { name: "Tell the board" }), "add note shorter checkout{Enter}");
     await waitFor(() => expect(screen.getByText(/Note added to App: shorter checkout\./)).toBeTruthy());

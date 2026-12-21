@@ -3,6 +3,7 @@ import { coordinatorMachine } from "../packages/runner/src/coordinatorMachine.ts
 import { boardMachine } from "../packages/sdk/src/machine.ts";
 import { boardSessionMachine } from "../apps/web/src/features/board/boardSessionMachine.ts";
 import { webMcpAskMachine } from "../apps/web/src/features/board/webMcpAskMachine.ts";
+import { workspaceUiMachine } from "../apps/web/src/features/board/workspaceUiMachine.ts";
 import { historyLoaderMachine } from "../apps/web/src/archive/history/historyLoaderMachine.ts";
 import { runnerPanelMachine } from "../apps/web/src/features/runner/runnerPanelMachine.ts";
 
@@ -55,5 +56,11 @@ export const machineRegistry: MachineRegistration[] = [
     config: webMcpAskMachine,
     rulesPath: "apps/web/src/features/board/webMcpAskMachine.rules.json",
     testPath: "apps/web/src/features/board/webMcpAskMachine.test.ts",
+  },
+  {
+    id: "workspaceUi",
+    config: workspaceUiMachine,
+    rulesPath: "apps/web/src/features/board/workspaceUiMachine.rules.json",
+    testPath: "apps/web/src/features/board/workspaceUiMachine.test.ts",
   },
 ];
