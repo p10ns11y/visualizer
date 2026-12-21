@@ -1,0 +1,134 @@
+{
+  "schema_version": "liturgy-intent.v1",
+  "id": "boardMachine",
+  "initial": {
+    "flow": "composing",
+    "assist": "idle",
+    "typePicked": false
+  },
+  "regions": {
+    "flow": {
+      "states": ["composing", "reviewing", "handedOff"],
+      "transitions": [
+        {
+          "from": "composing",
+          "event": "REVIEW",
+          "guard": "typePicked",
+          "to": "reviewing",
+          "on_deny": "composing"
+        },
+        {
+          "from": "reviewing",
+          "event": "EDIT",
+          "to": "composing"
+        },
+        {
+          "from": "reviewing",
+          "event": "HANDOFF",
+          "to": "handedOff"
+        },
+        {
+          "from": "handedOff",
+          "event": "EDIT",
+          "to": "composing"
+        },
+        {
+          "from": "handedOff",
+          "event": "RESET",
+          "to": "composing"
+        }
+      ]
+    },
+    "assist": {
+      "states": ["idle", "asking", "options"],
+      "transitions": [
+        {
+          "from": "idle",
+          "event": "ASK_HELP",
+          "to": "asking"
+        },
+        {
+          "from": "asking",
+          "event": "OPTIONS",
+          "to": "options"
+        },
+        {
+          "from": "asking",
+          "event": "DISMISS",
+          "to": "idle"
+        },
+        {
+          "from": "options",
+          "event": "DECIDE",
+          "to": "idle"
+        },
+        {
+          "from": "options",
+          "event": "ADD_TO_CANVAS",
+          "to": "idle"
+        },
+        {
+          "from": "options",
+          "event": "DISMISS",
+          "to": "idle"
+        }
+      ]
+    }
+  },
+  "type_rules": [
+    {
+      "state": "composing",
+      "guard": "mayWriteType:allowClear",
+      "allow_clear": true
+    },
+    {
+      "state": "reviewing",
+      "guard": "mayWriteType:noClear",
+      "allow_clear": false
+    },
+    {
+      "state": "handedOff",
+      "guard": "mayWriteType:noClear",
+      "allow_clear": false
+    }
+  ],
+  "forbidden_predicates": [
+    {
+      "flow_in": ["reviewing", "handedOff"],
+      "typePicked": false
+    }
+  ],
+  "invariants": [
+    {
+      "id": "INV-001",
+      "kind": "initial-state",
+      "statement": "An empty snapshot starts in composing|idle|false with no type."
+    },
+    {
+      "id": "INV-002",
+      "kind": "guard",
+      "statement": "REVIEW is refused until typePicked is true; after a pick it moves composing to reviewing."
+    },
+    {
+      "id": "INV-003",
+      "kind": "guard",
+      "statement": "HANDOFF is refused unless flow is reviewing."
+    },
+    {
+      "id": "INV-004",
+      "kind": "reset-preserves-choices",
+      "issue": "#39",
+      "statement": "RESET is refused unless flow is handedOff; a taken reset returns to composing and preserves type, answers, words, and decisions."
+    },
+    {
+      "id": "INV-005",
+      "kind": "guard",
+      "statement": "While reviewing or handedOff, SET_TYPE(typePicked=false) cannot clear the picked type."
+    },
+    {
+      "id": "INV-013",
+      "kind": "assist-flow",
+      "statement": "From idle, ASK_HELP enters asking; DISMISS returns to idle."
+    }
+  ]
+}

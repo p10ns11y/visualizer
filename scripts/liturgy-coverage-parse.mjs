@@ -2,7 +2,7 @@ export function parseCoverageReport(report) {
   const rows = [];
   const stack = [];
   for (const raw of report.split("\n")) {
-    const line = raw.replace(/^#\s?/, "");
+    const line = raw.replace(/^(?:#|ℹ)\s?/, "");
     if (!line.includes("|")) continue;
     const [left, linePct] = line.split("|");
     if (left === undefined || linePct === undefined) continue;

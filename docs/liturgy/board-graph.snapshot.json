@@ -1,0 +1,475 @@
+{
+  "schema_version": "graph-export.v1",
+  "id": "boardMachine",
+  "initial": "composing|idle|false",
+  "states": [
+    "composing|asking|false",
+    "composing|asking|true",
+    "composing|idle|false",
+    "composing|idle|true",
+    "composing|options|false",
+    "composing|options|true",
+    "handedOff|asking|true",
+    "handedOff|idle|true",
+    "handedOff|options|true",
+    "reviewing|asking|true",
+    "reviewing|idle|true",
+    "reviewing|options|true"
+  ],
+  "transitions": [
+    {
+      "from": "composing|asking|false",
+      "event": "DISMISS",
+      "guard": "none",
+      "to": "composing|idle|false"
+    },
+    {
+      "from": "composing|asking|false",
+      "event": "OPTIONS",
+      "guard": "none",
+      "to": "composing|options|false"
+    },
+    {
+      "from": "composing|asking|false",
+      "event": "REVIEW",
+      "guard": "typePicked",
+      "to": "composing|asking|false"
+    },
+    {
+      "from": "composing|asking|false",
+      "event": "SET_TYPE(typePicked=false)",
+      "guard": "mayWriteType:allowClear",
+      "to": "composing|asking|false"
+    },
+    {
+      "from": "composing|asking|false",
+      "event": "SET_TYPE(typePicked=true)",
+      "guard": "mayWriteType:allowClear",
+      "to": "composing|asking|true"
+    },
+    {
+      "from": "composing|asking|true",
+      "event": "DISMISS",
+      "guard": "none",
+      "to": "composing|idle|true"
+    },
+    {
+      "from": "composing|asking|true",
+      "event": "OPTIONS",
+      "guard": "none",
+      "to": "composing|options|true"
+    },
+    {
+      "from": "composing|asking|true",
+      "event": "REVIEW",
+      "guard": "typePicked",
+      "to": "reviewing|asking|true"
+    },
+    {
+      "from": "composing|asking|true",
+      "event": "SET_TYPE(typePicked=false)",
+      "guard": "mayWriteType:allowClear",
+      "to": "composing|asking|false"
+    },
+    {
+      "from": "composing|asking|true",
+      "event": "SET_TYPE(typePicked=true)",
+      "guard": "mayWriteType:allowClear",
+      "to": "composing|asking|true"
+    },
+    {
+      "from": "composing|idle|false",
+      "event": "ASK_HELP",
+      "guard": "none",
+      "to": "composing|asking|false"
+    },
+    {
+      "from": "composing|idle|false",
+      "event": "REVIEW",
+      "guard": "typePicked",
+      "to": "composing|idle|false"
+    },
+    {
+      "from": "composing|idle|false",
+      "event": "SET_TYPE(typePicked=false)",
+      "guard": "mayWriteType:allowClear",
+      "to": "composing|idle|false"
+    },
+    {
+      "from": "composing|idle|false",
+      "event": "SET_TYPE(typePicked=true)",
+      "guard": "mayWriteType:allowClear",
+      "to": "composing|idle|true"
+    },
+    {
+      "from": "composing|idle|true",
+      "event": "ASK_HELP",
+      "guard": "none",
+      "to": "composing|asking|true"
+    },
+    {
+      "from": "composing|idle|true",
+      "event": "REVIEW",
+      "guard": "typePicked",
+      "to": "reviewing|idle|true"
+    },
+    {
+      "from": "composing|idle|true",
+      "event": "SET_TYPE(typePicked=false)",
+      "guard": "mayWriteType:allowClear",
+      "to": "composing|idle|false"
+    },
+    {
+      "from": "composing|idle|true",
+      "event": "SET_TYPE(typePicked=true)",
+      "guard": "mayWriteType:allowClear",
+      "to": "composing|idle|true"
+    },
+    {
+      "from": "composing|options|false",
+      "event": "ADD_TO_CANVAS",
+      "guard": "none",
+      "to": "composing|idle|false"
+    },
+    {
+      "from": "composing|options|false",
+      "event": "DECIDE",
+      "guard": "none",
+      "to": "composing|idle|false"
+    },
+    {
+      "from": "composing|options|false",
+      "event": "DISMISS",
+      "guard": "none",
+      "to": "composing|idle|false"
+    },
+    {
+      "from": "composing|options|false",
+      "event": "REVIEW",
+      "guard": "typePicked",
+      "to": "composing|options|false"
+    },
+    {
+      "from": "composing|options|false",
+      "event": "SET_TYPE(typePicked=false)",
+      "guard": "mayWriteType:allowClear",
+      "to": "composing|options|false"
+    },
+    {
+      "from": "composing|options|false",
+      "event": "SET_TYPE(typePicked=true)",
+      "guard": "mayWriteType:allowClear",
+      "to": "composing|options|true"
+    },
+    {
+      "from": "composing|options|true",
+      "event": "ADD_TO_CANVAS",
+      "guard": "none",
+      "to": "composing|idle|true"
+    },
+    {
+      "from": "composing|options|true",
+      "event": "DECIDE",
+      "guard": "none",
+      "to": "composing|idle|true"
+    },
+    {
+      "from": "composing|options|true",
+      "event": "DISMISS",
+      "guard": "none",
+      "to": "composing|idle|true"
+    },
+    {
+      "from": "composing|options|true",
+      "event": "REVIEW",
+      "guard": "typePicked",
+      "to": "reviewing|options|true"
+    },
+    {
+      "from": "composing|options|true",
+      "event": "SET_TYPE(typePicked=false)",
+      "guard": "mayWriteType:allowClear",
+      "to": "composing|options|false"
+    },
+    {
+      "from": "composing|options|true",
+      "event": "SET_TYPE(typePicked=true)",
+      "guard": "mayWriteType:allowClear",
+      "to": "composing|options|true"
+    },
+    {
+      "from": "handedOff|asking|true",
+      "event": "DISMISS",
+      "guard": "none",
+      "to": "handedOff|idle|true"
+    },
+    {
+      "from": "handedOff|asking|true",
+      "event": "EDIT",
+      "guard": "none",
+      "to": "composing|asking|true"
+    },
+    {
+      "from": "handedOff|asking|true",
+      "event": "OPTIONS",
+      "guard": "none",
+      "to": "handedOff|options|true"
+    },
+    {
+      "from": "handedOff|asking|true",
+      "event": "RESET",
+      "guard": "none",
+      "to": "composing|asking|true"
+    },
+    {
+      "from": "handedOff|asking|true",
+      "event": "SET_TYPE(typePicked=false)",
+      "guard": "mayWriteType:noClear",
+      "to": "handedOff|asking|true"
+    },
+    {
+      "from": "handedOff|asking|true",
+      "event": "SET_TYPE(typePicked=true)",
+      "guard": "mayWriteType:noClear",
+      "to": "handedOff|asking|true"
+    },
+    {
+      "from": "handedOff|idle|true",
+      "event": "ASK_HELP",
+      "guard": "none",
+      "to": "handedOff|asking|true"
+    },
+    {
+      "from": "handedOff|idle|true",
+      "event": "EDIT",
+      "guard": "none",
+      "to": "composing|idle|true"
+    },
+    {
+      "from": "handedOff|idle|true",
+      "event": "RESET",
+      "guard": "none",
+      "to": "composing|idle|true"
+    },
+    {
+      "from": "handedOff|idle|true",
+      "event": "SET_TYPE(typePicked=false)",
+      "guard": "mayWriteType:noClear",
+      "to": "handedOff|idle|true"
+    },
+    {
+      "from": "handedOff|idle|true",
+      "event": "SET_TYPE(typePicked=true)",
+      "guard": "mayWriteType:noClear",
+      "to": "handedOff|idle|true"
+    },
+    {
+      "from": "handedOff|options|true",
+      "event": "ADD_TO_CANVAS",
+      "guard": "none",
+      "to": "handedOff|idle|true"
+    },
+    {
+      "from": "handedOff|options|true",
+      "event": "DECIDE",
+      "guard": "none",
+      "to": "handedOff|idle|true"
+    },
+    {
+      "from": "handedOff|options|true",
+      "event": "DISMISS",
+      "guard": "none",
+      "to": "handedOff|idle|true"
+    },
+    {
+      "from": "handedOff|options|true",
+      "event": "EDIT",
+      "guard": "none",
+      "to": "composing|options|true"
+    },
+    {
+      "from": "handedOff|options|true",
+      "event": "RESET",
+      "guard": "none",
+      "to": "composing|options|true"
+    },
+    {
+      "from": "handedOff|options|true",
+      "event": "SET_TYPE(typePicked=false)",
+      "guard": "mayWriteType:noClear",
+      "to": "handedOff|options|true"
+    },
+    {
+      "from": "handedOff|options|true",
+      "event": "SET_TYPE(typePicked=true)",
+      "guard": "mayWriteType:noClear",
+      "to": "handedOff|options|true"
+    },
+    {
+      "from": "reviewing|asking|true",
+      "event": "DISMISS",
+      "guard": "none",
+      "to": "reviewing|idle|true"
+    },
+    {
+      "from": "reviewing|asking|true",
+      "event": "EDIT",
+      "guard": "none",
+      "to": "composing|asking|true"
+    },
+    {
+      "from": "reviewing|asking|true",
+      "event": "HANDOFF",
+      "guard": "none",
+      "to": "handedOff|asking|true"
+    },
+    {
+      "from": "reviewing|asking|true",
+      "event": "OPTIONS",
+      "guard": "none",
+      "to": "reviewing|options|true"
+    },
+    {
+      "from": "reviewing|asking|true",
+      "event": "SET_TYPE(typePicked=false)",
+      "guard": "mayWriteType:noClear",
+      "to": "reviewing|asking|true"
+    },
+    {
+      "from": "reviewing|asking|true",
+      "event": "SET_TYPE(typePicked=true)",
+      "guard": "mayWriteType:noClear",
+      "to": "reviewing|asking|true"
+    },
+    {
+      "from": "reviewing|idle|true",
+      "event": "ASK_HELP",
+      "guard": "none",
+      "to": "reviewing|asking|true"
+    },
+    {
+      "from": "reviewing|idle|true",
+      "event": "EDIT",
+      "guard": "none",
+      "to": "composing|idle|true"
+    },
+    {
+      "from": "reviewing|idle|true",
+      "event": "HANDOFF",
+      "guard": "none",
+      "to": "handedOff|idle|true"
+    },
+    {
+      "from": "reviewing|idle|true",
+      "event": "SET_TYPE(typePicked=false)",
+      "guard": "mayWriteType:noClear",
+      "to": "reviewing|idle|true"
+    },
+    {
+      "from": "reviewing|idle|true",
+      "event": "SET_TYPE(typePicked=true)",
+      "guard": "mayWriteType:noClear",
+      "to": "reviewing|idle|true"
+    },
+    {
+      "from": "reviewing|options|true",
+      "event": "ADD_TO_CANVAS",
+      "guard": "none",
+      "to": "reviewing|idle|true"
+    },
+    {
+      "from": "reviewing|options|true",
+      "event": "DECIDE",
+      "guard": "none",
+      "to": "reviewing|idle|true"
+    },
+    {
+      "from": "reviewing|options|true",
+      "event": "DISMISS",
+      "guard": "none",
+      "to": "reviewing|idle|true"
+    },
+    {
+      "from": "reviewing|options|true",
+      "event": "EDIT",
+      "guard": "none",
+      "to": "composing|options|true"
+    },
+    {
+      "from": "reviewing|options|true",
+      "event": "HANDOFF",
+      "guard": "none",
+      "to": "handedOff|options|true"
+    },
+    {
+      "from": "reviewing|options|true",
+      "event": "SET_TYPE(typePicked=false)",
+      "guard": "mayWriteType:noClear",
+      "to": "reviewing|options|true"
+    },
+    {
+      "from": "reviewing|options|true",
+      "event": "SET_TYPE(typePicked=true)",
+      "guard": "mayWriteType:noClear",
+      "to": "reviewing|options|true"
+    }
+  ],
+  "invariants": [
+    {
+      "id": "INV-001",
+      "statement": "An empty snapshot starts in `composing` / `idle`, phase `empty`, with no type."
+    },
+    {
+      "id": "INV-002",
+      "statement": "`REVIEW` is refused until a type is picked; after a pick it moves `composing` to `reviewing`."
+    },
+    {
+      "id": "INV-003",
+      "statement": "`HANDOFF` is refused unless the flow is `reviewing`."
+    },
+    {
+      "id": "INV-004",
+      "statement": "`RESET` is refused unless the flow is `handedOff`; a taken reset returns to `composing` and keeps answers."
+    },
+    {
+      "id": "INV-005",
+      "statement": "While `reviewing` or `handedOff`, `SET_TYPE` cannot clear the picked type."
+    },
+    {
+      "id": "INV-006",
+      "statement": "`startPhase` is `empty`, `drafting`, `picked`, or `refining` from text, attachments, type, answers, and decisions."
+    },
+    {
+      "id": "INV-007",
+      "statement": "The `auth` gap opens only for `webApp` or `saas` when `hold` is `records`."
+    },
+    {
+      "id": "INV-008",
+      "statement": "`validateSurface` rejects a malformed envelope, an unknown component, invalid props, and a missing root."
+    },
+    {
+      "id": "INV-009",
+      "statement": "`parseOp` rejects an unknown name and input that fails the op schema."
+    },
+    {
+      "id": "INV-010",
+      "statement": "`restoreSession` returns `undefined` for a non-object, a wrong version, or a broken flow value."
+    },
+    {
+      "id": "INV-011",
+      "statement": "`checkRequest` allows loopback `GET` and rejects a foreign host, a cross-origin write, and a non-JSON write."
+    },
+    {
+      "id": "INV-012",
+      "statement": "`progress.answered` is never greater than `progress.total`, and both stay non-negative."
+    },
+    {
+      "id": "INV-013",
+      "statement": "From `idle`, `ASK_HELP` enters `asking`; `DISMISS` returns to `idle`."
+    },
+    {
+      "id": "INV-014",
+      "statement": "`admitJson` rejects non-JSON bytes and payloads over `ADMIT_BYTE_CAP`."
+    }
+  ]
+}

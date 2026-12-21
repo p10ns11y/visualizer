@@ -1,7 +1,9 @@
 # Visualizer invariants
 
 Reviewable invariants and board state transitions for Liturgy Guard.
-Each ID must appear in `tests/mbt/` or `tests/pbt/`.
+Each ID must appear in a passing test name in `tests/mbt/` or `tests/pbt/`,
+and every state and event in `packages/sdk/src/machine.ts` / `board.graph.ts`
+must be declared here (bidirectional drift check).
 
 ## Invariants
 

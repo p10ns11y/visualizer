@@ -184,8 +184,9 @@ export function applyDecide(state: Snapshot, card: string, choice: string, by: A
 
 export function applyAsk(state: Snapshot, card: string): ApplyResult {
   const gap = gapById(card);
-  const first = gap?.options[0];
-  if (!gap || !first) return { state, error: "There is nothing to ask about." };
+  if (!gap) return { state, error: "There is nothing to ask about." };
+  const first = gap.options[0];
+  if (!first) return { state, error: "There is nothing to ask about." };
   if (!openIds(state).includes(card)) return { state, error: "That card is already settled." };
   let next = move(state, { type: "ASK_HELP" });
   next = kept(next, {

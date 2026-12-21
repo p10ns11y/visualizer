@@ -154,15 +154,17 @@ export async function appendHistoryLine(
 
 export class HistoryLog {
   #tail: Promise<void> = Promise.resolve();
+  readonly #options: HistoryWriteOptions;
+  readonly #log: (entry: LogEntry) => void;
 
-  constructor(
-    private readonly options: HistoryWriteOptions,
-    private readonly log: (entry: LogEntry) => void,
-  ) {}
+  constructor(options: HistoryWriteOptions, log: (entry: LogEntry) => void) {
+    this.#options = options;
+    this.#log = log;
+  }
 
   append(line: unknown): void {
     this.#tail = this.#tail
-      .then(() => appendHistoryLine(line, { ...this.options, log: this.log }))
+      .then(() => appendHistoryLine(line, { ...this.#options, log: this.#log }))
       .then(
         () => undefined,
         () => undefined,

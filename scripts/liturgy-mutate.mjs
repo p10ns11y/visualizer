@@ -1,9 +1,11 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 
 const root = resolve(import.meta.dirname, "..");
-const targets = ["packages/sdk/src/phase.ts", "packages/runner/src/guard.ts"];
+const targets = ["packages/sdk/src/phase.ts", "packages/runner/src/guard.ts", "packages/sdk/src/apply.ts"];
 const operators = [
   ["===", "!=="],
   ["!==", "==="],
@@ -30,7 +32,6 @@ function mutantsFor(source) {
       const at = masked.indexOf(from, index);
       if (at === -1) break;
       const before = masked[at - 1] ?? "";
-      const after = masked[at + from.length] ?? "";
       const ident = /[A-Za-z0-9_]/;
       if (
         (from === "&&" ||
@@ -64,70 +65,106 @@ function mutantsFor(source) {
   return found;
 }
 
-function runTests() {
-  const result = spawnSync(
-    "node",
-    [
-      "--experimental-strip-types",
-      "--import",
-      resolve(root, "scripts/liturgy-register.mjs"),
-      "--test",
-      "tests/bdd/board-flow.test.mjs",
-      "tests/tdd/phase-guard-parsers.test.mjs",
-      "tests/mbt/board-transitions.test.mjs",
-      "tests/pbt/invariants.test.mjs",
-    ],
-    { cwd: root, encoding: "utf8" },
-  );
+const tempDir = mkdtempSync(join(tmpdir(), "liturgy-mutate-"));
+const tempSourceFile = join(tempDir, "mutant.ts");
+
+function cleanup() {
+  rmSync(tempDir, { recursive: true, force: true });
+}
+
+process.on("SIGINT", () => {
+  cleanup();
+  process.exit(130);
+});
+process.on("SIGTERM", () => {
+  cleanup();
+  process.exit(143);
+});
+
+const registerScript = resolve(root, "scripts/liturgy-register.mjs");
+const mutateRegisterScript = resolve(root, "scripts/liturgy-mutate-register.mjs");
+const testFiles = [
+  "tests/bdd/board-flow.test.mjs",
+  "tests/tdd/phase-guard-parsers.test.mjs",
+  "tests/tdd/apply-ops.test.mjs",
+  "tests/mbt/board-transitions.test.mjs",
+  "tests/pbt/invariants.test.mjs",
+];
+
+function runTests(envOverride) {
+  const args = [
+    "--experimental-strip-types",
+    "--import",
+    registerScript,
+    ...(envOverride ? ["--import", mutateRegisterScript] : []),
+    "--test",
+    ...testFiles,
+  ];
+  const result = spawnSync("node", args, {
+    cwd: root,
+    encoding: "utf8",
+    env: envOverride ? { ...process.env, ...envOverride } : process.env,
+  });
   return result.status === 0;
 }
 
-if (!runTests()) {
-  console.error("baseline tests failed before mutation");
-  process.exit(1);
+function lineOf(source, index) {
+  return source.slice(0, index).split("\n").length;
 }
 
-let generated = 0;
-let killed = 0;
-const survivors = [];
-
-for (const relative of targets) {
-  const path = resolve(root, relative);
-  const original = readFileSync(path, "utf8");
-  const mutants = mutantsFor(original);
-  if (mutants.length === 0) {
-    console.error(`no mutants generated for ${relative}`);
+try {
+  if (!runTests()) {
+    console.error("baseline tests failed before mutation");
     process.exit(1);
   }
-  for (const mutant of mutants) {
-    generated += 1;
-    const next = original.slice(0, mutant.at) + mutant.to + original.slice(mutant.at + mutant.from.length);
-    if (next === original) continue;
-    writeFileSync(path, next);
-    let passed = false;
-    try {
-      passed = runTests();
-    } finally {
-      writeFileSync(path, original);
+
+  let generated = 0;
+  let killed = 0;
+  const survivors = [];
+
+  for (const relative of targets) {
+    const filePath = resolve(root, relative);
+    const targetUrl = pathToFileURL(filePath).href;
+    const original = readFileSync(filePath, "utf8");
+    const mutants = mutantsFor(original);
+    if (mutants.length === 0) {
+      console.error(`no mutants generated for ${relative}`);
+      process.exit(1);
     }
-    if (passed) survivors.push(`${relative} ${mutant.from}->${mutant.to} @${mutant.at}`);
-    else killed += 1;
+    let fileKilled = 0;
+    let fileSurvived = 0;
+    for (const mutant of mutants) {
+      generated += 1;
+      const next = original.slice(0, mutant.at) + mutant.to + original.slice(mutant.at + mutant.from.length);
+      if (next === original) continue;
+      writeFileSync(tempSourceFile, next);
+      const passed = runTests({
+        LITURGY_MUTATE_TARGET_URL: targetUrl,
+        LITURGY_MUTATE_SOURCE_FILE: tempSourceFile,
+      });
+      if (passed) {
+        fileSurvived += 1;
+        survivors.push(`${relative}:${lineOf(original, mutant.at)} ${mutant.from}->${mutant.to} @${mutant.at}`);
+      } else {
+        fileKilled += 1;
+        killed += 1;
+      }
+    }
+    console.log(
+      `mutation target ${relative} generated ${mutants.length} killed ${fileKilled} survived ${fileSurvived}`,
+    );
   }
-  const restored = readFileSync(path, "utf8");
-  if (restored !== original) {
-    writeFileSync(path, original);
-    console.error(`failed to restore ${relative}`);
+
+  console.log(`mutation generated ${generated} killed ${killed} survived ${survivors.length}`);
+  if (generated === 0) {
+    console.error("mutation produced no mutants");
     process.exit(1);
   }
-}
-
-console.log(`mutation generated ${generated} killed ${killed} survived ${survivors.length}`);
-if (generated === 0) {
-  console.error("mutation produced no mutants");
-  process.exit(1);
-}
-if (survivors.length > 0) {
-  console.error("surviving mutants:");
-  for (const row of survivors) console.error(`  ${row}`);
-  process.exit(1);
+  if (survivors.length > 0) {
+    console.error("surviving mutants:");
+    for (const row of survivors) console.error(`  ${row}`);
+    process.exit(1);
+  }
+} finally {
+  cleanup();
 }
