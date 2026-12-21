@@ -52,23 +52,18 @@ export function DesktopStartScreen({ board, flow }: { board: BoardState; flow: S
               {latest ? (
                 <UI.Button
                   variant="outline"
+                  size="sm"
+                  aria-label={`Continue ${latest.title}`}
                   data-gem={C.TYPE_GEM[latest.type as S.AppType] ?? "pearl"}
-                  className="h-auto w-full max-w-lg justify-between gap-3 rounded-xl border-gem bg-gem-wash/60 px-4 py-2.5 text-left hover:bg-gem-wash [&_svg]:text-gem"
+                  className="h-9 max-w-md gap-2 rounded-full border-gem/40 bg-gem-wash/50 px-3.5 text-left hover:bg-gem-wash [&_svg]:text-gem"
                   onClick={() => board.openProject(latest)}
                 >
-                  <span className="flex min-w-0 items-center gap-2.5">
-                    <span className="size-2.5 shrink-0 rounded-full bg-gem ring-4 ring-gem-wash" aria-hidden="true" />
-                    <span className="grid min-w-0 gap-0.5">
-                      <UI.MonoLabel as="span" className="text-gem">
-                        Continue work
-                      </UI.MonoLabel>
-                      <span className="truncate text-sm font-medium text-foreground">{latest.title}</span>
-                    </span>
-                  </span>
-                  <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-gem">
-                    Resume
-                    <ArrowRightIcon />
-                  </span>
+                  <span className="size-2 shrink-0 rounded-full bg-gem" aria-hidden="true" />
+                  <UI.MonoLabel as="span" className="shrink-0 text-gem">
+                    Continue
+                  </UI.MonoLabel>
+                  <span className="truncate text-sm font-medium text-foreground">{latest.title}</span>
+                  <ArrowRightIcon className="shrink-0" />
                 </UI.Button>
               ) : null}
             </div>
