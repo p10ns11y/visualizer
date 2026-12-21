@@ -31,3 +31,14 @@ Read `DESIGN.md` before adding or editing any screen in `apps/web`.
 Reuse `@/ui` first; install missing standard primitives from `ui-sdk-nova` (`pnpm dlx shadcn@latest add <name>` in `apps/web`) and re-export them from `apps/web/src/ui/index.ts`. Never hand-roll raw `<button>`, `<input>`, `<select>`, `<dialog>`, or `<textarea>` controls or pull non-`ui-sdk` Radix copies.
 Keep the `AppShell` frame and header, follow the one-viewport and zero-overflow rules across `1280 / 390 / 360 / 320 px`, and use semantic tokens from `apps/web/src/index.css` with zero raw hex literals.
 Run `pnpm check:ui` and inspect fresh light/dark screenshots at `1280` and `320 px` against the checklist in `DESIGN.md` before opening a PR.
+
+## Workflow, Statecharts & PR Enforcement
+
+Follow `.github/pull_request_template.md` on every PR:
+
+- **Every visible click must work end-to-end:** Never leave stubbed, disconnected, or decorative controls visible. Move unfinished or retired UI into `apps/web/src/archive/` instead of deleting it.
+- **Statecharts over loose booleans:** Put multi-state UI or flow transitions in an explicit XState machine (e.g. `workspaceUiMachine`, `boardSessionMachine`), register it in `scripts/machine-registry.ts` with `.rules.json` and `.test.ts`, and verify with `pnpm verify:formal` and `bash scripts/liturgy-guard.sh`.
+- **Surface capability matrix (`packages/sdk/src/capabilities.ts`):** Keep presentational surfaces thin (`apps/web/src/surfaces/`) and headless flows shared (`apps/web/src/flows/`). Desktop = full-viewport canvas + floating overlays + Agent + Zen; Tablet = pen-first full-viewport canvas; Mobile = calm single latest-session companion.
+- **Codified typography:** Apply the font family, weight, italic, and monospace log rules documented in `DESIGN.md` (`.type-display`, `.type-ui-label`, `.type-strong`, `.type-emphasis`, `.type-eyebrow`, `.type-mono-num`, `.type-log`).
+- **Keep docs current:** After completing a coding session that changes flows, surfaces, or commands, update `README.md`, `DESIGN.md`, and `AGENTS.md` before merging.
+- **Commit & PR hygiene:** Use signed commits (`git commit -S`), omit `Co-authored-by` trailers, keep design-system naming neutral, and never include local paths or hostnames in PR bodies.

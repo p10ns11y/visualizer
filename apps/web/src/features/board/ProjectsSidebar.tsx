@@ -2,6 +2,7 @@ import { TYPE_LABEL } from "@p10ns11y/sdk";
 import { PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { ago, type Project } from "@/lib/storage";
+import { cn } from "@/lib/utils";
 import { Button } from "@/ui";
 
 const COLLAPSED_KEY = "visualizer:projects-collapsed:v1";
@@ -15,12 +16,14 @@ const readCollapsed = () => {
 
 export function ProjectsSidebar({
   projects,
+  activeId,
   gem,
   onOpen,
   onNew,
   onRemove,
 }: {
   projects: Project[];
+  activeId?: string;
   gem: (type: string) => string;
   onOpen: (project: Project) => void;
   onNew: () => void;
@@ -80,50 +83,61 @@ export function ProjectsSidebar({
         <section key={g.name} className="grid gap-1" aria-label={g.name}>
           <h2 className="text-micro px-2 font-mono tracking-wide text-muted-foreground uppercase">{g.name}</h2>
           <ul className="grid gap-0.5">
-            {g.items.map((project) => (
-              <li
-                key={project.id}
-                className="flex items-center gap-1 rounded-lg pr-1 hover:bg-muted"
-                data-gem={gem(project.type)}
-              >
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="h-auto min-w-0 flex-1 justify-start gap-2.5 rounded-lg px-2 py-1.5 text-left font-normal hover:bg-transparent"
-                  onClick={() => onOpen(project)}
+            {g.items.map((project) => {
+              const active = project.id === activeId;
+              return (
+                <li
+                  key={project.id}
+                  className={cn(
+                    "flex items-center gap-1 rounded-lg pr-1 transition-colors",
+                    active ? "bg-gem-wash/70 ring-1 ring-gem/40" : "hover:bg-muted",
+                  )}
+                  data-gem={gem(project.type)}
+                  data-active={active ? "true" : undefined}
                 >
-                  <span className="size-2 shrink-0 rounded-full bg-gem ring-4 ring-gem-wash" aria-hidden="true" />
-                  <span className="grid min-w-0">
-                    <span className="truncate text-sm">{project.title}</span>
-                    <span className="truncate text-xs text-muted-foreground">
-                      {TYPE_LABEL[project.type as keyof typeof TYPE_LABEL] ?? project.type} ·{" "}
-                      {ago(project.updatedAt, now)}
-                    </span>
-                  </span>
-                </Button>
-                {confirming === project.id ? (
                   <Button
-                    size="sm"
-                    variant="destructive"
-                    className="h-7"
-                    onClick={() => onRemove(project)}
-                    onBlur={() => setConfirming(undefined)}
-                  >
-                    Remove
-                  </Button>
-                ) : (
-                  <Button
-                    size="icon-sm"
+                    type="button"
                     variant="ghost"
-                    className="text-muted-foreground"
-                    aria-label={`Remove ${project.title}`}
-                    onClick={() => setConfirming(project.id)}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "h-auto min-w-0 flex-1 justify-start gap-2.5 rounded-lg px-2 py-1.5 text-left hover:bg-transparent",
+                      active ? "font-medium text-foreground" : "font-normal",
+                    )}
+                    onClick={() => onOpen(project)}
                   >
-                    <Trash2Icon />
+                    <span className="size-2 shrink-0 rounded-full bg-gem ring-4 ring-gem-wash" aria-hidden="true" />
+                    <span className="grid min-w-0">
+                      <span className="truncate text-sm">{project.title}</span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {TYPE_LABEL[project.type as keyof typeof TYPE_LABEL] ?? project.type} ·{" "}
+                        {ago(project.updatedAt, now)}
+                      </span>
+                    </span>
                   </Button>
-                )}
-              </li>
-            ))}
+                  {confirming === project.id ? (
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      className="h-7"
+                      onClick={() => onRemove(project)}
+                      onBlur={() => setConfirming(undefined)}
+                    >
+                      Remove
+                    </Button>
+                  ) : (
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      className="text-muted-foreground"
+                      aria-label={`Remove ${project.title}`}
+                      onClick={() => setConfirming(project.id)}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  )}
+                </li>
+              );
+            })}
           </ul>
         </section>
       ))}

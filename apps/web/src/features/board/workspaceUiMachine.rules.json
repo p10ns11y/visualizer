@@ -1,0 +1,8 @@
+{
+  "id": "workspaceUi",
+  "rules": [
+    { "id": "ZenHidesOverlays", "require": "ENTER_ZEN closes the inspector and isolates the canvas" },
+    { "id": "EscapeExitsZen", "require": "ESCAPE from zenQuiet or zenListening returns to chrome" },
+    { "id": "InspectorDefaultClosed", "require": "workspaceUi starts in chrome with inspector closed" }
+  ]
+}

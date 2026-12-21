@@ -1,8 +1,8 @@
 import { applyAttach, applyPrompt, type Snapshot } from "@p10ns11y/sdk";
-import { ArrowUpIcon, CameraIcon, MicIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, MicIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { speechCtor, useVoiceCommands } from "@/lib/use-voice";
+import { useVoiceCommands } from "@/lib/use-voice";
 import { cn } from "@/lib/utils";
 import { Badge, Button, FileInput, Textarea, createTokenInputController } from "@/ui";
 import { BoardBox, boxText, commandToken, routeOf, sheetLabel, type BoardCommand } from "./BoardBox";
@@ -88,9 +88,8 @@ export function BoardDock({
   const [draft, setDraft] = useState("");
   const [box] = useState(createTokenInputController);
   const [menuBox, setMenuBox] = useState<CSSProperties>({});
-  const [undoRef, fileRef, cameraRef, plusRef, menuRef] = [
+  const [undoRef, fileRef, plusRef, menuRef] = [
     useRef<HTMLButtonElement>(null),
-    useRef<HTMLInputElement>(null),
     useRef<HTMLInputElement>(null),
     useRef<HTMLButtonElement>(null),
     useRef<HTMLDivElement>(null),
@@ -162,20 +161,6 @@ export function BoardDock({
     setState(next);
     setStatus(error);
     setAddOpen(false);
-  }
-
-  function dictate() {
-    const Ctor = speechCtor();
-    if (!Ctor) return;
-    const rec = Object.assign(new Ctor(), { lang: "en" });
-    rec.onresult = (e) => {
-      const said = Array.from(e.results)
-        .filter((r) => r.isFinal)
-        .map((r) => r[0]?.transcript ?? "")
-        .join(" ");
-      if (said) commit(applyPrompt(state, `${state.text} ${said}`.trim()));
-    };
-    rec.start();
   }
 
   const sendDraft = (t: string) => {
@@ -285,7 +270,6 @@ export function BoardDock({
           />
         )}
         <FileInput inputRef={fileRef} multiple accept="text/*,image/*,audio/*,.pdf,.md,.json" onFiles={addFiles} />
-        <FileInput inputRef={cameraRef} accept="image/*" capture="environment" onFiles={addFiles} />
         <div className="flex items-center gap-1">
           {!studio && voice.canListen ? (
             <Button
@@ -296,10 +280,6 @@ export function BoardDock({
               aria-pressed={voice.listening}
               onClick={voice.toggle}
             >
-              <MicIcon />
-            </Button>
-          ) : speechCtor() ? (
-            <Button variant="ghost" size="icon" type="button" aria-label="Dictate" onClick={dictate}>
               <MicIcon />
             </Button>
           ) : null}
@@ -364,7 +344,7 @@ export function BoardDock({
               aria-label="Add"
             >
               <p className="px-2 pt-1 pb-1.5 text-xs font-medium text-muted-foreground">Add</p>
-              <div className={cn("grid gap-1.5", studio && "grid-cols-2")}>
+              <div className="grid gap-1.5">
                 <Button
                   variant="outline"
                   className="h-10 justify-start"
@@ -374,17 +354,6 @@ export function BoardDock({
                   <UploadIcon />
                   Upload files
                 </Button>
-                {studio ? (
-                  <Button
-                    variant="outline"
-                    className="h-10 justify-start"
-                    type="button"
-                    onClick={() => cameraRef.current?.click()}
-                  >
-                    <CameraIcon />
-                    Camera
-                  </Button>
-                ) : null}
               </div>
             </div>,
             document.body,

@@ -34,6 +34,7 @@ export type SheetItem = {
   id: string;
   sheet: string;
   kind: "note" | "text" | "shape" | "arrow" | "stroke" | "frame" | "image";
+  shape?: "rectangle" | "diamond" | "ellipse";
   text?: string;
   // The screen (frame) this item sits in.
   frame?: string;

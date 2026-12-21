@@ -1,0 +1,69 @@
+# Local Runner, Harnesses, MCP & AG-UI
+
+Visualizer's local runner (`packages/runner`, served by `packages/cli`) connects the browser board to local coding agents over loopback (`127.0.0.1`) with zero cloud keys required by Visualizer itself.
+
+## Running Locally
+
+```bash
+pnpm start
+```
+
+- **`visualizer start mcp`** speaks MCP on `stdin`/`stdout` (no port, no API key; browser and MCP sessions do not share state).
+- **WebMCP (`document.modelContext`)**: In browsers supporting WebMCP, the board registers the same commands (`board_handoff`, `board_sheet_add`, `board_review`, `board_hand_off`, etc.). Hand off, reset, and delete always wait for human confirmation in the page.
+- **Machine-specific overrides:**
+  ```bash
+  VISUALIZER_MACHINE=laptop-1 pnpm dev
+  # or after a build:
+  VISUALIZER_MACHINE=laptop-1 pnpm start
+  ```
+
+## Supported Harnesses
+
+Open the **Agent** panel on Surface 2, pick a harness, and run:
+
+- **Claude Agent:** runs `npx -y @agentclientprotocol/claude-agent-acp@0.114.0` when `claude` is on `PATH`.
+- **Grok TUI / Grok 4.7:** runs `grok agent stdio` when `grok` is on `PATH`.
+- **Gemini 4 Neon:** runs `npx -y @google/gemini-cli@0.74.0 --acp` when `gemini` is on `PATH` (requires local Gemini sign-in or API key).
+- **Claude Code:** enabled when `VISUALIZER_MACHINE=mac-mini` and `claude` is installed.
+- **Replay:** replays a recorded walkthrough locally without starting a live ACP process.
+
+All harnesses run inside a scratch folder under the system temp directory, never in this checkout. When verification runs, the runner captures `1280 × 800` screenshots into `.visualizer-runs/` (gitignored).
+
+![Harness picker with Claude, Grok and Gemini cards](screenshots/pr-115/picker-light-1280.png)
+
+## Session Lifecycle & Follow-Ups
+
+After a turn finishes, the ACP process stays open for follow-up `session/prompt` turns (closing after 10 minutes of idle time or on **New session**). If the process exits and advertised `session/load`, the runner resumes that `sessionId`; otherwise the UI prompts `session ended, start new`.
+
+## Role Routing
+
+Requests route through the rule-based harness router (`packages/runner`):
+
+| Role        | Target        | Owns                                                                               |
+| :---------- | :------------ | :--------------------------------------------------------------------------------- |
+| Visual      | Gemini 4 Neon | Workflow graph, canvas rendering, and the affected-area diagram.                   |
+| Engineering | Grok 4.7      | Compiler-facing logic, diff computation, and the decision document.                |
+| Review      | Claude Agent  | Review of what the SI proposes, and only the items that need a person's signature. |
+
+```mermaid
+flowchart LR
+  prompt[Prompt] --> router[Rule router]
+  router --> visual["Visual: Gemini 4 Neon"]
+  router --> engineering["Engineering: Grok 4.7"]
+  router --> review["Review: Claude Agent"]
+  visual --> picture[Workflow graph and affected area]
+  engineering --> diff[Plain diff and decision documents]
+  review --> sign[Items that need a signature]
+```
+
+## ACP & AG-UI Event Stream
+
+```mermaid
+flowchart LR
+  B["Board (apps/web)"] -->|"handoff + board pictures"| S["visualizer start<br/>127.0.0.1 only"]
+  S -->|"ACP over stdio"| A["Claude / Grok"]
+  S -->|"AG-UI events over SSE"| B
+  B -->|"Allow / Decline"| S
+```
+
+`GET /runner/events` emits an AG-UI SSE stream (`RUN_STARTED`, `TEXT_MESSAGE_*`, `TOOL_CALL_START`/`END`, `RUN_FINISHED`, `RUN_ERROR`, `STATE_SNAPSHOT`, plus `CUSTOM` events `approval_request`, `approval_resolved`, and `a2ui_surface`).

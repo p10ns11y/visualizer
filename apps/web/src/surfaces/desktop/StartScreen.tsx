@@ -54,7 +54,7 @@ export function DesktopStartScreen({ board, flow }: { board: BoardState; flow: S
                   variant="outline"
                   size="sm"
                   data-gem={C.TYPE_GEM[latest.type as S.AppType] ?? "pearl"}
-                  className="h-9 max-w-md gap-2 rounded-full border-gem/40 bg-gem-wash/50 px-3.5 text-left hover:bg-gem-wash [&_svg]:text-gem"
+                  className="h-9 max-w-xs gap-2 rounded-full border-gem/40 bg-gem-wash/50 px-3.5 text-left hover:bg-gem-wash [&_svg]:text-gem"
                   onClick={() => board.openProject(latest)}
                 >
                   <span className="size-2 shrink-0 rounded-full bg-gem" aria-hidden="true" />
