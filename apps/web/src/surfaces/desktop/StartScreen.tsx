@@ -53,7 +53,6 @@ export function DesktopStartScreen({ board, flow }: { board: BoardState; flow: S
                 <UI.Button
                   variant="outline"
                   size="sm"
-                  aria-label={`Continue ${latest.title}`}
                   data-gem={C.TYPE_GEM[latest.type as S.AppType] ?? "pearl"}
                   className="h-9 max-w-md gap-2 rounded-full border-gem/40 bg-gem-wash/50 px-3.5 text-left hover:bg-gem-wash [&_svg]:text-gem"
                   onClick={() => board.openProject(latest)}
@@ -61,7 +60,7 @@ export function DesktopStartScreen({ board, flow }: { board: BoardState; flow: S
                   <span className="size-2 shrink-0 rounded-full bg-gem" aria-hidden="true" />
                   <UI.MonoLabel as="span" className="shrink-0 text-gem">
                     Continue
-                  </UI.MonoLabel>
+                  </UI.MonoLabel>{" "}
                   <span className="truncate text-sm font-medium text-foreground">{latest.title}</span>
                   <ArrowRightIcon className="shrink-0" />
                 </UI.Button>
