@@ -107,6 +107,14 @@ export {
   type WorkflowStep,
 } from "./router";
 export {
+  DESKTOP_MIN_WIDTH,
+  SURFACE_CAPABILITIES,
+  capabilitiesFor,
+  resolveSurfaceProfile,
+  type SurfaceCapabilities,
+  type SurfaceProfile,
+} from "./capabilities";
+export {
   CATALOG,
   COMPONENT_NAMES,
   DEVICE_ROLES,

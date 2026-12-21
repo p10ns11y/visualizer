@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it } from "node:test";
 import { applyPick, applyPrompt } from "../../packages/sdk/src/apply.ts";
+import { DESKTOP_MIN_WIDTH, capabilitiesFor, resolveSurfaceProfile } from "../../packages/sdk/src/capabilities.ts";
 import { emptySnapshot } from "../../packages/sdk/src/types.ts";
 import { resolveTemplateIdea } from "../../apps/web/src/features/board/prompt-preserve.ts";
 
@@ -61,5 +62,30 @@ describe("PBT Surface 1 invariants", () => {
     assert.equal(indexCss.includes(".dark {"), true);
     assert.equal(indexCss.includes("--primary:"), true);
     assert.equal(indexCss.includes("--background:"), true);
+  });
+
+  it("INV-020 capabilitiesFor selects desktop, tablet, or mobile from device role and viewport width", () => {
+    const next = rng(43);
+    for (let i = 0; i < 40; i += 1) {
+      const width = Math.floor(next() * 1400) + 280;
+      const mobileCaps = capabilitiesFor({ role: "mobile", width });
+      assert.equal(mobileCaps.profile, "mobile");
+      assert.equal(mobileCaps.canEnterWorkspace, false);
+      assert.equal(mobileCaps.canStartNewSession, false);
+      assert.equal(mobileCaps.showLatestSessionOnly, true);
+
+      const tabletCaps = capabilitiesFor({ role: "tablet", width });
+      const expectTablet = width < DESKTOP_MIN_WIDTH ? "mobile" : "tablet";
+      assert.equal(tabletCaps.profile, expectTablet);
+      assert.equal(tabletCaps.penFirstCanvas, expectTablet === "tablet");
+      assert.equal(tabletCaps.canEnterWorkspace, expectTablet === "tablet");
+
+      const deskCaps = capabilitiesFor({ role: "desktop", width });
+      const expectDesk = width < DESKTOP_MIN_WIDTH ? "mobile" : "desktop";
+      assert.equal(resolveSurfaceProfile({ role: "desktop", width }), expectDesk);
+      assert.equal(deskCaps.profile, expectDesk);
+      assert.equal(deskCaps.canEnterWorkspace, expectDesk === "desktop");
+      assert.equal(deskCaps.showAgentTelemetry, expectDesk === "desktop");
+    }
   });
 });

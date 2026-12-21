@@ -324,6 +324,9 @@ async function expectStartScreenFits(page: Page, options?: { sidebarOpen?: boole
       const r = h.getBoundingClientRect();
       return st.display !== "none" && st.visibility !== "hidden" && r.width > 0 && r.height > 0;
     });
+    const surface = document.querySelector<HTMLElement>("[data-surface-profile]");
+    const surfaceProfile = surface?.dataset.surfaceProfile ?? null;
+    const canEnterWorkspace = surface?.dataset.canEnterWorkspace ?? null;
     return {
       docScroll: document.documentElement.scrollHeight,
       docClient: document.documentElement.clientHeight,
@@ -337,6 +340,8 @@ async function expectStartScreenFits(page: Page, options?: { sidebarOpen?: boole
       floatClipped,
       clipped,
       headingsVisible,
+      surfaceProfile,
+      canEnterWorkspace,
       visibleFloats: floats.length,
       width: window.innerWidth,
     };
@@ -354,7 +359,14 @@ async function expectStartScreenFits(page: Page, options?: { sidebarOpen?: boole
   expect(measured.floatClipped, `floats clipped outside .studio-start: ${measured.floatClipped.join(", ")}`).toEqual(
     [],
   );
-  expect(measured.headingsVisible, "Templates and Boilerplates headings must remain visible").toBe(true);
+  if (measured.width >= 768) {
+    expect(measured.surfaceProfile).toBe("desktop");
+    expect(measured.canEnterWorkspace).toBe("true");
+    expect(measured.headingsVisible, "Templates and Boilerplates headings must remain visible").toBe(true);
+  } else {
+    expect(measured.surfaceProfile).toBe("mobile");
+    expect(measured.canEnterWorkspace).toBe("false");
+  }
   if (measured.mainWidth >= 1180 && !options?.sidebarOpen) {
     expect(measured.visibleFloats, "desktop start screen shows all 12 feature explainers").toBe(12);
   } else {
