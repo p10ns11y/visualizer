@@ -29,7 +29,7 @@ const pruneFiles = (s: S.Snapshot): S.Snapshot => {
   const files = Object.fromEntries(Object.entries(s.files).filter(([id]) => used.has(id)));
   return Object.keys(files).length === Object.keys(s.files).length ? s : { ...s, files };
 };
-const SHEET_NAMES: Record<string, string> = { app: "App", system: "System", connections: "Connections" };
+const SHEET_NAMES: Record<string, string> = { system: "System", app: "App Sketch", connections: "Connections" };
 
 export function BoardView({
   board,
@@ -54,7 +54,7 @@ export function BoardView({
 
   const isMobileCompanion = shell.role === "mobile";
   const storageError = board.status.toLowerCase().includes("storage") || board.status.toLowerCase().includes("too big");
-  const sheets = ["app", "system", "connections", ...state.freehand.map((s) => s.id)];
+  const sheets = ["system", "app", ...state.freehand.map((s) => s.id)];
   const caption = C.captionFor(state.activeSheet, state.items);
   const notes = state.items.filter((i) => i.sheet === state.activeSheet && i.text && !i.text.startsWith("Tweak"));
 
