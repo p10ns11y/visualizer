@@ -22,9 +22,11 @@ import {
   ChevronDownIcon,
   CopyIcon,
   DownloadIcon,
+  EyeIcon,
   FileCodeIcon,
   LayersIcon,
   MinusIcon,
+  PencilIcon,
   PlusIcon,
   RotateCcwIcon,
   RouteIcon,
@@ -330,6 +332,7 @@ export type ArchifyLiteCanvasProps = {
   sheetId: string;
   diagramActor?: Actor<typeof diagramCanvasMachine>;
   editMode?: boolean;
+  onModeChange?: (mode: "view" | "edit") => void;
   onChangeSpec?: (spec: ArchifyLiteSpec) => void;
   htmlBlobId?: string | null;
   onClearHtmlBlob?: () => void;
@@ -345,6 +348,7 @@ export function ArchifyLiteCanvas({
   sheetId,
   diagramActor,
   editMode,
+  onModeChange,
   onChangeSpec,
   htmlBlobId = null,
   onClearHtmlBlob,
@@ -663,6 +667,52 @@ export function ArchifyLiteCanvas({
           <Badge variant="secondary" className="font-mono text-xs uppercase">
             {depth}
           </Badge>
+          {!readOnly ? (
+            <div
+              role="group"
+              aria-label="System mode"
+              className="flex items-center gap-0.5 rounded-lg border border-border/70 bg-muted/60 p-0.5"
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-pressed={!isEditMode}
+                className={cn(
+                  "h-6 gap-1.5 rounded-md px-2 text-xs transition-all",
+                  !isEditMode
+                    ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                onClick={() => {
+                  actor.send({ type: "SET_MODE_VIEW" });
+                  onModeChange?.("view");
+                }}
+              >
+                <EyeIcon className="size-3.5" aria-hidden="true" />
+                <span>View</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-pressed={isEditMode}
+                className={cn(
+                  "h-6 gap-1.5 rounded-md px-2 text-xs transition-all",
+                  isEditMode
+                    ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                onClick={() => {
+                  actor.send({ type: "SET_MODE_EDIT" });
+                  onModeChange?.("edit");
+                }}
+              >
+                <PencilIcon className="size-3.5" aria-hidden="true" />
+                <span>Edit</span>
+              </Button>
+            </div>
+          ) : null}
           <MonoLabel as="span" className="tabular-nums opacity-75">
             {Math.round(zoom * 100)}%
           </MonoLabel>

@@ -1,14 +1,5 @@
 import * as S from "@p10ns11y/sdk";
-import {
-  EyeIcon,
-  FileTextIcon,
-  MicIcon,
-  Minimize2Icon,
-  PanelRightIcon,
-  PencilIcon,
-  PlusIcon,
-  TerminalIcon,
-} from "lucide-react";
+import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon } from "lucide-react";
 import { useState } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { downloadText, useMedia } from "@/lib/media";
@@ -243,6 +234,7 @@ export function BoardView({
               sheetId={state.activeSheet}
               diagramActor={board.diagramActor}
               editMode={isEditMode}
+              onModeChange={(mode) => board.setCanvasMode("system", mode)}
               onChangeSpec={(nextSpec) => board.setDiagramSpec("system", nextSpec)}
               htmlBlobId={board.htmlBlobs[state.activeSheet] ?? null}
               onClearHtmlBlob={() => board.setHtmlBlob(state.activeSheet, null)}
@@ -417,46 +409,6 @@ export function BoardView({
               </div>
               <span className="h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />
               <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                {isSystemSheet && !readOnly ? (
-                  <div
-                    role="group"
-                    aria-label="System mode"
-                    className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
-                  >
-                    <UI.Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={!isEditMode}
-                      className={cn(
-                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
-                        !isEditMode
-                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                      onClick={() => board.setCanvasMode("system", "view")}
-                    >
-                      <EyeIcon className="size-3.5" aria-hidden="true" />
-                      <span>View</span>
-                    </UI.Button>
-                    <UI.Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={isEditMode}
-                      className={cn(
-                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
-                        isEditMode
-                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                      onClick={() => board.setCanvasMode("system", "edit")}
-                    >
-                      <PencilIcon className="size-3.5" aria-hidden="true" />
-                      <span>Edit</span>
-                    </UI.Button>
-                  </div>
-                ) : null}
                 {storageError ? (
                   <UI.StatusPill gem="ruby" dot>
                     Storage full
