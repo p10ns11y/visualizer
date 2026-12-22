@@ -11,6 +11,7 @@ import {
   applyFlow,
   applyModel,
   applyPick,
+  applyRemoveSheet,
   applySetItems,
   applyUnpick,
   applyWords,
@@ -216,8 +217,29 @@ describe("blind TDD apply operations", () => {
 
     const firstSheet = applyAddSheet(state).state;
     assert.equal(firstSheet.freehand[0]?.title, "Freehand");
-    const secondSheet = applyAddSheet(firstSheet).state;
-    assert.equal(secondSheet.freehand[1]?.title, "Freehand 2");
+    let twoSheets = applyAddItem(firstSheet, "freehand-1", { kind: "note", text: "f1", at: { x: 2, y: 2 } }).state;
+    twoSheets = applyAddSheet(twoSheets).state;
+    assert.equal(twoSheets.freehand[1]?.title, "Freehand 2");
+    twoSheets = applyAddItem(twoSheets, "freehand-2", { kind: "note", text: "f2", at: { x: 3, y: 3 } }).state;
+
+    // Removing a fixed/unknown sheet is a no-op
+    assert.equal(applyRemoveSheet(twoSheets, "app").state, twoSheets);
+
+    // Removing an inactive freehand sheet preserves activeSheet and other sheets' items
+    const removedFirst = applyRemoveSheet(twoSheets, "freehand-1").state;
+    assert.equal(removedFirst.activeSheet, "freehand-2");
+    assert.deepEqual(
+      removedFirst.freehand.map((s) => s.id),
+      ["freehand-2"],
+    );
+    assert.ok(!removedFirst.items.some((i) => i.sheet === "freehand-1"));
+    assert.ok(removedFirst.items.some((i) => i.sheet === "freehand-2"));
+
+    // Removing the active freehand sheet falls back to 'app'
+    const removedSecond = applyRemoveSheet(removedFirst, "freehand-2").state;
+    assert.equal(removedSecond.activeSheet, "app");
+    assert.deepEqual(removedSecond.freehand, []);
+    assert.ok(!removedSecond.items.some((i) => i.sheet === "freehand-2"));
 
     const openRes = runPrompt({ text: "idea", answers: [], decisions: [] });
     assert.equal(openRes.code, 2);
