@@ -8,6 +8,7 @@ import {
   parseOp,
   saidOf,
   startPhase,
+  type ArchifyLiteSpec,
   type Flow,
   type OpCall,
   type Phase,
@@ -77,6 +78,12 @@ export type BoardState = {
   addOpen: boolean;
   setAddOpen: Dispatch<SetStateAction<boolean>>;
   voice: VoiceCommands;
+  diagramSpecs: Record<string, ArchifyLiteSpec>;
+  setDiagramSpec: (sheet: string, spec: ArchifyLiteSpec) => void;
+  canvasMode: Record<string, "sketch" | "diagram">;
+  setCanvasMode: (sheet: string, mode: "sketch" | "diagram") => void;
+  htmlBlobs: Record<string, string>;
+  setHtmlBlob: (sheet: string, fileId: string | null) => void;
 };
 
 const STAGE: Record<Phase | Flow, string> = {
@@ -109,6 +116,9 @@ export function useBoardSlice() {
   const [undo, setUndo] = useState<Snapshot | null>(null);
   const [selection, setSelection] = useState<string[]>([]);
   const [addOpen, setAddOpen] = useState(false);
+  const [diagramSpecs, setDiagramSpecs] = useState<Record<string, ArchifyLiteSpec>>({});
+  const [canvasMode, setCanvasModeMap] = useState<Record<string, "sketch" | "diagram">>({});
+  const [htmlBlobs, setHtmlBlobs] = useState<Record<string, string>>({});
   const [agentAsk, setAgentAsk] = useState<{ sentence: string; answer: (yes: boolean) => void } | null>(null);
   const [projects, setProjects] = useState<Project[]>(() => loadProjects(localStorage));
   const [projectId, setProjectId] = useState<string | undefined>(
@@ -208,6 +218,23 @@ export function useBoardSlice() {
     return said;
   }
 
+  const setDiagramSpec = (sheet: string, spec: ArchifyLiteSpec) => {
+    setDiagramSpecs((cur) => ({ ...cur, [sheet]: spec }));
+  };
+  const setCanvasMode = (sheet: string, mode: "sketch" | "diagram") => {
+    setCanvasModeMap((cur) => ({ ...cur, [sheet]: mode }));
+  };
+  const setHtmlBlob = (sheet: string, fileId: string | null) => {
+    setHtmlBlobs((cur) => {
+      if (!fileId) {
+        const next = { ...cur };
+        delete next[sheet];
+        return next;
+      }
+      return { ...cur, [sheet]: fileId };
+    });
+  };
+
   useEffect(
     () =>
       registerBoardTools({
@@ -235,6 +262,15 @@ export function useBoardSlice() {
               answer: (yes) => askActor.current.send({ type: "ANSWER", yes }),
             });
           }),
+        renderDiagram: (spec, sheet, target) => {
+          setDiagramSpecs((cur) => ({ ...cur, [sheet]: spec }));
+          if (target === "excalidraw") {
+            setCanvasModeMap((cur) => ({ ...cur, [sheet]: "sketch" }));
+          } else {
+            setCanvasModeMap((cur) => ({ ...cur, [sheet]: "diagram" }));
+            setStatus(`Browser agent: Rendered ${spec.title} on ${sheet}.`);
+          }
+        },
       }),
     [],
   );
@@ -294,6 +330,9 @@ export function useBoardSlice() {
     setAddOpen(false);
     setUndo(null);
     setStatus("");
+    setDiagramSpecs({});
+    setCanvasModeMap({});
+    setHtmlBlobs({});
     sessionActor.current.send({ type: "CLEAR_SESSION" });
     if (askActor.current.getSnapshot().matches("asking")) askActor.current.send({ type: "ABORT" });
     uiActor.current.send({ type: "RESET" });
@@ -303,6 +342,9 @@ export function useBoardSlice() {
   const openProject = (p: Project) => {
     setUndo(null);
     setStatus("");
+    setDiagramSpecs({});
+    setCanvasModeMap({});
+    setHtmlBlobs({});
     sessionActor.current.send({ type: "BIND_PROJECT", projectId: p.id });
     setProjectId(p.id);
     setState(p.snapshot);
@@ -344,6 +386,12 @@ export function useBoardSlice() {
     addOpen,
     setAddOpen,
     voice,
+    diagramSpecs,
+    setDiagramSpec,
+    canvasMode,
+    setCanvasMode,
+    htmlBlobs,
+    setHtmlBlob,
   };
 
   const feature: FeatureDef = {

@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import type { AppContext } from "@/shell/registry";
 import { DesktopStartScreen, MobileStartScreen } from "@/surfaces";
 import * as UI from "@/ui";
+import { ArchifyLiteCanvas } from "./ArchifyLiteCanvas";
 import { BoardDock } from "./BoardDock";
 import { CanvasPane } from "./CanvasPane";
 import * as C from "./catalog";
@@ -186,6 +187,14 @@ export function BoardView({
   const cs = getComputedStyle(document.documentElement);
   const [ink, paper] = [cs.getPropertyValue("--canvas-ink").trim(), cs.getPropertyValue("--canvas-paper").trim()];
   const readOnly = narrow && shell.role !== "tablet";
+  const supportsDiagram =
+    state.activeSheet === "system" ||
+    state.activeSheet === "connections" ||
+    Boolean(board.diagramSpecs[state.activeSheet]) ||
+    Boolean(board.htmlBlobs[state.activeSheet]);
+  const activeCanvasMode: "sketch" | "diagram" = supportsDiagram
+    ? (board.canvasMode[state.activeSheet] ?? "sketch")
+    : "sketch";
   const canvasProps = {
     sheet: state.activeSheet,
     type: state.type,
@@ -247,6 +256,34 @@ export function BoardView({
                   {caption}
                 </p>
                 <div className="flex shrink-0 items-center gap-2">
+                  {supportsDiagram ? (
+                    <div
+                      role="group"
+                      aria-label="Canvas mode"
+                      className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
+                    >
+                      <UI.Button
+                        type="button"
+                        variant={activeCanvasMode === "diagram" ? "secondary" : "ghost"}
+                        size="sm"
+                        aria-pressed={activeCanvasMode === "diagram"}
+                        className="h-6 px-2 text-xs"
+                        onClick={() => board.setCanvasMode(state.activeSheet, "diagram")}
+                      >
+                        Diagram
+                      </UI.Button>
+                      <UI.Button
+                        type="button"
+                        variant={activeCanvasMode === "sketch" ? "secondary" : "ghost"}
+                        size="sm"
+                        aria-pressed={activeCanvasMode === "sketch"}
+                        className="h-6 px-2 text-xs"
+                        onClick={() => board.setCanvasMode(state.activeSheet, "sketch")}
+                      >
+                        Sketch
+                      </UI.Button>
+                    </div>
+                  ) : null}
                   {storageError ? (
                     <UI.StatusPill gem="ruby" dot>
                       Storage full
@@ -260,7 +297,26 @@ export function BoardView({
               </div>
             </div>
           ) : null}
-          {readOnly ? (
+          {activeCanvasMode === "diagram" ? (
+            <ArchifyLiteCanvas
+              spec={board.diagramSpecs[state.activeSheet]}
+              prompt={state.text}
+              appType={state.type}
+              sheetId={state.activeSheet}
+              htmlBlobId={board.htmlBlobs[state.activeSheet] ?? null}
+              onClearHtmlBlob={() => board.setHtmlBlob(state.activeSheet, null)}
+              readOnly={readOnly}
+              onProjectToExcalidraw={(projected) => {
+                const sh = state.activeSheet;
+                setState((cur) => {
+                  const existing = cur.items.filter((i) => i.sheet === sh && !projected.some((p) => p.id === i.id));
+                  return S.applySetItems(cur, sh, [...existing, ...projected]).state;
+                });
+                board.setCanvasMode(sh, "sketch");
+                board.setStatus("Projected diagram to Excalidraw.");
+              }}
+            />
+          ) : readOnly ? (
             <div className="flex min-h-0 flex-1 flex-col">
               <CanvasPane {...canvasProps} readOnly onItems={() => {}} />
               <ul
@@ -284,6 +340,17 @@ export function BoardView({
               fitWidth={shell.role === "tablet"}
               onSelection={board.setSelection}
               onFiles={(fresh) => setState((cur) => ({ ...cur, files: { ...cur.files, ...fresh } }))}
+              onStatus={board.setStatus}
+              onDiagramSpec={(spec) => {
+                board.setDiagramSpec(state.activeSheet, spec);
+                board.setCanvasMode(state.activeSheet, "diagram");
+                board.setStatus(`Loaded diagram: ${spec.title}.`);
+              }}
+              onHtmlBlob={(fileId, filename) => {
+                board.setHtmlBlob(state.activeSheet, fileId);
+                board.setCanvasMode(state.activeSheet, "diagram");
+                board.setStatus(`Loaded HTML preview: ${filename}.`);
+              }}
               onItems={(items) => {
                 const sh = state.activeSheet;
                 const drawn = items.filter((i) => !i.id.startsWith("ex-"));

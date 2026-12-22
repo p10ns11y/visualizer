@@ -3,6 +3,9 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./index.css";
+import { applyStoredPreset } from "./shell/preset";
+
+applyStoredPreset();
 
 const agent = createAgent();
 // The generic snapshot / query / act tools. A step on a control marked data-agent-confirm is left to the

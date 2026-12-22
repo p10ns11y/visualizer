@@ -151,6 +151,39 @@
   /* The sheet declares no mid for rose quartz; this is its glow colour at full strength. */
   --gem-rosequartz: #9a606c;
   --gem-rosequartz-light: #dfcdd1;
+
+  /* Default diagram palette: Editorial Light (harmonizes with warm paper #f3ede4). */
+  --diagram-bg: #f2eee5;
+  --diagram-grid: #d8d0c2;
+  --diagram-mask: #fbf8f1;
+  --diagram-lane-fill: rgba(229, 221, 207, 0.42);
+  --diagram-lane-stroke: #b8aa94;
+  --diagram-arrow: #8a806f;
+  --diagram-arrow-emphasis: #bb4c23;
+  --diagram-arrow-security: var(--diagram-security-stroke);
+  --diagram-arrow-dashed: var(--diagram-database-stroke);
+  --diagram-edge-label: #6f6658;
+  --diagram-frontend-fill: rgba(31, 117, 126, 0.09);
+  --diagram-frontend-stroke: #287e84;
+  --diagram-frontend-card-fill: color-mix(in srgb, var(--diagram-frontend-stroke) 6%, var(--diagram-mask));
+  --diagram-backend-fill: rgba(42, 119, 75, 0.09);
+  --diagram-backend-stroke: #397b53;
+  --diagram-backend-card-fill: color-mix(in srgb, var(--diagram-backend-stroke) 6%, var(--diagram-mask));
+  --diagram-database-fill: rgba(105, 75, 130, 0.09);
+  --diagram-database-stroke: #765d86;
+  --diagram-database-card-fill: color-mix(in srgb, var(--diagram-database-stroke) 5%, var(--diagram-mask));
+  --diagram-cloud-fill: rgba(157, 103, 31, 0.1);
+  --diagram-cloud-stroke: #9a671f;
+  --diagram-cloud-card-fill: color-mix(in srgb, var(--diagram-cloud-stroke) 5%, var(--diagram-mask));
+  --diagram-security-fill: rgba(153, 58, 52, 0.09);
+  --diagram-security-stroke: #9e463f;
+  --diagram-security-card-fill: color-mix(in srgb, var(--diagram-security-stroke) 5%, var(--diagram-mask));
+  --diagram-messagebus-fill: rgba(182, 70, 27, 0.09);
+  --diagram-messagebus-stroke: #ad4b25;
+  --diagram-messagebus-card-fill: color-mix(in srgb, var(--diagram-messagebus-stroke) 6%, var(--diagram-mask));
+  --diagram-external-fill: rgba(101, 91, 75, 0.09);
+  --diagram-external-stroke: #746b5e;
+  --diagram-external-card-fill: color-mix(in srgb, var(--diagram-external-stroke) 6%, var(--diagram-mask));
 }
 
 .dark {
@@ -211,6 +244,591 @@
   --gem-onyx-light: #332e2a;
   --gem-rosequartz: #c78693;
   --gem-rosequartz-light: #40272c;
+
+  /* Default diagram palette: Editorial Dark (#181611). */
+  --diagram-bg: #181611;
+  --diagram-grid: #39342a;
+  --diagram-mask: #231f18;
+  --diagram-lane-fill: rgba(52, 46, 35, 0.46);
+  --diagram-lane-stroke: #726957;
+  --diagram-arrow: #948978;
+  --diagram-arrow-emphasis: #dd6b3d;
+  --diagram-arrow-security: var(--diagram-security-stroke);
+  --diagram-arrow-dashed: var(--diagram-database-stroke);
+  --diagram-edge-label: var(--diagram-arrow);
+  --diagram-frontend-fill: rgba(43, 133, 142, 0.16);
+  --diagram-frontend-stroke: #7fc6c7;
+  --diagram-frontend-card-fill: var(--diagram-frontend-fill);
+  --diagram-backend-fill: rgba(63, 132, 92, 0.16);
+  --diagram-backend-stroke: #8fc29e;
+  --diagram-backend-card-fill: var(--diagram-backend-fill);
+  --diagram-database-fill: rgba(117, 91, 141, 0.17);
+  --diagram-database-stroke: #c0a4d0;
+  --diagram-database-card-fill: var(--diagram-database-fill);
+  --diagram-cloud-fill: rgba(170, 119, 49, 0.16);
+  --diagram-cloud-stroke: #d8ad68;
+  --diagram-cloud-card-fill: var(--diagram-cloud-fill);
+  --diagram-security-fill: rgba(157, 69, 65, 0.17);
+  --diagram-security-stroke: #df9085;
+  --diagram-security-card-fill: var(--diagram-security-fill);
+  --diagram-messagebus-fill: rgba(174, 79, 42, 0.16);
+  --diagram-messagebus-stroke: #df946f;
+  --diagram-messagebus-card-fill: var(--diagram-messagebus-fill);
+  --diagram-external-fill: rgba(126, 115, 96, 0.18);
+  --diagram-external-stroke: #b8ad99;
+  --diagram-external-card-fill: var(--diagram-external-fill);
+}
+
+/*
+ * Dual-theme diagram presets (Editorial, Classic, Signal Flow, Blueprint,
+ * Sketch, Pastel, Playbook, Notebook). Each preset defines the 7 semantic
+ * diagram roles plus canvas, lane, and edge tokens.
+ *
+ * Palette calibration, 7-role semantic color system, and live-flow visual
+ * treatment adapted from Archify (https://github.com/tt-a1i/archify).
+ */
+:root[data-preset="editorial"] {
+  --diagram-bg: #f2eee5;
+  --diagram-grid: #d8d0c2;
+  --diagram-mask: #fbf8f1;
+  --diagram-lane-fill: rgba(229, 221, 207, 0.42);
+  --diagram-lane-stroke: #b8aa94;
+  --diagram-arrow: #8a806f;
+  --diagram-arrow-emphasis: #bb4c23;
+  --diagram-arrow-security: var(--diagram-security-stroke);
+  --diagram-arrow-dashed: var(--diagram-database-stroke);
+  --diagram-edge-label: #6f6658;
+  --diagram-frontend-fill: rgba(31, 117, 126, 0.09);
+  --diagram-frontend-stroke: #287e84;
+  --diagram-frontend-card-fill: color-mix(in srgb, var(--diagram-frontend-stroke) 6%, var(--diagram-mask));
+  --diagram-backend-fill: rgba(42, 119, 75, 0.09);
+  --diagram-backend-stroke: #397b53;
+  --diagram-backend-card-fill: color-mix(in srgb, var(--diagram-backend-stroke) 6%, var(--diagram-mask));
+  --diagram-database-fill: rgba(105, 75, 130, 0.09);
+  --diagram-database-stroke: #765d86;
+  --diagram-database-card-fill: color-mix(in srgb, var(--diagram-database-stroke) 5%, var(--diagram-mask));
+  --diagram-cloud-fill: rgba(157, 103, 31, 0.1);
+  --diagram-cloud-stroke: #9a671f;
+  --diagram-cloud-card-fill: color-mix(in srgb, var(--diagram-cloud-stroke) 5%, var(--diagram-mask));
+  --diagram-security-fill: rgba(153, 58, 52, 0.09);
+  --diagram-security-stroke: #9e463f;
+  --diagram-security-card-fill: color-mix(in srgb, var(--diagram-security-stroke) 5%, var(--diagram-mask));
+  --diagram-messagebus-fill: rgba(182, 70, 27, 0.09);
+  --diagram-messagebus-stroke: #ad4b25;
+  --diagram-messagebus-card-fill: color-mix(in srgb, var(--diagram-messagebus-stroke) 6%, var(--diagram-mask));
+  --diagram-external-fill: rgba(101, 91, 75, 0.09);
+  --diagram-external-stroke: #746b5e;
+  --diagram-external-card-fill: color-mix(in srgb, var(--diagram-external-stroke) 6%, var(--diagram-mask));
+}
+:root.dark[data-preset="editorial"],
+.dark[data-preset="editorial"] {
+  --diagram-bg: #181611;
+  --diagram-grid: #39342a;
+  --diagram-mask: #231f18;
+  --diagram-lane-fill: rgba(52, 46, 35, 0.46);
+  --diagram-lane-stroke: #726957;
+  --diagram-arrow: #948978;
+  --diagram-arrow-emphasis: #dd6b3d;
+  --diagram-arrow-security: var(--diagram-security-stroke);
+  --diagram-arrow-dashed: var(--diagram-database-stroke);
+  --diagram-edge-label: var(--diagram-arrow);
+  --diagram-frontend-fill: rgba(43, 133, 142, 0.16);
+  --diagram-frontend-stroke: #7fc6c7;
+  --diagram-frontend-card-fill: var(--diagram-frontend-fill);
+  --diagram-backend-fill: rgba(63, 132, 92, 0.16);
+  --diagram-backend-stroke: #8fc29e;
+  --diagram-backend-card-fill: var(--diagram-backend-fill);
+  --diagram-database-fill: rgba(117, 91, 141, 0.17);
+  --diagram-database-stroke: #c0a4d0;
+  --diagram-database-card-fill: var(--diagram-database-fill);
+  --diagram-cloud-fill: rgba(170, 119, 49, 0.16);
+  --diagram-cloud-stroke: #d8ad68;
+  --diagram-cloud-card-fill: var(--diagram-cloud-fill);
+  --diagram-security-fill: rgba(157, 69, 65, 0.17);
+  --diagram-security-stroke: #df9085;
+  --diagram-security-card-fill: var(--diagram-security-fill);
+  --diagram-messagebus-fill: rgba(174, 79, 42, 0.16);
+  --diagram-messagebus-stroke: #df946f;
+  --diagram-messagebus-card-fill: var(--diagram-messagebus-fill);
+  --diagram-external-fill: rgba(126, 115, 96, 0.18);
+  --diagram-external-stroke: #b8ad99;
+  --diagram-external-card-fill: var(--diagram-external-fill);
+}
+
+:root[data-preset="classic"] {
+  --diagram-bg: #f4f5f7;
+  --diagram-grid: #e9edf2;
+  --diagram-mask: #ffffff;
+  --diagram-lane-fill: rgba(248, 250, 252, 0.65);
+  --diagram-lane-stroke: #cbd5e1;
+  --diagram-arrow: #64748b;
+  --diagram-arrow-emphasis: #059669;
+  --diagram-arrow-security: #b43b57;
+  --diagram-arrow-dashed: #6d4fc2;
+  --diagram-edge-label: #5b6474;
+  --diagram-frontend-fill: rgba(34, 211, 238, 0.15);
+  --diagram-frontend-stroke: #0891b2;
+  --diagram-frontend-card-fill: color-mix(in srgb, var(--diagram-frontend-stroke) 6%, var(--diagram-mask));
+  --diagram-backend-fill: rgba(52, 211, 153, 0.18);
+  --diagram-backend-stroke: #059669;
+  --diagram-backend-card-fill: color-mix(in srgb, var(--diagram-backend-stroke) 6%, var(--diagram-mask));
+  --diagram-database-fill: rgba(167, 139, 250, 0.2);
+  --diagram-database-stroke: #7c3aed;
+  --diagram-database-card-fill: color-mix(in srgb, var(--diagram-database-stroke) 5%, var(--diagram-mask));
+  --diagram-cloud-fill: rgba(251, 191, 36, 0.18);
+  --diagram-cloud-stroke: #d97706;
+  --diagram-cloud-card-fill: color-mix(in srgb, var(--diagram-cloud-stroke) 5%, var(--diagram-mask));
+  --diagram-security-fill: rgba(251, 113, 133, 0.15);
+  --diagram-security-stroke: #e11d48;
+  --diagram-security-card-fill: color-mix(in srgb, var(--diagram-security-stroke) 5%, var(--diagram-mask));
+  --diagram-messagebus-fill: rgba(251, 146, 60, 0.15);
+  --diagram-messagebus-stroke: #ea580c;
+  --diagram-messagebus-card-fill: color-mix(in srgb, var(--diagram-messagebus-stroke) 6%, var(--diagram-mask));
+  --diagram-external-fill: rgba(148, 163, 184, 0.18);
+  --diagram-external-stroke: #64748b;
+  --diagram-external-card-fill: color-mix(in srgb, var(--diagram-external-stroke) 6%, var(--diagram-mask));
+}
+:root.dark[data-preset="classic"],
+.dark[data-preset="classic"] {
+  --diagram-bg: #020617;
+  --diagram-grid: #1e293b;
+  --diagram-mask: #0f172a;
+  --diagram-lane-fill: rgba(15, 23, 42, 0.22);
+  --diagram-lane-stroke: #334155;
+  --diagram-arrow: #94a3b8;
+  --diagram-arrow-emphasis: #34d399;
+  --diagram-arrow-security: #e28295;
+  --diagram-arrow-dashed: #9d8df1;
+  --diagram-edge-label: var(--diagram-arrow);
+  --diagram-frontend-fill: rgba(8, 51, 68, 0.4);
+  --diagram-frontend-stroke: #22d3ee;
+  --diagram-frontend-card-fill: var(--diagram-frontend-fill);
+  --diagram-backend-fill: rgba(6, 78, 59, 0.4);
+  --diagram-backend-stroke: #34d399;
+  --diagram-backend-card-fill: var(--diagram-backend-fill);
+  --diagram-database-fill: rgba(76, 29, 149, 0.4);
+  --diagram-database-stroke: #a78bfa;
+  --diagram-database-card-fill: var(--diagram-database-fill);
+  --diagram-cloud-fill: rgba(120, 53, 15, 0.3);
+  --diagram-cloud-stroke: #fbbf24;
+  --diagram-cloud-card-fill: var(--diagram-cloud-fill);
+  --diagram-security-fill: rgba(136, 19, 55, 0.4);
+  --diagram-security-stroke: #fb7185;
+  --diagram-security-card-fill: var(--diagram-security-fill);
+  --diagram-messagebus-fill: rgba(251, 146, 60, 0.3);
+  --diagram-messagebus-stroke: #fb923c;
+  --diagram-messagebus-card-fill: var(--diagram-messagebus-fill);
+  --diagram-external-fill: rgba(30, 41, 59, 0.5);
+  --diagram-external-stroke: #94a3b8;
+  --diagram-external-card-fill: var(--diagram-external-fill);
+}
+
+:root[data-preset="signal-flow"] {
+  --diagram-bg: #f4f9fc;
+  --diagram-grid: #d4e5ee;
+  --diagram-mask: #ffffff;
+  --diagram-lane-fill: rgba(232, 243, 248, 0.62);
+  --diagram-lane-stroke: #a9c5d5;
+  --diagram-arrow: #7b97aa;
+  --diagram-arrow-emphasis: #0d9488;
+  --diagram-arrow-security: var(--diagram-security-stroke);
+  --diagram-arrow-dashed: var(--diagram-database-stroke);
+  --diagram-edge-label: #587287;
+  --diagram-frontend-fill: rgba(6, 182, 212, 0.09);
+  --diagram-frontend-stroke: #0789a1;
+  --diagram-frontend-card-fill: color-mix(in srgb, var(--diagram-frontend-stroke) 6%, var(--diagram-mask));
+  --diagram-backend-fill: rgba(5, 150, 105, 0.09);
+  --diagram-backend-stroke: #087f69;
+  --diagram-backend-card-fill: color-mix(in srgb, var(--diagram-backend-stroke) 6%, var(--diagram-mask));
+  --diagram-database-fill: rgba(124, 58, 237, 0.09);
+  --diagram-database-stroke: #7254c7;
+  --diagram-database-card-fill: color-mix(in srgb, var(--diagram-database-stroke) 5%, var(--diagram-mask));
+  --diagram-cloud-fill: rgba(217, 119, 6, 0.08);
+  --diagram-cloud-stroke: #b9670b;
+  --diagram-cloud-card-fill: color-mix(in srgb, var(--diagram-cloud-stroke) 5%, var(--diagram-mask));
+  --diagram-security-fill: rgba(225, 29, 72, 0.08);
+  --diagram-security-stroke: #c53a59;
+  --diagram-security-card-fill: color-mix(in srgb, var(--diagram-security-stroke) 5%, var(--diagram-mask));
+  --diagram-messagebus-fill: rgba(234, 88, 12, 0.08);
+  --diagram-messagebus-stroke: #c65f27;
+  --diagram-messagebus-card-fill: color-mix(in srgb, var(--diagram-messagebus-stroke) 6%, var(--diagram-mask));
+  --diagram-external-fill: rgba(100, 116, 139, 0.1);
+  --diagram-external-stroke: #607a8c;
+  --diagram-external-card-fill: color-mix(in srgb, var(--diagram-external-stroke) 6%, var(--diagram-mask));
+}
+:root.dark[data-preset="signal-flow"],
+.dark[data-preset="signal-flow"] {
+  --diagram-bg: #030711;
+  --diagram-grid: #15233a;
+  --diagram-mask: #07101e;
+  --diagram-lane-fill: rgba(9, 22, 40, 0.5);
+  --diagram-lane-stroke: #2c4564;
+  --diagram-arrow: #7890ad;
+  --diagram-arrow-emphasis: #2dd4bf;
+  --diagram-arrow-security: var(--diagram-security-stroke);
+  --diagram-arrow-dashed: var(--diagram-database-stroke);
+  --diagram-edge-label: var(--diagram-arrow);
+  --diagram-frontend-fill: rgba(6, 182, 212, 0.14);
+  --diagram-frontend-stroke: #67e8f9;
+  --diagram-frontend-card-fill: var(--diagram-frontend-fill);
+  --diagram-backend-fill: rgba(16, 185, 129, 0.14);
+  --diagram-backend-stroke: #5eead4;
+  --diagram-backend-card-fill: var(--diagram-backend-fill);
+  --diagram-database-fill: rgba(139, 92, 246, 0.16);
+  --diagram-database-stroke: #c4b5fd;
+  --diagram-database-card-fill: var(--diagram-database-fill);
+  --diagram-cloud-fill: rgba(245, 158, 11, 0.13);
+  --diagram-cloud-stroke: #fcd34d;
+  --diagram-cloud-card-fill: var(--diagram-cloud-fill);
+  --diagram-security-fill: rgba(244, 63, 94, 0.13);
+  --diagram-security-stroke: #fda4af;
+  --diagram-security-card-fill: var(--diagram-security-fill);
+  --diagram-messagebus-fill: rgba(249, 115, 22, 0.13);
+  --diagram-messagebus-stroke: #fdba74;
+  --diagram-messagebus-card-fill: var(--diagram-messagebus-fill);
+  --diagram-external-fill: rgba(71, 85, 105, 0.24);
+  --diagram-external-stroke: #a5b4c7;
+  --diagram-external-card-fill: var(--diagram-external-fill);
+}
+
+:root[data-preset="blueprint"] {
+  --diagram-bg: #edf7fa;
+  --diagram-grid: #b5d5e1;
+  --diagram-mask: #f9fdff;
+  --diagram-lane-fill: rgba(210, 232, 240, 0.42);
+  --diagram-lane-stroke: #83b2c4;
+  --diagram-arrow: #6d93a5;
+  --diagram-arrow-emphasis: #087f69;
+  --diagram-arrow-security: var(--diagram-security-stroke);
+  --diagram-arrow-dashed: var(--diagram-database-stroke);
+  --diagram-edge-label: #4e7486;
+  --diagram-frontend-fill: rgba(8, 145, 178, 0.08);
+  --diagram-frontend-stroke: #087f9c;
+  --diagram-frontend-card-fill: color-mix(in srgb, var(--diagram-frontend-stroke) 6%, var(--diagram-mask));
+  --diagram-backend-fill: rgba(5, 128, 101, 0.08);
+  --diagram-backend-stroke: #08755f;
+  --diagram-backend-card-fill: color-mix(in srgb, var(--diagram-backend-stroke) 6%, var(--diagram-mask));
+  --diagram-database-fill: rgba(100, 75, 180, 0.08);
+  --diagram-database-stroke: #6757a8;
+  --diagram-database-card-fill: color-mix(in srgb, var(--diagram-database-stroke) 5%, var(--diagram-mask));
+  --diagram-cloud-fill: rgba(181, 120, 15, 0.08);
+  --diagram-cloud-stroke: #a86609;
+  --diagram-cloud-card-fill: color-mix(in srgb, var(--diagram-cloud-stroke) 5%, var(--diagram-mask));
+  --diagram-security-fill: rgba(190, 48, 80, 0.07);
+  --diagram-security-stroke: #b32f50;
+  --diagram-security-card-fill: color-mix(in srgb, var(--diagram-security-stroke) 5%, var(--diagram-mask));
+  --diagram-messagebus-fill: rgba(196, 81, 22, 0.07);
+  --diagram-messagebus-stroke: #b65120;
+  --diagram-messagebus-card-fill: color-mix(in srgb, var(--diagram-messagebus-stroke) 6%, var(--diagram-mask));
+  --diagram-external-fill: rgba(79, 112, 128, 0.08);
+  --diagram-external-stroke: #506f7e;
+  --diagram-external-card-fill: color-mix(in srgb, var(--diagram-external-stroke) 6%, var(--diagram-mask));
+}
+:root.dark[data-preset="blueprint"],
+.dark[data-preset="blueprint"] {
+  --diagram-bg: #06131f;
+  --diagram-grid: #17425a;
+  --diagram-mask: #0a2031;
+  --diagram-lane-fill: rgba(10, 43, 66, 0.36);
+  --diagram-lane-stroke: #34799a;
+  --diagram-arrow: #78a3b7;
+  --diagram-arrow-emphasis: #64dfc1;
+  --diagram-arrow-security: var(--diagram-security-stroke);
+  --diagram-arrow-dashed: var(--diagram-database-stroke);
+  --diagram-edge-label: var(--diagram-arrow);
+  --diagram-frontend-fill: rgba(26, 157, 193, 0.14);
+  --diagram-frontend-stroke: #66d9ef;
+  --diagram-frontend-card-fill: var(--diagram-frontend-fill);
+  --diagram-backend-fill: rgba(31, 155, 124, 0.13);
+  --diagram-backend-stroke: #69dfbd;
+  --diagram-backend-card-fill: var(--diagram-backend-fill);
+  --diagram-database-fill: rgba(120, 105, 196, 0.14);
+  --diagram-database-stroke: #b4a8ff;
+  --diagram-database-card-fill: var(--diagram-database-fill);
+  --diagram-cloud-fill: rgba(197, 145, 43, 0.13);
+  --diagram-cloud-stroke: #ffd166;
+  --diagram-cloud-card-fill: var(--diagram-cloud-fill);
+  --diagram-security-fill: rgba(199, 76, 104, 0.13);
+  --diagram-security-stroke: #ff8da1;
+  --diagram-security-card-fill: var(--diagram-security-fill);
+  --diagram-messagebus-fill: rgba(207, 112, 49, 0.13);
+  --diagram-messagebus-stroke: #ffad66;
+  --diagram-messagebus-card-fill: var(--diagram-messagebus-fill);
+  --diagram-external-fill: rgba(84, 119, 139, 0.18);
+  --diagram-external-stroke: #a7cad9;
+  --diagram-external-card-fill: var(--diagram-external-fill);
+}
+
+:root[data-preset="sketch"] {
+  --diagram-bg: #ffffff;
+  --diagram-grid: transparent;
+  --diagram-mask: #ffffff;
+  --diagram-lane-fill: rgba(248, 249, 250, 0.78);
+  --diagram-lane-stroke: #adb5bd;
+  --diagram-arrow: #495057;
+  --diagram-arrow-emphasis: #237a36;
+  --diagram-arrow-security: #c92a2a;
+  --diagram-arrow-dashed: #5f3dc4;
+  --diagram-edge-label: #495057;
+  --diagram-frontend-fill: #c5f6fa;
+  --diagram-frontend-stroke: #0b7285;
+  --diagram-frontend-card-fill: color-mix(in srgb, var(--diagram-frontend-stroke) 6%, var(--diagram-mask));
+  --diagram-backend-fill: #d3f9d8;
+  --diagram-backend-stroke: #237a36;
+  --diagram-backend-card-fill: color-mix(in srgb, var(--diagram-backend-stroke) 6%, var(--diagram-mask));
+  --diagram-database-fill: #e5dbff;
+  --diagram-database-stroke: #5f3dc4;
+  --diagram-database-card-fill: color-mix(in srgb, var(--diagram-database-stroke) 5%, var(--diagram-mask));
+  --diagram-cloud-fill: #fff3bf;
+  --diagram-cloud-stroke: #b85d00;
+  --diagram-cloud-card-fill: color-mix(in srgb, var(--diagram-cloud-stroke) 5%, var(--diagram-mask));
+  --diagram-security-fill: #ffe3e3;
+  --diagram-security-stroke: #c92a2a;
+  --diagram-security-card-fill: color-mix(in srgb, var(--diagram-security-stroke) 5%, var(--diagram-mask));
+  --diagram-messagebus-fill: #ffe8cc;
+  --diagram-messagebus-stroke: #c2410c;
+  --diagram-messagebus-card-fill: color-mix(in srgb, var(--diagram-messagebus-stroke) 6%, var(--diagram-mask));
+  --diagram-external-fill: #f1f3f5;
+  --diagram-external-stroke: #495057;
+  --diagram-external-card-fill: color-mix(in srgb, var(--diagram-external-stroke) 6%, var(--diagram-mask));
+}
+:root.dark[data-preset="sketch"],
+.dark[data-preset="sketch"] {
+  --diagram-bg: #162922;
+  --diagram-grid: transparent;
+  --diagram-mask: #162922;
+  --diagram-lane-fill: rgba(255, 255, 255, 0.035);
+  --diagram-lane-stroke: #4c6b5f;
+  --diagram-arrow: #e9e5d6;
+  --diagram-arrow-emphasis: #8ce99a;
+  --diagram-arrow-security: #ffa8a8;
+  --diagram-arrow-dashed: #d0bfff;
+  --diagram-edge-label: #e9e5d6;
+  --diagram-frontend-fill: rgba(125, 226, 235, 0.16);
+  --diagram-frontend-stroke: #8ce9f0;
+  --diagram-frontend-card-fill: var(--diagram-frontend-fill);
+  --diagram-backend-fill: rgba(134, 239, 172, 0.16);
+  --diagram-backend-stroke: #8ce99a;
+  --diagram-backend-card-fill: var(--diagram-backend-fill);
+  --diagram-database-fill: rgba(196, 181, 253, 0.18);
+  --diagram-database-stroke: #d0bfff;
+  --diagram-database-card-fill: var(--diagram-database-fill);
+  --diagram-cloud-fill: rgba(253, 224, 71, 0.16);
+  --diagram-cloud-stroke: #ffe066;
+  --diagram-cloud-card-fill: var(--diagram-cloud-fill);
+  --diagram-security-fill: rgba(252, 165, 165, 0.18);
+  --diagram-security-stroke: #ffa8a8;
+  --diagram-security-card-fill: var(--diagram-security-fill);
+  --diagram-messagebus-fill: rgba(253, 186, 116, 0.18);
+  --diagram-messagebus-stroke: #ffc078;
+  --diagram-messagebus-card-fill: var(--diagram-messagebus-fill);
+  --diagram-external-fill: rgba(244, 241, 230, 0.11);
+  --diagram-external-stroke: #e9e5d6;
+  --diagram-external-card-fill: var(--diagram-external-fill);
+}
+
+:root[data-preset="pastel"] {
+  --diagram-bg: #f7f8fb;
+  --diagram-grid: transparent;
+  --diagram-mask: #f7f8fb;
+  --diagram-lane-fill: rgba(255, 255, 255, 0.72);
+  --diagram-lane-stroke: #cbd5e1;
+  --diagram-arrow: #475569;
+  --diagram-arrow-emphasis: #15803d;
+  --diagram-arrow-security: #be123c;
+  --diagram-arrow-dashed: #6d28d9;
+  --diagram-edge-label: #475569;
+  --diagram-frontend-fill: #e0f7fa;
+  --diagram-frontend-stroke: #007d8c;
+  --diagram-frontend-card-fill: color-mix(in srgb, var(--diagram-frontend-stroke) 6%, var(--diagram-mask));
+  --diagram-backend-fill: #e6f9ed;
+  --diagram-backend-stroke: #15803d;
+  --diagram-backend-card-fill: color-mix(in srgb, var(--diagram-backend-stroke) 6%, var(--diagram-mask));
+  --diagram-database-fill: #f0e8ff;
+  --diagram-database-stroke: #6d28d9;
+  --diagram-database-card-fill: color-mix(in srgb, var(--diagram-database-stroke) 5%, var(--diagram-mask));
+  --diagram-cloud-fill: #fff8db;
+  --diagram-cloud-stroke: #b45309;
+  --diagram-cloud-card-fill: color-mix(in srgb, var(--diagram-cloud-stroke) 5%, var(--diagram-mask));
+  --diagram-security-fill: #ffe8ec;
+  --diagram-security-stroke: #be123c;
+  --diagram-security-card-fill: color-mix(in srgb, var(--diagram-security-stroke) 5%, var(--diagram-mask));
+  --diagram-messagebus-fill: #fff0e0;
+  --diagram-messagebus-stroke: #c2410c;
+  --diagram-messagebus-card-fill: color-mix(in srgb, var(--diagram-messagebus-stroke) 6%, var(--diagram-mask));
+  --diagram-external-fill: #ffffff;
+  --diagram-external-stroke: #526071;
+  --diagram-external-card-fill: color-mix(in srgb, var(--diagram-external-stroke) 6%, var(--diagram-mask));
+}
+:root.dark[data-preset="pastel"],
+.dark[data-preset="pastel"] {
+  --diagram-bg: #171920;
+  --diagram-grid: transparent;
+  --diagram-mask: #1b1e27;
+  --diagram-lane-fill: rgba(255, 255, 255, 0.03);
+  --diagram-lane-stroke: #464e63;
+  --diagram-arrow: #cbd5e1;
+  --diagram-arrow-emphasis: #6ee7b7;
+  --diagram-arrow-security: #fda4af;
+  --diagram-arrow-dashed: #c4b5fd;
+  --diagram-edge-label: #cbd5e1;
+  --diagram-frontend-fill: #123640;
+  --diagram-frontend-stroke: #5eead4;
+  --diagram-frontend-card-fill: var(--diagram-frontend-fill);
+  --diagram-backend-fill: #143626;
+  --diagram-backend-stroke: #6ee7b7;
+  --diagram-backend-card-fill: var(--diagram-backend-fill);
+  --diagram-database-fill: #291e47;
+  --diagram-database-stroke: #c4b5fd;
+  --diagram-database-card-fill: var(--diagram-database-fill);
+  --diagram-cloud-fill: #3d2e10;
+  --diagram-cloud-stroke: #fcd34d;
+  --diagram-cloud-card-fill: var(--diagram-cloud-fill);
+  --diagram-security-fill: #421923;
+  --diagram-security-stroke: #fda4af;
+  --diagram-security-card-fill: var(--diagram-security-fill);
+  --diagram-messagebus-fill: #422412;
+  --diagram-messagebus-stroke: #fdba74;
+  --diagram-messagebus-card-fill: var(--diagram-messagebus-fill);
+  --diagram-external-fill: #242834;
+  --diagram-external-stroke: #cbd5e1;
+  --diagram-external-card-fill: var(--diagram-external-fill);
+}
+
+:root[data-preset="playbook"] {
+  --diagram-bg: #fcfcfd;
+  --diagram-grid: transparent;
+  --diagram-mask: #fcfcfd;
+  --diagram-lane-fill: rgba(243, 244, 246, 0.72);
+  --diagram-lane-stroke: #cbd5e1;
+  --diagram-arrow: #374151;
+  --diagram-arrow-emphasis: #15803d;
+  --diagram-arrow-security: #be123c;
+  --diagram-arrow-dashed: #6d28d9;
+  --diagram-edge-label: #374151;
+  --diagram-frontend-fill: #bae6fd;
+  --diagram-frontend-stroke: #0369a1;
+  --diagram-frontend-card-fill: color-mix(in srgb, var(--diagram-frontend-stroke) 6%, var(--diagram-mask));
+  --diagram-backend-fill: #bbf7d0;
+  --diagram-backend-stroke: #15803d;
+  --diagram-backend-card-fill: color-mix(in srgb, var(--diagram-backend-stroke) 6%, var(--diagram-mask));
+  --diagram-database-fill: #ddd6fe;
+  --diagram-database-stroke: #6d28d9;
+  --diagram-database-card-fill: color-mix(in srgb, var(--diagram-database-stroke) 5%, var(--diagram-mask));
+  --diagram-cloud-fill: #fef08a;
+  --diagram-cloud-stroke: #b45309;
+  --diagram-cloud-card-fill: color-mix(in srgb, var(--diagram-cloud-stroke) 5%, var(--diagram-mask));
+  --diagram-security-fill: #fecdd3;
+  --diagram-security-stroke: #be123c;
+  --diagram-security-card-fill: color-mix(in srgb, var(--diagram-security-stroke) 5%, var(--diagram-mask));
+  --diagram-messagebus-fill: #fed7aa;
+  --diagram-messagebus-stroke: #c2410c;
+  --diagram-messagebus-card-fill: color-mix(in srgb, var(--diagram-messagebus-stroke) 6%, var(--diagram-mask));
+  --diagram-external-fill: #f3f4f6;
+  --diagram-external-stroke: #374151;
+  --diagram-external-card-fill: color-mix(in srgb, var(--diagram-external-stroke) 6%, var(--diagram-mask));
+}
+:root.dark[data-preset="playbook"],
+.dark[data-preset="playbook"] {
+  --diagram-bg: #13161d;
+  --diagram-grid: transparent;
+  --diagram-mask: #161a23;
+  --diagram-lane-fill: rgba(255, 255, 255, 0.03);
+  --diagram-lane-stroke: #485269;
+  --diagram-arrow: #e2e8f0;
+  --diagram-arrow-emphasis: #86efac;
+  --diagram-arrow-security: #fda4af;
+  --diagram-arrow-dashed: #c4b5fd;
+  --diagram-edge-label: #e2e8f0;
+  --diagram-frontend-fill: #0f3a4f;
+  --diagram-frontend-stroke: #7dd3fc;
+  --diagram-frontend-card-fill: var(--diagram-frontend-fill);
+  --diagram-backend-fill: #123d28;
+  --diagram-backend-stroke: #86efac;
+  --diagram-backend-card-fill: var(--diagram-backend-fill);
+  --diagram-database-fill: #2d1f57;
+  --diagram-database-stroke: #c4b5fd;
+  --diagram-database-card-fill: var(--diagram-database-fill);
+  --diagram-cloud-fill: #45310b;
+  --diagram-cloud-stroke: #fde047;
+  --diagram-cloud-card-fill: var(--diagram-cloud-fill);
+  --diagram-security-fill: #4c1724;
+  --diagram-security-stroke: #fda4af;
+  --diagram-security-card-fill: var(--diagram-security-fill);
+  --diagram-messagebus-fill: #4a260c;
+  --diagram-messagebus-stroke: #fdba74;
+  --diagram-messagebus-card-fill: var(--diagram-messagebus-fill);
+  --diagram-external-fill: #252b38;
+  --diagram-external-stroke: #e2e8f0;
+  --diagram-external-card-fill: var(--diagram-external-fill);
+}
+
+:root[data-preset="notebook"] {
+  --diagram-bg: #faf6ee;
+  --diagram-grid: rgba(120, 148, 170, 0.14);
+  --diagram-mask: #faf6ee;
+  --diagram-lane-fill: rgba(236, 228, 211, 0.45);
+  --diagram-lane-stroke: #b9ac94;
+  --diagram-arrow: #2b241d;
+  --diagram-arrow-emphasis: #246b45;
+  --diagram-arrow-security: #9c3026;
+  --diagram-arrow-dashed: #58428c;
+  --diagram-edge-label: #3d342b;
+  --diagram-frontend-fill: #cfe8ef;
+  --diagram-frontend-stroke: #1b6577;
+  --diagram-frontend-card-fill: color-mix(in srgb, var(--diagram-frontend-stroke) 6%, var(--diagram-mask));
+  --diagram-backend-fill: #d4ead9;
+  --diagram-backend-stroke: #246b45;
+  --diagram-backend-card-fill: color-mix(in srgb, var(--diagram-backend-stroke) 6%, var(--diagram-mask));
+  --diagram-database-fill: #e1d7f0;
+  --diagram-database-stroke: #58428c;
+  --diagram-database-card-fill: color-mix(in srgb, var(--diagram-database-stroke) 5%, var(--diagram-mask));
+  --diagram-cloud-fill: #f7e6b5;
+  --diagram-cloud-stroke: #8c621b;
+  --diagram-cloud-card-fill: color-mix(in srgb, var(--diagram-cloud-stroke) 5%, var(--diagram-mask));
+  --diagram-security-fill: #f6d0cc;
+  --diagram-security-stroke: #9c3026;
+  --diagram-security-card-fill: color-mix(in srgb, var(--diagram-security-stroke) 5%, var(--diagram-mask));
+  --diagram-messagebus-fill: #f5d9bf;
+  --diagram-messagebus-stroke: #a14b16;
+  --diagram-messagebus-card-fill: color-mix(in srgb, var(--diagram-messagebus-stroke) 6%, var(--diagram-mask));
+  --diagram-external-fill: #ece6da;
+  --diagram-external-stroke: #574d42;
+  --diagram-external-card-fill: color-mix(in srgb, var(--diagram-external-stroke) 6%, var(--diagram-mask));
+}
+:root.dark[data-preset="notebook"],
+.dark[data-preset="notebook"] {
+  --diagram-bg: #151c27;
+  --diagram-grid: rgba(138, 168, 204, 0.12);
+  --diagram-mask: #151c27;
+  --diagram-lane-fill: rgba(255, 255, 255, 0.03);
+  --diagram-lane-stroke: #4f6078;
+  --diagram-arrow: #d6cfc2;
+  --diagram-arrow-emphasis: #9fd8b1;
+  --diagram-arrow-security: #eba09a;
+  --diagram-arrow-dashed: #cbb9eb;
+  --diagram-edge-label: #d6cfc2;
+  --diagram-frontend-fill: #1b3642;
+  --diagram-frontend-stroke: #95d5e0;
+  --diagram-frontend-card-fill: var(--diagram-frontend-fill);
+  --diagram-backend-fill: #1d382c;
+  --diagram-backend-stroke: #9fd8b1;
+  --diagram-backend-card-fill: var(--diagram-backend-fill);
+  --diagram-database-fill: #2e2545;
+  --diagram-database-stroke: #cbb9eb;
+  --diagram-database-card-fill: var(--diagram-database-fill);
+  --diagram-cloud-fill: #3d331a;
+  --diagram-cloud-stroke: #ebd08c;
+  --diagram-cloud-card-fill: var(--diagram-cloud-fill);
+  --diagram-security-fill: #452224;
+  --diagram-security-stroke: #eba09a;
+  --diagram-security-card-fill: var(--diagram-security-fill);
+  --diagram-messagebus-fill: #422b1b;
+  --diagram-messagebus-stroke: #ebba91;
+  --diagram-messagebus-card-fill: var(--diagram-messagebus-fill);
+  --diagram-external-fill: #242c38;
+  --diagram-external-stroke: #d6cfc2;
+  --diagram-external-card-fill: var(--diagram-external-fill);
 }
 
 /* web.css reads --ui-*; point them at the same palette so both agree. */
@@ -1263,6 +1881,38 @@
   animation-fill-mode: backwards;
 }
 
+@keyframes archify-comet-flow {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes archify-node-ripple {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.03);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .archify-live .archify-comet {
+    stroke-dasharray: 8 24;
+    animation: archify-comet-flow 1.8s linear infinite;
+  }
+  .archify-live .archify-node-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: archify-node-ripple 2.4s var(--ease-gem) infinite;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1273,5 +1923,9 @@
     scroll-behavior: auto;
     transition-delay: 0s;
     transition-duration: 0s;
+  }
+  .archify-live .archify-comet,
+  .archify-live .archify-node-pulse {
+    animation: none;
   }
 }

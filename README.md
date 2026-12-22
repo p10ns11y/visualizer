@@ -45,3 +45,7 @@ pnpm build        # production web + CLI builds
 pnpm check:ui     # Playwright geometry, overflow, focus, and WCAG AA suite
 pnpm docs:mermaid # parse every Mermaid diagram in README.md and docs/
 ```
+
+## Credits
+
+- Diagram preset palettes (`Classic`, `Signal Flow`, `Blueprint`, `Editorial`, `Sketch`, `Pastel`, `Playbook`, `Notebook`), semantic role color system, live-flow motion treatment, and interactive docs hub inspired by and adapted from [Archify](https://github.com/tt-a1i/archify).

@@ -5,6 +5,7 @@ import {
   emptySnapshot,
   handoffOf,
   hashMaterial,
+  type ArchifyLiteSpec,
   type Handoff,
   type Snapshot,
 } from "@p10ns11y/sdk";
@@ -53,13 +54,80 @@ const tool = (tools: BoardTool[], name: string) => {
 };
 
 describe("board tools for WebMCP", () => {
-  it("offers one read tool and one tool per op, from the same table as MCP", () => {
+  it("offers one read tool, board_diagram_render, and one tool per op, from the same table as MCP", () => {
     const names = boardTools(bridge(picked()).b).map((t) => t.name);
-    expect(names).toEqual(["board_handoff", ...OP_NAMES.map((name) => `board_${name}`)]);
+    expect(names).toEqual(["board_handoff", "board_diagram_render", ...OP_NAMES.map((name) => `board_${name}`)]);
     const handOff = tool(boardTools(bridge(picked()).b), "board_hand_off");
     expect(handOff.annotations.consequentialHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_confirm").annotations.consequentialHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_handoff").annotations.readOnlyHint).toBe(true);
+    expect(tool(boardTools(bridge(picked()).b), "board_diagram_render").annotations.readOnlyHint).toBe(false);
+  });
+
+  it("validates and renders ArchifyLiteSpec via board_diagram_render and rejects > 6 KB payloads", async () => {
+    const rendered: Array<{ spec: ArchifyLiteSpec; sheet: string; target: string }> = [];
+    const { b, now } = bridge(picked());
+    b.renderDiagram = (spec, sheet, target) => rendered.push({ spec, sheet, target });
+
+    const validSpec: ArchifyLiteSpec = {
+      version: 1,
+      id: "bakery-arch",
+      title: "Bakery Architecture",
+      type: "architecture",
+      nodes: [
+        { id: "web", label: "Web UI", role: "frontend" },
+        { id: "api", label: "Orders API", role: "backend" },
+        { id: "db", label: "Orders DB", role: "database" },
+      ],
+      edges: [
+        { id: "e1", from: "web", to: "api", label: "HTTPS" },
+        { id: "e2", from: "api", to: "db", label: "SQL" },
+      ],
+    };
+
+    const diagramTool = tool(boardTools(b), "board_diagram_render");
+    const svgRes = await diagramTool.execute({ spec: validSpec, sheet: "system" });
+    expect(svgRes).toMatchObject({
+      ok: true,
+      target: "svg",
+      sheet: "system",
+      nodeCount: 3,
+      edgeCount: 2,
+    });
+    expect(rendered).toHaveLength(1);
+    expect(rendered[0]?.target).toBe("svg");
+
+    const excalidrawRes = await diagramTool.execute({ spec: validSpec, target: "excalidraw", sheet: "system" });
+    expect(excalidrawRes).toMatchObject({
+      ok: true,
+      target: "excalidraw",
+      sheet: "system",
+      nodeCount: 3,
+      edgeCount: 2,
+    });
+    expect(now().items.some((item) => item.id === "al-bakery-arch-n-web" && item.sheet === "system")).toBe(true);
+
+    // Reject > 6144 byte payload
+    const hugeSpec: ArchifyLiteSpec = {
+      ...validSpec,
+      nodes: [
+        {
+          id: "web",
+          label: "Web UI",
+          role: "frontend",
+          summary: "x".repeat(7000),
+        },
+      ],
+      edges: [],
+    };
+    const rejected = (await diagramTool.execute({ spec: hugeSpec, sheet: "system" })) as {
+      ok: boolean;
+      error?: string;
+      bytes?: number;
+    };
+    expect(rejected.ok).toBe(false);
+    expect(rejected.bytes).toBeGreaterThan(6144);
+    expect(rejected.error).toContain("6144");
   });
 
   it("adds a note without asking, and refuses bad input and unknown sheets", async () => {
