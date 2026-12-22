@@ -191,13 +191,13 @@ export function useBoardSlice() {
   const uiSnap = uiActor.current.getSnapshot();
   const railOpen = uiSnap.context.railOpen;
   const toggleRail = () => {
-    const nextOpen = !uiActor.current.getSnapshot().context.railOpen;
+    uiActor.current.send({ type: "TOGGLE_RAIL" });
+    const nextOpen = uiActor.current.getSnapshot().context.railOpen;
     try {
       localStorage.setItem(COLLAPSED_KEY, nextOpen ? "0" : "1");
     } catch {
       // ignore storage failure in private mode
     }
-    uiActor.current.send({ type: "TOGGLE_RAIL" });
   };
   const zen = uiSnap.matches("zenQuiet") || uiSnap.matches("zenListening");
   const zenListening = uiSnap.matches("zenListening");

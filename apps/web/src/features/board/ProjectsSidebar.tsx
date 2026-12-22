@@ -1,6 +1,6 @@
 import { TYPE_LABEL } from "@p10ns11y/sdk";
 import { PanelRightOpenIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ago, type Project } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui";
@@ -47,19 +47,6 @@ export function ProjectsSidebar({
       return !was;
     });
   };
-
-  useEffect(() => {
-    if (collapsed) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        if (onToggleCollapsed) onToggleCollapsed();
-        else setLocalCollapsed(true);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [collapsed, onToggleCollapsed]);
 
   if (collapsed) {
     return (

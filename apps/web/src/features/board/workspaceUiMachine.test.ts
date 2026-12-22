@@ -36,21 +36,35 @@ describe("workspaceUiMachine", () => {
     expect(actor.getSnapshot().value).toBe("chrome");
   });
 
-  it("guards EXPAND_AGENT and SHRINK_AGENT to valid agent inspector states and toggles railOpen", () => {
+  it("guards EXPAND_AGENT and SHRINK_AGENT to valid agent inspector states and keeps drawers mutually exclusive", () => {
     const actor = createActor(workspaceUiMachine).start();
     actor.send({ type: "EXPAND_AGENT" });
     expect(actor.getSnapshot().context.inspector).toBe("closed");
 
     actor.send({ type: "OPEN_QUESTIONS" });
+    expect(actor.getSnapshot().context.railOpen).toBe(false);
     actor.send({ type: "EXPAND_AGENT" });
     expect(actor.getSnapshot().context.inspector).toBe("questions");
     actor.send({ type: "SHRINK_AGENT" });
     expect(actor.getSnapshot().context.inspector).toBe("questions");
 
+    // Clicking Workspace while Questions/Agent is open closes inspector and brings Workspace to front
+    actor.send({ type: "TOGGLE_RAIL" });
     expect(actor.getSnapshot().context.railOpen).toBe(true);
+    expect(actor.getSnapshot().context.inspector).toBe("closed");
+
+    // Clicking Agent closes Workspace and opens Agent
+    actor.send({ type: "TOGGLE_AGENT" });
+    expect(actor.getSnapshot().context.inspector).toBe("agent");
+    expect(actor.getSnapshot().context.railOpen).toBe(false);
+
+    // Clicking Workspace again closes Agent and brings Workspace to front
+    actor.send({ type: "TOGGLE_RAIL" });
+    expect(actor.getSnapshot().context.railOpen).toBe(true);
+    expect(actor.getSnapshot().context.inspector).toBe("closed");
+
+    // Clicking Workspace while already in front toggles it closed
     actor.send({ type: "TOGGLE_RAIL" });
     expect(actor.getSnapshot().context.railOpen).toBe(false);
-    actor.send({ type: "TOGGLE_RAIL" });
-    expect(actor.getSnapshot().context.railOpen).toBe(true);
   });
 });

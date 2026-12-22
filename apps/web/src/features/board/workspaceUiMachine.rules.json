@@ -7,6 +7,10 @@
     {
       "id": "AgentExpandRequiresAgent",
       "require": "EXPAND_AGENT only applies when inspector is agent, and SHRINK_AGENT only when agentExpanded"
+    },
+    {
+      "id": "ExclusiveDrawers",
+      "require": "Opening Agent, Questions, or Workspace rail closes any other open drawer so the clicked drawer always comes to the front"
     }
   ]
 }
