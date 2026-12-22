@@ -2,6 +2,7 @@ import { acpProcessMachine } from "../packages/runner/src/acpProcessMachine.ts";
 import { coordinatorMachine } from "../packages/runner/src/coordinatorMachine.ts";
 import { boardMachine } from "../packages/sdk/src/machine.ts";
 import { boardSessionMachine } from "../apps/web/src/features/board/boardSessionMachine.ts";
+import { diagramCanvasMachine } from "../apps/web/src/features/board/diagramCanvasMachine.ts";
 import { webMcpAskMachine } from "../apps/web/src/features/board/webMcpAskMachine.ts";
 import { workspaceUiMachine } from "../apps/web/src/features/board/workspaceUiMachine.ts";
 import { historyLoaderMachine } from "../apps/web/src/archive/history/historyLoaderMachine.ts";
@@ -62,5 +63,11 @@ export const machineRegistry: MachineRegistration[] = [
     config: workspaceUiMachine,
     rulesPath: "apps/web/src/features/board/workspaceUiMachine.rules.json",
     testPath: "apps/web/src/features/board/workspaceUiMachine.test.ts",
+  },
+  {
+    id: "diagramCanvas",
+    config: diagramCanvasMachine,
+    rulesPath: "apps/web/src/features/board/diagramCanvasMachine.rules.json",
+    testPath: "apps/web/src/features/board/diagramCanvasMachine.test.ts",
   },
 ];

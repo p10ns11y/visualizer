@@ -29,6 +29,8 @@ import {
   XIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Actor } from "xstate";
+import { useMachineActor } from "@/lib/actor";
 import { downloadText } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { CANVAS_PRESETS, loadPreset, savePreset, type CanvasPreset } from "@/shell/preset";
@@ -47,9 +49,9 @@ import {
   PopoverTrigger,
 } from "@/ui";
 import { getDiagramBlob, hasScripts, sanitizeHtmlCard, type DiagramBlobRecord } from "./diagramBlobStore";
+import { diagramCanvasMachine, type MotionMode } from "./diagramCanvasMachine";
 
 const MOTION_KEY = "visualizer.motion.v1";
-type MotionMode = "still" | "live";
 
 const ENGINEERING_PRESETS = CANVAS_PRESETS.filter((p) => p.group === "engineering");
 const ILLUSTRATED_PRESETS = CANVAS_PRESETS.filter((p) => p.group === "illustrated");
@@ -322,6 +324,7 @@ export type ArchifyLiteCanvasProps = {
   prompt?: string;
   appType?: AppType;
   sheetId: string;
+  diagramActor?: Actor<typeof diagramCanvasMachine>;
   htmlBlobId?: string | null;
   onClearHtmlBlob?: () => void;
   onProjectToExcalidraw?: (items: SheetItem[]) => void;
@@ -334,6 +337,7 @@ export function ArchifyLiteCanvas({
   prompt = "",
   appType,
   sheetId,
+  diagramActor,
   htmlBlobId = null,
   onClearHtmlBlob,
   onProjectToExcalidraw,
@@ -345,30 +349,51 @@ export function ArchifyLiteCanvas({
   const specBytes = useMemo(() => byteSizeOfSpec(activeSpec), [activeSpec]);
   const specKbLabel = `${(specBytes / 1024).toFixed(1)} KB / 6 KB`;
 
+  const localActor = useMachineActor(diagramCanvasMachine);
+  const actor = diagramActor ?? localActor.current;
+  const [, setActorTick] = useState(0);
+  useEffect(() => {
+    const sub = actor.subscribe(() => setActorTick((n) => n + 1));
+    return () => sub.unsubscribe();
+  }, [actor]);
+
+  useEffect(() => {
+    const saved = readMotionMode();
+    if (actor.getSnapshot().context.motion !== saved) {
+      actor.send({ type: "TOGGLE_MOTION", motion: saved });
+    }
+  }, [actor]);
+
+  const snap = actor.getSnapshot();
+  const presetMenuOpen = snap.matches("presetMenu");
+  const exportMenuOpen = snap.matches("exportMenu");
+  const motion = snap.context.motion;
+  const selectedNodeId = snap.matches("passport") ? snap.context.selectedNodeId : null;
+  const roleLens = snap.context.roleLens as ArchifyRole | null;
+  const routeFrom = snap.matches("routePicking") || snap.matches("routeActive") ? snap.context.routeFrom : null;
+  const routeTo = snap.matches("routeActive") ? snap.context.routeTo : null;
+
   const [activePreset, setActivePreset] = useState<CanvasPreset>(() => loadPreset());
-  const [presetMenuOpen, setPresetMenuOpen] = useState(false);
-  const [exportMenuOpen, setExportMenuOpen] = useState(false);
-  const [motion, setMotion] = useState<MotionMode>(readMotionMode);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [roleLens, setRoleLens] = useState<ArchifyRole | null>(null);
-  const [routeFrom, setRouteFrom] = useState<string | null>(null);
-  const [routeTo, setRouteTo] = useState<string | null>(null);
   const [copiedIr, setCopiedIr] = useState(false);
   const [htmlBlob, setHtmlBlob] = useState<DiagramBlobRecord | null>(null);
   const dragging = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
+  const prevSpecId = useRef(activeSpec.id);
 
   const presetOption = useMemo(
     () => CANVAS_PRESETS.find((p) => p.value === activePreset) ?? { value: "editorial" as const, label: "Editorial" },
     [activePreset],
   );
 
-  const selectPreset = useCallback((next: CanvasPreset) => {
-    setActivePreset(next);
-    savePreset(next);
-    setPresetMenuOpen(false);
-  }, []);
+  const selectPreset = useCallback(
+    (next: CanvasPreset) => {
+      setActivePreset(next);
+      savePreset(next);
+      actor.send({ type: "CLOSE_PRESET_MENU" });
+    },
+    [actor],
+  );
 
   const cyclePreset = useCallback(() => {
     setActivePreset((prev) => {
@@ -384,17 +409,20 @@ export function ArchifyLiteCanvas({
     setPan({ x: 0, y: 0 });
   }, []);
 
-  const setMotionMode = useCallback((next: MotionMode) => {
-    setMotion(next);
-    writeMotionMode(next);
-  }, []);
+  const setMotionMode = useCallback(
+    (next: MotionMode) => {
+      writeMotionMode(next);
+      actor.send({ type: "TOGGLE_MOTION", motion: next });
+    },
+    [actor],
+  );
 
   useEffect(() => {
-    setSelectedNodeId(null);
-    setRouteFrom(null);
-    setRouteTo(null);
-    setRoleLens(null);
-  }, [activeSpec.id]);
+    if (prevSpecId.current !== activeSpec.id) {
+      prevSpecId.current = activeSpec.id;
+      actor.send({ type: "SELECT_SHEET", sheet: sheetId });
+    }
+  }, [activeSpec.id, sheetId, actor]);
 
   useEffect(() => {
     let cancelled = false;
@@ -413,12 +441,7 @@ export function ArchifyLiteCanvas({
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setSelectedNodeId(null);
-        setRouteFrom(null);
-        setRouteTo(null);
-        setRoleLens(null);
-        setPresetMenuOpen(false);
-        setExportMenuOpen(false);
+        actor.send({ type: "ESCAPE" });
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey || isEditableTarget(e.target)) return;
@@ -432,7 +455,7 @@ export function ArchifyLiteCanvas({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [cyclePreset, resetView]);
+  }, [actor, cyclePreset, resetView]);
 
   const nodeById = useMemo(() => {
     const map = new Map<string, ArchifyNode>();
@@ -494,7 +517,7 @@ export function ArchifyLiteCanvas({
     const svg = projectToSvg(activeSpec, { preset: activePreset });
     downloadText(`${activeSpec.id}.svg`, svg, "image/svg+xml");
     onStatus?.(`Downloaded ${activeSpec.id}.svg.`);
-    setExportMenuOpen(false);
+    actor.send({ type: "CLOSE_EXPORT_MENU" });
   };
 
   const handleCopyIr = () => {
@@ -507,25 +530,20 @@ export function ArchifyLiteCanvas({
       },
       () => onStatus?.("Copy did not finish."),
     );
-    setExportMenuOpen(false);
+    actor.send({ type: "CLOSE_EXPORT_MENU" });
   };
 
   const handleProjectSketch = () => {
+    actor.send({ type: "CLOSE_EXPORT_MENU" });
     onProjectToExcalidraw?.(projectToSheetItems(activeSpec, sheetId));
-    setExportMenuOpen(false);
   };
 
   const handleNodeClick = (nodeId: string) => {
-    if (routeFrom && !routeTo) {
-      if (routeFrom === nodeId) {
-        setSelectedNodeId(nodeId);
-        return;
-      }
-      setRouteTo(nodeId);
-      setSelectedNodeId(null);
+    if (actor.getSnapshot().matches("routePicking")) {
+      actor.send({ type: "PICK_ROUTE_TARGET", nodeId });
       return;
     }
-    setSelectedNodeId(nodeId);
+    actor.send({ type: "SELECT_NODE", nodeId });
   };
 
   const canUseHtmlInCanvas = Boolean(htmlBlob && !hasScripts(htmlBlob.content) && supportsHtmlInCanvas());
@@ -594,7 +612,10 @@ export function ArchifyLiteCanvas({
           </div>
 
           {/* Visual Identity Preset Dropdown */}
-          <Popover open={presetMenuOpen} onOpenChange={setPresetMenuOpen}>
+          <Popover
+            open={presetMenuOpen}
+            onOpenChange={(open) => actor.send({ type: open ? "OPEN_PRESET_MENU" : "CLOSE_PRESET_MENU" })}
+          >
             <PopoverTrigger
               type="button"
               aria-label={`Style preset: ${presetOption.label}`}
@@ -719,7 +740,10 @@ export function ArchifyLiteCanvas({
             <span className="max-sm:hidden">Fit</span>
           </Button>
 
-          <Popover open={exportMenuOpen} onOpenChange={setExportMenuOpen}>
+          <Popover
+            open={exportMenuOpen}
+            onOpenChange={(open) => actor.send({ type: open ? "OPEN_EXPORT_MENU" : "CLOSE_EXPORT_MENU" })}
+          >
             <PopoverTrigger
               type="button"
               aria-label="Export diagram"
@@ -806,7 +830,7 @@ export function ArchifyLiteCanvas({
                 aria-label={`Filter role: ${role}`}
                 data-role-pill={role}
                 className="h-6 gap-1.5 px-2 font-mono text-xs"
-                onClick={() => setRoleLens((prev) => (prev === role ? null : role))}
+                onClick={() => actor.send({ type: "TOGGLE_ROLE_LENS", role })}
               >
                 <span
                   className="size-2 shrink-0 rounded-full"
@@ -855,10 +879,7 @@ export function ArchifyLiteCanvas({
               size="sm"
               className="h-6 px-2 text-xs"
               aria-label="Clear route"
-              onClick={() => {
-                setRouteFrom(null);
-                setRouteTo(null);
-              }}
+              onClick={() => actor.send({ type: "CLEAR_ROUTE" })}
             >
               Clear
             </Button>
@@ -890,7 +911,7 @@ export function ArchifyLiteCanvas({
         }}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest("[data-node-id]")) return;
-          setSelectedNodeId(null);
+          if (actor.getSnapshot().matches("passport")) actor.send({ type: "CLOSE_PASSPORT" });
         }}
       >
         <div
@@ -1347,7 +1368,7 @@ export function ArchifyLiteCanvas({
                 variant="ghost"
                 size="icon-sm"
                 aria-label="Close passport"
-                onClick={() => setSelectedNodeId(null)}
+                onClick={() => actor.send({ type: "CLOSE_PASSPORT" })}
               >
                 <XIcon className="size-3.5" />
               </Button>
@@ -1376,7 +1397,7 @@ export function ArchifyLiteCanvas({
                         variant="outline"
                         size="sm"
                         className="h-6 px-2 text-xs"
-                        onClick={() => setSelectedNodeId(uid)}
+                        onClick={() => actor.send({ type: "SELECT_NODE", nodeId: uid })}
                       >
                         {nodeById.get(uid)?.label ?? uid}
                       </Button>
@@ -1399,7 +1420,7 @@ export function ArchifyLiteCanvas({
                         variant="outline"
                         size="sm"
                         className="h-6 px-2 text-xs"
-                        onClick={() => setSelectedNodeId(did)}
+                        onClick={() => actor.send({ type: "SELECT_NODE", nodeId: did })}
                       >
                         {nodeById.get(did)?.label ?? did}
                       </Button>
@@ -1416,11 +1437,7 @@ export function ArchifyLiteCanvas({
                 variant="secondary"
                 size="sm"
                 className="h-7 gap-1.5 text-xs"
-                onClick={() => {
-                  setRouteFrom(selectedNode.id);
-                  setRouteTo(null);
-                  setSelectedNodeId(null);
-                }}
+                onClick={() => actor.send({ type: "START_ROUTE" })}
               >
                 <RouteIcon className="size-3.5" />
                 <span>Trace route from here</span>

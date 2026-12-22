@@ -56,7 +56,9 @@ export function BoardView({
   const storageError = board.status.toLowerCase().includes("storage") || board.status.toLowerCase().includes("too big");
   const sheets = ["system", "app", ...state.freehand.map((s) => s.id)];
   const caption = C.captionFor(state.activeSheet, state.items);
-  const notes = state.items.filter((i) => i.sheet === state.activeSheet && i.text && !i.text.startsWith("Tweak"));
+  const notes = state.items.filter(
+    (i) => i.sheet === state.activeSheet && i.kind !== "frame" && i.text && !i.text.startsWith("Tweak"),
+  );
 
   if (isMobileCompanion) {
     return (
@@ -195,9 +197,8 @@ export function BoardView({
   const cs = getComputedStyle(document.documentElement);
   const [ink, paper] = [cs.getPropertyValue("--canvas-ink").trim(), cs.getPropertyValue("--canvas-paper").trim()];
   const readOnly = narrow && shell.role !== "tablet";
-  const defaultCanvasMode: "sketch" | "diagram" =
-    state.activeSheet === "system" || state.activeSheet === "connections" ? "diagram" : "sketch";
-  const activeCanvasMode: "sketch" | "diagram" = board.canvasMode[state.activeSheet] ?? defaultCanvasMode;
+  const isSystemSheet = state.activeSheet === "system";
+  const activeCanvasMode: "sketch" | "diagram" = isSystemSheet && board.canvasMode === "diagram" ? "diagram" : "sketch";
   const canvasProps = {
     sheet: state.activeSheet,
     type: state.type,
@@ -242,7 +243,10 @@ export function BoardView({
                     size="sm"
                     className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
                     aria-pressed={state.activeSheet === sheet}
-                    onClick={() => commit(S.applySheet(state, sheet))}
+                    onClick={() => {
+                      board.selectSheet(sheet);
+                      commit(S.applySheet(state, sheet));
+                    }}
                   >
                     <C.SheetIcon sheet={sheet} />
                     {SHEET_NAMES[sheet] ?? state.freehand.find((i) => i.id === sheet)?.title}
@@ -253,59 +257,67 @@ export function BoardView({
                   size="icon-sm"
                   className="text-muted-foreground"
                   aria-label="Add a freehand sheet"
-                  onClick={() => commit(S.applyAddSheet(state))}
+                  onClick={() => {
+                    const next = S.applyAddSheet(state);
+                    board.selectSheet(next.state.activeSheet);
+                    commit(next);
+                  }}
                 >
                   <PlusIcon />
                 </UI.Button>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                {activeCanvasMode === "sketch" && !readOnly ? (
-                  <UI.Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 gap-1 px-2 text-xs"
-                    aria-label="Clean sketch into diagram"
-                    onClick={() => {
-                      const cleaned = S.cleanSheetToArchifyLite(state.items, state.activeSheet, {
-                        prompt: state.text,
-                        appType: state.type,
-                      });
-                      board.setDiagramSpec(state.activeSheet, cleaned);
-                      board.setCanvasMode(state.activeSheet, "diagram");
-                      board.setStatus(`Cleaned sheet into ${cleaned.title}.`);
-                    }}
-                  >
-                    <SparklesIcon className="size-3.5" />
-                    <span>Clean</span>
-                  </UI.Button>
+                {isSystemSheet ? (
+                  <>
+                    {activeCanvasMode === "sketch" && !readOnly ? (
+                      <UI.Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-7 gap-1 px-2 text-xs"
+                        aria-label="Clean sketch into diagram"
+                        onClick={() => {
+                          const cleaned = S.cleanSheetToArchifyLite(state.items, state.activeSheet, {
+                            prompt: state.text,
+                            appType: state.type,
+                          });
+                          board.setDiagramSpec(state.activeSheet, cleaned);
+                          board.setCanvasMode(state.activeSheet, "diagram");
+                          board.setStatus(`Cleaned sheet into ${cleaned.title}.`);
+                        }}
+                      >
+                        <SparklesIcon className="size-3.5" />
+                        <span>Clean</span>
+                      </UI.Button>
+                    ) : null}
+                    <div
+                      role="group"
+                      aria-label="Canvas mode"
+                      className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
+                    >
+                      <UI.Button
+                        type="button"
+                        variant={activeCanvasMode === "diagram" ? "secondary" : "ghost"}
+                        size="sm"
+                        aria-pressed={activeCanvasMode === "diagram"}
+                        className="h-6 px-2 text-xs"
+                        onClick={() => board.setCanvasMode(state.activeSheet, "diagram")}
+                      >
+                        Diagram
+                      </UI.Button>
+                      <UI.Button
+                        type="button"
+                        variant={activeCanvasMode === "sketch" ? "secondary" : "ghost"}
+                        size="sm"
+                        aria-pressed={activeCanvasMode === "sketch"}
+                        className="h-6 px-2 text-xs"
+                        onClick={() => board.setCanvasMode(state.activeSheet, "sketch")}
+                      >
+                        Sketch
+                      </UI.Button>
+                    </div>
+                  </>
                 ) : null}
-                <div
-                  role="group"
-                  aria-label="Canvas mode"
-                  className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
-                >
-                  <UI.Button
-                    type="button"
-                    variant={activeCanvasMode === "diagram" ? "secondary" : "ghost"}
-                    size="sm"
-                    aria-pressed={activeCanvasMode === "diagram"}
-                    className="h-6 px-2 text-xs"
-                    onClick={() => board.setCanvasMode(state.activeSheet, "diagram")}
-                  >
-                    Diagram
-                  </UI.Button>
-                  <UI.Button
-                    type="button"
-                    variant={activeCanvasMode === "sketch" ? "secondary" : "ghost"}
-                    size="sm"
-                    aria-pressed={activeCanvasMode === "sketch"}
-                    className="h-6 px-2 text-xs"
-                    onClick={() => board.setCanvasMode(state.activeSheet, "sketch")}
-                  >
-                    Sketch
-                  </UI.Button>
-                </div>
                 {storageError ? (
                   <UI.StatusPill gem="ruby" dot>
                     Storage full
@@ -324,6 +336,7 @@ export function BoardView({
               prompt={state.text}
               appType={state.type}
               sheetId={state.activeSheet}
+              diagramActor={board.diagramActor}
               htmlBlobId={board.htmlBlobs[state.activeSheet] ?? null}
               onClearHtmlBlob={() => board.setHtmlBlob(state.activeSheet, null)}
               onStatus={board.setStatus}
