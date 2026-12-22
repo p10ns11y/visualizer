@@ -1190,7 +1190,9 @@
       .help-icon,
       .HintViewer,
       .mobile-misc-tools-container
-    ) {
+    ),
+  &[data-readonly="true"] footer,
+  & footer:not(:has(button:not(.main-menu-trigger, .help-icon))) {
     display: none;
   }
 }
