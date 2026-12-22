@@ -319,8 +319,9 @@ describe("ArchifyLiteCanvas", () => {
     }
 
     const { container } = render(<Harness />);
-    // App Sketch is Sketch-only: hides View | Edit toggle
-    expect(screen.getByTestId("canvas")).toBeTruthy();
+    // App Sketch is Elyx-only: keeps Excalidraw off App Sketch and hides View | Edit toggle
+    expect(screen.queryByTestId("canvas")).toBeNull();
+    expect(screen.getByText("App Sketch uses Elyx")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "System mode" })).toBeNull();
 
     // Switching to System renders ArchifyLiteCanvas in View mode and reveals View | Edit toggle

@@ -7,7 +7,6 @@ import {
   PanelRightIcon,
   PencilIcon,
   PlusIcon,
-  SparklesIcon,
   TerminalIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -205,7 +204,6 @@ export function BoardView({
   const elyxReady = board.elyxStatus?.status === "ready";
   const elyxFiles = board.elyxStatus?.files ?? [];
   const activeElyxFile = board.elyxFile || elyxFiles[0] || "";
-  const isElyxMode = isAppSheet && elyxReady && (board.appSheetMode ?? "elyx") === "elyx" && activeElyxFile.length > 0;
   const isEditMode = isSystemSheet && !readOnly && board.canvasMode === "edit";
   const canvasProps = {
     sheet: state.activeSheet,
@@ -251,49 +249,84 @@ export function BoardView({
               onStatus={board.setStatus}
               readOnly={readOnly}
             />
-          ) : isElyxMode ? (
-            <ElyxCanvas
-              files={elyxFiles}
-              activeFile={activeElyxFile}
-              activeRef={board.elyxRef}
-              appearance={shell.appearance}
-              themeOverride={board.elyxTheme}
-              onSelectFile={board.setElyxFile}
-              onStatus={board.setStatus}
-              onAnnotateInSketch={({ file, dataURL, width, height }) => {
-                const stamp = Date.now();
-                const fileId = `elyx-ref-${stamp}`;
-                const maxW = Math.min(Math.max(width, 200), 960);
-                const scaledH = Math.max(120, Math.round((height / Math.max(width, 1)) * maxW));
-                setState((cur) => {
-                  const withFile: S.Snapshot = {
-                    ...cur,
-                    files: {
-                      ...cur.files,
-                      [fileId]: { mimeType: "image/png", dataURL },
-                    },
-                  };
-                  const existing = withFile.items.filter((item) => item.sheet === "app");
-                  const nextItem: S.SheetItem = {
-                    id: `elyx-img-${stamp}`,
-                    sheet: "app",
-                    kind: "image",
-                    file: fileId,
-                    text: file,
-                    x: 40,
-                    y: 40,
-                    w: maxW,
-                    h: scaledH,
-                  };
-                  const updated = S.applySetItems(withFile, "app", [...existing, nextItem]).state;
-                  return { ...updated, revision: updated.revision + 1 };
-                });
-                board.setAppSheetMode("sketch");
-              }}
-            />
+          ) : isAppSheet ? (
+            elyxReady && activeElyxFile.length > 0 ? (
+              <ElyxCanvas
+                files={elyxFiles}
+                activeFile={activeElyxFile}
+                activeRef={board.elyxRef}
+                appearance={shell.appearance}
+                themeOverride={board.elyxTheme}
+                onSelectFile={board.setElyxFile}
+                onStatus={board.setStatus}
+                onAnnotateInSketch={({ file, dataURL, width, height }) => {
+                  const stamp = Date.now();
+                  const fileId = `elyx-ref-${stamp}`;
+                  const maxW = Math.min(Math.max(width, 200), 960);
+                  const scaledH = Math.max(120, Math.round((height / Math.max(width, 1)) * maxW));
+                  let createdSheet = "";
+                  setState((cur) => {
+                    const added = S.applyAddSheet(cur).state;
+                    createdSheet = added.activeSheet;
+                    const withFile: S.Snapshot = {
+                      ...added,
+                      files: {
+                        ...added.files,
+                        [fileId]: { mimeType: "image/png", dataURL },
+                      },
+                    };
+                    const nextItem: S.SheetItem = {
+                      id: `elyx-img-${stamp}`,
+                      sheet: createdSheet,
+                      kind: "image",
+                      file: fileId,
+                      text: file,
+                      x: 40,
+                      y: 40,
+                      w: maxW,
+                      h: scaledH,
+                    };
+                    const updated = S.applySetItems(withFile, createdSheet, [nextItem]).state;
+                    return { ...updated, revision: updated.revision + 1 };
+                  });
+                  if (createdSheet) board.selectSheet(createdSheet);
+                }}
+              />
+            ) : (
+              <div
+                className="flex min-h-0 flex-1 items-center justify-center p-6"
+                data-slot="elyx-empty"
+                aria-label="App Sketch Elyx setup"
+              >
+                <UI.Empty className="max-w-md rounded-2xl border border-dashed border-border bg-background/50 py-10">
+                  <UI.EmptyHeader>
+                    <UI.EmptyTitle className="type-display text-lg">App Sketch uses Elyx</UI.EmptyTitle>
+                    <UI.EmptyDescription>
+                      {board.elyxStatus?.status === "no-files"
+                        ? "No .elyx design files were found in this workspace yet. Add a .elyx screen to preview it here, or open a freehand sheet to sketch."
+                        : "Install @elyx-design/cli and add a .elyx file in this workspace to preview live screens here, or open a freehand sheet to sketch."}
+                    </UI.EmptyDescription>
+                  </UI.EmptyHeader>
+                  <UI.Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="gap-1.5"
+                    onClick={() => {
+                      const next = S.applyAddSheet(state);
+                      board.selectSheet(next.state.activeSheet);
+                      commit(next);
+                    }}
+                  >
+                    <PlusIcon className="size-3.5" aria-hidden="true" />
+                    <span>Open freehand sketch</span>
+                  </UI.Button>
+                </UI.Empty>
+              </div>
+            )
           ) : readOnly ? (
             <div className="flex min-h-0 flex-1 flex-col">
-              <CanvasPane {...canvasProps} readOnly onItems={() => {}} />
+              <CanvasPane key={state.activeSheet} {...canvasProps} readOnly onItems={() => {}} />
               <ul
                 className="grid max-h-40 shrink-0 content-start gap-2 overflow-auto border-t p-3 text-sm"
                 aria-label="Notes on this sheet"
@@ -310,6 +343,7 @@ export function BoardView({
             </div>
           ) : (
             <CanvasPane
+              key={state.activeSheet}
               {...canvasProps}
               penMode={shell.role === "tablet"}
               fitWidth={shell.role === "tablet"}
@@ -420,45 +454,6 @@ export function BoardView({
                     >
                       <PencilIcon className="size-3.5" aria-hidden="true" />
                       <span>Edit</span>
-                    </UI.Button>
-                  </div>
-                ) : isAppSheet && elyxReady ? (
-                  <div
-                    role="group"
-                    aria-label="App Sketch mode"
-                    className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
-                  >
-                    <UI.Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={isElyxMode}
-                      className={cn(
-                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
-                        isElyxMode
-                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                      onClick={() => board.setAppSheetMode("elyx")}
-                    >
-                      <SparklesIcon className="size-3.5" aria-hidden="true" />
-                      <span>Elyx</span>
-                    </UI.Button>
-                    <UI.Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={!isElyxMode}
-                      className={cn(
-                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
-                        !isElyxMode
-                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                      onClick={() => board.setAppSheetMode("sketch")}
-                    >
-                      <PencilIcon className="size-3.5" aria-hidden="true" />
-                      <span>Sketch</span>
                     </UI.Button>
                   </div>
                 ) : null}

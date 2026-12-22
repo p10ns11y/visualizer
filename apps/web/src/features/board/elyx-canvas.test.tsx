@@ -65,15 +65,16 @@ function mockFetchForElyx(
   });
 }
 
-function makeBoard(elyxStatus: ElyxStatus, appSheetMode: "elyx" | "sketch" = "elyx"): BoardState {
+function makeBoard(elyxStatus: ElyxStatus, activeSheet: string = "app"): BoardState {
   const state: Snapshot = {
     ...emptySnapshot(),
     type: "webApp",
     text: "Order tracking app",
-    activeSheet: "app",
+    activeSheet,
+    freehand: activeSheet.startsWith("freehand") ? [{ id: activeSheet, title: "Freehand" }] : [],
   };
   const diagramActor = createActor(diagramCanvasMachine).start();
-  diagramActor.send({ type: "SELECT_SHEET", sheet: "app" });
+  diagramActor.send({ type: "SELECT_SHEET", sheet: activeSheet });
 
   return {
     state,
@@ -125,8 +126,6 @@ function makeBoard(elyxStatus: ElyxStatus, appSheetMode: "elyx" | "sketch" = "el
     setHtmlBlob: vi.fn(),
     elyxStatus,
     elyxFile: elyxStatus.files?.[0] ?? "",
-    appSheetMode,
-    setAppSheetMode: vi.fn(),
     setElyxFile: vi.fn(),
   } as unknown as BoardState;
 }
@@ -212,35 +211,32 @@ describe("ElyxCanvas", () => {
 
 describe("BoardView Elyx integration boundary", () => {
   it.each<ElyxStatus>([{ status: "off" }, { status: "no-files" }, { status: "no-binary" }])(
-    "shows zero Elyx UI on App Sketch when elyxStatus is $status",
+    "keeps Excalidraw off App Sketch and shows Elyx setup empty state when elyxStatus is $status",
     (status) => {
-      const board = makeBoard(status, "elyx");
+      const board = makeBoard(status, "app");
       render(<BoardView board={board} shell={shellMock} />);
 
-      expect(screen.getByTestId("sketch-canvas")).toBeTruthy();
+      expect(screen.queryByTestId("sketch-canvas")).toBeNull();
       expect(screen.queryByRole("group", { name: "App Sketch mode" })).toBeNull();
-      expect(screen.queryByRole("button", { name: "Elyx" })).toBeNull();
-      expect(screen.queryByText("Annotate in Sketch")).toBeNull();
+      expect(screen.getByText("App Sketch uses Elyx")).toBeTruthy();
+      expect(screen.getByRole("button", { name: /Open freehand sketch/i })).toBeTruthy();
     },
   );
 
-  it("shows Elyx | Sketch toggle on App Sketch when ready and defaults to ElyxCanvas", async () => {
+  it("renders ElyxCanvas directly on App Sketch when ready with no Elyx/Sketch toggle", async () => {
     mockFetchForElyx();
-    const board = makeBoard({ status: "ready", version: "0.4.2", files: ["design/app.elyx"] }, "elyx");
-    const user = userEvent.setup();
+    const board = makeBoard({ status: "ready", version: "1.0.3", files: ["design/app.elyx"] }, "app");
     render(<BoardView board={board} shell={shellMock} />);
 
-    const modeGroup = screen.getByRole("group", { name: "App Sketch mode" });
-    expect(modeGroup).toBeTruthy();
-    const elyxBtn = screen.getByRole("button", { name: "Elyx" });
-    const sketchBtn = screen.getByRole("button", { name: "Sketch" });
-    expect(elyxBtn.getAttribute("aria-pressed")).toBe("true");
-    expect(sketchBtn.getAttribute("aria-pressed")).toBe("false");
-
+    expect(screen.queryByRole("group", { name: "App Sketch mode" })).toBeNull();
     expect(await screen.findByRole("img", { name: /Elyx render of app\.elyx/i })).toBeTruthy();
     expect(screen.queryByTestId("sketch-canvas")).toBeNull();
+  });
 
-    await user.click(sketchBtn);
-    expect(board.setAppSheetMode).toHaveBeenCalledWith("sketch");
+  it("reserves Excalidraw CanvasPane for freehand sheets", () => {
+    const board = makeBoard({ status: "ready", version: "1.0.3", files: ["design/app.elyx"] }, "freehand-1");
+    render(<BoardView board={board} shell={shellMock} />);
+
+    expect(screen.getByTestId("sketch-canvas")).toBeTruthy();
   });
 });

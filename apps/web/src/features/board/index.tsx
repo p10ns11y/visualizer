@@ -95,8 +95,6 @@ export type BoardState = {
   elyxFile: string;
   elyxRef?: string;
   elyxTheme?: "light" | "dark";
-  appSheetMode: "elyx" | "sketch";
-  setAppSheetMode: (mode: "elyx" | "sketch") => void;
   setElyxFile: (file: string) => void;
 };
 
@@ -136,7 +134,6 @@ export function useBoardSlice() {
   const [elyxFile, setElyxFile] = useState<string>("");
   const [elyxRef, setElyxRef] = useState<string | undefined>(undefined);
   const [elyxTheme, setElyxTheme] = useState<"light" | "dark" | undefined>(undefined);
-  const [appSheetMode, setAppSheetMode] = useState<"elyx" | "sketch">("elyx");
   const elyxProbedRef = useRef(false);
   const [agentAsk, setAgentAsk] = useState<{ sentence: string; answer: (yes: boolean) => void } | null>(null);
   const [projects, setProjects] = useState<Project[]>(() => loadProjects(localStorage));
@@ -341,7 +338,6 @@ export function useBoardSlice() {
           setElyxFile(file);
           setElyxRef(ref);
           setElyxTheme(theme);
-          setAppSheetMode("elyx");
           setElyxStatus((cur) =>
             cur.status === "ready"
               ? { ...cur, files: cur.files?.includes(file) ? cur.files : [...(cur.files ?? []), file] }
@@ -483,8 +479,6 @@ export function useBoardSlice() {
     elyxFile,
     elyxRef,
     elyxTheme,
-    appSheetMode,
-    setAppSheetMode,
     setElyxFile,
   };
 
