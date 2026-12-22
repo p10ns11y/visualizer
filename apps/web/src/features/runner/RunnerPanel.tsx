@@ -323,30 +323,20 @@ export function RunnerPanel({
           />
           <span className="truncate">{label || "Local agent"}</span>
         </h2>
-        <div className="flex items-center gap-1">
+        {onClose ? (
           <Button
             variant="ghost"
-            size="icon"
-            className="size-11"
-            aria-label={full ? (backLabel ?? "Back to the side") : "Full view"}
-            aria-pressed={full}
-            onClick={() => onFull?.(!full)}
+            size="sm"
+            className="h-8 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
+            aria-label="Close local agent"
+            onClick={onClose}
           >
-            {full ? <Minimize2Icon className="size-5" /> : <Maximize2Icon className="size-5" />}
+            <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+            <XIcon className="size-3.5" aria-hidden="true" />
           </Button>
-          {onClose ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
-              aria-label="Close local agent"
-              onClick={onClose}
-            >
-              <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
-              <XIcon className="size-3.5" aria-hidden="true" />
-            </Button>
-          ) : null}
-        </div>
+        ) : (
+          <span />
+        )}
         <p className="col-span-2 text-sm text-muted-foreground" role="status">
           {note || sentence(phase, session)}
         </p>
@@ -456,6 +446,18 @@ export function RunnerPanel({
             {inHarness ? "New session" : phase === "running" || phase === "asking" ? "New run" : "Clear"}
           </Button>
         ) : null}
+      </div>
+      <div className="sticky bottom-0 flex shrink-0 justify-center border-t border-border/60 bg-card/95 pt-2 backdrop-blur">
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11"
+          aria-label={full ? (backLabel ?? "Back to the side") : "Full view"}
+          aria-pressed={full}
+          onClick={() => onFull?.(!full)}
+        >
+          {full ? <Minimize2Icon className="size-5" /> : <Maximize2Icon className="size-5" />}
+        </Button>
       </div>
     </section>
   );
