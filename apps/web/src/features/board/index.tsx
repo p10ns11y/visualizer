@@ -2,6 +2,7 @@ import {
   SESSION_KEY,
   TYPE_LABEL,
   applyOp,
+  applySheet,
   confirmLine,
   emptySnapshot,
   needsConfirm,
@@ -9,6 +10,7 @@ import {
   saidOf,
   startPhase,
   type ArchifyLiteSpec,
+  type ElyxStatus,
   type Flow,
   type OpCall,
   type Phase,
@@ -29,6 +31,7 @@ import {
   type Project,
 } from "@/lib/storage";
 import { useMachineActor } from "@/lib/actor";
+import { fetchElyxStatus } from "@/lib/elyxClient";
 import { useVoiceCommands, type VoiceCommands } from "@/lib/use-voice";
 import { registerBoardTools } from "@/lib/webmcp";
 import type { FeatureDef } from "@/shell/registry";
@@ -88,6 +91,13 @@ export type BoardState = {
   diagramActor: Actor<typeof diagramCanvasMachine>;
   htmlBlobs: Record<string, string>;
   setHtmlBlob: (sheet: string, fileId: string | null) => void;
+  elyxStatus: ElyxStatus;
+  elyxFile: string;
+  elyxRef?: string;
+  elyxTheme?: "light" | "dark";
+  appSheetMode: "elyx" | "sketch";
+  setAppSheetMode: (mode: "elyx" | "sketch") => void;
+  setElyxFile: (file: string) => void;
 };
 
 const STAGE: Record<Phase | Flow, string> = {
@@ -122,6 +132,12 @@ export function useBoardSlice() {
   const [addOpen, setAddOpen] = useState(false);
   const [diagramSpecs, setDiagramSpecs] = useState<Record<string, ArchifyLiteSpec>>({});
   const [htmlBlobs, setHtmlBlobs] = useState<Record<string, string>>({});
+  const [elyxStatus, setElyxStatus] = useState<ElyxStatus>({ status: "off" });
+  const [elyxFile, setElyxFile] = useState<string>("");
+  const [elyxRef, setElyxRef] = useState<string | undefined>(undefined);
+  const [elyxTheme, setElyxTheme] = useState<"light" | "dark" | undefined>(undefined);
+  const [appSheetMode, setAppSheetMode] = useState<"elyx" | "sketch">("elyx");
+  const elyxProbedRef = useRef(false);
   const [agentAsk, setAgentAsk] = useState<{ sentence: string; answer: (yes: boolean) => void } | null>(null);
   const [projects, setProjects] = useState<Project[]>(() => loadProjects(localStorage));
   const [projectId, setProjectId] = useState<string | undefined>(
@@ -264,6 +280,20 @@ export function useBoardSlice() {
     });
   };
 
+  useEffect(() => {
+    if (!state.type || elyxProbedRef.current) return;
+    elyxProbedRef.current = true;
+    const controller = new AbortController();
+    void fetchElyxStatus({ signal: controller.signal }).then((next) => {
+      if (controller.signal.aborted) return;
+      setElyxStatus(next);
+      if (next.status === "ready" && next.files && next.files.length > 0) {
+        setElyxFile((cur) => (cur && next.files?.includes(cur) ? cur : (next.files?.[0] ?? "")));
+      }
+    });
+    return () => controller.abort();
+  }, [state.type]);
+
   useEffect(
     () =>
       registerBoardTools({
@@ -300,6 +330,25 @@ export function useBoardSlice() {
             diagramActor.current.send({ type: "SET_MODE_VIEW" });
             setStatus(`Browser agent: Rendered ${spec.title} on ${sheet}.`);
           }
+        },
+        renderElyx: ({ file, ref, theme }) => {
+          setElyxFile(file);
+          setElyxRef(ref);
+          setElyxTheme(theme);
+          setAppSheetMode("elyx");
+          setElyxStatus((cur) =>
+            cur.status === "ready"
+              ? { ...cur, files: cur.files?.includes(file) ? cur.files : [...(cur.files ?? []), file] }
+              : { status: "ready", files: [file] },
+          );
+          const before = stateRef.current;
+          if (before.activeSheet !== "app") {
+            const switched = applySheet(before, "app");
+            stateRef.current = switched.state;
+            setState(switched.state);
+          }
+          diagramActor.current.send({ type: "SELECT_SHEET", sheet: "app" });
+          setStatus(`Browser agent: Rendered Elyx ${file}${ref ? ` (#${ref})` : ""}.`);
         },
       }),
     [],
@@ -424,6 +473,13 @@ export function useBoardSlice() {
     diagramActor: diagramActor.current,
     htmlBlobs,
     setHtmlBlob,
+    elyxStatus,
+    elyxFile,
+    elyxRef,
+    elyxTheme,
+    appSheetMode,
+    setAppSheetMode,
+    setElyxFile,
   };
 
   const feature: FeatureDef = {

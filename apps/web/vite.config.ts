@@ -55,7 +55,9 @@ function runnerDev() {
       );
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? "/", "http://127.0.0.1");
-        if (!url.pathname.startsWith("/runner/")) {
+        const isRunner = url.pathname.startsWith("/runner/");
+        const isElyx = url.pathname === "/integrations/elyx" || url.pathname.startsWith("/integrations/elyx/");
+        if (!isRunner && !isElyx) {
           next();
           return;
         }

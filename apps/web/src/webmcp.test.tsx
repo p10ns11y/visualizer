@@ -54,14 +54,38 @@ const tool = (tools: BoardTool[], name: string) => {
 };
 
 describe("board tools for WebMCP", () => {
-  it("offers one read tool, board_diagram_render, and one tool per op, from the same table as MCP", () => {
+  it("offers one read tool, board_diagram_render, board_elyx_render, and one tool per op, from the same table as MCP", () => {
     const names = boardTools(bridge(picked()).b).map((t) => t.name);
-    expect(names).toEqual(["board_handoff", "board_diagram_render", ...OP_NAMES.map((name) => `board_${name}`)]);
+    expect(names).toEqual([
+      "board_handoff",
+      "board_diagram_render",
+      "board_elyx_render",
+      ...OP_NAMES.map((name) => `board_${name}`),
+    ]);
     const handOff = tool(boardTools(bridge(picked()).b), "board_hand_off");
     expect(handOff.annotations.consequentialHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_confirm").annotations.consequentialHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_handoff").annotations.readOnlyHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_diagram_render").annotations.readOnlyHint).toBe(false);
+    expect(tool(boardTools(bridge(picked()).b), "board_elyx_render").annotations.readOnlyHint).toBe(false);
+  });
+
+  it("validates and switches App Sketch to Elyx via board_elyx_render and rejects invalid paths", async () => {
+    const rendered: Array<{ file: string; ref?: string; theme?: "light" | "dark" }> = [];
+    const { b } = bridge(picked());
+    b.renderElyx = (req) => rendered.push(req);
+
+    const elyxTool = tool(boardTools(b), "board_elyx_render");
+    const okRes = await elyxTool.execute({ file: "design/app.elyx", ref: "Hero", theme: "dark" });
+    expect(okRes).toEqual({ ok: true, file: "design/app.elyx", ref: "Hero" });
+    expect(rendered).toEqual([{ file: "design/app.elyx", ref: "Hero", theme: "dark" }]);
+
+    expect(await elyxTool.execute({ file: "design/app.png" })).toMatchObject({ ok: false });
+    expect(await elyxTool.execute({ file: "../outside.elyx" })).toMatchObject({ ok: false });
+    expect(await elyxTool.execute({ file: "/abs/path.elyx" })).toMatchObject({ ok: false });
+    expect(await elyxTool.execute({ file: "-flag.elyx" })).toMatchObject({ ok: false });
+    expect(await elyxTool.execute({ file: "design/app.elyx", ref: "-bad" })).toMatchObject({ ok: false });
+    expect(await elyxTool.execute({ file: "design/app.elyx", theme: "sepia" })).toMatchObject({ ok: false });
   });
 
   it("validates and renders ArchifyLiteSpec via board_diagram_render and rejects > 6 KB payloads", async () => {

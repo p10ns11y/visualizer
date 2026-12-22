@@ -1,0 +1,246 @@
+import { emptySnapshot, type ElyxStatus, type Snapshot } from "@p10ns11y/sdk";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { createActor } from "xstate";
+import { BoardView } from "./BoardView";
+import { diagramCanvasMachine } from "./diagramCanvasMachine";
+import { ElyxCanvas } from "./ElyxCanvas";
+import type { BoardState } from "./index";
+
+vi.mock("./CanvasPane", () => ({
+  CanvasPane: () => <div data-testid="sketch-canvas">Excalidraw Sketch</div>,
+}));
+
+// Minimal valid 1x1 PNG header bytes encoded as base64 (starts with 89 50 4E 47)
+const VALID_PNG_BASE64 = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+
+const SAMPLE_TREE = {
+  id: "root-screen",
+  name: "Dashboard",
+  kind: "frame",
+  absoluteBounds: { x: 0, y: 0, width: 1280, height: 800 },
+  children: [
+    {
+      id: "cta-primary",
+      name: "Primary CTA",
+      ref: "Button",
+      kind: "component",
+      doc: "Submits the active order form.",
+      absoluteBounds: { x: 48, y: 120, width: 180, height: 44 },
+      meta: { code: { file: "src/components/OrderButton.tsx", symbol: "OrderButton", line: 18 } },
+      instanceOf: { file: "design/kit.elyx", symbol: "Button", variant: "solid" },
+      tokens: { background: "--primary", radius: "--radius-md" },
+    },
+  ],
+};
+
+function mockFetchForElyx(
+  options: {
+    diagnostics?: { status: "clean" | "issues" | "scan-failed"; issues: unknown[]; error?: string };
+  } = {},
+) {
+  const diag = options.diagnostics ?? { status: "clean", issues: [] };
+  return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+    if (url.endsWith("/integrations/elyx/render")) {
+      return new Response(JSON.stringify({ mimeType: "image/png", base64: VALID_PNG_BASE64, bytes: 68 }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (url.endsWith("/integrations/elyx/tree")) {
+      return new Response(JSON.stringify({ tree: SAMPLE_TREE }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    if (url.endsWith("/integrations/elyx/diagnostics")) {
+      return new Response(JSON.stringify(diag), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify({ error: "Not found" }), { status: 404 });
+  });
+}
+
+function makeBoard(elyxStatus: ElyxStatus, appSheetMode: "elyx" | "sketch" = "elyx"): BoardState {
+  const state: Snapshot = {
+    ...emptySnapshot(),
+    type: "webApp",
+    text: "Order tracking app",
+    activeSheet: "app",
+  };
+  const diagramActor = createActor(diagramCanvasMachine).start();
+  diagramActor.send({ type: "SELECT_SHEET", sheet: "app" });
+
+  return {
+    state,
+    setState: vi.fn(),
+    commit: vi.fn(),
+    projectId: "proj-1",
+    projects: [],
+    openProject: vi.fn(),
+    leaveProject: vi.fn(),
+    forgetProject: vi.fn(),
+    railOpen: false,
+    toggleRail: vi.fn(),
+    panel: "none",
+    agentFull: false,
+    setAgentFull: vi.fn(),
+    zen: false,
+    zenListening: false,
+    enterZen: vi.fn(),
+    exitZen: vi.fn(),
+    toggleZenVoice: vi.fn(),
+    closeInspector: vi.fn(),
+    status: "",
+    setStatus: vi.fn(),
+    undo: null,
+    setUndo: vi.fn(),
+    quietUndo: { current: false },
+    agentAsk: null,
+    selection: [],
+    setSelection: vi.fn(),
+    addOpen: false,
+    setAddOpen: vi.fn(),
+    voice: {
+      canListen: false,
+      listening: false,
+      pending: null,
+      heard: null,
+      toggle: vi.fn(),
+      confirm: vi.fn(),
+      cancel: vi.fn(),
+      hold: vi.fn(),
+    },
+    diagramSpecs: {},
+    setDiagramSpec: vi.fn(),
+    canvasMode: "sketch",
+    setCanvasMode: vi.fn(),
+    selectSheet: vi.fn(),
+    diagramActor,
+    htmlBlobs: {},
+    setHtmlBlob: vi.fn(),
+    elyxStatus,
+    elyxFile: elyxStatus.files?.[0] ?? "",
+    appSheetMode,
+    setAppSheetMode: vi.fn(),
+    setElyxFile: vi.fn(),
+  } as unknown as BoardState;
+}
+
+const shellMock = {
+  role: "desktop" as const,
+  appearance: "light" as const,
+  openHarness: vi.fn(),
+  renderAgent: () => null,
+};
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+describe("ElyxCanvas", () => {
+  it("renders admitted PNG, opens Semantic Passport with meta.code and tokens on layer click, and closes on Escape", async () => {
+    mockFetchForElyx({ diagnostics: { status: "clean", issues: [] } });
+    const onAnnotateInSketch = vi.fn();
+
+    render(
+      <ElyxCanvas
+        files={["design/app.elyx", "design/checkout.elyx"]}
+        activeFile="design/app.elyx"
+        appearance="light"
+        onSelectFile={vi.fn()}
+        onAnnotateInSketch={onAnnotateInSketch}
+      />,
+    );
+
+    const img = await screen.findByRole("img", { name: /Elyx render of app\.elyx/i });
+    expect(img.getAttribute("src")).toBe(`data:image/png;base64,${VALID_PNG_BASE64}`);
+    expect(await screen.findByText("Clean")).toBeTruthy();
+
+    const ctaHitbox = await screen.findByRole("button", { name: "Inspect layer Primary CTA" });
+    fireEvent.click(ctaHitbox);
+
+    const passport = await screen.findByRole("region", { name: "Semantic passport for Primary CTA" });
+    expect(passport).toBeTruthy();
+    expect(screen.getByText("Submits the active order form.")).toBeTruthy();
+    expect(screen.getByText("src/components/OrderButton.tsx#OrderButton:18")).toBeTruthy();
+    expect(screen.getByText("design/kit.elyx#Button")).toBeTruthy();
+    expect(screen.getByText("solid")).toBeTruthy();
+    expect(screen.getByText("--primary")).toBeTruthy();
+    expect(screen.getByText("--radius-md")).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    await waitFor(() => {
+      expect(screen.queryByRole("region", { name: "Semantic passport for Primary CTA" })).toBeNull();
+    });
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Annotate in Sketch/i }));
+    expect(onAnnotateInSketch).toHaveBeenCalledWith(
+      expect.objectContaining({
+        file: "design/app.elyx",
+        dataURL: `data:image/png;base64,${VALID_PNG_BASE64}`,
+        width: 1280,
+        height: 800,
+      }),
+    );
+  });
+
+  it("renders Scan failed and never Clean when diagnostics scan fails", async () => {
+    mockFetchForElyx({
+      diagnostics: { status: "scan-failed", issues: [], error: "elyx diagnostics exited 1" },
+    });
+
+    render(
+      <ElyxCanvas
+        files={["design/app.elyx"]}
+        activeFile="design/app.elyx"
+        appearance="dark"
+        onSelectFile={vi.fn()}
+        onAnnotateInSketch={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText("Scan failed")).toBeTruthy();
+    expect(screen.queryByText("Clean")).toBeNull();
+  });
+});
+
+describe("BoardView Elyx integration boundary", () => {
+  it.each<ElyxStatus>([{ status: "off" }, { status: "no-files" }, { status: "no-binary" }])(
+    "shows zero Elyx UI on App Sketch when elyxStatus is $status",
+    (status) => {
+      const board = makeBoard(status, "elyx");
+      render(<BoardView board={board} shell={shellMock} />);
+
+      expect(screen.getByTestId("sketch-canvas")).toBeTruthy();
+      expect(screen.queryByRole("group", { name: "App Sketch mode" })).toBeNull();
+      expect(screen.queryByRole("button", { name: "Elyx" })).toBeNull();
+      expect(screen.queryByText("Annotate in Sketch")).toBeNull();
+    },
+  );
+
+  it("shows Elyx | Sketch toggle on App Sketch when ready and defaults to ElyxCanvas", async () => {
+    mockFetchForElyx();
+    const board = makeBoard({ status: "ready", version: "0.4.2", files: ["design/app.elyx"] }, "elyx");
+    const user = userEvent.setup();
+    render(<BoardView board={board} shell={shellMock} />);
+
+    const modeGroup = screen.getByRole("group", { name: "App Sketch mode" });
+    expect(modeGroup).toBeTruthy();
+    const elyxBtn = screen.getByRole("button", { name: "Elyx" });
+    const sketchBtn = screen.getByRole("button", { name: "Sketch" });
+    expect(elyxBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(sketchBtn.getAttribute("aria-pressed")).toBe("false");
+
+    expect(await screen.findByRole("img", { name: /Elyx render of app\.elyx/i })).toBeTruthy();
+    expect(screen.queryByTestId("sketch-canvas")).toBeNull();
+
+    await user.click(sketchBtn);
+    expect(board.setAppSheetMode).toHaveBeenCalledWith("sketch");
+  });
+});
