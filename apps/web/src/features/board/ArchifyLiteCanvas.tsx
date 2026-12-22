@@ -982,7 +982,7 @@ export function ArchifyLiteCanvas({
               x={56}
               y={42}
               fill="var(--diagram-text)"
-              fontFamily="var(--font-heading)"
+              fontFamily="var(--diagram-font-title)"
               fontSize={19}
               fontWeight={600}
             >
@@ -1016,7 +1016,7 @@ export function ArchifyLiteCanvas({
                       x={g.x + 14}
                       y={g.y + 21}
                       fill="var(--diagram-text-muted)"
-                      fontFamily="var(--font-mono)"
+                      fontFamily="var(--diagram-font-label)"
                       fontSize={10.5}
                       fontWeight={600}
                       letterSpacing="0.06em"
@@ -1121,7 +1121,7 @@ export function ArchifyLiteCanvas({
                           y={e.ly + 0.5}
                           textAnchor="middle"
                           fill="var(--diagram-edge-label)"
-                          fontFamily="var(--font-mono)"
+                          fontFamily="var(--diagram-font-label)"
                           fontSize={10}
                         >
                           {e.edge.label}
@@ -1284,7 +1284,7 @@ export function ArchifyLiteCanvas({
                       y={titleY}
                       textAnchor="start"
                       fill="var(--diagram-text)"
-                      fontFamily="var(--font-sans)"
+                      fontFamily="var(--diagram-font-body)"
                       fontSize={13}
                       fontWeight={600}
                     >
@@ -1298,7 +1298,7 @@ export function ArchifyLiteCanvas({
                         y={n.y + 50}
                         textAnchor="start"
                         fill="var(--diagram-text-muted)"
-                        fontFamily="var(--font-mono)"
+                        fontFamily="var(--diagram-font-label)"
                         fontSize={10.5}
                       >
                         {n.node.sublabel}
