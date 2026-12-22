@@ -1194,9 +1194,11 @@
     display: none;
   }
 
-  &[data-readonly="true"] .excalidraw :is(footer, .App-bottom-bar, .layer-ui__wrapper__footer),
-  & .excalidraw .App-bottom-bar:not(:has(.App-toolbar__extra-tools-trigger, .undo-redo-buttons, .zoom-actions)) {
-    display: none !important;
+  &[data-readonly="true"] .excalidraw.excalidraw :is(footer, .App-bottom-bar, .layer-ui__wrapper__footer),
+  &
+    .excalidraw.excalidraw
+    .App-bottom-bar:not(:has(.App-toolbar__extra-tools-trigger, .undo-redo-buttons, .zoom-actions)) {
+    display: none;
   }
 }
 /* Excalidraw, painted with the shadcn tokens. Dialogs (Mermaid, image export) render outside .canvas-host,
