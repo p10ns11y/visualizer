@@ -16,6 +16,7 @@ export {
 export {
   applyAddItem,
   applyAddSheet,
+  applyRemoveSheet,
   applyAnswer,
   applyAsk,
   applyAttach,

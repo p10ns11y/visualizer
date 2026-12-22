@@ -260,10 +260,22 @@ export function applySheet(state: Snapshot, sheet: string): ApplyResult {
 }
 
 export function applyAddSheet(state: Snapshot): ApplyResult {
-  const n = state.freehand.length + 1;
+  const maxN = state.freehand.reduce((max, s) => {
+    const m = /^freehand-(\d+)$/.exec(s.id);
+    return m ? Math.max(max, Number(m[1])) : max;
+  }, 0);
+  const n = maxN + 1;
   const id = `freehand-${n}`;
   const title = n === 1 ? "Freehand" : `Freehand ${n}`;
   return { state: kept(state, { ...state, freehand: [...state.freehand, { id, title }], activeSheet: id }) };
+}
+
+export function applyRemoveSheet(state: Snapshot, sheetId: string): ApplyResult {
+  if (!state.freehand.some((s) => s.id === sheetId)) return { state };
+  const freehand = state.freehand.filter((s) => s.id !== sheetId);
+  const items = state.items.filter((i) => i.sheet !== sheetId);
+  const activeSheet = state.activeSheet === sheetId ? "app" : state.activeSheet;
+  return { state: kept(state, { ...state, freehand, items, activeSheet }) };
 }
 
 export function handoffOf(state: Snapshot): {

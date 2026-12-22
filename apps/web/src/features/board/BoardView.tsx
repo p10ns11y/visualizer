@@ -1,5 +1,5 @@
 import * as S from "@p10ns11y/sdk";
-import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon } from "lucide-react";
+import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { downloadText, useMedia } from "@/lib/media";
@@ -36,6 +36,7 @@ export function BoardView({
   const narrow = useMedia("(max-width: 720px)");
   const [sidebarPx] = useState(() => clamp(Math.round(window.innerWidth * 0.32)));
   const [mobileTab, setMobileTab] = useState<"agent" | "questions" | "notes">("agent");
+  const [confirmRemoveSheet, setConfirmRemoveSheet] = useState<string | null>(null);
 
   if (!state.type) {
     return startFlow.capabilities.profile === "mobile" ? (
@@ -392,22 +393,121 @@ export function BoardView({
               aria-description={caption}
             >
               <div className="flex min-w-0 flex-wrap items-center gap-1">
-                {sheets.map((sheet) => (
-                  <UI.Button
-                    key={sheet}
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
-                    aria-pressed={state.activeSheet === sheet}
-                    onClick={() => {
-                      board.selectSheet(sheet);
-                      commit(S.applySheet(state, sheet));
-                    }}
-                  >
-                    <C.SheetIcon sheet={sheet} />
-                    {SHEET_NAMES[sheet] ?? state.freehand.find((i) => i.id === sheet)?.title}
-                  </UI.Button>
-                ))}
+                {sheets.map((sheet) => {
+                  const freehandEntry = state.freehand.find((i) => i.id === sheet);
+                  const sheetTitle = SHEET_NAMES[sheet] ?? freehandEntry?.title ?? sheet;
+                  const isActive = state.activeSheet === sheet;
+                  if (!freehandEntry) {
+                    return (
+                      <UI.Button
+                        key={sheet}
+                        variant="ghost"
+                        size="sm"
+                        className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          board.selectSheet(sheet);
+                          commit(S.applySheet(state, sheet));
+                        }}
+                      >
+                        <C.SheetIcon sheet={sheet} />
+                        {sheetTitle}
+                      </UI.Button>
+                    );
+                  }
+                  return (
+                    <div
+                      key={sheet}
+                      className={cn(
+                        "inline-flex items-center rounded-lg pr-1 transition-colors duration-200 ease-(--ease-gem)",
+                        isActive && "bg-phase-wash ring-1 ring-phase/40",
+                      )}
+                    >
+                      <UI.Button
+                        variant="ghost"
+                        size="sm"
+                        className={cn("text-muted-foreground hover:bg-transparent", isActive && "text-foreground")}
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          board.selectSheet(sheet);
+                          commit(S.applySheet(state, sheet));
+                        }}
+                      >
+                        <C.SheetIcon sheet={sheet} />
+                        {sheetTitle}
+                      </UI.Button>
+                      <UI.Popover
+                        open={confirmRemoveSheet === sheet}
+                        onOpenChange={(open) => setConfirmRemoveSheet(open ? sheet : null)}
+                      >
+                        <UI.PopoverTrigger
+                          type="button"
+                          aria-label={`Remove ${sheetTitle}`}
+                          className="inline-flex size-5 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                          <XIcon className="size-3" aria-hidden="true" />
+                        </UI.PopoverTrigger>
+                        <UI.PopoverContent
+                          side="top"
+                          align="end"
+                          sideOffset={8}
+                          className="z-50 flex w-60 flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-lg"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="grid gap-0.5">
+                              <span className="text-xs font-semibold text-foreground">Remove {sheetTitle}?</span>
+                              <span className="text-xs text-muted-foreground">
+                                Drawings on this sheet will be deleted.
+                              </span>
+                            </div>
+                            <UI.Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 shrink-0 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                              aria-label="Cancel remove sheet"
+                              onClick={() => setConfirmRemoveSheet(null)}
+                            >
+                              <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">
+                                Esc
+                              </kbd>
+                              <XIcon className="size-3" aria-hidden="true" />
+                            </UI.Button>
+                          </div>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <UI.Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 px-2.5 text-xs"
+                              onClick={() => setConfirmRemoveSheet(null)}
+                            >
+                              Cancel
+                            </UI.Button>
+                            <UI.Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              className="h-7 px-2.5 text-xs"
+                              onClick={() => {
+                                const removed = S.applyRemoveSheet(state, sheet);
+                                const pruned = { ...removed, state: pruneFiles(removed.state) };
+                                if (state.activeSheet === sheet) {
+                                  board.selectSheet(pruned.state.activeSheet);
+                                }
+                                commit(pruned);
+                                setConfirmRemoveSheet(null);
+                                board.setStatus(`Removed ${sheetTitle}.`);
+                              }}
+                            >
+                              Remove
+                            </UI.Button>
+                          </div>
+                        </UI.PopoverContent>
+                      </UI.Popover>
+                    </div>
+                  );
+                })}
                 <UI.Button
                   variant="ghost"
                   size="icon-sm"
