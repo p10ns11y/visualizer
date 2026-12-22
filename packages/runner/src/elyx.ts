@@ -411,13 +411,25 @@ export class ElyxAdapter {
 
     const args: string[] = ["render", absFile];
     if (params.ref !== undefined) args.push("--ref", params.ref);
-    if (params.theme !== undefined) args.push("--context", params.theme);
+    const contextArg =
+      params.theme !== undefined ? (params.theme.includes("=") ? params.theme : `theme=${params.theme}`) : undefined;
+    if (contextArg !== undefined) args.push("--context", contextArg);
     args.push("--output", "-");
 
     return this.runLimited(async () => {
-      const result = await this.invokeCli(args, this.renderTimeoutMs);
+      let result = await this.invokeCli(args, this.renderTimeoutMs);
       if (result.errorCode === "ENOENT") {
         throw new ElyxError(409, "Elyx CLI binary not found");
+      }
+      // Retry without --context if the document does not define a matching theme context axis.
+      if (result.exitCode !== 0 && contextArg !== undefined) {
+        const fallbackArgs: string[] = ["render", absFile];
+        if (params.ref !== undefined) fallbackArgs.push("--ref", params.ref);
+        fallbackArgs.push("--output", "-");
+        const fallbackResult = await this.invokeCli(fallbackArgs, this.renderTimeoutMs);
+        if (fallbackResult.exitCode === 0 && fallbackResult.stdout.length > 0) {
+          result = fallbackResult;
+        }
       }
       if (result.exitCode !== 0 || result.stdout.length === 0) {
         throw new ElyxError(422, formatCliError(result, "Elyx render failed"));
@@ -441,7 +453,7 @@ export class ElyxAdapter {
 
     const args: string[] = ["tree", absFile];
     if (params.ref !== undefined) args.push("--ref", params.ref);
-    args.push("--depth", depth, "--json");
+    args.push("--depth", depth);
 
     return this.runLimited(async () => {
       const result = await this.invokeCli(args, this.renderTimeoutMs);
@@ -487,7 +499,6 @@ export class ElyxAdapter {
     const absFile = params.file !== undefined ? resolveElyxFile(this.workspaceRoot, params.file) : undefined;
     const args: string[] = ["diagnostics"];
     if (absFile !== undefined) args.push(absFile);
-    args.push("--json");
 
     return this.runLimited(async () => {
       const result = await this.invokeCli(args, this.diagnosticsTimeoutMs);

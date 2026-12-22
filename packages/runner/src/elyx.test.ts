@@ -208,7 +208,7 @@ describe("ElyxAdapter read-only operations", () => {
       "--ref",
       "HeroCard",
       "--context",
-      "dark",
+      "theme=dark",
       "--output",
       "-",
     ]);
@@ -277,7 +277,6 @@ describe("ElyxAdapter read-only operations", () => {
       "root",
       "--depth",
       "shallow",
-      "--json",
     ]);
     expect(calls[1]?.args).toEqual([
       "css",

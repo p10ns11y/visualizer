@@ -195,21 +195,99 @@ export function admitElyxPng(bytes: Uint8Array): Promise<Result<Admitted, readon
 
 const MAX_TREE_DEPTH = 64;
 
+function normalizeElyxNode(
+  node: Record<string, unknown>,
+  parentX: number,
+  parentY: number,
+  index: number,
+): {
+  candidate: Record<string, unknown>;
+  absX: number;
+  absY: number;
+} {
+  const pos = node.position && typeof node.position === "object" ? (node.position as Record<string, unknown>) : null;
+  const resolvedSize =
+    node.resolvedSize && typeof node.resolvedSize === "object" ? (node.resolvedSize as Record<string, unknown>) : null;
+  const posX = typeof pos?.x === "number" && Number.isFinite(pos.x) ? pos.x : 0;
+  const posY = typeof pos?.y === "number" && Number.isFinite(pos.y) ? pos.y : 0;
+  const absX = parentX + posX;
+  const absY = parentY + posY;
+
+  const existingBounds =
+    node.absoluteBounds && typeof node.absoluteBounds === "object"
+      ? (node.absoluteBounds as Record<string, unknown>)
+      : null;
+  const absoluteBounds =
+    existingBounds ??
+    (typeof resolvedSize?.width === "number" && typeof resolvedSize?.height === "number"
+      ? { x: absX, y: absY, width: resolvedSize.width, height: resolvedSize.height }
+      : undefined);
+
+  const name = typeof node.name === "string" && node.name.length > 0 ? node.name : undefined;
+  const target = node.target && typeof node.target === "object" ? (node.target as Record<string, unknown>) : null;
+  const id =
+    (typeof node.id === "string" && node.id.length > 0 ? node.id : undefined) ??
+    (typeof target?.sourceRef === "string" && target.sourceRef.length > 0 ? target.sourceRef : undefined) ??
+    (typeof node.symbol === "string" && node.symbol.length > 0 ? node.symbol : undefined) ??
+    (name ? `${name}-${index}` : undefined);
+
+  const instanceOf =
+    node.instanceOf && typeof node.instanceOf === "object"
+      ? {
+          file:
+            typeof (node.instanceOf as Record<string, unknown>).file === "string"
+              ? ((node.instanceOf as Record<string, unknown>).file as string)
+              : undefined,
+          symbol:
+            typeof (node.instanceOf as Record<string, unknown>).symbol === "string"
+              ? ((node.instanceOf as Record<string, unknown>).symbol as string)
+              : undefined,
+          variant:
+            typeof (node.instanceOf as Record<string, unknown>).variant === "string"
+              ? ((node.instanceOf as Record<string, unknown>).variant as string)
+              : undefined,
+        }
+      : undefined;
+
+  return {
+    absX: typeof existingBounds?.x === "number" ? existingBounds.x : absX,
+    absY: typeof existingBounds?.y === "number" ? existingBounds.y : absY,
+    candidate: {
+      id,
+      name,
+      ref:
+        (typeof node.ref === "string" ? node.ref : undefined) ??
+        (typeof target?.sourceRef === "string" ? target.sourceRef : undefined),
+      kind:
+        (typeof node.kind === "string" ? node.kind : undefined) ??
+        (typeof node.type === "string" ? node.type : undefined),
+      doc: typeof node.doc === "string" ? node.doc : undefined,
+      absoluteBounds,
+      meta: node.meta && typeof node.meta === "object" ? node.meta : undefined,
+      instanceOf,
+      tokens: node.tokens ?? undefined,
+    },
+  };
+}
+
 export function flattenElyxHitboxes(tree: unknown): ElyxHitboxLayer[] {
   const result: ElyxHitboxLayer[] = [];
   const visited = new WeakSet<object>();
+  let seq = 0;
 
-  function walk(node: unknown, depth: number): void {
+  function walk(node: unknown, depth: number, parentX: number, parentY: number): void {
     if (depth > MAX_TREE_DEPTH || node === null || node === undefined) return;
     if (Array.isArray(node)) {
-      for (const entry of node) walk(entry, depth + 1);
+      for (const entry of node) walk(entry, depth + 1, parentX, parentY);
       return;
     }
     if (typeof node !== "object") return;
     if (visited.has(node)) return;
     visited.add(node);
 
-    const parsed = parseElyxHitboxLayer(node);
+    const record = node as Record<string, unknown>;
+    const { candidate, absX, absY } = normalizeElyxNode(record, parentX, parentY, seq++);
+    const parsed = parseElyxHitboxLayer(candidate);
     if (parsed.ok) {
       const { width, height } = parsed.value.absoluteBounds;
       if (width > 0 && height > 0) {
@@ -217,21 +295,20 @@ export function flattenElyxHitboxes(tree: unknown): ElyxHitboxLayer[] {
       }
     }
 
-    const record = node as Record<string, unknown>;
     if (Array.isArray(record.children)) {
-      for (const child of record.children) walk(child, depth + 1);
+      for (const child of record.children) walk(child, depth + 1, absX, absY);
     }
     if ("tree" in record && record.tree !== undefined) {
-      walk(record.tree, depth + 1);
+      walk(record.tree, depth + 1, parentX, parentY);
     }
     if ("root" in record && record.root !== undefined) {
-      walk(record.root, depth + 1);
+      walk(record.root, depth + 1, parentX, parentY);
     }
     if (Array.isArray(record.layers)) {
-      for (const layer of record.layers) walk(layer, depth + 1);
+      for (const layer of record.layers) walk(layer, depth + 1, absX, absY);
     }
   }
 
-  walk(tree, 0);
+  walk(tree, 0, 0, 0);
   return result;
 }
