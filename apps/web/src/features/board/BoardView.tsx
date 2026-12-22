@@ -490,7 +490,7 @@ export function BoardView({
           <>
             <div
               data-gem={zenListening ? "rosequartz" : "onyx"}
-              className="gem-halo pointer-events-auto absolute top-4 right-4 z-50 flex items-center gap-1.5 rounded-full border border-gem/45 bg-card/90 p-1 shadow-md backdrop-blur transition-all duration-200 ease-(--ease-gem)"
+              className="gem-halo pointer-events-auto absolute bottom-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-gem/45 bg-card/90 p-1 shadow-md backdrop-blur transition-all duration-200 ease-(--ease-gem)"
             >
               <UI.Button
                 variant={zenListening ? "default" : "ghost"}
@@ -519,7 +519,7 @@ export function BoardView({
                 role="status"
                 aria-live="polite"
                 data-gem="rosequartz"
-                className="gem-halo pointer-events-none absolute bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gem/60 bg-gem-wash/95 px-4 py-2 font-mono text-xs text-foreground shadow-md backdrop-blur"
+                className="gem-halo pointer-events-none absolute bottom-16 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gem/60 bg-gem-wash/95 px-4 py-2 font-mono text-xs text-foreground shadow-md backdrop-blur"
               >
                 <span className="anim-breathe size-2.5 rounded-full bg-gem" aria-hidden="true" />
                 <span>Listening…</span>
