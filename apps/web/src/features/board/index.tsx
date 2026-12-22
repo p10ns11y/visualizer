@@ -141,6 +141,9 @@ export function useBoardSlice() {
     () => sessionStorage.getItem(CURRENT_KEY) ?? undefined,
   );
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const agentToggleRef = useRef<HTMLButtonElement>(null);
+  const railToggleRef = useRef<HTMLButtonElement>(null);
+  const zenToggleRef = useRef<HTMLButtonElement>(null);
   const quietUndo = useRef(false);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -191,6 +194,7 @@ export function useBoardSlice() {
   const uiSnap = uiActor.current.getSnapshot();
   const railOpen = uiSnap.context.railOpen;
   const toggleRail = () => {
+    const wasOpen = uiActor.current.getSnapshot().context.railOpen;
     uiActor.current.send({ type: "TOGGLE_RAIL" });
     const nextOpen = uiActor.current.getSnapshot().context.railOpen;
     try {
@@ -198,6 +202,7 @@ export function useBoardSlice() {
     } catch {
       // ignore storage failure in private mode
     }
+    if (wasOpen && !nextOpen) railToggleRef.current?.focus();
   };
   const zen = uiSnap.matches("zenQuiet") || uiSnap.matches("zenListening");
   const zenListening = uiSnap.matches("zenListening");
@@ -210,13 +215,19 @@ export function useBoardSlice() {
   const exitZen = () => {
     if (voice.listening) voice.toggle();
     uiActor.current.send({ type: "EXIT_ZEN" });
+    window.requestAnimationFrame(() => zenToggleRef.current?.focus());
   };
   const toggleZenVoice = () => {
     const wantListening = !zenListening;
     if (voice.canListen && voice.listening !== wantListening) voice.toggle();
     uiActor.current.send({ type: wantListening ? "START_VOICE" : "STOP_VOICE" });
   };
-  const closeInspector = () => uiActor.current.send({ type: "CLOSE_INSPECTOR" });
+  const closeInspector = () => {
+    const closing = panel;
+    uiActor.current.send({ type: "CLOSE_INSPECTOR" });
+    if (closing === "agent") agentToggleRef.current?.focus();
+    else if (closing === "questions") toggleRef.current?.focus();
+  };
   const commit = (next: { state: Snapshot; error?: string }) => {
     sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
     setState(next.state);
@@ -411,7 +422,15 @@ export function useBoardSlice() {
         }
       }
       uiActor.current.send({ type: "ESCAPE" });
-      if (!zen && panel !== "none") toggleRef.current?.focus();
+      if (zen) {
+        window.requestAnimationFrame(() => zenToggleRef.current?.focus());
+      } else if (panel === "agent") {
+        agentToggleRef.current?.focus();
+      } else if (panel === "questions") {
+        toggleRef.current?.focus();
+      } else if (railOpen) {
+        railToggleRef.current?.focus();
+      }
     };
     window.addEventListener("keydown", onKey, true);
     return () => window.removeEventListener("keydown", onKey, true);
@@ -555,7 +574,15 @@ export function useBoardSlice() {
             <HomeIcon className="size-3.5 text-phase" />
             <span className="max-sm:hidden">Start</span>
           </Button>
-          <Button variant="ghost" size="sm" data-gem="onyx" className={PILL} aria-label="Zen mode" onClick={enterZen}>
+          <Button
+            ref={zenToggleRef}
+            variant="ghost"
+            size="sm"
+            data-gem="onyx"
+            className={PILL}
+            aria-label="Zen mode"
+            onClick={enterZen}
+          >
             <Maximize2Icon />
             <span className="max-sm:hidden">Zen</span>
           </Button>
@@ -567,6 +594,7 @@ export function useBoardSlice() {
       return (
         <div className="flex items-center gap-1.5">
           <Button
+            ref={agentToggleRef}
             variant="ghost"
             size="sm"
             data-gem="amethyst"
@@ -582,6 +610,7 @@ export function useBoardSlice() {
             <>
               <Separator orientation="vertical" className="mx-0.5 h-4 self-center" />
               <Button
+                ref={railToggleRef}
                 variant="ghost"
                 size="sm"
                 data-gem="pearl"

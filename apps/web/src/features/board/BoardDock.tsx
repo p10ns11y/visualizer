@@ -97,11 +97,12 @@ export function BoardDock({
   const [decisionSurface, setDecisionSurface] = useState<Surface | undefined>();
   const [box] = useState(createTokenInputController);
   const [menuBox, setMenuBox] = useState<CSSProperties>({});
-  const [undoRef, fileRef, plusRef, menuRef] = [
+  const [undoRef, fileRef, plusRef, menuRef, talkRef] = [
     useRef<HTMLButtonElement>(null),
     useRef<HTMLInputElement>(null),
     useRef<HTMLButtonElement>(null),
     useRef<HTMLDivElement>(null),
+    useRef<HTMLButtonElement>(null),
   ];
 
   useEffect(() => {
@@ -261,7 +262,10 @@ export function BoardDock({
       ) : null}
       <VoiceDock
         open={voiceOpen}
-        onClose={() => setVoiceOpen(false)}
+        onClose={() => {
+          setVoiceOpen(false);
+          talkRef.current?.focus();
+        }}
         defaultLayer="auto"
         autoSubmitOnFinal={!studio}
         spokenReply={status}
@@ -321,6 +325,7 @@ export function BoardDock({
         <FileInput inputRef={fileRef} multiple accept="text/*,image/*,audio/*,.pdf,.md,.json" onFiles={addFiles} />
         <div className="flex items-center gap-1">
           <Button
+            ref={talkRef}
             variant={voiceOpen ? "secondary" : "ghost"}
             size="icon"
             type="button"

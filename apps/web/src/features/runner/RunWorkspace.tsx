@@ -132,6 +132,7 @@ export const PromptBox = ({
   action = "Run",
   voiceOpen = false,
   onVoiceToggle,
+  voiceButtonRef,
 }: {
   value: string;
   onValueChange: (v: string) => void;
@@ -141,6 +142,7 @@ export const PromptBox = ({
   action?: string;
   voiceOpen?: boolean;
   onVoiceToggle?: () => void;
+  voiceButtonRef?: Ref<HTMLButtonElement>;
 }) => (
   <div className="grid gap-3">
     <Field>
@@ -150,6 +152,7 @@ export const PromptBox = ({
     <div className="flex items-center justify-end gap-2">
       {onVoiceToggle ? (
         <Button
+          ref={voiceButtonRef}
           variant={voiceOpen ? "secondary" : "outline"}
           size="icon"
           type="button"

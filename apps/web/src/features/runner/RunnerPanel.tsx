@@ -162,6 +162,7 @@ export function RunnerPanel({
   const [voiceOpen, setVoiceOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const promptField = useRef<HTMLTextAreaElement>(null);
+  const voiceTriggerRef = useRef<HTMLButtonElement>(null);
   const panel = useMachineActor(runnerPanelMachine);
 
   useEffect(() => {
@@ -306,7 +307,10 @@ export function RunnerPanel({
   const voiceDock = (
     <VoiceDock
       open={voiceOpen}
-      onClose={() => setVoiceOpen(false)}
+      onClose={() => {
+        setVoiceOpen(false);
+        voiceTriggerRef.current?.focus();
+      }}
       defaultLayer="llm"
       spokenReply={latestReply}
       onInsert={(text) => setDraft((cur) => (cur.trim() ? `${cur.trim()} ${text}` : text))}
@@ -406,6 +410,7 @@ export function RunnerPanel({
               fieldRef={promptField}
               voiceOpen={voiceOpen}
               onVoiceToggle={() => setVoiceOpen((o) => !o)}
+              voiceButtonRef={voiceTriggerRef}
             />
           </div>
         ) : null}
@@ -432,6 +437,7 @@ export function RunnerPanel({
               action="Send"
               voiceOpen={voiceOpen}
               onVoiceToggle={() => setVoiceOpen((o) => !o)}
+              voiceButtonRef={voiceTriggerRef}
             />
           </div>
         ) : null}

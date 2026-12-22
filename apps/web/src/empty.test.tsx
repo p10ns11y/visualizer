@@ -97,6 +97,16 @@ describe("first paint", () => {
     await waitFor(() => expect(document.activeElement).toBe(field));
   });
 
+  it("pressing Escape closes the Projects drawer and returns focus to its trigger", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /Monthbook/ }));
+    expect(screen.getByRole("complementary", { name: "Projects" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show projects" }));
+  });
+
   it("Enter on an example prompt opens that example", async () => {
     const user = userEvent.setup();
     render(<App />);
