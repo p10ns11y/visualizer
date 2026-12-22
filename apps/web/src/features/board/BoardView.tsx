@@ -1,11 +1,12 @@
 import * as S from "@p10ns11y/sdk";
 import {
+  EyeIcon,
   FileTextIcon,
   MicIcon,
   Minimize2Icon,
   PanelRightIcon,
+  PencilIcon,
   PlusIcon,
-  SparklesIcon,
   TerminalIcon,
 } from "lucide-react";
 import { useState } from "react";
@@ -198,7 +199,7 @@ export function BoardView({
   const [ink, paper] = [cs.getPropertyValue("--canvas-ink").trim(), cs.getPropertyValue("--canvas-paper").trim()];
   const readOnly = narrow && shell.role !== "tablet";
   const isSystemSheet = state.activeSheet === "system";
-  const activeCanvasMode: "sketch" | "diagram" = isSystemSheet && board.canvasMode === "diagram" ? "diagram" : "sketch";
+  const isEditMode = isSystemSheet && !readOnly && board.canvasMode === "edit";
   const canvasProps = {
     sheet: state.activeSheet,
     type: state.type,
@@ -267,56 +268,45 @@ export function BoardView({
                 </UI.Button>
               </div>
               <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                {isSystemSheet ? (
-                  <>
-                    {activeCanvasMode === "sketch" && !readOnly ? (
-                      <UI.Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="h-7 gap-1 px-2 text-xs"
-                        aria-label="Clean sketch into diagram"
-                        onClick={() => {
-                          const cleaned = S.cleanSheetToArchifyLite(state.items, state.activeSheet, {
-                            prompt: state.text,
-                            appType: state.type,
-                          });
-                          board.setDiagramSpec(state.activeSheet, cleaned);
-                          board.setCanvasMode(state.activeSheet, "diagram");
-                          board.setStatus(`Cleaned sheet into ${cleaned.title}.`);
-                        }}
-                      >
-                        <SparklesIcon className="size-3.5" />
-                        <span>Clean</span>
-                      </UI.Button>
-                    ) : null}
-                    <div
-                      role="group"
-                      aria-label="Canvas mode"
-                      className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
+                {isSystemSheet && !readOnly ? (
+                  <div
+                    role="group"
+                    aria-label="System mode"
+                    className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
+                  >
+                    <UI.Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={!isEditMode}
+                      className={cn(
+                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
+                        !isEditMode
+                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                      onClick={() => board.setCanvasMode("system", "view")}
                     >
-                      <UI.Button
-                        type="button"
-                        variant={activeCanvasMode === "diagram" ? "secondary" : "ghost"}
-                        size="sm"
-                        aria-pressed={activeCanvasMode === "diagram"}
-                        className="h-6 px-2 text-xs"
-                        onClick={() => board.setCanvasMode(state.activeSheet, "diagram")}
-                      >
-                        Diagram
-                      </UI.Button>
-                      <UI.Button
-                        type="button"
-                        variant={activeCanvasMode === "sketch" ? "secondary" : "ghost"}
-                        size="sm"
-                        aria-pressed={activeCanvasMode === "sketch"}
-                        className="h-6 px-2 text-xs"
-                        onClick={() => board.setCanvasMode(state.activeSheet, "sketch")}
-                      >
-                        Sketch
-                      </UI.Button>
-                    </div>
-                  </>
+                      <EyeIcon className="size-3.5" aria-hidden="true" />
+                      <span>View</span>
+                    </UI.Button>
+                    <UI.Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={isEditMode}
+                      className={cn(
+                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
+                        isEditMode
+                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                      onClick={() => board.setCanvasMode("system", "edit")}
+                    >
+                      <PencilIcon className="size-3.5" aria-hidden="true" />
+                      <span>Edit</span>
+                    </UI.Button>
+                  </div>
                 ) : null}
                 {storageError ? (
                   <UI.StatusPill gem="ruby" dot>
@@ -330,26 +320,19 @@ export function BoardView({
               </div>
             </div>
           ) : null}
-          {activeCanvasMode === "diagram" ? (
+          {isSystemSheet ? (
             <ArchifyLiteCanvas
               spec={board.diagramSpecs[state.activeSheet]}
               prompt={state.text}
               appType={state.type}
               sheetId={state.activeSheet}
               diagramActor={board.diagramActor}
+              editMode={isEditMode}
+              onChangeSpec={(nextSpec) => board.setDiagramSpec("system", nextSpec)}
               htmlBlobId={board.htmlBlobs[state.activeSheet] ?? null}
               onClearHtmlBlob={() => board.setHtmlBlob(state.activeSheet, null)}
               onStatus={board.setStatus}
               readOnly={readOnly}
-              onProjectToExcalidraw={(projected) => {
-                const sh = state.activeSheet;
-                setState((cur) => {
-                  const existing = cur.items.filter((i) => i.sheet === sh && !projected.some((p) => p.id === i.id));
-                  return S.applySetItems(cur, sh, [...existing, ...projected]).state;
-                });
-                board.setCanvasMode(sh, "sketch");
-                board.setStatus("Projected diagram to Excalidraw.");
-              }}
             />
           ) : readOnly ? (
             <div className="flex min-h-0 flex-1 flex-col">
@@ -377,13 +360,15 @@ export function BoardView({
               onFiles={(fresh) => setState((cur) => ({ ...cur, files: { ...cur.files, ...fresh } }))}
               onStatus={board.setStatus}
               onDiagramSpec={(spec) => {
-                board.setDiagramSpec(state.activeSheet, spec);
-                board.setCanvasMode(state.activeSheet, "diagram");
+                board.setDiagramSpec("system", spec);
+                board.setCanvasMode("system", "view");
+                commit(S.applySheet(state, "system"));
                 board.setStatus(`Loaded diagram: ${spec.title}.`);
               }}
               onHtmlBlob={(fileId, filename) => {
-                board.setHtmlBlob(state.activeSheet, fileId);
-                board.setCanvasMode(state.activeSheet, "diagram");
+                board.setHtmlBlob("system", fileId);
+                board.setCanvasMode("system", "view");
+                commit(S.applySheet(state, "system"));
                 board.setStatus(`Loaded HTML preview: ${filename}.`);
               }}
               onItems={(items) => {

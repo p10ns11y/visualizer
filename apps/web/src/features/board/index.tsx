@@ -82,8 +82,8 @@ export type BoardState = {
   voice: VoiceCommands;
   diagramSpecs: Record<string, ArchifyLiteSpec>;
   setDiagramSpec: (sheet: string, spec: ArchifyLiteSpec) => void;
-  canvasMode: "sketch" | "diagram";
-  setCanvasMode: (sheet: string, mode: "sketch" | "diagram") => void;
+  canvasMode: "view" | "edit" | "sketch";
+  setCanvasMode: (sheet: string, mode: "view" | "edit" | "diagram") => void;
   selectSheet: (sheet: string) => void;
   diagramActor: Actor<typeof diagramCanvasMachine>;
   htmlBlobs: Record<string, string>;
@@ -237,19 +237,22 @@ export function useBoardSlice() {
   const selectSheet = (sheet: string) => {
     diagramActor.current.send({ type: "SELECT_SHEET", sheet });
   };
-  const setCanvasMode = (sheet: string, mode: "sketch" | "diagram") => {
+  const setCanvasMode = (sheet: string, mode: "view" | "edit" | "diagram") => {
     if (diagramActor.current.getSnapshot().context.sheet !== sheet) {
       diagramActor.current.send({ type: "SELECT_SHEET", sheet });
     }
-    const snap = diagramActor.current.getSnapshot();
-    if (mode === "diagram" && snap.matches("sketchMode")) {
-      diagramActor.current.send({ type: "SET_MODE_DIAGRAM" });
-    } else if (mode === "sketch" && !snap.matches("sketchMode")) {
-      diagramActor.current.send({ type: "SET_MODE_SKETCH" });
+    if (mode === "edit") {
+      diagramActor.current.send({ type: "SET_MODE_EDIT" });
+    } else {
+      diagramActor.current.send({ type: "SET_MODE_VIEW" });
     }
   };
   const diagramSnap = diagramActor.current.getSnapshot();
-  const canvasMode: "sketch" | "diagram" = diagramSnap.matches("sketchMode") ? "sketch" : "diagram";
+  const canvasMode: "view" | "edit" | "sketch" = diagramSnap.matches("sketchMode")
+    ? "sketch"
+    : diagramSnap.matches("editMode")
+      ? "edit"
+      : "view";
   const setHtmlBlob = (sheet: string, fileId: string | null) => {
     setHtmlBlobs((cur) => {
       if (!fileId) {
@@ -293,11 +296,8 @@ export function useBoardSlice() {
           if (diagramActor.current.getSnapshot().context.sheet !== sheet) {
             diagramActor.current.send({ type: "SELECT_SHEET", sheet });
           }
-          const snap = diagramActor.current.getSnapshot();
-          if (target === "excalidraw") {
-            if (!snap.matches("sketchMode")) diagramActor.current.send({ type: "SET_MODE_SKETCH" });
-          } else {
-            if (snap.matches("sketchMode")) diagramActor.current.send({ type: "SET_MODE_DIAGRAM" });
+          if (target !== "excalidraw" && sheet === "system") {
+            diagramActor.current.send({ type: "SET_MODE_VIEW" });
             setStatus(`Browser agent: Rendered ${spec.title} on ${sheet}.`);
           }
         },

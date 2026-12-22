@@ -13,8 +13,9 @@ export type DiagramCanvasContext = {
 
 export type DiagramCanvasEvent =
   | { type: "SELECT_SHEET"; sheet: string }
+  | { type: "SET_MODE_VIEW" }
+  | { type: "SET_MODE_EDIT" }
   | { type: "SET_MODE_DIAGRAM" }
-  | { type: "SET_MODE_SKETCH" }
   | { type: "TOGGLE_MOTION"; motion?: MotionMode }
   | { type: "TOGGLE_ROLE_LENS"; role: string }
   | { type: "OPEN_PRESET_MENU" }
@@ -65,14 +66,27 @@ const selectSheetTransition = ({ context, event }: { context: DiagramCanvasConte
         },
       };
 
-const enterSketchTransition = ({ context }: { context: DiagramCanvasContext }) => ({
-  target: "sketchMode" as const,
-  context: {
-    ...context,
-    ...CLEARED_OVERLAYS,
-    roleLens: null,
-  },
-});
+const enterEditTransition = ({ context }: { context: DiagramCanvasContext }) =>
+  context.sheet === "system"
+    ? {
+        target: "editMode" as const,
+        context: {
+          ...context,
+          ...CLEARED_OVERLAYS,
+        },
+      }
+    : undefined;
+
+const enterViewTransition = ({ context }: { context: DiagramCanvasContext }) =>
+  context.sheet === "system"
+    ? {
+        target: "diagramIdle" as const,
+        context: {
+          ...context,
+          ...CLEARED_OVERLAYS,
+        },
+      }
+    : undefined;
 
 const toggleMotionTransition = ({
   context,
@@ -104,8 +118,9 @@ export const diagramCanvasMachine = setup({
     context: types<DiagramCanvasContext>(),
     events: {
       SELECT_SHEET: types<{ sheet: string }>(),
+      SET_MODE_VIEW: types<Record<string, never>>(),
+      SET_MODE_EDIT: types<Record<string, never>>(),
       SET_MODE_DIAGRAM: types<Record<string, never>>(),
-      SET_MODE_SKETCH: types<Record<string, never>>(),
       TOGGLE_MOTION: types<{ motion?: MotionMode }>(),
       TOGGLE_ROLE_LENS: types<{ role: string }>(),
       OPEN_PRESET_MENU: types<Record<string, never>>(),
@@ -129,7 +144,7 @@ export const diagramCanvasMachine = setup({
     diagramIdle: {
       on: {
         SELECT_SHEET: selectSheetTransition,
-        SET_MODE_SKETCH: enterSketchTransition,
+        SET_MODE_EDIT: enterEditTransition,
         TOGGLE_MOTION: toggleMotionTransition,
         TOGGLE_ROLE_LENS: toggleRoleLensTransition,
         OPEN_PRESET_MENU: { target: "presetMenu" },
@@ -145,7 +160,7 @@ export const diagramCanvasMachine = setup({
     presetMenu: {
       on: {
         SELECT_SHEET: selectSheetTransition,
-        SET_MODE_SKETCH: enterSketchTransition,
+        SET_MODE_EDIT: enterEditTransition,
         TOGGLE_MOTION: toggleMotionTransition,
         TOGGLE_ROLE_LENS: toggleRoleLensTransition,
         CLOSE_PRESET_MENU: { target: "diagramIdle" },
@@ -161,7 +176,7 @@ export const diagramCanvasMachine = setup({
     exportMenu: {
       on: {
         SELECT_SHEET: selectSheetTransition,
-        SET_MODE_SKETCH: enterSketchTransition,
+        SET_MODE_EDIT: enterEditTransition,
         TOGGLE_MOTION: toggleMotionTransition,
         TOGGLE_ROLE_LENS: toggleRoleLensTransition,
         CLOSE_EXPORT_MENU: { target: "diagramIdle" },
@@ -177,7 +192,7 @@ export const diagramCanvasMachine = setup({
     passport: {
       on: {
         SELECT_SHEET: selectSheetTransition,
-        SET_MODE_SKETCH: enterSketchTransition,
+        SET_MODE_EDIT: enterEditTransition,
         TOGGLE_MOTION: toggleMotionTransition,
         TOGGLE_ROLE_LENS: toggleRoleLensTransition,
         SELECT_NODE: ({ context, event }) => ({
@@ -218,7 +233,7 @@ export const diagramCanvasMachine = setup({
     routePicking: {
       on: {
         SELECT_SHEET: selectSheetTransition,
-        SET_MODE_SKETCH: enterSketchTransition,
+        SET_MODE_EDIT: enterEditTransition,
         TOGGLE_MOTION: toggleMotionTransition,
         TOGGLE_ROLE_LENS: toggleRoleLensTransition,
         PICK_ROUTE_TARGET: ({ context, event }) =>
@@ -253,7 +268,7 @@ export const diagramCanvasMachine = setup({
     routeActive: {
       on: {
         SELECT_SHEET: selectSheetTransition,
-        SET_MODE_SKETCH: enterSketchTransition,
+        SET_MODE_EDIT: enterEditTransition,
         TOGGLE_MOTION: toggleMotionTransition,
         TOGGLE_ROLE_LENS: toggleRoleLensTransition,
         SELECT_NODE: ({ context, event }) => ({
@@ -279,11 +294,39 @@ export const diagramCanvasMachine = setup({
         RESET: resetTransition,
       },
     },
+    editMode: {
+      on: {
+        SELECT_SHEET: selectSheetTransition,
+        SET_MODE_VIEW: enterViewTransition,
+        SET_MODE_DIAGRAM: enterViewTransition,
+        TOGGLE_MOTION: toggleMotionTransition,
+        TOGGLE_ROLE_LENS: toggleRoleLensTransition,
+        SELECT_NODE: ({ context, event }) => ({
+          target: "editMode",
+          context: { ...context, selectedNodeId: event.nodeId },
+        }),
+        CLOSE_PASSPORT: ({ context }) => ({
+          target: "editMode",
+          context: { ...context, selectedNodeId: null },
+        }),
+        OPEN_PRESET_MENU: ({ context }) => ({
+          target: "presetMenu",
+          context: { ...context, selectedNodeId: null },
+        }),
+        OPEN_EXPORT_MENU: ({ context }) => ({
+          target: "exportMenu",
+          context: { ...context, selectedNodeId: null },
+        }),
+        ESCAPE: enterViewTransition,
+        RESET: resetTransition,
+      },
+    },
     sketchMode: {
       on: {
         SELECT_SHEET: selectSheetTransition,
-        SET_MODE_DIAGRAM: ({ context }) =>
-          context.sheet === "system" ? { target: "diagramIdle", context } : undefined,
+        SET_MODE_VIEW: enterViewTransition,
+        SET_MODE_DIAGRAM: enterViewTransition,
+        SET_MODE_EDIT: enterEditTransition,
         TOGGLE_MOTION: toggleMotionTransition,
         RESET: resetTransition,
       },

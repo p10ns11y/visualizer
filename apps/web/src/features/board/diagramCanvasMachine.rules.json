@@ -2,20 +2,20 @@
   "id": "diagramCanvas",
   "rules": [
     {
-      "id": "SystemOnlyDiagramMode",
-      "require": "SET_MODE_DIAGRAM only transitions out of sketchMode when sheet is system; non-system sheets stay in sketchMode"
+      "id": "SystemOnlyDiagramAndEditModes",
+      "require": "SET_MODE_VIEW, SET_MODE_DIAGRAM, and SET_MODE_EDIT only transition on the system sheet; non-system sheets remain in sketchMode"
     },
     {
       "id": "MutuallyExclusiveOverlays",
-      "require": "presetMenu, exportMenu, passport, and routePicking are mutually exclusive top-level states"
+      "require": "presetMenu, exportMenu, passport, routePicking, routeActive, and editMode are mutually exclusive top-level states"
     },
     {
       "id": "LayeredEscape",
-      "require": "ESCAPE unwinds the active overlay or route to diagramIdle without wiping unrelated state such as roleLens or motion, and clears roleLens from diagramIdle"
+      "require": "ESCAPE unwinds editMode or the active overlay or route to diagramIdle without wiping unrelated state such as roleLens or motion, and clears roleLens from diagramIdle"
     },
     {
-      "id": "SketchClearsDiagramOverlays",
-      "require": "Entering sketchMode or switching sheets clears selectedNodeId, routeFrom, routeTo, and roleLens"
+      "id": "SheetSwitchClearsOverlays",
+      "require": "Switching sheets or entering editMode clears selectedNodeId, routeFrom, and routeTo (and switching sheets clears roleLens)"
     },
     {
       "id": "ResetRestoresInitial",

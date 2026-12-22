@@ -58,28 +58,61 @@ describe("diagramCanvasMachine", () => {
     expect(actor.getSnapshot().context.routeFrom).toBeNull();
   });
 
-  it("rejects SET_MODE_DIAGRAM on app and freehand sheets and allows it only on system", () => {
+  it("rejects SET_MODE_VIEW, SET_MODE_DIAGRAM, and SET_MODE_EDIT on app/freehand sheets and allows them only on system", () => {
     const actor = createActor(diagramCanvasMachine).start();
 
     actor.send({ type: "SELECT_SHEET", sheet: "app" });
     expect(actor.getSnapshot().value).toBe("sketchMode");
     expect(actor.getSnapshot().context.sheet).toBe("app");
 
+    actor.send({ type: "SET_MODE_VIEW" });
+    expect(actor.getSnapshot().value).toBe("sketchMode");
     actor.send({ type: "SET_MODE_DIAGRAM" });
+    expect(actor.getSnapshot().value).toBe("sketchMode");
+    actor.send({ type: "SET_MODE_EDIT" });
     expect(actor.getSnapshot().value).toBe("sketchMode");
 
     actor.send({ type: "SELECT_SHEET", sheet: "free-1" });
     expect(actor.getSnapshot().value).toBe("sketchMode");
-    actor.send({ type: "SET_MODE_DIAGRAM" });
+    actor.send({ type: "SET_MODE_EDIT" });
     expect(actor.getSnapshot().value).toBe("sketchMode");
 
-    // Switching back to system defaults to diagramIdle and supports Diagram <-> Sketch
+    // Switching back to system defaults to diagramIdle and supports View <-> Edit
     actor.send({ type: "SELECT_SHEET", sheet: "system" });
     expect(actor.getSnapshot().value).toBe("diagramIdle");
-    actor.send({ type: "SET_MODE_SKETCH" });
-    expect(actor.getSnapshot().value).toBe("sketchMode");
-    actor.send({ type: "SET_MODE_DIAGRAM" });
+    actor.send({ type: "SET_MODE_EDIT" });
+    expect(actor.getSnapshot().value).toBe("editMode");
+    actor.send({ type: "SET_MODE_VIEW" });
     expect(actor.getSnapshot().value).toBe("diagramIdle");
+  });
+
+  it("supports selecting/deselecting nodes in editMode and exits cleanly on SET_MODE_VIEW or ESCAPE", () => {
+    const actor = createActor(diagramCanvasMachine).start();
+    actor.send({ type: "TOGGLE_MOTION", motion: "live" });
+    actor.send({ type: "SELECT_NODE", nodeId: "web" });
+    expect(actor.getSnapshot().value).toBe("passport");
+
+    // Entering editMode clears previous passport selection
+    actor.send({ type: "SET_MODE_EDIT" });
+    expect(actor.getSnapshot().value).toBe("editMode");
+    expect(actor.getSnapshot().context.selectedNodeId).toBeNull();
+
+    // Selecting a node stays in editMode and sets selectedNodeId
+    actor.send({ type: "SELECT_NODE", nodeId: "api" });
+    expect(actor.getSnapshot().value).toBe("editMode");
+    expect(actor.getSnapshot().context.selectedNodeId).toBe("api");
+
+    // CLOSE_PASSPORT deselects without leaving editMode
+    actor.send({ type: "CLOSE_PASSPORT" });
+    expect(actor.getSnapshot().value).toBe("editMode");
+    expect(actor.getSnapshot().context.selectedNodeId).toBeNull();
+
+    // ESCAPE from editMode returns cleanly to diagramIdle and preserves motion
+    actor.send({ type: "SELECT_NODE", nodeId: "db" });
+    actor.send({ type: "ESCAPE" });
+    expect(actor.getSnapshot().value).toBe("diagramIdle");
+    expect(actor.getSnapshot().context.selectedNodeId).toBeNull();
+    expect(actor.getSnapshot().context.motion).toBe("live");
   });
 
   it("unwinds overlays with layered ESCAPE without wiping unrelated state", () => {
@@ -102,12 +135,12 @@ describe("diagramCanvasMachine", () => {
     expect(actor.getSnapshot().context.motion).toBe("live");
   });
 
-  it("clears diagram overlays on SET_MODE_SKETCH and returns to initial state on RESET", () => {
+  it("clears overlays on sheet switch and returns to initial state on RESET", () => {
     const actor = createActor(diagramCanvasMachine).start();
     actor.send({ type: "TOGGLE_MOTION", motion: "live" });
     actor.send({ type: "TOGGLE_ROLE_LENS", role: "backend" });
     actor.send({ type: "SELECT_NODE", nodeId: "api" });
-    actor.send({ type: "SET_MODE_SKETCH" });
+    actor.send({ type: "SELECT_SHEET", sheet: "app" });
 
     expect(actor.getSnapshot().value).toBe("sketchMode");
     expect(actor.getSnapshot().context.selectedNodeId).toBeNull();

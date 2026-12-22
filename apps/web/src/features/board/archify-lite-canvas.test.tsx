@@ -1,7 +1,6 @@
 import {
   ARCHIFY_LITE_MAX_BYTES,
   byteSizeOfSpec,
-  cleanSheetToArchifyLite,
   emptySnapshot,
   type ArchifyLiteSpec,
   type SheetItem,
@@ -223,14 +222,8 @@ describe("ArchifyLiteCanvas", () => {
     expect(screen.getByText("100%")).toBeTruthy();
   });
 
-  it("enforces System-only Diagram mode, hides toggle on App Sketch, and cleans System sketch into diagram", async () => {
+  it("keeps System on ArchifyLiteCanvas with View | Edit toggle, edits nodes in place, adds/removes nodes, and hides toggle on App Sketch", async () => {
     const user = userEvent.setup();
-    const roughSystemItems: SheetItem[] = [
-      { id: "s1", sheet: "system", kind: "shape", text: "Web Client", x: 20, y: 40, w: 160, h: 64 },
-      { id: "s2", sheet: "system", kind: "shape", text: "Auth Guard", x: 260, y: 40, w: 160, h: 64 },
-      { id: "s3", sheet: "system", kind: "shape", text: "Postgres DB", x: 500, y: 40, w: 160, h: 64 },
-    ];
-    const expected = cleanSheetToArchifyLite(roughSystemItems, "system", { prompt: "SaaS checkout", appType: "saas" });
 
     function Harness() {
       const [snapshot, setSnapshot] = useState<Snapshot>(() => ({
@@ -238,9 +231,11 @@ describe("ArchifyLiteCanvas", () => {
         type: "saas",
         text: "SaaS checkout",
         activeSheet: "app",
-        items: roughSystemItems,
+        items: [],
       }));
-      const [diagramSpecs, setDiagramSpecs] = useState<Record<string, ArchifyLiteSpec>>({});
+      const [diagramSpecs, setDiagramSpecs] = useState<Record<string, ArchifyLiteSpec>>({
+        system: SAMPLE_SPEC,
+      });
       const [status, setStatus] = useState("");
       const diagramActor = useMachineActor(diagramCanvasMachine);
       const [, setTick] = useState(0);
@@ -249,9 +244,12 @@ describe("ArchifyLiteCanvas", () => {
         diagramActor.current.send({ type: "SELECT_SHEET", sheet: "app" });
         return () => sub.unsubscribe();
       }, [diagramActor]);
-      const canvasMode: "sketch" | "diagram" = diagramActor.current.getSnapshot().matches("sketchMode")
+      const snap = diagramActor.current.getSnapshot();
+      const canvasMode: "view" | "edit" | "sketch" = snap.matches("sketchMode")
         ? "sketch"
-        : "diagram";
+        : snap.matches("editMode")
+          ? "edit"
+          : "view";
       const mockBoard = {
         state: snapshot,
         setState: setSnapshot,
@@ -295,11 +293,11 @@ describe("ArchifyLiteCanvas", () => {
         diagramSpecs,
         setDiagramSpec: (sheet: string, spec: ArchifyLiteSpec) => setDiagramSpecs((cur) => ({ ...cur, [sheet]: spec })),
         canvasMode,
-        setCanvasMode: (sheet: string, mode: "sketch" | "diagram") => {
+        setCanvasMode: (sheet: string, mode: "view" | "edit" | "diagram") => {
           if (diagramActor.current.getSnapshot().context.sheet !== sheet) {
             diagramActor.current.send({ type: "SELECT_SHEET", sheet });
           }
-          diagramActor.current.send({ type: mode === "diagram" ? "SET_MODE_DIAGRAM" : "SET_MODE_SKETCH" });
+          diagramActor.current.send({ type: mode === "edit" ? "SET_MODE_EDIT" : "SET_MODE_VIEW" });
         },
         selectSheet: (sheet: string) => diagramActor.current.send({ type: "SELECT_SHEET", sheet }),
         diagramActor: diagramActor.current,
@@ -321,26 +319,54 @@ describe("ArchifyLiteCanvas", () => {
     }
 
     const { container } = render(<Harness />);
-    // App Sketch is Sketch-only: hides Diagram | Sketch toggle and Clean button
+    // App Sketch is Sketch-only: hides View | Edit toggle
     expect(screen.getByTestId("canvas")).toBeTruthy();
-    expect(screen.queryByRole("group", { name: "Canvas mode" })).toBeNull();
-    expect(screen.queryByRole("button", { name: "Clean sketch into diagram" })).toBeNull();
+    expect(screen.queryByRole("group", { name: "System mode" })).toBeNull();
 
-    // Switching to System defaults straight to Diagram mode and reveals the toggle
+    // Switching to System renders ArchifyLiteCanvas in View mode and reveals View | Edit toggle
     await user.click(screen.getByRole("button", { name: "System" }));
     expect(container.querySelector("[data-archify-canvas='true']")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Diagram" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByTestId("canvas")).toBeNull();
+    expect(screen.getByRole("button", { name: "View" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Edit" }).getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Add node" })).toBeNull();
 
-    // Switching System to Sketch reveals the Clean button and cleans rough system items into diagram
-    await user.click(screen.getByRole("button", { name: "Sketch" }));
-    const cleanBtn = screen.getByRole("button", { name: "Clean sketch into diagram" });
-    await user.click(cleanBtn);
-
+    // Switching System to Edit stays on ArchifyLiteCanvas and shows + Add node
+    await user.click(screen.getByRole("button", { name: "Edit" }));
     expect(container.querySelector("[data-archify-canvas='true']")).toBeTruthy();
-    expect(screen.getByRole("img", { name: expected.title })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Web Client" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Auth Guard" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Postgres DB" })).toBeTruthy();
+    expect(screen.queryByTestId("canvas")).toBeNull();
+    expect(screen.getByRole("button", { name: "Edit" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByRole("button", { name: "Add node" })).toBeTruthy();
+
+    // Clicking a node in Edit mode opens Edit node card (not read-only Passport)
+    await user.click(screen.getByRole("button", { name: "Web Client" }));
+    expect(screen.getByRole("dialog", { name: "Edit node: Web Client" })).toBeTruthy();
+    expect(screen.queryByRole("dialog", { name: "Passport: Web Client" })).toBeNull();
+
+    // Editing label and role updates the live SVG node immediately
+    const labelInput = screen.getByLabelText("Node label");
+    await user.clear(labelInput);
+    await user.type(labelInput, "Edge Gateway");
+    expect(screen.getByRole("button", { name: "Edge Gateway" })).toBeTruthy();
+
+    await user.click(screen.getByRole("button", { name: "Set role: security" }));
+    const editedNode = container.querySelector("[data-node-id='web']");
+    expect(editedNode?.getAttribute("data-node-role")).toBe("security");
+
+    // Adding a node creates a new node + edge and selects it for editing
+    await user.click(screen.getByRole("button", { name: "Add node" }));
+    expect(container.querySelectorAll("[data-node-id]")).toHaveLength(4);
+    expect(container.querySelectorAll("[data-edge-id]")).toHaveLength(3);
+
+    // Removing the newly added node prunes it and its connected edge
+    await user.click(screen.getByRole("button", { name: "Remove node" }));
+    expect(container.querySelectorAll("[data-node-id]")).toHaveLength(3);
+    expect(container.querySelectorAll("[data-edge-id]")).toHaveLength(2);
+
+    // Switching back to View returns to read-only ArchifyLiteCanvas
+    await user.click(screen.getByRole("button", { name: "View" }));
+    expect(screen.getByRole("button", { name: "View" }).getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByRole("button", { name: "Add node" })).toBeNull();
   });
 
   it("suppresses hardcoded system template boxes once system has any projected or drawn items", () => {

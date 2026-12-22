@@ -34,7 +34,7 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
   function enterSystemDiagram(nextState: S.Snapshot, promptText: string, appType: S.AppType) {
     const spec = S.proposeDiagramFromPrompt(promptText, appType);
     board.setDiagramSpec("system", spec);
-    board.setCanvasMode("system", "diagram");
+    board.setCanvasMode("system", "view");
     commit({ state: { ...nextState, activeSheet: "system" } });
   }
 

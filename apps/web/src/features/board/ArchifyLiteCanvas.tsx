@@ -1,5 +1,6 @@
 import {
   ARCHIFY_LITE_MAX_BYTES,
+  ARCHIFY_ROLES,
   byteSizeOfSpec,
   layoutArchifyLite,
   projectToSheetItems,
@@ -7,6 +8,7 @@ import {
   proposeDiagramFromPrompt,
   reachabilityOf,
   routeProbe,
+  validateArchifyLiteSpec,
   type AppType,
   type ArchifyEdgeKind,
   type ArchifyLiteSpec,
@@ -26,6 +28,7 @@ import {
   PlusIcon,
   RotateCcwIcon,
   RouteIcon,
+  Trash2Icon,
   XIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -43,6 +46,7 @@ import {
   CardFooter,
   CardHeader,
   CardTitle,
+  Input,
   MonoLabel,
   Popover,
   PopoverContent,
@@ -325,6 +329,8 @@ export type ArchifyLiteCanvasProps = {
   appType?: AppType;
   sheetId: string;
   diagramActor?: Actor<typeof diagramCanvasMachine>;
+  editMode?: boolean;
+  onChangeSpec?: (spec: ArchifyLiteSpec) => void;
   htmlBlobId?: string | null;
   onClearHtmlBlob?: () => void;
   onProjectToExcalidraw?: (items: SheetItem[]) => void;
@@ -338,6 +344,8 @@ export function ArchifyLiteCanvas({
   appType,
   sheetId,
   diagramActor,
+  editMode,
+  onChangeSpec,
   htmlBlobId = null,
   onClearHtmlBlob,
   onProjectToExcalidraw,
@@ -364,16 +372,28 @@ export function ArchifyLiteCanvas({
     }
   }, [actor]);
 
+  useEffect(() => {
+    if (editMode === undefined) return;
+    const current = actor.getSnapshot();
+    if (editMode && !readOnly && !current.matches("editMode")) {
+      actor.send({ type: "SET_MODE_EDIT" });
+    } else if ((!editMode || readOnly) && current.matches("editMode")) {
+      actor.send({ type: "SET_MODE_VIEW" });
+    }
+  }, [editMode, readOnly, actor]);
+
   const snap = actor.getSnapshot();
+  const isEditMode = !readOnly && (snap.matches("editMode") || Boolean(editMode));
   const presetMenuOpen = snap.matches("presetMenu");
   const exportMenuOpen = snap.matches("exportMenu");
   const motion = snap.context.motion;
-  const selectedNodeId = snap.matches("passport") ? snap.context.selectedNodeId : null;
+  const selectedNodeId = snap.matches("passport") || snap.matches("editMode") ? snap.context.selectedNodeId : null;
   const roleLens = snap.context.roleLens as ArchifyRole | null;
   const routeFrom = snap.matches("routePicking") || snap.matches("routeActive") ? snap.context.routeFrom : null;
   const routeTo = snap.matches("routeActive") ? snap.context.routeTo : null;
 
   const [activePreset, setActivePreset] = useState<CanvasPreset>(() => loadPreset());
+  const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [copiedIr, setCopiedIr] = useState(false);
@@ -546,6 +566,76 @@ export function ArchifyLiteCanvas({
     actor.send({ type: "SELECT_NODE", nodeId });
   };
 
+  const handleUpdateNode = (nodeId: string, patch: Partial<Pick<ArchifyNode, "label" | "sublabel" | "role">>) => {
+    const nextNodes = activeSpec.nodes.map((node) => {
+      if (node.id !== nodeId) return node;
+      const updated: ArchifyNode = { ...node, ...patch };
+      if (patch.sublabel !== undefined && patch.sublabel.trim() === "") {
+        delete updated.sublabel;
+      }
+      return updated;
+    });
+    const nextSpec: ArchifyLiteSpec = { ...activeSpec, nodes: nextNodes };
+    if (byteSizeOfSpec(nextSpec) > ARCHIFY_LITE_MAX_BYTES) {
+      onStatus?.("Diagram reached the 6 KB limit.");
+      return;
+    }
+    onChangeSpec?.(nextSpec);
+  };
+
+  const handleAddNode = () => {
+    let suffix = activeSpec.nodes.length + 1;
+    let nextId = `node-${suffix}`;
+    while (nodeById.has(nextId)) {
+      suffix += 1;
+      nextId = `node-${suffix}`;
+    }
+    const lastGroup = activeSpec.groups?.at(-1);
+    const lastNode = activeSpec.nodes.at(-1);
+    const newNode: ArchifyNode = {
+      id: nextId,
+      label: `Service ${suffix}`,
+      sublabel: "Component",
+      role: lastGroup?.role ?? "backend",
+      ...(lastGroup ? { group: lastGroup.id } : {}),
+    };
+    const existingEdgeIds = new Set(activeSpec.edges.map((e) => e.id));
+    let edgeId = lastNode ? `e-${lastNode.id}-${nextId}` : "";
+    let edgeSuffix = 1;
+    while (edgeId && existingEdgeIds.has(edgeId)) {
+      edgeSuffix += 1;
+      edgeId = `e-${lastNode?.id}-${nextId}-${edgeSuffix}`;
+    }
+    const nextSpec: ArchifyLiteSpec = {
+      ...activeSpec,
+      nodes: [...activeSpec.nodes, newNode],
+      edges: lastNode
+        ? [...activeSpec.edges, { id: edgeId, from: lastNode.id, to: nextId, kind: "normal" }]
+        : activeSpec.edges,
+    };
+    const check = validateArchifyLiteSpec(nextSpec);
+    if (!check.ok || byteSizeOfSpec(nextSpec) > ARCHIFY_LITE_MAX_BYTES) {
+      onStatus?.("Diagram reached the 6 KB limit. Remove a node before adding another.");
+      return;
+    }
+    onChangeSpec?.(nextSpec);
+    actor.send({ type: "SELECT_NODE", nodeId: nextId });
+    onStatus?.(`Added ${newNode.label}.`);
+  };
+
+  const handleDeleteNode = (nodeId: string) => {
+    if (activeSpec.nodes.length <= 1) return;
+    const removed = nodeById.get(nodeId);
+    const nextSpec: ArchifyLiteSpec = {
+      ...activeSpec,
+      nodes: activeSpec.nodes.filter((n) => n.id !== nodeId),
+      edges: activeSpec.edges.filter((e) => e.from !== nodeId && e.to !== nodeId),
+    };
+    onChangeSpec?.(nextSpec);
+    actor.send({ type: "CLOSE_PASSPORT" });
+    onStatus?.(`Removed ${removed?.label ?? nodeId}.`);
+  };
+
   const canUseHtmlInCanvas = Boolean(htmlBlob && !hasScripts(htmlBlob.content) && supportsHtmlInCanvas());
 
   return (
@@ -553,6 +643,7 @@ export function ArchifyLiteCanvas({
       data-archify-canvas="true"
       data-preset={activePreset}
       data-motion={motion}
+      data-edit-mode={isEditMode ? "true" : undefined}
       className={cn(
         "relative flex min-h-0 flex-1 flex-col overflow-hidden select-none",
         motion === "live" && "archify-live",
@@ -721,6 +812,19 @@ export function ArchifyLiteCanvas({
             color: "var(--diagram-toolbar-text)",
           }}
         >
+          {isEditMode ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-label="Add node"
+              className="h-7 gap-1 px-2.5 text-xs font-medium"
+              onClick={handleAddNode}
+            >
+              <PlusIcon className="size-3.5" aria-hidden="true" />
+              <span>Add node</span>
+            </Button>
+          ) : null}
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Zoom out" onClick={() => adjustZoom(-0.2)}>
             <MinusIcon className="size-3.5" />
           </Button>
@@ -911,7 +1015,10 @@ export function ArchifyLiteCanvas({
         }}
         onClick={(e) => {
           if ((e.target as HTMLElement).closest("[data-node-id]")) return;
-          if (actor.getSnapshot().matches("passport")) actor.send({ type: "CLOSE_PASSPORT" });
+          const cur = actor.getSnapshot();
+          if (cur.matches("passport") || (cur.matches("editMode") && cur.context.selectedNodeId)) {
+            actor.send({ type: "CLOSE_PASSPORT" });
+          }
         }}
       >
         <div
@@ -1191,6 +1298,12 @@ export function ArchifyLiteCanvas({
                       e.stopPropagation();
                       handleNodeClick(n.id);
                     }}
+                    onPointerEnter={() => {
+                      if (isEditMode) setHoveredNodeId(n.id);
+                    }}
+                    onPointerLeave={() => {
+                      setHoveredNodeId((cur) => (cur === n.id ? null : cur));
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" || e.key === " ") {
                         e.preventDefault();
@@ -1199,6 +1312,22 @@ export function ArchifyLiteCanvas({
                       }
                     }}
                   >
+                    {isEditMode && (isSelected || hoveredNodeId === n.id) ? (
+                      <rect
+                        x={n.x - 5}
+                        y={n.y - 5}
+                        width={n.w + 10}
+                        height={n.h + 10}
+                        rx={cardRx + 4}
+                        fill="none"
+                        stroke="var(--diagram-arrow-emphasis)"
+                        strokeWidth={isSelected ? 1.8 : 1.4}
+                        strokeDasharray="4 3"
+                        opacity={isSelected ? 0.95 : 0.7}
+                        pointerEvents="none"
+                        data-edit-ring="true"
+                      />
+                    ) : null}
                     {motion === "live" && isTarget ? (
                       <rect
                         x={n.x - 4}
@@ -1347,8 +1476,116 @@ export function ArchifyLiteCanvas({
         </div>
       </div>
 
-      {/* Semantic Passport floating card (single crisp × close button in header) */}
-      {selectedNode && reachability ? (
+      {/* Floating Edit node card (when in Edit mode) or Semantic Passport card (when in View mode) */}
+      {isEditMode && selectedNode ? (
+        <div className="pointer-events-auto absolute right-3 bottom-3 z-30 w-80 max-w-[calc(100%-1.5rem)]">
+          <Card role="dialog" aria-label={`Edit node: ${selectedNode.label}`} className="gap-3 py-3 shadow-soft">
+            <CardHeader className="flex flex-row items-center justify-between gap-2 px-4 py-0">
+              <div className="flex min-w-0 items-center gap-1.5">
+                <CardTitle className="text-sm font-semibold">Edit node</CardTitle>
+                <Badge variant="secondary" className="font-mono text-xs">
+                  {selectedNode.role}
+                </Badge>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Done editing node"
+                onClick={() => actor.send({ type: "CLOSE_PASSPORT" })}
+              >
+                <XIcon className="size-3.5" />
+              </Button>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-2.5 px-4 py-0 text-xs">
+              <div className="flex flex-col gap-1">
+                <MonoLabel as="span" className="text-muted-foreground">
+                  Label
+                </MonoLabel>
+                <Input
+                  aria-label="Node label"
+                  value={selectedNode.label}
+                  onChange={(e) => handleUpdateNode(selectedNode.id, { label: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <MonoLabel as="span" className="text-muted-foreground">
+                  Sublabel
+                </MonoLabel>
+                <Input
+                  aria-label="Node sublabel"
+                  value={selectedNode.sublabel ?? ""}
+                  placeholder="Optional subtitle"
+                  onChange={(e) => handleUpdateNode(selectedNode.id, { sublabel: e.target.value })}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <MonoLabel as="span" className="text-muted-foreground">
+                  Role
+                </MonoLabel>
+                <div role="group" aria-label="Node role" className="flex flex-wrap gap-1">
+                  {ARCHIFY_ROLES.map((role) => {
+                    const active = selectedNode.role === role;
+                    const palette = roleToken(role);
+                    return (
+                      <Button
+                        key={role}
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-pressed={active}
+                        aria-label={`Set role: ${role}`}
+                        className={cn(
+                          "h-6 gap-1.5 rounded-md px-2 font-mono text-xs transition-all",
+                          active
+                            ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                        onClick={() => handleUpdateNode(selectedNode.id, { role })}
+                      >
+                        <span
+                          className="size-2 shrink-0 rounded-full"
+                          style={{ backgroundColor: palette.stroke }}
+                          aria-hidden="true"
+                        />
+                        <span>{role}</span>
+                      </Button>
+                    );
+                  })}
+                </div>
+              </div>
+            </CardContent>
+            <CardFooter className="flex items-center justify-between gap-2 px-4 py-0">
+              {activeSpec.nodes.length > 1 ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Remove node"
+                  className="h-7 gap-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  onClick={() => handleDeleteNode(selectedNode.id)}
+                >
+                  <Trash2Icon className="size-3.5" />
+                  <span>Remove node</span>
+                </Button>
+              ) : (
+                <span />
+              )}
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                className="h-7 px-3 text-xs"
+                onClick={() => actor.send({ type: "CLOSE_PASSPORT" })}
+              >
+                Done
+              </Button>
+            </CardFooter>
+          </Card>
+        </div>
+      ) : selectedNode && reachability ? (
         <div className="pointer-events-auto absolute right-3 bottom-3 z-30 w-80 max-w-[calc(100%-1.5rem)]">
           <Card role="dialog" aria-label={`Passport: ${selectedNode.label}`} className="gap-3 py-3 shadow-soft">
             <CardHeader className="flex flex-row items-start justify-between gap-2 px-4 py-0">
