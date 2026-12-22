@@ -1403,6 +1403,324 @@ export function proposeDiagramFromPrompt(prompt: string, appType?: AppType): Arc
   return spec;
 }
 
+export type CleanSheetOptions = {
+  prompt?: string;
+  appType?: AppType;
+  preset?: ArchifyPreset;
+  title?: string;
+};
+
+function inferArchifyRole(label: string, shape?: SheetItem["shape"]): ArchifyRole {
+  const hay = label.toLowerCase();
+  if (
+    /\b(auth|oauth|jwt|rbac|guard|token|policy|acl|sso|login|secret|vault|firewall|waf|tls|kms|security|permission|verify)\b/.test(
+      hay,
+    )
+  ) {
+    return "security";
+  }
+  if (
+    /\b(db|sql|postgres|postgresql|mysql|sqlite|mongo|redis|store|storage|cache|kv|prisma|supabase|dynamo|bucket|warehouse|ledger)\b/.test(
+      hay,
+    )
+  ) {
+    return "database";
+  }
+  if (
+    /\b(queue|bus|event|events|stream|webhook|webhooks|kafka|pubsub|broker|topic|sqs|nats|rabbit|rabbitmq|sync|pipeline|inbox|outbox)\b/.test(
+      hay,
+    )
+  ) {
+    return "messagebus";
+  }
+  if (
+    /\b(cloud|cdn|edge|s3|r2|deploy|vercel|cloudflare|aws|gcp|azure|k8s|kubernetes|docker|container|cluster|gateway|proxy|dns|blob)\b/.test(
+      hay,
+    )
+  ) {
+    return "cloud";
+  }
+  if (
+    /\b(ui|ux|web|app|screen|view|client|browser|mobile|ios|android|dashboard|portal|frontend|spa|page|form|cli|terminal|companion)\b/.test(
+      hay,
+    )
+  ) {
+    return "frontend";
+  }
+  if (
+    /\b(api|server|worker|service|runner|backend|engine|core|handler|controller|rpc|graphql|rest|cron|job|daemon|agent|llm|mcp|processor|orchestrator|billing|order|orders)\b/.test(
+      hay,
+    )
+  ) {
+    return "backend";
+  }
+  if (shape === "diamond") return "security";
+  if (shape === "ellipse") return "external";
+  return "external";
+}
+
+function slugifyUnique(raw: string, prefix: string, used: Set<string>): string {
+  const base =
+    raw
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 20) || prefix;
+  let candidate = base;
+  let suffix = 2;
+  while (used.has(candidate)) {
+    candidate = `${base}-${suffix}`;
+    suffix += 1;
+  }
+  used.add(candidate);
+  return candidate;
+}
+
+function truncateText(text: string, maxLen: number): string {
+  if (text.length <= maxLen) return text;
+  return `${text.slice(0, Math.max(1, maxLen - 3)).trimEnd()}...`;
+}
+
+function enforceSpecByteBudget(input: ArchifyLiteSpec): ArchifyLiteSpec {
+  let spec: ArchifyLiteSpec = {
+    ...input,
+    nodes: input.nodes.map((n) => ({ ...n })),
+    edges: input.edges.map((e) => ({ ...e })),
+    ...(input.groups ? { groups: input.groups.map((g) => ({ ...g })) } : {}),
+    ...(input.citations ? { citations: input.citations.map((c) => ({ ...c })) } : {}),
+  };
+
+  if (byteSizeOfSpec(spec) <= ARCHIFY_LITE_MAX_BYTES) return spec;
+
+  // Pass 1: drop optional citations, node summaries, and node cites
+  delete spec.citations;
+  spec.nodes = spec.nodes.map(({ summary: _s, cite: _c, ...rest }) => rest);
+  if (byteSizeOfSpec(spec) <= ARCHIFY_LITE_MAX_BYTES) return spec;
+
+  // Pass 2: drop sublabels and edge labels, shorten titles and labels
+  spec.title = truncateText(spec.title, 48);
+  spec.nodes = spec.nodes.map(({ sublabel: _sub, ...rest }) => ({
+    ...rest,
+    label: truncateText(rest.label, 36),
+  }));
+  spec.edges = spec.edges.map(({ label: _l, cite: _c, ...rest }) => rest);
+  if (spec.groups) {
+    spec.groups = spec.groups.map((g) => ({ ...g, label: truncateText(g.label, 28) }));
+  }
+  if (byteSizeOfSpec(spec) <= ARCHIFY_LITE_MAX_BYTES) return spec;
+
+  // Pass 3: trim trailing edges first
+  while (byteSizeOfSpec(spec) > ARCHIFY_LITE_MAX_BYTES && spec.edges.length > 0) {
+    spec.edges.pop();
+  }
+  if (byteSizeOfSpec(spec) <= ARCHIFY_LITE_MAX_BYTES) return spec;
+
+  // Pass 4: trim trailing nodes and prune dangling edges & unused groups
+  while (byteSizeOfSpec(spec) > ARCHIFY_LITE_MAX_BYTES && spec.nodes.length > 1) {
+    spec.nodes.pop();
+    const keptNodeIds = new Set(spec.nodes.map((n) => n.id));
+    spec.edges = spec.edges.filter((e) => keptNodeIds.has(e.from) && keptNodeIds.has(e.to));
+    if (spec.groups) {
+      const keptGroupIds = new Set(spec.nodes.map((n) => n.group).filter((g): g is string => g !== undefined));
+      spec.groups = spec.groups.filter((g) => keptGroupIds.has(g.id));
+      if (spec.groups.length === 0) delete spec.groups;
+    }
+  }
+  if (byteSizeOfSpec(spec) <= ARCHIFY_LITE_MAX_BYTES) return spec;
+
+  // Pass 5: drop groups if still oversized
+  delete spec.groups;
+  spec.nodes = spec.nodes.map(({ group: _g, ...rest }) => rest);
+  return spec;
+}
+
+export function cleanSheetToArchifyLite(
+  items: readonly SheetItem[],
+  sheetId: string,
+  options?: CleanSheetOptions,
+): ArchifyLiteSpec {
+  const onSheet = items.filter((item) => item.sheet === sheetId);
+  const frameItems = onSheet
+    .filter((item) => item.kind === "frame" && typeof item.text === "string" && item.text.trim().length > 0)
+    .sort((a, b) => a.x - b.x || a.y - b.y || a.id.localeCompare(b.id));
+
+  const nodeItems = onSheet
+    .filter(
+      (item) =>
+        (item.kind === "shape" || item.kind === "note" || item.kind === "text") &&
+        typeof item.text === "string" &&
+        item.text.trim().length > 0,
+    )
+    .sort((a, b) => a.x - b.x || a.y - b.y || a.id.localeCompare(b.id));
+
+  if (nodeItems.length < 2) {
+    const fallback = proposeDiagramFromPrompt(options?.prompt ?? "", options?.appType);
+    const merged: ArchifyLiteSpec = {
+      ...fallback,
+      ...(options?.preset ? { preset: options.preset } : {}),
+      ...(options?.title?.trim() ? { title: options.title.trim() } : {}),
+    };
+    return enforceSpecByteBudget(merged);
+  }
+
+  const usedGroupIds = new Set<string>();
+  const frameIdToGroupId = new Map<string, string>();
+  const groups: ArchifyGroup[] = [];
+  const frameBoxes: Array<{ groupId: string; x: number; y: number; w: number; h: number }> = [];
+
+  for (const frame of frameItems) {
+    const label = truncateText((frame.text ?? "").trim().replace(/\s+/g, " "), 40);
+    const groupId = slugifyUnique(label, "group", usedGroupIds);
+    frameIdToGroupId.set(frame.id, groupId);
+    groups.push({
+      id: groupId,
+      label,
+      role: inferArchifyRole(label),
+    });
+    if (typeof frame.w === "number" && frame.w > 0 && typeof frame.h === "number" && frame.h > 0) {
+      frameBoxes.push({ groupId, x: frame.x, y: frame.y, w: frame.w, h: frame.h });
+    }
+  }
+
+  const usedNodeIds = new Set<string>();
+  type PositionedNode = {
+    node: ArchifyNode;
+    cx: number;
+    cy: number;
+  };
+  const positioned: PositionedNode[] = [];
+
+  for (const item of nodeItems) {
+    const rawText = item.text ?? "";
+    const lines = rawText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line.length > 0);
+    const rawLabel = lines[0] ?? rawText.trim();
+    const label = truncateText(rawLabel, 56);
+    const secondLine = lines[1];
+    const sublabel = secondLine !== undefined ? truncateText(secondLine, 44) : undefined;
+    const nodeId = slugifyUnique(label, "node", usedNodeIds);
+    const role = inferArchifyRole(`${label} ${sublabel ?? ""}`, item.shape);
+
+    const w = item.w && item.w > 0 ? item.w : 160;
+    const h = item.h && item.h > 0 ? item.h : 64;
+    const cx = item.x + w / 2;
+    const cy = item.y + h / 2;
+
+    let group: string | undefined = item.frame ? frameIdToGroupId.get(item.frame) : undefined;
+    if (!group) {
+      const enclosing = frameBoxes.find(
+        (box) => cx >= box.x && cx <= box.x + box.w && cy >= box.y && cy <= box.y + box.h,
+      );
+      if (enclosing) group = enclosing.groupId;
+    }
+
+    const node: ArchifyNode = {
+      id: nodeId,
+      label,
+      ...(sublabel ? { sublabel } : {}),
+      role,
+      ...(group ? { group } : {}),
+    };
+    positioned.push({ node, cx, cy });
+  }
+
+  const nodes = positioned.map((p) => p.node);
+  const nodeById = new Map(nodes.map((n) => [n.id, n]));
+
+  const nearestNode = (px: number, py: number, excludeId?: string): PositionedNode | null => {
+    let best: PositionedNode | null = null;
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const candidate of positioned) {
+      if (excludeId && candidate.node.id === excludeId) continue;
+      const dx = candidate.cx - px;
+      const dy = candidate.cy - py;
+      const dist = dx * dx + dy * dy;
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = candidate;
+      }
+    }
+    return best;
+  };
+
+  const arrows = onSheet
+    .filter((item) => item.kind === "arrow")
+    .sort((a, b) => a.x - b.x || a.y - b.y || a.id.localeCompare(b.id));
+
+  const edges: ArchifyEdge[] = [];
+  const seenEdgeKeys = new Set<string>();
+  const usedEdgeIds = new Set<string>();
+
+  const pushEdge = (fromId: string, toId: string, rawLabel?: string) => {
+    if (fromId === toId) return;
+    const label = rawLabel?.trim() ? truncateText(rawLabel.trim().replace(/\s+/g, " "), 36) : undefined;
+    const key = `${fromId}->${toId}:${label ?? ""}`;
+    if (seenEdgeKeys.has(key)) return;
+    seenEdgeKeys.add(key);
+
+    const fromNode = nodeById.get(fromId);
+    const toNode = nodeById.get(toId);
+    const isSecurity =
+      fromNode?.role === "security" ||
+      toNode?.role === "security" ||
+      (label !== undefined && /\b(auth|verify|token|signed|tls|policy)\b/i.test(label));
+    const kind: ArchifyEdgeKind = isSecurity ? "security" : "normal";
+    const id = slugifyUnique(`e-${fromId}-${toId}`, "edge", usedEdgeIds);
+    edges.push({
+      id,
+      from: fromId,
+      to: toId,
+      ...(label ? { label } : {}),
+      kind,
+    });
+  };
+
+  for (const arrow of arrows) {
+    const startX = arrow.x;
+    const startY = arrow.y;
+    const endX = arrow.x + (arrow.w ?? 0);
+    const endY = arrow.y + (arrow.h ?? 0);
+    const from = nearestNode(startX, startY);
+    const to = nearestNode(endX, endY, from?.node.id);
+    if (from && to) {
+      pushEdge(from.node.id, to.node.id, arrow.text);
+    }
+  }
+
+  if (edges.length === 0) {
+    for (let i = 0; i < nodes.length - 1; i += 1) {
+      const from = nodes[i];
+      const to = nodes[i + 1];
+      if (from && to) {
+        pushEdge(from.id, to.id);
+      }
+    }
+  }
+
+  const title = options?.title?.trim()
+    ? truncateText(options.title.trim(), 56)
+    : options?.prompt?.trim()
+      ? deriveTitle(options.prompt, options.appType)
+      : `${sheetId.charAt(0).toUpperCase() + sheetId.slice(1)} diagram`;
+  const type = detectDiagramType(`${options?.prompt ?? ""} ${title}`.toLowerCase());
+  const id = `al-clean-${fnv1aHex(`${sheetId}:${title}:${nodes.map((n) => n.id).join(",")}`)}`;
+
+  const spec: ArchifyLiteSpec = {
+    version: 1,
+    id,
+    title,
+    type,
+    preset: options?.preset ?? "editorial",
+    nodes,
+    edges,
+    ...(groups.length > 0 ? { groups } : {}),
+  };
+
+  return enforceSpecByteBudget(spec);
+}
+
 /* -------------------------------------------------------------------------- */
 /* Graph Queries: Route Probe & Reachability                                  */
 /* -------------------------------------------------------------------------- */

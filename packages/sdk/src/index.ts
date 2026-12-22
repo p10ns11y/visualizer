@@ -176,6 +176,7 @@ export {
   ARCHIFY_PRESETS,
   ARCHIFY_ROLES,
   byteSizeOfSpec,
+  cleanSheetToArchifyLite,
   layoutArchifyLite,
   projectToSheetItems,
   projectToSvg,
@@ -200,6 +201,7 @@ export {
   type ArchifySpecCitation,
   type ArchifySvgOptions,
   type ArchifyValidationResult,
+  type CleanSheetOptions,
   type ReachabilityResult,
   type RouteProbeResult,
 } from "./archify-lite";
