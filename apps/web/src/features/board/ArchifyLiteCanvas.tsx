@@ -152,19 +152,167 @@ function isEditableTarget(target: EventTarget | null): boolean {
   return Boolean(target.closest('[contenteditable="true"], [contenteditable=""], [role="textbox"]'));
 }
 
-function PresetSwatch({ preset }: { preset: CanvasPreset }) {
+function PresetSwatch({ preset, size = "md" }: { preset: CanvasPreset; size?: "sm" | "md" }) {
+  const dims = size === "sm" ? "h-4 w-6 rounded" : "h-6 w-9 rounded-md";
   return (
     <span
       data-preset={preset}
+      data-preset-swatch={preset}
       aria-hidden="true"
-      className="relative inline-flex size-4 shrink-0 items-center justify-center gap-0.5 overflow-hidden rounded-sm border"
+      className={cn("relative inline-flex shrink-0 items-center justify-center overflow-hidden border", dims)}
       style={{
         backgroundColor: "var(--diagram-bg)",
         borderColor: "var(--diagram-lane-stroke)",
       }}
     >
-      <span className="size-1.5 rounded-full" style={{ backgroundColor: "var(--diagram-frontend-stroke)" }} />
-      <span className="size-1.5 rounded-full" style={{ backgroundColor: "var(--diagram-arrow-emphasis)" }} />
+      <svg viewBox="0 0 36 24" className="h-full w-full" aria-hidden="true">
+        {preset === "classic" ? (
+          <>
+            <circle cx="6" cy="6" r="0.8" fill="var(--diagram-lane-stroke)" opacity="0.65" />
+            <circle cx="14" cy="6" r="0.8" fill="var(--diagram-lane-stroke)" opacity="0.65" />
+            <circle cx="22" cy="6" r="0.8" fill="var(--diagram-lane-stroke)" opacity="0.65" />
+            <circle cx="30" cy="6" r="0.8" fill="var(--diagram-lane-stroke)" opacity="0.65" />
+            <circle cx="6" cy="18" r="0.8" fill="var(--diagram-lane-stroke)" opacity="0.65" />
+            <circle cx="30" cy="18" r="0.8" fill="var(--diagram-lane-stroke)" opacity="0.65" />
+            <rect
+              x="7"
+              y="6"
+              width="22"
+              height="12"
+              rx="2.5"
+              fill="var(--diagram-frontend-card-fill)"
+              stroke="var(--diagram-frontend-stroke)"
+              strokeWidth="1.5"
+            />
+          </>
+        ) : preset === "signal-flow" ? (
+          <>
+            <line
+              x1="4"
+              y1="12"
+              x2="32"
+              y2="12"
+              stroke="var(--diagram-frontend-stroke)"
+              strokeWidth="1.6"
+              opacity="0.85"
+            />
+            <circle cx="24" cy="12" r="5" fill="var(--diagram-frontend-stroke)" opacity="0.22" />
+            <circle cx="24" cy="12" r="2.4" fill="var(--diagram-frontend-stroke)" />
+          </>
+        ) : preset === "blueprint" ? (
+          <>
+            <path
+              d="M 12 0 V 24 M 24 0 V 24 M 0 8 H 36 M 0 16 H 36"
+              stroke="var(--diagram-grid)"
+              strokeWidth="0.9"
+              opacity="0.85"
+            />
+            <rect
+              x="6"
+              y="5"
+              width="24"
+              height="14"
+              rx="1"
+              fill="var(--diagram-frontend-fill)"
+              stroke="var(--diagram-frontend-stroke)"
+              strokeWidth="1.5"
+            />
+          </>
+        ) : preset === "editorial" ? (
+          <>
+            <path d="M 0 7 H 36 M 0 13 H 36 M 0 19 H 36" stroke="var(--diagram-grid)" strokeWidth="0.9" opacity="0.8" />
+            <line x1="9" y1="0" x2="9" y2="24" stroke="var(--diagram-arrow-emphasis)" strokeWidth="1.2" opacity="0.8" />
+            <polygon points="25,7.5 29.5,12 25,16.5 20.5,12" fill="var(--diagram-arrow-emphasis)" />
+          </>
+        ) : preset === "sketch" ? (
+          <>
+            <path
+              d="M 10 17 L 16 7 M 15 17 L 21 7 M 20 17 L 26 7"
+              stroke="var(--diagram-backend-stroke)"
+              strokeWidth="1.1"
+              opacity="0.45"
+            />
+            <rect
+              x="6.5"
+              y="5.5"
+              width="23"
+              height="13"
+              rx="3"
+              fill="none"
+              stroke="var(--diagram-backend-stroke)"
+              strokeWidth="1.6"
+            />
+            <rect
+              x="7.5"
+              y="6.5"
+              width="21"
+              height="11"
+              rx="2.5"
+              fill="none"
+              stroke="var(--diagram-backend-stroke)"
+              strokeWidth="0.8"
+              opacity="0.55"
+            />
+          </>
+        ) : preset === "pastel" ? (
+          <>
+            <rect x="7" y="7" width="22" height="12" rx="5.5" fill="var(--diagram-database-stroke)" opacity="0.16" />
+            <rect
+              x="6.5"
+              y="5.5"
+              width="23"
+              height="12"
+              rx="5.5"
+              fill="var(--diagram-database-fill)"
+              stroke="var(--diagram-database-stroke)"
+              strokeWidth="1.8"
+            />
+          </>
+        ) : preset === "playbook" ? (
+          <>
+            <rect x="8.5" y="7.5" width="22" height="12" rx="2.5" fill="var(--diagram-sketch-ink)" />
+            <rect
+              x="6"
+              y="5"
+              width="22"
+              height="12"
+              rx="2.5"
+              fill="var(--diagram-cloud-fill)"
+              stroke="var(--diagram-sketch-ink)"
+              strokeWidth="1.8"
+            />
+          </>
+        ) : (
+          <>
+            <path
+              d="M 9 0 V 24 M 18 0 V 24 M 27 0 V 24 M 0 8 H 36 M 0 16 H 36"
+              stroke="var(--diagram-grid)"
+              strokeWidth="0.9"
+            />
+            <rect
+              x="6.5"
+              y="5.5"
+              width="23"
+              height="13"
+              rx="2"
+              fill="var(--diagram-backend-fill)"
+              stroke="var(--diagram-sketch-ink)"
+              strokeWidth="1.4"
+            />
+            <rect
+              x="8"
+              y="7"
+              width="20"
+              height="10"
+              rx="1.5"
+              fill="none"
+              stroke="var(--diagram-backend-stroke)"
+              strokeWidth="0.8"
+              opacity="0.7"
+            />
+          </>
+        )}
+      </svg>
     </span>
   );
 }
@@ -454,7 +602,7 @@ export function ArchifyLiteCanvas({
               data-preset-cycler="true"
               className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
             >
-              <PresetSwatch preset={activePreset} />
+              <PresetSwatch preset={activePreset} size="sm" />
               <span>{presetOption.label}</span>
               <ChevronDownIcon className="size-3.5 opacity-70" aria-hidden="true" />
             </PopoverTrigger>
@@ -463,7 +611,7 @@ export function ArchifyLiteCanvas({
               align="start"
               sideOffset={6}
               aria-label="Visual identity"
-              className="z-50 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border border-border bg-popover p-2.5 text-popover-foreground shadow-lg"
+              className="z-50 flex max-h-[min(72vh,30rem)] w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto rounded-xl border border-border bg-popover p-2.5 text-popover-foreground shadow-lg"
             >
               <div className="flex items-center justify-between px-1.5 pt-0.5">
                 <span className="text-xs font-semibold text-foreground">Visual identity</span>
