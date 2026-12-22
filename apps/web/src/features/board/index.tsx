@@ -504,16 +504,7 @@ export function useBoardSlice() {
             >
               <HomeIcon className="size-4 text-phase" />
             </Button>
-          ) : null}
-          <div
-            className="phase-halo flex h-8 min-w-0 items-center gap-1.5 rounded-full border border-phase/55 bg-phase-wash px-3 text-foreground transition-all duration-200 ease-(--ease-gem)"
-            data-chrome
-          >
-            <span className="size-2 shrink-0 rounded-full bg-phase ring-4 ring-phase/20" aria-hidden="true" />
-            <span className="truncate font-mono text-xs font-medium">{STAGE[uiState]}</span>
-            {!mobile && last && !STAGE_EV.has(last) ? <Badge variant="secondary">{LOG[last] ?? last}</Badge> : null}
-          </div>
-          {!mobile ? (
+          ) : (
             <Button
               ref={toggleRef}
               variant="ghost"
@@ -527,7 +518,15 @@ export function useBoardSlice() {
               <PanelRightIcon />
               <span className="max-sm:hidden">Questions</span>
             </Button>
-          ) : null}
+          )}
+          <div
+            className="phase-halo flex h-8 min-w-0 items-center gap-1.5 rounded-full border border-phase/55 bg-phase-wash px-3 text-foreground transition-all duration-200 ease-(--ease-gem)"
+            data-chrome
+          >
+            <span className="size-2 shrink-0 rounded-full bg-phase ring-4 ring-phase/20" aria-hidden="true" />
+            <span className="truncate font-mono text-xs font-medium">{STAGE[uiState]}</span>
+            {!mobile && last && !STAGE_EV.has(last) ? <Badge variant="secondary">{LOG[last] ?? last}</Badge> : null}
+          </div>
         </div>
       );
     },
