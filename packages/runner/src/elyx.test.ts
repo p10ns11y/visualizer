@@ -206,6 +206,8 @@ describe("ElyxAdapter read-only operations", () => {
       "render",
       resolveElyxFile(dir, "designs/home.elyx"),
       "--no-annotations",
+      "--scale",
+      "2",
       "--ref",
       "HeroCard",
       "--context",

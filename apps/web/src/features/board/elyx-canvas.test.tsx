@@ -178,7 +178,7 @@ describe("ElyxCanvas", () => {
     });
 
     const user = userEvent.setup();
-    await user.click(screen.getByRole("button", { name: /Annotate in Sketch/i }));
+    await user.click(screen.getByRole("button", { name: /Markup in Freehand/i }));
     expect(onAnnotateInSketch).toHaveBeenCalledWith(
       expect.objectContaining({
         file: "design/app.elyx",
@@ -218,7 +218,7 @@ describe("BoardView Elyx integration boundary", () => {
 
       expect(screen.queryByTestId("sketch-canvas")).toBeNull();
       expect(screen.queryByRole("group", { name: "App Sketch mode" })).toBeNull();
-      expect(screen.getByText("App Sketch uses Elyx")).toBeTruthy();
+      expect(screen.getByText("Design with Elyx")).toBeTruthy();
       expect(screen.getByRole("button", { name: /Open freehand sketch/i })).toBeTruthy();
     },
   );

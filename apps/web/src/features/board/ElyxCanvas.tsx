@@ -102,6 +102,10 @@ function deriveCanvasDimensions(
   naturalSize: { width: number; height: number } | null,
   hitboxes: readonly ElyxHitboxLayer[],
 ): { width: number; height: number } {
+  const root = hitboxes[0]?.absoluteBounds;
+  if (root && root.width > 0 && root.height > 0) {
+    return { width: root.width, height: root.height };
+  }
   if (naturalSize && naturalSize.width > 0 && naturalSize.height > 0) {
     return naturalSize;
   }
@@ -435,7 +439,7 @@ export function ElyxCanvas({
               onClick={handleAnnotate}
             >
               <PencilIcon className="size-3.5" aria-hidden="true" />
-              <span>Annotate in Sketch</span>
+              <span>Markup in Freehand</span>
             </Button>
           </div>
         </div>

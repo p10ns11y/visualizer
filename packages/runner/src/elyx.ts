@@ -198,13 +198,17 @@ export function discoverElyxFiles(workspaceRoot: string): string[] {
         walk(full);
       } else if (entry.isFile() && entry.name.endsWith(".elyx")) {
         const rel = relative(resolvedRoot, full);
-        found.push(sep === "\\" ? rel.split("\\").join("/") : rel);
+        const normalized = sep === "\\" ? rel.split("\\").join("/") : rel;
+        if (/(?:^|\/)tokens\//i.test(normalized)) continue;
+        found.push(normalized);
       }
     }
   }
 
   walk(resolvedRoot);
-  found.sort();
+  const rank = (file: string) =>
+    /\/screens\//i.test(file) ? 0 : /(?:^|\/)(?:index|app)\.elyx$/i.test(file) ? 1 : /\/blocks\//i.test(file) ? 2 : 3;
+  found.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   return found;
 }
 
@@ -422,7 +426,7 @@ export class ElyxAdapter {
     if (params.ref !== undefined) assertSafeArgValue("ref", params.ref);
     if (params.theme !== undefined) assertSafeArgValue("theme", params.theme);
 
-    const args: string[] = ["render", absFile, "--no-annotations"];
+    const args: string[] = ["render", absFile, "--no-annotations", "--scale", "2"];
     if (params.ref !== undefined) args.push("--ref", params.ref);
     const contextArg =
       params.theme !== undefined ? (params.theme.includes("=") ? params.theme : `theme=${params.theme}`) : undefined;
@@ -436,7 +440,7 @@ export class ElyxAdapter {
       }
       // Retry without --context if the document does not define a matching theme context axis.
       if (result.exitCode !== 0 && contextArg !== undefined) {
-        const fallbackArgs: string[] = ["render", absFile, "--no-annotations"];
+        const fallbackArgs: string[] = ["render", absFile, "--no-annotations", "--scale", "2"];
         if (params.ref !== undefined) fallbackArgs.push("--ref", params.ref);
         fallbackArgs.push("--output", "-");
         const fallbackResult = await this.invokeCli(fallbackArgs, this.renderTimeoutMs, absFile);
