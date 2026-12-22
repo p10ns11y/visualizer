@@ -504,20 +504,6 @@ export function useBoardSlice() {
             >
               <HomeIcon className="size-4 text-phase" />
             </Button>
-          ) : projects.length > 0 ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              data-gem="pearl"
-              className={PILL}
-              aria-label={railOpen ? "Hide projects" : "Show projects"}
-              aria-expanded={railOpen}
-              onClick={toggleRail}
-            >
-              {railOpen ? <PanelLeftCloseIcon /> : <PanelLeftIcon />}
-              <span className="max-sm:hidden">Workspace</span>
-              <span className="text-micro font-mono text-muted-foreground tabular-nums">{projects.length}</span>
-            </Button>
           ) : null}
           <div
             className="phase-halo flex h-8 min-w-0 items-center gap-1.5 rounded-full border border-phase/55 bg-phase-wash px-3 text-foreground transition-all duration-200 ease-(--ease-gem)"
@@ -527,42 +513,50 @@ export function useBoardSlice() {
             <span className="truncate font-mono text-xs font-medium">{STAGE[uiState]}</span>
             {!mobile && last && !STAGE_EV.has(last) ? <Badge variant="secondary">{LOG[last] ?? last}</Badge> : null}
           </div>
+          {!mobile ? (
+            <Button
+              ref={toggleRef}
+              variant="ghost"
+              size="sm"
+              data-gem="sapphire"
+              className={PILL}
+              aria-label="Questions"
+              aria-expanded={panel === "questions"}
+              onClick={() => uiActor.current.send({ type: "TOGGLE_QUESTIONS" })}
+            >
+              <PanelRightIcon />
+              <span className="max-sm:hidden">Questions</span>
+            </Button>
+          ) : null}
         </div>
       );
     },
     headerCenter: (ctx) => {
       if (!state.type || zen || ctx.role === "mobile") return null;
       return (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-1.5 rounded-full border border-border/80 bg-card/85 px-3 text-xs text-foreground shadow-xs transition-all duration-200 ease-(--ease-gem) hover:border-phase/55 hover:bg-phase-wash/55"
-          aria-label="Back to the start"
-          title="Start page"
-          onClick={leaveProject}
-        >
-          <HomeIcon className="size-3.5 text-phase" />
-          <span className="max-sm:hidden">Start</span>
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1.5 rounded-full border border-border/80 bg-card/85 px-3 text-xs text-foreground shadow-xs transition-all duration-200 ease-(--ease-gem) hover:border-phase/55 hover:bg-phase-wash/55"
+            aria-label="Back to the start"
+            title="Start page"
+            onClick={leaveProject}
+          >
+            <HomeIcon className="size-3.5 text-phase" />
+            <span className="max-sm:hidden">Start</span>
+          </Button>
+          <Button variant="ghost" size="sm" data-gem="onyx" className={PILL} aria-label="Zen mode" onClick={enterZen}>
+            <Maximize2Icon />
+            <span className="max-sm:hidden">Zen</span>
+          </Button>
+        </div>
       );
     },
     headerEnd: (ctx) => {
       if (!state.type || zen || ctx.role === "mobile") return null;
       return (
         <div className="flex items-center gap-1.5">
-          <Button
-            ref={toggleRef}
-            variant="ghost"
-            size="sm"
-            data-gem="sapphire"
-            className={PILL}
-            aria-label="Questions"
-            aria-expanded={panel === "questions"}
-            onClick={() => uiActor.current.send({ type: "TOGGLE_QUESTIONS" })}
-          >
-            <PanelRightIcon />
-            <span className="max-sm:hidden">Questions</span>
-          </Button>
           <Button
             variant="ghost"
             size="sm"
@@ -575,11 +569,24 @@ export function useBoardSlice() {
             <TerminalIcon />
             <span className="max-sm:hidden">Agent</span>
           </Button>
-          <Separator orientation="vertical" className="mx-0.5 h-4 self-center" />
-          <Button variant="ghost" size="sm" data-gem="onyx" className={PILL} aria-label="Zen mode" onClick={enterZen}>
-            <Maximize2Icon />
-            <span className="max-sm:hidden">Zen</span>
-          </Button>
+          {projects.length > 0 ? (
+            <>
+              <Separator orientation="vertical" className="mx-0.5 h-4 self-center" />
+              <Button
+                variant="ghost"
+                size="sm"
+                data-gem="pearl"
+                className={PILL}
+                aria-label={railOpen ? "Hide projects" : "Show projects"}
+                aria-expanded={railOpen}
+                onClick={toggleRail}
+              >
+                {railOpen ? <PanelLeftCloseIcon /> : <PanelLeftIcon />}
+                <span className="max-sm:hidden">Workspace</span>
+                <span className="text-micro font-mono text-muted-foreground tabular-nums">{projects.length}</span>
+              </Button>
+            </>
+          ) : null}
         </div>
       );
     },
