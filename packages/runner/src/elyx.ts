@@ -426,7 +426,7 @@ export class ElyxAdapter {
     if (params.ref !== undefined) assertSafeArgValue("ref", params.ref);
     if (params.theme !== undefined) assertSafeArgValue("theme", params.theme);
 
-    const args: string[] = ["render", absFile, "--no-annotations", "--scale", "2"];
+    const args: string[] = ["render", absFile, "--no-annotations", "--scale", "2", "--max-size", "2880"];
     if (params.ref !== undefined) args.push("--ref", params.ref);
     const contextArg =
       params.theme !== undefined ? (params.theme.includes("=") ? params.theme : `theme=${params.theme}`) : undefined;
@@ -440,7 +440,7 @@ export class ElyxAdapter {
       }
       // Retry without --context if the document does not define a matching theme context axis.
       if (result.exitCode !== 0 && contextArg !== undefined) {
-        const fallbackArgs: string[] = ["render", absFile, "--no-annotations", "--scale", "2"];
+        const fallbackArgs: string[] = ["render", absFile, "--no-annotations", "--scale", "2", "--max-size", "2880"];
         if (params.ref !== undefined) fallbackArgs.push("--ref", params.ref);
         fallbackArgs.push("--output", "-");
         const fallbackResult = await this.invokeCli(fallbackArgs, this.renderTimeoutMs, absFile);

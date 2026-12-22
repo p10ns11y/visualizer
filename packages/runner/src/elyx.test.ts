@@ -208,6 +208,8 @@ describe("ElyxAdapter read-only operations", () => {
       "--no-annotations",
       "--scale",
       "2",
+      "--max-size",
+      "2880",
       "--ref",
       "HeroCard",
       "--context",
