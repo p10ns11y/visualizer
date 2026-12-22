@@ -260,6 +260,15 @@ export function ElyxCanvas({
     [hitboxes, hoveredLayerId],
   );
 
+  const visibleFiles = useMemo(() => {
+    const screensAndFlows = files.filter((f) => /\/(screens|flows)\//i.test(f) && !/\/footer\.elyx$/i.test(f));
+    if (screensAndFlows.length === 0) return files;
+    if (activeFile && !screensAndFlows.includes(activeFile)) {
+      return [activeFile, ...screensAndFlows];
+    }
+    return screensAndFlows;
+  }, [files, activeFile]);
+
   const canvasDims = useMemo(() => deriveCanvasDimensions(naturalSize, hitboxes), [naturalSize, hitboxes]);
 
   const handleAnnotate = () => {
@@ -314,7 +323,7 @@ export function ElyxCanvas({
       {!zen ? (
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-card/80 px-3 py-1.5">
           <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-            {files.length > 1 ? (
+            {visibleFiles.length > 1 ? (
               <Popover open={fileMenuOpen} onOpenChange={setFileMenuOpen}>
                 <PopoverTrigger
                   type="button"
@@ -329,14 +338,14 @@ export function ElyxCanvas({
                   side="bottom"
                   align="start"
                   sideOffset={6}
-                  className="z-50 w-64 rounded-xl border border-border bg-card p-1.5 shadow-lg"
+                  className="z-50 w-56 rounded-xl border border-border bg-card p-1.5 shadow-lg"
                 >
                   <div
                     className="flex max-h-72 flex-col gap-0.5 overflow-y-auto"
                     role="menu"
                     aria-label="Elyx design files"
                   >
-                    {files.map((file) => {
+                    {visibleFiles.map((file) => {
                       const isCurrent = file === activeFile;
                       return (
                         <Button
@@ -344,13 +353,14 @@ export function ElyxCanvas({
                           type="button"
                           variant="ghost"
                           size="sm"
+                          title={file}
                           className="h-8 w-full justify-between gap-2 px-2 font-mono text-xs"
                           onClick={() => {
                             onSelectFile(file);
                             setFileMenuOpen(false);
                           }}
                         >
-                          <span className="truncate">{file}</span>
+                          <span className="truncate">{basenameOf(file)}</span>
                           {isCurrent ? (
                             <CheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                           ) : null}
