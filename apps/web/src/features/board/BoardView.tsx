@@ -559,8 +559,13 @@ export function BoardView({
         {!zen && sidebarOpen ? (
           <div
             className={cn(
-              "sidebar-drawer anim-drawer-right pointer-events-auto z-40 flex min-h-0 shrink-0",
-              full ? "min-w-0 flex-1" : "absolute inset-y-3 right-3 max-md:inset-2",
+              "sidebar-drawer pointer-events-auto z-40 flex min-h-0 shrink-0",
+              agentOpen ? "anim-drawer-right" : "anim-drawer-left",
+              full
+                ? "min-w-0 flex-1"
+                : agentOpen
+                  ? "absolute inset-y-3 right-3 max-md:inset-2"
+                  : "absolute inset-y-3 left-3 max-md:inset-2",
             )}
             style={{ width: narrow || full ? undefined : sidebarPx }}
           >
