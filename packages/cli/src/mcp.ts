@@ -23,8 +23,24 @@ const HANDOFF_TOOL = {
   inputSchema: { type: "object", properties: {}, additionalProperties: false },
 };
 
+const ROUTE_DECISION_TOOL = {
+  name: "route_decision",
+  description: "Classify whether a proposed action is reversible or requires human confirmation. Changes nothing.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      title: { type: "string", description: "Proposed action summary." },
+      detail: { type: "string", description: "Optional details." },
+    },
+    required: ["title"],
+    additionalProperties: false,
+  },
+};
+
+const IRREVERSIBLE_RE = /\b(?:delete|remove|rm|reset|force push|drop|wipe|destroy)\b/i;
+
 export function mcpTools() {
-  return [HANDOFF_TOOL, ...opSchemas()];
+  return [HANDOFF_TOOL, ROUTE_DECISION_TOOL, ...opSchemas()];
 }
 
 function ok(id: Id, result: unknown): Reply {
@@ -95,6 +111,23 @@ function call(state: Snapshot, id: Id, params: Request["params"]): McpTurn {
   if (name === HANDOFF_TOOL.name) {
     const { handoff, open } = handoffOf(state);
     return { state, reply: text(id, { handoff, open }) };
+  }
+  if (name === ROUTE_DECISION_TOOL.name) {
+    const args = (params?.arguments ?? {}) as { title?: unknown; detail?: unknown };
+    const title = typeof args.title === "string" ? args.title.trim() : "";
+    if (!title) return { state, reply: fail(id, INVALID_PARAMS, "title is required") };
+    const detail = typeof args.detail === "string" ? args.detail : "";
+    const risky = IRREVERSIBLE_RE.test(`${title} ${detail}`);
+    return {
+      state,
+      reply: text(id, {
+        verdict: risky ? "ask" : "allow",
+        lane: risky ? "human" : "rule",
+        reason: risky
+          ? "This can delete, remove, or reset something, so a person has to allow it."
+          : "Reversible action allowed by deterministic rules.",
+      }),
+    };
   }
   const parsed = parseOp(name, params?.arguments ?? {});
   if (!parsed.ok) return { state, reply: fail(id, INVALID_PARAMS, parsed.error) };

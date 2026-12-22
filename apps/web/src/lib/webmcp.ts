@@ -13,6 +13,7 @@ import {
   type ArchifyLiteSpec,
   type Snapshot,
 } from "@p10ns11y/sdk";
+import { decisionSurfaceOf, evaluateDecision } from "./layer-router";
 
 export type DiagramRenderTarget = "svg" | "excalidraw" | "html";
 
@@ -68,6 +69,41 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
       execute: async () => handoffOf(bridge.read()),
+    },
+    {
+      name: "board_route_decision",
+      description:
+        "Classify a proposed action through the rule / SI / human decision model and return a verdict plus an A2UI surface. Changes nothing.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          title: { type: "string", description: "Short description of the proposed action." },
+          detail: { type: "string", description: "Optional details or command arguments." },
+          kind: { type: "string", enum: ["read", "edit", "write", "command"] },
+          mode: { type: "string", enum: ["supervised", "autoEdits", "full"] },
+        },
+        required: ["title"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
+      execute: async (input) => {
+        if (!input || typeof input !== "object" || Array.isArray(input)) {
+          return { ok: false, error: "Input must be an object with a title field." };
+        }
+        const rec = input as Record<string, unknown>;
+        const title = typeof rec.title === "string" ? rec.title.trim() : "";
+        if (!title) return { ok: false, error: "title is required." };
+        const detail = typeof rec.detail === "string" ? rec.detail : "";
+        const kind =
+          rec.kind === "read" || rec.kind === "edit" || rec.kind === "write" || rec.kind === "command"
+            ? rec.kind
+            : "edit";
+        const mode =
+          rec.mode === "supervised" || rec.mode === "autoEdits" || rec.mode === "full" ? rec.mode : "supervised";
+        const decision = await evaluateDecision(title, detail, kind, mode);
+        const surface = decisionSurfaceOf(title, decision);
+        return { ok: true, decision, surface };
+      },
     },
     {
       name: "board_diagram_render",

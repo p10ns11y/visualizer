@@ -7,6 +7,7 @@ import { webMcpAskMachine } from "../apps/web/src/features/board/webMcpAskMachin
 import { workspaceUiMachine } from "../apps/web/src/features/board/workspaceUiMachine.ts";
 import { historyLoaderMachine } from "../apps/web/src/archive/history/historyLoaderMachine.ts";
 import { runnerPanelMachine } from "../apps/web/src/features/runner/runnerPanelMachine.ts";
+import { voiceDockMachine } from "../apps/web/src/features/voice/voiceDockMachine.ts";
 
 export type MachineRegistration = {
   id: string;
@@ -69,5 +70,11 @@ export const machineRegistry: MachineRegistration[] = [
     config: diagramCanvasMachine,
     rulesPath: "apps/web/src/features/board/diagramCanvasMachine.rules.json",
     testPath: "apps/web/src/features/board/diagramCanvasMachine.test.ts",
+  },
+  {
+    id: "voiceDock",
+    config: voiceDockMachine,
+    rulesPath: "apps/web/src/features/voice/voiceDockMachine.rules.json",
+    testPath: "apps/web/src/features/voice/voiceDockMachine.test.ts",
   },
 ];

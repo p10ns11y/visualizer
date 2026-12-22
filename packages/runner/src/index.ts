@@ -54,6 +54,7 @@ export {
 export { ReplayAdapter } from "./replay";
 export { Runner, type LogEntry } from "./runner";
 export { createRunnerRoutes, type AdapterFactory, type RunnerCatalog, type RunnerRoutes } from "./server";
+export { createRunnerVoiceBackend, encodeWavPcm16, type RunnerVoiceBackend } from "./voice";
 export {
   isOpen,
   offeredModes,

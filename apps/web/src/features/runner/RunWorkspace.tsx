@@ -7,6 +7,7 @@ import {
   type Surface,
   type WorkflowStep,
 } from "@p10ns11y/sdk";
+import { MicIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { cn } from "@/lib/utils";
 import { Badge, Button, Field, FieldLabel, Segmented, SwitchField, Textarea } from "@/ui";
@@ -129,6 +130,8 @@ export const PromptBox = ({
   fieldRef,
   label = "Prompt",
   action = "Run",
+  voiceOpen = false,
+  onVoiceToggle,
 }: {
   value: string;
   onValueChange: (v: string) => void;
@@ -136,13 +139,28 @@ export const PromptBox = ({
   fieldRef?: Ref<HTMLTextAreaElement>;
   label?: string;
   action?: string;
+  voiceOpen?: boolean;
+  onVoiceToggle?: () => void;
 }) => (
   <div className="grid gap-3">
     <Field>
       <FieldLabel>{label}</FieldLabel>
       <Textarea ref={fieldRef} value={value} onValueChange={onValueChange} />
     </Field>
-    <div className="flex justify-end">
+    <div className="flex items-center justify-end gap-2">
+      {onVoiceToggle ? (
+        <Button
+          variant={voiceOpen ? "secondary" : "outline"}
+          size="icon"
+          type="button"
+          className="min-h-11 min-w-11 rounded-full"
+          aria-label={voiceOpen ? "Close voice dock" : "Open voice dock"}
+          aria-pressed={voiceOpen}
+          onClick={onVoiceToggle}
+        >
+          <MicIcon className="size-4" />
+        </Button>
+      ) : null}
       <Button className="min-h-11" onClick={onRun} disabled={!value.trim().length}>
         {action}
       </Button>

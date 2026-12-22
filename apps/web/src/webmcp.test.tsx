@@ -58,6 +58,7 @@ describe("board tools for WebMCP", () => {
     const names = boardTools(bridge(picked()).b).map((t) => t.name);
     expect(names).toEqual([
       "board_handoff",
+      "board_route_decision",
       "board_diagram_render",
       "board_elyx_render",
       ...OP_NAMES.map((name) => `board_${name}`),
@@ -66,6 +67,7 @@ describe("board tools for WebMCP", () => {
     expect(handOff.annotations.consequentialHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_confirm").annotations.consequentialHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_handoff").annotations.readOnlyHint).toBe(true);
+    expect(tool(boardTools(bridge(picked()).b), "board_route_decision").annotations.readOnlyHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_diagram_render").annotations.readOnlyHint).toBe(false);
     expect(tool(boardTools(bridge(picked()).b), "board_elyx_render").annotations.readOnlyHint).toBe(false);
   });

@@ -43,6 +43,11 @@ pnpm start        # built board + local loopback runner
 | [docs/handoff/README.md](docs/handoff/README.md)          | Handoff pack: specs, mechanics, build prompts, decisions                                       |
 | [docs/GAPS.md](docs/GAPS.md)                              | Open defaults and tracked product gaps                                                         |
 
+## Voice & Layer Routing
+
+- **Docked `VoiceDock` (`apps/web/src/features/voice/`):** Sits above both the main board composer and the Agent prompt box with 4 selectable local voice engines (`Browser` Web Speech, `Local AI` Web Worker with Moonshine STT + Kokoro-82M TTS, `Server` OpenAI-compatible audio endpoint, and `Runner` in-process Node endpoints `/runner/voice/*`).
+- **App-wide 3-layer routing:** Route voice or prompts directly to the **Deterministic** (`Rule`), **Decision Model** (`Decide` via `/runner/decide` with A2UI `SurfaceView` rendering), or **Local ACP LLM** (`LLM`) layers, also exposed read-only via WebMCP (`board_route_decision`) and MCP (`route_decision`).
+
 ## Verification
 
 ```bash
