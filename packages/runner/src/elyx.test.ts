@@ -205,6 +205,7 @@ describe("ElyxAdapter read-only operations", () => {
     expect(calls[0]?.args).toEqual([
       "render",
       resolveElyxFile(dir, "designs/home.elyx"),
+      "--no-annotations",
       "--ref",
       "HeroCard",
       "--context",

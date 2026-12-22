@@ -310,5 +310,17 @@ export function flattenElyxHitboxes(tree: unknown): ElyxHitboxLayer[] {
   }
 
   walk(tree, 0, 0, 0);
+  const first = result[0];
+  if (first && (first.absoluteBounds.x !== 0 || first.absoluteBounds.y !== 0)) {
+    const ox = first.absoluteBounds.x;
+    const oy = first.absoluteBounds.y;
+    for (const layer of result) {
+      layer.absoluteBounds = {
+        ...layer.absoluteBounds,
+        x: layer.absoluteBounds.x - ox,
+        y: layer.absoluteBounds.y - oy,
+      };
+    }
+  }
   return result;
 }

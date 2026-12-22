@@ -249,6 +249,7 @@ export function BoardView({
                 activeRef={board.elyxRef}
                 appearance={shell.appearance}
                 themeOverride={board.elyxTheme}
+                zen={zen}
                 onSelectFile={board.setElyxFile}
                 onStatus={board.setStatus}
                 onAnnotateInSketch={({ file, dataURL, width, height }) => {

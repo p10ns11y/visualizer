@@ -48,6 +48,7 @@ export type ElyxCanvasProps = {
   activeRef?: string;
   appearance: "light" | "dark";
   themeOverride?: "light" | "dark";
+  zen?: boolean;
   onSelectFile: (file: string) => void;
   onAnnotateInSketch: (payload: ElyxAnnotatePayload) => void;
   onStatus?: (message: string) => void;
@@ -122,6 +123,7 @@ export function ElyxCanvas({
   activeRef,
   appearance,
   themeOverride,
+  zen = false,
   onSelectFile,
   onAnnotateInSketch,
   onStatus,
@@ -249,6 +251,10 @@ export function ElyxCanvas({
     () => (selectedLayerId ? (hitboxes.find((layer) => layer.id === selectedLayerId) ?? null) : null),
     [hitboxes, selectedLayerId],
   );
+  const hoveredLayer = useMemo(
+    () => (hoveredLayerId ? (hitboxes.find((layer) => layer.id === hoveredLayerId) ?? null) : null),
+    [hitboxes, hoveredLayerId],
+  );
 
   const canvasDims = useMemo(() => deriveCanvasDimensions(naturalSize, hitboxes), [naturalSize, hitboxes]);
 
@@ -301,135 +307,139 @@ export function ElyxCanvas({
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden bg-background/40" data-slot="elyx-canvas">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-card/80 px-3 py-1.5">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {files.length > 1 ? (
-            <Popover open={fileMenuOpen} onOpenChange={setFileMenuOpen}>
-              <PopoverTrigger
-                type="button"
-                aria-label="Switch Elyx file"
-                className="inline-flex h-7 max-w-52 cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
-              >
-                <FileCodeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="truncate font-mono">{basenameOf(activeFile)}</span>
-                <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-              </PopoverTrigger>
-              <PopoverContent
-                side="bottom"
-                align="start"
-                sideOffset={6}
-                className="z-50 w-64 rounded-xl border border-border bg-card p-1.5 shadow-lg"
-              >
-                <div
-                  className="flex max-h-72 flex-col gap-0.5 overflow-y-auto"
-                  role="menu"
-                  aria-label="Elyx design files"
+      {!zen ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/80 bg-card/80 px-3 py-1.5">
+          <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+            {files.length > 1 ? (
+              <Popover open={fileMenuOpen} onOpenChange={setFileMenuOpen}>
+                <PopoverTrigger
+                  type="button"
+                  aria-label="Switch Elyx file"
+                  className="inline-flex h-7 max-w-52 cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
                 >
-                  {files.map((file) => {
-                    const isCurrent = file === activeFile;
-                    return (
-                      <Button
-                        key={file}
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 w-full justify-between gap-2 px-2 font-mono text-xs"
-                        onClick={() => {
-                          onSelectFile(file);
-                          setFileMenuOpen(false);
-                        }}
-                      >
-                        <span className="truncate">{file}</span>
-                        {isCurrent ? <CheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" /> : null}
-                      </Button>
-                    );
-                  })}
-                </div>
-              </PopoverContent>
-            </Popover>
-          ) : (
-            <div className="flex min-w-0 items-center gap-1.5 px-1">
-              <FileCodeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-              <MonoLabel as="span" className="truncate text-foreground">
-                {basenameOf(activeFile)}
-              </MonoLabel>
-            </div>
-          )}
-          {activeRef ? (
-            <Badge variant="secondary" className="font-mono text-xs">
-              #{activeRef}
-            </Badge>
-          ) : null}
-          {renderDiagnosticsBadge()}
-        </div>
+                  <FileCodeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="truncate font-mono">{basenameOf(activeFile)}</span>
+                  <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </PopoverTrigger>
+                <PopoverContent
+                  side="bottom"
+                  align="start"
+                  sideOffset={6}
+                  className="z-50 w-64 rounded-xl border border-border bg-card p-1.5 shadow-lg"
+                >
+                  <div
+                    className="flex max-h-72 flex-col gap-0.5 overflow-y-auto"
+                    role="menu"
+                    aria-label="Elyx design files"
+                  >
+                    {files.map((file) => {
+                      const isCurrent = file === activeFile;
+                      return (
+                        <Button
+                          key={file}
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 w-full justify-between gap-2 px-2 font-mono text-xs"
+                          onClick={() => {
+                            onSelectFile(file);
+                            setFileMenuOpen(false);
+                          }}
+                        >
+                          <span className="truncate">{file}</span>
+                          {isCurrent ? (
+                            <CheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                          ) : null}
+                        </Button>
+                      );
+                    })}
+                  </div>
+                </PopoverContent>
+              </Popover>
+            ) : (
+              <div className="flex min-w-0 items-center gap-1.5 px-1">
+                <FileCodeIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <MonoLabel as="span" className="truncate text-foreground">
+                  {basenameOf(activeFile)}
+                </MonoLabel>
+              </div>
+            )}
+            {activeRef ? (
+              <Badge variant="secondary" className="font-mono text-xs">
+                #{activeRef}
+              </Badge>
+            ) : null}
+            {renderDiagnosticsBadge()}
+          </div>
 
-        <div className="flex shrink-0 flex-wrap items-center gap-1">
-          <div
-            role="group"
-            aria-label="Zoom controls"
-            className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/50 p-0.5"
-          >
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="h-6 w-6"
-              aria-label="Zoom out"
-              onClick={() => zoomBy(-0.2)}
+          <div className="flex shrink-0 flex-wrap items-center gap-1">
+            <div
+              role="group"
+              aria-label="Zoom controls"
+              className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/50 p-0.5"
             >
-              <MinusIcon className="size-3.5" aria-hidden="true" />
-            </Button>
-            <span className="type-mono-num min-w-10 text-center text-xs text-muted-foreground">
-              {Math.round(zoom * 100)}%
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              className="h-6 w-6"
-              aria-label="Zoom in"
-              onClick={() => zoomBy(0.2)}
-            >
-              <PlusIcon className="size-3.5" aria-hidden="true" />
-            </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="h-6 w-6"
+                aria-label="Zoom out"
+                onClick={() => zoomBy(-0.2)}
+              >
+                <MinusIcon className="size-3.5" aria-hidden="true" />
+              </Button>
+              <span className="type-mono-num min-w-10 text-center text-xs text-muted-foreground">
+                {Math.round(zoom * 100)}%
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                className="h-6 w-6"
+                aria-label="Zoom in"
+                onClick={() => zoomBy(0.2)}
+              >
+                <PlusIcon className="size-3.5" aria-hidden="true" />
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-6 gap-1 px-2 text-xs"
+                aria-label="Fit to view"
+                onClick={fitView}
+              >
+                <RotateCcwIcon className="size-3" aria-hidden="true" />
+                <span>Fit</span>
+              </Button>
+            </div>
+
             <Button
               type="button"
               variant="ghost"
               size="sm"
-              className="h-6 gap-1 px-2 text-xs"
-              aria-label="Fit to view"
-              onClick={fitView}
+              className="h-7 gap-1.5 px-2 text-xs"
+              aria-label="Refresh Elyx render"
+              onClick={handleRefresh}
             >
-              <RotateCcwIcon className="size-3" aria-hidden="true" />
-              <span>Fit</span>
+              <RefreshCwIcon className={cn("size-3.5", loading && "animate-spin")} aria-hidden="true" />
+              <span className="max-sm:hidden">Refresh</span>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="h-7 gap-1.5 px-2.5 text-xs"
+              disabled={!renderResult}
+              onClick={handleAnnotate}
+            >
+              <PencilIcon className="size-3.5" aria-hidden="true" />
+              <span>Annotate in Sketch</span>
             </Button>
           </div>
-
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 gap-1.5 px-2 text-xs"
-            aria-label="Refresh Elyx render"
-            onClick={handleRefresh}
-          >
-            <RefreshCwIcon className={cn("size-3.5", loading && "animate-spin")} aria-hidden="true" />
-            <span className="max-sm:hidden">Refresh</span>
-          </Button>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-7 gap-1.5 px-2.5 text-xs"
-            disabled={!renderResult}
-            onClick={handleAnnotate}
-          >
-            <PencilIcon className="size-3.5" aria-hidden="true" />
-            <span>Annotate in Sketch</span>
-          </Button>
         </div>
-      </div>
+      ) : null}
 
       <div
         className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4 select-none"
@@ -541,11 +551,20 @@ export function ElyxCanvas({
                           setSelectedLayerId(layer.id);
                         }
                       }}
-                    />
+                    >
+                      <title>{layer.kind ? `${layer.name} (${layer.kind})` : layer.name}</title>
+                    </rect>
                   );
                 })}
               </svg>
             ) : null}
+          </div>
+        ) : null}
+
+        {hoveredLayer && !selectedLayer ? (
+          <div className="pointer-events-none absolute bottom-3 left-3 z-20 flex items-center gap-1.5 rounded-lg border border-border/80 bg-card/90 px-2.5 py-1 text-xs shadow-sm backdrop-blur">
+            <span className="font-medium text-foreground">{hoveredLayer.name}</span>
+            {hoveredLayer.kind ? <span className="font-mono text-muted-foreground">{hoveredLayer.kind}</span> : null}
           </div>
         ) : null}
 

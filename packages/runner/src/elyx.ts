@@ -106,6 +106,19 @@ export class ElyxError extends Error {
   }
 }
 
+function findElyxProjectRoot(workspaceRoot: string, absFile?: string): string {
+  const resolvedRoot = resolve(workspaceRoot);
+  if (!absFile) return resolvedRoot;
+  let cursor = dirname(absFile);
+  while (cursor.startsWith(resolvedRoot)) {
+    if (existsSync(join(cursor, "elyx.json"))) return cursor;
+    const parent = dirname(cursor);
+    if (parent === cursor) break;
+    cursor = parent;
+  }
+  return resolvedRoot;
+}
+
 function assertReadOnlyArgs(args: readonly string[]): void {
   const command = args[0];
   if (!command || !ALLOWED_SUBCOMMANDS.has(command)) {
@@ -367,7 +380,7 @@ export class ElyxAdapter {
       this.requestTimestamps.shift();
     }
     if (this.requestTimestamps.length >= this.maxRequestsPerMinute) {
-      throw new ElyxError(429, "Elyx rate limit exceeded (max 10 requests per minute)");
+      throw new ElyxError(429, `Elyx rate limit exceeded (max ${this.maxRequestsPerMinute} requests per minute)`);
     }
 
     if (this.active >= this.maxActive) {
@@ -395,10 +408,10 @@ export class ElyxAdapter {
     }
   }
 
-  private async invokeCli(args: readonly string[], timeoutMs: number): Promise<ElyxExecResult> {
+  private async invokeCli(args: readonly string[], timeoutMs: number, absFile?: string): Promise<ElyxExecResult> {
     assertReadOnlyArgs(args);
     return this.exec(this.binary, args, {
-      cwd: this.workspaceRoot,
+      cwd: findElyxProjectRoot(this.workspaceRoot, absFile),
       timeoutMs,
       maxBuffer: this.maxBufferBytes,
     });
@@ -409,7 +422,7 @@ export class ElyxAdapter {
     if (params.ref !== undefined) assertSafeArgValue("ref", params.ref);
     if (params.theme !== undefined) assertSafeArgValue("theme", params.theme);
 
-    const args: string[] = ["render", absFile];
+    const args: string[] = ["render", absFile, "--no-annotations"];
     if (params.ref !== undefined) args.push("--ref", params.ref);
     const contextArg =
       params.theme !== undefined ? (params.theme.includes("=") ? params.theme : `theme=${params.theme}`) : undefined;
@@ -417,16 +430,16 @@ export class ElyxAdapter {
     args.push("--output", "-");
 
     return this.runLimited(async () => {
-      let result = await this.invokeCli(args, this.renderTimeoutMs);
+      let result = await this.invokeCli(args, this.renderTimeoutMs, absFile);
       if (result.errorCode === "ENOENT") {
         throw new ElyxError(409, "Elyx CLI binary not found");
       }
       // Retry without --context if the document does not define a matching theme context axis.
       if (result.exitCode !== 0 && contextArg !== undefined) {
-        const fallbackArgs: string[] = ["render", absFile];
+        const fallbackArgs: string[] = ["render", absFile, "--no-annotations"];
         if (params.ref !== undefined) fallbackArgs.push("--ref", params.ref);
         fallbackArgs.push("--output", "-");
-        const fallbackResult = await this.invokeCli(fallbackArgs, this.renderTimeoutMs);
+        const fallbackResult = await this.invokeCli(fallbackArgs, this.renderTimeoutMs, absFile);
         if (fallbackResult.exitCode === 0 && fallbackResult.stdout.length > 0) {
           result = fallbackResult;
         }
@@ -456,7 +469,7 @@ export class ElyxAdapter {
     args.push("--depth", depth);
 
     return this.runLimited(async () => {
-      const result = await this.invokeCli(args, this.renderTimeoutMs);
+      const result = await this.invokeCli(args, this.renderTimeoutMs, absFile);
       if (result.errorCode === "ENOENT") {
         throw new ElyxError(409, "Elyx CLI binary not found");
       }
@@ -480,7 +493,7 @@ export class ElyxAdapter {
     args.push("--format", "json");
 
     return this.runLimited(async () => {
-      const result = await this.invokeCli(args, this.renderTimeoutMs);
+      const result = await this.invokeCli(args, this.renderTimeoutMs, absFile);
       if (result.errorCode === "ENOENT") {
         throw new ElyxError(409, "Elyx CLI binary not found");
       }
@@ -501,7 +514,7 @@ export class ElyxAdapter {
     if (absFile !== undefined) args.push(absFile);
 
     return this.runLimited(async () => {
-      const result = await this.invokeCli(args, this.diagnosticsTimeoutMs);
+      const result = await this.invokeCli(args, this.diagnosticsTimeoutMs, absFile);
       if (result.errorCode === "ENOENT") {
         throw new ElyxError(409, "Elyx CLI binary not found");
       }
