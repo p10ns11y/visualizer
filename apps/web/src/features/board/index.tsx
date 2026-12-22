@@ -395,17 +395,27 @@ export function useBoardSlice() {
     if (!state.type) uiActor.current.send({ type: "RESET" });
   }, [state.type, uiActor]);
   useEffect(() => {
-    if (panel === "none" && !zen) return undefined;
+    if (panel === "none" && !railOpen && !zen) return undefined;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !addOpen) {
-        if (zen && voice.listening) voice.toggle();
-        uiActor.current.send({ type: "ESCAPE" });
-        if (!zen) toggleRef.current?.focus();
+      if (e.key !== "Escape" || addOpen || e.defaultPrevented) return;
+      if (document.querySelector('[role="dialog"], [data-slot="voice-dock"], [data-slot="popover-content"][data-open]')) {
+        return;
       }
+      e.preventDefault();
+      if (zen && voice.listening) voice.toggle();
+      if (railOpen) {
+        try {
+          localStorage.setItem(COLLAPSED_KEY, "1");
+        } catch {
+          // ignore storage failure in private mode
+        }
+      }
+      uiActor.current.send({ type: "ESCAPE" });
+      if (!zen && panel !== "none") toggleRef.current?.focus();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [panel, zen, addOpen, uiActor]);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [panel, railOpen, zen, addOpen, uiActor]);
 
   const leaveProject = () => {
     setAddOpen(false);
