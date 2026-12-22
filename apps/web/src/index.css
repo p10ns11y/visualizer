@@ -1190,10 +1190,13 @@
       .help-icon,
       .HintViewer,
       .mobile-misc-tools-container
-    ),
-  &[data-readonly="true"] footer,
-  & footer:not(:has(button:not(.main-menu-trigger, .help-icon))) {
+    ) {
     display: none;
+  }
+
+  &[data-readonly="true"] .excalidraw :is(footer, .App-bottom-bar, .layer-ui__wrapper__footer),
+  & .excalidraw .App-bottom-bar:not(:has(.App-toolbar__extra-tools-trigger, .undo-redo-buttons, .zoom-actions)) {
+    display: none !important;
   }
 }
 /* Excalidraw, painted with the shadcn tokens. Dialogs (Mermaid, image export) render outside .canvas-host,
