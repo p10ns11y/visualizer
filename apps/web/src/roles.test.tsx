@@ -155,7 +155,10 @@ describe("tablet canvas", () => {
   it("opens at a readable zoom that fills the width, with the pen on", () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 820 });
     vi.stubGlobal("matchMedia", media(["(pointer: coarse)"]));
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
+    sessionStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({ ...seeded(), activeSheet: "freehand-1", freehand: [{ id: "freehand-1", title: "Freehand" }] }),
+    );
     render(<App />);
     const canvas = screen.getByTestId("canvas");
     expect(canvas.dataset.fitWidth).toBe("true");
@@ -165,7 +168,10 @@ describe("tablet canvas", () => {
   it("keeps the full canvas in split view, where the layout is narrow", () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 680 });
     vi.stubGlobal("matchMedia", media(["(pointer: coarse)", "(max-width: 720px)"]));
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
+    sessionStorage.setItem(
+      SESSION_KEY,
+      JSON.stringify({ ...seeded(), activeSheet: "freehand-1", freehand: [{ id: "freehand-1", title: "Freehand" }] }),
+    );
     render(<App />);
     expect(screen.getByTestId("canvas").dataset.readOnly).not.toBe("true");
   });

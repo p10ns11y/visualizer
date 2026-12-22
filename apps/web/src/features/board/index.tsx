@@ -2,6 +2,7 @@ import {
   SESSION_KEY,
   TYPE_LABEL,
   applyOp,
+  applySheet,
   confirmLine,
   emptySnapshot,
   needsConfirm,
@@ -9,6 +10,7 @@ import {
   saidOf,
   startPhase,
   type ArchifyLiteSpec,
+  type ElyxStatus,
   type Flow,
   type OpCall,
   type Phase,
@@ -29,6 +31,7 @@ import {
   type Project,
 } from "@/lib/storage";
 import { useMachineActor } from "@/lib/actor";
+import { fetchElyxStatus } from "@/lib/elyxClient";
 import { useVoiceCommands, type VoiceCommands } from "@/lib/use-voice";
 import { registerBoardTools } from "@/lib/webmcp";
 import type { FeatureDef } from "@/shell/registry";
@@ -88,6 +91,11 @@ export type BoardState = {
   diagramActor: Actor<typeof diagramCanvasMachine>;
   htmlBlobs: Record<string, string>;
   setHtmlBlob: (sheet: string, fileId: string | null) => void;
+  elyxStatus: ElyxStatus;
+  elyxFile: string;
+  elyxRef?: string;
+  elyxTheme?: "light" | "dark";
+  setElyxFile: (file: string) => void;
 };
 
 const STAGE: Record<Phase | Flow, string> = {
@@ -122,6 +130,11 @@ export function useBoardSlice() {
   const [addOpen, setAddOpen] = useState(false);
   const [diagramSpecs, setDiagramSpecs] = useState<Record<string, ArchifyLiteSpec>>({});
   const [htmlBlobs, setHtmlBlobs] = useState<Record<string, string>>({});
+  const [elyxStatus, setElyxStatus] = useState<ElyxStatus>({ status: "off" });
+  const [elyxFile, setElyxFile] = useState<string>("");
+  const [elyxRef, setElyxRef] = useState<string | undefined>(undefined);
+  const [elyxTheme, setElyxTheme] = useState<"light" | "dark" | undefined>(undefined);
+  const elyxProbedRef = useRef(false);
   const [agentAsk, setAgentAsk] = useState<{ sentence: string; answer: (yes: boolean) => void } | null>(null);
   const [projects, setProjects] = useState<Project[]>(() => loadProjects(localStorage));
   const [projectId, setProjectId] = useState<string | undefined>(
@@ -178,13 +191,13 @@ export function useBoardSlice() {
   const uiSnap = uiActor.current.getSnapshot();
   const railOpen = uiSnap.context.railOpen;
   const toggleRail = () => {
-    const nextOpen = !uiActor.current.getSnapshot().context.railOpen;
+    uiActor.current.send({ type: "TOGGLE_RAIL" });
+    const nextOpen = uiActor.current.getSnapshot().context.railOpen;
     try {
       localStorage.setItem(COLLAPSED_KEY, nextOpen ? "0" : "1");
     } catch {
       // ignore storage failure in private mode
     }
-    uiActor.current.send({ type: "TOGGLE_RAIL" });
   };
   const zen = uiSnap.matches("zenQuiet") || uiSnap.matches("zenListening");
   const zenListening = uiSnap.matches("zenListening");
@@ -264,6 +277,26 @@ export function useBoardSlice() {
     });
   };
 
+  useEffect(() => {
+    if (!state.type || elyxProbedRef.current) return;
+    const controller = new AbortController();
+    void fetchElyxStatus({ signal: controller.signal }).then((next) => {
+      if (controller.signal.aborted) return;
+      elyxProbedRef.current = true;
+      setElyxStatus(next);
+      if (next.status === "ready" && next.files && next.files.length > 0) {
+        const preferred =
+          next.files.find((f) => /\/screens\/.*landing/i.test(f)) ??
+          next.files.find((f) => /\/screens\//i.test(f)) ??
+          next.files.find((f) => /(?:^|\/)(?:index|app)\.elyx$/i.test(f)) ??
+          next.files[0] ??
+          "";
+        setElyxFile((cur) => (cur && next.files?.includes(cur) ? cur : preferred));
+      }
+    });
+    return () => controller.abort();
+  }, [state.type]);
+
   useEffect(
     () =>
       registerBoardTools({
@@ -300,6 +333,24 @@ export function useBoardSlice() {
             diagramActor.current.send({ type: "SET_MODE_VIEW" });
             setStatus(`Browser agent: Rendered ${spec.title} on ${sheet}.`);
           }
+        },
+        renderElyx: ({ file, ref, theme }) => {
+          setElyxFile(file);
+          setElyxRef(ref);
+          setElyxTheme(theme);
+          setElyxStatus((cur) =>
+            cur.status === "ready"
+              ? { ...cur, files: cur.files?.includes(file) ? cur.files : [...(cur.files ?? []), file] }
+              : { status: "ready", files: [file] },
+          );
+          const before = stateRef.current;
+          if (before.activeSheet !== "app") {
+            const switched = applySheet(before, "app");
+            stateRef.current = switched.state;
+            setState(switched.state);
+          }
+          diagramActor.current.send({ type: "SELECT_SHEET", sheet: "app" });
+          setStatus(`Browser agent: Rendered Elyx ${file}${ref ? ` (#${ref})` : ""}.`);
         },
       }),
     [],
@@ -424,6 +475,11 @@ export function useBoardSlice() {
     diagramActor: diagramActor.current,
     htmlBlobs,
     setHtmlBlob,
+    elyxStatus,
+    elyxFile,
+    elyxRef,
+    elyxTheme,
+    setElyxFile,
   };
 
   const feature: FeatureDef = {
@@ -448,21 +504,21 @@ export function useBoardSlice() {
             >
               <HomeIcon className="size-4 text-phase" />
             </Button>
-          ) : projects.length > 0 ? (
+          ) : (
             <Button
+              ref={toggleRef}
               variant="ghost"
               size="sm"
-              data-gem="pearl"
+              data-gem="sapphire"
               className={PILL}
-              aria-label={railOpen ? "Hide projects" : "Show projects"}
-              aria-expanded={railOpen}
-              onClick={toggleRail}
+              aria-label="Questions"
+              aria-expanded={panel === "questions"}
+              onClick={() => uiActor.current.send({ type: "TOGGLE_QUESTIONS" })}
             >
-              {railOpen ? <PanelLeftCloseIcon /> : <PanelLeftIcon />}
-              <span className="max-sm:hidden">Workspace</span>
-              <span className="text-micro font-mono text-muted-foreground tabular-nums">{projects.length}</span>
+              <PanelRightIcon />
+              <span className="max-sm:hidden">Questions</span>
             </Button>
-          ) : null}
+          )}
           <div
             className="phase-halo flex h-8 min-w-0 items-center gap-1.5 rounded-full border border-phase/55 bg-phase-wash px-3 text-foreground transition-all duration-200 ease-(--ease-gem)"
             data-chrome
@@ -477,36 +533,29 @@ export function useBoardSlice() {
     headerCenter: (ctx) => {
       if (!state.type || zen || ctx.role === "mobile") return null;
       return (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 gap-1.5 rounded-full border border-border/80 bg-card/85 px-3 text-xs text-foreground shadow-xs transition-all duration-200 ease-(--ease-gem) hover:border-phase/55 hover:bg-phase-wash/55"
-          aria-label="Back to the start"
-          title="Start page"
-          onClick={leaveProject}
-        >
-          <HomeIcon className="size-3.5 text-phase" />
-          <span className="max-sm:hidden">Start</span>
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1.5 rounded-full border border-border/80 bg-card/85 px-3 text-xs text-foreground shadow-xs transition-all duration-200 ease-(--ease-gem) hover:border-phase/55 hover:bg-phase-wash/55"
+            aria-label="Back to the start"
+            title="Start page"
+            onClick={leaveProject}
+          >
+            <HomeIcon className="size-3.5 text-phase" />
+            <span className="max-sm:hidden">Start</span>
+          </Button>
+          <Button variant="ghost" size="sm" data-gem="onyx" className={PILL} aria-label="Zen mode" onClick={enterZen}>
+            <Maximize2Icon />
+            <span className="max-sm:hidden">Zen</span>
+          </Button>
+        </div>
       );
     },
     headerEnd: (ctx) => {
       if (!state.type || zen || ctx.role === "mobile") return null;
       return (
         <div className="flex items-center gap-1.5">
-          <Button
-            ref={toggleRef}
-            variant="ghost"
-            size="sm"
-            data-gem="sapphire"
-            className={PILL}
-            aria-label="Questions"
-            aria-expanded={panel === "questions"}
-            onClick={() => uiActor.current.send({ type: "TOGGLE_QUESTIONS" })}
-          >
-            <PanelRightIcon />
-            <span className="max-sm:hidden">Questions</span>
-          </Button>
           <Button
             variant="ghost"
             size="sm"
@@ -519,11 +568,24 @@ export function useBoardSlice() {
             <TerminalIcon />
             <span className="max-sm:hidden">Agent</span>
           </Button>
-          <Separator orientation="vertical" className="mx-0.5 h-4 self-center" />
-          <Button variant="ghost" size="sm" data-gem="onyx" className={PILL} aria-label="Zen mode" onClick={enterZen}>
-            <Maximize2Icon />
-            <span className="max-sm:hidden">Zen</span>
-          </Button>
+          {projects.length > 0 ? (
+            <>
+              <Separator orientation="vertical" className="mx-0.5 h-4 self-center" />
+              <Button
+                variant="ghost"
+                size="sm"
+                data-gem="pearl"
+                className={PILL}
+                aria-label={railOpen ? "Hide projects" : "Show projects"}
+                aria-expanded={railOpen}
+                onClick={toggleRail}
+              >
+                {railOpen ? <PanelLeftCloseIcon /> : <PanelLeftIcon />}
+                <span className="max-sm:hidden">Workspace</span>
+                <span className="text-micro font-mono text-muted-foreground tabular-nums">{projects.length}</span>
+              </Button>
+            </>
+          ) : null}
         </div>
       );
     },

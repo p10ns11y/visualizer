@@ -1,14 +1,5 @@
 import * as S from "@p10ns11y/sdk";
-import {
-  EyeIcon,
-  FileTextIcon,
-  MicIcon,
-  Minimize2Icon,
-  PanelRightIcon,
-  PencilIcon,
-  PlusIcon,
-  TerminalIcon,
-} from "lucide-react";
+import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { downloadText, useMedia } from "@/lib/media";
@@ -20,6 +11,7 @@ import { ArchifyLiteCanvas } from "./ArchifyLiteCanvas";
 import { BoardDock } from "./BoardDock";
 import { CanvasPane } from "./CanvasPane";
 import * as C from "./catalog";
+import { ElyxCanvas } from "./ElyxCanvas";
 import { ProjectsSidebar } from "./ProjectsSidebar";
 import type { BoardState } from "./index";
 import { QuestionsSidebar } from "./QuestionsSidebar";
@@ -30,7 +22,7 @@ const pruneFiles = (s: S.Snapshot): S.Snapshot => {
   const files = Object.fromEntries(Object.entries(s.files).filter(([id]) => used.has(id)));
   return Object.keys(files).length === Object.keys(s.files).length ? s : { ...s, files };
 };
-const SHEET_NAMES: Record<string, string> = { system: "System", app: "App Sketch", connections: "Connections" };
+const SHEET_NAMES: Record<string, string> = { app: "Design", system: "System", connections: "Connections" };
 
 export function BoardView({
   board,
@@ -44,6 +36,7 @@ export function BoardView({
   const narrow = useMedia("(max-width: 720px)");
   const [sidebarPx] = useState(() => clamp(Math.round(window.innerWidth * 0.32)));
   const [mobileTab, setMobileTab] = useState<"agent" | "questions" | "notes">("agent");
+  const [confirmRemoveSheet, setConfirmRemoveSheet] = useState<string | null>(null);
 
   if (!state.type) {
     return startFlow.capabilities.profile === "mobile" ? (
@@ -55,7 +48,7 @@ export function BoardView({
 
   const isMobileCompanion = shell.role === "mobile";
   const storageError = board.status.toLowerCase().includes("storage") || board.status.toLowerCase().includes("too big");
-  const sheets = ["system", "app", ...state.freehand.map((s) => s.id)];
+  const sheets = ["app", "system", ...state.freehand.map((s) => s.id)];
   const caption = C.captionFor(state.activeSheet, state.items);
   const notes = state.items.filter(
     (i) => i.sheet === state.activeSheet && i.kind !== "frame" && i.text && !i.text.startsWith("Tweak"),
@@ -199,6 +192,10 @@ export function BoardView({
   const [ink, paper] = [cs.getPropertyValue("--canvas-ink").trim(), cs.getPropertyValue("--canvas-paper").trim()];
   const readOnly = narrow && shell.role !== "tablet";
   const isSystemSheet = state.activeSheet === "system";
+  const isAppSheet = state.activeSheet === "app";
+  const elyxReady = board.elyxStatus?.status === "ready";
+  const elyxFiles = board.elyxStatus?.files ?? [];
+  const activeElyxFile = board.elyxFile || elyxFiles[0] || "";
   const isEditMode = isSystemSheet && !readOnly && board.canvasMode === "edit";
   const canvasProps = {
     sheet: state.activeSheet,
@@ -230,96 +227,6 @@ export function BoardView({
           data-lcv="preview"
           aria-label="Canvas"
         >
-          {!zen ? (
-            <div
-              className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5"
-              title={caption}
-              aria-description={caption}
-            >
-              <div className="flex min-w-0 flex-wrap items-center gap-1">
-                {sheets.map((sheet) => (
-                  <UI.Button
-                    key={sheet}
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
-                    aria-pressed={state.activeSheet === sheet}
-                    onClick={() => {
-                      board.selectSheet(sheet);
-                      commit(S.applySheet(state, sheet));
-                    }}
-                  >
-                    <C.SheetIcon sheet={sheet} />
-                    {SHEET_NAMES[sheet] ?? state.freehand.find((i) => i.id === sheet)?.title}
-                  </UI.Button>
-                ))}
-                <UI.Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-muted-foreground"
-                  aria-label="Add a freehand sheet"
-                  onClick={() => {
-                    const next = S.applyAddSheet(state);
-                    board.selectSheet(next.state.activeSheet);
-                    commit(next);
-                  }}
-                >
-                  <PlusIcon />
-                </UI.Button>
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                {isSystemSheet && !readOnly ? (
-                  <div
-                    role="group"
-                    aria-label="System mode"
-                    className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
-                  >
-                    <UI.Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={!isEditMode}
-                      className={cn(
-                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
-                        !isEditMode
-                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                      onClick={() => board.setCanvasMode("system", "view")}
-                    >
-                      <EyeIcon className="size-3.5" aria-hidden="true" />
-                      <span>View</span>
-                    </UI.Button>
-                    <UI.Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={isEditMode}
-                      className={cn(
-                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
-                        isEditMode
-                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                      onClick={() => board.setCanvasMode("system", "edit")}
-                    >
-                      <PencilIcon className="size-3.5" aria-hidden="true" />
-                      <span>Edit</span>
-                    </UI.Button>
-                  </div>
-                ) : null}
-                {storageError ? (
-                  <UI.StatusPill gem="ruby" dot>
-                    Storage full
-                  </UI.StatusPill>
-                ) : (
-                  <UI.MonoLabel as="span" className="text-muted-foreground">
-                    Saved
-                  </UI.MonoLabel>
-                )}
-              </div>
-            </div>
-          ) : null}
           {isSystemSheet ? (
             <ArchifyLiteCanvas
               spec={board.diagramSpecs[state.activeSheet]}
@@ -328,15 +235,106 @@ export function BoardView({
               sheetId={state.activeSheet}
               diagramActor={board.diagramActor}
               editMode={isEditMode}
+              onModeChange={(mode) => board.setCanvasMode("system", mode)}
               onChangeSpec={(nextSpec) => board.setDiagramSpec("system", nextSpec)}
               htmlBlobId={board.htmlBlobs[state.activeSheet] ?? null}
               onClearHtmlBlob={() => board.setHtmlBlob(state.activeSheet, null)}
               onStatus={board.setStatus}
               readOnly={readOnly}
             />
+          ) : isAppSheet ? (
+            elyxReady && activeElyxFile.length > 0 ? (
+              <ElyxCanvas
+                files={elyxFiles}
+                activeFile={activeElyxFile}
+                activeRef={board.elyxRef}
+                appearance={shell.appearance}
+                themeOverride={board.elyxTheme}
+                zen={zen}
+                onSelectFile={board.setElyxFile}
+                onStatus={board.setStatus}
+                onAnnotateInSketch={({ file, dataURL, width, height }) => {
+                  const stamp = Date.now();
+                  const fileId = `elyx-ref-${stamp}`;
+                  const maxW = Math.min(Math.max(width, 200), 960);
+                  const scaledH = Math.max(120, Math.round((height / Math.max(width, 1)) * maxW));
+                  let createdSheet = "";
+                  setState((cur) => {
+                    const added = S.applyAddSheet(cur).state;
+                    createdSheet = added.activeSheet;
+                    const withFile: S.Snapshot = {
+                      ...added,
+                      files: {
+                        ...added.files,
+                        [fileId]: { mimeType: "image/png", dataURL },
+                      },
+                    };
+                    const nextItem: S.SheetItem = {
+                      id: `elyx-img-${stamp}`,
+                      sheet: createdSheet,
+                      kind: "image",
+                      file: fileId,
+                      text: file,
+                      x: 40,
+                      y: 40,
+                      w: maxW,
+                      h: scaledH,
+                    };
+                    const updated = S.applySetItems(withFile, createdSheet, [nextItem]).state;
+                    return { ...updated, revision: updated.revision + 1 };
+                  });
+                  if (createdSheet) board.selectSheet(createdSheet);
+                }}
+              />
+            ) : (
+              <div
+                className="flex min-h-0 flex-1 items-center justify-center p-6"
+                data-slot="elyx-empty"
+                aria-label="Design Elyx setup"
+              >
+                <UI.Empty className="max-w-md rounded-2xl border border-dashed border-border bg-background/50 py-10">
+                  <UI.EmptyHeader>
+                    <UI.EmptyTitle className="type-display text-lg">Design with Elyx</UI.EmptyTitle>
+                    <UI.EmptyDescription>
+                      {board.elyxStatus?.status === "no-files"
+                        ? "No .elyx screens found in this workspace yet. Ask the Agent below to generate a .elyx screen for your prompt, view your System diagram, or open a freehand sketch."
+                        : "Install @elyx-design/cli and add a .elyx file to preview live screens here, or jump to your System diagram or a freehand sketch."}
+                    </UI.EmptyDescription>
+                  </UI.EmptyHeader>
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <UI.Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={() => {
+                        board.selectSheet("system");
+                        commit(S.applySheet(state, "system"));
+                      }}
+                    >
+                      <span>Open System diagram</span>
+                    </UI.Button>
+                    <UI.Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="gap-1.5"
+                      onClick={() => {
+                        const next = S.applyAddSheet(state);
+                        board.selectSheet(next.state.activeSheet);
+                        commit(next);
+                      }}
+                    >
+                      <PlusIcon className="size-3.5" aria-hidden="true" />
+                      <span>Open freehand sketch</span>
+                    </UI.Button>
+                  </div>
+                </UI.Empty>
+              </div>
+            )
           ) : readOnly ? (
             <div className="flex min-h-0 flex-1 flex-col">
-              <CanvasPane {...canvasProps} readOnly onItems={() => {}} />
+              <CanvasPane key={state.activeSheet} {...canvasProps} readOnly onItems={() => {}} />
               <ul
                 className="grid max-h-40 shrink-0 content-start gap-2 overflow-auto border-t p-3 text-sm"
                 aria-label="Notes on this sheet"
@@ -353,6 +351,7 @@ export function BoardView({
             </div>
           ) : (
             <CanvasPane
+              key={state.activeSheet}
               {...canvasProps}
               penMode={shell.role === "tablet"}
               fitWidth={shell.role === "tablet"}
@@ -387,9 +386,159 @@ export function BoardView({
               }}
             />
           )}
+          {!zen ? (
+            <div
+              className="flex flex-wrap items-center justify-end gap-3 border-t px-3 py-1.5"
+              title={caption}
+              aria-description={caption}
+            >
+              <div className="flex min-w-0 flex-wrap items-center gap-1">
+                {sheets.map((sheet) => {
+                  const freehandEntry = state.freehand.find((i) => i.id === sheet);
+                  const sheetTitle = SHEET_NAMES[sheet] ?? freehandEntry?.title ?? sheet;
+                  const isActive = state.activeSheet === sheet;
+                  if (!freehandEntry) {
+                    return (
+                      <UI.Button
+                        key={sheet}
+                        variant="ghost"
+                        size="sm"
+                        className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          board.selectSheet(sheet);
+                          commit(S.applySheet(state, sheet));
+                        }}
+                      >
+                        <C.SheetIcon sheet={sheet} />
+                        {sheetTitle}
+                      </UI.Button>
+                    );
+                  }
+                  return (
+                    <div
+                      key={sheet}
+                      className={cn(
+                        "inline-flex items-center rounded-lg pr-1 transition-colors duration-200 ease-(--ease-gem)",
+                        isActive && "bg-phase-wash ring-1 ring-phase/40",
+                      )}
+                    >
+                      <UI.Button
+                        variant="ghost"
+                        size="sm"
+                        className={cn("text-muted-foreground hover:bg-transparent", isActive && "text-foreground")}
+                        aria-pressed={isActive}
+                        onClick={() => {
+                          board.selectSheet(sheet);
+                          commit(S.applySheet(state, sheet));
+                        }}
+                      >
+                        <C.SheetIcon sheet={sheet} />
+                        {sheetTitle}
+                      </UI.Button>
+                      <UI.Popover
+                        open={confirmRemoveSheet === sheet}
+                        onOpenChange={(open) => setConfirmRemoveSheet(open ? sheet : null)}
+                      >
+                        <UI.PopoverTrigger
+                          type="button"
+                          aria-label={`Remove ${sheetTitle}`}
+                          className="inline-flex size-5 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                          <XIcon className="size-3" aria-hidden="true" />
+                        </UI.PopoverTrigger>
+                        <UI.PopoverContent
+                          side="top"
+                          align="end"
+                          sideOffset={8}
+                          className="z-50 flex w-60 flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-lg"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="grid gap-0.5">
+                              <span className="text-xs font-semibold text-foreground">Remove {sheetTitle}?</span>
+                              <span className="text-xs text-muted-foreground">
+                                Drawings on this sheet will be deleted.
+                              </span>
+                            </div>
+                            <UI.Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-6 shrink-0 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                              aria-label="Cancel remove sheet"
+                              onClick={() => setConfirmRemoveSheet(null)}
+                            >
+                              <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">
+                                Esc
+                              </kbd>
+                              <XIcon className="size-3" aria-hidden="true" />
+                            </UI.Button>
+                          </div>
+                          <div className="flex items-center justify-end gap-1.5">
+                            <UI.Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 px-2.5 text-xs"
+                              onClick={() => setConfirmRemoveSheet(null)}
+                            >
+                              Cancel
+                            </UI.Button>
+                            <UI.Button
+                              type="button"
+                              variant="destructive"
+                              size="sm"
+                              className="h-7 px-2.5 text-xs"
+                              onClick={() => {
+                                const removed = S.applyRemoveSheet(state, sheet);
+                                const pruned = { ...removed, state: pruneFiles(removed.state) };
+                                if (state.activeSheet === sheet) {
+                                  board.selectSheet(pruned.state.activeSheet);
+                                }
+                                commit(pruned);
+                                setConfirmRemoveSheet(null);
+                                board.setStatus(`Removed ${sheetTitle}.`);
+                              }}
+                            >
+                              Remove
+                            </UI.Button>
+                          </div>
+                        </UI.PopoverContent>
+                      </UI.Popover>
+                    </div>
+                  );
+                })}
+                <UI.Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-muted-foreground"
+                  aria-label="Add a freehand sheet"
+                  onClick={() => {
+                    const next = S.applyAddSheet(state);
+                    board.selectSheet(next.state.activeSheet);
+                    commit(next);
+                  }}
+                >
+                  <PlusIcon />
+                </UI.Button>
+              </div>
+              <span className="h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                {storageError ? (
+                  <UI.StatusPill gem="ruby" dot>
+                    Storage full
+                  </UI.StatusPill>
+                ) : (
+                  <UI.MonoLabel as="span" className="text-muted-foreground">
+                    Saved
+                  </UI.MonoLabel>
+                )}
+              </div>
+            </div>
+          ) : null}
         </section>
         {!zen && board.projects.length > 0 && board.railOpen && !full ? (
-          <div className="pointer-events-auto absolute inset-y-3 left-3 z-40 flex max-md:inset-2">
+          <div className="pointer-events-auto absolute inset-y-3 right-3 z-40 flex max-md:inset-2">
             <ProjectsSidebar
               projects={board.projects}
               activeId={board.projectId}
@@ -410,17 +559,23 @@ export function BoardView({
         {!zen && sidebarOpen ? (
           <div
             className={cn(
-              "sidebar-drawer anim-drawer-right pointer-events-auto z-40 flex min-h-0 shrink-0",
-              full ? "min-w-0 flex-1" : "absolute inset-y-3 right-3 max-md:inset-2",
+              "sidebar-drawer pointer-events-auto z-40 flex min-h-0 shrink-0",
+              agentOpen ? "anim-drawer-right" : "anim-drawer-left",
+              full
+                ? "min-w-0 flex-1"
+                : agentOpen
+                  ? "absolute inset-y-3 right-3 max-md:inset-2"
+                  : "absolute inset-y-3 left-3 max-md:inset-2",
             )}
             style={{ width: narrow || full ? undefined : sidebarPx }}
           >
             {agentOpen ? (
-              shell.renderAgent({ full: agentFull, onFull: setAgentFull })
+              shell.renderAgent({ full: agentFull, onFull: setAgentFull, onClose: board.closeInspector })
             ) : (
               <QuestionsSidebar
                 state={state}
                 commit={commit}
+                onClose={board.closeInspector}
                 onClear={() => {
                   board.leaveProject();
                   board.setUndo(state);
@@ -441,7 +596,7 @@ export function BoardView({
           <>
             <div
               data-gem={zenListening ? "rosequartz" : "onyx"}
-              className="gem-halo pointer-events-auto absolute top-4 right-4 z-50 flex items-center gap-1.5 rounded-full border border-gem/45 bg-card/90 p-1 shadow-md backdrop-blur transition-all duration-200 ease-(--ease-gem)"
+              className="gem-halo pointer-events-auto absolute bottom-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-gem/45 bg-card/90 p-1 shadow-md backdrop-blur transition-all duration-200 ease-(--ease-gem)"
             >
               <UI.Button
                 variant={zenListening ? "default" : "ghost"}
@@ -470,7 +625,7 @@ export function BoardView({
                 role="status"
                 aria-live="polite"
                 data-gem="rosequartz"
-                className="gem-halo pointer-events-none absolute bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gem/60 bg-gem-wash/95 px-4 py-2 font-mono text-xs text-foreground shadow-md backdrop-blur"
+                className="gem-halo pointer-events-none absolute bottom-16 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gem/60 bg-gem-wash/95 px-4 py-2 font-mono text-xs text-foreground shadow-md backdrop-blur"
               >
                 <span className="anim-breathe size-2.5 rounded-full bg-gem" aria-hidden="true" />
                 <span>Listening…</span>

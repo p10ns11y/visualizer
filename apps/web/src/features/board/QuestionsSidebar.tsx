@@ -106,9 +106,10 @@ type Props = {
   onClear: () => void;
   onCopy: (text: string) => void;
   onDownload: (filename: string, text: string) => void;
+  onClose?: () => void;
 };
 
-export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload }: Props) {
+export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, onClose }: Props) {
   const count = S.progress(state);
   const open = S.openIds(state);
   const qId = state.flow === "composing" ? S.nextQuestion(state) : undefined;
@@ -149,9 +150,23 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload }:
       aria-label="Questions"
     >
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
-        <p className="type-mono-num text-xs text-muted-foreground" data-lcv="must-show">
-          {count.answered} of {count.total} answered
-        </p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="type-mono-num text-xs text-muted-foreground" data-lcv="must-show">
+            {count.answered} of {count.total} answered
+          </p>
+          {onClose ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
+              aria-label="Close questions"
+              onClick={onClose}
+            >
+              <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+              <XIcon className="size-3.5" aria-hidden="true" />
+            </Button>
+          ) : null}
+        </div>
         {q ? (
           <section className="grid gap-4">
             <h2 className="type-display text-2xl" data-lcv="must-show">

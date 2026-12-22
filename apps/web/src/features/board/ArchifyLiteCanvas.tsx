@@ -22,9 +22,11 @@ import {
   ChevronDownIcon,
   CopyIcon,
   DownloadIcon,
+  EyeIcon,
   FileCodeIcon,
   LayersIcon,
   MinusIcon,
+  PencilIcon,
   PlusIcon,
   RotateCcwIcon,
   RouteIcon,
@@ -330,6 +332,7 @@ export type ArchifyLiteCanvasProps = {
   sheetId: string;
   diagramActor?: Actor<typeof diagramCanvasMachine>;
   editMode?: boolean;
+  onModeChange?: (mode: "view" | "edit") => void;
   onChangeSpec?: (spec: ArchifyLiteSpec) => void;
   htmlBlobId?: string | null;
   onClearHtmlBlob?: () => void;
@@ -345,6 +348,7 @@ export function ArchifyLiteCanvas({
   sheetId,
   diagramActor,
   editMode,
+  onModeChange,
   onChangeSpec,
   htmlBlobId = null,
   onClearHtmlBlob,
@@ -650,158 +654,48 @@ export function ArchifyLiteCanvas({
       )}
       style={{ backgroundColor: "var(--diagram-bg)" }}
     >
-      {/* Top floating HUD: depth + Still|Live + Visual Identity popover + budget | zoom + Export popover */}
+      {/* Top floating HUD: Semantic Lens legend (left) | zoom + Export popover (right) */}
       <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2">
-        <div
-          className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border px-2 py-1 shadow-soft backdrop-blur"
-          style={{
-            backgroundColor: "var(--diagram-toolbar-bg)",
-            borderColor: "var(--diagram-toolbar-border)",
-            color: "var(--diagram-toolbar-text)",
-          }}
-        >
-          <Badge variant="secondary" className="font-mono text-xs uppercase">
-            {depth}
-          </Badge>
-          <MonoLabel as="span" className="tabular-nums opacity-75">
-            {Math.round(zoom * 100)}%
-          </MonoLabel>
-
-          {/* Segmented Still | Live toggle */}
+        {presentRoles.length > 1 && !htmlBlob ? (
           <div
             role="group"
-            aria-label="Motion mode"
-            className="flex items-center gap-0.5 rounded-lg border border-border/70 bg-muted/60 p-0.5"
+            aria-label="Semantic role filter"
+            data-role-lens="true"
+            className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-soft backdrop-blur"
+            style={{
+              backgroundColor: "var(--diagram-toolbar-bg)",
+              borderColor: "var(--diagram-toolbar-border)",
+              color: "var(--diagram-toolbar-text)",
+            }}
           >
-            <Button
-              type="button"
-              variant={motion === "still" ? "secondary" : "ghost"}
-              size="sm"
-              aria-pressed={motion === "still"}
-              aria-label="Switch motion to Still"
-              className="h-6 px-2 text-xs"
-              onClick={() => setMotionMode("still")}
-            >
-              Still
-            </Button>
-            <Button
-              type="button"
-              variant={motion === "live" ? "secondary" : "ghost"}
-              size="sm"
-              aria-pressed={motion === "live"}
-              aria-label="Switch motion to Live"
-              className="h-6 gap-1.5 px-2 text-xs"
-              onClick={() => setMotionMode("live")}
-            >
-              <span
-                aria-hidden="true"
-                className={cn("size-1.5 rounded-full", motion === "live" ? "anim-breathe" : "opacity-40")}
-                style={{ backgroundColor: "var(--diagram-arrow-emphasis)" }}
-              />
-              <span>Live</span>
-            </Button>
+            {presentRoles.map((role) => {
+              const active = roleLens === role;
+              const palette = roleToken(role);
+              return (
+                <Button
+                  key={role}
+                  type="button"
+                  variant={active ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={active}
+                  aria-label={`Filter role: ${role}`}
+                  data-role-pill={role}
+                  className="h-6 gap-1.5 px-2 font-mono text-xs"
+                  onClick={() => actor.send({ type: "TOGGLE_ROLE_LENS", role })}
+                >
+                  <span
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: palette.stroke }}
+                    aria-hidden="true"
+                  />
+                  <span>{role}</span>
+                </Button>
+              );
+            })}
           </div>
-
-          {/* Visual Identity Preset Dropdown */}
-          <Popover
-            open={presetMenuOpen}
-            onOpenChange={(open) => actor.send({ type: open ? "OPEN_PRESET_MENU" : "CLOSE_PRESET_MENU" })}
-          >
-            <PopoverTrigger
-              type="button"
-              aria-label={`Style preset: ${presetOption.label}`}
-              title="Visual identity (S)"
-              data-preset-cycler="true"
-              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
-            >
-              <PresetSwatch preset={activePreset} size="sm" />
-              <span>{presetOption.label}</span>
-              <ChevronDownIcon className="size-3.5 opacity-70" aria-hidden="true" />
-            </PopoverTrigger>
-            <PopoverContent
-              side="bottom"
-              align="start"
-              sideOffset={6}
-              aria-label="Visual identity"
-              className="z-50 flex max-h-[min(72vh,30rem)] w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto rounded-xl border border-border bg-popover p-2.5 text-popover-foreground shadow-lg"
-            >
-              <div className="flex items-center justify-between px-1.5 pt-0.5">
-                <span className="text-xs font-semibold text-foreground">Visual identity</span>
-                <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-                  S
-                </kbd>
-              </div>
-              <div className="flex flex-col gap-0.5">
-                <MonoLabel as="span" className="px-1.5 pt-1 pb-0.5 text-muted-foreground uppercase">
-                  Engineering &amp; Editorial
-                </MonoLabel>
-                {ENGINEERING_PRESETS.map((p) => {
-                  const selected = p.value === activePreset;
-                  return (
-                    <Button
-                      key={p.value}
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={selected}
-                      className={cn(
-                        "h-auto w-full justify-between gap-2 px-2 py-1.5 text-left font-normal",
-                        selected && "bg-accent/70 text-foreground",
-                      )}
-                      onClick={() => selectPreset(p.value)}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <PresetSwatch preset={p.value} />
-                        <span className="flex min-w-0 flex-col">
-                          <span className="text-xs font-medium text-foreground">{p.label}</span>
-                          <span className="truncate text-xs text-muted-foreground">{p.description}</span>
-                        </span>
-                      </span>
-                      {selected ? <CheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" /> : null}
-                    </Button>
-                  );
-                })}
-              </div>
-              <div className="flex flex-col gap-0.5 border-t border-border/70 pt-1.5">
-                <MonoLabel as="span" className="px-1.5 pt-0.5 pb-0.5 text-muted-foreground uppercase">
-                  Hand-Drawn &amp; Illustrated
-                </MonoLabel>
-                {ILLUSTRATED_PRESETS.map((p) => {
-                  const selected = p.value === activePreset;
-                  return (
-                    <Button
-                      key={p.value}
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={selected}
-                      className={cn(
-                        "h-auto w-full justify-between gap-2 px-2 py-1.5 text-left font-normal",
-                        selected && "bg-accent/70 text-foreground",
-                      )}
-                      onClick={() => selectPreset(p.value)}
-                    >
-                      <span className="flex min-w-0 items-center gap-2">
-                        <PresetSwatch preset={p.value} />
-                        <span className="flex min-w-0 flex-col">
-                          <span className="text-xs font-medium text-foreground">{p.label}</span>
-                          <span className="truncate text-xs text-muted-foreground">{p.description}</span>
-                        </span>
-                      </span>
-                      {selected ? <CheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" /> : null}
-                    </Button>
-                  );
-                })}
-              </div>
-            </PopoverContent>
-          </Popover>
-
-          <span data-ir-budget="true" title={`${specBytes} / ${ARCHIFY_LITE_MAX_BYTES} bytes`}>
-            <MonoLabel as="span" className="tabular-nums opacity-75">
-              {specKbLabel}
-            </MonoLabel>
-          </span>
-        </div>
+        ) : (
+          <span />
+        )}
 
         {/* Right HUD: Zoom controls + Export Dropdown */}
         <div
@@ -864,6 +758,20 @@ export function ArchifyLiteCanvas({
               aria-label="Export options"
               className="z-50 flex w-52 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
             >
+              <div className="flex items-center justify-between px-2 py-0.5">
+                <span className="text-xs font-semibold text-foreground">Export</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                  aria-label="Close export menu"
+                  onClick={() => actor.send({ type: "CLOSE_EXPORT_MENU" })}
+                >
+                  <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+                  <XIcon className="size-3" aria-hidden="true" />
+                </Button>
+              </div>
               <Button
                 type="button"
                 variant="ghost"
@@ -908,43 +816,224 @@ export function ArchifyLiteCanvas({
         </div>
       </div>
 
-      {/* Semantic Lens (role filter pills) */}
-      {presentRoles.length > 1 && !htmlBlob ? (
-        <div
-          role="group"
-          aria-label="Semantic role filter"
-          data-role-lens="true"
-          className="pointer-events-auto absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 rounded-xl border p-1 shadow-soft backdrop-blur"
-          style={{
-            backgroundColor: "var(--diagram-toolbar-bg)",
-            borderColor: "var(--diagram-toolbar-border)",
-            color: "var(--diagram-toolbar-text)",
-          }}
-        >
-          {presentRoles.map((role) => {
-            const active = roleLens === role;
-            const palette = roleToken(role);
-            return (
+      {/* Bottom floating HUD: depth + zoom% + Still|Live + Visual Identity + budget (left) | View|Edit separate container (right) */}
+      {!htmlBlob ? (
+        <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2">
+          <div
+            className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border px-2 py-1 shadow-soft backdrop-blur"
+            style={{
+              backgroundColor: "var(--diagram-toolbar-bg)",
+              borderColor: "var(--diagram-toolbar-border)",
+              color: "var(--diagram-toolbar-text)",
+            }}
+          >
+            <Badge variant="secondary" className="font-mono text-xs uppercase">
+              {depth}
+            </Badge>
+            <MonoLabel as="span" className="tabular-nums opacity-75">
+              {Math.round(zoom * 100)}%
+            </MonoLabel>
+
+            {/* Segmented Still | Live toggle */}
+            <div
+              role="group"
+              aria-label="Motion mode"
+              className="flex items-center gap-0.5 rounded-lg border border-border/70 bg-muted/60 p-0.5"
+            >
               <Button
-                key={role}
                 type="button"
-                variant={active ? "secondary" : "ghost"}
+                variant={motion === "still" ? "secondary" : "ghost"}
                 size="sm"
-                aria-pressed={active}
-                aria-label={`Filter role: ${role}`}
-                data-role-pill={role}
-                className="h-6 gap-1.5 px-2 font-mono text-xs"
-                onClick={() => actor.send({ type: "TOGGLE_ROLE_LENS", role })}
+                aria-pressed={motion === "still"}
+                aria-label="Switch motion to Still"
+                className="h-6 px-2 text-xs"
+                onClick={() => setMotionMode("still")}
+              >
+                Still
+              </Button>
+              <Button
+                type="button"
+                variant={motion === "live" ? "secondary" : "ghost"}
+                size="sm"
+                aria-pressed={motion === "live"}
+                aria-label="Switch motion to Live"
+                className="h-6 gap-1.5 px-2 text-xs"
+                onClick={() => setMotionMode("live")}
               >
                 <span
-                  className="size-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: palette.stroke }}
                   aria-hidden="true"
+                  className={cn("size-1.5 rounded-full", motion === "live" ? "anim-breathe" : "opacity-40")}
+                  style={{ backgroundColor: "var(--diagram-arrow-emphasis)" }}
                 />
-                <span>{role}</span>
+                <span>Live</span>
               </Button>
-            );
-          })}
+            </div>
+
+            {/* Visual Identity Preset Dropdown */}
+            <Popover
+              open={presetMenuOpen}
+              onOpenChange={(open) => actor.send({ type: open ? "OPEN_PRESET_MENU" : "CLOSE_PRESET_MENU" })}
+            >
+              <PopoverTrigger
+                type="button"
+                aria-label={`Style preset: ${presetOption.label}`}
+                title="Visual identity (S)"
+                data-preset-cycler="true"
+                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
+              >
+                <PresetSwatch preset={activePreset} size="sm" />
+                <span>{presetOption.label}</span>
+                <ChevronDownIcon className="size-3.5 opacity-70" aria-hidden="true" />
+              </PopoverTrigger>
+              <PopoverContent
+                side="top"
+                align="start"
+                sideOffset={6}
+                aria-label="Visual identity"
+                className="z-50 flex max-h-[min(72vh,30rem)] w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto rounded-xl border border-border bg-popover p-2.5 text-popover-foreground shadow-lg"
+              >
+                <div className="flex items-center justify-between px-1.5 pt-0.5">
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-foreground">Visual identity</span>
+                    <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                      S
+                    </kbd>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                    aria-label="Close visual identity menu"
+                    onClick={() => actor.send({ type: "CLOSE_PRESET_MENU" })}
+                  >
+                    <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+                    <XIcon className="size-3" aria-hidden="true" />
+                  </Button>
+                </div>
+                <div className="flex flex-col gap-0.5">
+                  <MonoLabel as="span" className="px-1.5 pt-1 pb-0.5 text-muted-foreground uppercase">
+                    Engineering &amp; Editorial
+                  </MonoLabel>
+                  {ENGINEERING_PRESETS.map((p) => {
+                    const selected = p.value === activePreset;
+                    return (
+                      <Button
+                        key={p.value}
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-pressed={selected}
+                        className={cn(
+                          "h-auto w-full justify-between gap-2 px-2 py-1.5 text-left font-normal",
+                          selected && "bg-accent/70 text-foreground",
+                        )}
+                        onClick={() => selectPreset(p.value)}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <PresetSwatch preset={p.value} />
+                          <span className="flex min-w-0 flex-col">
+                            <span className="text-xs font-medium text-foreground">{p.label}</span>
+                            <span className="truncate text-xs text-muted-foreground">{p.description}</span>
+                          </span>
+                        </span>
+                        {selected ? <CheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" /> : null}
+                      </Button>
+                    );
+                  })}
+                </div>
+                <div className="flex flex-col gap-0.5 border-t border-border/70 pt-1.5">
+                  <MonoLabel as="span" className="px-1.5 pt-0.5 pb-0.5 text-muted-foreground uppercase">
+                    Hand-Drawn &amp; Illustrated
+                  </MonoLabel>
+                  {ILLUSTRATED_PRESETS.map((p) => {
+                    const selected = p.value === activePreset;
+                    return (
+                      <Button
+                        key={p.value}
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        aria-pressed={selected}
+                        className={cn(
+                          "h-auto w-full justify-between gap-2 px-2 py-1.5 text-left font-normal",
+                          selected && "bg-accent/70 text-foreground",
+                        )}
+                        onClick={() => selectPreset(p.value)}
+                      >
+                        <span className="flex min-w-0 items-center gap-2">
+                          <PresetSwatch preset={p.value} />
+                          <span className="flex min-w-0 flex-col">
+                            <span className="text-xs font-medium text-foreground">{p.label}</span>
+                            <span className="truncate text-xs text-muted-foreground">{p.description}</span>
+                          </span>
+                        </span>
+                        {selected ? <CheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" /> : null}
+                      </Button>
+                    );
+                  })}
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            <span data-ir-budget="true" title={`${specBytes} / ${ARCHIFY_LITE_MAX_BYTES} bytes`}>
+              <MonoLabel as="span" className="tabular-nums opacity-75">
+                {specKbLabel}
+              </MonoLabel>
+            </span>
+          </div>
+
+          {!readOnly ? (
+            <div
+              role="group"
+              aria-label="System mode"
+              className="pointer-events-auto flex items-center gap-0.5 rounded-xl border p-1 shadow-soft backdrop-blur"
+              style={{
+                backgroundColor: "var(--diagram-toolbar-bg)",
+                borderColor: "var(--diagram-toolbar-border)",
+                color: "var(--diagram-toolbar-text)",
+              }}
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-pressed={!isEditMode}
+                className={cn(
+                  "h-6 gap-1.5 rounded-lg px-2.5 text-xs transition-all",
+                  !isEditMode
+                    ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                onClick={() => {
+                  actor.send({ type: "SET_MODE_VIEW" });
+                  onModeChange?.("view");
+                }}
+              >
+                <EyeIcon className="size-3.5" aria-hidden="true" />
+                <span>View</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-pressed={isEditMode}
+                className={cn(
+                  "h-6 gap-1.5 rounded-lg px-2.5 text-xs transition-all",
+                  isEditMode
+                    ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+                onClick={() => {
+                  actor.send({ type: "SET_MODE_EDIT" });
+                  onModeChange?.("edit");
+                }}
+              >
+                <PencilIcon className="size-3.5" aria-hidden="true" />
+                <span>Edit</span>
+              </Button>
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -1490,11 +1579,13 @@ export function ArchifyLiteCanvas({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                size="sm"
+                className="h-6 shrink-0 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
                 aria-label="Done editing node"
                 onClick={() => actor.send({ type: "CLOSE_PASSPORT" })}
               >
-                <XIcon className="size-3.5" />
+                <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+                <XIcon className="size-3" aria-hidden="true" />
               </Button>
             </CardHeader>
             <CardContent className="flex flex-col gap-2.5 px-4 py-0 text-xs">
@@ -1603,11 +1694,13 @@ export function ArchifyLiteCanvas({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                size="sm"
+                className="h-6 shrink-0 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
                 aria-label="Close passport"
                 onClick={() => actor.send({ type: "CLOSE_PASSPORT" })}
               >
-                <XIcon className="size-3.5" />
+                <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+                <XIcon className="size-3" aria-hidden="true" />
               </Button>
             </CardHeader>
             <CardContent className="flex flex-col gap-2.5 px-4 py-0 text-xs">

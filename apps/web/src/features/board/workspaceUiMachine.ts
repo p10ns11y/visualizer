@@ -53,26 +53,29 @@ export const workspaceUiMachine = setup({
   states: {
     chrome: {
       on: {
-        TOGGLE_RAIL: ({ context }) => ({ context: { railOpen: !context.railOpen } }),
-        OPEN_QUESTIONS: { context: { inspector: "questions" as InspectorMode } },
-        TOGGLE_QUESTIONS: ({ context }) => ({
-          context: { inspector: (context.inspector === "questions" ? "closed" : "questions") as InspectorMode },
+        TOGGLE_RAIL: ({ context }) => ({
+          context:
+            context.inspector !== "closed"
+              ? { railOpen: true, inspector: "closed" as InspectorMode }
+              : { railOpen: !context.railOpen },
         }),
-        OPEN_AGENT: { context: { inspector: "agent" as InspectorMode } },
-        TOGGLE_AGENT: ({ context }) => ({
-          context: {
-            inspector: (context.inspector === "agent" || context.inspector === "agentExpanded"
-              ? "closed"
-              : "agent") as InspectorMode,
-          },
-        }),
+        OPEN_QUESTIONS: { context: { inspector: "questions" as InspectorMode, railOpen: false } },
+        TOGGLE_QUESTIONS: ({ context }) =>
+          context.inspector === "questions"
+            ? { context: { inspector: "closed" as InspectorMode } }
+            : { context: { inspector: "questions" as InspectorMode, railOpen: false } },
+        OPEN_AGENT: { context: { inspector: "agent" as InspectorMode, railOpen: false } },
+        TOGGLE_AGENT: ({ context }) =>
+          context.inspector === "agent" || context.inspector === "agentExpanded"
+            ? { context: { inspector: "closed" as InspectorMode } }
+            : { context: { inspector: "agent" as InspectorMode, railOpen: false } },
         EXPAND_AGENT: ({ context }) =>
           context.inspector === "agent" ? { context: { inspector: "agentExpanded" as InspectorMode } } : undefined,
         SHRINK_AGENT: ({ context }) =>
           context.inspector === "agentExpanded" ? { context: { inspector: "agent" as InspectorMode } } : undefined,
         CLOSE_INSPECTOR: { context: { inspector: "closed" as InspectorMode } },
-        ESCAPE: { context: { inspector: "closed" as InspectorMode } },
-        ENTER_ZEN: { target: "zenQuiet", context: { inspector: "closed" as InspectorMode } },
+        ESCAPE: { context: { inspector: "closed" as InspectorMode, railOpen: false } },
+        ENTER_ZEN: { target: "zenQuiet", context: { inspector: "closed" as InspectorMode, railOpen: false } },
         RESET: { context: { inspector: "closed" as InspectorMode } },
       },
     },

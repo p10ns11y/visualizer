@@ -16,12 +16,41 @@ import {
 
 export type DiagramRenderTarget = "svg" | "excalidraw" | "html";
 
+export type ElyxRenderRequest = {
+  file: string;
+  ref?: string;
+  theme?: "light" | "dark";
+};
+
 export type BoardBridge = {
   read: () => Snapshot;
   apply: (next: Snapshot, previous: Snapshot, said: string) => void;
   ask: (sentence: string, signal?: AbortSignal) => Promise<boolean>;
   renderDiagram?: (spec: ArchifyLiteSpec, sheet: string, target: DiagramRenderTarget) => void;
+  renderElyx?: (request: ElyxRenderRequest) => void;
 };
+
+function isValidElyxPath(value: unknown): value is string {
+  if (typeof value !== "string") return false;
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed !== value) return false;
+  if (trimmed.includes("\0") || trimmed.startsWith("-") || trimmed.startsWith("/") || trimmed.startsWith("\\")) {
+    return false;
+  }
+  if (/^[A-Za-z]:[/\\]/.test(trimmed)) return false;
+  if (trimmed.split(/[/\\]/).includes("..")) return false;
+  return trimmed.endsWith(".elyx");
+}
+
+function isSafeElyxRef(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 256 &&
+    !value.startsWith("-") &&
+    !value.includes("\0")
+  );
+}
 
 export type BoardTool = {
   name: string;
@@ -103,6 +132,47 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
           nodeCount: validSpec.nodes.length,
           edgeCount: validSpec.edges.length,
         };
+      },
+    },
+    {
+      name: "board_elyx_render",
+      description:
+        "Switch App Sketch to Elyx view and render a workspace .elyx design file (optional ref and light/dark theme).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          file: { type: "string", description: "Workspace-relative path ending with .elyx." },
+          ref: { type: "string", description: "Optional symbol or layer ref to render." },
+          theme: { type: "string", enum: ["light", "dark"], description: "Optional appearance theme." },
+        },
+        required: ["file"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: true },
+      execute: async (input) => {
+        if (!input || typeof input !== "object" || Array.isArray(input)) {
+          return { ok: false, error: "Input must be an object with a file field." };
+        }
+        const rec = input as Record<string, unknown>;
+        if (!isValidElyxPath(rec.file)) {
+          return { ok: false, error: "file must be a valid workspace-relative .elyx path." };
+        }
+        let ref: string | undefined;
+        if (rec.ref !== undefined) {
+          if (!isSafeElyxRef(rec.ref)) {
+            return { ok: false, error: "ref must be a non-empty string not starting with '-'." };
+          }
+          ref = rec.ref;
+        }
+        let theme: "light" | "dark" | undefined;
+        if (rec.theme !== undefined) {
+          if (rec.theme !== "light" && rec.theme !== "dark") {
+            return { ok: false, error: "theme must be 'light' or 'dark'." };
+          }
+          theme = rec.theme;
+        }
+        bridge.renderElyx?.({ file: rec.file, ref, theme });
+        return { ok: true, file: rec.file, ref };
       },
     },
     ...opSchemas().map(({ name, description, inputSchema }): BoardTool => {

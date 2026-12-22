@@ -4,7 +4,12 @@ import type { Role } from "@/lib/media";
 import type { Project } from "@/lib/storage";
 
 export type FeatureId = "board" | "history" | "runner" | "settings";
-export type AgentSlot = (p: { full: boolean; onFull: (v: boolean) => void; backLabel?: string }) => ReactNode;
+export type AgentSlot = (p: {
+  full: boolean;
+  onFull: (v: boolean) => void;
+  onClose?: () => void;
+  backLabel?: string;
+}) => ReactNode;
 
 export type AppContext = {
   state: Snapshot;

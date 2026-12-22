@@ -88,8 +88,8 @@ export const ELYX_RENDER_TIMEOUT_MS = 20_000;
 export const ELYX_DIAGNOSTICS_TIMEOUT_MS = 30_000;
 export const ELYX_MAX_BUFFER_BYTES = 8 * 1024 * 1024;
 export const ELYX_MAX_ACTIVE = 1;
-export const ELYX_MAX_QUEUED = 3;
-export const ELYX_MAX_REQUESTS_PER_MINUTE = 10;
+export const ELYX_MAX_QUEUED = 8;
+export const ELYX_MAX_REQUESTS_PER_MINUTE = 60;
 export const ELYX_RATE_WINDOW_MS = 60_000;
 
 const ALLOWED_SUBCOMMANDS = new Set(["--version", "render", "tree", "css", "tokens", "diagnostics"]);
@@ -104,6 +104,19 @@ export class ElyxError extends Error {
     this.name = "ElyxError";
     this.status = status;
   }
+}
+
+function findElyxProjectRoot(workspaceRoot: string, absFile?: string): string {
+  const resolvedRoot = resolve(workspaceRoot);
+  if (!absFile) return resolvedRoot;
+  let cursor = dirname(absFile);
+  while (cursor.startsWith(resolvedRoot)) {
+    if (existsSync(join(cursor, "elyx.json"))) return cursor;
+    const parent = dirname(cursor);
+    if (parent === cursor) break;
+    cursor = parent;
+  }
+  return resolvedRoot;
 }
 
 function assertReadOnlyArgs(args: readonly string[]): void {
@@ -185,13 +198,17 @@ export function discoverElyxFiles(workspaceRoot: string): string[] {
         walk(full);
       } else if (entry.isFile() && entry.name.endsWith(".elyx")) {
         const rel = relative(resolvedRoot, full);
-        found.push(sep === "\\" ? rel.split("\\").join("/") : rel);
+        const normalized = sep === "\\" ? rel.split("\\").join("/") : rel;
+        if (/(?:^|\/)tokens\//i.test(normalized)) continue;
+        found.push(normalized);
       }
     }
   }
 
   walk(resolvedRoot);
-  found.sort();
+  const rank = (file: string) =>
+    /\/screens\//i.test(file) ? 0 : /(?:^|\/)(?:index|app)\.elyx$/i.test(file) ? 1 : /\/blocks\//i.test(file) ? 2 : 3;
+  found.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
   return found;
 }
 
@@ -367,7 +384,7 @@ export class ElyxAdapter {
       this.requestTimestamps.shift();
     }
     if (this.requestTimestamps.length >= this.maxRequestsPerMinute) {
-      throw new ElyxError(429, "Elyx rate limit exceeded (max 10 requests per minute)");
+      throw new ElyxError(429, `Elyx rate limit exceeded (max ${this.maxRequestsPerMinute} requests per minute)`);
     }
 
     if (this.active >= this.maxActive) {
@@ -395,10 +412,10 @@ export class ElyxAdapter {
     }
   }
 
-  private async invokeCli(args: readonly string[], timeoutMs: number): Promise<ElyxExecResult> {
+  private async invokeCli(args: readonly string[], timeoutMs: number, absFile?: string): Promise<ElyxExecResult> {
     assertReadOnlyArgs(args);
     return this.exec(this.binary, args, {
-      cwd: this.workspaceRoot,
+      cwd: findElyxProjectRoot(this.workspaceRoot, absFile),
       timeoutMs,
       maxBuffer: this.maxBufferBytes,
     });
@@ -409,15 +426,27 @@ export class ElyxAdapter {
     if (params.ref !== undefined) assertSafeArgValue("ref", params.ref);
     if (params.theme !== undefined) assertSafeArgValue("theme", params.theme);
 
-    const args: string[] = ["render", absFile];
+    const args: string[] = ["render", absFile, "--no-annotations", "--scale", "2", "--max-size", "2880"];
     if (params.ref !== undefined) args.push("--ref", params.ref);
-    if (params.theme !== undefined) args.push("--context", params.theme);
+    const contextArg =
+      params.theme !== undefined ? (params.theme.includes("=") ? params.theme : `theme=${params.theme}`) : undefined;
+    if (contextArg !== undefined) args.push("--context", contextArg);
     args.push("--output", "-");
 
     return this.runLimited(async () => {
-      const result = await this.invokeCli(args, this.renderTimeoutMs);
+      let result = await this.invokeCli(args, this.renderTimeoutMs, absFile);
       if (result.errorCode === "ENOENT") {
         throw new ElyxError(409, "Elyx CLI binary not found");
+      }
+      // Retry without --context if the document does not define a matching theme context axis.
+      if (result.exitCode !== 0 && contextArg !== undefined) {
+        const fallbackArgs: string[] = ["render", absFile, "--no-annotations", "--scale", "2", "--max-size", "2880"];
+        if (params.ref !== undefined) fallbackArgs.push("--ref", params.ref);
+        fallbackArgs.push("--output", "-");
+        const fallbackResult = await this.invokeCli(fallbackArgs, this.renderTimeoutMs, absFile);
+        if (fallbackResult.exitCode === 0 && fallbackResult.stdout.length > 0) {
+          result = fallbackResult;
+        }
       }
       if (result.exitCode !== 0 || result.stdout.length === 0) {
         throw new ElyxError(422, formatCliError(result, "Elyx render failed"));
@@ -441,10 +470,10 @@ export class ElyxAdapter {
 
     const args: string[] = ["tree", absFile];
     if (params.ref !== undefined) args.push("--ref", params.ref);
-    args.push("--depth", depth, "--json");
+    args.push("--depth", depth);
 
     return this.runLimited(async () => {
-      const result = await this.invokeCli(args, this.renderTimeoutMs);
+      const result = await this.invokeCli(args, this.renderTimeoutMs, absFile);
       if (result.errorCode === "ENOENT") {
         throw new ElyxError(409, "Elyx CLI binary not found");
       }
@@ -468,7 +497,7 @@ export class ElyxAdapter {
     args.push("--format", "json");
 
     return this.runLimited(async () => {
-      const result = await this.invokeCli(args, this.renderTimeoutMs);
+      const result = await this.invokeCli(args, this.renderTimeoutMs, absFile);
       if (result.errorCode === "ENOENT") {
         throw new ElyxError(409, "Elyx CLI binary not found");
       }
@@ -487,10 +516,9 @@ export class ElyxAdapter {
     const absFile = params.file !== undefined ? resolveElyxFile(this.workspaceRoot, params.file) : undefined;
     const args: string[] = ["diagnostics"];
     if (absFile !== undefined) args.push(absFile);
-    args.push("--json");
 
     return this.runLimited(async () => {
-      const result = await this.invokeCli(args, this.diagnosticsTimeoutMs);
+      const result = await this.invokeCli(args, this.diagnosticsTimeoutMs, absFile);
       if (result.errorCode === "ENOENT") {
         throw new ElyxError(409, "Elyx CLI binary not found");
       }

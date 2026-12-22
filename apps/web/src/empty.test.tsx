@@ -207,7 +207,7 @@ describe("first paint", () => {
     expect(screen.queryByRole("complementary", { name: "Questions" })).toBeNull();
     expect(document.querySelector('[data-archify-canvas="true"]')).not.toBeNull();
     expect(screen.getByRole("button", { name: "System" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "App Sketch" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Design" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Connections" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Questions" }));
     expect(screen.getByText("4 of 4 answered")).toBeTruthy();

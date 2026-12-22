@@ -27,7 +27,7 @@ type RunnerModule = {
   createRunnerRoutes: (
     agents: Record<string, AdapterFactory>,
     log?: (entry: { level: "debug" | "info" | "warn"; msg: string }) => void,
-    catalog?: { harnesses?: () => Promise<readonly HarnessCard[]> },
+    catalog?: { harnesses?: () => Promise<readonly HarnessCard[]>; elyxOptions?: { workspaceRoot?: string } },
   ) => RunnerRoutes;
   harnessCatalog: (probe: HarnessProbe) => () => Promise<HarnessCard[]>;
   harnessFactories: (probe: HarnessProbe) => Record<string, AdapterFactory>;
@@ -42,20 +42,23 @@ function runnerDev() {
       const runner = (await server.ssrLoadModule("@p10ns11y/runner")) as RunnerModule;
       const probe = runner.processProbe();
       const harnesses = runner.harnessCatalog(probe);
+      const repoRoot = path.resolve(import.meta.dirname, "../..");
       const routes = runner.createRunnerRoutes(
         {
           replay: () => new runner.ReplayAdapter([...runner.ACP_SESSION]),
-          claude: () => new runner.AcpAdapter(runner.ACP_AGENTS.claude, process.cwd()),
-          grok: () => new runner.AcpAdapter(runner.ACP_AGENTS.grok, process.cwd()),
-          gemini: () => new runner.AcpAdapter(runner.ACP_AGENTS.gemini, process.cwd()),
+          claude: () => new runner.AcpAdapter(runner.ACP_AGENTS.claude, repoRoot),
+          grok: () => new runner.AcpAdapter(runner.ACP_AGENTS.grok, repoRoot),
+          gemini: () => new runner.AcpAdapter(runner.ACP_AGENTS.gemini, repoRoot),
           ...runner.harnessFactories(probe),
         },
         () => {},
-        { harnesses },
+        { harnesses, elyxOptions: { workspaceRoot: repoRoot } },
       );
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? "/", "http://127.0.0.1");
-        if (!url.pathname.startsWith("/runner/")) {
+        const isRunner = url.pathname.startsWith("/runner/");
+        const isElyx = url.pathname === "/integrations/elyx" || url.pathname.startsWith("/integrations/elyx/");
+        if (!isRunner && !isElyx) {
           next();
           return;
         }

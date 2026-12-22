@@ -7,7 +7,7 @@ import {
   type Surface,
   type SurfaceActionRoute,
 } from "@p10ns11y/sdk";
-import { Maximize2Icon, Minimize2Icon } from "lucide-react";
+import { Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMachineActor } from "@/lib/actor";
 import { Button, Segmented } from "@/ui";
@@ -133,6 +133,7 @@ type Props = {
   backLabel?: string;
   deviceRole?: DeviceRole;
   onFull?: (full: boolean) => void;
+  onClose?: () => void;
   onBoard?: (call: OpCall, kind: "op" | "confirm") => string;
 };
 
@@ -144,6 +145,7 @@ export function RunnerPanel({
   backLabel,
   deviceRole = "desktop",
   onFull,
+  onClose,
   onBoard,
 }: Props) {
   const [online, setOnline] = useState<boolean | null>(null);
@@ -307,20 +309,151 @@ export function RunnerPanel({
 
   return (
     <section
-      className="@container flex h-full w-full min-w-0 flex-col gap-4 overflow-x-hidden overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-xl transition-colors duration-200 ease-(--ease-gem)"
+      className="@container flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl transition-colors duration-200 ease-(--ease-gem)"
       aria-label="Local agent"
       data-lcv="runner"
       data-phase={phase}
       data-gem={runnerGem}
     >
-      <header className="cols-main-auto grid gap-x-2 gap-y-1">
-        <h2 ref={heading} tabIndex={-1} className="type-display flex items-center gap-2 text-2xl outline-none">
-          <span
-            className={`size-2.5 shrink-0 rounded-full bg-gem ${runnerActive ? "anim-breathe" : ""}`}
-            aria-hidden="true"
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto p-4">
+        <header className="cols-main-auto grid gap-x-2 gap-y-1">
+          <h2 ref={heading} tabIndex={-1} className="type-display flex items-center gap-2 text-2xl outline-none">
+            <span
+              className={`size-2.5 shrink-0 rounded-full bg-gem ${runnerActive ? "anim-breathe" : ""}`}
+              aria-hidden="true"
+            />
+            <span className="truncate">{label || "Local agent"}</span>
+          </h2>
+          {onClose ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-8 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
+              aria-label="Close local agent"
+              onClick={onClose}
+            >
+              <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+              <XIcon className="size-3.5" aria-hidden="true" />
+            </Button>
+          ) : (
+            <span />
+          )}
+          <p className="col-span-2 text-sm text-muted-foreground" role="status">
+            {note || sentence(phase, session)}
+          </p>
+        </header>
+        {phase === "choose" && harnesses.length > 0 ? (
+          <HarnessPicker cards={harnesses} onStart={(id) => void pick(id)} />
+        ) : null}
+        {phase === "choose" && !harnesses.length ? (
+          <div className="flex flex-wrap gap-2">
+            {agents.map((n) => (
+              <Button key={n} onClick={() => void act("/runner/start", { agent: n })}>
+                Start {title(n)}
+              </Button>
+            ))}
+          </div>
+        ) : null}
+        {(phase === "ready" || phase === "ended") && agent && agents.includes(agent) && agents.length > 1 ? (
+          <Segmented
+            label="Agent"
+            value={agent}
+            options={agents.map((n) => ({ value: n, label: title(n) }))}
+            onChange={(n) => n !== agent && void act("/runner/start", { agent: n, mode: session?.mode })}
+            className="w-full"
           />
-          <span className="truncate">{label || "Local agent"}</span>
-        </h2>
+        ) : null}
+        {phase === "ready" && session ? (
+          <Segmented
+            label="Permission mode"
+            value={session.mode}
+            options={session.offered.map((m) => ({ value: m, label: MODE[m].label }))}
+            onChange={(mode) => void act("/runner/mode", { mode })}
+            className="w-full"
+          />
+        ) : null}
+        {inHarness && phase === "ready" ? (
+          <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} fieldRef={promptField} />
+        ) : null}
+        {inHarness && showLog && session ? (
+          <RunWorkspace
+            surfaces={fromAgent}
+            messages={liveMessages}
+            turns={turns}
+            prompt={sent || draft}
+            full={full}
+            deviceRole={deviceRole}
+            approval={surface}
+            onAction={approve}
+          />
+        ) : null}
+        {inHarness && phase === "ended" && session?.thread === "open" ? (
+          <div className="grid gap-2">
+            <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} label="Follow-up" action="Send" />
+          </div>
+        ) : null}
+        {showLog && session && !inHarness ? (
+          <>
+            {session.messages.length > 0 ? (
+              <ol className="grid gap-2">
+                {session.messages.map((m) => (
+                  <li
+                    key={m.id}
+                    data-gem="aquamarine"
+                    className="type-log min-w-0 rounded-xl border-l-2 border-l-gem bg-gem-wash/35 px-3 py-2 text-foreground break-words whitespace-pre-wrap"
+                  >
+                    {m.text.trim().replace(/\n{3,}/g, "\n\n")}
+                  </li>
+                ))}
+              </ol>
+            ) : null}
+            {fromAgent.map((s) => (
+              <div key={s.surfaceId} className="min-w-0" data-surface={s.surfaceId}>
+                <SurfaceView surface={s} deviceRole={deviceRole} onAction={(a) => approve(a, s.surfaceId)} />
+              </div>
+            ))}
+            {surface ? (
+              <div className="min-w-0">
+                <SurfaceView
+                  surface={surface}
+                  deviceRole={deviceRole}
+                  onAction={(a) => approve(a, surface.surfaceId)}
+                />
+              </div>
+            ) : null}
+          </>
+        ) : null}
+        {inHarness && showLog ? null : (
+          <div className="mt-auto grid border-t text-sm">
+            {info.map(([h, a, b]) => (
+              <details key={h} className="border-b py-2">
+                <summary className="cursor-pointer font-medium outline-none">{h}</summary>
+                <p className={h === "ACP" ? "text-muted-foreground" : "font-mono text-xs text-muted-foreground"}>{a}</p>
+                {b ? <p className="text-muted-foreground">{b}</p> : null}
+              </details>
+            ))}
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-1 empty:hidden">
+          {phase === "ready" && !selected ? (
+            <Button onClick={() => void act("/runner/prompt", { text: handoff, images })}>Send the handoff</Button>
+          ) : null}
+          {phase === "running" || phase === "asking" ? (
+            <Button variant="outline" onClick={() => void act("/runner/stop")}>
+              Stop
+            </Button>
+          ) : null}
+          {phase === "ended" && agent && session?.thread !== "open" ? (
+            <Button onClick={() => void act("/runner/start", { agent, mode: session?.mode })}>Run again</Button>
+          ) : null}
+          {phase === "running" || phase === "asking" || phase === "ready" || phase === "ended" ? (
+            <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>
+              {inHarness ? "New session" : phase === "running" || phase === "asking" ? "New run" : "Clear"}
+            </Button>
+          ) : null}
+        </div>
+      </div>
+      <div className="flex shrink-0 justify-center border-t border-border/60 bg-card px-4 py-1.5">
         <Button
           variant="ghost"
           size="icon"
@@ -331,115 +464,6 @@ export function RunnerPanel({
         >
           {full ? <Minimize2Icon className="size-5" /> : <Maximize2Icon className="size-5" />}
         </Button>
-        <p className="col-span-2 text-sm text-muted-foreground" role="status">
-          {note || sentence(phase, session)}
-        </p>
-      </header>
-      {phase === "choose" && harnesses.length > 0 ? (
-        <HarnessPicker cards={harnesses} onStart={(id) => void pick(id)} />
-      ) : null}
-      {phase === "choose" && !harnesses.length ? (
-        <div className="flex flex-wrap gap-2">
-          {agents.map((n) => (
-            <Button key={n} onClick={() => void act("/runner/start", { agent: n })}>
-              Start {title(n)}
-            </Button>
-          ))}
-        </div>
-      ) : null}
-      {(phase === "ready" || phase === "ended") && agent && agents.includes(agent) && agents.length > 1 ? (
-        <Segmented
-          label="Agent"
-          value={agent}
-          options={agents.map((n) => ({ value: n, label: title(n) }))}
-          onChange={(n) => n !== agent && void act("/runner/start", { agent: n, mode: session?.mode })}
-          className="w-full"
-        />
-      ) : null}
-      {phase === "ready" && session ? (
-        <Segmented
-          label="Permission mode"
-          value={session.mode}
-          options={session.offered.map((m) => ({ value: m, label: MODE[m].label }))}
-          onChange={(mode) => void act("/runner/mode", { mode })}
-          className="w-full"
-        />
-      ) : null}
-      {inHarness && phase === "ready" ? (
-        <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} fieldRef={promptField} />
-      ) : null}
-      {inHarness && showLog && session ? (
-        <RunWorkspace
-          surfaces={fromAgent}
-          messages={liveMessages}
-          turns={turns}
-          prompt={sent || draft}
-          full={full}
-          deviceRole={deviceRole}
-          approval={surface}
-          onAction={approve}
-        />
-      ) : null}
-      {inHarness && phase === "ended" && session?.thread === "open" ? (
-        <div className="grid gap-2">
-          <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} label="Follow-up" action="Send" />
-        </div>
-      ) : null}
-      {showLog && session && !inHarness ? (
-        <>
-          {session.messages.length > 0 ? (
-            <ol className="grid gap-2">
-              {session.messages.map((m) => (
-                <li
-                  key={m.id}
-                  data-gem="aquamarine"
-                  className="type-log min-w-0 rounded-xl border-l-2 border-l-gem bg-gem-wash/35 px-3 py-2 text-foreground break-words whitespace-pre-wrap"
-                >
-                  {m.text.trim().replace(/\n{3,}/g, "\n\n")}
-                </li>
-              ))}
-            </ol>
-          ) : null}
-          {fromAgent.map((s) => (
-            <div key={s.surfaceId} className="min-w-0" data-surface={s.surfaceId}>
-              <SurfaceView surface={s} deviceRole={deviceRole} onAction={(a) => approve(a, s.surfaceId)} />
-            </div>
-          ))}
-          {surface ? (
-            <div className="min-w-0">
-              <SurfaceView surface={surface} deviceRole={deviceRole} onAction={(a) => approve(a, surface.surfaceId)} />
-            </div>
-          ) : null}
-        </>
-      ) : null}
-      {inHarness && showLog ? null : (
-        <div className="mt-auto grid border-t text-sm">
-          {info.map(([h, a, b]) => (
-            <details key={h} className="border-b py-2">
-              <summary className="cursor-pointer font-medium outline-none">{h}</summary>
-              <p className={h === "ACP" ? "text-muted-foreground" : "font-mono text-xs text-muted-foreground"}>{a}</p>
-              {b ? <p className="text-muted-foreground">{b}</p> : null}
-            </details>
-          ))}
-        </div>
-      )}
-      <div className="flex flex-wrap items-center justify-end gap-2 pt-1 empty:hidden">
-        {phase === "ready" && !selected ? (
-          <Button onClick={() => void act("/runner/prompt", { text: handoff, images })}>Send the handoff</Button>
-        ) : null}
-        {phase === "running" || phase === "asking" ? (
-          <Button variant="outline" onClick={() => void act("/runner/stop")}>
-            Stop
-          </Button>
-        ) : null}
-        {phase === "ended" && agent && session?.thread !== "open" ? (
-          <Button onClick={() => void act("/runner/start", { agent, mode: session?.mode })}>Run again</Button>
-        ) : null}
-        {phase === "running" || phase === "asking" || phase === "ready" || phase === "ended" ? (
-          <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>
-            {inHarness ? "New session" : phase === "running" || phase === "asking" ? "New run" : "Clear"}
-          </Button>
-        ) : null}
       </div>
     </section>
   );
