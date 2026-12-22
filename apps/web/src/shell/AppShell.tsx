@@ -6,6 +6,7 @@ type P = {
   flow: Flow;
   uiState: Phase | Flow;
   headerStart?: ReactNode;
+  headerCenter?: ReactNode;
   headerEnd?: ReactNode;
   children: ReactNode;
 };
@@ -19,9 +20,10 @@ export const AppShell = (p: P) => (
     data-phase={p.phase}
     data-flow={p.flow}
   >
-    <header className="flex min-h-9 shrink-0 items-center justify-between gap-2">
-      {p.headerStart ?? <span />}
-      <div className="flex shrink-0 items-center gap-1">{p.headerEnd}</div>
+    <header className="shell-header grid min-h-9 shrink-0 items-center gap-2">
+      <div className="flex min-w-0 items-center justify-start gap-2">{p.headerStart}</div>
+      <div className="flex shrink-0 items-center justify-center">{p.headerCenter}</div>
+      <div className="flex shrink-0 items-center justify-end gap-1">{p.headerEnd}</div>
     </header>
     {p.children}
   </div>

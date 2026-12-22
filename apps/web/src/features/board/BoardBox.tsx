@@ -163,7 +163,7 @@ export function BoardBox({
           ref={editorRef}
           aria-label="Tell the board"
           placeholder={placeholder}
-          className="board-editor max-h-40 min-h-8 flex-1 overflow-y-auto rounded-none border-0 bg-transparent px-1 py-1.5 text-sm leading-5 break-words whitespace-pre-wrap shadow-none outline-none"
+          className="board-editor max-h-28 min-h-9 min-w-0 flex-1 overflow-y-auto rounded-none border-0 bg-transparent px-1 py-2 text-sm leading-5 break-words whitespace-pre-wrap shadow-none outline-none"
           onPaste={(e) => {
             if (onPaste && e.clipboardData.files.length > 0) onPaste(e.clipboardData.files);
           }}

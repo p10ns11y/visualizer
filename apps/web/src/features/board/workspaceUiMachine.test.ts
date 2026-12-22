@@ -35,4 +35,22 @@ describe("workspaceUiMachine", () => {
     actor.send({ type: "ESCAPE" });
     expect(actor.getSnapshot().value).toBe("chrome");
   });
+
+  it("guards EXPAND_AGENT and SHRINK_AGENT to valid agent inspector states and toggles railOpen", () => {
+    const actor = createActor(workspaceUiMachine).start();
+    actor.send({ type: "EXPAND_AGENT" });
+    expect(actor.getSnapshot().context.inspector).toBe("closed");
+
+    actor.send({ type: "OPEN_QUESTIONS" });
+    actor.send({ type: "EXPAND_AGENT" });
+    expect(actor.getSnapshot().context.inspector).toBe("questions");
+    actor.send({ type: "SHRINK_AGENT" });
+    expect(actor.getSnapshot().context.inspector).toBe("questions");
+
+    expect(actor.getSnapshot().context.railOpen).toBe(true);
+    actor.send({ type: "TOGGLE_RAIL" });
+    expect(actor.getSnapshot().context.railOpen).toBe(false);
+    actor.send({ type: "TOGGLE_RAIL" });
+    expect(actor.getSnapshot().context.railOpen).toBe(true);
+  });
 });

@@ -114,31 +114,33 @@ describe("mobile continues a flow started elsewhere", () => {
     expect(stored.items.map((item) => item.text)).toContain("shorter checkout");
   });
 
-  it("keeps an undone note off the canvas after the next store write", async () => {
+  it("keeps an undone note off the board after the next store write", async () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
     const user = userEvent.setup();
     render(<App />);
+    await user.click(screen.getByRole("button", { name: "Notes" }));
     const box = screen.getByRole("textbox", { name: "Tell the board" });
     await user.type(box, "add note shorter checkout{Enter}");
-    await waitFor(() => expect(screen.getByTestId("canvas").dataset.notes).toContain("shorter checkout"));
+    await waitFor(() => expect(screen.getByText("shorter checkout")).toBeTruthy());
     await user.click(screen.getByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(screen.getByTestId("canvas").dataset.notes ?? "").not.toContain("shorter checkout"));
-    const afterUndo = Number(screen.getByTestId("canvas").dataset.revision);
+    await waitFor(() => expect(screen.queryByText("shorter checkout")).toBeNull());
     await user.type(box, "add note later stroke{Enter}");
-    await waitFor(() => expect(screen.getByTestId("canvas").dataset.notes).toContain("later stroke"));
-    expect(screen.getByTestId("canvas").dataset.notes ?? "").not.toContain("shorter checkout");
-    expect(Number(screen.getByTestId("canvas").dataset.revision)).toBeGreaterThan(afterUndo);
+    await waitFor(() => expect(screen.getByText("later stroke")).toBeTruthy());
+    expect(screen.queryByText("shorter checkout")).toBeNull();
     const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;
     expect(stored.items.map((item) => item.text)).toContain("later stroke");
     expect(stored.items.map((item) => item.text)).not.toContain("shorter checkout");
   });
 
-  it("shows the sketch it left, read-only, with the notes under it", () => {
+  it("opens directly on the Agent companion view and switches cleanly to Notes without a cramped canvas", async () => {
     vi.stubGlobal("matchMedia", media(["(max-width: 720px)"]));
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
+    const user = userEvent.setup();
     render(<App />);
-    expect(screen.getByTestId("canvas").dataset.readOnly).toBe("true");
-    expect(screen.getByRole("list", { name: "Notes on this sheet" })).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Local agent" })).toBeTruthy();
+    expect(screen.queryByTestId("canvas")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Notes" }));
+    expect(screen.getByRole("region", { name: "Board notes" })).toBeTruthy();
     vi.unstubAllGlobals();
   });
 });

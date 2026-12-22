@@ -1,5 +1,5 @@
 import * as S from "@p10ns11y/sdk";
-import { MicIcon, Minimize2Icon, PlusIcon } from "lucide-react";
+import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon } from "lucide-react";
 import { useState } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { downloadText, useMedia } from "@/lib/media";
@@ -13,7 +13,6 @@ import * as C from "./catalog";
 import { ProjectsSidebar } from "./ProjectsSidebar";
 import type { BoardState } from "./index";
 import { QuestionsSidebar } from "./QuestionsSidebar";
-import { RunView, frameLabels } from "./RunPreview";
 
 const clamp = (v: number) => Math.min(440, Math.max(320, v));
 const pruneFiles = (s: S.Snapshot): S.Snapshot => {
@@ -21,11 +20,6 @@ const pruneFiles = (s: S.Snapshot): S.Snapshot => {
   const files = Object.fromEntries(Object.entries(s.files).filter(([id]) => used.has(id)));
   return Object.keys(files).length === Object.keys(s.files).length ? s : { ...s, files };
 };
-const FACES = [
-  { value: "board", label: "Board" },
-  { value: "code", label: "Code" },
-  { value: "preview", label: "Preview" },
-] as const;
 const SHEET_NAMES: Record<string, string> = { app: "App", system: "System", connections: "Connections" };
 
 export function BoardView({
@@ -35,10 +29,11 @@ export function BoardView({
   board: BoardState;
   shell: Pick<AppContext, "role" | "appearance" | "openHarness" | "renderAgent">;
 }) {
-  const { state, setState, commit, panel, agentFull, setAgentFull, face, setFace, zen, zenListening } = board;
+  const { state, setState, commit, panel, agentFull, setAgentFull, zen, zenListening } = board;
   const startFlow = useStartScreenFlow(board, shell.role);
   const narrow = useMedia("(max-width: 720px)");
   const [sidebarPx] = useState(() => clamp(Math.round(window.innerWidth * 0.32)));
+  const [mobileTab, setMobileTab] = useState<"agent" | "questions" | "notes">("agent");
 
   if (!state.type) {
     return startFlow.capabilities.profile === "mobile" ? (
@@ -48,18 +43,148 @@ export function BoardView({
     );
   }
 
+  const isMobileCompanion = shell.role === "mobile";
+  const storageError = board.status.toLowerCase().includes("storage") || board.status.toLowerCase().includes("too big");
+  const sheets = ["app", "system", "connections", ...state.freehand.map((s) => s.id)];
+  const caption = C.captionFor(state.activeSheet, state.items);
+  const notes = state.items.filter((i) => i.sheet === state.activeSheet && i.text && !i.text.startsWith("Tweak"));
+
+  if (isMobileCompanion) {
+    return (
+      <>
+        <div
+          className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden"
+          data-surface-profile="mobile-companion"
+          data-slot="primary-content"
+        >
+          <nav aria-label="Companion views" className="grid shrink-0 grid-cols-3 gap-1.5 rounded-2xl bg-muted/70 p-1">
+            <UI.Button
+              variant="ghost"
+              size="sm"
+              data-gem="amethyst"
+              aria-pressed={mobileTab === "agent"}
+              className={cn(
+                "min-h-11 rounded-xl text-xs transition-all duration-200 ease-(--ease-gem) [&_svg]:text-gem",
+                mobileTab === "agent"
+                  ? "border border-gem/45 bg-card font-medium text-foreground shadow-xs"
+                  : "text-muted-foreground",
+              )}
+              onClick={() => setMobileTab("agent")}
+            >
+              <TerminalIcon className="size-4" />
+              <span>Agent</span>
+            </UI.Button>
+            <UI.Button
+              variant="ghost"
+              size="sm"
+              data-gem="sapphire"
+              aria-pressed={mobileTab === "questions"}
+              className={cn(
+                "min-h-11 rounded-xl text-xs transition-all duration-200 ease-(--ease-gem) [&_svg]:text-gem",
+                mobileTab === "questions"
+                  ? "border border-gem/45 bg-card font-medium text-foreground shadow-xs"
+                  : "text-muted-foreground",
+              )}
+              onClick={() => setMobileTab("questions")}
+            >
+              <PanelRightIcon className="size-4" />
+              <span>Questions</span>
+            </UI.Button>
+            <UI.Button
+              variant="ghost"
+              size="sm"
+              data-gem="aquamarine"
+              aria-pressed={mobileTab === "notes"}
+              className={cn(
+                "min-h-11 rounded-xl text-xs transition-all duration-200 ease-(--ease-gem) [&_svg]:text-gem",
+                mobileTab === "notes"
+                  ? "border border-gem/45 bg-card font-medium text-foreground shadow-xs"
+                  : "text-muted-foreground",
+              )}
+              onClick={() => setMobileTab("notes")}
+            >
+              <FileTextIcon className="size-4" />
+              <span>Notes</span>
+            </UI.Button>
+          </nav>
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            {mobileTab === "agent" ? (
+              shell.renderAgent({ full: true, onFull: () => setMobileTab("notes") })
+            ) : mobileTab === "questions" ? (
+              <QuestionsSidebar
+                state={state}
+                commit={commit}
+                onClear={() => {
+                  board.leaveProject();
+                  board.setUndo(state);
+                  board.setStatus("Session cleared.");
+                }}
+                onCopy={(t) =>
+                  void navigator.clipboard.writeText(t).then(
+                    () => board.setStatus("Copied."),
+                    () => board.setStatus("Copy did not finish."),
+                  )
+                }
+                onDownload={downloadText}
+              />
+            ) : (
+              <section
+                aria-label="Board notes"
+                className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card"
+              >
+                <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b px-2.5 py-2">
+                  {sheets.map((sheet) => (
+                    <UI.Button
+                      key={sheet}
+                      variant="ghost"
+                      size="sm"
+                      className="shrink-0 text-muted-foreground aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
+                      aria-pressed={state.activeSheet === sheet}
+                      onClick={() => commit(S.applySheet(state, sheet))}
+                    >
+                      <C.SheetIcon sheet={sheet} />
+                      {SHEET_NAMES[sheet] ?? state.freehand.find((i) => i.id === sheet)?.title}
+                    </UI.Button>
+                  ))}
+                </div>
+                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+                  <p className="text-xs text-muted-foreground">{caption}</p>
+                  {notes.length ? (
+                    <ul className="grid gap-2 text-sm" aria-label="Notes on this sheet">
+                      {notes.map((i) => (
+                        <li
+                          key={i.id}
+                          className="rounded-xl border border-border/80 bg-background/70 px-3.5 py-2.5 text-foreground"
+                        >
+                          {i.text}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <UI.Empty className="rounded-xl border border-dashed border-border bg-background/40 py-6">
+                      <UI.EmptyHeader>
+                        <UI.EmptyTitle className="type-display text-base">No notes on this sheet</UI.EmptyTitle>
+                        <UI.EmptyDescription>
+                          Send a quick note or voice tweak below to add it here.
+                        </UI.EmptyDescription>
+                      </UI.EmptyHeader>
+                    </UI.Empty>
+                  )}
+                </div>
+              </section>
+            )}
+          </div>
+        </div>
+        <BoardDock board={board} studio={false} onAdvance={startFlow.advanceIdea} />
+      </>
+    );
+  }
+
   const sidebarOpen = panel !== "none";
   const agentOpen = panel === "agent";
   const full = agentOpen && agentFull;
   const cs = getComputedStyle(document.documentElement);
   const [ink, paper] = [cs.getPropertyValue("--canvas-ink").trim(), cs.getPropertyValue("--canvas-paper").trim()];
-  const sheets = ["app", "system", "connections", ...state.freehand.map((s) => s.id)];
-  const onApp = state.activeSheet === "app";
-  const showRun = onApp && face !== "board";
-  const runnable =
-    state.items.some((i) => i.id.startsWith("ex-run-")) && (state.type === "website" || state.type === "webApp");
-  const caption = C.captionFor(state.activeSheet, state.items);
-  const notes = state.items.filter((i) => i.sheet === state.activeSheet && i.text && !i.text.startsWith("Tweak"));
   const readOnly = narrow && shell.role !== "tablet";
   const canvasProps = {
     sheet: state.activeSheet,
@@ -77,19 +202,19 @@ export function BoardView({
       <div
         className={cn(
           "relative flex min-h-0 flex-1 flex-col gap-2 overflow-hidden",
-          zen && "fixed inset-0 z-40 bg-background",
+          zen && "fixed inset-0 z-50 bg-background",
         )}
         data-zen={zen ? "true" : undefined}
       >
         <section
           data-slot="primary-content"
           className={cn(
-            "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card",
-            !zen && "rounded-xl ring-1 ring-foreground/10",
+            "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card transition-all duration-200 ease-(--ease-gem)",
+            !zen && "rounded-2xl border border-border",
             full && !zen && "hidden",
           )}
           data-lcv="preview"
-          aria-label={!showRun ? "Canvas" : face === "code" ? "Code" : "Preview"}
+          aria-label="Canvas"
         >
           {!zen ? (
             <div className="flex flex-col gap-2 border-b px-3 py-2">
@@ -99,12 +224,9 @@ export function BoardView({
                     key={sheet}
                     variant="ghost"
                     size="sm"
-                    className="text-muted-foreground aria-pressed:bg-muted aria-pressed:text-foreground"
+                    className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
                     aria-pressed={state.activeSheet === sheet}
-                    onClick={() => {
-                      setFace("board");
-                      commit(S.applySheet(state, sheet));
-                    }}
+                    onClick={() => commit(S.applySheet(state, sheet))}
                   >
                     <C.SheetIcon sheet={sheet} />
                     {SHEET_NAMES[sheet] ?? state.freehand.find((i) => i.id === sheet)?.title}
@@ -125,44 +247,20 @@ export function BoardView({
                   {caption}
                 </p>
                 <div className="flex shrink-0 items-center gap-2">
-                  <UI.MonoLabel as="span" className="text-muted-foreground">
-                    Saved
-                  </UI.MonoLabel>
-                  {onApp && runnable ? (
-                    <UI.Segmented
-                      label="How to look at the app"
-                      value={face}
-                      options={FACES}
-                      onChange={setFace}
-                      className="shrink-0"
-                    />
-                  ) : null}
+                  {storageError ? (
+                    <UI.StatusPill gem="ruby" dot>
+                      Storage full
+                    </UI.StatusPill>
+                  ) : (
+                    <UI.MonoLabel as="span" className="text-muted-foreground">
+                      Saved
+                    </UI.MonoLabel>
+                  )}
                 </div>
               </div>
             </div>
           ) : null}
-          {showRun ? (
-            runnable && (state.type === "website" || state.type === "webApp") ? (
-              <div className="min-h-0 flex-1 overflow-auto p-4">
-                <RunView
-                  type={state.type}
-                  labels={frameLabels(state.type, state.items)}
-                  face={face === "code" ? "code" : "preview"}
-                />
-              </div>
-            ) : (
-              <div className="grid flex-1 place-items-center p-6 text-center">
-                <div className="grid max-w-xs gap-1">
-                  <p className="text-sm font-medium">{face === "code" ? "No code yet" : "No preview yet"}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {face === "code"
-                      ? "Code the agent writes for this app shows up here."
-                      : "A preview of what the agent builds shows up here."}
-                  </p>
-                </div>
-              </div>
-            )
-          ) : readOnly ? (
+          {readOnly ? (
             <div className="flex min-h-0 flex-1 flex-col">
               <CanvasPane {...canvasProps} readOnly onItems={() => {}} />
               <ul
@@ -203,12 +301,14 @@ export function BoardView({
             />
           )}
         </section>
-        {!zen && board.projects.length > 0 && !full ? (
-          <div className="pointer-events-auto absolute top-20 bottom-4 left-3 z-20 flex max-h-full max-md:static">
+        {!zen && board.projects.length > 0 && board.railOpen && !full ? (
+          <div className="pointer-events-auto absolute inset-y-3 left-3 z-40 flex max-md:inset-2">
             <ProjectsSidebar
               projects={board.projects}
               activeId={board.projectId}
               gem={(t) => C.TYPE_GEM[t as S.AppType] ?? "pearl"}
+              collapsed={false}
+              onToggleCollapsed={board.toggleRail}
               onOpen={board.openProject}
               onNew={() => {
                 board.leaveProject();
@@ -223,8 +323,8 @@ export function BoardView({
         {!zen && sidebarOpen ? (
           <div
             className={cn(
-              "sidebar-drawer pointer-events-auto z-30 flex min-h-0 shrink-0 shadow-lg",
-              full ? "flex-1" : "absolute top-20 right-3 bottom-4 max-md:inset-3",
+              "sidebar-drawer anim-drawer-right pointer-events-auto z-40 flex min-h-0 shrink-0",
+              full ? "min-w-0 flex-1" : "absolute inset-y-3 right-3 max-md:inset-2",
             )}
             style={{ width: narrow || full ? undefined : sidebarPx }}
           >
@@ -252,7 +352,10 @@ export function BoardView({
         ) : null}
         {zen ? (
           <>
-            <div className="pointer-events-auto absolute top-4 right-4 z-50 flex items-center gap-1.5 rounded-full bg-card/90 p-1 shadow-md ring-1 ring-foreground/10 backdrop-blur">
+            <div
+              data-gem={zenListening ? "rosequartz" : "onyx"}
+              className="gem-halo pointer-events-auto absolute top-4 right-4 z-50 flex items-center gap-1.5 rounded-full border border-gem/45 bg-card/90 p-1 shadow-md backdrop-blur transition-all duration-200 ease-(--ease-gem)"
+            >
               <UI.Button
                 variant={zenListening ? "default" : "ghost"}
                 size="sm"
@@ -279,9 +382,10 @@ export function BoardView({
               <div
                 role="status"
                 aria-live="polite"
-                className="pointer-events-none absolute bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-phase bg-card/95 px-4 py-2 font-mono text-xs text-phase shadow-md backdrop-blur"
+                data-gem="rosequartz"
+                className="gem-halo pointer-events-none absolute bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full border border-gem/60 bg-gem-wash/95 px-4 py-2 font-mono text-xs text-foreground shadow-md backdrop-blur"
               >
-                <span className="size-2.5 animate-pulse rounded-full bg-phase" aria-hidden="true" />
+                <span className="anim-breathe size-2.5 rounded-full bg-gem" aria-hidden="true" />
                 <span>Listening…</span>
               </div>
             ) : null}

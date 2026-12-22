@@ -3,6 +3,10 @@
   "rules": [
     { "id": "ZenHidesOverlays", "require": "ENTER_ZEN closes the inspector and isolates the canvas" },
     { "id": "EscapeExitsZen", "require": "ESCAPE from zenQuiet or zenListening returns to chrome" },
-    { "id": "InspectorDefaultClosed", "require": "workspaceUi starts in chrome with inspector closed" }
+    { "id": "InspectorDefaultClosed", "require": "workspaceUi starts in chrome with inspector closed" },
+    {
+      "id": "AgentExpandRequiresAgent",
+      "require": "EXPAND_AGENT only applies when inspector is agent, and SHRINK_AGENT only when agentExpanded"
+    }
   ]
 }

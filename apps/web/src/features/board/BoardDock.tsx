@@ -2,7 +2,6 @@ import { applyAttach, applyPrompt, type Snapshot } from "@p10ns11y/sdk";
 import { ArrowUpIcon, MicIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
-import { useVoiceCommands } from "@/lib/use-voice";
 import { cn } from "@/lib/utils";
 import { Badge, Button, FileInput, Textarea, createTokenInputController } from "@/ui";
 import { BoardBox, boxText, commandToken, routeOf, sheetLabel, type BoardCommand } from "./BoardBox";
@@ -83,7 +82,7 @@ export function BoardDock({
     agentAsk,
     addOpen,
     setAddOpen,
-    voiceHoldRef,
+    voice,
   } = board;
   const [draft, setDraft] = useState("");
   const [box] = useState(createTokenInputController);
@@ -94,24 +93,6 @@ export function BoardDock({
     useRef<HTMLButtonElement>(null),
     useRef<HTMLDivElement>(null),
   ];
-
-  const voice = useVoiceCommands({
-    state,
-    selection,
-    onSay: setStatus,
-    route: routeOf,
-    onState: (next, prev) => {
-      quietUndo.current = true;
-      setUndo(prev);
-      setState(next);
-    },
-    onUndo: () => {
-      if (!undo) return;
-      setState(undo);
-      setUndo(null);
-    },
-  });
-  voiceHoldRef.current = voice.hold;
 
   useEffect(() => {
     if (!addOpen) return undefined;
@@ -197,7 +178,10 @@ export function BoardDock({
       }}
     >
       {!studio && !voice.pending ? (
-        <fieldset className="flex min-w-0 flex-wrap gap-1.5 empty:hidden" aria-label="Suggestions">
+        <fieldset
+          className="flex min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 empty:hidden sm:flex-wrap sm:overflow-visible sm:pb-0"
+          aria-label="Suggestions"
+        >
           {commands
             .filter((c) => !typed || c.command.startsWith(typed) || c.label.toLowerCase().startsWith(typed))
             .map((chip) => (
@@ -206,7 +190,7 @@ export function BoardDock({
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 rounded-full bg-card px-3 text-xs"
+                className="h-7 shrink-0 rounded-full border-border/80 bg-card/95 px-3 text-xs transition-all duration-200 ease-(--ease-gem) hover:-translate-y-0.5 hover:border-phase/55 hover:bg-phase-wash/55"
                 onClick={() => {
                   if (chip.fill) {
                     box.setValue([commandToken(chip), " "]);
@@ -231,7 +215,7 @@ export function BoardDock({
       </div>
       <div
         className={cn(
-          "flex items-center gap-2 rounded-xl border bg-card p-2 shadow-xs transition-shadow focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50",
+          "dock-surface flex items-center gap-2 rounded-xl border border-border/90 bg-card p-2 shadow-xs focus-within:border-ring",
           studio && "rounded-2xl p-2.5",
         )}
       >
@@ -313,7 +297,12 @@ export function BoardDock({
           </span>
         ) : null}
         {agentAsk ? (
-          <span className="inline-flex flex-wrap items-center gap-1.5" data-name="agent-ask">
+          <span
+            data-gem="peridot"
+            className="gem-halo inline-flex flex-wrap items-center gap-2 rounded-xl border border-gem/50 bg-gem-wash/75 px-3 py-1.5 text-foreground"
+            data-name="agent-ask"
+          >
+            <span className="size-2 shrink-0 rounded-full bg-gem" aria-hidden="true" />
             <span>{agentAsk.sentence}</span>
             <YesNo onAnswer={agentAsk.answer} />
           </span>
@@ -323,6 +312,8 @@ export function BoardDock({
             ref={undoRef}
             variant="ghost"
             size="sm"
+            data-gem="garnet"
+            className="rounded-full transition-colors duration-200 ease-(--ease-gem) hover:bg-gem-wash/70"
             onClick={() => {
               setState(undo);
               setUndo(null);

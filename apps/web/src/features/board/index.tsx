@@ -13,7 +13,7 @@ import {
   type Phase,
   type Snapshot,
 } from "@p10ns11y/sdk";
-import { ChevronLeftIcon, Maximize2Icon, PanelRightIcon, TerminalIcon } from "lucide-react";
+import { HomeIcon, Maximize2Icon, PanelLeftCloseIcon, PanelLeftIcon, PanelRightIcon, TerminalIcon } from "lucide-react";
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import {
   CURRENT_KEY,
@@ -27,16 +27,25 @@ import {
   type Project,
 } from "@/lib/storage";
 import { useMachineActor } from "@/lib/actor";
+import { useVoiceCommands, type VoiceCommands } from "@/lib/use-voice";
 import { registerBoardTools } from "@/lib/webmcp";
 import type { FeatureDef } from "@/shell/registry";
 import { Badge, Button, Separator } from "@/ui";
+import { routeOf } from "./BoardBox";
 import { BoardView } from "./BoardView";
 import { boardSessionMachine } from "./boardSessionMachine";
 import { webMcpAskMachine } from "./webMcpAskMachine";
 import { workspaceUiMachine } from "./workspaceUiMachine";
 
 type PanelMode = "none" | "questions" | "agent";
-type Face = "board" | "code" | "preview";
+const COLLAPSED_KEY = "visualizer:projects-collapsed:v1";
+const readRailCollapsed = () => {
+  try {
+    return localStorage.getItem(COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+};
 export type BoardState = {
   state: Snapshot;
   setState: Dispatch<SetStateAction<Snapshot>>;
@@ -46,6 +55,8 @@ export type BoardState = {
   openProject: (p: Project) => void;
   leaveProject: () => void;
   forgetProject: (p: Project) => void;
+  railOpen: boolean;
+  toggleRail: () => void;
   panel: PanelMode;
   agentFull: boolean;
   setAgentFull: (v: boolean) => void;
@@ -63,11 +74,9 @@ export type BoardState = {
   agentAsk: { sentence: string; answer: (yes: boolean) => void } | null;
   selection: string[];
   setSelection: (ids: string[]) => void;
-  face: Face;
-  setFace: (f: Face) => void;
   addOpen: boolean;
   setAddOpen: Dispatch<SetStateAction<boolean>>;
-  voiceHoldRef: RefObject<((call: OpCall) => void) | null>;
+  voice: VoiceCommands;
 };
 
 const STAGE: Record<Phase | Flow, string> = {
@@ -92,14 +101,13 @@ const LOG: Record<string, string> = {
   ADD_TO_CANVAS: "On the board",
 };
 const PILL =
-  "h-7 gap-1.5 rounded-full border-phase/30 bg-card/70 px-2.5 text-xs text-phase shadow-xs hover:border-phase/60 hover:bg-card hover:text-phase aria-expanded:border-phase aria-expanded:bg-phase aria-expanded:text-primary-foreground";
+  "h-8 gap-1.5 rounded-full border border-border/80 bg-card/85 px-3 text-xs text-foreground shadow-xs transition-all duration-200 ease-(--ease-gem) hover:border-gem/55 hover:bg-gem-wash/60 aria-expanded:border-gem aria-expanded:bg-gem-wash aria-expanded:text-foreground [&_svg]:text-gem";
 
 export function useBoardSlice() {
   const [state, setState] = useState<Snapshot>(loadSession);
   const [status, setStatus] = useState("");
   const [undo, setUndo] = useState<Snapshot | null>(null);
   const [selection, setSelection] = useState<string[]>([]);
-  const [face, setFace] = useState<Face>("board");
   const [addOpen, setAddOpen] = useState(false);
   const [agentAsk, setAgentAsk] = useState<{ sentence: string; answer: (yes: boolean) => void } | null>(null);
   const [projects, setProjects] = useState<Project[]>(() => loadProjects(localStorage));
@@ -110,16 +118,51 @@ export function useBoardSlice() {
   const quietUndo = useRef(false);
   const stateRef = useRef(state);
   stateRef.current = state;
-  const voiceHoldRef = useRef<((call: OpCall) => void) | null>(null);
   const sessionActor = useMachineActor(boardSessionMachine);
   const askActor = useMachineActor(webMcpAskMachine);
   const uiActor = useMachineActor(workspaceUiMachine);
   const [, setUiTick] = useState(0);
   useEffect(() => {
     const sub = uiActor.current.subscribe(() => setUiTick((n) => n + 1));
+    if (readRailCollapsed() && uiActor.current.getSnapshot().context.railOpen) {
+      uiActor.current.send({ type: "TOGGLE_RAIL" });
+    }
     return () => sub.unsubscribe();
   }, [uiActor]);
+  useEffect(() => {
+    if (projectId && sessionActor.current.getSnapshot().matches("draft")) {
+      sessionActor.current.send({ type: "BIND_PROJECT", projectId });
+    }
+  }, [projectId, sessionActor]);
+
+  const voice = useVoiceCommands({
+    state,
+    selection,
+    onSay: setStatus,
+    route: routeOf,
+    onState: (next, prev) => {
+      quietUndo.current = true;
+      setUndo(prev);
+      setState(next);
+    },
+    onUndo: () => {
+      if (!undo) return;
+      setState(undo);
+      setUndo(null);
+    },
+  });
+
   const uiSnap = uiActor.current.getSnapshot();
+  const railOpen = uiSnap.context.railOpen;
+  const toggleRail = () => {
+    const nextOpen = !uiActor.current.getSnapshot().context.railOpen;
+    try {
+      localStorage.setItem(COLLAPSED_KEY, nextOpen ? "0" : "1");
+    } catch {
+      // ignore storage failure in private mode
+    }
+    uiActor.current.send({ type: "TOGGLE_RAIL" });
+  };
   const zen = uiSnap.matches("zenQuiet") || uiSnap.matches("zenListening");
   const zenListening = uiSnap.matches("zenListening");
   const inspector = uiSnap.context.inspector;
@@ -128,8 +171,15 @@ export function useBoardSlice() {
   const agentFull = inspector === "agentExpanded";
   const setAgentFull = (v: boolean) => uiActor.current.send({ type: v ? "EXPAND_AGENT" : "SHRINK_AGENT" });
   const enterZen = () => uiActor.current.send({ type: "ENTER_ZEN" });
-  const exitZen = () => uiActor.current.send({ type: "EXIT_ZEN" });
-  const toggleZenVoice = () => uiActor.current.send({ type: zenListening ? "STOP_VOICE" : "START_VOICE" });
+  const exitZen = () => {
+    if (voice.listening) voice.toggle();
+    uiActor.current.send({ type: "EXIT_ZEN" });
+  };
+  const toggleZenVoice = () => {
+    const wantListening = !zenListening;
+    if (voice.canListen && voice.listening !== wantListening) voice.toggle();
+    uiActor.current.send({ type: wantListening ? "START_VOICE" : "STOP_VOICE" });
+  };
   const closeInspector = () => uiActor.current.send({ type: "CLOSE_INSPECTOR" });
   const commit = (next: { state: Snapshot; error?: string }) => {
     sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
@@ -141,7 +191,7 @@ export function useBoardSlice() {
     const parsed = parseOp(call.name, call.input);
     if (!parsed.ok) return parsed.error;
     if (kind === "confirm" || needsConfirm(parsed.call)) {
-      voiceHoldRef.current?.(parsed.call);
+      voice.hold(parsed.call);
       return confirmLine(parsed.call);
     }
     const before = stateRef.current;
@@ -199,8 +249,6 @@ export function useBoardSlice() {
 
   useEffect(() => {
     if (!keeps(state)) return;
-    if (sessionActor.current.getSnapshot().matches("draft") && projectId === undefined && stateRef.current !== state)
-      return;
     const id = projectId ?? crypto.randomUUID();
     if (sessionActor.current.getSnapshot().matches("draft"))
       sessionActor.current.send({ type: "BIND_PROJECT", projectId: id });
@@ -233,6 +281,7 @@ export function useBoardSlice() {
     if (panel === "none" && !zen) return undefined;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !addOpen) {
+        if (zen && voice.listening) voice.toggle();
         uiActor.current.send({ type: "ESCAPE" });
         if (!zen) toggleRef.current?.focus();
       }
@@ -246,7 +295,7 @@ export function useBoardSlice() {
     setUndo(null);
     setStatus("");
     sessionActor.current.send({ type: "CLEAR_SESSION" });
-    askActor.current.send({ type: "ABORT" });
+    if (askActor.current.getSnapshot().matches("asking")) askActor.current.send({ type: "ABORT" });
     uiActor.current.send({ type: "RESET" });
     setProjectId(undefined);
     setState(emptySnapshot());
@@ -254,7 +303,6 @@ export function useBoardSlice() {
   const openProject = (p: Project) => {
     setUndo(null);
     setStatus("");
-    setFace("board");
     sessionActor.current.send({ type: "BIND_PROJECT", projectId: p.id });
     setProjectId(p.id);
     setState(p.snapshot);
@@ -274,6 +322,8 @@ export function useBoardSlice() {
     openProject,
     leaveProject,
     forgetProject,
+    railOpen,
+    toggleRail,
     panel,
     agentFull,
     setAgentFull,
@@ -291,45 +341,84 @@ export function useBoardSlice() {
     agentAsk,
     selection,
     setSelection,
-    face,
-    setFace,
     addOpen,
     setAddOpen,
-    voiceHoldRef,
+    voice,
   };
 
   const feature: FeatureDef = {
     id: "board",
     order: 50,
     matches: () => true,
-    headerStart: () => {
+    headerStart: (ctx) => {
       if (!state.type || zen) return null;
       const uiState = state.flow === "composing" ? startPhase(state) : state.flow;
       const last = state.log.at(-1)?.event;
+      const mobile = ctx.role === "mobile";
       return (
         <div className="flex min-w-0 items-center gap-2">
-          <Button variant="outline" size="icon" aria-label="Back to the start" onClick={leaveProject}>
-            <ChevronLeftIcon />
-          </Button>
+          {mobile ? (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="rounded-full border border-border/80 bg-card/85 shadow-xs"
+              aria-label="Back to the start"
+              title="Start page"
+              onClick={leaveProject}
+            >
+              <HomeIcon className="size-4 text-phase" />
+            </Button>
+          ) : projects.length > 0 ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              data-gem="pearl"
+              className={PILL}
+              aria-label={railOpen ? "Hide projects" : "Show projects"}
+              aria-expanded={railOpen}
+              onClick={toggleRail}
+            >
+              {railOpen ? <PanelLeftCloseIcon /> : <PanelLeftIcon />}
+              <span className="max-sm:hidden">Workspace</span>
+              <span className="text-micro font-mono text-muted-foreground tabular-nums">{projects.length}</span>
+            </Button>
+          ) : null}
           <div
-            className="flex h-8 items-center gap-1 rounded-full border border-phase bg-phase-wash px-3 text-phase transition-colors duration-200 ease-(--ease-gem)"
+            className="phase-halo flex h-8 min-w-0 items-center gap-1.5 rounded-full border border-phase/55 bg-phase-wash px-3 text-foreground transition-all duration-200 ease-(--ease-gem)"
             data-chrome
           >
-            <span className="size-2 rounded-full bg-phase ring-4 ring-phase/20" aria-hidden="true" />
-            <span className="pl-1 font-mono text-xs">{STAGE[uiState]}</span>
-            {last && !STAGE_EV.has(last) ? <Badge variant="secondary">{LOG[last] ?? last}</Badge> : null}
+            <span className="size-2 shrink-0 rounded-full bg-phase ring-4 ring-phase/20" aria-hidden="true" />
+            <span className="truncate font-mono text-xs font-medium">{STAGE[uiState]}</span>
+            {!mobile && last && !STAGE_EV.has(last) ? <Badge variant="secondary">{LOG[last] ?? last}</Badge> : null}
           </div>
         </div>
       );
     },
-    headerEnd: () => {
-      if (!state.type || zen) return null;
+    headerCenter: (ctx) => {
+      if (!state.type || zen || ctx.role === "mobile") return null;
       return (
-        <div className="flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="h-8 gap-1.5 rounded-full border border-border/80 bg-card/85 px-3 text-xs text-foreground shadow-xs transition-all duration-200 ease-(--ease-gem) hover:border-phase/55 hover:bg-phase-wash/55"
+          aria-label="Back to the start"
+          title="Start page"
+          onClick={leaveProject}
+        >
+          <HomeIcon className="size-3.5 text-phase" />
+          <span className="max-sm:hidden">Start</span>
+        </Button>
+      );
+    },
+    headerEnd: (ctx) => {
+      if (!state.type || zen || ctx.role === "mobile") return null;
+      return (
+        <div className="flex items-center gap-1.5">
           <Button
             ref={toggleRef}
             variant="ghost"
             size="sm"
+            data-gem="sapphire"
             className={PILL}
             aria-label="Questions"
             aria-expanded={panel === "questions"}
@@ -341,6 +430,7 @@ export function useBoardSlice() {
           <Button
             variant="ghost"
             size="sm"
+            data-gem="amethyst"
             className={PILL}
             aria-label="Local agent"
             aria-expanded={panel === "agent"}
@@ -350,7 +440,7 @@ export function useBoardSlice() {
             <span className="max-sm:hidden">Agent</span>
           </Button>
           <Separator orientation="vertical" className="mx-0.5 h-4 self-center" />
-          <Button variant="ghost" size="sm" className={PILL} aria-label="Zen mode" onClick={enterZen}>
+          <Button variant="ghost" size="sm" data-gem="onyx" className={PILL} aria-label="Zen mode" onClick={enterZen}>
             <Maximize2Icon />
             <span className="max-sm:hidden">Zen</span>
           </Button>

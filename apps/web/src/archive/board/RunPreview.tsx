@@ -1,5 +1,5 @@
 import type { AppType, SheetItem } from "@p10ns11y/sdk";
-import { templateFor } from "./catalog";
+import { templateFor } from "@/features/board/catalog";
 
 const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 

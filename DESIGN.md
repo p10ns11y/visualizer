@@ -7,7 +7,7 @@ This document is the binding UI contract for `apps/web`. Every contributor follo
 All visual tokens live in `apps/web/src/index.css`. Components consume semantic Tailwind utilities (`bg-background`, `bg-card`, `text-foreground`, `text-muted-foreground`, `border-border`, `ring-ring`) or gem/phase utilities (`bg-gem-wash`, `text-gem`, `border-gem`, `text-phase`, `bg-phase-wash`).
 
 - **Semantic surfaces, ink & accent:** Light (`:root`) maps warm paper (`--background`), elevated card (`--card`), warm ink (`--foreground`), muted ink (`--muted-foreground`), a single deep-teal primary (`--primary`), soft teal wash (`--accent`), destructive (`--destructive`), border/input (`--border`, `--input`), and focus ring (`--ring`). Dark (`.dark`) remaps every token onto dark warm surfaces with light teal `--primary`. `--ui-*` variables mirror the palette for `@ui-sdk/core/web.css`.
-- **12 gem tokens:** `pearl`, `topaz`, `aquamarine`, `sapphire`, `citrine`, `emerald`, `amethyst`, `garnet`, `peridot`, `ruby`, `onyx`, `rosequartz` (each defines `--gem-<name>` and `--gem-<name>-light`). Set `data-gem="<name>"` on a container and style with `bg-gem-wash`, `text-gem`, `border-gem`. Phase chrome uses `data-phase` / `data-flow` with `text-phase`, `bg-phase-wash`, `border-phase`.
+- **12 gem tokens:** `pearl`, `topaz`, `aquamarine`, `sapphire`, `citrine`, `emerald`, `amethyst`, `garnet`, `peridot`, `ruby`, `onyx`, `rosequartz` (each defines `--gem-<name>`, `--gem-<name>-light`, and computed `--gem-glow` in OKLCH). Set `data-gem="<name>"` on a container and style with `bg-gem-wash`, `text-gem` (icons/pips only), `border-gem`, and `.gem-halo`. Phase chrome uses `data-phase` / `data-flow` with `text-phase`, `bg-phase-wash`, `border-phase`, and `.phase-halo`. Text sits only on paper, card, or `--gem-wash` (`>= 4.5:1`); Teal (`--primary`) remains the sole primary CTA.
 - **Typography (codified voices, weights & italics):**
 
   | Voice                | Font Family                               | Weight / Style                    | Tracking & Line-Height            | Utility / Component                | When to Use                                             |
@@ -52,17 +52,18 @@ All UI controls, layout primitives, and `@ui-sdk/react` bindings sit behind a si
 
 `apps/web/src/shell/AppShell.tsx` renders the single canonical full-viewport frame (`flex h-dvh flex-col gap-3 overflow-hidden bg-background p-3 text-foreground`) with one top `<header className="flex min-h-9 shrink-0 items-center justify-between gap-2">`.
 
-- **`headerStart`:** Active context chrome (Back button and stage/phase badge on Surface 2).
-- **`headerEnd`:** Right-aligned workspace overlay toggles (`Questions`, `Agent`, `Zen`) and `Settings` (`System / Light / Dark`).
+- **`headerStart`:** Workspace sidebar toggle (`Projects`) and stage/phase pill on Desktop/Tablet; compact Home (`Start`) + stage/phase pill on Mobile.
+- **`headerCenter`:** Centered Home (`Start`) pill on Desktop/Tablet to return cleanly to Surface 1.
+- **`headerEnd`:** Right-aligned overlay toggles (`Questions` Sapphire, `Agent` Amethyst, `Zen` Onyx on Desktop/Tablet) and `Settings` (`System / Light / Dark`).
 - **`children`:** The active feature view. Never invent a second top-level application header bar inside a feature view.
 
 ### Device Surface Profiles & Workspace Layers
 
 `packages/sdk/src/capabilities.ts` resolves every viewport into one of three profiles:
 
-- **Desktop:** Deep focus — sidebar-free Surface 1 (with compact `Continue` pill for returning users), full-viewport Surface 2 canvas (`100% × 100%`) with floating left `Projects` rail, floating right `Agent` / `Questions` drawer (closed by default), and `Zen` mode (`100vw × 100vh` isolated canvas + pulsing voice indicator).
+- **Desktop:** Deep focus — sidebar-free Surface 1 (with compact `Continue` pill for returning users), full-viewport Surface 2 canvas (`100% × 100%`) with left-margin slide-in `Projects` overlay, right-margin slide-in `Agent` / `Questions` overlays (closed by default), and `Zen` mode (`100vw × 100vh` isolated canvas, `Onyx` quiet / `Rose Quartz` live voice listening).
 - **Tablet:** Pen-first full-viewport canvas hero with floating overlays.
-- **Mobile:** Calm single latest-session companion surface; no heavy editor or new-session creation until dedicated mobile flows ship.
+- **Mobile:** Calm companion — Surface 1 shows the single latest session; resuming a session opens the **Mobile Companion** with a clean 3-item header (`Start`, Stage pill, `Settings`), full-height `Agent` (default) / `Questions` / `Notes` companion tabs, and a thumb-zone tweak dock (zero squished Excalidraw strip, zero colliding header controls).
 
 ### Archive-First Rule
 

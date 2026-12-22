@@ -18,6 +18,8 @@ export function ProjectsSidebar({
   projects,
   activeId,
   gem,
+  collapsed: controlledCollapsed,
+  onToggleCollapsed,
   onOpen,
   onNew,
   onRemove,
@@ -25,14 +27,18 @@ export function ProjectsSidebar({
   projects: Project[];
   activeId?: string;
   gem: (type: string) => string;
+  collapsed?: boolean;
+  onToggleCollapsed?: () => void;
   onOpen: (project: Project) => void;
   onNew: () => void;
   onRemove: (project: Project) => void;
 }) {
   const [confirming, setConfirming] = useState<string | undefined>();
-  const [collapsed, setCollapsed] = useState(readCollapsed);
-  const toggle = () =>
-    setCollapsed((was) => {
+  const [localCollapsed, setLocalCollapsed] = useState(readCollapsed);
+  const collapsed = controlledCollapsed ?? localCollapsed;
+  const toggle = () => {
+    if (onToggleCollapsed) return onToggleCollapsed();
+    setLocalCollapsed((was) => {
       try {
         localStorage.setItem(COLLAPSED_KEY, was ? "0" : "1");
       } catch {
@@ -40,20 +46,28 @@ export function ProjectsSidebar({
       }
       return !was;
     });
+  };
 
   if (collapsed) {
     return (
       <aside
         aria-label="Projects"
-        className="flex shrink-0 flex-col items-center gap-2 rounded-xl bg-card p-2 ring-1 ring-foreground/10 max-md:flex-row"
+        className="flex shrink-0 items-center gap-1 rounded-full border border-border/85 bg-card/90 px-1.5 py-1 shadow-md backdrop-blur transition-all duration-200 ease-(--ease-gem) hover:border-phase/55"
       >
-        <Button variant="ghost" size="icon" aria-label="Show projects" aria-expanded={false} onClick={toggle}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="rounded-full"
+          aria-label="Show projects"
+          aria-expanded={false}
+          onClick={toggle}
+        >
           <PanelLeftOpenIcon />
         </Button>
-        <Button variant="ghost" size="icon" aria-label="New app" onClick={onNew}>
+        <Button variant="ghost" size="icon-sm" className="rounded-full" aria-label="New app" onClick={onNew}>
           <PlusIcon />
         </Button>
-        <span className="text-micro font-mono text-muted-foreground" aria-hidden="true">
+        <span className="text-micro pr-2 font-mono text-muted-foreground tabular-nums" aria-hidden="true">
           {projects.length}
         </span>
       </aside>
@@ -68,7 +82,7 @@ export function ProjectsSidebar({
   return (
     <aside
       aria-label="Projects"
-      className="flex w-64 shrink-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-3 ring-1 ring-foreground/10 max-md:max-h-56 max-md:w-full"
+      className="anim-drawer-left flex h-full w-64 shrink-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-card/95 p-3 shadow-xl backdrop-blur max-md:max-h-56 max-md:w-full"
     >
       <div className="flex items-center gap-1">
         <Button variant="outline" className="flex-1 justify-start gap-2" onClick={onNew}>
@@ -81,7 +95,7 @@ export function ProjectsSidebar({
       </div>
       {groups.map((g) => (
         <section key={g.name} className="grid gap-1" aria-label={g.name}>
-          <h2 className="text-micro px-2 font-mono tracking-wide text-muted-foreground uppercase">{g.name}</h2>
+          <h2 className="type-eyebrow px-2">{g.name}</h2>
           <ul className="grid gap-0.5">
             {g.items.map((project) => {
               const active = project.id === activeId;

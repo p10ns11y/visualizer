@@ -23,6 +23,7 @@ export type FeatureDef = {
   order: number;
   matches?: (ctx: AppContext) => boolean;
   headerStart?: (ctx: AppContext) => ReactNode;
+  headerCenter?: (ctx: AppContext) => ReactNode;
   headerEnd?: (ctx: AppContext) => ReactNode;
   render?: (ctx: AppContext) => ReactNode;
 };
