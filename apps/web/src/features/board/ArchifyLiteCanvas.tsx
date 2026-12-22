@@ -17,14 +17,12 @@ import {
 import {
   ArrowRightIcon,
   CheckIcon,
+  ChevronDownIcon,
   CopyIcon,
   DownloadIcon,
   FileCodeIcon,
   LayersIcon,
   MinusIcon,
-  PaletteIcon,
-  PauseIcon,
-  PlayIcon,
   PlusIcon,
   RotateCcwIcon,
   RouteIcon,
@@ -34,11 +32,27 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { downloadText } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import { CANVAS_PRESETS, loadPreset, savePreset, type CanvasPreset } from "@/shell/preset";
-import { Badge, Button, Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle, MonoLabel } from "@/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+  MonoLabel,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/ui";
 import { getDiagramBlob, hasScripts, sanitizeHtmlCard, type DiagramBlobRecord } from "./diagramBlobStore";
 
 const MOTION_KEY = "visualizer.motion.v1";
 type MotionMode = "still" | "live";
+
+const ENGINEERING_PRESETS = CANVAS_PRESETS.filter((p) => p.group === "engineering");
+const ILLUSTRATED_PRESETS = CANVAS_PRESETS.filter((p) => p.group === "illustrated");
 
 function readMotionMode(): MotionMode {
   try {
@@ -106,13 +120,52 @@ function edgeToken(kind: ArchifyEdgeKind): { stroke: string; dash?: string; widt
   }
 }
 
+function cardRxForPreset(preset: CanvasPreset): number {
+  switch (preset) {
+    case "blueprint":
+      return 3;
+    case "pastel":
+      return 14;
+    case "playbook":
+    case "sketch":
+      return 8;
+    case "notebook":
+      return 6;
+    case "editorial":
+    case "classic":
+    case "signal-flow":
+    default:
+      return 10;
+  }
+}
+
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
-  return (
+  if (
     target.tagName === "INPUT" ||
     target.tagName === "TEXTAREA" ||
     target.tagName === "SELECT" ||
     target.isContentEditable
+  ) {
+    return true;
+  }
+  return Boolean(target.closest('[contenteditable="true"], [contenteditable=""], [role="textbox"]'));
+}
+
+function PresetSwatch({ preset }: { preset: CanvasPreset }) {
+  return (
+    <span
+      data-preset={preset}
+      aria-hidden="true"
+      className="relative inline-flex size-4 shrink-0 items-center justify-center gap-0.5 overflow-hidden rounded-sm border"
+      style={{
+        backgroundColor: "var(--diagram-bg)",
+        borderColor: "var(--diagram-lane-stroke)",
+      }}
+    >
+      <span className="size-1.5 rounded-full" style={{ backgroundColor: "var(--diagram-frontend-stroke)" }} />
+      <span className="size-1.5 rounded-full" style={{ backgroundColor: "var(--diagram-arrow-emphasis)" }} />
+    </span>
   );
 }
 
@@ -145,6 +198,8 @@ export function ArchifyLiteCanvas({
   const specKbLabel = `${(specBytes / 1024).toFixed(1)} KB / 6 KB`;
 
   const [activePreset, setActivePreset] = useState<CanvasPreset>(() => loadPreset());
+  const [presetMenuOpen, setPresetMenuOpen] = useState(false);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [motion, setMotion] = useState<MotionMode>(readMotionMode);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -161,6 +216,12 @@ export function ArchifyLiteCanvas({
     [activePreset],
   );
 
+  const selectPreset = useCallback((next: CanvasPreset) => {
+    setActivePreset(next);
+    savePreset(next);
+    setPresetMenuOpen(false);
+  }, []);
+
   const cyclePreset = useCallback(() => {
     setActivePreset((prev) => {
       const idx = CANVAS_PRESETS.findIndex((p) => p.value === prev);
@@ -173,6 +234,11 @@ export function ArchifyLiteCanvas({
   const resetView = useCallback(() => {
     setZoom(1);
     setPan({ x: 0, y: 0 });
+  }, []);
+
+  const setMotionMode = useCallback((next: MotionMode) => {
+    setMotion(next);
+    writeMotionMode(next);
   }, []);
 
   useEffect(() => {
@@ -203,6 +269,8 @@ export function ArchifyLiteCanvas({
         setRouteFrom(null);
         setRouteTo(null);
         setRoleLens(null);
+        setPresetMenuOpen(false);
+        setExportMenuOpen(false);
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey || isEditableTarget(e.target)) return;
@@ -236,6 +304,20 @@ export function ArchifyLiteCanvas({
     return roles;
   }, [activeSpec.nodes]);
 
+  const groupRolesById = useMemo(() => {
+    const map = new Map<string, Set<ArchifyRole>>();
+    for (const node of activeSpec.nodes) {
+      if (!node.group) continue;
+      let set = map.get(node.group);
+      if (!set) {
+        set = new Set<ArchifyRole>();
+        map.set(node.group, set);
+      }
+      set.add(node.role);
+    }
+    return map;
+  }, [activeSpec.nodes]);
+
   const targetNodeIds = useMemo(() => new Set(activeSpec.edges.map((e) => e.to)), [activeSpec.edges]);
 
   const selectedNode = selectedNodeId ? (nodeById.get(selectedNodeId) ?? null) : null;
@@ -254,13 +336,7 @@ export function ArchifyLiteCanvas({
   const hasActiveRoute = Boolean(routeResult?.found);
 
   const depth = readingDepthOf(zoom);
-  const toggleMotion = () => {
-    setMotion((prev) => {
-      const next: MotionMode = prev === "live" ? "still" : "live";
-      writeMotionMode(next);
-      return next;
-    });
-  };
+  const cardRx = cardRxForPreset(activePreset);
 
   const adjustZoom = (delta: number) => {
     setZoom((prev) => Math.round(Math.min(2.4, Math.max(0.4, prev + delta)) * 100) / 100);
@@ -270,6 +346,7 @@ export function ArchifyLiteCanvas({
     const svg = projectToSvg(activeSpec, { preset: activePreset });
     downloadText(`${activeSpec.id}.svg`, svg, "image/svg+xml");
     onStatus?.(`Downloaded ${activeSpec.id}.svg.`);
+    setExportMenuOpen(false);
   };
 
   const handleCopyIr = () => {
@@ -282,6 +359,12 @@ export function ArchifyLiteCanvas({
       },
       () => onStatus?.("Copy did not finish."),
     );
+    setExportMenuOpen(false);
+  };
+
+  const handleProjectSketch = () => {
+    onProjectToExcalidraw?.(projectToSheetItems(activeSpec, sheetId));
+    setExportMenuOpen(false);
   };
 
   const handleNodeClick = (nodeId: string) => {
@@ -310,48 +393,165 @@ export function ArchifyLiteCanvas({
       )}
       style={{ backgroundColor: "var(--diagram-bg)" }}
     >
-      {/* Top floating HUD: depth + motion + preset + budget | zoom + exports + sketch */}
+      {/* Top floating HUD: depth + Still|Live + Visual Identity popover + budget | zoom + Export popover */}
       <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2">
-        <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border border-border/80 bg-card/90 px-2 py-1 shadow-soft backdrop-blur">
+        <div
+          className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border px-2 py-1 shadow-soft backdrop-blur"
+          style={{
+            backgroundColor: "var(--diagram-toolbar-bg)",
+            borderColor: "var(--diagram-toolbar-border)",
+            color: "var(--diagram-toolbar-text)",
+          }}
+        >
           <Badge variant="secondary" className="font-mono text-xs uppercase">
             {depth}
           </Badge>
-          <MonoLabel as="span" className="text-muted-foreground tabular-nums">
+          <MonoLabel as="span" className="tabular-nums opacity-75">
             {Math.round(zoom * 100)}%
           </MonoLabel>
-          <Button
-            type="button"
-            variant={motion === "live" ? "secondary" : "ghost"}
-            size="sm"
-            aria-pressed={motion === "live"}
-            aria-label={motion === "live" ? "Switch motion to Still" : "Switch motion to Live"}
-            className="h-7 gap-1 px-2 text-xs"
-            onClick={toggleMotion}
+
+          {/* Segmented Still | Live toggle */}
+          <div
+            role="group"
+            aria-label="Motion mode"
+            className="flex items-center gap-0.5 rounded-lg border border-border/70 bg-muted/60 p-0.5"
           >
-            {motion === "live" ? <PauseIcon className="size-3.5" /> : <PlayIcon className="size-3.5" />}
-            <span>{motion === "live" ? "Live" : "Still"}</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label={`Style preset: ${presetOption.label}`}
-            title="Cycle style preset (S)"
-            data-preset-cycler="true"
-            className="h-7 gap-1 px-2 text-xs"
-            onClick={cyclePreset}
-          >
-            <PaletteIcon className="size-3.5" />
-            <span>{presetOption.label}</span>
-          </Button>
+            <Button
+              type="button"
+              variant={motion === "still" ? "secondary" : "ghost"}
+              size="sm"
+              aria-pressed={motion === "still"}
+              aria-label="Switch motion to Still"
+              className="h-6 px-2 text-xs"
+              onClick={() => setMotionMode("still")}
+            >
+              Still
+            </Button>
+            <Button
+              type="button"
+              variant={motion === "live" ? "secondary" : "ghost"}
+              size="sm"
+              aria-pressed={motion === "live"}
+              aria-label="Switch motion to Live"
+              className="h-6 gap-1.5 px-2 text-xs"
+              onClick={() => setMotionMode("live")}
+            >
+              <span
+                aria-hidden="true"
+                className={cn("size-1.5 rounded-full", motion === "live" ? "anim-breathe" : "opacity-40")}
+                style={{ backgroundColor: "var(--diagram-arrow-emphasis)" }}
+              />
+              <span>Live</span>
+            </Button>
+          </div>
+
+          {/* Visual Identity Preset Dropdown */}
+          <Popover open={presetMenuOpen} onOpenChange={setPresetMenuOpen}>
+            <PopoverTrigger
+              type="button"
+              aria-label={`Style preset: ${presetOption.label}`}
+              title="Visual identity (S)"
+              data-preset-cycler="true"
+              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
+            >
+              <PresetSwatch preset={activePreset} />
+              <span>{presetOption.label}</span>
+              <ChevronDownIcon className="size-3.5 opacity-70" aria-hidden="true" />
+            </PopoverTrigger>
+            <PopoverContent
+              side="bottom"
+              align="start"
+              sideOffset={6}
+              aria-label="Visual identity"
+              className="z-50 flex w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-xl border border-border bg-popover p-2.5 text-popover-foreground shadow-lg"
+            >
+              <div className="flex items-center justify-between px-1.5 pt-0.5">
+                <span className="text-xs font-semibold text-foreground">Visual identity</span>
+                <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                  S
+                </kbd>
+              </div>
+              <div className="flex flex-col gap-0.5">
+                <MonoLabel as="span" className="px-1.5 pt-1 pb-0.5 text-muted-foreground uppercase">
+                  Engineering &amp; Editorial
+                </MonoLabel>
+                {ENGINEERING_PRESETS.map((p) => {
+                  const selected = p.value === activePreset;
+                  return (
+                    <Button
+                      key={p.value}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={selected}
+                      className={cn(
+                        "h-auto w-full justify-between gap-2 px-2 py-1.5 text-left font-normal",
+                        selected && "bg-accent/70 text-foreground",
+                      )}
+                      onClick={() => selectPreset(p.value)}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <PresetSwatch preset={p.value} />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="text-xs font-medium text-foreground">{p.label}</span>
+                          <span className="truncate text-xs text-muted-foreground">{p.description}</span>
+                        </span>
+                      </span>
+                      {selected ? <CheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" /> : null}
+                    </Button>
+                  );
+                })}
+              </div>
+              <div className="flex flex-col gap-0.5 border-t border-border/70 pt-1.5">
+                <MonoLabel as="span" className="px-1.5 pt-0.5 pb-0.5 text-muted-foreground uppercase">
+                  Hand-Drawn &amp; Illustrated
+                </MonoLabel>
+                {ILLUSTRATED_PRESETS.map((p) => {
+                  const selected = p.value === activePreset;
+                  return (
+                    <Button
+                      key={p.value}
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={selected}
+                      className={cn(
+                        "h-auto w-full justify-between gap-2 px-2 py-1.5 text-left font-normal",
+                        selected && "bg-accent/70 text-foreground",
+                      )}
+                      onClick={() => selectPreset(p.value)}
+                    >
+                      <span className="flex min-w-0 items-center gap-2">
+                        <PresetSwatch preset={p.value} />
+                        <span className="flex min-w-0 flex-col">
+                          <span className="text-xs font-medium text-foreground">{p.label}</span>
+                          <span className="truncate text-xs text-muted-foreground">{p.description}</span>
+                        </span>
+                      </span>
+                      {selected ? <CheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" /> : null}
+                    </Button>
+                  );
+                })}
+              </div>
+            </PopoverContent>
+          </Popover>
+
           <span data-ir-budget="true" title={`${specBytes} / ${ARCHIFY_LITE_MAX_BYTES} bytes`}>
-            <MonoLabel as="span" className="text-muted-foreground tabular-nums">
+            <MonoLabel as="span" className="tabular-nums opacity-75">
               {specKbLabel}
             </MonoLabel>
           </span>
         </div>
 
-        <div className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border border-border/80 bg-card/90 p-1 shadow-soft backdrop-blur">
+        {/* Right HUD: Zoom controls + Export Dropdown */}
+        <div
+          className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-soft backdrop-blur"
+          style={{
+            backgroundColor: "var(--diagram-toolbar-bg)",
+            borderColor: "var(--diagram-toolbar-border)",
+            color: "var(--diagram-toolbar-text)",
+          }}
+        >
           <Button type="button" variant="ghost" size="icon-sm" aria-label="Zoom out" onClick={() => adjustZoom(-0.2)}>
             <MinusIcon className="size-3.5" />
           </Button>
@@ -370,44 +570,65 @@ export function ArchifyLiteCanvas({
             <RotateCcwIcon className="size-3.5" />
             <span className="max-sm:hidden">Fit</span>
           </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label="Download SVG"
-            title="Download standalone SVG"
-            className="h-7 gap-1 px-2 text-xs"
-            onClick={handleDownloadSvg}
-          >
-            <DownloadIcon className="size-3.5" />
-            <span className="max-sm:hidden">SVG</span>
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label="Copy IR JSON"
-            title="Copy Archify-Lite JSON IR"
-            className="h-7 gap-1 px-2 text-xs"
-            onClick={handleCopyIr}
-          >
-            {copiedIr ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-            <span className="max-sm:hidden">{copiedIr ? "Copied" : "IR"}</span>
-          </Button>
-          {!readOnly && onProjectToExcalidraw ? (
-            <Button
+
+          <Popover open={exportMenuOpen} onOpenChange={setExportMenuOpen}>
+            <PopoverTrigger
               type="button"
-              variant="secondary"
-              size="sm"
-              aria-label="Project to Excalidraw"
-              title="Project to Excalidraw"
-              className="h-7 gap-1.5 px-2.5 text-xs"
-              onClick={() => onProjectToExcalidraw(projectToSheetItems(activeSpec, sheetId))}
+              aria-label="Export diagram"
+              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
             >
-              <LayersIcon className="size-3.5" />
-              <span className="max-sm:hidden">Edit in Sketch</span>
-            </Button>
-          ) : null}
+              <DownloadIcon className="size-3.5" aria-hidden="true" />
+              <span>Export</span>
+              <ChevronDownIcon className="size-3.5 opacity-70" aria-hidden="true" />
+            </PopoverTrigger>
+            <PopoverContent
+              side="bottom"
+              align="end"
+              sideOffset={6}
+              aria-label="Export options"
+              className="z-50 flex w-52 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Download SVG"
+                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal"
+                onClick={handleDownloadSvg}
+              >
+                <DownloadIcon className="size-3.5 text-muted-foreground" />
+                <span>Download SVG</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Copy IR JSON"
+                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal"
+                onClick={handleCopyIr}
+              >
+                {copiedIr ? (
+                  <CheckIcon className="size-3.5 text-primary" />
+                ) : (
+                  <CopyIcon className="size-3.5 text-muted-foreground" />
+                )}
+                <span>{copiedIr ? "Copied IR JSON" : "Copy IR JSON"}</span>
+              </Button>
+              {!readOnly && onProjectToExcalidraw ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Project to Excalidraw"
+                  className="h-8 w-full justify-start gap-2 border-t border-border/60 pt-1 text-xs font-normal"
+                  onClick={handleProjectSketch}
+                >
+                  <LayersIcon className="size-3.5 text-muted-foreground" />
+                  <span>Edit in Sketch</span>
+                </Button>
+              ) : null}
+            </PopoverContent>
+          </Popover>
         </div>
       </div>
 
@@ -417,7 +638,12 @@ export function ArchifyLiteCanvas({
           role="group"
           aria-label="Semantic role filter"
           data-role-lens="true"
-          className="pointer-events-auto absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 rounded-xl border border-border/80 bg-card/90 p-1 shadow-soft backdrop-blur"
+          className="pointer-events-auto absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 rounded-xl border p-1 shadow-soft backdrop-blur"
+          style={{
+            backgroundColor: "var(--diagram-toolbar-bg)",
+            borderColor: "var(--diagram-toolbar-border)",
+            color: "var(--diagram-toolbar-text)",
+          }}
         >
           {presentRoles.map((role) => {
             const active = roleLens === role;
@@ -492,7 +718,7 @@ export function ArchifyLiteCanvas({
         </div>
       ) : null}
 
-      {/* Main interactive SVG viewport */}
+      {/* Main interactive SVG viewport — transparent SVG floats seamlessly over textured canvas */}
       <div
         className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden"
         onWheel={(e) => {
@@ -583,20 +809,33 @@ export function ArchifyLiteCanvas({
               >
                 <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="var(--diagram-arrow-dashed)" />
               </marker>
-              <pattern id="archify-live-grid" width="24" height="24" patternUnits="userSpaceOnUse">
-                <path d="M 24 0 L 0 0 0 24" fill="none" stroke="var(--diagram-grid)" strokeWidth="0.6" opacity="0.55" />
+              <filter id="archify-comet-glow" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="3" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+              <filter id="archify-soft-shadow" x="-15%" y="-15%" width="130%" height="140%">
+                <feDropShadow dx="0" dy="3" stdDeviation="4" floodColor="var(--diagram-shadow)" floodOpacity="0.45" />
+              </filter>
+              <pattern
+                id="archify-sketch-hachure"
+                width="8"
+                height="8"
+                patternUnits="userSpaceOnUse"
+                patternTransform="rotate(45)"
+              >
+                <line x1="0" y1="0" x2="0" y2="8" stroke="var(--diagram-sketch-ink)" strokeWidth="1.2" opacity="0.12" />
               </pattern>
             </defs>
 
-            <rect x={0} y={0} width={layout.width} height={layout.height} fill="var(--diagram-mask)" rx={12} />
-            <rect x={0} y={0} width={layout.width} height={layout.height} fill="url(#archify-live-grid)" rx={12} />
-
             <text
               x={56}
-              y={38}
-              fill="var(--foreground)"
+              y={42}
+              fill="var(--diagram-text)"
               fontFamily="var(--font-heading)"
-              fontSize={18}
+              fontSize={19}
               fontWeight={600}
             >
               {activeSpec.title}
@@ -604,32 +843,41 @@ export function ArchifyLiteCanvas({
 
             {/* Groups */}
             <g className="archify-groups">
-              {layout.groups.map((g) => (
-                <g key={g.id} data-group-id={g.id}>
-                  <rect
-                    x={g.x}
-                    y={g.y}
-                    width={g.w}
-                    height={g.h}
-                    rx={12}
-                    fill="var(--diagram-lane-fill)"
-                    stroke="var(--diagram-lane-stroke)"
-                    strokeWidth={1.2}
-                    strokeDasharray={activePreset === "blueprint" ? "4 4" : undefined}
-                  />
-                  <text
-                    x={g.x + 12}
-                    y={g.y + 20}
-                    fill="var(--muted-foreground)"
-                    fontFamily="var(--font-mono)"
-                    fontSize={10.5}
-                    fontWeight={600}
-                    letterSpacing="0.06em"
+              {layout.groups.map((g) => {
+                const memberRoles = groupRolesById.get(g.id);
+                const groupDimmed = roleLens !== null && (!memberRoles || !memberRoles.has(roleLens));
+                return (
+                  <g
+                    key={g.id}
+                    data-group-id={g.id}
+                    data-lens-dimmed={groupDimmed ? "true" : undefined}
+                    opacity={groupDimmed ? 0.3 : 1}
                   >
-                    {g.group.label.toUpperCase()}
-                  </text>
-                </g>
-              ))}
+                    <rect
+                      x={g.x}
+                      y={g.y}
+                      width={g.w}
+                      height={g.h}
+                      rx={activePreset === "blueprint" ? 4 : 12}
+                      fill="var(--diagram-lane-fill)"
+                      stroke="var(--diagram-lane-stroke)"
+                      strokeWidth={1.2}
+                      strokeDasharray={activePreset === "blueprint" ? "4 4" : undefined}
+                    />
+                    <text
+                      x={g.x + 14}
+                      y={g.y + 21}
+                      fill="var(--diagram-text-muted)"
+                      fontFamily="var(--font-mono)"
+                      fontSize={10.5}
+                      fontWeight={600}
+                      letterSpacing="0.06em"
+                    >
+                      {g.group.label.toUpperCase()}
+                    </text>
+                  </g>
+                );
+              })}
             </g>
 
             {/* Sequence lifelines */}
@@ -652,7 +900,7 @@ export function ArchifyLiteCanvas({
 
             {/* Edges */}
             <g className="archify-edges">
-              {layout.edges.map((e) => {
+              {layout.edges.map((e, idx) => {
                 const kind: ArchifyEdgeKind = e.edge.kind ?? "normal";
                 const style = edgeToken(kind);
                 const onRoute = routeEdgeSet.has(e.id);
@@ -661,6 +909,12 @@ export function ArchifyLiteCanvas({
                 const lensDimmed = roleLens !== null && fromRole !== roleLens && toRole !== roleLens;
                 const routeDimmed = hasActiveRoute && !onRoute;
                 const edgeOpacity = lensDimmed ? 0.22 : routeDimmed ? 0.28 : 1;
+                const pathId = `archify-edge-${e.id}`;
+                const cometColor = onRoute || kind === "normal" ? "var(--diagram-arrow-emphasis)" : style.stroke;
+                const beginDelay = `${((idx % 5) * 0.45).toFixed(2)}s`;
+                const echoDelay = `${((idx % 5) * 0.45 + 0.35).toFixed(2)}s`;
+                const labelWidth = e.edge.label ? Math.max(46, Math.round(e.edge.label.length * 6.4 + 16)) : 0;
+
                 return (
                   <g
                     key={e.id}
@@ -672,6 +926,7 @@ export function ArchifyLiteCanvas({
                     opacity={edgeOpacity}
                   >
                     <path
+                      id={pathId}
                       d={e.path}
                       fill="none"
                       stroke={onRoute ? "var(--diagram-arrow-emphasis)" : style.stroke}
@@ -682,34 +937,44 @@ export function ArchifyLiteCanvas({
                       markerEnd={`url(#${onRoute ? "archify-live-arrow-emphasis" : style.marker})`}
                     />
                     {motion === "live" ? (
-                      <path
-                        d={e.path}
-                        fill="none"
-                        stroke={onRoute ? "var(--diagram-arrow-emphasis)" : style.stroke}
-                        strokeWidth={style.width + 0.8}
-                        strokeLinecap="round"
-                        className="archify-comet"
-                        opacity={0.75}
-                      />
+                      <g className="archify-comet" pointerEvents="none">
+                        <circle r={7} opacity={0.28} fill={cometColor} filter="url(#archify-comet-glow)">
+                          <animateMotion dur="2.6s" repeatCount="indefinite" begin={beginDelay}>
+                            <mpath href={`#${pathId}`} />
+                          </animateMotion>
+                        </circle>
+                        <circle r={3.2} fill={cometColor}>
+                          <animateMotion dur="2.6s" repeatCount="indefinite" begin={beginDelay}>
+                            <mpath href={`#${pathId}`} />
+                          </animateMotion>
+                        </circle>
+                        <circle r={2.2} opacity={0.55} fill={cometColor}>
+                          <animateMotion dur="2.6s" repeatCount="indefinite" begin={echoDelay}>
+                            <mpath href={`#${pathId}`} />
+                          </animateMotion>
+                        </circle>
+                      </g>
                     ) : null}
                     {e.edge.label && depth !== "MAP" ? (
                       <>
                         <rect
-                          x={e.lx - Math.max(44, Math.round(e.edge.label.length * 6.5 + 14)) / 2}
-                          y={e.ly - 13}
-                          width={Math.max(44, Math.round(e.edge.label.length * 6.5 + 14))}
+                          x={e.lx - labelWidth / 2}
+                          y={e.ly - 12}
+                          width={labelWidth}
                           height={18}
-                          rx={4}
+                          rx={5}
                           fill="var(--diagram-mask)"
-                          opacity={0.94}
+                          stroke="var(--diagram-lane-stroke)"
+                          strokeWidth={0.75}
+                          opacity={0.95}
                         />
                         <text
                           x={e.lx}
-                          y={e.ly}
+                          y={e.ly + 0.5}
                           textAnchor="middle"
                           fill="var(--diagram-edge-label)"
                           fontFamily="var(--font-mono)"
-                          fontSize={10.5}
+                          fontSize={10}
                         >
                           {e.edge.label}
                         </text>
@@ -726,10 +991,20 @@ export function ArchifyLiteCanvas({
                 const palette = roleToken(n.node.role);
                 const isSelected = selectedNodeId === n.id;
                 const onRoute = routeNodeSet.has(n.id) || routeFrom === n.id;
+                const highlighted = onRoute || isSelected;
                 const lensDimmed = roleLens !== null && n.node.role !== roleLens;
                 const routeDimmed = hasActiveRoute && !routeNodeSet.has(n.id);
                 const nodeOpacity = lensDimmed ? 0.22 : routeDimmed ? 0.34 : 1;
                 const isTarget = targetNodeIds.has(n.id);
+                const activeStroke = highlighted
+                  ? "var(--diagram-arrow-emphasis)"
+                  : activePreset === "playbook"
+                    ? "var(--diagram-sketch-ink)"
+                    : palette.stroke;
+                const baseStrokeWidth = activePreset === "playbook" ? 2 : activePreset === "blueprint" ? 1.5 : 1.6;
+                const titleY = n.node.sublabel && depth !== "MAP" ? n.y + 30 : n.cy + 4.5;
+                const sigilCy = n.node.sublabel && depth !== "MAP" ? n.y + 25.5 : n.cy;
+
                 return (
                   <g
                     key={n.id}
@@ -761,54 +1036,134 @@ export function ArchifyLiteCanvas({
                         y={n.y - 4}
                         width={n.w + 8}
                         height={n.h + 8}
-                        rx={12}
+                        rx={cardRx + 3}
                         fill="none"
-                        stroke={palette.stroke}
-                        strokeWidth={1.5}
+                        stroke={highlighted ? "var(--diagram-arrow-emphasis)" : palette.stroke}
+                        strokeWidth={1.6}
                         className="archify-node-pulse"
                       />
                     ) : null}
-                    <rect x={n.x} y={n.y} width={n.w} height={n.h} rx={10} fill="var(--diagram-mask)" />
+
+                    {/* Playbook hard offset shadow */}
+                    {activePreset === "playbook" ? (
+                      <rect x={n.x + 3} y={n.y + 3} width={n.w} height={n.h} rx={cardRx} fill="var(--diagram-shadow)" />
+                    ) : null}
+
+                    {/* Opaque card backing */}
                     <rect
                       x={n.x}
                       y={n.y}
                       width={n.w}
                       height={n.h}
-                      rx={10}
-                      fill={palette.cardFill}
-                      stroke={onRoute || isSelected ? "var(--diagram-arrow-emphasis)" : palette.stroke}
-                      strokeWidth={onRoute || isSelected ? 2.6 : 1.6}
+                      rx={cardRx}
+                      fill="var(--diagram-mask)"
+                      filter={activePreset === "pastel" ? "url(#archify-soft-shadow)" : undefined}
                     />
-                    <rect x={n.x + 1} y={n.y + 1} width={n.w - 2} height={6} rx={4} fill={palette.fill} />
+
+                    {/* Tinted card face + stroke */}
+                    <rect
+                      x={n.x}
+                      y={n.y}
+                      width={n.w}
+                      height={n.h}
+                      rx={cardRx}
+                      fill={
+                        activePreset === "notebook" || activePreset === "playbook" || activePreset === "pastel"
+                          ? palette.fill
+                          : palette.cardFill
+                      }
+                      stroke={activeStroke}
+                      strokeWidth={highlighted ? 2.6 : baseStrokeWidth}
+                    />
+
+                    {/* Sketch 45° hachure texture + double-pass outline */}
+                    {activePreset === "sketch" ? (
+                      <>
+                        <rect
+                          x={n.x + 1}
+                          y={n.y + 1}
+                          width={n.w - 2}
+                          height={n.h - 2}
+                          rx={Math.max(2, cardRx - 1)}
+                          fill="url(#archify-sketch-hachure)"
+                          pointerEvents="none"
+                        />
+                        <rect
+                          x={n.x + 1.4}
+                          y={n.y - 0.8}
+                          width={n.w - 1}
+                          height={n.h + 1}
+                          rx={cardRx}
+                          fill="none"
+                          stroke={activeStroke}
+                          strokeWidth={0.9}
+                          opacity={0.45}
+                          pointerEvents="none"
+                        />
+                      </>
+                    ) : null}
+
+                    {/* Notebook fountain-pen double ink outline */}
+                    {activePreset === "notebook" ? (
+                      <rect
+                        x={n.x + 2.5}
+                        y={n.y + 2.5}
+                        width={n.w - 5}
+                        height={n.h - 5}
+                        rx={Math.max(2, cardRx - 2)}
+                        fill="none"
+                        stroke="var(--diagram-sketch-ink)"
+                        strokeWidth={0.8}
+                        opacity={0.35}
+                        pointerEvents="none"
+                      />
+                    ) : null}
+
+                    {/* Left-aligned semantic role sigil dot/badge */}
+                    <circle
+                      cx={n.x + 17}
+                      cy={sigilCy}
+                      r={7}
+                      fill={palette.fill}
+                      stroke={palette.stroke}
+                      strokeWidth={1}
+                    />
+                    <circle cx={n.x + 17} cy={sigilCy} r={3.2} fill={palette.stroke} />
+
+                    {/* Node title */}
                     <text
-                      x={n.cx}
-                      y={n.node.sublabel && depth !== "MAP" ? n.y + 33 : n.cy + 5}
-                      textAnchor="middle"
-                      fill="var(--foreground)"
+                      x={n.x + 31}
+                      y={titleY}
+                      textAnchor="start"
+                      fill="var(--diagram-text)"
                       fontFamily="var(--font-sans)"
-                      fontSize={13.5}
+                      fontSize={13}
                       fontWeight={600}
                     >
                       {n.node.label}
                     </text>
+
+                    {/* Node sublabel */}
                     {n.node.sublabel && depth !== "MAP" ? (
                       <text
-                        x={n.cx}
-                        y={n.y + 53}
-                        textAnchor="middle"
-                        fill="var(--muted-foreground)"
+                        x={n.x + 31}
+                        y={n.y + 50}
+                        textAnchor="start"
+                        fill="var(--diagram-text-muted)"
                         fontFamily="var(--font-mono)"
                         fontSize={10.5}
                       >
                         {n.node.sublabel}
                       </text>
                     ) : null}
+
+                    {/* Source citation at FULL depth */}
                     {depth === "FULL" && n.node.cite?.path ? (
                       <text
-                        x={n.cx}
-                        y={n.y + n.h - 6}
-                        textAnchor="middle"
-                        fill="var(--muted-foreground)"
+                        x={n.x + 31}
+                        y={n.y + n.h - 7}
+                        textAnchor="start"
+                        fill="var(--diagram-text-muted)"
                         fontFamily="var(--font-mono)"
                         fontSize={9}
                       >
@@ -823,9 +1178,9 @@ export function ArchifyLiteCanvas({
         </div>
       </div>
 
-      {/* Semantic Passport floating card */}
+      {/* Semantic Passport floating card (single crisp × close button in header) */}
       {selectedNode && reachability ? (
-        <div className="pointer-events-auto absolute right-3 bottom-3 z-30 w-80 max-w-full">
+        <div className="pointer-events-auto absolute right-3 bottom-3 z-30 w-80 max-w-[calc(100%-1.5rem)]">
           <Card role="dialog" aria-label={`Passport: ${selectedNode.label}`} className="gap-3 py-3 shadow-soft">
             <CardHeader className="flex flex-row items-start justify-between gap-2 px-4 py-0">
               <div className="flex min-w-0 flex-col gap-1">
@@ -907,7 +1262,7 @@ export function ArchifyLiteCanvas({
                 </div>
               </div>
             </CardContent>
-            <CardFooter className="flex items-center justify-between gap-2 px-4 py-0">
+            <CardFooter className="flex items-center justify-start gap-2 px-4 py-0">
               <Button
                 type="button"
                 variant="secondary"
@@ -921,15 +1276,6 @@ export function ArchifyLiteCanvas({
               >
                 <RouteIcon className="size-3.5" />
                 <span>Trace route from here</span>
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-7 text-xs"
-                onClick={() => setSelectedNodeId(null)}
-              >
-                Close
               </Button>
             </CardFooter>
           </Card>

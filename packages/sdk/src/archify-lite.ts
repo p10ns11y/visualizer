@@ -347,6 +347,7 @@ const PAD_Y = 84;
 const GROUP_PAD_X = 20;
 const GROUP_PAD_TOP = 34;
 const GROUP_PAD_BOTTOM = 18;
+const GROUP_GAP_X = GROUP_PAD_X * 2 + 64; // 64px clear visual gutter between group borders
 const SEQ_ROW_STEP = 56;
 const SEQ_FIRST_EDGE_OFFSET = 44;
 
@@ -491,36 +492,124 @@ export function layoutArchifyLite(spec: ArchifyLiteSpec): ArchifyLayout {
 
   const layoutNodes: ArchifyLayoutNode[] = [];
   const nodeById: Record<string, ArchifyLayoutNode> = {};
+  const colIndexByNodeId = new Map<string, number>();
 
-  let cursorX = PAD_X;
-  for (const rank of sortedRanks) {
-    const bucket = columns.get(rank) ?? [];
-    const colW = colWidths.get(rank) ?? NODE_MIN_W;
-    const colH = colHeights.get(rank) ?? 0;
-    let cursorY = spec.type === "sequence" ? PAD_Y : PAD_Y + Math.round((maxColHeight - colH) / 2);
+  const hasGroups = spec.type !== "sequence" && (spec.groups?.length ?? 0) > 0;
 
-    bucket.forEach((node, order) => {
-      const { w, h } = measureNodeSize(node);
-      const x = round1(cursorX + (colW - w) / 2);
-      const y = round1(cursorY);
-      const item: ArchifyLayoutNode = {
-        id: node.id,
-        node,
-        rank,
-        order,
-        x,
-        y,
-        w,
-        h,
-        cx: round1(x + w / 2),
-        cy: round1(y + h / 2),
-      };
-      layoutNodes.push(item);
-      nodeById[node.id] = item;
-      cursorY += h + ROW_GAP;
+  if (hasGroups) {
+    // Partition nodes into non-overlapping horizontal lanes by group so two groups
+    // never share an X column and always maintain >= 64px visual gutter.
+    type Lane = { key: string; order: number; minRank: number; nodes: ArchifyNode[] };
+    const laneMap = new Map<string, Lane>();
+    const groupCount = spec.groups?.length ?? 0;
+
+    for (const node of spec.nodes) {
+      const rank = rankMap.get(node.id) ?? 0;
+      const key = node.group !== undefined ? `g:${node.group}` : `u:${rank}`;
+      const existing = laneMap.get(key);
+      if (existing) {
+        existing.nodes.push(node);
+        if (rank < existing.minRank) existing.minRank = rank;
+      } else {
+        const order = node.group !== undefined ? (groupOrder.get(node.group) ?? groupCount) : groupCount + rank;
+        laneMap.set(key, { key, order, minRank: rank, nodes: [node] });
+      }
+    }
+
+    const lanes = Array.from(laneMap.values()).sort(
+      (a, b) => a.minRank - b.minRank || a.order - b.order || a.key.localeCompare(b.key),
+    );
+
+    // Build sub-columns per lane and compute global max column height for vertical centering
+    type SubCol = { laneIdx: number; nodes: ArchifyNode[]; w: number; h: number };
+    const subCols: SubCol[] = [];
+    lanes.forEach((lane, laneIdx) => {
+      const byRank = new Map<number, ArchifyNode[]>();
+      for (const node of lane.nodes) {
+        const r = rankMap.get(node.id) ?? 0;
+        const list = byRank.get(r);
+        if (list) list.push(node);
+        else byRank.set(r, [node]);
+      }
+      const laneRanks = Array.from(byRank.keys()).sort((a, b) => a - b);
+      for (const r of laneRanks) {
+        const bucket = (byRank.get(r) ?? []).sort((a, b) => (nodeIndex.get(a.id) ?? 0) - (nodeIndex.get(b.id) ?? 0));
+        let maxW = NODE_MIN_W;
+        let totalH = 0;
+        bucket.forEach((node, idx) => {
+          const size = measureNodeSize(node);
+          if (size.w > maxW) maxW = size.w;
+          totalH += size.h + (idx > 0 ? ROW_GAP : 0);
+        });
+        subCols.push({ laneIdx, nodes: bucket, w: maxW, h: totalH });
+      }
     });
 
-    cursorX += colW + COL_GAP;
+    const maxLaneColHeight = Math.max(NODE_SUBLABEL_H, ...subCols.map((c) => c.h));
+    let cursorX = PAD_X + GROUP_PAD_X;
+    let prevLaneIdx = -1;
+
+    subCols.forEach((col, colIdx) => {
+      if (prevLaneIdx !== -1) {
+        cursorX += col.laneIdx !== prevLaneIdx ? GROUP_GAP_X : COL_GAP;
+      }
+      let cursorY = PAD_Y + GROUP_PAD_TOP + Math.round((maxLaneColHeight - col.h) / 2);
+      col.nodes.forEach((node, order) => {
+        const { w, h } = measureNodeSize(node);
+        const x = round1(cursorX + (col.w - w) / 2);
+        const y = round1(cursorY);
+        const item: ArchifyLayoutNode = {
+          id: node.id,
+          node,
+          rank: rankMap.get(node.id) ?? 0,
+          order,
+          x,
+          y,
+          w,
+          h,
+          cx: round1(x + w / 2),
+          cy: round1(y + h / 2),
+        };
+        layoutNodes.push(item);
+        nodeById[node.id] = item;
+        colIndexByNodeId.set(node.id, colIdx);
+        cursorY += h + ROW_GAP;
+      });
+      cursorX += col.w;
+      prevLaneIdx = col.laneIdx;
+    });
+  } else {
+    let cursorX = PAD_X;
+    sortedRanks.forEach((rank, colIdx) => {
+      const bucket = columns.get(rank) ?? [];
+      const colW = colWidths.get(rank) ?? NODE_MIN_W;
+      const colH = colHeights.get(rank) ?? 0;
+      let cursorY = spec.type === "sequence" ? PAD_Y : PAD_Y + Math.round((maxColHeight - colH) / 2);
+
+      bucket.forEach((node, order) => {
+        const { w, h } = measureNodeSize(node);
+        const x = round1(cursorX + (colW - w) / 2);
+        const y = round1(cursorY);
+        const item: ArchifyLayoutNode = {
+          id: node.id,
+          node,
+          rank,
+          order,
+          x,
+          y,
+          w,
+          h,
+          cx: round1(x + w / 2),
+          cy: round1(y + h / 2),
+        };
+        layoutNodes.push(item);
+        nodeById[node.id] = item;
+        colIndexByNodeId.set(node.id, colIdx);
+        cursorY += h + ROW_GAP;
+      });
+
+      cursorX += colW + COL_GAP;
+    });
   }
 
   const layoutGroups: ArchifyLayoutGroup[] = [];
@@ -624,19 +713,23 @@ export function layoutArchifyLite(spec: ArchifyLiteSpec): ArchifyLayout {
       return;
     }
 
-    if (src.rank < dst.rank) {
+    const srcCol = colIndexByNodeId.get(src.id) ?? src.rank;
+    const dstCol = colIndexByNodeId.get(dst.id) ?? dst.rank;
+
+    if (srcCol < dstCol) {
       const fromX = round1(src.x + src.w);
       const fromY = round1(src.cy + parallelOffset);
       const toX = round1(dst.x);
       const toY = round1(dst.cy + parallelOffset);
       const midX = round1((fromX + toX) / 2);
       const path = `M ${fromX} ${fromY} C ${midX} ${fromY}, ${midX} ${toY}, ${toX} ${toY}`;
+      const isFlat = Math.abs(fromY - toY) < 14;
       layoutEdges.push({
         id: edge.id,
         edge,
         path,
         lx: midX,
-        ly: round1((fromY + toY) / 2 - 10),
+        ly: round1((fromY + toY) / 2 - (isFlat ? 10 : 0)),
         fromX,
         fromY,
         toX,
@@ -645,7 +738,7 @@ export function layoutArchifyLite(spec: ArchifyLiteSpec): ArchifyLayout {
       return;
     }
 
-    if (src.rank > dst.rank) {
+    if (srcCol > dstCol) {
       const fromX = round1(src.cx);
       const fromY = round1(src.y + src.h);
       const toX = round1(dst.cx);
@@ -1084,8 +1177,18 @@ function deriveTitle(prompt: string, appType?: AppType): string {
   if (cleaned.length === 0) {
     return appType ? `${appType} architecture` : "System architecture";
   }
-  const truncated = cleaned.length > 56 ? `${cleaned.slice(0, 53).trimEnd()}...` : cleaned;
-  return truncated.charAt(0).toUpperCase() + truncated.slice(1);
+  // Extract concise subject for descriptive sentences like "Kiln & Co. is a one-page site..."
+  const subjectMatch = /^([^!?\n]{2,26}?)\s+is\s+(?:a|an)\s+/i.exec(cleaned);
+  if (subjectMatch?.[1]) {
+    const subject = subjectMatch[1].trim().replace(/[,;:!?\s]+$/, "");
+    const candidate = `${subject} — System`;
+    if (candidate.length <= 42) {
+      return candidate.charAt(0).toUpperCase() + candidate.slice(1);
+    }
+  }
+  const normalized = cleaned.replace(/[.,;:!?\s]+$/, "");
+  const concise = truncateText(normalized, 42);
+  return concise.charAt(0).toUpperCase() + concise.slice(1);
 }
 
 function detectDiagramType(hay: string): ArchifyDiagramType {
@@ -1179,7 +1282,7 @@ export function proposeDiagramFromPrompt(prompt: string, appType?: AppType): Arc
 
   // Rank 1: Security / Edge
   const wantsAuth = hasAny(hay, ["auth", "oauth", "login", "sso", "jwt", "rbac", "session", "account"]);
-  const wantsGateway = hasAny(hay, ["gateway", "cdn", "edge", "proxy", "rate limit", "cloudflare"]);
+  const wantsGateway = hasAny(hay, ["gateway", "cdn", "edge", "proxy", "rate limit", "cloudflare", "static"]);
 
   if (wantsAuth) {
     addNode({
@@ -1203,6 +1306,29 @@ export function proposeDiagramFromPrompt(prompt: string, appType?: AppType): Arc
       rank: 1,
     });
   }
+  if (!wantsAuth && !wantsGateway) {
+    if (appType === "website") {
+      addNode({
+        id: "edge-gateway",
+        label: "Edge CDN",
+        sublabel: "Static / TLS",
+        role: "cloud",
+        group: "edge",
+        summary: "Serves cached static pages globally with TLS termination and edge routing.",
+        rank: 1,
+      });
+    } else {
+      addNode({
+        id: "auth-gate",
+        label: "Edge & Auth",
+        sublabel: "Session / Guard",
+        role: "security",
+        group: "edge",
+        summary: "Terminates TLS, validates caller sessions, and enforces access rules before core services.",
+        rank: 1,
+      });
+    }
+  }
 
   // Rank 2: Core services & messaging
   const wantsQueue = hasAny(hay, ["queue", "sync", "kafka", "rabbitmq", "pubsub", "event", "broker", "bus"]);
@@ -1211,11 +1337,15 @@ export function proposeDiagramFromPrompt(prompt: string, appType?: AppType): Arc
 
   addNode({
     id: "core-api",
-    label: wantsBilling && !wantsRunner ? "Core API & Billing" : "Core API",
-    sublabel: "Application Service",
+    label:
+      appType === "website" ? "Site & Form Handler" : wantsBilling && !wantsRunner ? "Core API & Billing" : "Core API",
+    sublabel: appType === "website" ? "Pages / Actions" : "Application Service",
     role: "backend",
     group: "core",
-    summary: "Owns business invariants, validates requests, and coordinates persistence and integrations.",
+    summary:
+      appType === "website"
+        ? "Serves site views, validates inbound form submissions, and triggers outbound notifications."
+        : "Owns business invariants, validates requests, and coordinates persistence and integrations.",
     rank: 2,
   });
 
@@ -1227,6 +1357,16 @@ export function proposeDiagramFromPrompt(prompt: string, appType?: AppType): Arc
       role: "messagebus",
       group: "core",
       summary: "Decouples producers from consumers with ordered, retryable message delivery.",
+      rank: 2,
+    });
+  } else if (!wantsRunner && appType !== "website") {
+    addNode({
+      id: "sync-queue",
+      label: "Event Bus",
+      sublabel: "Async Jobs",
+      role: "messagebus",
+      group: "core",
+      summary: "Buffers background work, notifications, and asynchronous domain events.",
       rank: 2,
     });
   }
@@ -1250,7 +1390,7 @@ export function proposeDiagramFromPrompt(prompt: string, appType?: AppType): Arc
   // Rank 3: Persistence & storage
   const wantsPostgres = hasAny(hay, ["postgres", "postgresql", "pg", "sql", "prisma", "supabase", "database", "db"]);
   const wantsRedis = hasAny(hay, ["redis", "cache", "kv"]);
-  const wantsStorage = hasAny(hay, ["s3", "r2", "blob", "storage", "upload", "files", "media"]);
+  const wantsStorage = hasAny(hay, ["s3", "r2", "blob", "storage", "upload", "files", "media", "photo", "bucket"]);
   const wantsSqlite = hasAny(hay, ["sqlite", "local db"]);
 
   if (wantsPostgres || (!wantsSqlite && !wantsRedis && !wantsStorage)) {
@@ -1275,11 +1415,11 @@ export function proposeDiagramFromPrompt(prompt: string, appType?: AppType): Arc
       rank: 3,
     });
   }
-  if (wantsRedis) {
+  if (wantsRedis || (!wantsSqlite && !wantsStorage && appType !== "website" && nodes.length < 6)) {
     addNode({
       id: "cache-store",
-      label: "Redis Cache",
-      sublabel: "Hot State / KV",
+      label: wantsRedis ? "Redis Cache" : "Hot Cache",
+      sublabel: "Sessions / KV",
       role: "database",
       group: "data",
       summary: "Low-latency cache for sessions, rate limits, and hot read paths.",
@@ -1289,7 +1429,7 @@ export function proposeDiagramFromPrompt(prompt: string, appType?: AppType): Arc
   if (wantsStorage) {
     addNode({
       id: "object-storage",
-      label: "Object Storage",
+      label: hasAny(hay, ["photo", "media"]) ? "Media Bucket" : "Object Storage",
       sublabel: "S3 / R2 Blobs",
       role: "cloud",
       group: "data",
@@ -1300,7 +1440,7 @@ export function proposeDiagramFromPrompt(prompt: string, appType?: AppType): Arc
 
   // Rank 4: External integrations
   const wantsStripe = hasAny(hay, ["stripe", "webhook"]);
-  const wantsNotify = hasAny(hay, ["email", "resend", "sendgrid", "notification", "push", "slack", "discord"]);
+  const wantsNotify = hasAny(hay, ["email", "mail", "resend", "sendgrid", "notification", "push", "slack", "discord"]);
 
   if (wantsStripe) {
     addNode({
@@ -1400,7 +1540,7 @@ export function proposeDiagramFromPrompt(prompt: string, appType?: AppType): Arc
     ...(groups.length > 0 ? { groups } : {}),
   };
 
-  return spec;
+  return enforceSpecByteBudget(spec);
 }
 
 export type CleanSheetOptions = {
@@ -1478,7 +1618,8 @@ function slugifyUnique(raw: string, prefix: string, used: Set<string>): string {
 
 function truncateText(text: string, maxLen: number): string {
   if (text.length <= maxLen) return text;
-  return `${text.slice(0, Math.max(1, maxLen - 3)).trimEnd()}...`;
+  const slice = text.slice(0, Math.max(1, maxLen - 1)).replace(/[.,;:!?\s-]+$/, "");
+  return `${slice}\u2026`;
 }
 
 function enforceSpecByteBudget(input: ArchifyLiteSpec): ArchifyLiteSpec {
@@ -1531,7 +1672,7 @@ function enforceSpecByteBudget(input: ArchifyLiteSpec): ArchifyLiteSpec {
   // Pass 5: drop groups if still oversized
   delete spec.groups;
   spec.nodes = spec.nodes.map(({ group: _g, ...rest }) => rest);
-  return spec;
+  return enforceSpecByteBudget(spec);
 }
 
 export function cleanSheetToArchifyLite(

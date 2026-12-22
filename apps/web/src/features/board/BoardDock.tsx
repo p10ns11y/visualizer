@@ -31,9 +31,13 @@ function suggestionsFor(s: Snapshot, hasSel: boolean): BoardCommand[] {
         ]
       : []),
     { label: "Review", command: "review" },
-    ...(["app", "system", "connections"] as const)
+    ...(["system", "app"] as const)
       .filter((k) => k !== s.activeSheet)
-      .map((k) => ({ label: `Note to ${sheetLabel(k)}…`, command: `note to ${k} `, fill: true })),
+      .map((k) => ({
+        label: `Note to ${k === "app" ? "App Sketch" : sheetLabel(k)}…`,
+        command: `note to ${k} `,
+        fill: true,
+      })),
   ];
 }
 

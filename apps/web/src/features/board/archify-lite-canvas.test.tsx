@@ -85,6 +85,7 @@ describe("ArchifyLiteCanvas", () => {
     expect(wrapper?.classList.contains("archify-live")).toBe(true);
     expect(localStorage.getItem("visualizer.motion.v1")).toBe("live");
     expect(container.querySelectorAll(".archify-comet").length).toBeGreaterThan(0);
+    expect(container.querySelectorAll(".archify-comet animateMotion").length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole("button", { name: "Switch motion to Still" }));
     expect(wrapper?.classList.contains("archify-live")).toBe(false);
@@ -100,6 +101,8 @@ describe("ArchifyLiteCanvas", () => {
     expect(dialog).toBeTruthy();
     expect(screen.getByText("Interactive browser client.")).toBeTruthy();
     expect(screen.getByText("apps/web/src/App.tsx:1-40")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Close passport" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Close" })).toBeNull();
 
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("dialog", { name: "Passport: Web Client" })).toBeNull();
@@ -137,7 +140,8 @@ describe("ArchifyLiteCanvas", () => {
       />,
     );
 
-    await user.click(screen.getByRole("button", { name: "Project to Excalidraw" }));
+    await user.click(screen.getByRole("button", { name: "Export diagram" }));
+    await user.click(screen.getByRole("button", { name: "Project to Excalidraw", hidden: true }));
     expect(projected.length).toBeGreaterThanOrEqual(5);
     expect(projected.some((item) => item.id === "al-sample-sys-n-web" && item.sheet === "system")).toBe(true);
     expect(projected.some((item) => item.id === "al-sample-sys-e-e-web-api" && item.kind === "arrow")).toBe(true);
@@ -158,13 +162,15 @@ describe("ArchifyLiteCanvas", () => {
     await deleteDiagramBlob("html-scripted");
   });
 
-  it("cycles presets via button and S key and syncs document.documentElement.dataset.preset", async () => {
+  it("selects presets via Visual identity popover and cycles with S key", async () => {
     const user = userEvent.setup();
     delete document.documentElement.dataset.preset;
     render(<ArchifyLiteCanvas spec={SAMPLE_SPEC} sheetId="system" />);
 
     const presetBtn = screen.getByRole("button", { name: "Style preset: Editorial" });
     await user.click(presetBtn);
+    expect(screen.getByText("Visual identity")).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Classic/, hidden: true }));
     expect(document.documentElement.dataset.preset).toBe("classic");
     expect(screen.getByRole("button", { name: "Style preset: Classic" })).toBeTruthy();
 
@@ -187,9 +193,11 @@ describe("ArchifyLiteCanvas", () => {
     expect(dbNode?.getAttribute("opacity")).toBe("0.22");
     expect(dbNode?.getAttribute("data-lens-dimmed")).toBe("true");
 
-    // Edge api->db has no frontend endpoint, so it dims
+    // Edge api->db has no frontend endpoint, so it dims; non-matching group also dims
     const apiDbEdge = container.querySelector("[data-edge-id='e-api-db']");
     expect(apiDbEdge?.getAttribute("opacity")).toBe("0.22");
+    const coreGroup = container.querySelector("[data-group-id='core']");
+    expect(coreGroup?.getAttribute("opacity")).toBe("0.3");
 
     // Clicking again clears the lens
     await user.click(frontendPill);

@@ -349,7 +349,65 @@ describe("semi-deterministic prompt proposer", () => {
     const spec = proposeDiagramFromPrompt("");
     const validation = validateArchifyLiteSpec(spec);
     expect(validation.ok).toBe(true);
-    expect(spec.nodes.length).toBeGreaterThanOrEqual(2);
+    expect(spec.nodes.length).toBeGreaterThanOrEqual(5);
+    expect(spec.groups?.length ?? 0).toBeGreaterThanOrEqual(3);
+  });
+
+  it("never emits four periods in truncated titles and keeps titles concise", () => {
+    const kiln = proposeDiagramFromPrompt(
+      "Kiln & Co. is a one-page site for a ceramics studio. The system is static pages, a bucket of photos, and a visit form that sends mail.",
+      "website",
+    );
+    expect(kiln.title).not.toContain("....");
+    expect(kiln.title.length).toBeLessThanOrEqual(42);
+    expect(kiln.nodes.length).toBeGreaterThanOrEqual(5);
+
+    const longSentence = proposeDiagramFromPrompt(
+      "A comprehensive multi-tenant inventory tracking platform with webhooks.",
+      "webApp",
+    );
+    expect(longSentence.title).not.toContain("....");
+    expect(longSentence.title).not.toContain("...");
+    expect(longSentence.title.length).toBeLessThanOrEqual(42);
+  });
+
+  it("lays out grouped diagrams with zero group overlap and zero node overlap", () => {
+    const prompts: Array<[string, "saas" | "mobile" | "website" | "webApp"]> = [
+      ["auth + postgres + stripe webhook + dashboard", "saas"],
+      ["mobile companion + sync queue + local runner + sqlite", "mobile"],
+      ["Kiln & Co. is a one-page site with photos bucket and visit email form.", "website"],
+      ["personal finance app", "webApp"],
+    ];
+
+    const overlaps = (
+      a: { x: number; y: number; w: number; h: number },
+      b: { x: number; y: number; w: number; h: number },
+    ) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+
+    for (const [prompt, appType] of prompts) {
+      const spec = proposeDiagramFromPrompt(prompt, appType);
+      const layout = layoutArchifyLite(spec);
+
+      for (let i = 0; i < layout.groups.length; i += 1) {
+        for (let j = i + 1; j < layout.groups.length; j += 1) {
+          const gA = layout.groups[i];
+          const gB = layout.groups[j];
+          if (gA && gB) {
+            expect(overlaps(gA, gB)).toBe(false);
+          }
+        }
+      }
+
+      for (let i = 0; i < layout.nodes.length; i += 1) {
+        for (let j = i + 1; j < layout.nodes.length; j += 1) {
+          const nA = layout.nodes[i];
+          const nB = layout.nodes[j];
+          if (nA && nB) {
+            expect(overlaps(nA, nB)).toBe(false);
+          }
+        }
+      }
+    }
   });
 });
 

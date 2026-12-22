@@ -97,7 +97,7 @@ describe("mobile continues a flow started elsewhere", () => {
     await user.type(box, "/");
     await waitFor(() => expect(screen.getByRole("option", { name: /Review/, hidden: true })).toBeTruthy());
     expect(screen.getAllByRole("option", { hidden: true }).map((option) => option.textContent)).toContain(
-      "Note to Connections",
+      "Note to System",
     );
   });
 
@@ -220,7 +220,8 @@ describe("voice confirmation on screen", () => {
     await user.type(box, "Totals at the top{Enter}");
     await waitFor(() => expect(box.textContent?.trim()).toBe(""));
     const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;
-    expect(stored.items.some((item) => item.sheet === "app" && item.text === "Totals at the top")).toBe(true);
+    expect(stored.activeSheet).toBe("system");
+    expect(stored.items.some((item) => item.sheet === "system" && item.text === "Totals at the top")).toBe(true);
   });
 });
 
@@ -791,12 +792,12 @@ describe("board box routing and pill menu", () => {
     };
     const menu = await waitFor(commandMenu);
     expect(within(menu).getByText("The words after it become a note on System.")).toBeTruthy();
-    await user.click(within(menu).getByRole("button", { name: /Note to Connections/, hidden: true }));
-    await waitFor(() => expect(within(box).getByText("Note to Connections")).toBeTruthy());
-    await user.click(within(box).getByText("Note to Connections"));
+    await user.click(within(menu).getByRole("button", { name: /Review/, hidden: true }));
+    await waitFor(() => expect(within(box).getByText("Review")).toBeTruthy());
+    await user.click(within(box).getByText("Review"));
     const again = await waitFor(commandMenu);
     await user.click(within(again).getByRole("button", { name: "Back to plain text", hidden: true }));
-    await waitFor(() => expect(within(box).queryByText("Note to Connections")).toBeNull());
-    expect(box.textContent).toContain("note to connections");
+    await waitFor(() => expect(within(box).queryByText("Review")).toBeNull());
+    expect(box.textContent).toContain("review");
   });
 });
