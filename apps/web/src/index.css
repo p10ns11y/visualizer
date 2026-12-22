@@ -7,12 +7,21 @@
 @import "@fontsource-variable/newsreader";
 @import "@fontsource-variable/jetbrains-mono";
 
+@font-face {
+  font-family: "Excalifont";
+  src: url("./assets/fonts/Virgil-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --font-heading: "Newsreader Variable", "Iowan Old Style", serif;
   --font-sans: "Inter Variable", "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --font-hand: "Excalifont", "Virgil", "Segoe Print", "Bradley Hand", cursive;
   --shadow-soft: 0 12px 40px rgb(31 27 22 / 8%);
   --ease-gem: cubic-bezier(0.16, 1, 0.3, 1);
   --color-gem: var(--gem);
@@ -2042,6 +2051,19 @@
 }
 
 /* Preset-specific Archify canvas surface textures (no box-inside-a-box). */
+[data-archify-canvas="true"] {
+  --diagram-font-title: var(--font-heading);
+  --diagram-font-body: var(--font-sans);
+  --diagram-font-label: var(--font-mono);
+}
+[data-archify-canvas="true"][data-preset="sketch"],
+[data-archify-canvas="true"][data-preset="pastel"],
+[data-archify-canvas="true"][data-preset="playbook"],
+[data-archify-canvas="true"][data-preset="notebook"] {
+  --diagram-font-title: var(--font-hand);
+  --diagram-font-body: var(--font-hand);
+  --diagram-font-label: var(--font-hand);
+}
 [data-archify-canvas="true"][data-preset="notebook"] {
   background-image:
     linear-gradient(var(--diagram-grid) 1px, transparent 1px),
