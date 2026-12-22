@@ -473,7 +473,8 @@ export function ElyxCanvas({
         className="relative flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4 select-none"
         onPointerDown={(e) => {
           if (e.button !== 0) return;
-          if ((e.target as Element | null)?.closest("[data-elyx-layer]")) return;
+          if ((e.target as Element | null)?.closest("[data-elyx-layer], [data-slot='elyx-passport'], button, a"))
+            return;
           dragRef.current = {
             pointerId: e.pointerId,
             startX: e.clientX,
@@ -500,9 +501,12 @@ export function ElyxCanvas({
           dragRef.current = null;
         }}
         onWheel={(e) => {
+          if ((e.target as Element | null)?.closest("[data-slot='elyx-passport']")) return;
+          e.preventDefault();
           if (e.ctrlKey || e.metaKey) {
-            e.preventDefault();
             zoomBy(e.deltaY < 0 ? 0.15 : -0.15);
+          } else {
+            setPan((prev) => ({ x: prev.x - e.deltaX, y: prev.y - e.deltaY }));
           }
         }}
       >
