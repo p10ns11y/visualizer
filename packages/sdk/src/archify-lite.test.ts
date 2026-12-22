@@ -3,6 +3,7 @@ import {
   ARCHIFY_LITE_MAX_BYTES,
   ARCHIFY_PRESETS,
   byteSizeOfSpec,
+  cleanSheetToArchifyLite,
   layoutArchifyLite,
   projectToSheetItems,
   projectToSvg,
@@ -13,6 +14,7 @@ import {
   validateArchifyLiteSpec,
   type ArchifyLiteSpec,
 } from "./archify-lite";
+import type { SheetItem } from "./types";
 
 function sampleSpec(): ArchifyLiteSpec {
   return {
@@ -397,5 +399,120 @@ describe("graph queries: routeProbe & reachabilityOf", () => {
       downstreamNodeIds: [],
       downstreamEdgeIds: [],
     });
+  });
+});
+
+describe("cleanSheetToArchifyLite", () => {
+  it("deterministically converts rough sheet items with role inference, frames->groups, and arrow edges", () => {
+    const items: SheetItem[] = [
+      { id: "other", sheet: "app", kind: "shape", text: "Ignored Sheet", x: 0, y: 0, w: 120, h: 60 },
+      { id: "empty", sheet: "system", kind: "shape", text: "   ", x: 10, y: 10, w: 120, h: 60 },
+      { id: "f-plat", sheet: "system", kind: "frame", text: "Platform Core", x: 240, y: 40, w: 520, h: 280 },
+      { id: "n-ui", sheet: "system", kind: "shape", text: "Web UI\nReact SPA", x: 40, y: 100, w: 160, h: 70 },
+      {
+        id: "n-auth",
+        sheet: "system",
+        kind: "shape",
+        shape: "diamond",
+        text: "Auth Guard",
+        x: 260,
+        y: 100,
+        w: 160,
+        h: 70,
+        frame: "f-plat",
+      },
+      { id: "n-api", sheet: "system", kind: "note", text: "Orders API Service", x: 480, y: 100, w: 160, h: 70 },
+      { id: "n-bus", sheet: "system", kind: "shape", text: "Webhook Queue", x: 480, y: 210, w: 160, h: 70 },
+      { id: "n-db", sheet: "system", kind: "shape", text: "Postgres DB", x: 760, y: 100, w: 160, h: 70 },
+      { id: "n-cdn", sheet: "system", kind: "text", text: "Edge CDN", x: 760, y: 210, w: 160, h: 70 },
+      { id: "n-ext", sheet: "system", kind: "shape", shape: "ellipse", text: "Stripe", x: 960, y: 100, w: 160, h: 70 },
+      { id: "a1", sheet: "system", kind: "arrow", text: "HTTPS", x: 200, y: 135, w: 60, h: 0 },
+      { id: "a2", sheet: "system", kind: "arrow", text: "verify", x: 420, y: 135, w: 60, h: 0 },
+      { id: "a3", sheet: "system", kind: "arrow", text: "SQL", x: 640, y: 135, w: 120, h: 0 },
+    ];
+
+    const first = cleanSheetToArchifyLite(items, "system", { title: "Cleaned System", preset: "blueprint" });
+    const second = cleanSheetToArchifyLite([...items].reverse(), "system", {
+      title: "Cleaned System",
+      preset: "blueprint",
+    });
+
+    expect(first).toEqual(second);
+    const validation = validateArchifyLiteSpec(first);
+    expect(validation.ok).toBe(true);
+    expect(validation.bytes).toBeLessThanOrEqual(ARCHIFY_LITE_MAX_BYTES);
+    expect(first.preset).toBe("blueprint");
+    expect(first.title).toBe("Cleaned System");
+    expect(first.groups).toHaveLength(1);
+    expect(first.groups?.[0]?.label).toBe("Platform Core");
+
+    const byLabel = new Map(first.nodes.map((n) => [n.label, n]));
+    expect(byLabel.get("Web UI")?.role).toBe("frontend");
+    expect(byLabel.get("Web UI")?.sublabel).toBe("React SPA");
+    expect(byLabel.get("Auth Guard")?.role).toBe("security");
+    expect(byLabel.get("Auth Guard")?.group).toBe(first.groups?.[0]?.id);
+    // Geometrically enclosed inside f-plat even without explicit frame id
+    expect(byLabel.get("Orders API Service")?.role).toBe("backend");
+    expect(byLabel.get("Orders API Service")?.group).toBe(first.groups?.[0]?.id);
+    expect(byLabel.get("Webhook Queue")?.role).toBe("messagebus");
+    expect(byLabel.get("Postgres DB")?.role).toBe("database");
+    expect(byLabel.get("Edge CDN")?.role).toBe("cloud");
+    expect(byLabel.get("Stripe")?.role).toBe("external");
+
+    expect(first.edges.length).toBe(3);
+    expect(first.edges.some((e) => e.label === "HTTPS" && e.kind === "security")).toBe(true);
+    expect(first.edges.some((e) => e.label === "SQL")).toBe(true);
+  });
+
+  it("infers sequential left-to-right flow edges when no arrows are drawn", () => {
+    const items: SheetItem[] = [
+      { id: "s3", sheet: "connections", kind: "shape", text: "Redis Cache", x: 520, y: 80, w: 150, h: 60 },
+      { id: "s1", sheet: "connections", kind: "shape", text: "Client App", x: 40, y: 80, w: 150, h: 60 },
+      { id: "s2", sheet: "connections", kind: "shape", text: "Core Server", x: 280, y: 80, w: 150, h: 60 },
+    ];
+    const spec = cleanSheetToArchifyLite(items, "connections");
+    expect(validateArchifyLiteSpec(spec).ok).toBe(true);
+    expect(spec.nodes.map((n) => n.label)).toEqual(["Client App", "Core Server", "Redis Cache"]);
+    expect(spec.edges).toHaveLength(2);
+    expect(spec.edges[0]?.from).toBe(spec.nodes[0]?.id);
+    expect(spec.edges[0]?.to).toBe(spec.nodes[1]?.id);
+    expect(spec.edges[1]?.from).toBe(spec.nodes[1]?.id);
+    expect(spec.edges[1]?.to).toBe(spec.nodes[2]?.id);
+  });
+
+  it("falls back to proposeDiagramFromPrompt when sheet has fewer than 2 labeled items", () => {
+    const singleItem: SheetItem[] = [
+      { id: "only", sheet: "system", kind: "shape", text: "Lonely Box", x: 20, y: 20, w: 120, h: 60 },
+    ];
+    const fallback = cleanSheetToArchifyLite(singleItem, "system", {
+      prompt: "auth + postgres + dashboard",
+      appType: "saas",
+      preset: "notebook",
+    });
+    const validation = validateArchifyLiteSpec(fallback);
+    expect(validation.ok).toBe(true);
+    expect(validation.bytes).toBeLessThanOrEqual(ARCHIFY_LITE_MAX_BYTES);
+    expect(fallback.preset).toBe("notebook");
+    expect(fallback.nodes.some((n) => n.role === "security")).toBe(true);
+    expect(fallback.nodes.some((n) => n.role === "database")).toBe(true);
+  });
+
+  it("enforces the hard <= 6144 byte cap even for huge rough sheets", () => {
+    const hugeItems: SheetItem[] = Array.from({ length: 120 }, (_, i) => ({
+      id: `item-${i}`,
+      sheet: "system",
+      kind: "shape" as const,
+      text: `Service Node ${i} with a verbose descriptive label\nSublabel details for component ${i}`,
+      x: (i % 10) * 200,
+      y: Math.floor(i / 10) * 120,
+      w: 180,
+      h: 70,
+    }));
+
+    const spec = cleanSheetToArchifyLite(hugeItems, "system", { title: "Massive Rough Sheet" });
+    const validation = validateArchifyLiteSpec(spec);
+    expect(validation.ok).toBe(true);
+    expect(byteSizeOfSpec(spec)).toBeLessThanOrEqual(ARCHIFY_LITE_MAX_BYTES);
+    expect(spec.nodes.length).toBeGreaterThanOrEqual(2);
   });
 });

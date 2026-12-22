@@ -1,8 +1,23 @@
-import type { ArchifyLiteSpec, SheetItem } from "@p10ns11y/sdk";
+import {
+  ARCHIFY_LITE_MAX_BYTES,
+  byteSizeOfSpec,
+  cleanSheetToArchifyLite,
+  emptySnapshot,
+  type ArchifyLiteSpec,
+  type SheetItem,
+  type Snapshot,
+} from "@p10ns11y/sdk";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { ArchifyLiteCanvas } from "./ArchifyLiteCanvas";
+import { BoardView } from "./BoardView";
 import { deleteDiagramBlob, getDiagramBlob, hasScripts, putDiagramBlob, sanitizeHtmlCard } from "./diagramBlobStore";
+import type { BoardState } from "./index";
+
+vi.mock("./CanvasPane", () => ({
+  CanvasPane: () => <div data-testid="canvas" />,
+}));
 
 const SAMPLE_SPEC: ArchifyLiteSpec = {
   version: 1,
@@ -141,6 +156,160 @@ describe("ArchifyLiteCanvas", () => {
     const iframe = screen.getByTitle("Diagram preview");
     expect(iframe.getAttribute("sandbox")).toBe("allow-scripts");
     await deleteDiagramBlob("html-scripted");
+  });
+
+  it("cycles presets via button and S key and syncs document.documentElement.dataset.preset", async () => {
+    const user = userEvent.setup();
+    delete document.documentElement.dataset.preset;
+    render(<ArchifyLiteCanvas spec={SAMPLE_SPEC} sheetId="system" />);
+
+    const presetBtn = screen.getByRole("button", { name: "Style preset: Editorial" });
+    await user.click(presetBtn);
+    expect(document.documentElement.dataset.preset).toBe("classic");
+    expect(screen.getByRole("button", { name: "Style preset: Classic" })).toBeTruthy();
+
+    await user.keyboard("s");
+    expect(document.documentElement.dataset.preset).toBe("signal-flow");
+    expect(screen.getByRole("button", { name: "Style preset: Signal Flow" })).toBeTruthy();
+  });
+
+  it("filters nodes and edges with Semantic Lens role pills and toggles off cleanly", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ArchifyLiteCanvas spec={SAMPLE_SPEC} sheetId="system" />);
+
+    const frontendPill = screen.getByRole("button", { name: "Filter role: frontend" });
+    await user.click(frontendPill);
+
+    expect(frontendPill.getAttribute("aria-pressed")).toBe("true");
+    const webNode = container.querySelector("[data-node-id='web']");
+    const dbNode = container.querySelector("[data-node-id='db']");
+    expect(webNode?.getAttribute("opacity")).toBe("1");
+    expect(dbNode?.getAttribute("opacity")).toBe("0.22");
+    expect(dbNode?.getAttribute("data-lens-dimmed")).toBe("true");
+
+    // Edge api->db has no frontend endpoint, so it dims
+    const apiDbEdge = container.querySelector("[data-edge-id='e-api-db']");
+    expect(apiDbEdge?.getAttribute("opacity")).toBe("0.22");
+
+    // Clicking again clears the lens
+    await user.click(frontendPill);
+    expect(frontendPill.getAttribute("aria-pressed")).toBe("false");
+    expect(dbNode?.getAttribute("opacity")).toBe("1");
+    expect(container.querySelectorAll("[data-lens-dimmed='true']")).toHaveLength(0);
+  });
+
+  it("renders the IR byte budget badge under 6 KB and resets zoom with 0 key", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<ArchifyLiteCanvas spec={SAMPLE_SPEC} sheetId="system" />);
+
+    const budget = container.querySelector("[data-ir-budget='true']");
+    expect(budget?.textContent).toMatch(/^\d+\.\d KB \/ 6 KB$/);
+    expect(byteSizeOfSpec(SAMPLE_SPEC)).toBeLessThanOrEqual(ARCHIFY_LITE_MAX_BYTES);
+
+    await user.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(screen.getByText("120%")).toBeTruthy();
+    await user.keyboard("0");
+    expect(screen.getByText("100%")).toBeTruthy();
+  });
+
+  it("cleans rough Sketch items into an ArchifyLiteCanvas diagram via the Clean button in BoardView", async () => {
+    const user = userEvent.setup();
+    const roughItems: SheetItem[] = [
+      { id: "s1", sheet: "app", kind: "shape", text: "Web Client", x: 20, y: 40, w: 160, h: 64 },
+      { id: "s2", sheet: "app", kind: "shape", text: "Auth Guard", x: 260, y: 40, w: 160, h: 64 },
+      { id: "s3", sheet: "app", kind: "shape", text: "Postgres DB", x: 500, y: 40, w: 160, h: 64 },
+    ];
+    const expected = cleanSheetToArchifyLite(roughItems, "app", { prompt: "SaaS checkout", appType: "saas" });
+
+    function Harness() {
+      const [snapshot, setSnapshot] = useState<Snapshot>(() => ({
+        ...emptySnapshot(),
+        type: "saas",
+        text: "SaaS checkout",
+        activeSheet: "app",
+        items: roughItems,
+      }));
+      const [diagramSpecs, setDiagramSpecs] = useState<Record<string, ArchifyLiteSpec>>({});
+      const [canvasMode, setCanvasModeMap] = useState<Record<string, "sketch" | "diagram">>({});
+      const [status, setStatus] = useState("");
+      const mockBoard = {
+        state: snapshot,
+        setState: setSnapshot,
+        commit: (next: { state: Snapshot }) => setSnapshot(next.state),
+        projectId: undefined,
+        projects: [],
+        openProject: () => {},
+        leaveProject: () => {},
+        forgetProject: () => {},
+        railOpen: false,
+        toggleRail: () => {},
+        panel: "none" as const,
+        agentFull: false,
+        setAgentFull: () => {},
+        zen: false,
+        zenListening: false,
+        enterZen: () => {},
+        exitZen: () => {},
+        toggleZenVoice: () => {},
+        closeInspector: () => {},
+        status,
+        setStatus,
+        undo: null,
+        setUndo: () => {},
+        quietUndo: { current: false },
+        agentAsk: null,
+        selection: [],
+        setSelection: () => {},
+        addOpen: false,
+        setAddOpen: () => {},
+        voice: {
+          supported: false,
+          canListen: false,
+          listening: false,
+          toggle: () => {},
+          pending: null,
+          hold: () => {},
+          confirm: () => {},
+          cancel: () => {},
+        },
+        diagramSpecs,
+        setDiagramSpec: (sheet: string, spec: ArchifyLiteSpec) => setDiagramSpecs((cur) => ({ ...cur, [sheet]: spec })),
+        canvasMode,
+        setCanvasMode: (sheet: string, mode: "sketch" | "diagram") =>
+          setCanvasModeMap((cur) => ({ ...cur, [sheet]: mode })),
+        htmlBlobs: {},
+        setHtmlBlob: () => {},
+      } as unknown as BoardState;
+
+      return (
+        <BoardView
+          board={mockBoard}
+          shell={{
+            role: "desktop",
+            appearance: "light",
+            openHarness: () => {},
+            renderAgent: () => null,
+          }}
+        />
+      );
+    }
+
+    const { container } = render(<Harness />);
+    // App sheet starts in Sketch mode and shows the Clean button
+    const cleanBtn = screen.getByRole("button", { name: "Clean sketch into diagram" });
+    await user.click(cleanBtn);
+
+    // Switches cleanly into Diagram mode with the cleaned ArchifyLiteSpec
+    expect(container.querySelector("[data-archify-canvas='true']")).toBeTruthy();
+    expect(screen.getByRole("img", { name: expected.title })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Web Client" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Auth Guard" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Postgres DB" })).toBeTruthy();
+
+    // Switching to System defaults straight to Diagram mode
+    await user.click(screen.getByRole("button", { name: "System" }));
+    expect(container.querySelector("[data-archify-canvas='true']")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Diagram" }).getAttribute("aria-pressed")).toBe("true");
   });
 });
 

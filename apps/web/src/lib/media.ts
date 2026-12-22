@@ -47,8 +47,8 @@ export function useDeviceRole(): Role {
   return role;
 }
 
-export function downloadText(filename: string, text: string) {
-  const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+export function downloadText(filename: string, text: string, mimeType = "text/plain") {
+  const url = URL.createObjectURL(new Blob([text], { type: mimeType }));
   Object.assign(document.createElement("a"), { href: url, download: filename }).click();
   URL.revokeObjectURL(url);
 }
