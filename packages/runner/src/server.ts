@@ -19,6 +19,7 @@ import {
 } from "./history";
 import { createActor } from "xstate";
 import { coordinatorMachine } from "./coordinatorMachine";
+import { ElyxAdapter, ElyxError, type ElyxOptions } from "./elyx";
 import { checkRequest } from "./guard";
 import { Runner, type LogEntry } from "./runner";
 
@@ -72,6 +73,33 @@ export async function takeAnswer(
   return [200, { ok: true }];
 }
 const ModeBody = z.object({ mode: z.enum(MODES) });
+
+const ElyxSafeArg = z
+  .string()
+  .min(1)
+  .max(256)
+  .refine((value) => !value.startsWith("-") && !value.includes("\0"), "Invalid argument value");
+
+const ElyxRenderBody = z.object({
+  file: z.string().min(1),
+  ref: ElyxSafeArg.optional(),
+  theme: ElyxSafeArg.optional(),
+});
+
+const ElyxTreeBody = z.object({
+  file: z.string().min(1),
+  ref: ElyxSafeArg.optional(),
+  depth: z.enum(["shallow", "full"]).optional(),
+});
+
+const ElyxTokensBody = z.object({
+  file: z.string().min(1),
+  ref: ElyxSafeArg.optional(),
+});
+
+const ElyxDiagnosticsBody = z.object({
+  file: z.string().min(1).optional(),
+});
 
 // Room for a handoff plus up to eight board pictures.
 const BODY_LIMIT = 24 * 1024 * 1024;
@@ -129,6 +157,8 @@ export type RunnerCatalog = {
   harnesses?: () => Promise<readonly HarnessCard[]>;
   idleMs?: number;
   history?: HistoryPaths;
+  elyx?: ElyxAdapter;
+  elyxOptions?: ElyxOptions;
 };
 
 const IDLE_MS = 10 * 60 * 1000;
@@ -154,6 +184,7 @@ export function createRunnerRoutes(
   const idleMs = catalog.idleMs ?? IDLE_MS;
   const streams = new Set<ServerResponse>();
   const history = new HistoryLog(catalog.history ?? {}, log);
+  const elyx = catalog.elyx ?? new ElyxAdapter(catalog.elyxOptions ?? { workspaceRoot: process.cwd() });
   const coordinator = createActor(coordinatorMachine).start();
   let chain = Promise.resolve();
   const serialize = <T>(work: () => Promise<T>): Promise<T> => {
@@ -409,12 +440,46 @@ export function createRunnerRoutes(
     return status === 202 ? [200, verdict] : [status, payload];
   }
 
+  async function postElyx(path: string, body: unknown): Promise<[number, unknown]> {
+    try {
+      if (path === "/integrations/elyx/render") {
+        const input = ElyxRenderBody.safeParse(body);
+        if (!input.success) return [400, { error: "file is required and must be a valid .elyx path" }];
+        const rendered = await elyx.render(input.data);
+        return [200, { mimeType: rendered.mimeType, base64: rendered.base64, bytes: rendered.bytes }];
+      }
+      if (path === "/integrations/elyx/tree") {
+        const input = ElyxTreeBody.safeParse(body);
+        if (!input.success) return [400, { error: "file is required and depth must be shallow or full" }];
+        return [200, await elyx.tree(input.data)];
+      }
+      if (path === "/integrations/elyx/tokens") {
+        const input = ElyxTokensBody.safeParse(body);
+        if (!input.success) return [400, { error: "file is required" }];
+        return [200, await elyx.tokens(input.data)];
+      }
+      if (path === "/integrations/elyx/diagnostics") {
+        const input = ElyxDiagnosticsBody.safeParse(body);
+        if (!input.success) return [400, { error: "Invalid diagnostics request" }];
+        return [200, await elyx.diagnostics(input.data)];
+      }
+      return [404, { error: "Unknown elyx route" }];
+    } catch (error) {
+      if (error instanceof ElyxError) {
+        return [error.status, { error: error.message }];
+      }
+      return [500, { error: error instanceof Error ? error.message : "Elyx request failed" }];
+    }
+  }
+
   return {
     get runner() {
       return runner;
     },
     async handle(request, response, path) {
-      if (!path.startsWith("/runner/")) return false;
+      const isRunnerPath = path.startsWith("/runner/");
+      const isElyxPath = path === "/integrations/elyx" || path.startsWith("/integrations/elyx/");
+      if (!isRunnerPath && !isElyxPath) return false;
       const verdict = checkRequest(
         {
           method: request.method ?? "GET",
@@ -427,6 +492,38 @@ export function createRunnerRoutes(
       );
       if (!verdict.ok) {
         send(response, verdict.status, { error: verdict.reason });
+        return true;
+      }
+      if (isElyxPath) {
+        if (path === "/integrations/elyx") {
+          if (request.method !== "GET") {
+            send(response, 405, { error: "GET only" });
+            return true;
+          }
+          send(response, 200, await elyx.status());
+          return true;
+        }
+        if (request.method !== "POST") {
+          send(response, 405, { error: "POST only" });
+          return true;
+        }
+        let bytes: Uint8Array;
+        try {
+          bytes = await readBytes(request);
+        } catch (error) {
+          send(response, 400, { error: readFailure(error) });
+          return true;
+        }
+        let body: unknown;
+        try {
+          const text = Buffer.from(bytes).toString("utf8");
+          body = JSON.parse(text || "{}");
+        } catch (error) {
+          send(response, 400, { error: parseFailure(error) });
+          return true;
+        }
+        const [status, payload] = await postElyx(path, body);
+        send(response, status, payload);
         return true;
       }
       if (request.method === "GET" && path === "/runner/events") {

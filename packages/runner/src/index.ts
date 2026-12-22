@@ -3,6 +3,35 @@ export { createAcpTranslator } from "./acp-translate";
 export { MODES, type Adapter, type Capabilities, type Mode, type Sink } from "./adapter";
 export { APPROVAL_KINDS, parseEvent, type AgUiEvent, type ApprovalKind, type Decision } from "./events";
 export { classify, humanDecision, isIrreversible, noTieBreak, type DecisionInput, type TieBreak } from "./decision";
+export {
+  ELYX_DIAGNOSTICS_TIMEOUT_MS,
+  ELYX_MAX_ACTIVE,
+  ELYX_MAX_BUFFER_BYTES,
+  ELYX_MAX_QUEUED,
+  ELYX_MAX_REQUESTS_PER_MINUTE,
+  ELYX_RATE_WINDOW_MS,
+  ELYX_RENDER_TIMEOUT_MS,
+  ElyxAdapter,
+  ElyxError,
+  defaultElyxExec,
+  discoverElyxFiles,
+  probeElyxStatus,
+  resolveElyxFile,
+  type ElyxDiagnosticsParams,
+  type ElyxDiagnosticsResult,
+  type ElyxExecFn,
+  type ElyxExecOptions,
+  type ElyxExecResult,
+  type ElyxOptions,
+  type ElyxRenderParams,
+  type ElyxRenderResult,
+  type ElyxStatus,
+  type ElyxStatusState,
+  type ElyxTokensParams,
+  type ElyxTokensResult,
+  type ElyxTreeParams,
+  type ElyxTreeResult,
+} from "./elyx";
 export { checkRequest, loopbackOrigins, type RequestFacts, type Verdict } from "./guard";
 export {
   HARNESS_IDS,
