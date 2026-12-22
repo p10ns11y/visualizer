@@ -1,5 +1,14 @@
 import * as S from "@p10ns11y/sdk";
-import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon } from "lucide-react";
+import {
+  EyeIcon,
+  FileTextIcon,
+  MicIcon,
+  Minimize2Icon,
+  PanelRightIcon,
+  PencilIcon,
+  PlusIcon,
+  TerminalIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { downloadText, useMedia } from "@/lib/media";
@@ -21,7 +30,7 @@ const pruneFiles = (s: S.Snapshot): S.Snapshot => {
   const files = Object.fromEntries(Object.entries(s.files).filter(([id]) => used.has(id)));
   return Object.keys(files).length === Object.keys(s.files).length ? s : { ...s, files };
 };
-const SHEET_NAMES: Record<string, string> = { app: "App", system: "System", connections: "Connections" };
+const SHEET_NAMES: Record<string, string> = { system: "System", app: "App Sketch", connections: "Connections" };
 
 export function BoardView({
   board,
@@ -46,9 +55,11 @@ export function BoardView({
 
   const isMobileCompanion = shell.role === "mobile";
   const storageError = board.status.toLowerCase().includes("storage") || board.status.toLowerCase().includes("too big");
-  const sheets = ["app", "system", "connections", ...state.freehand.map((s) => s.id)];
+  const sheets = ["system", "app", ...state.freehand.map((s) => s.id)];
   const caption = C.captionFor(state.activeSheet, state.items);
-  const notes = state.items.filter((i) => i.sheet === state.activeSheet && i.text && !i.text.startsWith("Tweak"));
+  const notes = state.items.filter(
+    (i) => i.sheet === state.activeSheet && i.kind !== "frame" && i.text && !i.text.startsWith("Tweak"),
+  );
 
   if (isMobileCompanion) {
     return (
@@ -187,14 +198,8 @@ export function BoardView({
   const cs = getComputedStyle(document.documentElement);
   const [ink, paper] = [cs.getPropertyValue("--canvas-ink").trim(), cs.getPropertyValue("--canvas-paper").trim()];
   const readOnly = narrow && shell.role !== "tablet";
-  const supportsDiagram =
-    state.activeSheet === "system" ||
-    state.activeSheet === "connections" ||
-    Boolean(board.diagramSpecs[state.activeSheet]) ||
-    Boolean(board.htmlBlobs[state.activeSheet]);
-  const activeCanvasMode: "sketch" | "diagram" = supportsDiagram
-    ? (board.canvasMode[state.activeSheet] ?? "sketch")
-    : "sketch";
+  const isSystemSheet = state.activeSheet === "system";
+  const isEditMode = isSystemSheet && !readOnly && board.canvasMode === "edit";
   const canvasProps = {
     sheet: state.activeSheet,
     type: state.type,
@@ -226,8 +231,12 @@ export function BoardView({
           aria-label="Canvas"
         >
           {!zen ? (
-            <div className="flex flex-col gap-2 border-b px-3 py-2">
-              <div className="flex flex-wrap items-center gap-1">
+            <div
+              className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5"
+              title={caption}
+              aria-description={caption}
+            >
+              <div className="flex min-w-0 flex-wrap items-center gap-1">
                 {sheets.map((sheet) => (
                   <UI.Button
                     key={sheet}
@@ -235,7 +244,10 @@ export function BoardView({
                     size="sm"
                     className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
                     aria-pressed={state.activeSheet === sheet}
-                    onClick={() => commit(S.applySheet(state, sheet))}
+                    onClick={() => {
+                      board.selectSheet(sheet);
+                      commit(S.applySheet(state, sheet));
+                    }}
                   >
                     <C.SheetIcon sheet={sheet} />
                     {SHEET_NAMES[sheet] ?? state.freehand.find((i) => i.id === sheet)?.title}
@@ -246,75 +258,81 @@ export function BoardView({
                   size="icon-sm"
                   className="text-muted-foreground"
                   aria-label="Add a freehand sheet"
-                  onClick={() => commit(S.applyAddSheet(state))}
+                  onClick={() => {
+                    const next = S.applyAddSheet(state);
+                    board.selectSheet(next.state.activeSheet);
+                    commit(next);
+                  }}
                 >
                   <PlusIcon />
                 </UI.Button>
               </div>
-              <div className="flex min-h-8 items-center justify-between gap-3">
-                <p className="min-w-0 truncate text-xs text-muted-foreground" title={caption}>
-                  {caption}
-                </p>
-                <div className="flex shrink-0 items-center gap-2">
-                  {supportsDiagram ? (
-                    <div
-                      role="group"
-                      aria-label="Canvas mode"
-                      className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                {isSystemSheet && !readOnly ? (
+                  <div
+                    role="group"
+                    aria-label="System mode"
+                    className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
+                  >
+                    <UI.Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={!isEditMode}
+                      className={cn(
+                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
+                        !isEditMode
+                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                      onClick={() => board.setCanvasMode("system", "view")}
                     >
-                      <UI.Button
-                        type="button"
-                        variant={activeCanvasMode === "diagram" ? "secondary" : "ghost"}
-                        size="sm"
-                        aria-pressed={activeCanvasMode === "diagram"}
-                        className="h-6 px-2 text-xs"
-                        onClick={() => board.setCanvasMode(state.activeSheet, "diagram")}
-                      >
-                        Diagram
-                      </UI.Button>
-                      <UI.Button
-                        type="button"
-                        variant={activeCanvasMode === "sketch" ? "secondary" : "ghost"}
-                        size="sm"
-                        aria-pressed={activeCanvasMode === "sketch"}
-                        className="h-6 px-2 text-xs"
-                        onClick={() => board.setCanvasMode(state.activeSheet, "sketch")}
-                      >
-                        Sketch
-                      </UI.Button>
-                    </div>
-                  ) : null}
-                  {storageError ? (
-                    <UI.StatusPill gem="ruby" dot>
-                      Storage full
-                    </UI.StatusPill>
-                  ) : (
-                    <UI.MonoLabel as="span" className="text-muted-foreground">
-                      Saved
-                    </UI.MonoLabel>
-                  )}
-                </div>
+                      <EyeIcon className="size-3.5" aria-hidden="true" />
+                      <span>View</span>
+                    </UI.Button>
+                    <UI.Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={isEditMode}
+                      className={cn(
+                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
+                        isEditMode
+                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                      onClick={() => board.setCanvasMode("system", "edit")}
+                    >
+                      <PencilIcon className="size-3.5" aria-hidden="true" />
+                      <span>Edit</span>
+                    </UI.Button>
+                  </div>
+                ) : null}
+                {storageError ? (
+                  <UI.StatusPill gem="ruby" dot>
+                    Storage full
+                  </UI.StatusPill>
+                ) : (
+                  <UI.MonoLabel as="span" className="text-muted-foreground">
+                    Saved
+                  </UI.MonoLabel>
+                )}
               </div>
             </div>
           ) : null}
-          {activeCanvasMode === "diagram" ? (
+          {isSystemSheet ? (
             <ArchifyLiteCanvas
               spec={board.diagramSpecs[state.activeSheet]}
               prompt={state.text}
               appType={state.type}
               sheetId={state.activeSheet}
+              diagramActor={board.diagramActor}
+              editMode={isEditMode}
+              onChangeSpec={(nextSpec) => board.setDiagramSpec("system", nextSpec)}
               htmlBlobId={board.htmlBlobs[state.activeSheet] ?? null}
               onClearHtmlBlob={() => board.setHtmlBlob(state.activeSheet, null)}
+              onStatus={board.setStatus}
               readOnly={readOnly}
-              onProjectToExcalidraw={(projected) => {
-                const sh = state.activeSheet;
-                setState((cur) => {
-                  const existing = cur.items.filter((i) => i.sheet === sh && !projected.some((p) => p.id === i.id));
-                  return S.applySetItems(cur, sh, [...existing, ...projected]).state;
-                });
-                board.setCanvasMode(sh, "sketch");
-                board.setStatus("Projected diagram to Excalidraw.");
-              }}
             />
           ) : readOnly ? (
             <div className="flex min-h-0 flex-1 flex-col">
@@ -342,13 +360,15 @@ export function BoardView({
               onFiles={(fresh) => setState((cur) => ({ ...cur, files: { ...cur.files, ...fresh } }))}
               onStatus={board.setStatus}
               onDiagramSpec={(spec) => {
-                board.setDiagramSpec(state.activeSheet, spec);
-                board.setCanvasMode(state.activeSheet, "diagram");
+                board.setDiagramSpec("system", spec);
+                board.setCanvasMode("system", "view");
+                commit(S.applySheet(state, "system"));
                 board.setStatus(`Loaded diagram: ${spec.title}.`);
               }}
               onHtmlBlob={(fileId, filename) => {
-                board.setHtmlBlob(state.activeSheet, fileId);
-                board.setCanvasMode(state.activeSheet, "diagram");
+                board.setHtmlBlob("system", fileId);
+                board.setCanvasMode("system", "view");
+                commit(S.applySheet(state, "system"));
                 board.setStatus(`Loaded HTML preview: ${filename}.`);
               }}
               onItems={(items) => {

@@ -159,6 +159,7 @@ export function templateFor(
   items: { id: string; sheet: string }[] = [],
 ): Skeleton[] {
   if (items.some((i) => i.sheet === sheet && i.id.startsWith("ex-"))) return [];
+  if (sheet === "system" && items.some((i) => i.sheet === "system")) return [];
   if (sheet === "system" || sheet === "connections") {
     const f = cols(72, 180, ["services", "storage", "deployment"]);
     if (sheet === "connections")

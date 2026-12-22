@@ -205,7 +205,10 @@ describe("first paint", () => {
     await user.click(screen.getByRole("button", { name: /Kiln & Co\./ }));
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
     expect(screen.queryByRole("complementary", { name: "Questions" })).toBeNull();
-    expect(screen.getByTestId("canvas")).toBeTruthy();
+    expect(document.querySelector('[data-archify-canvas="true"]')).not.toBeNull();
+    expect(screen.getByRole("button", { name: "System" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "App Sketch" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Connections" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Questions" }));
     expect(screen.getByText("4 of 4 answered")).toBeTruthy();
     expect(screen.getByRole("radio", { name: "The public" }).getAttribute("aria-checked")).toBe("true");

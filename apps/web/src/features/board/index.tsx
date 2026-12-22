@@ -16,6 +16,7 @@ import {
 } from "@p10ns11y/sdk";
 import { HomeIcon, Maximize2Icon, PanelLeftCloseIcon, PanelLeftIcon, PanelRightIcon, TerminalIcon } from "lucide-react";
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import type { Actor } from "xstate";
 import {
   CURRENT_KEY,
   keeps,
@@ -35,6 +36,7 @@ import { Badge, Button, Separator } from "@/ui";
 import { routeOf } from "./BoardBox";
 import { BoardView } from "./BoardView";
 import { boardSessionMachine } from "./boardSessionMachine";
+import { diagramCanvasMachine } from "./diagramCanvasMachine";
 import { webMcpAskMachine } from "./webMcpAskMachine";
 import { workspaceUiMachine } from "./workspaceUiMachine";
 
@@ -80,8 +82,10 @@ export type BoardState = {
   voice: VoiceCommands;
   diagramSpecs: Record<string, ArchifyLiteSpec>;
   setDiagramSpec: (sheet: string, spec: ArchifyLiteSpec) => void;
-  canvasMode: Record<string, "sketch" | "diagram">;
-  setCanvasMode: (sheet: string, mode: "sketch" | "diagram") => void;
+  canvasMode: "view" | "edit" | "sketch";
+  setCanvasMode: (sheet: string, mode: "view" | "edit" | "diagram") => void;
+  selectSheet: (sheet: string) => void;
+  diagramActor: Actor<typeof diagramCanvasMachine>;
   htmlBlobs: Record<string, string>;
   setHtmlBlob: (sheet: string, fileId: string | null) => void;
 };
@@ -117,7 +121,6 @@ export function useBoardSlice() {
   const [selection, setSelection] = useState<string[]>([]);
   const [addOpen, setAddOpen] = useState(false);
   const [diagramSpecs, setDiagramSpecs] = useState<Record<string, ArchifyLiteSpec>>({});
-  const [canvasMode, setCanvasModeMap] = useState<Record<string, "sketch" | "diagram">>({});
   const [htmlBlobs, setHtmlBlobs] = useState<Record<string, string>>({});
   const [agentAsk, setAgentAsk] = useState<{ sentence: string; answer: (yes: boolean) => void } | null>(null);
   const [projects, setProjects] = useState<Project[]>(() => loadProjects(localStorage));
@@ -131,6 +134,7 @@ export function useBoardSlice() {
   const sessionActor = useMachineActor(boardSessionMachine);
   const askActor = useMachineActor(webMcpAskMachine);
   const uiActor = useMachineActor(workspaceUiMachine);
+  const diagramActor = useMachineActor(diagramCanvasMachine);
   const [, setUiTick] = useState(0);
   useEffect(() => {
     const sub = uiActor.current.subscribe(() => setUiTick((n) => n + 1));
@@ -139,6 +143,15 @@ export function useBoardSlice() {
     }
     return () => sub.unsubscribe();
   }, [uiActor]);
+  useEffect(() => {
+    const sub = diagramActor.current.subscribe(() => setUiTick((n) => n + 1));
+    return () => sub.unsubscribe();
+  }, [diagramActor]);
+  useEffect(() => {
+    if (diagramActor.current.getSnapshot().context.sheet !== state.activeSheet) {
+      diagramActor.current.send({ type: "SELECT_SHEET", sheet: state.activeSheet });
+    }
+  }, [state.activeSheet, diagramActor]);
   useEffect(() => {
     if (projectId && sessionActor.current.getSnapshot().matches("draft")) {
       sessionActor.current.send({ type: "BIND_PROJECT", projectId });
@@ -221,9 +234,25 @@ export function useBoardSlice() {
   const setDiagramSpec = (sheet: string, spec: ArchifyLiteSpec) => {
     setDiagramSpecs((cur) => ({ ...cur, [sheet]: spec }));
   };
-  const setCanvasMode = (sheet: string, mode: "sketch" | "diagram") => {
-    setCanvasModeMap((cur) => ({ ...cur, [sheet]: mode }));
+  const selectSheet = (sheet: string) => {
+    diagramActor.current.send({ type: "SELECT_SHEET", sheet });
   };
+  const setCanvasMode = (sheet: string, mode: "view" | "edit" | "diagram") => {
+    if (diagramActor.current.getSnapshot().context.sheet !== sheet) {
+      diagramActor.current.send({ type: "SELECT_SHEET", sheet });
+    }
+    if (mode === "edit") {
+      diagramActor.current.send({ type: "SET_MODE_EDIT" });
+    } else {
+      diagramActor.current.send({ type: "SET_MODE_VIEW" });
+    }
+  };
+  const diagramSnap = diagramActor.current.getSnapshot();
+  const canvasMode: "view" | "edit" | "sketch" = diagramSnap.matches("sketchMode")
+    ? "sketch"
+    : diagramSnap.matches("editMode")
+      ? "edit"
+      : "view";
   const setHtmlBlob = (sheet: string, fileId: string | null) => {
     setHtmlBlobs((cur) => {
       if (!fileId) {
@@ -264,10 +293,11 @@ export function useBoardSlice() {
           }),
         renderDiagram: (spec, sheet, target) => {
           setDiagramSpecs((cur) => ({ ...cur, [sheet]: spec }));
-          if (target === "excalidraw") {
-            setCanvasModeMap((cur) => ({ ...cur, [sheet]: "sketch" }));
-          } else {
-            setCanvasModeMap((cur) => ({ ...cur, [sheet]: "diagram" }));
+          if (diagramActor.current.getSnapshot().context.sheet !== sheet) {
+            diagramActor.current.send({ type: "SELECT_SHEET", sheet });
+          }
+          if (target !== "excalidraw" && sheet === "system") {
+            diagramActor.current.send({ type: "SET_MODE_VIEW" });
             setStatus(`Browser agent: Rendered ${spec.title} on ${sheet}.`);
           }
         },
@@ -331,11 +361,11 @@ export function useBoardSlice() {
     setUndo(null);
     setStatus("");
     setDiagramSpecs({});
-    setCanvasModeMap({});
     setHtmlBlobs({});
     sessionActor.current.send({ type: "CLEAR_SESSION" });
     if (askActor.current.getSnapshot().matches("asking")) askActor.current.send({ type: "ABORT" });
     uiActor.current.send({ type: "RESET" });
+    diagramActor.current.send({ type: "RESET" });
     setProjectId(undefined);
     setState(emptySnapshot());
   };
@@ -343,9 +373,9 @@ export function useBoardSlice() {
     setUndo(null);
     setStatus("");
     setDiagramSpecs({});
-    setCanvasModeMap({});
     setHtmlBlobs({});
     sessionActor.current.send({ type: "BIND_PROJECT", projectId: p.id });
+    diagramActor.current.send({ type: "SELECT_SHEET", sheet: p.snapshot.activeSheet });
     setProjectId(p.id);
     setState(p.snapshot);
   };
@@ -390,6 +420,8 @@ export function useBoardSlice() {
     setDiagramSpec,
     canvasMode,
     setCanvasMode,
+    selectSheet,
+    diagramActor: diagramActor.current,
     htmlBlobs,
     setHtmlBlob,
   };

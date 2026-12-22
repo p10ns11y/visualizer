@@ -306,7 +306,7 @@ export function CanvasPane({
         void handleDropFiles(e.dataTransfer.files);
       }}
     >
-      <div className="canvas-host">
+      <div className="canvas-host" data-readonly={readOnly ? "true" : undefined}>
         <Excalidraw
           key={`${sheet}-${type ?? "none"}-${paper}-${appearance}-${penMode ? "pen" : "mouse"}`}
           theme={appearance}

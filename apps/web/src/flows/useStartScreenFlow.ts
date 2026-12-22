@@ -31,6 +31,13 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
     (cards.find((n) => n.textContent?.includes(label)) ?? cards[0])?.focus();
   };
 
+  function enterSystemDiagram(nextState: S.Snapshot, promptText: string, appType: S.AppType) {
+    const spec = S.proposeDiagramFromPrompt(promptText, appType);
+    board.setDiagramSpec("system", spec);
+    board.setCanvasMode("system", "view");
+    commit({ state: { ...nextState, activeSheet: "system" } });
+  }
+
   function advanceIdea(text: string) {
     const trimmed = text.replace(/\s+/g, " ").trim();
     if (state.type) {
@@ -53,12 +60,16 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
     }
     const known = C.exampleMatchingPrompt(trimmed);
     const prompted = S.applyPrompt(state, text);
-    if (known) return commit(C.applyWorkedExample(prompted.state, known.type));
+    if (known) {
+      const applied = C.applyWorkedExample(prompted.state, known.type);
+      if (applied.error) return commit(applied);
+      return enterSystemDiagram(applied.state, known.idea, known.type);
+    }
     const cards = [...(typesRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])];
     if (cards.length === 0) {
       const inferred = S.orderedTypes(trimmed)[0] ?? "webApp";
-      commit(S.applyPick(prompted.state, inferred, "human"));
-      return;
+      const picked = S.applyPick(prompted.state, inferred, "human");
+      return enterSystemDiagram(picked.state, trimmed, inferred);
     }
     commit(prompted);
     requestAnimationFrame(() => focusType(trimmed));
@@ -80,7 +91,9 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
 
   function pickWorkedExample(type: S.AppType) {
     if (!capabilities.canEnterWorkspace) return;
-    commit(C.applyWorkedExample(state, type));
+    const applied = C.applyWorkedExample(state, type);
+    if (applied.error) return commit(applied);
+    enterSystemDiagram(applied.state, applied.state.text, type);
   }
 
   return {
