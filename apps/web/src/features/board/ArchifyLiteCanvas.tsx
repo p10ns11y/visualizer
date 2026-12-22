@@ -654,10 +654,158 @@ export function ArchifyLiteCanvas({
       )}
       style={{ backgroundColor: "var(--diagram-bg)" }}
     >
-      {/* Top floating HUD: depth + Still|Live + Visual Identity popover + budget | zoom + Export popover */}
+      {/* Top floating HUD: Semantic Lens legend (left) | zoom + Export popover (right) */}
       <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2">
+        {presentRoles.length > 1 && !htmlBlob ? (
+          <div
+            role="group"
+            aria-label="Semantic role filter"
+            data-role-lens="true"
+            className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-soft backdrop-blur"
+            style={{
+              backgroundColor: "var(--diagram-toolbar-bg)",
+              borderColor: "var(--diagram-toolbar-border)",
+              color: "var(--diagram-toolbar-text)",
+            }}
+          >
+            {presentRoles.map((role) => {
+              const active = roleLens === role;
+              const palette = roleToken(role);
+              return (
+                <Button
+                  key={role}
+                  type="button"
+                  variant={active ? "secondary" : "ghost"}
+                  size="sm"
+                  aria-pressed={active}
+                  aria-label={`Filter role: ${role}`}
+                  data-role-pill={role}
+                  className="h-6 gap-1.5 px-2 font-mono text-xs"
+                  onClick={() => actor.send({ type: "TOGGLE_ROLE_LENS", role })}
+                >
+                  <span
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: palette.stroke }}
+                    aria-hidden="true"
+                  />
+                  <span>{role}</span>
+                </Button>
+              );
+            })}
+          </div>
+        ) : (
+          <span />
+        )}
+
+        {/* Right HUD: Zoom controls + Export Dropdown */}
         <div
-          className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border px-2 py-1 shadow-soft backdrop-blur"
+          className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-soft backdrop-blur"
+          style={{
+            backgroundColor: "var(--diagram-toolbar-bg)",
+            borderColor: "var(--diagram-toolbar-border)",
+            color: "var(--diagram-toolbar-text)",
+          }}
+        >
+          {isEditMode ? (
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              aria-label="Add node"
+              className="h-7 gap-1 px-2.5 text-xs font-medium"
+              onClick={handleAddNode}
+            >
+              <PlusIcon className="size-3.5" aria-hidden="true" />
+              <span>Add node</span>
+            </Button>
+          ) : null}
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Zoom out" onClick={() => adjustZoom(-0.2)}>
+            <MinusIcon className="size-3.5" />
+          </Button>
+          <Button type="button" variant="ghost" size="icon-sm" aria-label="Zoom in" onClick={() => adjustZoom(0.2)}>
+            <PlusIcon className="size-3.5" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            aria-label="Reset view"
+            title="Fit view (0)"
+            className="h-7 gap-1 px-2 text-xs"
+            onClick={resetView}
+          >
+            <RotateCcwIcon className="size-3.5" />
+            <span className="max-sm:hidden">Fit</span>
+          </Button>
+
+          <Popover
+            open={exportMenuOpen}
+            onOpenChange={(open) => actor.send({ type: open ? "OPEN_EXPORT_MENU" : "CLOSE_EXPORT_MENU" })}
+          >
+            <PopoverTrigger
+              type="button"
+              aria-label="Export diagram"
+              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
+            >
+              <DownloadIcon className="size-3.5" aria-hidden="true" />
+              <span>Export</span>
+              <ChevronDownIcon className="size-3.5 opacity-70" aria-hidden="true" />
+            </PopoverTrigger>
+            <PopoverContent
+              side="bottom"
+              align="end"
+              sideOffset={6}
+              aria-label="Export options"
+              className="z-50 flex w-52 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Download SVG"
+                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal"
+                onClick={handleDownloadSvg}
+              >
+                <DownloadIcon className="size-3.5 text-muted-foreground" />
+                <span>Download SVG</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Copy IR JSON"
+                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal"
+                onClick={handleCopyIr}
+              >
+                {copiedIr ? (
+                  <CheckIcon className="size-3.5 text-primary" />
+                ) : (
+                  <CopyIcon className="size-3.5 text-muted-foreground" />
+                )}
+                <span>{copiedIr ? "Copied IR JSON" : "Copy IR JSON"}</span>
+              </Button>
+              {!readOnly && onProjectToExcalidraw ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  aria-label="Project to Excalidraw"
+                  className="h-8 w-full justify-start gap-2 border-t border-border/60 pt-1 text-xs font-normal"
+                  onClick={handleProjectSketch}
+                >
+                  <LayersIcon className="size-3.5 text-muted-foreground" />
+                  <span>Edit in Sketch</span>
+                </Button>
+              ) : null}
+            </PopoverContent>
+          </Popover>
+        </div>
+      </div>
+
+      {/* Bottom-left floating HUD: depth + View|Edit + zoom% + Still|Live + Visual Identity popover + budget */}
+      {!htmlBlob ? (
+        <div
+          className="pointer-events-auto absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1.5 rounded-xl border px-2 py-1 shadow-soft backdrop-blur"
           style={{
             backgroundColor: "var(--diagram-toolbar-bg)",
             borderColor: "var(--diagram-toolbar-border)",
@@ -769,7 +917,7 @@ export function ArchifyLiteCanvas({
               <ChevronDownIcon className="size-3.5 opacity-70" aria-hidden="true" />
             </PopoverTrigger>
             <PopoverContent
-              side="bottom"
+              side="top"
               align="start"
               sideOffset={6}
               aria-label="Visual identity"
@@ -851,150 +999,6 @@ export function ArchifyLiteCanvas({
               {specKbLabel}
             </MonoLabel>
           </span>
-        </div>
-
-        {/* Right HUD: Zoom controls + Export Dropdown */}
-        <div
-          className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-soft backdrop-blur"
-          style={{
-            backgroundColor: "var(--diagram-toolbar-bg)",
-            borderColor: "var(--diagram-toolbar-border)",
-            color: "var(--diagram-toolbar-text)",
-          }}
-        >
-          {isEditMode ? (
-            <Button
-              type="button"
-              variant="secondary"
-              size="sm"
-              aria-label="Add node"
-              className="h-7 gap-1 px-2.5 text-xs font-medium"
-              onClick={handleAddNode}
-            >
-              <PlusIcon className="size-3.5" aria-hidden="true" />
-              <span>Add node</span>
-            </Button>
-          ) : null}
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Zoom out" onClick={() => adjustZoom(-0.2)}>
-            <MinusIcon className="size-3.5" />
-          </Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Zoom in" onClick={() => adjustZoom(0.2)}>
-            <PlusIcon className="size-3.5" />
-          </Button>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            aria-label="Reset view"
-            title="Fit view (0)"
-            className="h-7 gap-1 px-2 text-xs"
-            onClick={resetView}
-          >
-            <RotateCcwIcon className="size-3.5" />
-            <span className="max-sm:hidden">Fit</span>
-          </Button>
-
-          <Popover
-            open={exportMenuOpen}
-            onOpenChange={(open) => actor.send({ type: open ? "OPEN_EXPORT_MENU" : "CLOSE_EXPORT_MENU" })}
-          >
-            <PopoverTrigger
-              type="button"
-              aria-label="Export diagram"
-              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
-            >
-              <DownloadIcon className="size-3.5" aria-hidden="true" />
-              <span>Export</span>
-              <ChevronDownIcon className="size-3.5 opacity-70" aria-hidden="true" />
-            </PopoverTrigger>
-            <PopoverContent
-              side="bottom"
-              align="end"
-              sideOffset={6}
-              aria-label="Export options"
-              className="z-50 flex w-52 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
-            >
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label="Download SVG"
-                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal"
-                onClick={handleDownloadSvg}
-              >
-                <DownloadIcon className="size-3.5 text-muted-foreground" />
-                <span>Download SVG</span>
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                aria-label="Copy IR JSON"
-                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal"
-                onClick={handleCopyIr}
-              >
-                {copiedIr ? (
-                  <CheckIcon className="size-3.5 text-primary" />
-                ) : (
-                  <CopyIcon className="size-3.5 text-muted-foreground" />
-                )}
-                <span>{copiedIr ? "Copied IR JSON" : "Copy IR JSON"}</span>
-              </Button>
-              {!readOnly && onProjectToExcalidraw ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  aria-label="Project to Excalidraw"
-                  className="h-8 w-full justify-start gap-2 border-t border-border/60 pt-1 text-xs font-normal"
-                  onClick={handleProjectSketch}
-                >
-                  <LayersIcon className="size-3.5 text-muted-foreground" />
-                  <span>Edit in Sketch</span>
-                </Button>
-              ) : null}
-            </PopoverContent>
-          </Popover>
-        </div>
-      </div>
-
-      {/* Semantic Lens (role filter pills) */}
-      {presentRoles.length > 1 && !htmlBlob ? (
-        <div
-          role="group"
-          aria-label="Semantic role filter"
-          data-role-lens="true"
-          className="pointer-events-auto absolute bottom-3 left-3 z-20 flex max-w-[calc(100%-1.5rem)] flex-wrap items-center gap-1 rounded-xl border p-1 shadow-soft backdrop-blur"
-          style={{
-            backgroundColor: "var(--diagram-toolbar-bg)",
-            borderColor: "var(--diagram-toolbar-border)",
-            color: "var(--diagram-toolbar-text)",
-          }}
-        >
-          {presentRoles.map((role) => {
-            const active = roleLens === role;
-            const palette = roleToken(role);
-            return (
-              <Button
-                key={role}
-                type="button"
-                variant={active ? "secondary" : "ghost"}
-                size="sm"
-                aria-pressed={active}
-                aria-label={`Filter role: ${role}`}
-                data-role-pill={role}
-                className="h-6 gap-1.5 px-2 font-mono text-xs"
-                onClick={() => actor.send({ type: "TOGGLE_ROLE_LENS", role })}
-              >
-                <span
-                  className="size-2 shrink-0 rounded-full"
-                  style={{ backgroundColor: palette.stroke }}
-                  aria-hidden="true"
-                />
-                <span>{role}</span>
-              </Button>
-            );
-          })}
         </div>
       ) : null}
 
