@@ -407,11 +407,19 @@ export function useBoardSlice() {
   }, [state.type, uiActor]);
   useEffect(() => {
     if (panel === "none" && !railOpen && !zen) return undefined;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Escape" || addOpen || e.defaultPrevented) return;
-      if (document.querySelector('[role="dialog"], [data-slot="voice-dock"], [data-slot="popover-content"][data-open]')) {
-        return;
+    const hasOpenPopup = () => {
+      if (document.querySelector('[data-slot="voice-dock"]')) return true;
+      const popups = document.querySelectorAll<HTMLElement>('[role="dialog"], [role="menu"], [role="listbox"]');
+      for (const el of popups) {
+        if (el.hidden || el.getAttribute("aria-hidden") === "true") continue;
+        if (el.hasAttribute("data-open") || el.getAttribute("data-state") === "open") return true;
+        const style = window.getComputedStyle(el);
+        if (style.display !== "none" && style.visibility !== "hidden") return true;
       }
+      return false;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || addOpen || e.defaultPrevented || hasOpenPopup()) return;
       e.preventDefault();
       if (zen && voice.listening) voice.toggle();
       if (railOpen) {
