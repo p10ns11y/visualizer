@@ -8,6 +8,19 @@ All visual tokens live in `apps/web/src/index.css`. Components consume semantic 
 
 - **Semantic surfaces, ink & accent:** Light (`:root`) maps warm paper (`--background`), elevated card (`--card`), warm ink (`--foreground`), muted ink (`--muted-foreground`), a single deep-teal primary (`--primary`), soft teal wash (`--accent`), destructive (`--destructive`), border/input (`--border`, `--input`), and focus ring (`--ring`). Dark (`.dark`) remaps every token onto dark warm surfaces with light teal `--primary`. `--ui-*` variables mirror the palette for `@ui-sdk/core/web.css`.
 - **12 gem tokens:** `pearl`, `topaz`, `aquamarine`, `sapphire`, `citrine`, `emerald`, `amethyst`, `garnet`, `peridot`, `ruby`, `onyx`, `rosequartz` (each defines `--gem-<name>`, `--gem-<name>-light`, and computed `--gem-glow` in OKLCH). Set `data-gem="<name>"` on a container and style with `bg-gem-wash`, `text-gem` (icons/pips only), `border-gem`, and `.gem-halo`. Phase chrome uses `data-phase` / `data-flow` with `text-phase`, `bg-phase-wash`, `border-phase`, and `.phase-halo`. Text sits only on paper, card, or `--gem-wash` (`>= 4.5:1`); Teal (`--primary`) remains the sole primary CTA.
+- **8 dual-theme diagram presets & 7 semantic roles:** `apps/web/src/index.css` defines `--diagram-*` tokens for both light (`:root[data-preset="..."]`) and dark (`:root.dark[data-preset="..."], .dark[data-preset="..."]`) across eight calibrated presets (`editorial` default). The 8 dual-theme preset palettes, 7-role semantic color system, and live-flow visual treatment are adapted with attribution from [Archify](https://github.com/tt-a1i/archify). Selection persists in `localStorage` under `visualizer.preset.v1` via `apps/web/src/shell/preset.ts`, applies `data-preset` to `document.documentElement`, and is exposed in Settings as **Canvas preset**. Each preset provides canvas/lane/edge tokens (`--diagram-bg`, `--diagram-grid`, `--diagram-mask`, `--diagram-lane-fill`, `--diagram-lane-stroke`, `--diagram-arrow`, `--diagram-arrow-emphasis`, `--diagram-arrow-security`, `--diagram-arrow-dashed`, `--diagram-edge-label`) plus `--diagram-<role>-fill`, `--diagram-<role>-stroke`, and contrast-safe `--diagram-<role>-card-fill` for all seven semantic diagram roles (`frontend`, `backend`, `database`, `cloud`, `security`, `messagebus`, `external`). Opt-in live canvas motion uses `.archify-live .archify-comet` (`archify-comet-flow`) and `.archify-live .archify-node-pulse` (`archify-node-ripple`), both disabled under `@media (prefers-reduced-motion: reduce)`.
+
+  | Preset        | Group       | Light Canvas | Dark Canvas | Character                |
+  | :------------ | :---------- | :----------- | :---------- | :----------------------- |
+  | `editorial`   | Engineering | `#f2eee5`    | `#181611`   | Warm paper & ruled ink   |
+  | `classic`     | Engineering | `#f4f5f7`    | `#020617`   | Crisp neutral cards      |
+  | `signal-flow` | Engineering | `#f4f9fc`    | `#030711`   | Motion-forward telemetry |
+  | `blueprint`   | Engineering | `#edf7fa`    | `#06131f`   | Technical drafting grid  |
+  | `sketch`      | Illustrated | `#ffffff`    | `#162922`   | Whiteboard & chalk       |
+  | `pastel`      | Illustrated | `#f7f8fb`    | `#171920`   | Soft modern sketch       |
+  | `playbook`    | Illustrated | `#fcfcfd`    | `#13161d`   | Crisp illustrated cards  |
+  | `notebook`    | Illustrated | `#faf6ee`    | `#151c27`   | Graph paper & ink wash   |
+
 - **Typography (codified voices, weights & italics):**
 
   | Voice                | Font Family                               | Weight / Style                    | Tracking & Line-Height            | Utility / Component                | When to Use                                             |
@@ -54,7 +67,7 @@ All UI controls, layout primitives, and `@ui-sdk/react` bindings sit behind a si
 
 - **`headerStart`:** Workspace sidebar toggle (`Projects`) and stage/phase pill on Desktop/Tablet; compact Home (`Start`) + stage/phase pill on Mobile.
 - **`headerCenter`:** Centered Home (`Start`) pill on Desktop/Tablet to return cleanly to Surface 1.
-- **`headerEnd`:** Right-aligned overlay toggles (`Questions` Sapphire, `Agent` Amethyst, `Zen` Onyx on Desktop/Tablet) and `Settings` (`System / Light / Dark`).
+- **`headerEnd`:** Right-aligned overlay toggles (`Questions` Sapphire, `Agent` Amethyst, `Zen` Onyx on Desktop/Tablet) and `Settings` (`Theme`: System / Light / Dark; `Canvas preset`: Engineering — Editorial / Classic / Signal Flow / Blueprint; Illustrated — Sketch / Pastel / Playbook / Notebook).
 - **`children`:** The active feature view. Never invent a second top-level application header bar inside a feature view.
 
 ### Device Surface Profiles & Workspace Layers

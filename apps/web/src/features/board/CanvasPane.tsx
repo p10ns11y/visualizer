@@ -3,12 +3,14 @@ import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import type { FileId } from "@excalidraw/excalidraw/element/types";
 import type { BinaryFiles, ExcalidrawImperativeAPI, NormalizedZoomValue } from "@excalidraw/excalidraw/types";
-import type { BoardFile, SheetItem } from "@p10ns11y/sdk";
+import { validateArchifyLiteSpec, type ArchifyLiteSpec, type BoardFile, type SheetItem } from "@p10ns11y/sdk";
 import { FrameIcon, ImageIcon, PointerIcon, WorkflowIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { tabletView } from "@/lib/fit";
+import { cn } from "@/lib/utils";
 import { Button } from "@/ui";
 import { templateFor, type Skeleton } from "./catalog";
+import { putDiagramBlob } from "./diagramBlobStore";
 
 const TOOLS = [
   { label: "Screen", hint: "Draw a frame; each frame is one screen of the app.", icon: FrameIcon, tool: "frame" },
@@ -41,6 +43,56 @@ function toSkeleton(s: Skeleton, ink: string): ExcalidrawElementSkeleton {
   };
 }
 
+function parseExcalidrawDrop(
+  raw: Record<string, unknown>,
+  sheet: string,
+): { items: SheetItem[]; files: Record<string, BoardFile> } | null {
+  if (!Array.isArray(raw.elements)) return null;
+  const importedItems: SheetItem[] = [];
+  for (const entry of raw.elements) {
+    if (!entry || typeof entry !== "object") continue;
+    const el = entry as Record<string, unknown>;
+    if (el.isDeleted === true) continue;
+    const type = typeof el.type === "string" ? el.type : "";
+    const id = typeof el.id === "string" && el.id.length > 0 ? el.id : `imp-${crypto.randomUUID().slice(0, 8)}`;
+    const x = typeof el.x === "number" && Number.isFinite(el.x) ? Math.round(el.x) : 0;
+    const y = typeof el.y === "number" && Number.isFinite(el.y) ? Math.round(el.y) : 0;
+    const w = typeof el.width === "number" && Number.isFinite(el.width) ? Math.round(el.width) : 160;
+    const h = typeof el.height === "number" && Number.isFinite(el.height) ? Math.round(el.height) : 80;
+    const kind: SheetItem["kind"] =
+      type === "frame" || type === "image" || type === "arrow" || type === "text" ? type : "shape";
+    const item: SheetItem = {
+      id,
+      sheet,
+      kind,
+      ...(type === "diamond" || type === "ellipse" ? { shape: type } : {}),
+      x,
+      y,
+      w,
+      h,
+      ...(typeof el.text === "string" && el.text.length > 0
+        ? { text: el.text }
+        : type === "frame" && typeof el.name === "string" && el.name.length > 0
+          ? { text: el.name }
+          : {}),
+      ...(typeof el.frameId === "string" && el.frameId.length > 0 ? { frame: el.frameId } : {}),
+      ...(type === "image" && typeof el.fileId === "string" && el.fileId.length > 0 ? { file: el.fileId } : {}),
+    };
+    importedItems.push(item);
+  }
+  const importedFiles: Record<string, BoardFile> = {};
+  if (raw.files && typeof raw.files === "object" && !Array.isArray(raw.files)) {
+    for (const [fileId, fileVal] of Object.entries(raw.files as Record<string, unknown>)) {
+      if (!fileVal || typeof fileVal !== "object") continue;
+      const f = fileVal as Record<string, unknown>;
+      if (typeof f.mimeType === "string" && typeof f.dataURL === "string") {
+        importedFiles[fileId] = { mimeType: f.mimeType, dataURL: f.dataURL };
+      }
+    }
+  }
+  return { items: importedItems, files: importedFiles };
+}
+
 export function CanvasPane({
   sheet,
   type,
@@ -56,6 +108,9 @@ export function CanvasPane({
   onItems,
   onFiles,
   onSelection,
+  onDiagramSpec,
+  onHtmlBlob,
+  onStatus,
 }: {
   sheet: string;
   type: Parameters<typeof templateFor>[1];
@@ -71,7 +126,11 @@ export function CanvasPane({
   onItems: (items: SheetItem[]) => void;
   onFiles?: (files: Record<string, BoardFile>) => void;
   onSelection?: (ids: string[]) => void;
+  onDiagramSpec?: (spec: ArchifyLiteSpec) => void;
+  onHtmlBlob?: (fileId: string, filename: string) => void;
+  onStatus?: (message: string) => void;
 }) {
+  const [dropActive, setDropActive] = useState(false);
   const seen = useRef("");
   const picked = useRef("");
   const known = useRef(new Set(Object.keys(files)));
@@ -140,8 +199,113 @@ export function CanvasPane({
     applying.current = false;
   }, [revision, elements, items, sheet]);
 
+  const handleDropFiles = async (fileList: FileList) => {
+    const dropped = Array.from(fileList);
+    if (!dropped.length) return;
+    const currentSheetItems = items.filter((i) => i.sheet === sheet);
+
+    for (const file of dropped) {
+      const lower = file.name.toLowerCase();
+      const mime = file.type.toLowerCase();
+
+      if (lower.endsWith(".svg") || mime === "image/svg+xml") {
+        const text = await file.text();
+        const fileId = `svg-${crypto.randomUUID().slice(0, 8)}`;
+        const dataURL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
+        known.current.add(fileId);
+        onFiles?.({ [fileId]: { mimeType: "image/svg+xml", dataURL } });
+        const nextItems: SheetItem[] = [
+          ...currentSheetItems,
+          { id: `img-${fileId}`, sheet, kind: "image", file: fileId, x: 80, y: 80, w: 480, h: 320 },
+        ];
+        onItems(nextItems);
+        onStatus?.(`Imported SVG: ${file.name}.`);
+        continue;
+      }
+
+      if (lower.endsWith(".html") || lower.endsWith(".htm") || mime === "text/html") {
+        const text = await file.text();
+        const fileId = `html-${crypto.randomUUID().slice(0, 8)}`;
+        await putDiagramBlob(fileId, { mimeType: "text/html", content: text });
+        onHtmlBlob?.(fileId, file.name);
+        continue;
+      }
+
+      if (lower.endsWith(".excalidraw") || lower.endsWith(".json") || mime === "application/json") {
+        const text = await file.text();
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(text);
+        } catch {
+          onStatus?.(`Could not parse JSON file: ${file.name}.`);
+          continue;
+        }
+
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+          const rec = parsed as Record<string, unknown>;
+          if (lower.endsWith(".excalidraw") || rec.type === "excalidraw") {
+            const imported = parseExcalidrawDrop(rec, sheet);
+            if (imported) {
+              if (Object.keys(imported.files).length > 0) {
+                for (const id of Object.keys(imported.files)) known.current.add(id);
+                onFiles?.(imported.files);
+              }
+              onItems([...currentSheetItems, ...imported.items]);
+              onStatus?.(`Imported ${imported.items.length} elements from ${file.name}.`);
+              continue;
+            }
+          }
+
+          const validated = validateArchifyLiteSpec(parsed);
+          if (validated.ok) {
+            onDiagramSpec?.(parsed as ArchifyLiteSpec);
+            continue;
+          }
+          if (lower.endsWith(".archify.json")) {
+            onStatus?.(`Invalid Archify spec: ${validated.errors[0] ?? "unknown error"}`);
+          }
+        }
+      }
+    }
+  };
+
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div
+      className={cn("relative flex min-h-0 flex-1 flex-col", dropActive && "ring-2 ring-primary/60 ring-inset")}
+      data-drop-active={dropActive ? "true" : undefined}
+      onDragOver={(e) => {
+        if (readOnly) return;
+        if (!e.dataTransfer?.types?.includes("Files")) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "copy";
+        if (!dropActive) setDropActive(true);
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget.contains(e.relatedTarget as Node | null)) return;
+        setDropActive(false);
+      }}
+      onDrop={(e) => {
+        setDropActive(false);
+        if (readOnly || !e.dataTransfer?.files?.length) return;
+        const filesToCheck = Array.from(e.dataTransfer.files);
+        const handled = filesToCheck.some((f) => {
+          const n = f.name.toLowerCase();
+          return (
+            n.endsWith(".excalidraw") ||
+            n.endsWith(".svg") ||
+            n.endsWith(".json") ||
+            n.endsWith(".html") ||
+            n.endsWith(".htm") ||
+            f.type === "image/svg+xml" ||
+            f.type === "text/html"
+          );
+        });
+        if (!handled) return;
+        e.preventDefault();
+        e.stopPropagation();
+        void handleDropFiles(e.dataTransfer.files);
+      }}
+    >
       <div className="canvas-host">
         <Excalidraw
           key={`${sheet}-${type ?? "none"}-${paper}-${appearance}-${penMode ? "pen" : "mouse"}`}

@@ -1,9 +1,26 @@
-import { OPS, applyOp, handoffOf, needsConfirm, opSchemas, parseOp, saidOf, type Snapshot } from "@p10ns11y/sdk";
+import {
+  OPS,
+  applyOp,
+  applySetItems,
+  handoffOf,
+  needsConfirm,
+  opSchemas,
+  parseOp,
+  projectToSheetItems,
+  saidOf,
+  sheetIds,
+  validateArchifyLiteSpec,
+  type ArchifyLiteSpec,
+  type Snapshot,
+} from "@p10ns11y/sdk";
+
+export type DiagramRenderTarget = "svg" | "excalidraw" | "html";
 
 export type BoardBridge = {
   read: () => Snapshot;
   apply: (next: Snapshot, previous: Snapshot, said: string) => void;
   ask: (sentence: string, signal?: AbortSignal) => Promise<boolean>;
+  renderDiagram?: (spec: ArchifyLiteSpec, sheet: string, target: DiagramRenderTarget) => void;
 };
 
 export type BoardTool = {
@@ -22,6 +39,71 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
       execute: async () => handoffOf(bridge.read()),
+    },
+    {
+      name: "board_diagram_render",
+      description:
+        "Validate and render an Archify-Lite diagram spec (<= 6 KB) on a board sheet as interactive SVG, editable Excalidraw shapes, or HTML.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          spec: { type: "object", description: "ArchifyLiteSpec v1 JSON payload (<= 6144 bytes)." },
+          target: {
+            type: "string",
+            enum: ["svg", "excalidraw", "html"],
+            description: "Projection target (default: svg).",
+          },
+          sheet: { type: "string", description: "Target sheet id (defaults to active sheet or system)." },
+        },
+        required: ["spec"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: true },
+      execute: async (input) => {
+        if (!input || typeof input !== "object" || Array.isArray(input)) {
+          return { ok: false, error: "Input must be an object with a spec field." };
+        }
+        const rec = input as Record<string, unknown>;
+        const targetRaw = rec.target ?? "svg";
+        if (targetRaw !== "svg" && targetRaw !== "excalidraw" && targetRaw !== "html") {
+          return { ok: false, error: "Target must be one of: svg, excalidraw, html." };
+        }
+        const target: DiagramRenderTarget = targetRaw;
+
+        const validation = validateArchifyLiteSpec(rec.spec);
+        if (!validation.ok) {
+          return { ok: false, error: validation.errors.join(" "), bytes: validation.bytes };
+        }
+
+        const before = bridge.read();
+        const targetSheet =
+          typeof rec.sheet === "string" && rec.sheet.trim().length > 0
+            ? rec.sheet.trim()
+            : before.activeSheet || "system";
+        if (!sheetIds(before).includes(targetSheet)) {
+          return { ok: false, error: `Unknown sheet: ${targetSheet}` };
+        }
+
+        const validSpec = rec.spec as ArchifyLiteSpec;
+        if (target === "excalidraw") {
+          const projected = projectToSheetItems(validSpec, targetSheet);
+          const prefix = `al-${validSpec.id}-`;
+          const preserved = before.items.filter((i) => i.sheet === targetSheet && !i.id.startsWith(prefix));
+          const res = applySetItems(before, targetSheet, [...preserved, ...projected]);
+          if (res.error) return { ok: false, error: res.error };
+          bridge.apply(res.state, before, `Rendered ${validSpec.title} to Excalidraw on ${targetSheet}.`);
+        }
+
+        bridge.renderDiagram?.(validSpec, targetSheet, target);
+        return {
+          ok: true,
+          bytes: validation.bytes,
+          target,
+          sheet: targetSheet,
+          nodeCount: validSpec.nodes.length,
+          edgeCount: validSpec.edges.length,
+        };
+      },
     },
     ...opSchemas().map(({ name, description, inputSchema }): BoardTool => {
       const asksFirst = OPS[name].needsConfirm;
