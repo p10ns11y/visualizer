@@ -30,12 +30,12 @@ const REACH_LABEL = {
   "signed-out": "Not signed in",
   replay: "Replay",
 } as const;
-const REACH_VAR = {
-  live: "default",
-  installed: "secondary",
-  "signed-out": "destructive",
-  missing: "outline",
-  replay: "outline",
+const REACH_GEM = {
+  live: "emerald",
+  installed: "citrine",
+  "signed-out": "ruby",
+  missing: "onyx",
+  replay: "pearl",
 } as const;
 const CANVASES = [
   { value: "workflow", label: "Graph" },
@@ -49,9 +49,14 @@ export const openHtml = (html: string) =>
 export function HarnessPicker({ cards, onStart }: { cards: readonly HarnessCard[]; onStart: (id: string) => void }) {
   const body = (c: HarnessCard, click: boolean) => (
     <>
-      <span className="flex w-full items-center justify-between gap-2">
-        <span className={cn("font-medium", !click && "text-sm")}>{c.label}</span>
-        <Badge variant={REACH_VAR[c.reach]}>
+      <span className="flex w-full min-w-0 flex-wrap items-center justify-between gap-1.5">
+        <span className={cn("min-w-0 font-medium break-words", !click && "text-sm")}>{c.label}</span>
+        <Badge
+          variant="outline"
+          data-gem={REACH_GEM[c.reach]}
+          className="shrink-0 gap-1.5 border-gem/45 bg-gem-wash/60 text-foreground"
+        >
+          <span className="size-1.5 rounded-full bg-gem" aria-hidden="true" />
           {c.reach === "missing"
             ? c.reason.includes("mac-mini")
               ? "Not this machine"
@@ -59,57 +64,60 @@ export function HarnessPicker({ cards, onStart }: { cards: readonly HarnessCard[
             : REACH_LABEL[c.reach]}
         </Badge>
       </span>
-      <span className={cn("text-xs text-muted-foreground", click && "font-normal")}>{c.place}</span>
-      <span className={cn("text-xs", click && "font-normal")}>{c.detail}</span>
+      <span className={cn("text-xs text-muted-foreground break-words", click && "font-normal")}>{c.place}</span>
+      <span className={cn("text-xs break-words", click && "font-normal")}>{c.detail}</span>
       {c.reach === "live" ? null : (
-        <span className={cn("text-xs text-muted-foreground", click && "font-normal")}>{c.reason}</span>
+        <span className={cn("text-xs text-muted-foreground break-words", click && "font-normal")}>{c.reason}</span>
       )}
     </>
   );
   return (
-    <div className="grid gap-4">
-      <div className="grid gap-2 sm:grid-cols-2">
+    <div className="grid min-w-0 gap-4">
+      <div className="grid min-w-0 gap-2 @xl:grid-cols-2">
         {cards.map((c) =>
           c.reach === "live" || c.reach === "installed" ? (
             <Button
               key={c.id}
               variant="outline"
-              className="h-auto min-h-11 w-full flex-col items-start gap-1 px-3 py-3 text-left whitespace-normal"
+              className="h-auto min-h-11 w-full min-w-0 flex-col items-start gap-1 overflow-hidden px-3 py-3 text-left whitespace-normal"
               onClick={() => onStart(c.id)}
             >
               {body(c, true)}
             </Button>
           ) : (
-            <div key={c.id} className="grid min-h-11 gap-1 rounded-lg border px-3 py-3 text-left">
+            <div
+              key={c.id}
+              className="grid min-h-11 min-w-0 gap-1 overflow-hidden rounded-lg border px-3 py-3 text-left"
+            >
               {body(c, false)}
             </div>
           ),
         )}
       </div>
-      <table className="w-full text-left text-sm">
-        <caption className="pb-2 text-left text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          Role routing
-        </caption>
-        <thead className="text-xs text-muted-foreground">
-          <tr>
-            <th className="py-1 pr-3 font-medium">Role</th>
-            <th className="py-1 pr-3 font-medium">Target</th>
-            <th className="py-1 font-medium">Owns</th>
-          </tr>
-        </thead>
-        <tbody>
-          {ROLE_ASSIGNMENTS.map((row) => (
-            <tr key={row.role} className="border-t align-top">
-              <th className="py-2 pr-3 font-medium">{ROLE_NAME[row.role]}</th>
-              <td className="py-2 pr-3">{row.targetLabel}</td>
-              <td className="py-2 text-muted-foreground">
-                {row.owns}
-                {row.transport ? `. ${row.transport}.` : ""}
-              </td>
+      <div className="min-w-0 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <caption className="type-eyebrow pb-2 text-left">Role routing</caption>
+          <thead className="text-xs text-muted-foreground">
+            <tr>
+              <th className="py-1 pr-3 font-medium">Role</th>
+              <th className="py-1 pr-3 font-medium">Target</th>
+              <th className="py-1 font-medium">Owns</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {ROLE_ASSIGNMENTS.map((row) => (
+              <tr key={row.role} className="border-t align-top">
+                <th className="py-2 pr-3 font-medium">{ROLE_NAME[row.role]}</th>
+                <td className="py-2 pr-3">{row.targetLabel}</td>
+                <td className="py-2 text-muted-foreground">
+                  {row.owns}
+                  {row.transport ? `. ${row.transport}.` : ""}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }
@@ -220,8 +228,13 @@ export function RunWorkspace({
           const wf = turn.surfaces.find((s) => s.surfaceId === "workflow");
           return (
             <section key={turn.index} aria-label={`Turn ${turn.index}`} className="grid gap-3 rounded-xl border p-3">
-              <h3 className="font-heading text-lg font-medium">Turn {turn.index}</h3>
-              <p className="text-sm">{turn.prompt}</p>
+              <h3 className="type-display text-lg">Turn {turn.index}</h3>
+              <p
+                data-gem="garnet"
+                className="rounded-lg border-l-2 border-l-gem bg-gem-wash/35 px-3 py-1.5 text-sm text-foreground"
+              >
+                {turn.prompt}
+              </p>
               {wf ? show(wf) : null}
             </section>
           );
@@ -281,11 +294,15 @@ export function RunWorkspace({
         aria-label="Harness log"
         className="grid min-h-40 content-start gap-3 overflow-auto rounded-xl bg-muted/50 p-3"
       >
-        <h3 className="text-sm font-medium">Harness log</h3>
-        <ol ref={logRef} className="grid max-h-80 gap-2 overflow-auto text-sm lg:max-h-none">
-          {!messages.length ? <li className="text-muted-foreground">The harness log streams here.</li> : null}
+        <h3 className="type-eyebrow">Harness log</h3>
+        <ol ref={logRef} className="grid max-h-80 gap-2 overflow-auto lg:max-h-none">
+          {!messages.length ? <li className="text-sm text-muted-foreground">The harness log streams here.</li> : null}
           {messages.map((m) => (
-            <li key={m.id} className="rounded-lg bg-background px-3 py-2 break-words whitespace-pre-wrap">
+            <li
+              key={m.id}
+              data-gem="aquamarine"
+              className="type-log rounded-lg border-l-2 border-l-gem bg-background px-3 py-2 text-foreground break-words whitespace-pre-wrap"
+            >
               {m.text.trim()}
             </li>
           ))}

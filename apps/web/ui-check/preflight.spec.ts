@@ -257,11 +257,7 @@ async function expectStartScreenFits(page: Page, options?: { sidebarOpen?: boole
     expect(measured.surfaceProfile).toBe("mobile");
     expect(measured.canEnterWorkspace).toBe("false");
   }
-  if (measured.mainWidth >= 1180 && !options?.sidebarOpen) {
-    expect(measured.visibleFloats, "desktop start screen shows all 12 feature explainers").toBe(12);
-  } else {
-    expect(measured.visibleFloats, "narrow or sidebar-open start screens hide feature explainers cleanly").toBe(0);
-  }
+  expect(measured.visibleFloats, "archived feature explainers stay hidden cleanly").toBe(0);
 }
 
 async function expectNoHorizontalOverflow(page: Page) {

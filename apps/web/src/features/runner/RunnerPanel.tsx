@@ -206,13 +206,32 @@ export function RunnerPanel({
       .catch(() => !closed && setOnline(false));
     return () => {
       closed = true;
-      panel.current?.send({ type: "CLOSE" });
+      if (panel.current && panel.current.getSnapshot().status === "active") {
+        panel.current.send({ type: "CLOSE" });
+      }
       if (retry) window.clearTimeout(retry);
       source?.close();
     };
   }, []);
 
   const phase = runnerPhase(online, session);
+  const runnerGem =
+    phase === "checking"
+      ? "topaz"
+      : phase === "offline"
+        ? "onyx"
+        : phase === "choose"
+          ? "pearl"
+          : phase === "ready"
+            ? "aquamarine"
+            : phase === "running"
+              ? "amethyst"
+              : phase === "asking"
+                ? "peridot"
+                : session?.status === "failed" || session?.status === "stopped"
+                  ? "ruby"
+                  : "emerald";
+  const runnerActive = phase === "running" || phase === "asking" || phase === "checking";
   const surface = useMemo(() => (session ? sessionSurface(session) : undefined), [session]);
   const fromAgent = useMemo(() => (session ? agentSurfaces(session) : []), [session]);
   const turns = session?.turns ?? [];
@@ -288,14 +307,19 @@ export function RunnerPanel({
 
   return (
     <section
-      className="flex h-full w-full min-w-0 flex-col gap-4 overflow-y-auto rounded-xl bg-card p-4 ring-1 ring-foreground/10"
+      className="@container flex h-full w-full min-w-0 flex-col gap-4 overflow-x-hidden overflow-y-auto rounded-2xl border border-border bg-card p-4 shadow-xl transition-colors duration-200 ease-(--ease-gem)"
       aria-label="Local agent"
       data-lcv="runner"
       data-phase={phase}
+      data-gem={runnerGem}
     >
       <header className="cols-main-auto grid gap-x-2 gap-y-1">
-        <h2 ref={heading} tabIndex={-1} className="text-2xl leading-tight tracking-tight outline-none">
-          {label || "Local agent"}
+        <h2 ref={heading} tabIndex={-1} className="type-display flex items-center gap-2 text-2xl outline-none">
+          <span
+            className={`size-2.5 shrink-0 rounded-full bg-gem ${runnerActive ? "anim-breathe" : ""}`}
+            aria-hidden="true"
+          />
+          <span className="truncate">{label || "Local agent"}</span>
         </h2>
         <Button
           variant="ghost"
@@ -364,9 +388,13 @@ export function RunnerPanel({
       {showLog && session && !inHarness ? (
         <>
           {session.messages.length > 0 ? (
-            <ol className="grid gap-2 text-sm">
+            <ol className="grid gap-2">
               {session.messages.map((m) => (
-                <li key={m.id} className="min-w-0 rounded-lg bg-muted px-3 py-2 break-words whitespace-pre-wrap">
+                <li
+                  key={m.id}
+                  data-gem="aquamarine"
+                  className="type-log min-w-0 rounded-xl border-l-2 border-l-gem bg-gem-wash/35 px-3 py-2 text-foreground break-words whitespace-pre-wrap"
+                >
                   {m.text.trim().replace(/\n{3,}/g, "\n\n")}
                 </li>
               ))}

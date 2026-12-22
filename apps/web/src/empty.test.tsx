@@ -27,7 +27,7 @@ describe("first paint", () => {
     expect(screen.queryByRole("button", { name: /Deskline/ })).toBeNull();
     expect(screen.getByRole("textbox", { name: "Describe the idea" })).toBeTruthy();
     expect(screen.getByRole("region", { name: "How it works" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Easy to miss" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Easy to miss" })).toBeNull();
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(document.querySelector("[data-chrome]")).toBeNull();
     expect(screen.queryByRole("complementary", { name: "Questions" })).toBeNull();
@@ -59,10 +59,9 @@ describe("first paint", () => {
     const user = userEvent.setup();
     const first = render(<App />);
     await user.click(screen.getByRole("button", { name: /Monthbook/ }));
-    await user.click(screen.getByRole("button", { name: "Hide projects" }));
-    const rail = screen.getByRole("complementary", { name: "Projects" });
-    expect(within(rail).queryByRole("region", { name: "In progress" })).toBeNull();
-    expect(within(rail).getByRole("button", { name: "New app" })).toBeTruthy();
+    await user.click(screen.getAllByRole("button", { name: "Hide projects" })[0] as HTMLElement);
+    expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Show projects" })).toBeTruthy();
     first.unmount();
     render(<App />);
     await user.click(screen.getByRole("button", { name: "Show projects" }));
@@ -232,9 +231,10 @@ describe("first paint", () => {
     expect(document.documentElement.dataset.theme).toBeUndefined();
   });
 
-  it("locks mobile to the single latest session without new-session or Surface 2 entry", () => {
+  it("locks mobile to the single latest session without new-session entry and resumes into the companion", async () => {
     const prevWidth = window.innerWidth;
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 375 });
+    const user = userEvent.setup();
     try {
       const first = render(<App />);
       const surface = document.querySelector("[data-surface-profile]");
@@ -271,6 +271,8 @@ describe("first paint", () => {
       expect(screen.getByText("Helios microgrid control")).toBeTruthy();
       expect(screen.queryByText("Older draft")).toBeNull();
       expect(screen.queryByRole("button", { name: "Back to the start" })).toBeNull();
+      await user.click(screen.getByRole("button", { name: "Resume session" }));
+      expect(screen.getByRole("region", { name: "Local agent" })).toBeTruthy();
     } finally {
       Object.defineProperty(window, "innerWidth", { configurable: true, value: prevWidth });
     }

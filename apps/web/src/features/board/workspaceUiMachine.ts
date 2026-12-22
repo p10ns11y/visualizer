@@ -66,8 +66,10 @@ export const workspaceUiMachine = setup({
               : "agent") as InspectorMode,
           },
         }),
-        EXPAND_AGENT: { context: { inspector: "agentExpanded" as InspectorMode } },
-        SHRINK_AGENT: { context: { inspector: "agent" as InspectorMode } },
+        EXPAND_AGENT: ({ context }) =>
+          context.inspector === "agent" ? { context: { inspector: "agentExpanded" as InspectorMode } } : undefined,
+        SHRINK_AGENT: ({ context }) =>
+          context.inspector === "agentExpanded" ? { context: { inspector: "agent" as InspectorMode } } : undefined,
         CLOSE_INSPECTOR: { context: { inspector: "closed" as InspectorMode } },
         ESCAPE: { context: { inspector: "closed" as InspectorMode } },
         ENTER_ZEN: { target: "zenQuiet", context: { inspector: "closed" as InspectorMode } },

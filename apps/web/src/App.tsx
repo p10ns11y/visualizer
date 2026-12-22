@@ -35,6 +35,7 @@ export function App() {
       flow={board.state.flow}
       uiState={board.state.flow === "composing" ? phase : board.state.flow}
       headerStart={board.feature.headerStart?.(ctx)}
+      headerCenter={board.feature.headerCenter?.(ctx)}
       headerEnd={features.map((f) => (f.headerEnd ? <Fragment key={f.id}>{f.headerEnd(ctx)}</Fragment> : null))}
     >
       {active?.render?.(ctx)}

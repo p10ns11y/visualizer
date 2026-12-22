@@ -17,7 +17,7 @@ export type StartScreenFlow = {
 };
 
 export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): StartScreenFlow {
-  const { state, commit, setFace, setStatus } = board;
+  const { state, commit, setStatus } = board;
   const typesRef = useRef<HTMLElement>(null);
   const capabilities = S.capabilitiesFor({
     role,
@@ -53,11 +53,10 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
     }
     const known = C.exampleMatchingPrompt(trimmed);
     const prompted = S.applyPrompt(state, text);
-    if (known) return (setFace("board"), commit(C.applyWorkedExample(prompted.state, known.type)));
+    if (known) return commit(C.applyWorkedExample(prompted.state, known.type));
     const cards = [...(typesRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])];
     if (cards.length === 0) {
       const inferred = S.orderedTypes(trimmed)[0] ?? "webApp";
-      setFace("board");
       commit(S.applyPick(prompted.state, inferred, "human"));
       return;
     }
@@ -67,7 +66,6 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
 
   function pickTemplate(type: S.AppType, by: S.Actor) {
     if (!capabilities.canEnterWorkspace) return;
-    setFace("board");
     commit(
       !state.type && (type === "website" || type === "webApp")
         ? C.applyRunnable(noEx(state), type)
@@ -77,13 +75,11 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
 
   function pickBoilerplate(name: string) {
     if (!capabilities.canEnterWorkspace) return;
-    setFace("board");
     commit(C.applyInfra(noEx(state), name));
   }
 
   function pickWorkedExample(type: S.AppType) {
     if (!capabilities.canEnterWorkspace) return;
-    setFace("board");
     commit(C.applyWorkedExample(state, type));
   }
 

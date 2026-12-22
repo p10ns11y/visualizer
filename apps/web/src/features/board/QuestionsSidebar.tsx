@@ -57,7 +57,11 @@ export function HandoffSummary({ handoff }: { handoff: S.Handoff }) {
   ];
   const [sheets, screens] = [handoff.sheets ?? [], handoff.screens ?? []];
   return (
-    <div className="grid gap-3 rounded-lg border p-3 text-sm" data-lcv="must-show">
+    <div
+      data-gem="emerald"
+      className="grid gap-3 rounded-xl border border-gem/40 bg-gem-wash/35 p-3.5 text-sm"
+      data-lcv="must-show"
+    >
       <dl className="cols-main-auto grid gap-x-3 gap-y-1">
         {rows.map(([l, v]) => (
           <div key={l} className="contents">
@@ -141,16 +145,16 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload }:
 
   return (
     <aside
-      className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-xl bg-card ring-1 ring-foreground/10"
+      className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl"
       aria-label="Questions"
     >
       <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
-        <p className="text-xs text-muted-foreground tabular-nums" data-lcv="must-show">
+        <p className="type-mono-num text-xs text-muted-foreground" data-lcv="must-show">
           {count.answered} of {count.total} answered
         </p>
         {q ? (
           <section className="grid gap-4">
-            <h2 className="text-2xl leading-tight tracking-tight" data-lcv="must-show">
+            <h2 className="type-display text-2xl" data-lcv="must-show">
               {q.prompt}
             </h2>
             <Choices
@@ -168,7 +172,7 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload }:
         ) : null}
         {!q && state.type && state.flow === "composing" ? (
           <section className="grid gap-4">
-            <h2 className="text-2xl leading-tight tracking-tight">Settled</h2>
+            <h2 className="type-display text-2xl">Settled</h2>
             {S.QUESTION_IDS.map((id) => (
               <div key={id} className="grid gap-2">
                 <h3 className="text-sm font-medium">{S.QUESTIONS[id].prompt}</h3>
@@ -202,12 +206,19 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload }:
         ) : null}
         {state.flow === "composing" && q
           ? S.GAP_RULES.filter((g) => open.includes(g.id)).map((g) => (
-              <section key={g.id} className="grid gap-2 rounded-lg border border-dashed p-3">
+              <section
+                key={g.id}
+                data-gem="peridot"
+                className="grid gap-2.5 rounded-xl border border-dashed border-gem/60 bg-gem-wash/35 p-3.5 transition-colors duration-200 ease-(--ease-gem)"
+              >
                 <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-medium" data-lcv="must-show">
+                  <h3 className="text-sm font-medium text-foreground" data-lcv="must-show">
                     {g.prompt}
                   </h3>
-                  <span className="text-xs text-muted-foreground">Open</span>
+                  <span className="inline-flex items-center gap-1.5 font-mono text-xs text-foreground">
+                    <span className="size-1.5 rounded-full bg-gem" aria-hidden="true" />
+                    Open
+                  </span>
                 </div>
                 <Choices
                   label={g.prompt}
@@ -227,15 +238,17 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload }:
             ))
           : null}
         {pending && card ? (
-          <p className="rounded-lg bg-muted px-3 py-2 text-sm">
-            Agent suggested this. {labelFor(card, pending.choice)}
+          <p
+            data-gem="amethyst"
+            className="flex items-center gap-2 rounded-xl border border-gem/40 bg-gem-wash/60 px-3 py-2 text-sm text-foreground"
+          >
+            <span className="size-2 shrink-0 rounded-full bg-gem" aria-hidden="true" />
+            <span>Agent suggested this. {labelFor(card, pending.choice)}</span>
           </p>
         ) : null}
         {state.flow === "reviewing" ? (
           <section className="grid gap-4">
-            <h2 className="text-2xl leading-tight tracking-tight">
-              {open.length ? "Still open" : "Ready to hand off"}
-            </h2>
+            <h2 className="type-display text-2xl">{open.length ? "Still open" : "Ready to hand off"}</h2>
             {open.length ? (
               <ul className="grid list-disc gap-1 pl-5 text-sm">
                 {open.map((id) => (
@@ -253,7 +266,7 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload }:
         ) : null}
         {state.flow === "handedOff" && exported ? (
           <section className="grid gap-4" aria-label="Handoff">
-            <h2 className="text-2xl leading-tight tracking-tight">Handed off</h2>
+            <h2 className="type-display text-2xl">Handed off</h2>
             <HandoffSummary handoff={exported.handoff} />
             <details className="text-sm">
               <summary className="cursor-pointer font-medium">View JSON</summary>

@@ -3,7 +3,7 @@ import { ArrowRightIcon } from "lucide-react";
 import type { BoardState } from "@/features/board";
 import { BoardDock } from "@/features/board/BoardDock";
 import * as C from "@/features/board/catalog";
-import { FeatureFloats, GemDust, ProductFlow } from "@/features/board/Showcase";
+import { GemDust, ProductFlow } from "@/features/board/Showcase";
 import type { StartScreenFlow } from "@/flows/useStartScreenFlow";
 import * as UI from "@/ui";
 
@@ -22,30 +22,29 @@ export function DesktopStartScreen({ board, flow }: { board: BoardState; flow: S
     >
       <main className="studio-start @container relative -mx-3 flex min-h-0 flex-1 flex-col items-center overflow-x-hidden overflow-y-auto px-3">
         <GemDust />
-        <FeatureFloats />
         <div className="studio-center relative z-10 flex w-full max-w-3xl flex-col items-center gap-5">
           <div className="studio-hero flex w-full max-w-2xl flex-col items-center gap-4">
-            <div className="grid gap-1 text-center">
-              <h1 className="text-3xl tracking-tight text-balance sm:text-4xl">What are you making?</h1>
+            <div className="grid gap-1.5 text-center">
+              <h1 className="type-display text-3xl text-balance sm:text-4xl">What are you making?</h1>
               <p className="studio-lead text-sm text-muted-foreground">
                 Describe it in a sentence, or start from an example.
               </p>
             </div>
             <div data-slot="primary-content" className="flex w-full flex-col items-center gap-3">
               <BoardDock board={board} studio onAdvance={flow.advanceIdea} />
-              <div className="studio-examples flex flex-wrap justify-center gap-1.5">
+              <div className="studio-examples flex flex-wrap justify-center gap-2">
                 {FEATURED_EXAMPLES.map((ex) => (
                   <UI.Button
                     key={ex.type}
                     variant="outline"
                     size="sm"
                     data-gem={C.TYPE_GEM[ex.type]}
-                    className="rounded-full bg-card px-2.5 [&_svg]:text-gem"
+                    className="rounded-full border-border/90 bg-card/95 px-3 transition-all duration-200 ease-(--ease-gem) hover:-translate-y-0.5 hover:border-gem/55 hover:bg-gem-wash/65 hover:shadow-xs [&_svg]:text-gem"
                     title={`${ex.name} — ${ex.line}`}
                     onClick={() => flow.pickWorkedExample(ex.type)}
                   >
                     <C.TypeIcon type={ex.type} />
-                    <span className="truncate text-sm font-medium">{ex.name}</span>
+                    <span className="truncate text-sm font-medium text-foreground">{ex.name}</span>
                   </UI.Button>
                 ))}
               </div>
@@ -54,23 +53,29 @@ export function DesktopStartScreen({ board, flow }: { board: BoardState; flow: S
                   variant="outline"
                   size="sm"
                   data-gem={C.TYPE_GEM[latest.type as S.AppType] ?? "pearl"}
-                  className="h-9 max-w-xs gap-2 rounded-full border-gem/40 bg-gem-wash/50 px-3.5 text-left hover:bg-gem-wash [&_svg]:text-gem"
+                  className="gem-halo group h-9 max-w-xs gap-2 rounded-full border-gem/45 bg-gem-wash/65 px-3.5 text-left transition-all duration-200 ease-(--ease-gem) hover:-translate-y-0.5 hover:border-gem/70 hover:bg-gem-wash [&_svg]:text-gem"
                   onClick={() => board.openProject(latest)}
                 >
                   <span className="size-2 shrink-0 rounded-full bg-gem" aria-hidden="true" />
-                  <UI.MonoLabel as="span" className="shrink-0 text-gem">
+                  <UI.MonoLabel as="span" className="shrink-0 text-foreground">
                     Continue
                   </UI.MonoLabel>{" "}
                   <span className="truncate text-sm font-medium text-foreground">{latest.title}</span>
-                  <ArrowRightIcon className="shrink-0" />
+                  <ArrowRightIcon className="shrink-0 transition-transform duration-200 ease-(--ease-gem) group-hover:translate-x-0.5" />
                 </UI.Button>
               ) : null}
             </div>
           </div>
           <ProductFlow />
           {sug ? (
-            <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg bg-muted px-3 py-2 text-sm">
-              <p>Agent suggested this. {S.isAppType(sug.choice) ? S.TYPE_LABEL[sug.choice] : sug.choice}</p>
+            <div
+              data-gem="amethyst"
+              className="gem-halo flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-gem/40 bg-gem-wash/60 px-3.5 py-2.5 text-sm transition-colors duration-200 ease-(--ease-gem)"
+            >
+              <p className="flex items-center gap-2 text-foreground">
+                <span className="size-2 shrink-0 rounded-full bg-gem" aria-hidden="true" />
+                <span>Agent suggested this. {S.isAppType(sug.choice) ? S.TYPE_LABEL[sug.choice] : sug.choice}</span>
+              </p>
               <div className="flex items-center gap-2">
                 <UI.Button variant="outline" size="sm" onClick={() => commit(S.applyDismiss(state, "type"))}>
                   Dismiss

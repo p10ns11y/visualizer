@@ -1,4 +1,5 @@
 import * as S from "@p10ns11y/sdk";
+import { ArrowRightIcon } from "lucide-react";
 import type { BoardState } from "@/features/board";
 import * as C from "@/features/board/catalog";
 import { GemDust } from "@/features/board/Showcase";
@@ -6,7 +7,7 @@ import type { StartScreenFlow } from "@/flows/useStartScreenFlow";
 import { ago } from "@/lib/storage";
 import * as UI from "@/ui";
 
-export function MobileStartScreen({ flow }: { board: BoardState; flow: StartScreenFlow }) {
+export function MobileStartScreen({ board, flow }: { board: BoardState; flow: StartScreenFlow }) {
   const latest = flow.latestSession;
   const gem = latest ? (C.TYPE_GEM[latest.type as S.AppType] ?? "pearl") : "pearl";
   const typeLabel = latest ? (S.TYPE_LABEL[latest.type as S.AppType] ?? latest.type) : "";
@@ -29,15 +30,24 @@ export function MobileStartScreen({ flow }: { board: BoardState; flow: StartScre
             {latest ? (
               <UI.SurfaceCard
                 gem={gem}
+                className="gem-halo"
                 eyebrow={`${latest.done ? "Done" : "In progress"} · ${ago(latest.updatedAt, Date.now())}`}
                 title={latest.title}
-                description="Full canvas editing opens on desktop. Mobile stays focused on your single latest session."
+                description="Check agent progress, review decisions, and send quick tweaks from your phone."
                 badge={
                   <UI.StatusPill gem={gem} dot>
                     {typeLabel}
                   </UI.StatusPill>
                 }
-              />
+              >
+                <UI.Button
+                  className="group min-h-11 w-full justify-between rounded-xl px-4"
+                  onClick={() => board.openProject(latest)}
+                >
+                  <span>Resume session</span>
+                  <ArrowRightIcon className="transition-transform duration-200 ease-(--ease-gem) group-hover:translate-x-0.5" />
+                </UI.Button>
+              </UI.SurfaceCard>
             ) : (
               <UI.Empty className="w-full rounded-2xl border border-border bg-card">
                 <UI.EmptyHeader>
