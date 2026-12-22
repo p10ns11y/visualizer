@@ -2,13 +2,15 @@
 
 The Visualizer is the layer before the build. A person, or an SI agent, sketches an idea on a canvas instead of writing walls of text — diagrams, freehand strokes, system design, and UI layouts — and hands off a deterministic spec that any coding agent can build from.
 
-![System canvas — Notebook preset (Light) with handwritten font, graph paper, and Live flow comets](docs/screenshots/system-diagram-light-1280.png)
+![Design canvas — Elyx 2x Retina screen (Light) with pixel-aligned layer hitboxes and Semantic Passport](docs/screenshots/design-elyx-light-1280.png)
+
+![Design canvas — Elyx 2x Retina screen (Dark) with bottom workspace chrome](docs/screenshots/design-elyx-dark-1280.png)
+
+![System canvas — Notebook preset (Light) with handwritten font, graph paper, Live flow comets, and top-left legend](docs/screenshots/system-diagram-light-1280.png)
 
 ![System canvas — Signal Flow preset (Dark) with ambient telemetry glow and Live flow comets](docs/screenshots/system-diagram-dark-1280.png)
 
-![Start Screen — sidebar-free landing view with prompt box, two examples, and How it works](docs/screenshots/start-screen-light-1280.png)
-
-![Zen mode — full-viewport canvas with floating Talk and Exit Zen controls](docs/screenshots/zen-mode-light-1280.png)
+![Zen mode — full-viewport Design canvas with bottom-center Talk and Exit Zen controls](docs/screenshots/zen-mode-light-1280.png)
 
 ## Quick Start
 
@@ -24,9 +26,9 @@ pnpm start        # built board + local loopback runner
 
 - **Interactive Docs Hub (GitHub Pages):** Open [p10ns11y.github.io/visualizer](https://p10ns11y.github.io/visualizer/) for all interactive views: [Architecture Map](https://p10ns11y.github.io/visualizer/architecture.html), [Handoff Dataflow](https://p10ns11y.github.io/visualizer/handoff-dataflow.html), [Runner & AG-UI Sequence](https://p10ns11y.github.io/visualizer/runner-sequence.html), [Statechart Lifecycles](https://p10ns11y.github.io/visualizer/statecharts-lifecycle.html), [One-Page Explainer](https://p10ns11y.github.io/visualizer/explainer.html), and the [Guided Story Player](https://p10ns11y.github.io/visualizer/visualizer-story.stage.html). Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the prose summary.
 - **Packages:**
-  - `apps/web` — Thin surfaces (`desktop` / `tablet` / `mobile`), headless flows, `@/ui` design boundary, Excalidraw full-viewport canvas, and `src/archive/`.
-  - `packages/sdk` — `boardMachine`, `SurfaceCapabilities`, Snapshot v1, and deterministic handoff SHA-256.
-  - `packages/runner` — Local ACP harness coordinator, rule router, and AG-UI SSE stream.
+  - `apps/web` — Thin surfaces (`desktop` / `tablet` / `mobile`), headless flows, `@/ui` design boundary, three dedicated canvases (**Design** via Elyx 2x Retina + Semantic Passport, **System** via Archify-Lite, and **Freehand** via Excalidraw), and `src/archive/`.
+  - `packages/sdk` — `boardMachine`, `archify-lite` IR, Adaptate v4 Elyx contracts, `SurfaceCapabilities`, Snapshot v1, and deterministic handoff SHA-256.
+  - `packages/runner` — Local ACP harness coordinator, read-only `@elyx-design/cli` loopback adapter, rule router, and AG-UI SSE stream.
   - `packages/cli` — `visualizer` CLI, loopback server, and stdio MCP server.
 
 ## Documentation
@@ -53,3 +55,4 @@ pnpm docs:mermaid # parse every Mermaid diagram in README.md and docs/
 ## Credits
 
 - Diagram preset palettes (`Classic`, `Signal Flow`, `Blueprint`, `Editorial`, `Sketch`, `Pastel`, `Playbook`, `Notebook`), semantic role color system, live-flow motion treatment, and interactive docs hub inspired by and adapted from [Archify](https://github.com/tt-a1i/archify).
+- Interactive `.elyx` screen rendering, semantic layer trees, and design-token inspection powered by the optional local [`@elyx-design/cli`](https://elyx.design) integration.

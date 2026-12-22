@@ -63,18 +63,23 @@ All UI controls, layout primitives, and `@ui-sdk/react` bindings sit behind a si
 
 ## 3. AppShell & Feature-Slice Contract
 
-`apps/web/src/shell/AppShell.tsx` renders the single canonical full-viewport frame (`flex h-dvh flex-col gap-3 overflow-hidden bg-background p-3 text-foreground`) with one top `<header className="flex min-h-9 shrink-0 items-center justify-between gap-2">`.
+`apps/web/src/shell/AppShell.tsx` renders the single canonical full-viewport frame (`flex h-dvh flex-col gap-3 overflow-hidden bg-background p-3 text-foreground`) with one shell chrome bar (`<header className="shell-header grid min-h-9 shrink-0 items-center gap-2">`) placed at the top on Surface 1 (`phase === "empty"`) and anchored cleanly below the multimodal input dock on active boards (`phase !== "empty"`).
 
-- **`headerStart`:** Workspace sidebar toggle (`Projects`) and stage/phase pill on Desktop/Tablet; compact Home (`Start`) + stage/phase pill on Mobile.
-- **`headerCenter`:** Centered Home (`Start`) pill on Desktop/Tablet to return cleanly to Surface 1.
-- **`headerEnd`:** Right-aligned overlay toggles (`Questions` Sapphire, `Agent` Amethyst, `Zen` Onyx on Desktop/Tablet) and `Settings` (`Theme`: System / Light / Dark; `Canvas preset`: Engineering — Editorial / Classic / Signal Flow / Blueprint; Illustrated — Sketch / Pastel / Playbook / Notebook).
+- **`headerStart` (Left):** `Questions` toggle (Sapphire) followed by the board phase pill (`Drafting` / `Picked` / `Refining` / `Reviewing` / `Handed off`) on Desktop/Tablet; compact Home (`Start`) + phase pill on Mobile.
+- **`headerCenter` (Center):** `Start` (Home) pill paired with `Zen` (Onyx) on Desktop/Tablet.
+- **`headerEnd` (Right):** `Agent` toggle (Amethyst), `Workspace` projects toggle (Pearl), and `Settings` (`Theme`: System / Light / Dark; `Canvas preset`: Engineering — Editorial / Classic / Signal Flow / Blueprint; Illustrated — Sketch / Pastel / Playbook / Notebook).
+- **Mutually exclusive drawers & consistent `Esc ×` controls:** Managed by `workspaceUiMachine`. `Questions` slides in from the left margin; `Agent` (with a dedicated bottom-center Full view footer) and `Workspace` slide in from the right margin. Opening any drawer closes any other active drawer, and every drawer and popover exposes a consistent `Esc ×` close control.
+- **Static bottom-right canvas sheet bar (`Design | System | + | SAVED`):**
+  - **Design (first tab):** Dedicated read-only Elyx canvas (`ElyxCanvas`) rendering 2x Retina `--no-annotations --max-size 2880` PNGs with 1x document-aligned layer hitboxes, trackpad/wheel pan & pinch zoom, Semantic Passport inspection, and **Markup in Freehand** handoff.
+  - **System:** Dedicated `ArchifyLiteCanvas` with top-left semantic role legend, top-right zoom/export HUD, bottom-left `READ | % | Still · Live | Visual identity | KB` HUD, and a separate bottom-right `View | Edit` mode container.
+  - **Freehand (`+`):** Dedicated Excalidraw canvases keyed by sheet ID, each with a `×` button and confirmation popover (`Remove Freehand?`).
 - **`children`:** The active feature view. Never invent a second top-level application header bar inside a feature view.
 
 ### Device Surface Profiles & Workspace Layers
 
 `packages/sdk/src/capabilities.ts` resolves every viewport into one of three profiles:
 
-- **Desktop:** Deep focus — sidebar-free Surface 1 (with compact `Continue` pill for returning users), full-viewport Surface 2 canvas (`100% × 100%`) with left-margin slide-in `Projects` overlay, right-margin slide-in `Agent` / `Questions` overlays (closed by default), and `Zen` mode (`100vw × 100vh` isolated canvas, `Onyx` quiet / `Rose Quartz` live voice listening).
+- **Desktop:** Deep focus — sidebar-free Surface 1 (with compact `Continue` pill for returning users), full-viewport Surface 2 canvas (`100% × 100%`) above the multimodal dock and bottom workspace bar, mutually exclusive left `Questions` and right `Agent` / `Workspace` overlays (closed by default), and `Zen` mode (`100vw × 100vh` isolated canvas with a bottom-center `Talk | Exit Zen` pill).
 - **Tablet:** Pen-first full-viewport canvas hero with floating overlays.
 - **Mobile:** Calm companion — Surface 1 shows the single latest session; resuming a session opens the **Mobile Companion** with a clean 3-item header (`Start`, Stage pill, `Settings`), full-height `Agent` (default) / `Questions` / `Notes` companion tabs, and a thumb-zone tweak dock (zero squished Excalidraw strip, zero colliding header controls).
 
