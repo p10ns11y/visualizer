@@ -237,135 +237,6 @@ export function BoardView({
           data-lcv="preview"
           aria-label="Canvas"
         >
-          {!zen ? (
-            <div
-              className="flex flex-wrap items-center justify-between gap-2 border-b px-3 py-1.5"
-              title={caption}
-              aria-description={caption}
-            >
-              <div className="flex min-w-0 flex-wrap items-center gap-1">
-                {sheets.map((sheet) => (
-                  <UI.Button
-                    key={sheet}
-                    variant="ghost"
-                    size="sm"
-                    className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
-                    aria-pressed={state.activeSheet === sheet}
-                    onClick={() => {
-                      board.selectSheet(sheet);
-                      commit(S.applySheet(state, sheet));
-                    }}
-                  >
-                    <C.SheetIcon sheet={sheet} />
-                    {SHEET_NAMES[sheet] ?? state.freehand.find((i) => i.id === sheet)?.title}
-                  </UI.Button>
-                ))}
-                <UI.Button
-                  variant="ghost"
-                  size="icon-sm"
-                  className="text-muted-foreground"
-                  aria-label="Add a freehand sheet"
-                  onClick={() => {
-                    const next = S.applyAddSheet(state);
-                    board.selectSheet(next.state.activeSheet);
-                    commit(next);
-                  }}
-                >
-                  <PlusIcon />
-                </UI.Button>
-              </div>
-              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                {isSystemSheet && !readOnly ? (
-                  <div
-                    role="group"
-                    aria-label="System mode"
-                    className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
-                  >
-                    <UI.Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={!isEditMode}
-                      className={cn(
-                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
-                        !isEditMode
-                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                      onClick={() => board.setCanvasMode("system", "view")}
-                    >
-                      <EyeIcon className="size-3.5" aria-hidden="true" />
-                      <span>View</span>
-                    </UI.Button>
-                    <UI.Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={isEditMode}
-                      className={cn(
-                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
-                        isEditMode
-                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                      onClick={() => board.setCanvasMode("system", "edit")}
-                    >
-                      <PencilIcon className="size-3.5" aria-hidden="true" />
-                      <span>Edit</span>
-                    </UI.Button>
-                  </div>
-                ) : isAppSheet && elyxReady ? (
-                  <div
-                    role="group"
-                    aria-label="App Sketch mode"
-                    className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
-                  >
-                    <UI.Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={isElyxMode}
-                      className={cn(
-                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
-                        isElyxMode
-                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                      onClick={() => board.setAppSheetMode("elyx")}
-                    >
-                      <SparklesIcon className="size-3.5" aria-hidden="true" />
-                      <span>Elyx</span>
-                    </UI.Button>
-                    <UI.Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      aria-pressed={!isElyxMode}
-                      className={cn(
-                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
-                        !isElyxMode
-                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
-                          : "text-muted-foreground hover:text-foreground",
-                      )}
-                      onClick={() => board.setAppSheetMode("sketch")}
-                    >
-                      <PencilIcon className="size-3.5" aria-hidden="true" />
-                      <span>Sketch</span>
-                    </UI.Button>
-                  </div>
-                ) : null}
-                {storageError ? (
-                  <UI.StatusPill gem="ruby" dot>
-                    Storage full
-                  </UI.StatusPill>
-                ) : (
-                  <UI.MonoLabel as="span" className="text-muted-foreground">
-                    Saved
-                  </UI.MonoLabel>
-                )}
-              </div>
-            </div>
-          ) : null}
           {isSystemSheet ? (
             <ArchifyLiteCanvas
               spec={board.diagramSpecs[state.activeSheet]}
@@ -473,6 +344,136 @@ export function BoardView({
               }}
             />
           )}
+          {!zen ? (
+            <div
+              className="flex flex-wrap items-center justify-end gap-3 border-t px-3 py-1.5"
+              title={caption}
+              aria-description={caption}
+            >
+              <div className="flex min-w-0 flex-wrap items-center gap-1">
+                {sheets.map((sheet) => (
+                  <UI.Button
+                    key={sheet}
+                    variant="ghost"
+                    size="sm"
+                    className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
+                    aria-pressed={state.activeSheet === sheet}
+                    onClick={() => {
+                      board.selectSheet(sheet);
+                      commit(S.applySheet(state, sheet));
+                    }}
+                  >
+                    <C.SheetIcon sheet={sheet} />
+                    {SHEET_NAMES[sheet] ?? state.freehand.find((i) => i.id === sheet)?.title}
+                  </UI.Button>
+                ))}
+                <UI.Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-muted-foreground"
+                  aria-label="Add a freehand sheet"
+                  onClick={() => {
+                    const next = S.applyAddSheet(state);
+                    board.selectSheet(next.state.activeSheet);
+                    commit(next);
+                  }}
+                >
+                  <PlusIcon />
+                </UI.Button>
+              </div>
+              <span className="h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                {isSystemSheet && !readOnly ? (
+                  <div
+                    role="group"
+                    aria-label="System mode"
+                    className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
+                  >
+                    <UI.Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={!isEditMode}
+                      className={cn(
+                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
+                        !isEditMode
+                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                      onClick={() => board.setCanvasMode("system", "view")}
+                    >
+                      <EyeIcon className="size-3.5" aria-hidden="true" />
+                      <span>View</span>
+                    </UI.Button>
+                    <UI.Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={isEditMode}
+                      className={cn(
+                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
+                        isEditMode
+                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                      onClick={() => board.setCanvasMode("system", "edit")}
+                    >
+                      <PencilIcon className="size-3.5" aria-hidden="true" />
+                      <span>Edit</span>
+                    </UI.Button>
+                  </div>
+                ) : isAppSheet && elyxReady ? (
+                  <div
+                    role="group"
+                    aria-label="App Sketch mode"
+                    className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-muted/60 p-0.5"
+                  >
+                    <UI.Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={isElyxMode}
+                      className={cn(
+                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
+                        isElyxMode
+                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                      onClick={() => board.setAppSheetMode("elyx")}
+                    >
+                      <SparklesIcon className="size-3.5" aria-hidden="true" />
+                      <span>Elyx</span>
+                    </UI.Button>
+                    <UI.Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      aria-pressed={!isElyxMode}
+                      className={cn(
+                        "h-6 gap-1.5 rounded-md px-2.5 text-xs transition-all",
+                        !isElyxMode
+                          ? "bg-card font-semibold text-foreground shadow-xs ring-1 ring-border hover:bg-card"
+                          : "text-muted-foreground hover:text-foreground",
+                      )}
+                      onClick={() => board.setAppSheetMode("sketch")}
+                    >
+                      <PencilIcon className="size-3.5" aria-hidden="true" />
+                      <span>Sketch</span>
+                    </UI.Button>
+                  </div>
+                ) : null}
+                {storageError ? (
+                  <UI.StatusPill gem="ruby" dot>
+                    Storage full
+                  </UI.StatusPill>
+                ) : (
+                  <UI.MonoLabel as="span" className="text-muted-foreground">
+                    Saved
+                  </UI.MonoLabel>
+                )}
+              </div>
+            </div>
+          ) : null}
         </section>
         {!zen && board.projects.length > 0 && board.railOpen && !full ? (
           <div className="pointer-events-auto absolute inset-y-3 left-3 z-40 flex max-md:inset-2">

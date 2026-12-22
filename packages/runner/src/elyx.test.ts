@@ -347,12 +347,13 @@ describe("ElyxAdapter read-only operations", () => {
     expect(cleanRes).toEqual({ status: "clean", issues: [] });
   });
 
-  it("enforces 10 requests per minute sliding window rate limit (429)", async () => {
+  it("enforces sliding window rate limit (429)", async () => {
     const dir = makeWorkspace();
     dirs.push(dir);
     let clock = 1_000_000;
     const adapter = new ElyxAdapter({
       workspaceRoot: dir,
+      maxRequestsPerMinute: 10,
       now: () => clock,
       exec: async () => okResult(JSON.stringify({ issues: [] })),
     });
@@ -379,6 +380,8 @@ describe("ElyxAdapter read-only operations", () => {
 
     const adapter = new ElyxAdapter({
       workspaceRoot: dir,
+      maxActive: 1,
+      maxQueued: 3,
       exec: async () => {
         inFlight += 1;
         peakInFlight = Math.max(peakInFlight, inFlight);

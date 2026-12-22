@@ -83,8 +83,15 @@ function formatCodeLink(code: NonNullable<NonNullable<ElyxHitboxLayer["meta"]>["
   return withLine || "Linked code";
 }
 
+function compactPath(filePath: string): string {
+  const normalized = filePath.replace(/\\/g, "/");
+  const parts = normalized.split("/").filter(Boolean);
+  if (parts.length <= 2) return normalized;
+  return parts.slice(-2).join("/");
+}
+
 function formatInstanceOf(instanceOf: NonNullable<ElyxHitboxLayer["instanceOf"]>): string {
-  const file = instanceOf.file ?? "";
+  const file = instanceOf.file ? compactPath(instanceOf.file) : "";
   const symbol = instanceOf.symbol ?? "";
   if (file && symbol) return `${file}#${symbol}`;
   return file || symbol || "Component instance";
@@ -180,6 +187,7 @@ export function ElyxCanvas({
       if (res.ok) {
         setRenderResult(res);
         setRenderError(null);
+        if (reloadNonce > 0) onStatus?.("");
       } else {
         setRenderResult(null);
         setRenderError(res.error);
@@ -312,7 +320,11 @@ export function ElyxCanvas({
                 sideOffset={6}
                 className="z-50 w-64 rounded-xl border border-border bg-card p-1.5 shadow-lg"
               >
-                <div className="flex flex-col gap-0.5" role="menu" aria-label="Elyx design files">
+                <div
+                  className="flex max-h-72 flex-col gap-0.5 overflow-y-auto"
+                  role="menu"
+                  aria-label="Elyx design files"
+                >
                   {files.map((file) => {
                     const isCurrent = file === activeFile;
                     return (
@@ -497,12 +509,12 @@ export function ElyxCanvas({
                 preserveAspectRatio="none"
                 className="pointer-events-auto absolute inset-0 h-full w-full"
               >
-                {hitboxes.map((layer) => {
+                {hitboxes.map((layer, index) => {
                   const isSelected = layer.id === selectedLayerId;
                   const isHovered = layer.id === hoveredLayerId;
                   return (
                     <rect
-                      key={layer.id}
+                      key={`${layer.id}::${index}`}
                       data-elyx-layer={layer.id}
                       role="button"
                       tabIndex={0}
@@ -575,25 +587,25 @@ export function ElyxCanvas({
               {selectedLayer.doc ? <p className="leading-relaxed text-muted-foreground">{selectedLayer.doc}</p> : null}
 
               {selectedLayer.meta?.code ? (
-                <div className="grid gap-1">
+                <div className="grid min-w-0 gap-1">
                   <MonoLabel as="span" className="text-muted-foreground">
                     Code
                   </MonoLabel>
-                  <div className="flex items-center gap-1.5 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1.5 font-mono text-foreground">
+                  <div className="flex min-w-0 items-center gap-1.5 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1.5 font-mono text-foreground">
                     <Code2Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="truncate">{formatCodeLink(selectedLayer.meta.code)}</span>
+                    <span className="min-w-0 truncate">{formatCodeLink(selectedLayer.meta.code)}</span>
                   </div>
                 </div>
               ) : null}
 
               {selectedLayer.instanceOf ? (
-                <div className="grid gap-1">
+                <div className="grid min-w-0 gap-1">
                   <MonoLabel as="span" className="text-muted-foreground">
                     Instance of
                   </MonoLabel>
-                  <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1.5 font-mono text-foreground">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1.5 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1.5 font-mono text-foreground">
                     <ComponentIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="truncate">{formatInstanceOf(selectedLayer.instanceOf)}</span>
+                    <span className="min-w-0 break-all">{formatInstanceOf(selectedLayer.instanceOf)}</span>
                     {selectedLayer.instanceOf.variant ? (
                       <Badge variant="secondary" className="text-micro font-mono">
                         {selectedLayer.instanceOf.variant}

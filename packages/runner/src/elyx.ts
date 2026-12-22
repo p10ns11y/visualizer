@@ -88,8 +88,8 @@ export const ELYX_RENDER_TIMEOUT_MS = 20_000;
 export const ELYX_DIAGNOSTICS_TIMEOUT_MS = 30_000;
 export const ELYX_MAX_BUFFER_BYTES = 8 * 1024 * 1024;
 export const ELYX_MAX_ACTIVE = 1;
-export const ELYX_MAX_QUEUED = 3;
-export const ELYX_MAX_REQUESTS_PER_MINUTE = 10;
+export const ELYX_MAX_QUEUED = 8;
+export const ELYX_MAX_REQUESTS_PER_MINUTE = 60;
 export const ELYX_RATE_WINDOW_MS = 60_000;
 
 const ALLOWED_SUBCOMMANDS = new Set(["--version", "render", "tree", "css", "tokens", "diagnostics"]);

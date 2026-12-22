@@ -282,13 +282,19 @@ export function useBoardSlice() {
 
   useEffect(() => {
     if (!state.type || elyxProbedRef.current) return;
-    elyxProbedRef.current = true;
     const controller = new AbortController();
     void fetchElyxStatus({ signal: controller.signal }).then((next) => {
       if (controller.signal.aborted) return;
+      elyxProbedRef.current = true;
       setElyxStatus(next);
       if (next.status === "ready" && next.files && next.files.length > 0) {
-        setElyxFile((cur) => (cur && next.files?.includes(cur) ? cur : (next.files?.[0] ?? "")));
+        const preferred =
+          next.files.find((f) => /\/screens\/.*landing/i.test(f)) ??
+          next.files.find((f) => /\/screens\//i.test(f)) ??
+          next.files.find((f) => /(?:^|\/)(?:index|app)\.elyx$/i.test(f)) ??
+          next.files[0] ??
+          "";
+        setElyxFile((cur) => (cur && next.files?.includes(cur) ? cur : preferred));
       }
     });
     return () => controller.abort();
