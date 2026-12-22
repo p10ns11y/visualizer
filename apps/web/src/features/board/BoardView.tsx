@@ -465,11 +465,12 @@ export function BoardView({
             style={{ width: narrow || full ? undefined : sidebarPx }}
           >
             {agentOpen ? (
-              shell.renderAgent({ full: agentFull, onFull: setAgentFull })
+              shell.renderAgent({ full: agentFull, onFull: setAgentFull, onClose: board.closeInspector })
             ) : (
               <QuestionsSidebar
                 state={state}
                 commit={commit}
+                onClose={board.closeInspector}
                 onClear={() => {
                   board.leaveProject();
                   board.setUndo(state);

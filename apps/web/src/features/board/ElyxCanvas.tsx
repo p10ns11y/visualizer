@@ -340,6 +340,20 @@ export function ElyxCanvas({
                   sideOffset={6}
                   className="z-50 w-56 rounded-xl border border-border bg-card p-1.5 shadow-lg"
                 >
+                  <div className="flex items-center justify-between px-2 py-1">
+                    <span className="text-xs font-medium text-muted-foreground">Designs</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                      aria-label="Close design switcher"
+                      onClick={() => setFileMenuOpen(false)}
+                    >
+                      <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+                      <XIcon className="size-3" aria-hidden="true" />
+                    </Button>
+                  </div>
                   <div
                     className="flex max-h-72 flex-col gap-0.5 overflow-y-auto"
                     role="menu"
@@ -608,12 +622,13 @@ export function ElyxCanvas({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
-                className="h-6 w-6 shrink-0"
+                size="sm"
+                className="h-6 shrink-0 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
                 aria-label="Close passport"
                 onClick={() => setSelectedLayerId(null)}
               >
-                <XIcon className="size-3.5" aria-hidden="true" />
+                <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+                <XIcon className="size-3" aria-hidden="true" />
               </Button>
             </CardHeader>
             <CardContent className="grid gap-3 text-xs">

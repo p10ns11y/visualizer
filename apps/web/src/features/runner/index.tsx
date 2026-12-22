@@ -13,7 +13,7 @@ const panelFor = (
   s: Snapshot,
   role: Role,
   onBoard: (c: OpCall, k: "op" | "confirm") => string,
-  p: { full: boolean; onFull: (v: boolean) => void; backLabel?: string },
+  p: { full: boolean; onFull: (v: boolean) => void; onClose?: () => void; backLabel?: string },
 ) => (
   <RunnerPanel
     handoff={handoffOf(s).json}

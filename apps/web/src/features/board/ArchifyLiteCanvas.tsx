@@ -758,6 +758,20 @@ export function ArchifyLiteCanvas({
               aria-label="Export options"
               className="z-50 flex w-52 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
             >
+              <div className="flex items-center justify-between px-2 py-0.5">
+                <span className="text-xs font-semibold text-foreground">Export</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                  aria-label="Close export menu"
+                  onClick={() => actor.send({ type: "CLOSE_EXPORT_MENU" })}
+                >
+                  <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+                  <XIcon className="size-3" aria-hidden="true" />
+                </Button>
+              </div>
               <Button
                 type="button"
                 variant="ghost"
@@ -879,10 +893,23 @@ export function ArchifyLiteCanvas({
                 className="z-50 flex max-h-[min(72vh,30rem)] w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto rounded-xl border border-border bg-popover p-2.5 text-popover-foreground shadow-lg"
               >
                 <div className="flex items-center justify-between px-1.5 pt-0.5">
-                  <span className="text-xs font-semibold text-foreground">Visual identity</span>
-                  <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
-                    S
-                  </kbd>
+                  <div className="flex items-center gap-1.5">
+                    <span className="text-xs font-semibold text-foreground">Visual identity</span>
+                    <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-muted-foreground">
+                      S
+                    </kbd>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-6 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                    aria-label="Close visual identity menu"
+                    onClick={() => actor.send({ type: "CLOSE_PRESET_MENU" })}
+                  >
+                    <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+                    <XIcon className="size-3" aria-hidden="true" />
+                  </Button>
                 </div>
                 <div className="flex flex-col gap-0.5">
                   <MonoLabel as="span" className="px-1.5 pt-1 pb-0.5 text-muted-foreground uppercase">
@@ -1552,11 +1579,13 @@ export function ArchifyLiteCanvas({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                size="sm"
+                className="h-6 shrink-0 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
                 aria-label="Done editing node"
                 onClick={() => actor.send({ type: "CLOSE_PASSPORT" })}
               >
-                <XIcon className="size-3.5" />
+                <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+                <XIcon className="size-3" aria-hidden="true" />
               </Button>
             </CardHeader>
             <CardContent className="flex flex-col gap-2.5 px-4 py-0 text-xs">
@@ -1665,11 +1694,13 @@ export function ArchifyLiteCanvas({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon-sm"
+                size="sm"
+                className="h-6 shrink-0 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
                 aria-label="Close passport"
                 onClick={() => actor.send({ type: "CLOSE_PASSPORT" })}
               >
-                <XIcon className="size-3.5" />
+                <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+                <XIcon className="size-3" aria-hidden="true" />
               </Button>
             </CardHeader>
             <CardContent className="flex flex-col gap-2.5 px-4 py-0 text-xs">
