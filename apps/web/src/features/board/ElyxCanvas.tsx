@@ -4,7 +4,9 @@ import {
   ChevronDownIcon,
   Code2Icon,
   ComponentIcon,
+  CopyIcon,
   FileCodeIcon,
+  LayersIcon,
   MinusIcon,
   PencilIcon,
   PlusIcon,
@@ -13,7 +15,13 @@ import {
   XIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { fetchElyxDiagnostics, fetchElyxTree, renderElyxFile, type ElyxRenderSuccess } from "@/lib/elyxClient";
+import {
+  fetchElyxDiagnostics,
+  fetchElyxTokens,
+  fetchElyxTree,
+  renderElyxFile,
+  type ElyxRenderSuccess,
+} from "@/lib/elyxClient";
 import { cn } from "@/lib/utils";
 import {
   Badge,
@@ -48,6 +56,7 @@ export type ElyxCanvasProps = {
   activeRef?: string;
   appearance: "light" | "dark";
   themeOverride?: "light" | "dark";
+  availableContexts?: Record<string, string[]>;
   zen?: boolean;
   onSelectFile: (file: string) => void;
   onAnnotateInSketch: (payload: ElyxAnnotatePayload) => void;
@@ -127,6 +136,7 @@ export function ElyxCanvas({
   activeRef,
   appearance,
   themeOverride,
+  availableContexts,
   zen = false,
   onSelectFile,
   onAnnotateInSketch,
@@ -143,7 +153,33 @@ export function ElyxCanvas({
   const [hoveredLayerId, setHoveredLayerId] = useState<string | null>(null);
   const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
+  const [contextMenuOpen, setContextMenuOpen] = useState(false);
+  const [selectedContextMap, setSelectedContextMap] = useState<Record<string, string>>({});
+  const [copiedCode, setCopiedCode] = useState(false);
+  const [resolvedCss, setResolvedCss] = useState<{
+    layerId: string;
+    loading: boolean;
+    data?: unknown;
+    error?: string;
+  } | null>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
+
+  const extraContextAxes = useMemo(
+    () =>
+      Object.entries(availableContexts ?? {}).filter(
+        ([axis, values]) => axis !== "appearance" && axis !== "theme" && values.length > 0,
+      ),
+    [availableContexts],
+  );
+
+  const activeContextPairs = useMemo(
+    () =>
+      Object.entries(selectedContextMap)
+        .filter(([, value]) => value.length > 0)
+        .map(([axis, value]) => `${axis}=${value}`),
+    [selectedContextMap],
+  );
+  const contextKey = activeContextPairs.join("|");
 
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -182,11 +218,14 @@ export function ElyxCanvas({
     setLoading(true);
     setRenderError(null);
     setSelectedLayerId(null);
+    setResolvedCss(null);
     setNaturalSize(null);
     setDiagLoading(true);
 
+    const contextsPayload = activeContextPairs.length > 0 ? activeContextPairs : undefined;
+
     void renderElyxFile(
-      { file: activeFile, ref: activeRef, theme: effectiveTheme },
+      { file: activeFile, ref: activeRef, theme: effectiveTheme, contexts: contextsPayload },
       { signal: controller.signal },
     ).then((res) => {
       if (!active || controller.signal.aborted) return;
@@ -201,16 +240,17 @@ export function ElyxCanvas({
       setLoading(false);
     });
 
-    void fetchElyxTree({ file: activeFile, ref: activeRef, depth: "full" }, { signal: controller.signal }).then(
-      (res) => {
-        if (!active || controller.signal.aborted) return;
-        if (res.ok) {
-          setHitboxes(res.hitboxes);
-        } else {
-          setHitboxes([]);
-        }
-      },
-    );
+    void fetchElyxTree(
+      { file: activeFile, ref: activeRef, depth: "full", theme: effectiveTheme, contexts: contextsPayload },
+      { signal: controller.signal },
+    ).then((res) => {
+      if (!active || controller.signal.aborted) return;
+      if (res.ok) {
+        setHitboxes(res.hitboxes);
+      } else {
+        setHitboxes([]);
+      }
+    });
 
     void fetchElyxDiagnostics({ file: activeFile }, { signal: controller.signal }).then((res) => {
       if (!active || controller.signal.aborted) return;
@@ -222,7 +262,7 @@ export function ElyxCanvas({
       active = false;
       controller.abort();
     };
-  }, [activeFile, activeRef, effectiveTheme, reloadNonce]);
+  }, [activeFile, activeRef, effectiveTheme, contextKey, reloadNonce]);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -285,6 +325,32 @@ export function ElyxCanvas({
   const handleRefresh = () => {
     setReloadNonce((n) => n + 1);
     onStatus?.(`Refreshing ${basenameOf(activeFile)}…`);
+  };
+
+  const handleCopyCodeLink = async (codeText: string) => {
+    try {
+      await navigator.clipboard?.writeText(codeText);
+      setCopiedCode(true);
+      onStatus?.(`Copied ${codeText}`);
+      window.setTimeout(() => setCopiedCode(false), 1500);
+    } catch {
+      onStatus?.(`Code link: ${codeText}`);
+    }
+  };
+
+  const handleInspectCss = async (layer: ElyxHitboxLayer) => {
+    setResolvedCss({ layerId: layer.id, loading: true });
+    const res = await fetchElyxTokens({
+      file: activeFile,
+      ref: layer.ref ?? layer.id,
+      theme: effectiveTheme,
+      contexts: activeContextPairs.length > 0 ? activeContextPairs : undefined,
+    });
+    if (res.ok) {
+      setResolvedCss({ layerId: layer.id, loading: false, data: res.tokens });
+    } else {
+      setResolvedCss({ layerId: layer.id, loading: false, error: res.error });
+    }
   };
 
   const renderDiagnosticsBadge = () => {
@@ -396,6 +462,88 @@ export function ElyxCanvas({
               <Badge variant="secondary" className="font-mono text-xs">
                 #{activeRef}
               </Badge>
+            ) : null}
+            {extraContextAxes.length > 0 ? (
+              <Popover open={contextMenuOpen} onOpenChange={setContextMenuOpen}>
+                <PopoverTrigger
+                  type="button"
+                  aria-label="Switch Elyx context"
+                  className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
+                >
+                  <LayersIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                  <span className="font-mono">
+                    {activeContextPairs.length > 0 ? activeContextPairs.join(", ") : "Context"}
+                  </span>
+                  <ChevronDownIcon className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
+                </PopoverTrigger>
+                <PopoverContent
+                  side="bottom"
+                  align="start"
+                  sideOffset={6}
+                  className="z-50 w-64 rounded-xl border border-border bg-card p-2 shadow-lg"
+                >
+                  <div className="flex items-center justify-between px-1 pb-2">
+                    <span className="text-xs font-medium text-muted-foreground">Contexts</span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
+                      aria-label="Close context switcher"
+                      onClick={() => setContextMenuOpen(false)}
+                    >
+                      <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+                      <XIcon className="size-3" aria-hidden="true" />
+                    </Button>
+                  </div>
+                  <div className="grid gap-2">
+                    {extraContextAxes.map(([axis, values]) => {
+                      const current = selectedContextMap[axis] ?? "";
+                      return (
+                        <div key={axis} className="grid gap-1">
+                          <MonoLabel as="span" className="px-1 text-muted-foreground">
+                            {axis}
+                          </MonoLabel>
+                          <div className="flex flex-wrap gap-1">
+                            <Button
+                              type="button"
+                              variant={current === "" ? "secondary" : "ghost"}
+                              size="sm"
+                              aria-pressed={current === ""}
+                              className="h-7 px-2 font-mono text-xs"
+                              onClick={() =>
+                                setSelectedContextMap((prev) => {
+                                  const next = { ...prev };
+                                  delete next[axis];
+                                  return next;
+                                })
+                              }
+                            >
+                              default
+                            </Button>
+                            {values.map((val) => {
+                              const activeVal = current === val;
+                              return (
+                                <Button
+                                  key={val}
+                                  type="button"
+                                  variant={activeVal ? "secondary" : "ghost"}
+                                  size="sm"
+                                  aria-pressed={activeVal}
+                                  className="h-7 px-2 font-mono text-xs"
+                                  onClick={() => setSelectedContextMap((prev) => ({ ...prev, [axis]: val }))}
+                                >
+                                  {val}
+                                </Button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </PopoverContent>
+              </Popover>
             ) : null}
             {renderDiagnosticsBadge()}
           </div>
@@ -643,9 +791,28 @@ export function ElyxCanvas({
                   <MonoLabel as="span" className="text-muted-foreground">
                     Code
                   </MonoLabel>
-                  <div className="flex min-w-0 items-center gap-1.5 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1.5 font-mono text-foreground">
-                    <Code2Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="min-w-0 truncate">{formatCodeLink(selectedLayer.meta.code)}</span>
+                  <div className="flex min-w-0 items-center justify-between gap-1.5 rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1.5 font-mono text-foreground">
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <Code2Icon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span className="min-w-0 truncate">{formatCodeLink(selectedLayer.meta.code)}</span>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="h-6 w-6 shrink-0"
+                      aria-label="Copy code link"
+                      onClick={() => {
+                        const code = selectedLayer.meta?.code;
+                        if (code) void handleCopyCodeLink(formatCodeLink(code));
+                      }}
+                    >
+                      {copiedCode ? (
+                        <CheckIcon className="size-3 text-primary" aria-hidden="true" />
+                      ) : (
+                        <CopyIcon className="size-3 text-muted-foreground" aria-hidden="true" />
+                      )}
+                    </Button>
                   </div>
                 </div>
               ) : null}
@@ -692,6 +859,33 @@ export function ElyxCanvas({
                   )}
                 </div>
               ) : null}
+
+              <div className="grid gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <MonoLabel as="span" className="text-muted-foreground">
+                    Resolved CSS
+                  </MonoLabel>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-6 px-2 text-xs"
+                    disabled={resolvedCss?.layerId === selectedLayer.id && resolvedCss.loading}
+                    onClick={() => void handleInspectCss(selectedLayer)}
+                  >
+                    {resolvedCss?.layerId === selectedLayer.id && resolvedCss.loading ? "Loading…" : "Inspect CSS"}
+                  </Button>
+                </div>
+                {resolvedCss?.layerId === selectedLayer.id && !resolvedCss.loading ? (
+                  resolvedCss.error ? (
+                    <p className="text-xs text-destructive">{resolvedCss.error}</p>
+                  ) : (
+                    <pre className="type-log max-h-40 overflow-auto rounded-lg border border-border/70 bg-muted/40 p-2 text-foreground">
+                      {JSON.stringify(resolvedCss.data, null, 2)}
+                    </pre>
+                  )
+                ) : null}
+              </div>
             </CardContent>
           </Card>
         ) : null}

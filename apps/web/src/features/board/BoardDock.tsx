@@ -1,8 +1,12 @@
-import { applyAttach, applyPrompt, type Snapshot } from "@p10ns11y/sdk";
+import { applyAttach, applyPrompt, type Snapshot, type Surface } from "@p10ns11y/sdk";
 import { ArrowUpIcon, MicIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { createPortal } from "react-dom";
+import { SurfaceView } from "@/features/runner/SurfaceView";
+import { VoiceDock } from "@/features/voice/VoiceDock";
+import { decisionSurfaceOf, dispatchToLocalLlm, evaluateDecision } from "@/lib/layer-router";
 import { cn } from "@/lib/utils";
+import type { RouteLayer } from "@/lib/voice-engines";
 import { Badge, Button, FileInput, Textarea, createTokenInputController } from "@/ui";
 import { BoardBox, boxText, commandToken, routeOf, sheetLabel, type BoardCommand } from "./BoardBox";
 import type { BoardState } from "./index";
@@ -89,13 +93,16 @@ export function BoardDock({
     voice,
   } = board;
   const [draft, setDraft] = useState("");
+  const [voiceOpen, setVoiceOpen] = useState(false);
+  const [decisionSurface, setDecisionSurface] = useState<Surface | undefined>();
   const [box] = useState(createTokenInputController);
   const [menuBox, setMenuBox] = useState<CSSProperties>({});
-  const [undoRef, fileRef, plusRef, menuRef] = [
+  const [undoRef, fileRef, plusRef, menuRef, talkRef] = [
     useRef<HTMLButtonElement>(null),
     useRef<HTMLInputElement>(null),
     useRef<HTMLButtonElement>(null),
     useRef<HTMLDivElement>(null),
+    useRef<HTMLButtonElement>(null),
   ];
 
   useEffect(() => {
@@ -151,6 +158,28 @@ export function BoardDock({
   const sendDraft = (t: string) => {
     voice.send(t);
     setDraft("");
+  };
+  const routeThroughLayer = async (text: string, layer: RouteLayer) => {
+    const clean = text.trim();
+    if (!clean) return;
+    if (layer === "decision") {
+      const result = await evaluateDecision(clean);
+      setDecisionSurface(decisionSurfaceOf(clean, result));
+      setStatus(`${result.verdict}: ${result.reason}`);
+      return;
+    }
+    setDecisionSurface(undefined);
+    if (layer === "llm") {
+      setStatus("Sending to local ACP agent…");
+      const res = await dispatchToLocalLlm(clean);
+      setStatus(res.message);
+      return;
+    }
+    if (studio) {
+      onAdvance(clean);
+      return;
+    }
+    voice.send(clean);
   };
   const submitDraft = () => {
     const t = boxText(box.getValue());
@@ -217,6 +246,42 @@ export function BoardDock({
           </Badge>
         ))}
       </div>
+      {decisionSurface ? (
+        <div className="rounded-xl border border-border bg-card p-3 shadow-xs">
+          <SurfaceView
+            surface={decisionSurface}
+            onAction={(action) => {
+              setDecisionSurface(undefined);
+              if (action.name === "approve" && action.context.allow === true && draft.trim()) {
+                void routeThroughLayer(draft, "llm");
+                setDraft("");
+              }
+            }}
+          />
+        </div>
+      ) : null}
+      <VoiceDock
+        open={voiceOpen}
+        onClose={() => {
+          setVoiceOpen(false);
+          talkRef.current?.focus();
+        }}
+        defaultLayer="auto"
+        autoSubmitOnFinal={!studio}
+        spokenReply={status}
+        onInsert={(text) => {
+          if (studio) {
+            commit(applyPrompt(state, state.text ? `${state.text} ${text}` : text));
+          } else {
+            const cur = boxText(box.getValue());
+            const next = cur ? `${cur} ${text}` : text;
+            box.setValue([next]);
+            setDraft(next);
+            box.focus({ at: "end" });
+          }
+        }}
+        onSubmit={routeThroughLayer}
+      />
       <div
         className={cn(
           "dock-surface flex items-center gap-2 rounded-xl border border-border/90 bg-card p-2 shadow-xs focus-within:border-ring",
@@ -259,18 +324,17 @@ export function BoardDock({
         )}
         <FileInput inputRef={fileRef} multiple accept="text/*,image/*,audio/*,.pdf,.md,.json" onFiles={addFiles} />
         <div className="flex items-center gap-1">
-          {!studio && voice.canListen ? (
-            <Button
-              variant={voice.listening ? "default" : "ghost"}
-              size="icon"
-              type="button"
-              aria-label="Talk"
-              aria-pressed={voice.listening}
-              onClick={voice.toggle}
-            >
-              <MicIcon />
-            </Button>
-          ) : null}
+          <Button
+            ref={talkRef}
+            variant={voiceOpen ? "secondary" : "ghost"}
+            size="icon"
+            type="button"
+            aria-label="Talk"
+            aria-pressed={voiceOpen}
+            onClick={() => setVoiceOpen((o) => !o)}
+          >
+            <MicIcon />
+          </Button>
           <Button
             size="icon"
             type="button"

@@ -2,6 +2,7 @@ import {
   admitElyxPng,
   flattenElyxHitboxes,
   parseElyxDiagnostics,
+  parseElyxFind,
   parseElyxRender,
   parseElyxStatus,
   parseElyxTokens,
@@ -36,6 +37,11 @@ export type ElyxTreeSuccess = {
 export type ElyxTokensSuccess = {
   ok: true;
   tokens: unknown;
+};
+
+export type ElyxFindSuccess = {
+  ok: true;
+  matches: unknown;
 };
 
 type FetchResult = { ok: true; response: Response } | { ok: false; error: string; aborted: boolean };
@@ -132,7 +138,7 @@ export async function fetchElyxStatus(options?: { signal?: AbortSignal; timeoutM
 }
 
 export async function renderElyxFile(
-  params: { file: string; ref?: string; theme?: "light" | "dark" },
+  params: { file: string; ref?: string; theme?: "light" | "dark"; contexts?: string[] },
   options?: { signal?: AbortSignal; timeoutMs?: number },
 ): Promise<ElyxRenderSuccess | ElyxClientError> {
   const res = await fetchWithTimeout(
@@ -183,7 +189,7 @@ export async function renderElyxFile(
 }
 
 export async function fetchElyxTree(
-  params: { file: string; ref?: string; depth?: "shallow" | "full" },
+  params: { file: string; ref?: string; depth?: "shallow" | "full"; theme?: "light" | "dark"; contexts?: string[] },
   options?: { signal?: AbortSignal; timeoutMs?: number },
 ): Promise<ElyxTreeSuccess | ElyxClientError> {
   const res = await fetchWithTimeout(
@@ -221,7 +227,7 @@ export async function fetchElyxTree(
 }
 
 export async function fetchElyxTokens(
-  params: { file: string; ref?: string },
+  params: { file: string; ref?: string; theme?: "light" | "dark"; contexts?: string[] },
   options?: { signal?: AbortSignal; timeoutMs?: number },
 ): Promise<ElyxTokensSuccess | ElyxClientError> {
   const res = await fetchWithTimeout(
@@ -252,6 +258,49 @@ export async function fetchElyxTokens(
     return { ok: false, error: "Elyx tokens response failed contract validation" };
   }
   return { ok: true, tokens: parsed.value.tokens };
+}
+
+export async function findElyxLayers(
+  params: {
+    file: string;
+    ref?: string;
+    at?: string;
+    in?: string;
+    contain?: boolean;
+    clickThrough?: boolean;
+    theme?: "light" | "dark";
+    contexts?: string[];
+  },
+  options?: { signal?: AbortSignal; timeoutMs?: number },
+): Promise<ElyxFindSuccess | ElyxClientError> {
+  const res = await fetchWithTimeout(
+    "/integrations/elyx/find",
+    {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(params),
+    },
+    options?.timeoutMs ?? ELYX_RENDER_TIMEOUT_MS,
+    options?.signal,
+  );
+  if (!res.ok) {
+    return { ok: false, error: res.error };
+  }
+  const json = await readJsonSafe(res.response);
+  if (!res.response.ok) {
+    return {
+      ok: false,
+      error: extractServerError(json.ok ? json.value : undefined, `Elyx find failed (HTTP ${res.response.status})`),
+    };
+  }
+  if (!json.ok) {
+    return { ok: false, error: "Elyx find returned invalid JSON" };
+  }
+  const parsed = parseElyxFind(json.value);
+  if (!parsed.ok) {
+    return { ok: false, error: "Elyx find response failed contract validation" };
+  }
+  return { ok: true, matches: parsed.value.matches };
 }
 
 export async function fetchElyxDiagnostics(

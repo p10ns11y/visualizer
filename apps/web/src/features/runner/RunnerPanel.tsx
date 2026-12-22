@@ -10,6 +10,7 @@ import {
 import { Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMachineActor } from "@/lib/actor";
+import { VoiceDock } from "@/features/voice/VoiceDock";
 import { Button, Segmented } from "@/ui";
 import { HarnessPicker, PromptBox, RunWorkspace, type HarnessCard, type RunTurn } from "./RunWorkspace";
 import { runnerPanelMachine } from "./runnerPanelMachine";
@@ -158,8 +159,10 @@ export function RunnerPanel({
   const [draft, setDraft] = useState(prompt);
   const [sent, setSent] = useState("");
   const [picked, setPicked] = useState(false);
+  const [voiceOpen, setVoiceOpen] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const promptField = useRef<HTMLTextAreaElement>(null);
+  const voiceTriggerRef = useRef<HTMLButtonElement>(null);
   const panel = useMachineActor(runnerPanelMachine);
 
   useEffect(() => {
@@ -295,6 +298,31 @@ export function RunnerPanel({
     setDraft("");
     void act("/runner/prompt", { text });
   };
+  const latestReply =
+    phase === "ended"
+      ? (session?.messages[session.messages.length - 1]?.text ??
+        turns[turns.length - 1]?.messages.slice(-1)[0]?.text ??
+        "")
+      : "";
+  const voiceDock = (
+    <VoiceDock
+      open={voiceOpen}
+      onClose={() => {
+        setVoiceOpen(false);
+        voiceTriggerRef.current?.focus();
+      }}
+      defaultLayer="llm"
+      spokenReply={latestReply}
+      onInsert={(text) => setDraft((cur) => (cur.trim() ? `${cur.trim()} ${text}` : text))}
+      onSubmit={(text) => {
+        const clean = text.trim();
+        if (!clean) return;
+        setSent(clean);
+        setDraft("");
+        void act("/runner/prompt", { text: clean });
+      }}
+    />
+  );
   const info: [string, string, string?][] = [
     [
       "ACP",
@@ -373,7 +401,18 @@ export function RunnerPanel({
           />
         ) : null}
         {inHarness && phase === "ready" ? (
-          <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} fieldRef={promptField} />
+          <div className="grid gap-2">
+            {voiceDock}
+            <PromptBox
+              value={draft}
+              onValueChange={setDraft}
+              onRun={runDraft}
+              fieldRef={promptField}
+              voiceOpen={voiceOpen}
+              onVoiceToggle={() => setVoiceOpen((o) => !o)}
+              voiceButtonRef={voiceTriggerRef}
+            />
+          </div>
         ) : null}
         {inHarness && showLog && session ? (
           <RunWorkspace
@@ -389,7 +428,17 @@ export function RunnerPanel({
         ) : null}
         {inHarness && phase === "ended" && session?.thread === "open" ? (
           <div className="grid gap-2">
-            <PromptBox value={draft} onValueChange={setDraft} onRun={runDraft} label="Follow-up" action="Send" />
+            {voiceDock}
+            <PromptBox
+              value={draft}
+              onValueChange={setDraft}
+              onRun={runDraft}
+              label="Follow-up"
+              action="Send"
+              voiceOpen={voiceOpen}
+              onVoiceToggle={() => setVoiceOpen((o) => !o)}
+              voiceButtonRef={voiceTriggerRef}
+            />
           </div>
         ) : null}
         {showLog && session && !inHarness ? (

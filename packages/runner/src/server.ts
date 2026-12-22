@@ -20,8 +20,11 @@ import {
 import { createActor } from "xstate";
 import { coordinatorMachine } from "./coordinatorMachine";
 import { ElyxAdapter, ElyxError, type ElyxOptions } from "./elyx";
+import { classify, noTieBreak, type TieBreak } from "./decision";
+import { APPROVAL_KINDS } from "./events";
 import { checkRequest } from "./guard";
 import { Runner, type LogEntry } from "./runner";
+import { createRunnerVoiceBackend, SpeakBody, TranscribeBody, type RunnerVoiceBackend } from "./voice";
 
 export type AdapterFactory = () => Adapter;
 
@@ -73,6 +76,14 @@ export async function takeAnswer(
   return [200, { ok: true }];
 }
 const ModeBody = z.object({ mode: z.enum(MODES) });
+const DecideBody = z.object({
+  title: z.string().min(1).max(2_000),
+  detail: z.string().max(8_000).default(""),
+  kind: z.enum(APPROVAL_KINDS).default("edit"),
+  mode: z.enum(MODES).default("supervised"),
+  agent: z.string().min(1).max(80).default("board"),
+  acpKind: z.string().min(1).max(40).optional(),
+});
 
 const ElyxSafeArg = z
   .string()
@@ -80,21 +91,39 @@ const ElyxSafeArg = z
   .max(256)
   .refine((value) => !value.startsWith("-") && !value.includes("\0"), "Invalid argument value");
 
+const ElyxContexts = z.array(ElyxSafeArg).max(8).optional();
+
 const ElyxRenderBody = z.object({
   file: z.string().min(1),
   ref: ElyxSafeArg.optional(),
   theme: ElyxSafeArg.optional(),
+  contexts: ElyxContexts,
 });
 
 const ElyxTreeBody = z.object({
   file: z.string().min(1),
   ref: ElyxSafeArg.optional(),
   depth: z.enum(["shallow", "full"]).optional(),
+  theme: ElyxSafeArg.optional(),
+  contexts: ElyxContexts,
 });
 
 const ElyxTokensBody = z.object({
   file: z.string().min(1),
   ref: ElyxSafeArg.optional(),
+  theme: ElyxSafeArg.optional(),
+  contexts: ElyxContexts,
+});
+
+const ElyxFindBody = z.object({
+  file: z.string().min(1),
+  ref: ElyxSafeArg.optional(),
+  at: z.string().min(1).max(64).optional(),
+  in: z.string().min(1).max(128).optional(),
+  contain: z.boolean().optional(),
+  clickThrough: z.boolean().optional(),
+  theme: ElyxSafeArg.optional(),
+  contexts: ElyxContexts,
 });
 
 const ElyxDiagnosticsBody = z.object({
@@ -159,6 +188,8 @@ export type RunnerCatalog = {
   history?: HistoryPaths;
   elyx?: ElyxAdapter;
   elyxOptions?: ElyxOptions;
+  voice?: RunnerVoiceBackend;
+  tieBreak?: TieBreak;
 };
 
 const IDLE_MS = 10 * 60 * 1000;
@@ -185,6 +216,8 @@ export function createRunnerRoutes(
   const streams = new Set<ServerResponse>();
   const history = new HistoryLog(catalog.history ?? {}, log);
   const elyx = catalog.elyx ?? new ElyxAdapter(catalog.elyxOptions ?? { workspaceRoot: process.cwd() });
+  const voice = catalog.voice ?? createRunnerVoiceBackend();
+  const tieBreak = catalog.tieBreak ?? noTieBreak;
   const coordinator = createActor(coordinatorMachine).start();
   let chain = Promise.resolve();
   const serialize = <T>(work: () => Promise<T>): Promise<T> => {
@@ -458,6 +491,11 @@ export function createRunnerRoutes(
         if (!input.success) return [400, { error: "file is required" }];
         return [200, await elyx.tokens(input.data)];
       }
+      if (path === "/integrations/elyx/find") {
+        const input = ElyxFindBody.safeParse(body);
+        if (!input.success) return [400, { error: "file and a valid query (ref, at, or in) are required" }];
+        return [200, await elyx.find(input.data)];
+      }
       if (path === "/integrations/elyx/diagnostics") {
         const input = ElyxDiagnosticsBody.safeParse(body);
         if (!input.success) return [400, { error: "Invalid diagnostics request" }];
@@ -571,6 +609,10 @@ export function createRunnerRoutes(
         send(response, 200, { agents: listed, harnesses: (await catalog.harnesses?.()) ?? [] });
         return true;
       }
+      if (request.method === "GET" && path === "/runner/voice/status") {
+        send(response, 200, voice.status());
+        return true;
+      }
       if (request.method === "GET" && path.startsWith("/runner/shots/")) {
         const file = shotPath(path);
         if (!file || !existsSync(file)) {
@@ -624,6 +666,56 @@ export function createRunnerRoutes(
         body = JSON.parse(text || "{}");
       } catch (error) {
         send(response, 400, { error: parseFailure(error) });
+        return true;
+      }
+      if (path === "/runner/decide") {
+        const parsed = DecideBody.safeParse(body);
+        if (!parsed.success) {
+          send(response, 400, { error: "Invalid decision request." });
+          return true;
+        }
+        const decision = await classify(parsed.data, tieBreak);
+        send(response, 200, { decision });
+        return true;
+      }
+      if (path === "/runner/voice/transcribe") {
+        const parsed = TranscribeBody.safeParse(body);
+        if (!parsed.success) {
+          send(response, 400, { error: "Invalid audio payload for transcription." });
+          return true;
+        }
+        try {
+          const text = await voice.transcribe(
+            Float32Array.from(parsed.data.samples),
+            parsed.data.sampleRate,
+            parsed.data.model,
+          );
+          send(response, 200, { text });
+        } catch (error) {
+          send(response, 502, { error: error instanceof Error ? error.message : "Runner transcription failed." });
+        }
+        return true;
+      }
+      if (path === "/runner/voice/speak") {
+        const parsed = SpeakBody.safeParse(body);
+        if (!parsed.success) {
+          send(response, 400, { error: "Invalid speech synthesis request." });
+          return true;
+        }
+        try {
+          const { wav, sampleRate } = await voice.speak(parsed.data.text, {
+            rate: parsed.data.rate,
+            voice: parsed.data.voice,
+          });
+          response.writeHead(200, {
+            "content-type": "audio/wav",
+            "x-sample-rate": String(sampleRate),
+            "cache-control": "no-store",
+          });
+          response.end(Buffer.from(wav));
+        } catch (error) {
+          send(response, 502, { error: error instanceof Error ? error.message : "Runner speech synthesis failed." });
+        }
         return true;
       }
       const [status, payload] = await post(path, body);

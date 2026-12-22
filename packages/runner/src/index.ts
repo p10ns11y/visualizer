@@ -14,6 +14,7 @@ export {
   ElyxAdapter,
   ElyxError,
   defaultElyxExec,
+  discoverElyxContexts,
   discoverElyxFiles,
   probeElyxStatus,
   resolveElyxFile,
@@ -22,6 +23,8 @@ export {
   type ElyxExecFn,
   type ElyxExecOptions,
   type ElyxExecResult,
+  type ElyxFindParams,
+  type ElyxFindResult,
   type ElyxOptions,
   type ElyxRenderParams,
   type ElyxRenderResult,
@@ -54,6 +57,7 @@ export {
 export { ReplayAdapter } from "./replay";
 export { Runner, type LogEntry } from "./runner";
 export { createRunnerRoutes, type AdapterFactory, type RunnerCatalog, type RunnerRoutes } from "./server";
+export { createRunnerVoiceBackend, encodeWavPcm16, type RunnerVoiceBackend } from "./voice";
 export {
   isOpen,
   offeredModes,

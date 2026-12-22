@@ -97,6 +97,25 @@ describe("first paint", () => {
     await waitFor(() => expect(document.activeElement).toBe(field));
   });
 
+  it("pressing Escape closes the Projects drawer and returns focus to its trigger, while yielding to open popups", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /Monthbook/ }));
+    expect(screen.getByRole("complementary", { name: "Projects" })).toBeTruthy();
+
+    // Open Add popup while Projects drawer is open: first Escape closes only the popup.
+    await user.click(screen.getByRole("button", { name: "Add" }));
+    expect(screen.getByRole("dialog", { name: "Add" })).toBeTruthy();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog", { name: "Add" })).toBeNull();
+    expect(screen.getByRole("complementary", { name: "Projects" })).toBeTruthy();
+
+    // Second Escape closes the Projects drawer and returns focus to its trigger.
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show projects" }));
+  });
+
   it("Enter on an example prompt opens that example", async () => {
     const user = userEvent.setup();
     render(<App />);

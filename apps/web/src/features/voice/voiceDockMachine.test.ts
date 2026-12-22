@@ -1,0 +1,73 @@
+import { describe, expect, it } from "vite-plus/test";
+import { createActor } from "xstate";
+import { voiceDockMachine } from "./voiceDockMachine";
+
+describe("voiceDockMachine", () => {
+  it("opens directly into listening or loading and toggles expand/mute/tts", () => {
+    const actor = createActor(voiceDockMachine).start();
+    expect(actor.getSnapshot().value).toBe("closed");
+
+    actor.send({ type: "OPEN", engine: "web-speech" });
+    expect(actor.getSnapshot().value).toBe("listening");
+    expect(actor.getSnapshot().context.expanded).toBe(false);
+
+    actor.send({ type: "TOGGLE_EXPAND" });
+    expect(actor.getSnapshot().context.expanded).toBe(true);
+
+    actor.send({ type: "TOGGLE_MUTE" });
+    expect(actor.getSnapshot().context.muted).toBe(true);
+
+    actor.send({ type: "TOGGLE_TTS" });
+    expect(actor.getSnapshot().context.ttsEnabled).toBe(false);
+
+    actor.send({ type: "CLOSE" });
+    expect(actor.getSnapshot().value).toBe("closed");
+    expect(actor.getSnapshot().context.muted).toBe(false);
+  });
+
+  it("handles local model loading, transcribing, speaking, and error recovery", () => {
+    const actor = createActor(voiceDockMachine).start();
+
+    actor.send({ type: "OPEN", engine: "browser-local", needsLoad: true });
+    expect(actor.getSnapshot().value).toBe("loading");
+
+    actor.send({ type: "LOAD_PROGRESS", progress: 42, statusText: "Downloading Moonshine…" });
+    expect(actor.getSnapshot().context.progress).toBe(42);
+
+    actor.send({ type: "LOAD_READY" });
+    expect(actor.getSnapshot().value).toBe("listening");
+
+    actor.send({ type: "TRANSCRIBE_START" });
+    expect(actor.getSnapshot().value).toBe("transcribing");
+
+    actor.send({ type: "TRANSCRIPT_READY", text: "add a search bar" });
+    expect(actor.getSnapshot().value).toBe("listening");
+    expect(actor.getSnapshot().context.transcript).toBe("add a search bar");
+
+    actor.send({ type: "SPEAK_START" });
+    expect(actor.getSnapshot().value).toBe("speaking");
+
+    actor.send({ type: "SPEAK_END" });
+    expect(actor.getSnapshot().value).toBe("listening");
+
+    actor.send({ type: "FAIL", message: "Mic permission denied." });
+    expect(actor.getSnapshot().value).toBe("error");
+    expect(actor.getSnapshot().context.errorMessage).toBe("Mic permission denied.");
+
+    actor.send({ type: "RETRY" });
+    expect(actor.getSnapshot().value).toBe("listening");
+    expect(actor.getSnapshot().context.errorMessage).toBe("");
+  });
+
+  it("ignores TRANSCRIBE_START while closed and clears error on CLOSE", () => {
+    const actor = createActor(voiceDockMachine).start();
+    actor.send({ type: "TRANSCRIBE_START" });
+    expect(actor.getSnapshot().value).toBe("closed");
+
+    actor.send({ type: "OPEN" });
+    actor.send({ type: "FAIL", message: "Server offline" });
+    actor.send({ type: "CLOSE" });
+    expect(actor.getSnapshot().value).toBe("closed");
+    expect(actor.getSnapshot().context.errorMessage).toBe("");
+  });
+});

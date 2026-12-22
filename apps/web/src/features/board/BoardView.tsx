@@ -250,6 +250,7 @@ export function BoardView({
                 activeRef={board.elyxRef}
                 appearance={shell.appearance}
                 themeOverride={board.elyxTheme}
+                availableContexts={board.elyxStatus?.contexts}
                 zen={zen}
                 onSelectFile={board.setElyxFile}
                 onStatus={board.setStatus}

@@ -43,11 +43,30 @@ pnpm start        # built board + local loopback runner
 | [docs/handoff/README.md](docs/handoff/README.md)          | Handoff pack: specs, mechanics, build prompts, decisions                                       |
 | [docs/GAPS.md](docs/GAPS.md)                              | Open defaults and tracked product gaps                                                         |
 
+## Voice & Layer Routing
+
+- **Docked `VoiceDock` (`apps/web/src/features/voice/`):** Sits above both the main board composer and the Agent prompt box with 4 selectable local voice engines (`Browser` Web Speech, `Local AI` Web Worker with Moonshine STT + Kokoro-82M TTS, `Server` OpenAI-compatible audio endpoint, and `Runner` in-process Node endpoints `/runner/voice/*`).
+- **App-wide 3-layer routing:** Route voice or prompts directly to the **Deterministic** (`Rule`), **Decision Model** (`Decide` via `/runner/decide` with A2UI `SurfaceView` rendering), or **Local ACP LLM** (`LLM`) layers, also exposed read-only via WebMCP (`board_route_decision`) and MCP (`route_decision`).
+
+## Elyx Design & AI Integration
+
+Visualizer pairs with [`@elyx-design/cli`](https://elyx.design) for Git-native `.elyx` screens, Code Components, and agent workflows:
+
+```bash
+npm install --global @elyx-design/cli   # optional local CLI (Node 24+)
+pnpm check:elyx                        # run whole-project `elyx diagnostics`
+```
+
+- **Live Design canvas (`ElyxCanvas`):** Renders 2x Retina PNGs with automatic `appearance` (`light`/`dark`) and multi-axis `@context(...)` switching (e.g., `lang=fr`), interactive SVG layer hitboxes, Semantic Passport (`doc`, copyable `meta.code`, `instanceOf`, bound tokens, and on-demand **Inspect CSS**), and **Markup in Freehand** handoff.
+- **Code Components (`elyx.root`):** Root `elyx.json` and `apps/web/package.json` (`ElyxRenderRoot`) let `.elyx` screens instantiate live `@/ui` React components and run `elyx code preview` without a dev server or Storybook.
+- **AI Workflows & WebMCP:** Committed project recipes live in `.agents/elyx/workflows/` (`design-to-code`, `sync-from-code`, `audit-tokens-and-a11y`, `check-contexts`), and in-app/browser agents can call `board_elyx_render`, `board_elyx_inspect` (`tree` / `tokens` / `find`), and `board_elyx_diagnostics`.
+
 ## Verification
 
 ```bash
 pnpm check        # Oxfmt, Oxlint, typecheck, Vitest, MBT, and formal machine checks
 pnpm build        # production web + CLI builds
+pnpm check:elyx   # whole-project Elyx diagnostics (set ELYX_REQUIRE_CLI=1 to enforce)
 pnpm check:ui     # Playwright geometry, overflow, focus, and WCAG AA suite
 pnpm docs:mermaid # parse every Mermaid diagram in README.md and docs/
 ```
@@ -55,4 +74,4 @@ pnpm docs:mermaid # parse every Mermaid diagram in README.md and docs/
 ## Credits
 
 - Diagram preset palettes (`Classic`, `Signal Flow`, `Blueprint`, `Editorial`, `Sketch`, `Pastel`, `Playbook`, `Notebook`), semantic role color system, live-flow motion treatment, and interactive docs hub inspired by and adapted from [Archify](https://github.com/tt-a1i/archify).
-- Interactive `.elyx` screen rendering, semantic layer trees, and design-token inspection powered by the optional local [`@elyx-design/cli`](https://elyx.design) integration.
+- Interactive `.elyx` screen rendering (`appearance` + multi-axis `@context` switching), semantic layer trees, on-demand resolved CSS/token inspection, Code Component previews (`elyx.root` → `ElyxRenderRoot`), WebMCP tools (`board_elyx_render`, `board_elyx_inspect`, `board_elyx_diagnostics`), and shareable `.agents/elyx/workflows/` recipes powered by the optional local [`@elyx-design/cli`](https://elyx.design) integration (`pnpm check:elyx`).

@@ -23,6 +23,7 @@ Run from the monorepo root:
 - `pnpm exec vp run build` (web + CLI builds)
 - `pnpm test:handoff` (SDK handoff SHA-256 & `boardMachine`)
 - `pnpm docs:mermaid` (Mermaid diagrams; `note` is a keyword in state diagrams, never name a state `note`)
+- `pnpm check:elyx` (whole-project `elyx diagnostics` when `@elyx-design/cli` is installed; set `ELYX_REQUIRE_CLI=1` to fail if missing)
 - `pnpm check:ui` (Playwright geometry, overflow, CTA, focus, and axe preflight)
 
 ## Design & UI
@@ -37,8 +38,8 @@ Run `pnpm check:ui` and inspect fresh light/dark screenshots at `1280` and `320 
 Follow `.github/pull_request_template.md` on every PR:
 
 - **Every visible click must work end-to-end:** Never leave stubbed, disconnected, or decorative controls visible. Move unfinished or retired UI into `apps/web/src/archive/` instead of deleting it.
-- **Statecharts over loose booleans:** Put multi-state UI or flow transitions in an explicit XState machine (e.g. `workspaceUiMachine` with mutually exclusive left `Questions` / right `Agent` & `Workspace` drawers, `diagramCanvasMachine`, `boardSessionMachine`), register it in `scripts/machine-registry.ts` with `.rules.json` and `.test.ts`, and verify with `pnpm verify:formal` and `bash scripts/liturgy-guard.sh`.
-- **Dedicated canvas boundaries:** Keep **Design** (`app`) strictly on `ElyxCanvas` (read-only `@elyx-design/cli` 2x Retina + Adaptate v4 contracts in `packages/sdk/src/elyx-contract.ts`), **System** (`system`) strictly on `ArchifyLiteCanvas` (`View | Edit`), and reserve Excalidraw (`CanvasPane`) exclusively for **Freehand** (`+`) sheets with confirmation-gated removal (`applyRemoveSheet`). Give every drawer and popover a consistent `Esc ×` close button.
+- **Statecharts over loose booleans:** Put multi-state UI or flow transitions in an explicit XState machine (e.g. `workspaceUiMachine` with mutually exclusive left `Questions` / right `Agent` & `Workspace` drawers, `diagramCanvasMachine`, `boardSessionMachine`, `voiceDockMachine`), register it in `scripts/machine-registry.ts` with `.rules.json` and `.test.ts`, and verify with `pnpm verify:formal` and `bash scripts/liturgy-guard.sh`.
+- **Dedicated canvas boundaries:** Keep **Design** (`app`) strictly on `ElyxCanvas` (read-only `@elyx-design/cli` 2x Retina + multi-axis `@context` rendering + Adaptate v4 contracts in `packages/sdk/src/elyx-contract.ts` + Code Components via `ElyxRenderRoot` in `apps/web/package.json` + project workflows in `.agents/elyx/workflows/`), **System** (`system`) strictly on `ArchifyLiteCanvas` (`View | Edit`), and reserve Excalidraw (`CanvasPane`) exclusively for **Freehand** (`+`) sheets with confirmation-gated removal (`applyRemoveSheet`). Give every drawer and popover a consistent `Esc ×` close button.
 - **Surface capability matrix (`packages/sdk/src/capabilities.ts`):** Keep presentational surfaces thin (`apps/web/src/surfaces/`) and headless flows shared (`apps/web/src/flows/`). Desktop = full-viewport canvas + floating overlays + Agent + Zen; Tablet = pen-first full-viewport canvas; Mobile = calm single latest-session companion.
 - **Codified typography:** Apply the font family, weight, italic, and monospace log rules documented in `DESIGN.md` (`.type-display`, `.type-ui-label`, `.type-strong`, `.type-emphasis`, `.type-eyebrow`, `.type-mono-num`, `.type-log`).
 - **Keep docs current:** After completing a coding session that changes flows, surfaces, or commands, update `README.md`, `DESIGN.md`, and `AGENTS.md` before merging.

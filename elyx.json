@@ -1,0 +1,23 @@
+{
+  "color": {
+    "space": "sRGB",
+    "depth": "RGBA8",
+    "encoding": "rgb"
+  },
+  "defaults": {
+    "text": {
+      "font": {
+        "family": "Inter",
+        "style": "Regular"
+      },
+      "fontSize": 14,
+      "fontWeight": 400
+    }
+  },
+  "code": {
+    "include": ["apps/web/src/ui"]
+  },
+  "files": {
+    "include": ["design", "apps/web/src/ui"]
+  }
+}

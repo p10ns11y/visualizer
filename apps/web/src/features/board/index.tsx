@@ -141,6 +141,9 @@ export function useBoardSlice() {
     () => sessionStorage.getItem(CURRENT_KEY) ?? undefined,
   );
   const toggleRef = useRef<HTMLButtonElement>(null);
+  const agentToggleRef = useRef<HTMLButtonElement>(null);
+  const railToggleRef = useRef<HTMLButtonElement>(null);
+  const zenToggleRef = useRef<HTMLButtonElement>(null);
   const quietUndo = useRef(false);
   const stateRef = useRef(state);
   stateRef.current = state;
@@ -191,6 +194,7 @@ export function useBoardSlice() {
   const uiSnap = uiActor.current.getSnapshot();
   const railOpen = uiSnap.context.railOpen;
   const toggleRail = () => {
+    const wasOpen = uiActor.current.getSnapshot().context.railOpen;
     uiActor.current.send({ type: "TOGGLE_RAIL" });
     const nextOpen = uiActor.current.getSnapshot().context.railOpen;
     try {
@@ -198,6 +202,7 @@ export function useBoardSlice() {
     } catch {
       // ignore storage failure in private mode
     }
+    if (wasOpen && !nextOpen) railToggleRef.current?.focus();
   };
   const zen = uiSnap.matches("zenQuiet") || uiSnap.matches("zenListening");
   const zenListening = uiSnap.matches("zenListening");
@@ -210,13 +215,19 @@ export function useBoardSlice() {
   const exitZen = () => {
     if (voice.listening) voice.toggle();
     uiActor.current.send({ type: "EXIT_ZEN" });
+    window.requestAnimationFrame(() => zenToggleRef.current?.focus());
   };
   const toggleZenVoice = () => {
     const wantListening = !zenListening;
     if (voice.canListen && voice.listening !== wantListening) voice.toggle();
     uiActor.current.send({ type: wantListening ? "START_VOICE" : "STOP_VOICE" });
   };
-  const closeInspector = () => uiActor.current.send({ type: "CLOSE_INSPECTOR" });
+  const closeInspector = () => {
+    const closing = panel;
+    uiActor.current.send({ type: "CLOSE_INSPECTOR" });
+    if (closing === "agent") agentToggleRef.current?.focus();
+    else if (closing === "questions") toggleRef.current?.focus();
+  };
   const commit = (next: { state: Snapshot; error?: string }) => {
     sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
     setState(next.state);
@@ -395,17 +406,43 @@ export function useBoardSlice() {
     if (!state.type) uiActor.current.send({ type: "RESET" });
   }, [state.type, uiActor]);
   useEffect(() => {
-    if (panel === "none" && !zen) return undefined;
+    if (panel === "none" && !railOpen && !zen) return undefined;
+    const hasOpenPopup = () => {
+      if (document.querySelector('[data-slot="voice-dock"]')) return true;
+      const popups = document.querySelectorAll<HTMLElement>('[role="dialog"], [role="menu"], [role="listbox"]');
+      for (const el of popups) {
+        if (el.hidden || el.getAttribute("aria-hidden") === "true") continue;
+        if (el.hasAttribute("data-open") || el.getAttribute("data-state") === "open") return true;
+        const style = window.getComputedStyle(el);
+        if (style.display !== "none" && style.visibility !== "hidden") return true;
+      }
+      return false;
+    };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !addOpen) {
-        if (zen && voice.listening) voice.toggle();
-        uiActor.current.send({ type: "ESCAPE" });
-        if (!zen) toggleRef.current?.focus();
+      if (e.key !== "Escape" || addOpen || e.defaultPrevented || hasOpenPopup()) return;
+      e.preventDefault();
+      if (zen && voice.listening) voice.toggle();
+      if (railOpen) {
+        try {
+          localStorage.setItem(COLLAPSED_KEY, "1");
+        } catch {
+          // ignore storage failure in private mode
+        }
+      }
+      uiActor.current.send({ type: "ESCAPE" });
+      if (zen) {
+        window.requestAnimationFrame(() => zenToggleRef.current?.focus());
+      } else if (panel === "agent") {
+        agentToggleRef.current?.focus();
+      } else if (panel === "questions") {
+        toggleRef.current?.focus();
+      } else if (railOpen) {
+        railToggleRef.current?.focus();
       }
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [panel, zen, addOpen, uiActor]);
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [panel, railOpen, zen, addOpen, uiActor]);
 
   const leaveProject = () => {
     setAddOpen(false);
@@ -545,7 +582,15 @@ export function useBoardSlice() {
             <HomeIcon className="size-3.5 text-phase" />
             <span className="max-sm:hidden">Start</span>
           </Button>
-          <Button variant="ghost" size="sm" data-gem="onyx" className={PILL} aria-label="Zen mode" onClick={enterZen}>
+          <Button
+            ref={zenToggleRef}
+            variant="ghost"
+            size="sm"
+            data-gem="onyx"
+            className={PILL}
+            aria-label="Zen mode"
+            onClick={enterZen}
+          >
             <Maximize2Icon />
             <span className="max-sm:hidden">Zen</span>
           </Button>
@@ -557,6 +602,7 @@ export function useBoardSlice() {
       return (
         <div className="flex items-center gap-1.5">
           <Button
+            ref={agentToggleRef}
             variant="ghost"
             size="sm"
             data-gem="amethyst"
@@ -572,6 +618,7 @@ export function useBoardSlice() {
             <>
               <Separator orientation="vertical" className="mx-0.5 h-4 self-center" />
               <Button
+                ref={railToggleRef}
                 variant="ghost"
                 size="sm"
                 data-gem="pearl"

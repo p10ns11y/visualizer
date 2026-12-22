@@ -10,6 +10,7 @@
     "typecheck": "pnpm -r --if-present typecheck",
     "start": "pnpm --filter @p10ns11y/visualizer start",
     "docs:mermaid": "vpx scripts/verify-mermaid.ts",
+    "check:elyx": "bash scripts/check-elyx.sh",
     "check:ui": "pnpm --filter @p10ns11y/web check:ui",
     "test:mbt": "pnpm --filter @p10ns11y/sdk exec vp test run --config vitest.mbt.config.ts",
     "verify:formal": "vpx scripts/verify-formal.ts",
