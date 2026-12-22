@@ -1,5 +1,5 @@
 import { TYPE_LABEL } from "@p10ns11y/sdk";
-import { PanelLeftCloseIcon, PanelLeftOpenIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { PanelRightCloseIcon, PanelRightOpenIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useState } from "react";
 import { ago, type Project } from "@/lib/storage";
 import { cn } from "@/lib/utils";
@@ -62,7 +62,7 @@ export function ProjectsSidebar({
           aria-expanded={false}
           onClick={toggle}
         >
-          <PanelLeftOpenIcon />
+          <PanelRightOpenIcon />
         </Button>
         <Button variant="ghost" size="icon-sm" className="rounded-full" aria-label="New app" onClick={onNew}>
           <PlusIcon />
@@ -82,7 +82,7 @@ export function ProjectsSidebar({
   return (
     <aside
       aria-label="Projects"
-      className="anim-drawer-left flex h-full w-64 shrink-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-card/95 p-3 shadow-xl backdrop-blur max-md:max-h-56 max-md:w-full"
+      className="anim-drawer-right flex h-full w-64 shrink-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-card/95 p-3 shadow-xl backdrop-blur max-md:max-h-56 max-md:w-full"
     >
       <div className="flex items-center gap-1">
         <Button variant="outline" className="flex-1 justify-start gap-2" onClick={onNew}>
@@ -90,7 +90,7 @@ export function ProjectsSidebar({
           New app
         </Button>
         <Button variant="ghost" size="icon" aria-label="Hide projects" aria-expanded={true} onClick={toggle}>
-          <PanelLeftCloseIcon />
+          <PanelRightCloseIcon />
         </Button>
       </div>
       {groups.map((g) => (

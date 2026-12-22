@@ -438,7 +438,7 @@ export function BoardView({
           ) : null}
         </section>
         {!zen && board.projects.length > 0 && board.railOpen && !full ? (
-          <div className="pointer-events-auto absolute inset-y-3 left-3 z-40 flex max-md:inset-2">
+          <div className="pointer-events-auto absolute inset-y-3 right-3 z-40 flex max-md:inset-2">
             <ProjectsSidebar
               projects={board.projects}
               activeId={board.projectId}
