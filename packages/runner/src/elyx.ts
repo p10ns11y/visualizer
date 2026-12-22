@@ -1,5 +1,5 @@
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, realpathSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export type ElyxStatusState = "off" | "no-files" | "no-binary" | "unsupported" | "ready";
@@ -8,6 +8,7 @@ export type ElyxStatus = {
   status: ElyxStatusState;
   version?: string;
   files?: string[];
+  contexts?: Record<string, string[]>;
 };
 
 export type ElyxExecOptions = {
@@ -46,6 +47,7 @@ export type ElyxRenderParams = {
   file: string;
   ref?: string;
   theme?: string;
+  contexts?: string[];
 };
 
 export type ElyxRenderResult = {
@@ -59,6 +61,8 @@ export type ElyxTreeParams = {
   file: string;
   ref?: string;
   depth?: "shallow" | "full";
+  theme?: string;
+  contexts?: string[];
 };
 
 export type ElyxTreeResult = {
@@ -68,10 +72,27 @@ export type ElyxTreeResult = {
 export type ElyxTokensParams = {
   file: string;
   ref?: string;
+  theme?: string;
+  contexts?: string[];
 };
 
 export type ElyxTokensResult = {
   tokens: unknown;
+};
+
+export type ElyxFindParams = {
+  file: string;
+  ref?: string;
+  at?: string;
+  in?: string;
+  contain?: boolean;
+  clickThrough?: boolean;
+  theme?: string;
+  contexts?: string[];
+};
+
+export type ElyxFindResult = {
+  matches: unknown;
 };
 
 export type ElyxDiagnosticsParams = {
@@ -92,9 +113,12 @@ export const ELYX_MAX_QUEUED = 8;
 export const ELYX_MAX_REQUESTS_PER_MINUTE = 60;
 export const ELYX_RATE_WINDOW_MS = 60_000;
 
-const ALLOWED_SUBCOMMANDS = new Set(["--version", "render", "tree", "css", "tokens", "diagnostics"]);
+const ALLOWED_SUBCOMMANDS = new Set(["--version", "render", "tree", "find", "css", "tokens", "diagnostics"]);
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist"]);
 const VERSION_PATTERN = /\b(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)\b/;
+const CONTEXT_DECLARATION_PATTERN = /@context\s*\(([^)]+)\)/g;
+const CONTEXT_PAIR_PATTERN = /([A-Za-z_][A-Za-z0-9_-]*)\s*=\s*"([^"]+)"/g;
+const SAFE_CONTEXT_ARG = /^[A-Za-z_][A-Za-z0-9_-]*=[A-Za-z0-9._-]+$/;
 
 export class ElyxError extends Error {
   readonly status: 400 | 409 | 422 | 429;
@@ -130,6 +154,109 @@ function assertSafeArgValue(name: string, value: string): void {
   if (value.length === 0 || value.includes("\0") || value.startsWith("-")) {
     throw new ElyxError(400, `Invalid ${name} parameter`);
   }
+}
+
+function assertSafeCoordValue(name: string, value: string): void {
+  if (!/^-?\d+(?:\.\d+)?(?:,-?\d+(?:\.\d+)?){1,3}$/.test(value)) {
+    throw new ElyxError(400, `Invalid ${name} coordinate parameter`);
+  }
+}
+
+function normalizeContextArgs(
+  theme?: string,
+  contexts?: readonly string[],
+  defaultThemeAxis: "appearance" | "theme" = "appearance",
+): string[] {
+  const result: string[] = [];
+  const seenAxes = new Set<string>();
+
+  if (contexts) {
+    for (const raw of contexts) {
+      assertSafeArgValue("context", raw);
+      if (!SAFE_CONTEXT_ARG.test(raw)) {
+        throw new ElyxError(400, `Invalid context parameter: ${raw}`);
+      }
+      const axis = raw.slice(0, raw.indexOf("="));
+      if (!seenAxes.has(axis)) {
+        seenAxes.add(axis);
+        result.push(raw);
+      }
+    }
+  }
+
+  if (theme !== undefined) {
+    assertSafeArgValue("theme", theme);
+    const pair = theme.includes("=") ? theme : `${defaultThemeAxis}=${theme}`;
+    if (!SAFE_CONTEXT_ARG.test(pair)) {
+      throw new ElyxError(400, `Invalid theme parameter: ${theme}`);
+    }
+    const axis = pair.slice(0, pair.indexOf("="));
+    if (!seenAxes.has(axis) && !seenAxes.has("appearance") && !seenAxes.has("theme")) {
+      seenAxes.add(axis);
+      result.push(pair);
+    }
+  }
+
+  return result;
+}
+
+export function discoverElyxContexts(workspaceRoot: string): Record<string, string[]> {
+  const resolvedRoot = resolve(workspaceRoot);
+  if (!existsSync(resolvedRoot)) return {};
+
+  const axes = new Map<string, Set<string>>();
+
+  function walk(dir: string): void {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      const full = join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (SKIP_DIRS.has(entry.name)) continue;
+        walk(full);
+      } else if (entry.isFile() && entry.name.endsWith(".elyx")) {
+        let content: string;
+        try {
+          content = readFileSync(full, "utf8");
+        } catch {
+          continue;
+        }
+        CONTEXT_DECLARATION_PATTERN.lastIndex = 0;
+        let declMatch: RegExpExecArray | null;
+        while ((declMatch = CONTEXT_DECLARATION_PATTERN.exec(content)) !== null) {
+          const body = declMatch[1] ?? "";
+          CONTEXT_PAIR_PATTERN.lastIndex = 0;
+          let pairMatch: RegExpExecArray | null;
+          while ((pairMatch = CONTEXT_PAIR_PATTERN.exec(body)) !== null) {
+            const axis = pairMatch[1];
+            const value = pairMatch[2];
+            if (!axis || !value) continue;
+            let values = axes.get(axis);
+            if (!values) {
+              values = new Set<string>();
+              axes.set(axis, values);
+            }
+            values.add(value);
+          }
+        }
+      }
+    }
+  }
+
+  walk(resolvedRoot);
+  const sorted: Record<string, string[]> = {};
+  for (const axis of [...axes.keys()].sort((a, b) => a.localeCompare(b))) {
+    const values = [...(axes.get(axis) ?? [])].sort((a, b) => a.localeCompare(b));
+    if (values.length > 0) {
+      sorted[axis] = values;
+    }
+  }
+  return sorted;
 }
 
 function resolveRealPathSafe(target: string): string {
@@ -317,10 +444,12 @@ export async function probeElyxStatus(options: ElyxOptions = {}): Promise<ElyxSt
     return { status: "unsupported" };
   }
 
+  const contexts = discoverElyxContexts(workspaceRoot);
   return {
     status: "ready",
     version: match[1],
     files,
+    ...(Object.keys(contexts).length > 0 ? { contexts } : {}),
   };
 }
 
@@ -424,26 +553,32 @@ export class ElyxAdapter {
   async render(params: ElyxRenderParams): Promise<ElyxRenderResult> {
     const absFile = resolveElyxFile(this.workspaceRoot, params.file);
     if (params.ref !== undefined) assertSafeArgValue("ref", params.ref);
-    if (params.theme !== undefined) assertSafeArgValue("theme", params.theme);
 
-    const args: string[] = ["render", absFile, "--no-annotations", "--scale", "2", "--max-size", "2880"];
-    if (params.ref !== undefined) args.push("--ref", params.ref);
-    const contextArg =
-      params.theme !== undefined ? (params.theme.includes("=") ? params.theme : `theme=${params.theme}`) : undefined;
-    if (contextArg !== undefined) args.push("--context", contextArg);
-    args.push("--output", "-");
+    const primaryContexts = normalizeContextArgs(params.theme, params.contexts, "appearance");
+    const buildArgs = (ctxList: readonly string[]): string[] => {
+      const next = ["render", absFile, "--no-annotations", "--scale", "2", "--max-size", "2880"];
+      if (params.ref !== undefined) next.push("--ref", params.ref);
+      for (const ctx of ctxList) next.push("--context", ctx);
+      next.push("--output", "-");
+      return next;
+    };
 
     return this.runLimited(async () => {
-      let result = await this.invokeCli(args, this.renderTimeoutMs, absFile);
+      let result = await this.invokeCli(buildArgs(primaryContexts), this.renderTimeoutMs, absFile);
       if (result.errorCode === "ENOENT") {
         throw new ElyxError(409, "Elyx CLI binary not found");
       }
-      // Retry without --context if the document does not define a matching theme context axis.
-      if (result.exitCode !== 0 && contextArg !== undefined) {
-        const fallbackArgs: string[] = ["render", absFile, "--no-annotations", "--scale", "2", "--max-size", "2880"];
-        if (params.ref !== undefined) fallbackArgs.push("--ref", params.ref);
-        fallbackArgs.push("--output", "-");
-        const fallbackResult = await this.invokeCli(fallbackArgs, this.renderTimeoutMs, absFile);
+      // Fallback to legacy `theme=<value>` axis if the document does not define `appearance`.
+      if (result.exitCode !== 0 && params.theme !== undefined && !params.theme.includes("=")) {
+        const legacyContexts = normalizeContextArgs(params.theme, params.contexts, "theme");
+        const legacyResult = await this.invokeCli(buildArgs(legacyContexts), this.renderTimeoutMs, absFile);
+        if (legacyResult.exitCode === 0 && legacyResult.stdout.length > 0) {
+          result = legacyResult;
+        }
+      }
+      // Retry without --context if the document does not define any matching context axis.
+      if (result.exitCode !== 0 && primaryContexts.length > 0) {
+        const fallbackResult = await this.invokeCli(buildArgs([]), this.renderTimeoutMs, absFile);
         if (fallbackResult.exitCode === 0 && fallbackResult.stdout.length > 0) {
           result = fallbackResult;
         }
@@ -467,15 +602,25 @@ export class ElyxAdapter {
     if (depth !== "shallow" && depth !== "full") {
       throw new ElyxError(400, "depth must be 'shallow' or 'full'");
     }
-
-    const args: string[] = ["tree", absFile];
-    if (params.ref !== undefined) args.push("--ref", params.ref);
-    args.push("--depth", depth);
+    const primaryContexts = normalizeContextArgs(params.theme, params.contexts, "appearance");
+    const buildArgs = (ctxList: readonly string[]): string[] => {
+      const next = ["tree", absFile];
+      if (params.ref !== undefined) next.push("--ref", params.ref);
+      next.push("--depth", depth);
+      for (const ctx of ctxList) next.push("--context", ctx);
+      return next;
+    };
 
     return this.runLimited(async () => {
-      const result = await this.invokeCli(args, this.renderTimeoutMs, absFile);
+      let result = await this.invokeCli(buildArgs(primaryContexts), this.renderTimeoutMs, absFile);
       if (result.errorCode === "ENOENT") {
         throw new ElyxError(409, "Elyx CLI binary not found");
+      }
+      if (result.exitCode !== 0 && primaryContexts.length > 0) {
+        const fallback = await this.invokeCli(buildArgs([]), this.renderTimeoutMs, absFile);
+        if (fallback.exitCode === 0) {
+          result = fallback;
+        }
       }
       if (result.exitCode !== 0) {
         throw new ElyxError(422, formatCliError(result, "Elyx tree failed"));
@@ -491,15 +636,25 @@ export class ElyxAdapter {
   async tokens(params: ElyxTokensParams): Promise<ElyxTokensResult> {
     const absFile = resolveElyxFile(this.workspaceRoot, params.file);
     if (params.ref !== undefined) assertSafeArgValue("ref", params.ref);
-
-    const args: string[] = ["css", absFile];
-    if (params.ref !== undefined) args.push("--ref", params.ref);
-    args.push("--format", "json");
+    const primaryContexts = normalizeContextArgs(params.theme, params.contexts, "appearance");
+    const buildArgs = (ctxList: readonly string[]): string[] => {
+      const next = ["css", absFile];
+      if (params.ref !== undefined) next.push("--ref", params.ref);
+      for (const ctx of ctxList) next.push("--context", ctx);
+      next.push("--format", "json");
+      return next;
+    };
 
     return this.runLimited(async () => {
-      const result = await this.invokeCli(args, this.renderTimeoutMs, absFile);
+      let result = await this.invokeCli(buildArgs(primaryContexts), this.renderTimeoutMs, absFile);
       if (result.errorCode === "ENOENT") {
         throw new ElyxError(409, "Elyx CLI binary not found");
+      }
+      if (result.exitCode !== 0 && primaryContexts.length > 0) {
+        const fallback = await this.invokeCli(buildArgs([]), this.renderTimeoutMs, absFile);
+        if (fallback.exitCode === 0) {
+          result = fallback;
+        }
       }
       if (result.exitCode !== 0) {
         throw new ElyxError(422, formatCliError(result, "Elyx tokens failed"));
@@ -509,6 +664,48 @@ export class ElyxAdapter {
         throw new ElyxError(422, "Elyx tokens returned invalid JSON");
       }
       return { tokens: parsed.value };
+    });
+  }
+
+  async find(params: ElyxFindParams): Promise<ElyxFindResult> {
+    const absFile = resolveElyxFile(this.workspaceRoot, params.file);
+    if (params.ref !== undefined) assertSafeArgValue("ref", params.ref);
+    if (params.at !== undefined) assertSafeCoordValue("at", params.at);
+    if (params.in !== undefined) assertSafeCoordValue("in", params.in);
+    if (params.ref === undefined && params.at === undefined && params.in === undefined) {
+      throw new ElyxError(400, "find requires one of ref, at, or in");
+    }
+    const primaryContexts = normalizeContextArgs(params.theme, params.contexts, "appearance");
+    const buildArgs = (ctxList: readonly string[]): string[] => {
+      const next = ["find", absFile];
+      if (params.ref !== undefined) next.push("--ref", params.ref);
+      if (params.at !== undefined) next.push(`--at=${params.at}`);
+      if (params.in !== undefined) next.push(`--in=${params.in}`);
+      if (params.contain) next.push("--contain");
+      if (params.clickThrough) next.push("--click-through");
+      for (const ctx of ctxList) next.push("--context", ctx);
+      return next;
+    };
+
+    return this.runLimited(async () => {
+      let result = await this.invokeCli(buildArgs(primaryContexts), this.renderTimeoutMs, absFile);
+      if (result.errorCode === "ENOENT") {
+        throw new ElyxError(409, "Elyx CLI binary not found");
+      }
+      if (result.exitCode !== 0 && primaryContexts.length > 0) {
+        const fallback = await this.invokeCli(buildArgs([]), this.renderTimeoutMs, absFile);
+        if (fallback.exitCode === 0) {
+          result = fallback;
+        }
+      }
+      if (result.exitCode !== 0) {
+        throw new ElyxError(422, formatCliError(result, "Elyx find failed"));
+      }
+      const parsed = parseJsonSafe(result.stdout);
+      if (!parsed.ok) {
+        throw new ElyxError(422, "Elyx find returned invalid JSON");
+      }
+      return { matches: parsed.value };
     });
   }
 

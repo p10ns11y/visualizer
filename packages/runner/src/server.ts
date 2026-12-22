@@ -91,21 +91,39 @@ const ElyxSafeArg = z
   .max(256)
   .refine((value) => !value.startsWith("-") && !value.includes("\0"), "Invalid argument value");
 
+const ElyxContexts = z.array(ElyxSafeArg).max(8).optional();
+
 const ElyxRenderBody = z.object({
   file: z.string().min(1),
   ref: ElyxSafeArg.optional(),
   theme: ElyxSafeArg.optional(),
+  contexts: ElyxContexts,
 });
 
 const ElyxTreeBody = z.object({
   file: z.string().min(1),
   ref: ElyxSafeArg.optional(),
   depth: z.enum(["shallow", "full"]).optional(),
+  theme: ElyxSafeArg.optional(),
+  contexts: ElyxContexts,
 });
 
 const ElyxTokensBody = z.object({
   file: z.string().min(1),
   ref: ElyxSafeArg.optional(),
+  theme: ElyxSafeArg.optional(),
+  contexts: ElyxContexts,
+});
+
+const ElyxFindBody = z.object({
+  file: z.string().min(1),
+  ref: ElyxSafeArg.optional(),
+  at: z.string().min(1).max(64).optional(),
+  in: z.string().min(1).max(128).optional(),
+  contain: z.boolean().optional(),
+  clickThrough: z.boolean().optional(),
+  theme: ElyxSafeArg.optional(),
+  contexts: ElyxContexts,
 });
 
 const ElyxDiagnosticsBody = z.object({
@@ -472,6 +490,11 @@ export function createRunnerRoutes(
         const input = ElyxTokensBody.safeParse(body);
         if (!input.success) return [400, { error: "file is required" }];
         return [200, await elyx.tokens(input.data)];
+      }
+      if (path === "/integrations/elyx/find") {
+        const input = ElyxFindBody.safeParse(body);
+        if (!input.success) return [400, { error: "file and a valid query (ref, at, or in) are required" }];
+        return [200, await elyx.find(input.data)];
       }
       if (path === "/integrations/elyx/diagnostics") {
         const input = ElyxDiagnosticsBody.safeParse(body);

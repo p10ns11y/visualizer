@@ -54,13 +54,15 @@ const tool = (tools: BoardTool[], name: string) => {
 };
 
 describe("board tools for WebMCP", () => {
-  it("offers one read tool, board_diagram_render, board_elyx_render, and one tool per op, from the same table as MCP", () => {
+  it("offers read tools, board_diagram_render, Elyx tools, and one tool per op, from the same table as MCP", () => {
     const names = boardTools(bridge(picked()).b).map((t) => t.name);
     expect(names).toEqual([
       "board_handoff",
       "board_route_decision",
       "board_diagram_render",
       "board_elyx_render",
+      "board_elyx_inspect",
+      "board_elyx_diagnostics",
       ...OP_NAMES.map((name) => `board_${name}`),
     ]);
     const handOff = tool(boardTools(bridge(picked()).b), "board_hand_off");
@@ -70,6 +72,8 @@ describe("board tools for WebMCP", () => {
     expect(tool(boardTools(bridge(picked()).b), "board_route_decision").annotations.readOnlyHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_diagram_render").annotations.readOnlyHint).toBe(false);
     expect(tool(boardTools(bridge(picked()).b), "board_elyx_render").annotations.readOnlyHint).toBe(false);
+    expect(tool(boardTools(bridge(picked()).b), "board_elyx_inspect").annotations.readOnlyHint).toBe(true);
+    expect(tool(boardTools(bridge(picked()).b), "board_elyx_diagnostics").annotations.readOnlyHint).toBe(true);
   });
 
   it("validates and switches App Sketch to Elyx via board_elyx_render and rejects invalid paths", async () => {
@@ -88,6 +92,30 @@ describe("board tools for WebMCP", () => {
     expect(await elyxTool.execute({ file: "-flag.elyx" })).toMatchObject({ ok: false });
     expect(await elyxTool.execute({ file: "design/app.elyx", ref: "-bad" })).toMatchObject({ ok: false });
     expect(await elyxTool.execute({ file: "design/app.elyx", theme: "sepia" })).toMatchObject({ ok: false });
+    expect(await elyxTool.execute({ file: "design/app.elyx", contexts: ["bad"] })).toMatchObject({ ok: false });
+
+    const inspected: unknown[] = [];
+    const diagnosed: unknown[] = [];
+    b.inspectElyx = async (req) => {
+      inspected.push(req);
+      return { ok: true, tree: { id: "root" } };
+    };
+    b.diagnoseElyx = async (req) => {
+      diagnosed.push(req);
+      return { status: "clean", issues: [] };
+    };
+
+    const inspectTool = tool(boardTools(b), "board_elyx_inspect");
+    expect(
+      await inspectTool.execute({ file: "design/app.elyx", mode: "tokens", ref: "Hero", contexts: ["lang=fr"] }),
+    ).toEqual({ ok: true, tree: { id: "root" } });
+    expect(inspected).toHaveLength(1);
+    expect(await inspectTool.execute({ file: "design/app.elyx", mode: "find" })).toMatchObject({ ok: false });
+
+    const diagTool = tool(boardTools(b), "board_elyx_diagnostics");
+    expect(await diagTool.execute({ file: "design/app.elyx" })).toEqual({ status: "clean", issues: [] });
+    expect(diagnosed).toEqual([{ file: "design/app.elyx" }]);
+    expect(await diagTool.execute({ file: "../secret.elyx" })).toMatchObject({ ok: false });
   });
 
   it("validates and renders ArchifyLiteSpec via board_diagram_render and rejects > 6 KB payloads", async () => {

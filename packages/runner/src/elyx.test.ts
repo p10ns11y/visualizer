@@ -213,7 +213,7 @@ describe("ElyxAdapter read-only operations", () => {
       "--ref",
       "HeroCard",
       "--context",
-      "theme=dark",
+      "appearance=dark",
       "--output",
       "-",
     ]);
@@ -292,9 +292,68 @@ describe("ElyxAdapter read-only operations", () => {
       "json",
     ]);
     for (const c of calls) {
-      expect(["--version", "render", "tree", "css", "tokens", "diagnostics"]).toContain(c.args[0]);
+      expect(["--version", "render", "tree", "find", "css", "tokens", "diagnostics"]).toContain(c.args[0]);
       expect(["auth", "login", "share", "comment"]).not.toContain(c.args[0]);
     }
+  });
+
+  it("supports multi-axis contexts, legacy theme fallback, find queries, and @context discovery", async () => {
+    const dir = makeWorkspace();
+    dirs.push(dir);
+    mkdirSync(join(dir, "tokens"), { recursive: true });
+    writeFileSync(join(dir, "tokens", "colors.dark.elyx"), '@context(appearance="dark")\nfile {}\n');
+    writeFileSync(join(dir, "tokens", "strings.fr.elyx"), '@context(lang="fr")\nfile {}\n');
+
+    const status = await probeElyxStatus({
+      workspaceRoot: dir,
+      exec: async () => okResult("@elyx-design/cli 0.15.0\n"),
+    });
+    expect(status.contexts).toEqual({ appearance: ["dark"], lang: ["fr"] });
+
+    const pngBytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const calls: RecordedCall[] = [];
+    const adapter = new ElyxAdapter({
+      workspaceRoot: dir,
+      exec: async (binary, args, options) => {
+        calls.push({ binary, args, options });
+        if (args[0] === "render" && args.includes("appearance=dark")) {
+          return { stdout: Buffer.alloc(0), stderr: Buffer.from("unknown axis appearance"), exitCode: 1 };
+        }
+        if (args[0] === "render") return okResult(pngBytes);
+        if (args[0] === "find") return okResult(JSON.stringify([{ id: "cta", name: "CTA" }]));
+        return okResult(JSON.stringify({ ok: true }));
+      },
+    });
+
+    const rendered = await adapter.render({
+      file: "designs/home.elyx",
+      theme: "dark",
+      contexts: ["lang=fr"],
+    });
+    expect(rendered.ok).toBe(true);
+    expect(calls[0]?.args).toContain("appearance=dark");
+    expect(calls[0]?.args).toContain("lang=fr");
+    expect(calls[1]?.args).toContain("theme=dark");
+
+    const found = await adapter.find({
+      file: "designs/home.elyx",
+      at: "120,240",
+      theme: "dark",
+      contexts: ["lang=fr"],
+    });
+    expect(found).toEqual({ matches: [{ id: "cta", name: "CTA" }] });
+    expect(calls[2]?.args).toEqual([
+      "find",
+      resolveElyxFile(dir, "designs/home.elyx"),
+      "--at=120,240",
+      "--context",
+      "lang=fr",
+      "--context",
+      "appearance=dark",
+    ]);
+
+    await expect(adapter.find({ file: "designs/home.elyx" })).rejects.toMatchObject({ status: 400 });
+    await expect(adapter.find({ file: "designs/home.elyx", at: "not-coords" })).rejects.toMatchObject({ status: 400 });
   });
 
   it("diagnostics NEVER reports clean when exit code is 1 with empty or invalid stdout", async () => {

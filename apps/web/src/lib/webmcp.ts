@@ -13,6 +13,7 @@ import {
   type ArchifyLiteSpec,
   type Snapshot,
 } from "@p10ns11y/sdk";
+import { fetchElyxDiagnostics, fetchElyxTokens, fetchElyxTree, findElyxLayers } from "./elyxClient";
 import { decisionSurfaceOf, evaluateDecision } from "./layer-router";
 
 export type DiagramRenderTarget = "svg" | "excalidraw" | "html";
@@ -21,6 +22,20 @@ export type ElyxRenderRequest = {
   file: string;
   ref?: string;
   theme?: "light" | "dark";
+  contexts?: string[];
+};
+
+export type ElyxInspectRequest = {
+  file: string;
+  mode: "tree" | "tokens" | "find";
+  ref?: string;
+  depth?: "shallow" | "full";
+  at?: string;
+  in?: string;
+  contain?: boolean;
+  clickThrough?: boolean;
+  theme?: "light" | "dark";
+  contexts?: string[];
 };
 
 export type BoardBridge = {
@@ -29,6 +44,8 @@ export type BoardBridge = {
   ask: (sentence: string, signal?: AbortSignal) => Promise<boolean>;
   renderDiagram?: (spec: ArchifyLiteSpec, sheet: string, target: DiagramRenderTarget) => void;
   renderElyx?: (request: ElyxRenderRequest) => void;
+  inspectElyx?: (request: ElyxInspectRequest, signal?: AbortSignal) => Promise<unknown>;
+  diagnoseElyx?: (request: { file?: string }, signal?: AbortSignal) => Promise<unknown>;
 };
 
 function isValidElyxPath(value: unknown): value is string {
@@ -51,6 +68,19 @@ function isSafeElyxRef(value: unknown): value is string {
     !value.startsWith("-") &&
     !value.includes("\0")
   );
+}
+
+function parseSafeElyxContexts(value: unknown): { ok: true; contexts: string[] | undefined } | { ok: false } {
+  if (value === undefined) return { ok: true, contexts: undefined };
+  if (!Array.isArray(value) || value.length > 8) return { ok: false };
+  const out: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string" || !/^[A-Za-z_][A-Za-z0-9_-]*=[A-Za-z0-9._-]+$/.test(entry)) {
+      return { ok: false };
+    }
+    out.push(entry);
+  }
+  return { ok: true, contexts: out.length > 0 ? out : undefined };
 }
 
 export type BoardTool = {
@@ -173,13 +203,18 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
     {
       name: "board_elyx_render",
       description:
-        "Switch App Sketch to Elyx view and render a workspace .elyx design file (optional ref and light/dark theme).",
+        "Switch App Sketch to Elyx view and render a workspace .elyx design file (optional ref, light/dark theme, and @context axes).",
       inputSchema: {
         type: "object",
         properties: {
           file: { type: "string", description: "Workspace-relative path ending with .elyx." },
           ref: { type: "string", description: "Optional symbol or layer ref to render." },
           theme: { type: "string", enum: ["light", "dark"], description: "Optional appearance theme." },
+          contexts: {
+            type: "array",
+            items: { type: "string" },
+            description: "Optional context overrides in axis=value form (e.g. lang=fr).",
+          },
         },
         required: ["file"],
         additionalProperties: false,
@@ -207,8 +242,160 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
           }
           theme = rec.theme;
         }
-        bridge.renderElyx?.({ file: rec.file, ref, theme });
+        const parsedContexts = parseSafeElyxContexts(rec.contexts);
+        if (!parsedContexts.ok) {
+          return { ok: false, error: "contexts must be an array of axis=value strings." };
+        }
+        const req: ElyxRenderRequest = {
+          file: rec.file,
+          ref,
+          theme,
+          ...(parsedContexts.contexts ? { contexts: parsedContexts.contexts } : {}),
+        };
+        bridge.renderElyx?.(req);
         return { ok: true, file: rec.file, ref };
+      },
+    },
+    {
+      name: "board_elyx_inspect",
+      description:
+        "Inspect a workspace .elyx design file read-only: resolved layer tree, CSS/tokens JSON, or spatial find (--ref/--at/--in). Changes nothing.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          file: { type: "string", description: "Workspace-relative path ending with .elyx." },
+          mode: {
+            type: "string",
+            enum: ["tree", "tokens", "find"],
+            description: "Inspection mode (default: tree).",
+          },
+          ref: { type: "string", description: "Optional symbol or layer ref." },
+          depth: { type: "string", enum: ["shallow", "full"], description: "Tree depth (default: shallow)." },
+          at: { type: "string", description: "Board-space point 'x,y' for mode='find'." },
+          in: { type: "string", description: "Board-space rect 'x,y,w,h' for mode='find'." },
+          contain: { type: "boolean", description: "Only layers fully contained in rect (mode='find')." },
+          clickThrough: { type: "boolean", description: "Look inside containers (mode='find')." },
+          theme: { type: "string", enum: ["light", "dark"], description: "Optional appearance theme." },
+          contexts: {
+            type: "array",
+            items: { type: "string" },
+            description: "Optional context overrides in axis=value form.",
+          },
+        },
+        required: ["file"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
+      execute: async (input, context) => {
+        if (!input || typeof input !== "object" || Array.isArray(input)) {
+          return { ok: false, error: "Input must be an object with a file field." };
+        }
+        const rec = input as Record<string, unknown>;
+        if (!isValidElyxPath(rec.file)) {
+          return { ok: false, error: "file must be a valid workspace-relative .elyx path." };
+        }
+        const modeRaw = rec.mode ?? "tree";
+        if (modeRaw !== "tree" && modeRaw !== "tokens" && modeRaw !== "find") {
+          return { ok: false, error: "mode must be one of: tree, tokens, find." };
+        }
+        let ref: string | undefined;
+        if (rec.ref !== undefined) {
+          if (!isSafeElyxRef(rec.ref)) {
+            return { ok: false, error: "ref must be a non-empty string not starting with '-'." };
+          }
+          ref = rec.ref;
+        }
+        let depth: "shallow" | "full" | undefined;
+        if (rec.depth !== undefined) {
+          if (rec.depth !== "shallow" && rec.depth !== "full") {
+            return { ok: false, error: "depth must be 'shallow' or 'full'." };
+          }
+          depth = rec.depth;
+        }
+        let theme: "light" | "dark" | undefined;
+        if (rec.theme !== undefined) {
+          if (rec.theme !== "light" && rec.theme !== "dark") {
+            return { ok: false, error: "theme must be 'light' or 'dark'." };
+          }
+          theme = rec.theme;
+        }
+        const parsedContexts = parseSafeElyxContexts(rec.contexts);
+        if (!parsedContexts.ok) {
+          return { ok: false, error: "contexts must be an array of axis=value strings." };
+        }
+        const at = typeof rec.at === "string" ? rec.at : undefined;
+        const rect = typeof rec.in === "string" ? rec.in : undefined;
+        if (modeRaw === "find" && !ref && !at && !rect) {
+          return { ok: false, error: "mode='find' requires ref, at, or in." };
+        }
+        const req: ElyxInspectRequest = {
+          file: rec.file,
+          mode: modeRaw,
+          ref,
+          depth,
+          at,
+          in: rect,
+          contain: rec.contain === true ? true : undefined,
+          clickThrough: rec.clickThrough === true ? true : undefined,
+          theme,
+          contexts: parsedContexts.contexts,
+        };
+        if (bridge.inspectElyx) {
+          return bridge.inspectElyx(req, context?.signal);
+        }
+        if (req.mode === "tree") {
+          return fetchElyxTree(
+            { file: req.file, ref: req.ref, depth: req.depth ?? "shallow", theme: req.theme, contexts: req.contexts },
+            { signal: context?.signal },
+          );
+        }
+        if (req.mode === "tokens") {
+          return fetchElyxTokens(
+            { file: req.file, ref: req.ref, theme: req.theme, contexts: req.contexts },
+            { signal: context?.signal },
+          );
+        }
+        return findElyxLayers(
+          {
+            file: req.file,
+            ref: req.ref,
+            at: req.at,
+            in: req.in,
+            contain: req.contain,
+            clickThrough: req.clickThrough,
+            theme: req.theme,
+            contexts: req.contexts,
+          },
+          { signal: context?.signal },
+        );
+      },
+    },
+    {
+      name: "board_elyx_diagnostics",
+      description:
+        "Run read-only Elyx diagnostics on the whole project or a single workspace .elyx file. Changes nothing.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          file: { type: "string", description: "Optional workspace-relative path ending with .elyx." },
+        },
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
+      execute: async (input, context) => {
+        const rec =
+          input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+        let file: string | undefined;
+        if (rec.file !== undefined) {
+          if (!isValidElyxPath(rec.file)) {
+            return { ok: false, error: "file must be a valid workspace-relative .elyx path." };
+          }
+          file = rec.file;
+        }
+        if (bridge.diagnoseElyx) {
+          return bridge.diagnoseElyx({ file }, context?.signal);
+        }
+        return fetchElyxDiagnostics({ file }, { signal: context?.signal });
       },
     },
     ...opSchemas().map(({ name, description, inputSchema }): BoardTool => {

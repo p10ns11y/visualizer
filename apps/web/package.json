@@ -45,5 +45,8 @@
     "vite": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:"
+  },
+  "elyx": {
+    "root": "./src/ui/ElyxRenderRoot.tsx#ElyxRenderRoot"
   }
 }

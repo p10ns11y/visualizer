@@ -90,6 +90,7 @@ export const ElyxStatusSchema = z.object({
   status: ElyxStatusStateSchema,
   version: z.string().optional(),
   files: z.array(z.string()).optional(),
+  contexts: z.record(z.string(), z.array(z.string())).optional(),
 });
 
 export const ElyxRenderResponseSchema = z.object({
@@ -107,6 +108,10 @@ export const ElyxTokensResponseSchema = z.object({
   tokens: z.unknown(),
 });
 
+export const ElyxFindResponseSchema = z.object({
+  matches: z.unknown(),
+});
+
 export const ElyxDiagnosticsResponseSchema = z.object({
   status: z.enum(["clean", "issues", "scan-failed"]),
   issues: z.array(z.unknown()),
@@ -118,6 +123,7 @@ export type ElyxStatus = z.infer<typeof ElyxStatusSchema>;
 export type ElyxRenderResponse = z.infer<typeof ElyxRenderResponseSchema>;
 export type ElyxTreeResponse = z.infer<typeof ElyxTreeResponseSchema>;
 export type ElyxTokensResponse = z.infer<typeof ElyxTokensResponseSchema>;
+export type ElyxFindResponse = z.infer<typeof ElyxFindResponseSchema>;
 export type ElyxDiagnosticsResponse = z.infer<typeof ElyxDiagnosticsResponseSchema>;
 
 export function parseElyxStatus(input: unknown): Result<ElyxStatus, Issues> {
@@ -134,6 +140,10 @@ export function parseElyxTree(input: unknown): Result<ElyxTreeResponse, Issues> 
 
 export function parseElyxTokens(input: unknown): Result<ElyxTokensResponse, Issues> {
   return parse(ElyxTokensResponseSchema, input);
+}
+
+export function parseElyxFind(input: unknown): Result<ElyxFindResponse, Issues> {
+  return parse(ElyxFindResponseSchema, input);
 }
 
 export function parseElyxDiagnostics(input: unknown): Result<ElyxDiagnosticsResponse, Issues> {

@@ -55,6 +55,12 @@ function mockFetchForElyx(
         headers: { "content-type": "application/json" },
       });
     }
+    if (url.endsWith("/integrations/elyx/tokens")) {
+      return new Response(JSON.stringify({ tokens: { ".cta": { background: "var(--primary)" } } }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    }
     if (url.endsWith("/integrations/elyx/diagnostics")) {
       return new Response(JSON.stringify(diag), {
         status: 200,
@@ -171,6 +177,9 @@ describe("ElyxCanvas", () => {
     expect(screen.getByText("solid")).toBeTruthy();
     expect(screen.getByText("--primary")).toBeTruthy();
     expect(screen.getByText("--radius-md")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Inspect CSS" }));
+    expect(await screen.findByText(/var\(--primary\)/)).toBeTruthy();
 
     fireEvent.keyDown(window, { key: "Escape" });
     await waitFor(() => {

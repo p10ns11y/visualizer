@@ -37,6 +37,7 @@ export {
   TriggerMenuItem,
   TriggerMenuList,
 } from "@ui-sdk/react/trigger-menu";
+export { ElyxRenderRoot, type ElyxRenderRootProps } from "./ElyxRenderRoot";
 export { FilterBar, Inline, SectionHeader, Stack, ToolbarRow, ViewShell, type SpaceToken } from "./layout";
 export { ErrorFallbackCard, MetricReadout, MonoLabel, StatusPill, SurfaceCard } from "./observatory";
 export { ChoiceGroup, ChoiceItem, FileInput, Radio, Segmented, SwitchField, type By } from "./primitives";
