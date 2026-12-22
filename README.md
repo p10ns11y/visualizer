@@ -2,6 +2,10 @@
 
 The Visualizer is the layer before the build. A person, or an SI agent, sketches an idea on a canvas instead of writing walls of text — diagrams, freehand strokes, system design, and UI layouts — and hands off a deterministic spec that any coding agent can build from.
 
+![System canvas — Notebook preset (Light) with handwritten font, graph paper, and Live flow comets](docs/screenshots/system-diagram-light-1280.png)
+
+![System canvas — Signal Flow preset (Dark) with ambient telemetry glow and Live flow comets](docs/screenshots/system-diagram-dark-1280.png)
+
 ![Start Screen — sidebar-free landing view with prompt box, two examples, and How it works](docs/screenshots/start-screen-light-1280.png)
 
 ![Zen mode — full-viewport canvas with floating Talk and Exit Zen controls](docs/screenshots/zen-mode-light-1280.png)
