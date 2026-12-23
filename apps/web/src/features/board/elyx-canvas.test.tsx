@@ -133,6 +133,9 @@ function makeBoard(elyxStatus: ElyxStatus, activeSheet: string = "app"): BoardSt
     elyxStatus,
     elyxFile: elyxStatus.files?.[0] ?? "",
     setElyxFile: vi.fn(),
+    designFace: "design",
+    setDesignFace: vi.fn(),
+    previewPath: undefined,
   } as unknown as BoardState;
 }
 
@@ -164,6 +167,8 @@ describe("ElyxCanvas", () => {
 
     const img = await screen.findByRole("img", { name: /Elyx render of app\.elyx/i });
     expect(img.getAttribute("src")).toBe(`data:image/png;base64,${VALID_PNG_BASE64}`);
+    expect(img.className).toContain("max-h-full");
+    expect(img.className).toContain("max-w-full");
     expect(await screen.findByText("Clean")).toBeTruthy();
 
     const ctaHitbox = await screen.findByRole("button", { name: "Inspect layer Primary CTA" });

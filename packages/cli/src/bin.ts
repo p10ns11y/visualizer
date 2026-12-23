@@ -55,7 +55,22 @@ export function createWebServer(root: string, port: number, cwd = process.cwd())
   const routes = createRunnerRoutes(
     runnerAgents(cwd, probe),
     (entry) => process.stderr.write(`${JSON.stringify(entry)}\n`),
-    { harnesses },
+    {
+      harnesses,
+      store: {
+        examplesPath: [
+          resolve(cwd, "apps/web/src/features/board/data/examples.json"),
+          resolve(
+            fileURLToPath(new URL("../../..", import.meta.url)),
+            "apps/web/src/features/board/data/examples.json",
+          ),
+        ].find((file) => existsSync(file)),
+        appsPath: [
+          resolve(cwd, "design/examples"),
+          resolve(fileURLToPath(new URL("../../..", import.meta.url)), "design/examples"),
+        ].find((dir) => existsSync(dir)),
+      },
+    },
   );
   const server = createServer(async (request, response) => {
     const verdict = checkRequest(

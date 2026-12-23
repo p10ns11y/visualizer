@@ -1,0 +1,7 @@
+{
+  "id": "workspaceStore",
+  "rules": [
+    { "id": "LoadBeforeSave", "require": "SAVE is ignored until HYDRATED or OFFLINE" },
+    { "id": "OfflineKeepsBrowserCopy", "require": "OFFLINE stays usable without the machine store" }
+  ]
+}

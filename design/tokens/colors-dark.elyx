@@ -1,0 +1,22 @@
+import "./colors.elyx" as base
+
+@context(appearance=dark)
+file {}
+
+export dark-colors = tokens : base.colors {
+  paper: #16130f,
+  paper-deep: #211c16,
+  card: #221d17,
+  ink: #f4eee4,
+  muted: #b3a898,
+  line: #3a332a,
+  clay: #e08a62,
+  clay-deep: #c46a45,
+  ember: #f0a57a,
+  glaze: #7eaea6,
+  on-clay: #1c1914,
+  kiln: #0e0c0a,
+  glow: #6a3d28,
+  porcelain: #f4eee4,
+  stage-ink: #f4eee4
+}

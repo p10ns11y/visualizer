@@ -11,3 +11,12 @@ for (const key of ["localStorage", "sessionStorage"] as const) {
   if (dom && !globalThis[key]?.getItem)
     Object.defineProperty(globalThis, key, { value: dom.window[key], configurable: true });
 }
+
+beforeEach(() => {
+  try {
+    localStorage.removeItem("visualizer:current:v1");
+    localStorage.removeItem("visualizer:projects:v1");
+  } catch {
+    /* storage unavailable */
+  }
+});

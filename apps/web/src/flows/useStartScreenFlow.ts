@@ -93,7 +93,10 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
     if (!capabilities.canEnterWorkspace) return;
     const applied = C.applyWorkedExample(state, type);
     if (applied.error) return commit(applied);
-    enterSystemDiagram(applied.state, applied.state.text, type);
+    const existing = board.projects.find((project) => project.snapshot.text.trim() === applied.state.text.trim());
+    if (existing) board.openProject(existing);
+    board.setDesignFace("preview");
+    enterSystemDiagram(existing?.snapshot ?? applied.state, (existing?.snapshot ?? applied.state).text, type);
   }
 
   return {

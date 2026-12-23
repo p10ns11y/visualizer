@@ -36,6 +36,7 @@ type Raw = {
   shapes: [string, number, number, number, number, string][];
 };
 export type WorkedExample = {
+  key: string;
   type: S.AppType;
   name: string;
   line: string;
@@ -77,6 +78,7 @@ const shape = (id: string, sheet: string, x: number, y: number, w: number, h: nu
   },
 ];
 const hydrate = (r: Raw): WorkedExample => ({
+  key: r.key,
   type: r.type,
   name: r.name,
   line: r.line,

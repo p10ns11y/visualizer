@@ -1,0 +1,35 @@
+use "design/fonts/Newsreader.ttf"
+use "design/fonts/Inter.ttf"
+
+import "design/tokens/colors.elyx" as palette
+
+file {}
+
+page = frame {
+  left: 0px,
+  top: 0px,
+  width: 1280px,
+  height: 800px,
+  overflow: .clip,
+  fill: palette.colors.kiln,
+  padding: 36px,
+  layout: {stack: {direction: .column, item-gap: 16px, align-items: .center}},
+  children: [title, lead, lamp, hint],
+  doc: "Turntable orbit of one lamp.",
+  meta: {code: "design/screens/turntable.elyx#page"}
+
+  title = text { contents: "Turntable", font-family: "Newsreader", font-style: "Regular", font-size: 44, fill: palette.colors.porcelain }
+  lead = text { contents: "Orbit one lamp. No account.", font-family: "Inter", font-style: "Regular", font-size: 16, fill: palette.colors.glow }
+
+  lamp = frame {
+    width: 280px,
+    height: 420px,
+    children: [shade, stem, base]
+
+    shade = frame { left: 40px, top: 30px, width: 200px, height: 120px, corner-radius: 60px, fill: palette.colors.ember }
+    stem = frame { left: 132px, top: 150px, width: 16px, height: 180px, fill: palette.colors.glow }
+    base = shape { type: .ellipse, left: 80px, top: 340px, width: 120px, height: 28px, fill: palette.colors.clay }
+  }
+
+  hint = text { contents: "Drag to turn.", font-family: "Inter", font-style: "Regular", font-size: 14, fill: palette.colors.porcelain }
+}

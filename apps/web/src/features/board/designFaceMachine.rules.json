@@ -1,0 +1,7 @@
+{
+  "id": "designFace",
+  "rules": [
+    { "id": "FacesAreExclusive", "require": "design and preview are mutually exclusive" },
+    { "id": "ResetReturnsToDesign", "require": "RESET from either face returns to design" }
+  ]
+}

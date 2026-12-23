@@ -233,6 +233,8 @@ describe("WebMCP in the app", () => {
   const registered: BoardTool[] = [];
   beforeEach(() => {
     sessionStorage.clear();
+    localStorage.removeItem("visualizer:projects:v1");
+    localStorage.removeItem("visualizer:current:v1");
     registered.length = 0;
     Object.defineProperty(document, "modelContext", {
       configurable: true,
@@ -375,6 +377,8 @@ describe("WebMCP in the app", () => {
 
     // Drive the exact same spec through WebMCP tools only.
     sessionStorage.clear();
+    localStorage.removeItem("visualizer:projects:v1");
+    localStorage.removeItem("visualizer:current:v1");
     registered.length = 0;
     render(<App />);
     await waitFor(() => expect(registered.some((t) => t.name === "board_confirm")).toBe(true));

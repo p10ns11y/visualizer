@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Turntable</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 40%, #2a241c, #100e0c 70%);
+        color: #f4eee4;
+        font:
+          15px/1.4 "Avenir Next",
+          sans-serif;
+      }
+      main {
+        height: 100%;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        padding: 24px 28px;
+        gap: 12px;
+      }
+      h1 {
+        margin: 0;
+        font:
+          500 34px/1 "Iowan Old Style",
+          Palatino,
+          Georgia,
+          serif;
+      }
+      .stage {
+        display: grid;
+        place-items: center;
+      }
+      .lamp {
+        width: 180px;
+        height: 280px;
+        position: relative;
+        transform-style: preserve-3d;
+        transition: transform 200ms ease;
+      }
+      .shade {
+        position: absolute;
+        left: 20px;
+        top: 18px;
+        width: 140px;
+        height: 90px;
+        background: linear-gradient(#f0c9a0, #d4784a);
+        border-radius: 70px 70px 18px 18px;
+        box-shadow: 0 30px 60px #f0c9a033;
+      }
+      .stem {
+        position: absolute;
+        left: 84px;
+        top: 108px;
+        width: 12px;
+        height: 110px;
+        background: #c9b8a0;
+      }
+      .base {
+        position: absolute;
+        left: 48px;
+        bottom: 18px;
+        width: 84px;
+        height: 18px;
+        border-radius: 50%;
+        background: #8a7a66;
+      }
+      footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      button {
+        height: 44px;
+        padding: 0 16px;
+        border: 1px solid #3a332a;
+        border-radius: 999px;
+        background: #221d17;
+        color: #f4eee4;
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div>
+        <h1>Turntable</h1>
+        <p>Orbit one lamp. No account.</p>
+      </div>
+      <div class="stage">
+        <div class="lamp" id="lamp">
+          <div class="shade"></div>
+          <div class="stem"></div>
+          <div class="base"></div>
+        </div>
+      </div>
+      <footer>
+        <button type="button" id="left">Turn left</button>
+        <span id="angle">0°</span>
+        <button type="button" id="right">Turn right</button>
+      </footer>
+    </main>
+    <script>
+      let angle = 0;
+      const lamp = document.getElementById("lamp");
+      const label = document.getElementById("angle");
+      const turn = (delta) => {
+        angle = (angle + delta + 360) % 360;
+        lamp.style.transform = `rotateY(${angle}deg)`;
+        label.textContent = `${angle}°`;
+      };
+      document.getElementById("left").onclick = () => turn(-24);
+      document.getElementById("right").onclick = () => turn(24);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,354 @@
+use "design/fonts/Newsreader.ttf"
+use "design/fonts/Newsreader-Italic.ttf"
+use "design/fonts/Inter.ttf"
+
+import "design/tokens/colors.elyx" as palette
+
+// Kiln & Co. one-page studio site, fitted to a 1280 by 800 viewport.
+file {}
+
+page = frame {
+  left: 0px,
+  top: 0px,
+  width: 1280px,
+  height: 800px,
+  overflow: .clip,
+  fill: palette.colors.paper,
+  padding: [28px, 40px, 22px, 40px],
+  layout: {stack: {direction: .column, item-gap: 16px, align-items: .stretch}},
+  children: [header, hero, chapters, footer],
+  doc: "One viewport: header, autumn firing, three chapters, visit line.",
+  meta: {code: "design/screens/landing.elyx#page"}
+
+  header = frame {
+    width: 100%,
+    height: 44px,
+    layout: {stack: {direction: .row, align-items: .center, justify-content: .space-between}},
+    children: [brand, nav]
+
+    brand = text {
+      contents: "Kiln & Co.",
+      font-family: "Newsreader",
+      font-style: "Regular",
+      font-size: 28,
+      fill: palette.colors.ink
+    }
+
+    nav = frame {
+      layout: {stack: {direction: .row, align-items: .center, item-gap: 28px}},
+      children: [shopLink, visitLink]
+
+      shopLink = text {
+        contents: "Shop",
+        font-family: "Inter",
+        font-style: "Medium",
+        font-size: 14,
+        fill: palette.colors.muted
+      }
+
+      visitLink = text {
+        contents: "Visit",
+        font-family: "Inter",
+        font-style: "Medium",
+        font-size: 14,
+        fill: palette.colors.ink
+      }
+    }
+  }
+
+  hero = frame {
+    width: 100%,
+    height: 340px,
+    layout: {stack: {direction: .row, align-items: .center, item-gap: 32px}},
+    children: [copy, stage]
+
+    copy = frame {
+      width: 640px,
+      layout: {stack: {direction: .column, item-gap: 16px, align-items: .start}},
+      children: [kicker, title, dateLine, sentence, actions]
+
+      kicker = text {
+        contents: "AUTUMN FIRING",
+        font-family: "Inter",
+        font-style: "Medium",
+        font-size: 12,
+        letter-spacing: 14%,
+        fill: palette.colors.clay
+      }
+
+      title = text {
+        contents: "The kiln opens\nthis Saturday.",
+        font-family: "Newsreader",
+        font-style: "Regular",
+        font-size: 56,
+        line-height: 0.96,
+        fill: palette.colors.ink,
+        width: 100%
+      }
+
+      dateLine = text {
+        contents: "Saturday 18 April, dusk until the last shelf cools.",
+        font-family: "Newsreader",
+        font-style: "Italic",
+        font-size: 22,
+        fill: palette.colors.muted,
+        width: 100%
+      }
+
+      sentence = text {
+        contents: "A public firing for anyone who wants to watch river clay become stone. No account, no booking wall — just the door, the heat, and a place to stand.",
+        font-family: "Inter",
+        font-style: "Regular",
+        font-size: 16,
+        fill: palette.colors.ink,
+        width: 100%
+      }
+
+      actions = frame {
+        layout: {stack: {direction: .row, align-items: .center, item-gap: 12px}},
+        children: [visitCta, shopCta]
+
+        visitCta = frame {
+          height: 48px,
+          padding: [0px, 22px],
+          corner-radius: 999px,
+          fill: palette.colors.clay,
+          layout: {stack: {direction: .row, align-items: .center, justify-content: .center}},
+          children: [visitCtaLabel]
+
+          visitCtaLabel = text {
+            contents: "Visit the studio",
+            font-family: "Inter",
+            font-style: "Medium",
+            font-size: 15,
+            fill: palette.colors.on-clay
+          }
+        }
+
+        shopCta = frame {
+          height: 48px,
+          padding: [0px, 22px],
+          corner-radius: 999px,
+          fill: palette.colors.card,
+          border: {color: palette.colors.line, width: 1px},
+          layout: {stack: {direction: .row, align-items: .center, justify-content: .center}},
+          children: [shopCtaLabel]
+
+          shopCtaLabel = text {
+            contents: "See the shop",
+            font-family: "Inter",
+            font-style: "Medium",
+            font-size: 15,
+            fill: palette.colors.ink
+          }
+        }
+      }
+    }
+
+    stage = frame {
+      width: 512px,
+      height: 340px,
+      corner-radius: 28px,
+      overflow: .clip,
+      fill: [
+        {radial-gradient: {at: point(50%, 42%), radius: [78%, 70%], stops: [stop(0%, palette.colors.glow), stop(55%, palette.colors.ember), stop(100%, palette.colors.kiln)]}}
+      ],
+      children: [kilnMouth, bowlA, bowlB, bowlC, shelf, stageCaption]
+
+      kilnMouth = shape {
+        type: .ellipse,
+        left: 96px,
+        top: 58px,
+        width: 320px,
+        height: 248px,
+        fill: palette.colors.kiln,
+        border: {color: palette.colors.ember, width: 10px}
+      }
+
+      bowlA = shape {
+        type: .ellipse,
+        left: 176px,
+        top: 118px,
+        width: 160px,
+        height: 54px,
+        fill: palette.colors.clay
+      }
+
+      bowlB = shape {
+        type: .ellipse,
+        left: 196px,
+        top: 168px,
+        width: 120px,
+        height: 42px,
+        fill: palette.colors.glaze
+      }
+
+      bowlC = shape {
+        type: .ellipse,
+        left: 214px,
+        top: 210px,
+        width: 84px,
+        height: 32px,
+        fill: palette.colors.porcelain
+      }
+
+      shelf = frame {
+        left: 148px,
+        top: 248px,
+        width: 216px,
+        height: 8px,
+        corner-radius: 4px,
+        fill: palette.colors.clay-deep
+      }
+
+      stageCaption = text {
+        left: 28px,
+        top: 324px,
+        contents: "Cone 6  ·  river stoneware  ·  one night",
+        font-family: "Inter",
+        font-style: "Medium",
+        font-size: 12,
+        letter-spacing: 8%,
+        fill: palette.colors.stage-ink
+      }
+    }
+  }
+
+  chapters = frame {
+    width: 100%,
+    height: 168px,
+    layout: {stack: {direction: .row, item-gap: 16px, align-items: .stretch}},
+    children: [clayCard, firingCard, visitCard]
+
+    clayCard = frame {
+      width: 100%,
+      fill: palette.colors.paper,
+      corner-radius: 18px,
+      border: {color: palette.colors.line, width: 1px},
+      padding: 20px,
+      layout: {stack: {direction: .column, item-gap: 8px}},
+      children: [clayIndex, clayTitle, clayBody]
+
+      clayIndex = text {
+        contents: "01",
+        font-family: "Inter",
+        font-style: "Medium",
+        font-size: 12,
+        letter-spacing: 12%,
+        fill: palette.colors.clay
+      }
+
+      clayTitle = text {
+        contents: "The clay",
+        font-family: "Newsreader",
+        font-style: "Regular",
+        font-size: 26,
+        fill: palette.colors.ink
+      }
+
+      clayBody = text {
+        contents: "Stoneware from the riverbank, wedged this week and thrown on the wheel while it is still cool.",
+        font-family: "Inter",
+        font-style: "Regular",
+        font-size: 14,
+        fill: palette.colors.muted,
+        width: 100%
+      }
+    }
+
+    firingCard = frame {
+      width: 100%,
+      fill: palette.colors.paper,
+      corner-radius: 18px,
+      border: {color: palette.colors.line, width: 1px},
+      padding: 20px,
+      layout: {stack: {direction: .column, item-gap: 8px}},
+      children: [firingIndex, firingTitle, firingBody]
+
+      firingIndex = text {
+        contents: "02",
+        font-family: "Inter",
+        font-style: "Medium",
+        font-size: 12,
+        letter-spacing: 12%,
+        fill: palette.colors.clay
+      }
+
+      firingTitle = text {
+        contents: "The firing",
+        font-family: "Newsreader",
+        font-style: "Regular",
+        font-size: 26,
+        fill: palette.colors.ink
+      }
+
+      firingBody = text {
+        contents: "The kiln climbs through the night. Come at dusk, stay for the glow, leave when the last shelf ticks.",
+        font-family: "Inter",
+        font-style: "Regular",
+        font-size: 14,
+        fill: palette.colors.muted,
+        width: 100%
+      }
+    }
+
+    visitCard = frame {
+      width: 100%,
+      fill: palette.colors.paper,
+      corner-radius: 18px,
+      border: {color: palette.colors.line, width: 1px},
+      padding: 20px,
+      layout: {stack: {direction: .column, item-gap: 8px}},
+      children: [visitIndex, visitTitle, visitBody]
+
+      visitIndex = text {
+        contents: "03",
+        font-family: "Inter",
+        font-style: "Medium",
+        font-size: 12,
+        letter-spacing: 12%,
+        fill: palette.colors.clay
+      }
+
+      visitTitle = text {
+        contents: "The visit",
+        font-family: "Newsreader",
+        font-style: "Regular",
+        font-size: 26,
+        fill: palette.colors.ink
+      }
+
+      visitBody = text {
+        contents: "14 Kiln Lane. Thursday to Sunday, 11 to 5. Walk in. The form on the door sends a note, nothing is stored.",
+        font-family: "Inter",
+        font-style: "Regular",
+        font-size: 14,
+        fill: palette.colors.muted,
+        width: 100%
+      }
+    }
+  }
+
+  footer = frame {
+    width: 100%,
+    height: 28px,
+    layout: {stack: {direction: .row, align-items: .center, justify-content: .space-between}},
+    children: [hours, place]
+
+    hours = text {
+      contents: "Open Thursday–Sunday  ·  11:00–17:00",
+      font-family: "Inter",
+      font-style: "Regular",
+      font-size: 13,
+      fill: palette.colors.muted
+    }
+
+    place = text {
+      contents: "14 Kiln Lane",
+      font-family: "Inter",
+      font-style: "Medium",
+      font-size: 13,
+      fill: palette.colors.ink
+    }
+  }
+}

@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pocket</title>
+    <style>
+      :root {
+        color-scheme: light;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        background: #efe8dc;
+        color: #1c1914;
+        font:
+          15px/1.4 "Avenir Next",
+          sans-serif;
+        display: grid;
+        place-items: center;
+      }
+      .phone {
+        width: min(360px, 92vw);
+        height: min(640px, 92vh);
+        border-radius: 36px;
+        background: #fbf7f1;
+        border: 1px solid #e2d8c8;
+        padding: 18px 16px;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        gap: 12px;
+        box-shadow: 0 24px 50px #1c191414;
+      }
+      h1 {
+        margin: 0;
+        font:
+          500 28px/1 "Iowan Old Style",
+          Palatino,
+          Georgia,
+          serif;
+      }
+      .body {
+        min-height: 0;
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) auto auto;
+        gap: 10px;
+      }
+      .photo {
+        border-radius: 22px;
+        min-height: 0;
+        background:
+          radial-gradient(circle at 30% 30%, #f0c9a0, transparent 40%), linear-gradient(160deg, #d4784a, #3f6f68);
+      }
+      textarea {
+        width: 100%;
+        min-height: 88px;
+        resize: none;
+        border: 1px solid #e2d8c8;
+        border-radius: 16px;
+        padding: 12px;
+        font: inherit;
+        background: white;
+      }
+      button {
+        height: 44px;
+        border: 0;
+        border-radius: 999px;
+        background: #1c1914;
+        color: #fbf7f1;
+        cursor: pointer;
+      }
+      .muted {
+        color: #6d6458;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="phone">
+      <div>
+        <p class="muted">Today · on this device</p>
+        <h1>Pocket</h1>
+      </div>
+      <div class="body">
+        <div class="photo" aria-hidden="true"></div>
+        <p class="muted">One photo, kept with the note.</p>
+        <textarea id="note">Walked the long way home. Light on the brick.</textarea>
+      </div>
+      <button type="button" id="save">Keep note</button>
+    </div>
+    <script>
+      document.getElementById("save").onclick = () => {
+        document.getElementById("save").textContent = "Kept on this device";
+      };
+    </script>
+  </body>
+</html>
