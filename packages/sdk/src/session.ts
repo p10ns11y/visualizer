@@ -60,6 +60,10 @@ export const SnapshotSchema = z.object({
   log: z.array(z.object({ event: z.string(), seq: z.number() })),
   seq: z.number(),
   revision: z.number().default(0),
+  exampleKey: z
+    .string()
+    .regex(/^[A-Za-z0-9._-]{1,40}$/)
+    .optional(),
 });
 
 export const SESSION_KEY = "visualizer:state:v1";

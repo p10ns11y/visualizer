@@ -1,7 +1,20 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { randomUUID } from "node:crypto";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join } from "node:path";
+import { parse } from "@adaptate/core/result";
 import { restoreSession, type Snapshot } from "@p10ns11y/sdk";
-import { resolveDataDir } from "./history";
+import { z } from "zod";
+import { legacyDataDir, resolveDataDir } from "./history";
 
 export const STORE_VERSION = 1;
 const PROJECT_ID = /^[A-Za-z0-9._-]{1,80}$/;
@@ -36,11 +49,52 @@ export type WorkspaceRecord = {
 export type StoreOptions = {
   dataDir?: string;
   env?: NodeJS.ProcessEnv;
+  home?: string;
+  platform?: NodeJS.Platform;
   examplesPath?: string;
   appsPath?: string;
 };
 
-type SessionFile = {
+const projectIdSchema = z.string().regex(PROJECT_ID);
+export const projectWriteSchema = z.object({
+  id: projectIdSchema,
+  title: z.string(),
+  updatedAt: z.number().finite(),
+  snapshot: z.unknown(),
+  type: z.string().optional(),
+  done: z.boolean().optional(),
+});
+export const sessionWriteSchema = z.object({
+  currentId: projectIdSchema.nullable().optional(),
+  snapshot: z.unknown().nullable().optional(),
+  updatedAt: z.number().finite().optional(),
+});
+export const forgetSchema = z.object({
+  id: projectIdSchema,
+});
+
+export type ProjectWrite = z.output<typeof projectWriteSchema>;
+export type SessionWrite = z.output<typeof sessionWriteSchema>;
+export type ForgetWrite = z.output<typeof forgetSchema>;
+
+function admit<T>(schema: z.ZodType<T>, raw: unknown): T | undefined {
+  const parsed = parse(schema as never, raw);
+  return parsed.ok ? (parsed.value as T) : undefined;
+}
+
+export function admitProjectWrite(raw: unknown): ProjectWrite | undefined {
+  return admit(projectWriteSchema, raw);
+}
+
+export function admitSessionWrite(raw: unknown): SessionWrite | undefined {
+  return admit(sessionWriteSchema, raw);
+}
+
+export function admitForget(raw: unknown): ForgetWrite | undefined {
+  return admit(forgetSchema, raw);
+}
+
+export type SessionFile = {
   version: number;
   currentId: string | null;
   snapshot: unknown;
@@ -54,12 +108,21 @@ type ManifestFile = {
 };
 
 function storeRoot(options: StoreOptions = {}): string {
-  return options.dataDir ?? resolveDataDir(options.env ?? process.env);
+  return (
+    options.dataDir ?? resolveDataDir(options.env ?? process.env, options.platform ?? process.platform, options.home)
+  );
 }
 
 function atomicWrite(file: string, body: string): void {
   mkdirSync(dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.tmp`;
+  if (existsSync(file)) {
+    try {
+      if (readFileSync(file, "utf8") === body) return;
+    } catch {
+      // rewrite when the current file cannot be read
+    }
+  }
+  const tmp = `${file}.${process.pid}.${randomUUID()}.tmp`;
   writeFileSync(tmp, body);
   renameSync(tmp, file);
 }
@@ -72,8 +135,8 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
 }
 
-export function isProjectId(value: string): boolean {
-  return PROJECT_ID.test(value);
+export function isProjectId(value: unknown): value is string {
+  return typeof value === "string" && PROJECT_ID.test(value);
 }
 
 function examplesFromCatalog(raw: unknown): StoreExample[] {
@@ -89,8 +152,8 @@ function examplesFromCatalog(raw: unknown): StoreExample[] {
   });
 }
 
-export function isExampleKey(value: string): boolean {
-  return EXAMPLE_KEY.test(value);
+export function isExampleKey(value: unknown): value is string {
+  return typeof value === "string" && EXAMPLE_KEY.test(value);
 }
 
 function seedExampleApps(root: string, examples: StoreExample[], appsPath: string | undefined): void {
@@ -138,12 +201,38 @@ export function exampleAppFile(key: string, options: StoreOptions = {}): string 
   return existsSync(file) ? file : undefined;
 }
 
+function historyHasMonths(dir: string): boolean {
+  if (!existsSync(dir)) return false;
+  try {
+    return readdirSync(dir).some((name) => name.endsWith(".jsonl"));
+  } catch {
+    return false;
+  }
+}
+
+function migrateLegacyHistory(root: string, options: StoreOptions): void {
+  if (options.dataDir) return;
+  const historyDir = join(root, "history");
+  if (historyHasMonths(historyDir)) return;
+  const env = options.env ?? process.env;
+  if (env.VISUALIZER_DATA_DIR) return;
+  const legacy = join(legacyDataDir(env, options.platform ?? process.platform, options.home ?? homedir()), "history");
+  if (!historyHasMonths(legacy)) return;
+  mkdirSync(historyDir, { recursive: true });
+  for (const name of readdirSync(legacy)) {
+    if (!name.endsWith(".jsonl")) continue;
+    const dest = join(historyDir, name);
+    if (!existsSync(dest)) copyFileSync(join(legacy, name), dest);
+  }
+}
+
 export function ensureStore(options: StoreOptions = {}): WorkspaceRecord {
   const root = storeRoot(options);
   mkdirSync(join(root, "examples"), { recursive: true });
   mkdirSync(join(root, "projects"), { recursive: true });
   mkdirSync(join(root, "runs"), { recursive: true });
   mkdirSync(join(root, "history"), { recursive: true });
+  migrateLegacyHistory(root, options);
   const manifestFile = join(root, "manifest.json");
   const examples = seedExamples(root, options.examplesPath, options.appsPath);
   const previous = existsSync(manifestFile) ? (readJson(manifestFile) as ManifestFile) : undefined;
@@ -229,7 +318,7 @@ export function readWorkspace(options: StoreOptions = {}): WorkspaceRecord {
 export function writeSession(
   input: { currentId: string | null; snapshot: unknown; updatedAt?: number },
   options: StoreOptions = {},
-): WorkspaceRecord {
+): SessionFile {
   const root = storeRoot(options);
   mkdirSync(root, { recursive: true });
   const currentId = input.currentId && isProjectId(input.currentId) ? input.currentId : null;
@@ -242,11 +331,18 @@ export function writeSession(
     updatedAt: input.updatedAt ?? Date.now(),
   };
   atomicWrite(join(root, "session.json"), `${JSON.stringify(record)}\n`);
-  return readWorkspace(options);
+  return record;
 }
 
-export function writeProject(project: StoreProject, options: StoreOptions = {}): StoreProject {
+export function writeProject(
+  project: Omit<StoreProject, "snapshot" | "type" | "done"> & { snapshot: unknown; type?: string; done?: boolean },
+  options: StoreOptions = {},
+): StoreProject {
   if (!isProjectId(project.id)) throw new Error("project id was rejected");
+  if (typeof project.title !== "string") throw new Error("project title was rejected");
+  if (typeof project.updatedAt !== "number" || !Number.isFinite(project.updatedAt)) {
+    throw new Error("project updatedAt was rejected");
+  }
   const snapshot = restoreSession(project.snapshot);
   if (!snapshot?.type) throw new Error("project snapshot was rejected");
   const saved: StoreProject = {
@@ -254,7 +350,7 @@ export function writeProject(project: StoreProject, options: StoreOptions = {}):
     title: project.title,
     type: snapshot.type,
     done: snapshot.flow === "handedOff",
-    updatedAt: project.updatedAt || Date.now(),
+    updatedAt: project.updatedAt,
     snapshot,
   };
   atomicWrite(join(storeRoot(options), "projects", `${saved.id}.json`), `${JSON.stringify(saved)}\n`);

@@ -64,6 +64,21 @@ export function resolveDataDir(
   return join(home ?? homedir(), ".visualizer");
 }
 
+export function legacyDataDir(
+  env: NodeJS.ProcessEnv = process.env,
+  platform = process.platform,
+  home?: string,
+): string {
+  const root = home ?? homedir();
+  if (platform === "darwin") return join(root, "Library", "Application Support", "visualizer");
+  if (platform === "win32") {
+    const local = env.LOCALAPPDATA;
+    return join(local && local.length > 0 ? local : join(root, "AppData", "Local"), "visualizer");
+  }
+  const xdg = env.XDG_DATA_HOME;
+  return join(xdg && xdg.length > 0 ? xdg : join(root, ".local", "share"), "visualizer");
+}
+
 export function isDay(value: string): boolean {
   const match = DAY.exec(value);
   if (!match?.[1] || !match[2] || !match[3]) return false;

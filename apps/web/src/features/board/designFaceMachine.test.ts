@@ -7,6 +7,10 @@ describe("designFaceMachine", () => {
     expect(actor.getSnapshot().value).toBe("design");
     actor.send({ type: "SHOW_PREVIEW" });
     expect(actor.getSnapshot().value).toBe("preview");
+    actor.send({ type: "SHOW_PREVIEW" });
+    expect(actor.getSnapshot().value).toBe("preview");
+    actor.send({ type: "SHOW_DESIGN" });
+    expect(actor.getSnapshot().value).toBe("design");
     actor.send({ type: "SHOW_DESIGN" });
     expect(actor.getSnapshot().value).toBe("design");
     actor.send({ type: "SHOW_PREVIEW" });

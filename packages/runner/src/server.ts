@@ -21,16 +21,17 @@ import { createActor } from "xstate";
 import { coordinatorMachine } from "./coordinatorMachine";
 import { ElyxAdapter, ElyxError, type ElyxOptions } from "./elyx";
 import {
+  admitForget,
+  admitProjectWrite,
+  admitSessionWrite,
   ensureStore,
   exampleAppFile,
   isExampleKey,
-  isProjectId,
   readWorkspace,
   removeProject,
   writeProject,
   writeSession,
   type StoreOptions,
-  type StoreProject,
 } from "./store";
 import { classify, noTieBreak, type TieBreak } from "./decision";
 import { APPROVAL_KINDS } from "./events";
@@ -624,7 +625,6 @@ export function createRunnerRoutes(
         return true;
       }
       if (request.method === "GET" && path.startsWith("/runner/examples/")) {
-        ensureStore(store);
         const key = path.slice("/runner/examples/".length);
         const file = isExampleKey(key) ? exampleAppFile(key, store) : undefined;
         if (!file) {
@@ -673,25 +673,48 @@ export function createRunnerRoutes(
           return true;
         }
         try {
-          if (path === "/runner/workspace/session") {
-            const row = putBody as { currentId?: unknown; snapshot?: unknown; updatedAt?: unknown };
-            const currentId = typeof row.currentId === "string" ? row.currentId : null;
+          await serialize(async () => {
+            if (path === "/runner/workspace/session") {
+              const row = admitSessionWrite(putBody);
+              if (!row) {
+                send(response, 400, { error: "session was rejected" });
+                return;
+              }
+              send(
+                response,
+                200,
+                writeSession(
+                  {
+                    currentId: row.currentId ?? null,
+                    snapshot: row.snapshot ?? null,
+                    updatedAt: row.updatedAt ?? Date.now(),
+                  },
+                  store,
+                ),
+              );
+              return;
+            }
+            const project = admitProjectWrite(putBody);
+            if (!project) {
+              send(response, 400, { error: "project was rejected" });
+              return;
+            }
             send(
               response,
               200,
-              writeSession(
+              writeProject(
                 {
-                  currentId,
-                  snapshot: row.snapshot ?? null,
-                  updatedAt: typeof row.updatedAt === "number" ? row.updatedAt : Date.now(),
+                  id: project.id,
+                  title: project.title,
+                  type: project.type ?? "",
+                  done: project.done ?? false,
+                  updatedAt: project.updatedAt,
+                  snapshot: project.snapshot,
                 },
                 store,
               ),
             );
-            return true;
-          }
-          const project = putBody as StoreProject;
-          send(response, 200, writeProject(project, store));
+          });
           return true;
         } catch (error) {
           send(response, 400, { error: error instanceof Error ? error.message : "workspace write failed" });
@@ -744,13 +767,15 @@ export function createRunnerRoutes(
         return true;
       }
       if (path === "/runner/workspace/forget") {
-        const id = typeof (body as { id?: unknown }).id === "string" ? (body as { id: string }).id : "";
-        if (!isProjectId(id)) {
+        const forgotten = admitForget(body);
+        if (!forgotten) {
           send(response, 400, { error: "project id was rejected" });
           return true;
         }
-        removeProject(id, store);
-        send(response, 200, readWorkspace(store));
+        await serialize(async () => {
+          removeProject(forgotten.id, store);
+          send(response, 200, readWorkspace(store));
+        });
         return true;
       }
       if (path === "/runner/decide") {

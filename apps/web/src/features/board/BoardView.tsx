@@ -559,7 +559,13 @@ export function BoardView({
                   </UI.StatusPill>
                 ) : (
                   <UI.MonoLabel as="span" className="text-muted-foreground">
-                    Saved
+                    {board.storePhase === "saving"
+                      ? "Saving"
+                      : board.storePhase === "offline"
+                        ? "Offline"
+                        : board.storePhase === "loading"
+                          ? "Loading"
+                          : "Saved"}
                   </UI.MonoLabel>
                 )}
               </div>

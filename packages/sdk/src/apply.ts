@@ -90,16 +90,18 @@ export function applyPick(state: Snapshot, appType: string, by: Actor): ApplyRes
   const suggestions = seeded ? {} : { ...base.suggestions };
   delete suggestions.type;
   const items = changed ? base.items.filter((item) => item.sheet !== "app" && !item.id.startsWith("ex-")) : base.items;
+  const next = {
+    ...base,
+    type: parsed.value.appType,
+    items,
+    suggestions,
+    answers: seeded ? {} : base.answers,
+    words: seeded ? {} : base.words,
+    activeSheet: base.activeSheet || "app",
+  };
+  if (changed) delete next.exampleKey;
   return {
-    state: kept(state, {
-      ...base,
-      type: parsed.value.appType,
-      items,
-      suggestions,
-      answers: seeded ? {} : base.answers,
-      words: seeded ? {} : base.words,
-      activeSheet: base.activeSheet || "app",
-    }),
+    state: kept(state, next),
   };
 }
 
@@ -110,14 +112,16 @@ export function applyUnpick(state: Snapshot): ApplyResult {
   const base = clearTypeGaps(next);
   const suggestions = { ...base.suggestions };
   delete suggestions.type;
+  const cleared = {
+    ...base,
+    type: undefined,
+    items: base.items.filter((item) => item.sheet !== "app" && !item.id.startsWith("ex-")),
+    suggestions,
+    activeSheet: "app",
+  };
+  delete cleared.exampleKey;
   return {
-    state: kept(next, {
-      ...base,
-      type: undefined,
-      items: base.items.filter((item) => item.sheet !== "app" && !item.id.startsWith("ex-")),
-      suggestions,
-      activeSheet: "app",
-    }),
+    state: kept(next, cleared),
   };
 }
 

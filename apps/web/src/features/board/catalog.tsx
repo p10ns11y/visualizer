@@ -232,13 +232,12 @@ export const applyInfra = (s: S.Snapshot, n: string) =>
     "That boilerplate is not in the set.",
     true,
   );
-export const applyWorkedExample = (s: S.Snapshot, t: S.AppType) =>
-  fill(
-    s,
-    WORKED_EXAMPLES.find((i) => i.type === t),
-    "app",
-    "That example is not in the set.",
-  );
+export const applyWorkedExample = (s: S.Snapshot, t: S.AppType) => {
+  const item = WORKED_EXAMPLES.find((i) => i.type === t);
+  const result = fill(s, item, "app", "That example is not in the set.");
+  if (result.error || !item) return result;
+  return { state: { ...result.state, exampleKey: item.key } };
+};
 export const exampleMatchingPrompt = (text: string) => {
   const n = text.replace(/\s+/g, " ").trim();
   return n ? WORKED_EXAMPLES.find((e) => e.idea.replace(/\s+/g, " ").trim() === n) : undefined;

@@ -24,7 +24,7 @@ pnpm dev          # dev server on http://127.0.0.1:4317
 pnpm start        # built board + local loopback runner
 ```
 
-The first run creates `~/.visualizer` on this machine, seeds the worked examples and their generated apps, and keeps the open board across refresh and restart.
+The first run creates `~/.visualizer` on this machine, seeds the worked examples and their generated apps, and keeps the open board across refresh and restart. Workspace writes are checked with Adaptate before they land on disk.
 
 ## Architecture
 

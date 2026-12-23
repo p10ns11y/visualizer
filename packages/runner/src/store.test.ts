@@ -1,6 +1,6 @@
 import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { applyPick, applyPrompt, emptySnapshot } from "@p10ns11y/sdk";
@@ -85,6 +85,34 @@ describe("machine store", () => {
     expect(readWorkspace({ dataDir }).projects).toHaveLength(1);
     removeProject("proj-2", { dataDir });
     expect(readWorkspace({ dataDir }).projects).toHaveLength(0);
+  });
+
+  it("rejects a missing project id before writing a file", () => {
+    const dataDir = tempDir();
+    ensureStore({ dataDir });
+    expect(() =>
+      writeProject(
+        {
+          id: undefined as unknown as string,
+          title: "Kiln",
+          type: "website",
+          done: false,
+          updatedAt: 1,
+          snapshot: typedBoard(),
+        },
+        { dataDir },
+      ),
+    ).toThrow(/project id was rejected/);
+    expect(existsSync(join(dataDir, "projects", "undefined.json"))).toBe(false);
+  });
+
+  it("copies legacy platform history into an empty ~/.visualizer history folder", () => {
+    const home = tempDir();
+    const legacy = join(home, "Library", "Application Support", "visualizer", "history");
+    mkdirSync(legacy, { recursive: true });
+    writeFileSync(join(legacy, "2026-12.jsonl"), '{"v":1}\n');
+    ensureStore({ home, platform: "darwin", env: {} });
+    expect(readFileSync(join(home, ".visualizer", "history", "2026-12.jsonl"), "utf8")).toBe('{"v":1}\n');
   });
 });
 
@@ -176,6 +204,15 @@ describe("workspace routes", () => {
       expect((cleared.json as { currentId: string | null }).currentId).toBeNull();
       const missing = await call("GET", "/runner/examples/kiln");
       expect(missing.status).toBe(404);
+      const rejected = await call("PUT", "/runner/workspace/project", {
+        title: "No id",
+        updatedAt: 40,
+        snapshot,
+      });
+      expect(rejected.status).toBe(400);
+      expect(existsSync(join(dataDir, "projects", "undefined.json"))).toBe(false);
+      const badSession = await call("PUT", "/runner/workspace/session", { currentId: 12, snapshot });
+      expect(badSession.status).toBe(400);
     } finally {
       await routes.close();
       await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));

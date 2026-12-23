@@ -59,6 +59,7 @@ export function createWebServer(root: string, port: number, cwd = process.cwd())
       harnesses,
       store: {
         examplesPath: [
+          resolve(fileURLToPath(new URL("./assets/examples.json", import.meta.url))),
           resolve(cwd, "apps/web/src/features/board/data/examples.json"),
           resolve(
             fileURLToPath(new URL("../../..", import.meta.url)),
@@ -66,6 +67,7 @@ export function createWebServer(root: string, port: number, cwd = process.cwd())
           ),
         ].find((file) => existsSync(file)),
         appsPath: [
+          resolve(fileURLToPath(new URL("./assets/examples", import.meta.url))),
           resolve(cwd, "design/examples"),
           resolve(fileURLToPath(new URL("../../..", import.meta.url)), "design/examples"),
         ].find((dir) => existsSync(dir)),

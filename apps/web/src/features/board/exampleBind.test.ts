@@ -1,6 +1,12 @@
 import { emptySnapshot } from "@p10ns11y/sdk";
 import { WORKED_EXAMPLES } from "./catalog";
-import { elyxScreenForBoard, exampleKeyForBoard, examplePreviewPath, workedExampleForBoard } from "./exampleBind";
+import {
+  elyxScreenForBoard,
+  exampleKeyForBoard,
+  examplePreviewPath,
+  withExampleKey,
+  workedExampleForBoard,
+} from "./exampleBind";
 
 const files = [
   "design/screens/landing.elyx",
@@ -30,5 +36,15 @@ describe("example bind", () => {
     const month = WORKED_EXAMPLES.find((example) => example.key === "month");
     if (!month) throw new Error("Monthbook example missing");
     expect(elyxScreenForBoard(["design/screens/landing.elyx"], { type: month.type, text: month.idea })).toBe("");
+  });
+
+  it("keeps Design and Preview bound after the prompt text changes", () => {
+    const kiln = WORKED_EXAMPLES.find((example) => example.key === "kiln");
+    if (!kiln) throw new Error("Kiln example missing");
+    const edited = { ...emptySnapshot(), type: kiln.type, text: "Kiln studio, edited.", exampleKey: "kiln" };
+    expect(exampleKeyForBoard(edited)).toBe("kiln");
+    expect(examplePreviewPath(edited)).toBe("/runner/examples/kiln");
+    expect(elyxScreenForBoard(files, edited)).toBe("design/screens/landing.elyx");
+    expect(withExampleKey({ ...emptySnapshot(), type: kiln.type, text: kiln.idea }).exampleKey).toBe("kiln");
   });
 });

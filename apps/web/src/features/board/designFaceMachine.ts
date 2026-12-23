@@ -16,6 +16,7 @@ export const designFaceMachine = setup({
   states: {
     design: {
       on: {
+        SHOW_DESIGN: { target: "design" },
         SHOW_PREVIEW: { target: "preview" },
         RESET: { target: "design" },
       },
@@ -23,6 +24,7 @@ export const designFaceMachine = setup({
     preview: {
       on: {
         SHOW_DESIGN: { target: "design" },
+        SHOW_PREVIEW: { target: "preview" },
         RESET: { target: "design" },
       },
     },

@@ -70,6 +70,8 @@ export type Snapshot = {
   log: { event: string; seq: number }[];
   seq: number;
   revision: number;
+  // Worked-example key, kept across prompt edits so Design and Preview stay bound.
+  exampleKey?: string;
   // Pictures placed on the canvas, by file id, as data URLs.
   files: Record<string, BoardFile>;
 };

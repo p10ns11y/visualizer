@@ -208,6 +208,56 @@
         color: var(--muted);
         font-size: 13px;
       }
+      .hero,
+      .hero > div:first-child,
+      .chapters,
+      article {
+        min-height: 0;
+        overflow: hidden;
+      }
+      @media (max-height: 520px) {
+        main {
+          gap: 6px;
+          padding: 8px 14px;
+        }
+        .brand {
+          font-size: 20px;
+        }
+        nav {
+          display: none;
+        }
+        .kicker {
+          margin: 0 0 2px;
+        }
+        h1 {
+          font-size: 22px;
+        }
+        .when {
+          margin-top: 2px;
+          font-size: 14px;
+        }
+        .lead,
+        .note {
+          display: none;
+        }
+        .actions {
+          margin-top: 6px;
+        }
+        button,
+        .ghost {
+          height: 32px;
+        }
+        article {
+          padding: 6px 8px;
+        }
+        article h2 {
+          font-size: 15px;
+        }
+        article p,
+        footer {
+          font-size: 12px;
+        }
+      }
       .note {
         margin: 8px 0 0;
         color: var(--clay);

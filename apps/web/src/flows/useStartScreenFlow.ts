@@ -1,6 +1,7 @@
 import * as S from "@p10ns11y/sdk";
 import { useRef, type RefObject } from "react";
 import * as C from "@/features/board/catalog";
+import { withExampleKey } from "@/features/board/exampleBind";
 import type { BoardState } from "@/features/board";
 import type { Project } from "@/lib/storage";
 
@@ -35,7 +36,7 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
     const spec = S.proposeDiagramFromPrompt(promptText, appType);
     board.setDiagramSpec("system", spec);
     board.setCanvasMode("system", "view");
-    commit({ state: { ...nextState, activeSheet: "system" } });
+    commit({ state: { ...withExampleKey(nextState), activeSheet: "system" } });
   }
 
   function advanceIdea(text: string) {

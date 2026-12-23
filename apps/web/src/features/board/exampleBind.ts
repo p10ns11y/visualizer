@@ -12,7 +12,13 @@ const SCREEN_FOR_KEY: Record<string, RegExp> = {
 
 const ideaOf = (text: string) => text.replace(/\s+/g, " ").trim();
 
-export function workedExampleForBoard(state: Pick<Snapshot, "text" | "type">): WorkedExample | undefined {
+export function workedExampleForBoard(
+  state: Pick<Snapshot, "text" | "type" | "exampleKey">,
+): WorkedExample | undefined {
+  if (state.exampleKey) {
+    const byKey = WORKED_EXAMPLES.find((example) => example.key === state.exampleKey);
+    if (byKey) return byKey;
+  }
   const idea = ideaOf(state.text);
   if (idea) {
     const byIdea = WORKED_EXAMPLES.find((example) => ideaOf(example.idea) === idea);
@@ -21,11 +27,14 @@ export function workedExampleForBoard(state: Pick<Snapshot, "text" | "type">): W
   return undefined;
 }
 
-export function exampleKeyForBoard(state: Pick<Snapshot, "text" | "type">): string | undefined {
+export function exampleKeyForBoard(state: Pick<Snapshot, "text" | "type" | "exampleKey">): string | undefined {
   return workedExampleForBoard(state)?.key;
 }
 
-export function elyxScreenForBoard(files: readonly string[], state: Pick<Snapshot, "text" | "type">): string {
+export function elyxScreenForBoard(
+  files: readonly string[],
+  state: Pick<Snapshot, "text" | "type" | "exampleKey">,
+): string {
   const key = exampleKeyForBoard(state);
   if (key) {
     const match = SCREEN_FOR_KEY[key];
@@ -39,7 +48,13 @@ export function elyxScreenForBoard(files: readonly string[], state: Pick<Snapsho
   );
 }
 
-export function examplePreviewPath(state: Pick<Snapshot, "text" | "type">): string | undefined {
+export function examplePreviewPath(state: Pick<Snapshot, "text" | "type" | "exampleKey">): string | undefined {
   const key = exampleKeyForBoard(state);
   return key ? `/runner/examples/${key}` : undefined;
+}
+
+export function withExampleKey(snapshot: Snapshot): Snapshot {
+  if (snapshot.exampleKey) return snapshot;
+  const key = exampleKeyForBoard(snapshot);
+  return key ? { ...snapshot, exampleKey: key } : snapshot;
 }

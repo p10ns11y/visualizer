@@ -31,7 +31,7 @@ stateDiagram-v2
 - Every visible control must work end-to-end.
 - Retired or incomplete UI (e.g., calendar `History`, Start Screen `Templates`/`Boilerplates`, Surface 2 top app-type strip) is moved into `apps/web/src/archive/` rather than deleted or left half-wired.
 - Canvas shapes (`rectangle`, `diamond`, `ellipse`, frames, arrows, notes) auto-save with a `SAVED` cue and persist their real shape types across refreshes.
-- The live board, project list, and current project id persist in the machine folder `~/.visualizer` through `/runner/workspace`, with browser storage as a cache. Refresh, tab restart, and Back keep the same projects. Generated example apps live under `examples/<key>/index.html` and Preview loads them from `/runner/examples/<key>`. Design renders and Agent artifacts stay out of that folder until those views are finished.
+- The live board, project list, and current project id persist in the machine folder `~/.visualizer` through `/runner/workspace`, with browser storage as a cache. Workspace writes are admitted with Adaptate `parse`. Refresh, tab restart, and Back keep the same projects. Generated example apps live under `examples/<key>/index.html` and Preview loads them from `/runner/examples/<key>`. Design renders and Agent artifacts stay out of that folder until those views are finished.
 
 ## Monorepo Packages
 
