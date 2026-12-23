@@ -27,6 +27,12 @@ Open the **Agent** panel on Surface 2, pick a harness, and run:
 - **Claude Code:** enabled when `VISUALIZER_MACHINE=mac-mini` and `claude` is installed.
 - **Replay:** replays a recorded walkthrough locally without starting a live ACP process.
 
+## Permission decisions
+
+Every `session/request_permission` goes through `classify` before the panel shows it. Deterministic rules run first. An irreversible request always waits for a person. When no rule matches, an optional tie-break may vote; otherwise the request stays with a person.
+
+The tie-break is off unless `VISUALIZER_TIEBREAK_URL` is set to an `http:` or `https:` URL. Loopback hosts are allowed by default. Any other host also needs `VISUALIZER_TIEBREAK_ALLOW_REMOTE=1`. `VISUALIZER_TIEBREAK_TOKEN`, when set, is sent as a Bearer header and is never written to logs. `VISUALIZER_TIEBREAK_TIMEOUT_MS` defaults to `2000`. A missing URL, a non-HTTP URL, a remote host without the opt-in, a timeout, an error, a malformed vote, `needsHuman`, or confidence below `0.7` all leave the request with a person.
+
 All harnesses run inside a scratch folder under the system temp directory, never in this checkout. When verification runs, the runner captures `1280 × 800` screenshots into `.visualizer-runs/` (gitignored).
 
 ![Harness picker with Claude, Grok and Gemini cards](screenshots/pr-115/picker-light-1280.png)

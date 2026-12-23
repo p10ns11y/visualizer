@@ -394,6 +394,30 @@ describe("runner routes enforce request checks on the socket", () => {
     expect(bad.status).toBe(400);
     expect(JSON.parse(bad.body)).toEqual({ error: "Body must be JSON" });
   });
+
+  it("sends a supervised permission through the catalog tie-break before the panel waits", async () => {
+    const routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) }, () => {}, {
+      tieBreak: {
+        async decide() {
+          return { verdict: "allow", confidence: 0.91 };
+        },
+      },
+    });
+    const started = response();
+    await routes.handle(request("POST", { agent: "replay" }), started.res, "/runner/start");
+    expect(started.reply.status).toBe(200);
+    const prompted = response();
+    await routes.handle(request("POST", { text: "tidy the readme" }), prompted.res, "/runner/prompt");
+    expect(prompted.reply.status).toBe(202);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(routes.runner?.session.approvals[0]).toMatchObject({
+      state: "allowed",
+      lane: "si",
+      verdict: "allow",
+      by: "mode",
+    });
+    await routes.close();
+  });
 });
 
 describe("answer admit", () => {
