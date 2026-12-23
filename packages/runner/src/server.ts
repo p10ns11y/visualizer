@@ -24,6 +24,19 @@ import { classify, tieBreakFromEnv, type TieBreak } from "./decision";
 import { APPROVAL_KINDS } from "./events";
 import { checkRequest } from "./guard";
 import { MAX_UI_EDITS, Runner, type LogEntry } from "./runner";
+import {
+  admitForget,
+  admitProjectWrite,
+  admitSessionWrite,
+  ensureStore,
+  exampleAppFile,
+  isExampleKey,
+  readWorkspace,
+  removeProject,
+  writeProject,
+  writeSession,
+  type StoreOptions,
+} from "./store";
 import { createRunnerVoiceBackend, SpeakBody, TranscribeBody, type RunnerVoiceBackend } from "./voice";
 
 export type AdapterFactory = () => Adapter;
@@ -203,6 +216,7 @@ export type RunnerCatalog = {
   elyxOptions?: ElyxOptions;
   voice?: RunnerVoiceBackend;
   tieBreak?: TieBreak;
+  store?: StoreOptions;
 };
 
 const IDLE_MS = 10 * 60 * 1000;
@@ -231,6 +245,8 @@ export function createRunnerRoutes(
   const elyx = catalog.elyx ?? new ElyxAdapter(catalog.elyxOptions ?? { workspaceRoot: process.cwd() });
   const voice = catalog.voice ?? createRunnerVoiceBackend();
   const tieBreak = catalog.tieBreak ?? tieBreakFromEnv();
+  const store = catalog.store ?? {};
+  ensureStore(store);
   const coordinator = createActor(coordinatorMachine).start();
   let chain = Promise.resolve();
   const serialize = <T>(work: () => Promise<T>): Promise<T> => {
@@ -623,6 +639,24 @@ export function createRunnerRoutes(
         send(response, 200, readThread(id, cursor, historyPaths()));
         return true;
       }
+      if (request.method === "GET" && path === "/runner/workspace") {
+        send(response, 200, readWorkspace(store));
+        return true;
+      }
+      if (request.method === "GET" && path.startsWith("/runner/examples/")) {
+        const key = path.slice("/runner/examples/".length);
+        const file = isExampleKey(key) ? exampleAppFile(key, store) : undefined;
+        if (!file) {
+          send(response, 404, { error: "No example app" });
+          return true;
+        }
+        response.writeHead(200, {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+        });
+        createReadStream(file).pipe(response);
+        return true;
+      }
       if (request.method === "GET" && path === "/runner/agents") {
         const listed = listedAgents(Object.keys(agents));
         send(response, 200, { agents: listed, harnesses: (await catalog.harnesses?.()) ?? [] });
@@ -641,6 +675,70 @@ export function createRunnerRoutes(
         response.writeHead(200, { "content-type": "image/png", "cache-control": "no-store" });
         createReadStream(file).pipe(response);
         return true;
+      }
+      if (request.method === "PUT" && (path === "/runner/workspace/session" || path === "/runner/workspace/project")) {
+        let putBytes: Uint8Array;
+        try {
+          putBytes = await readBytes(request);
+        } catch (error) {
+          send(response, 400, { error: readFailure(error) });
+          return true;
+        }
+        let putBody: unknown;
+        try {
+          putBody = JSON.parse(Buffer.from(putBytes).toString("utf8") || "{}");
+        } catch (error) {
+          send(response, 400, { error: parseFailure(error) });
+          return true;
+        }
+        try {
+          await serialize(async () => {
+            if (path === "/runner/workspace/session") {
+              const row = admitSessionWrite(putBody);
+              if (!row) {
+                send(response, 400, { error: "session was rejected" });
+                return;
+              }
+              send(
+                response,
+                200,
+                writeSession(
+                  {
+                    currentId: row.currentId ?? null,
+                    snapshot: row.snapshot ?? null,
+                    updatedAt: row.updatedAt ?? Date.now(),
+                  },
+                  store,
+                ),
+              );
+              return;
+            }
+            const project = admitProjectWrite(putBody);
+            if (!project) {
+              send(response, 400, { error: "project was rejected" });
+              return;
+            }
+            send(
+              response,
+              200,
+              writeProject(
+                {
+                  id: project.id,
+                  title: project.title,
+                  type: project.type ?? "",
+                  done: project.done ?? false,
+                  updatedAt: project.updatedAt,
+                  snapshot: project.snapshot,
+                },
+                store,
+              ),
+            );
+          });
+          return true;
+        } catch (error) {
+          send(response, 400, { error: error instanceof Error ? error.message : "workspace write failed" });
+          return true;
+        }
       }
       if (request.method !== "POST") {
         send(response, 405, { error: "POST only" });
@@ -685,6 +783,18 @@ export function createRunnerRoutes(
         body = JSON.parse(text || "{}");
       } catch (error) {
         send(response, 400, { error: parseFailure(error) });
+        return true;
+      }
+      if (path === "/runner/workspace/forget") {
+        const forgotten = admitForget(body);
+        if (!forgotten) {
+          send(response, 400, { error: "project id was rejected" });
+          return true;
+        }
+        await serialize(async () => {
+          removeProject(forgotten.id, store);
+          send(response, 200, readWorkspace(store));
+        });
         return true;
       }
       if (path === "/runner/decide") {

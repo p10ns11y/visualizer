@@ -27,7 +27,11 @@ type RunnerModule = {
   createRunnerRoutes: (
     agents: Record<string, AdapterFactory>,
     log?: (entry: { level: "debug" | "info" | "warn"; msg: string }) => void,
-    catalog?: { harnesses?: () => Promise<readonly HarnessCard[]>; elyxOptions?: { workspaceRoot?: string } },
+    catalog?: {
+      harnesses?: () => Promise<readonly HarnessCard[]>;
+      elyxOptions?: { workspaceRoot?: string };
+      store?: { dataDir?: string; examplesPath?: string; appsPath?: string };
+    },
   ) => RunnerRoutes;
   harnessCatalog: (probe: HarnessProbe) => () => Promise<HarnessCard[]>;
   harnessFactories: (probe: HarnessProbe) => Record<string, AdapterFactory>;
@@ -52,7 +56,14 @@ function runnerDev() {
           ...runner.harnessFactories(probe),
         },
         () => {},
-        { harnesses, elyxOptions: { workspaceRoot: repoRoot } },
+        {
+          harnesses,
+          elyxOptions: { workspaceRoot: repoRoot },
+          store: {
+            examplesPath: path.resolve(repoRoot, "apps/web/src/features/board/data/examples.json"),
+            appsPath: path.resolve(repoRoot, "design/examples"),
+          },
+        },
       );
       server.middlewares.use((req, res, next) => {
         const url = new URL(req.url ?? "/", "http://127.0.0.1");

@@ -20,11 +20,10 @@ import { HomeIcon, Maximize2Icon, PanelLeftCloseIcon, PanelLeftIcon, PanelRightI
 import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { Actor } from "xstate";
 import {
-  CURRENT_KEY,
   keeps,
-  loadProjects,
-  loadSession,
+  loadBootState,
   removeProject,
+  saveCurrentId,
   saveProjects,
   titleOf,
   upsertProject,
@@ -32,6 +31,14 @@ import {
 } from "@/lib/storage";
 import { useMachineActor } from "@/lib/actor";
 import { fetchElyxStatus } from "@/lib/elyxClient";
+import {
+  forgetWorkspaceProject,
+  loadWorkspace,
+  projectNeedsDiskWrite,
+  runStoreWrite,
+  saveWorkspaceProject,
+  saveWorkspaceSession,
+} from "@/lib/workspaceStore";
 import { useVoiceCommands, type VoiceCommands } from "@/lib/use-voice";
 import { registerBoardTools } from "@/lib/webmcp";
 import type { FeatureDef } from "@/shell/registry";
@@ -41,6 +48,7 @@ import { BoardView } from "./BoardView";
 import { boardSessionMachine } from "./boardSessionMachine";
 import { diagramCanvasMachine } from "./diagramCanvasMachine";
 import { webMcpAskMachine } from "./webMcpAskMachine";
+import { workspaceStoreMachine } from "./workspaceStoreMachine";
 import { workspaceUiMachine } from "./workspaceUiMachine";
 
 type PanelMode = "none" | "questions" | "agent";
@@ -96,6 +104,7 @@ export type BoardState = {
   elyxRef?: string;
   elyxTheme?: "light" | "dark";
   setElyxFile: (file: string) => void;
+  storePhase: "loading" | "ready" | "saving" | "unsaved" | "offline";
 };
 
 const STAGE: Record<Phase | Flow, string> = {
@@ -123,7 +132,8 @@ const PILL =
   "h-8 gap-1.5 rounded-full border border-border/80 bg-card/85 px-3 text-xs text-foreground shadow-xs transition-all duration-200 ease-(--ease-gem) hover:border-gem/55 hover:bg-gem-wash/60 aria-expanded:border-gem aria-expanded:bg-gem-wash aria-expanded:text-foreground [&_svg]:text-gem";
 
 export function useBoardSlice() {
-  const [state, setState] = useState<Snapshot>(loadSession);
+  const [boot] = useState(loadBootState);
+  const [state, setState] = useState<Snapshot>(boot.state);
   const [status, setStatus] = useState("");
   const [undo, setUndo] = useState<Snapshot | null>(null);
   const [selection, setSelection] = useState<string[]>([]);
@@ -135,11 +145,17 @@ export function useBoardSlice() {
   const [elyxRef, setElyxRef] = useState<string | undefined>(undefined);
   const [elyxTheme, setElyxTheme] = useState<"light" | "dark" | undefined>(undefined);
   const elyxProbedRef = useRef(false);
+  const [diskReady, setDiskReady] = useState(false);
+  const [storePhase, setStorePhase] = useState<"loading" | "ready" | "saving" | "unsaved" | "offline">("loading");
+  const diskEpoch = useRef(0);
+  const forgotten = useRef(new Set<string>());
   const [agentAsk, setAgentAsk] = useState<{ sentence: string; answer: (yes: boolean) => void } | null>(null);
-  const [projects, setProjects] = useState<Project[]>(() => loadProjects(localStorage));
-  const [projectId, setProjectId] = useState<string | undefined>(
-    () => sessionStorage.getItem(CURRENT_KEY) ?? undefined,
-  );
+  const [projects, setProjects] = useState<Project[]>(boot.projects);
+  const projectsRef = useRef(projects);
+  projectsRef.current = projects;
+  const [projectId, setProjectId] = useState<string | undefined>(boot.projectId);
+  const projectIdRef = useRef(projectId);
+  projectIdRef.current = projectId;
   const toggleRef = useRef<HTMLButtonElement>(null);
   const agentToggleRef = useRef<HTMLButtonElement>(null);
   const railToggleRef = useRef<HTMLButtonElement>(null);
@@ -148,10 +164,22 @@ export function useBoardSlice() {
   const stateRef = useRef(state);
   stateRef.current = state;
   const sessionActor = useMachineActor(boardSessionMachine);
+  const storeActor = useMachineActor(workspaceStoreMachine);
   const askActor = useMachineActor(webMcpAskMachine);
   const uiActor = useMachineActor(workspaceUiMachine);
   const diagramActor = useMachineActor(diagramCanvasMachine);
   const [, setUiTick] = useState(0);
+  useEffect(() => {
+    const actor = storeActor.current;
+    const sync = () => {
+      const value = actor.getSnapshot().value;
+      if (value === "loading" || value === "ready" || value === "saving" || value === "unsaved" || value === "offline")
+        setStorePhase(value);
+    };
+    sync();
+    const sub = actor.subscribe(sync);
+    return () => sub.unsubscribe();
+  }, [storeActor]);
   useEffect(() => {
     const sub = uiActor.current.subscribe(() => setUiTick((n) => n + 1));
     if (readRailCollapsed() && uiActor.current.getSnapshot().context.railOpen) {
@@ -373,7 +401,65 @@ export function useBoardSlice() {
     } catch {
       setStatus("This board is too big for the browser to keep. Remove a picture to keep working safely.");
     }
-  }, [state]);
+    if (!diskReady) return;
+    const timer = window.setTimeout(() => {
+      void runStoreWrite(storeActor.current, () => saveWorkspaceSession(projectId ?? null, state));
+    }, 160);
+    return () => window.clearTimeout(timer);
+  }, [state, projectId, storeActor, diskReady]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const epoch = diskEpoch.current;
+    void loadWorkspace().then((disk) => {
+      if (cancelled) return;
+      setDiskReady(true);
+      if (!disk) {
+        storeActor.current.send({ type: "OFFLINE" });
+        return;
+      }
+      storeActor.current.send({ type: "HYDRATED" });
+      if (epoch !== diskEpoch.current) return;
+      if (disk.projects.length > 0) {
+        const byId = new Map(projectsRef.current.map((project) => [project.id, project]));
+        for (const project of disk.projects) {
+          if (forgotten.current.has(project.id)) continue;
+          const current = byId.get(project.id);
+          if (!current || project.updatedAt >= current.updatedAt) byId.set(project.id, project);
+        }
+        const merged = [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 40);
+        setProjects(merged);
+        saveProjects(localStorage, merged);
+      }
+      if (!stateRef.current.type && disk.snapshot?.type && epoch === diskEpoch.current) {
+        if (disk.currentId) {
+          sessionActor.current.send({ type: "BIND_PROJECT", projectId: disk.currentId });
+          setProjectId(disk.currentId);
+        }
+        setState(disk.snapshot);
+        return;
+      }
+      if (stateRef.current.type) {
+        const id = projectIdRef.current ?? disk.currentId;
+        void runStoreWrite(storeActor.current, async () => {
+          const sessionOk = await saveWorkspaceSession(id, stateRef.current);
+          if (!id) return sessionOk;
+          const projectOk = await saveWorkspaceProject({
+            id,
+            title: titleOf(stateRef.current, TYPE_LABEL[stateRef.current.type as keyof typeof TYPE_LABEL]),
+            type: stateRef.current.type as string,
+            done: stateRef.current.flow === "handedOff",
+            updatedAt: Date.now(),
+            snapshot: stateRef.current,
+          });
+          return sessionOk && projectOk;
+        });
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [sessionActor, storeActor]);
 
   useEffect(() => {
     if (!keeps(state)) return;
@@ -381,25 +467,25 @@ export function useBoardSlice() {
     if (sessionActor.current.getSnapshot().matches("draft"))
       sessionActor.current.send({ type: "BIND_PROJECT", projectId: id });
     if (!projectId) setProjectId(id);
-    setProjects((list) => {
-      const existing = list.find((p) => p.id === id);
-      if (existing && existing.snapshot === state) return list;
-      const next = upsertProject(
-        list,
-        id,
-        state,
-        titleOf(state, TYPE_LABEL[state.type as keyof typeof TYPE_LABEL]),
-        Date.now(),
-      );
-      if (!saveProjects(localStorage, next))
-        setStatus("Browser storage is full. Remove an old project or a picture so this board is kept.");
-      return next;
-    });
-  }, [state, projectId]);
+    const existing = projectsRef.current.find((project) => project.id === id);
+    if (!projectNeedsDiskWrite(existing, state)) return;
+    const next = upsertProject(
+      projectsRef.current,
+      id,
+      state,
+      titleOf(state, TYPE_LABEL[state.type as keyof typeof TYPE_LABEL]),
+      Date.now(),
+    );
+    projectsRef.current = next;
+    setProjects(next);
+    if (!saveProjects(localStorage, next))
+      setStatus("Browser storage is full. Remove an old project or a picture so this board is kept.");
+    const saved = next.find((project) => project.id === id);
+    if (saved && diskReady) void runStoreWrite(storeActor.current, () => saveWorkspaceProject(saved));
+  }, [state, projectId, diskReady, sessionActor, storeActor]);
 
   useEffect(() => {
-    if (projectId) sessionStorage.setItem(CURRENT_KEY, projectId);
-    else sessionStorage.removeItem(CURRENT_KEY);
+    saveCurrentId(projectId);
   }, [projectId]);
 
   useEffect(() => {
@@ -445,6 +531,7 @@ export function useBoardSlice() {
   }, [panel, railOpen, zen, addOpen, uiActor]);
 
   const leaveProject = () => {
+    diskEpoch.current += 1;
     setAddOpen(false);
     setUndo(null);
     setStatus("");
@@ -456,8 +543,11 @@ export function useBoardSlice() {
     diagramActor.current.send({ type: "RESET" });
     setProjectId(undefined);
     setState(emptySnapshot());
+    saveCurrentId(undefined);
+    void runStoreWrite(storeActor.current, () => saveWorkspaceSession(null, emptySnapshot()));
   };
   const openProject = (p: Project) => {
+    diskEpoch.current += 1;
     setUndo(null);
     setStatus("");
     setDiagramSpecs({});
@@ -467,12 +557,13 @@ export function useBoardSlice() {
     setProjectId(p.id);
     setState(p.snapshot);
   };
-  const forgetProject = (p: Project) =>
-    setProjects((list) => {
-      const n = removeProject(list, p.id);
-      saveProjects(localStorage, n);
-      return n;
-    });
+  const forgetProject = (p: Project) => {
+    forgotten.current.add(p.id);
+    const next = removeProject(projects, p.id);
+    setProjects(next);
+    saveProjects(localStorage, next);
+    void runStoreWrite(storeActor.current, () => forgetWorkspaceProject(p.id));
+  };
   const board: BoardState = {
     state,
     setState,
@@ -517,6 +608,7 @@ export function useBoardSlice() {
     elyxRef,
     elyxTheme,
     setElyxFile,
+    storePhase,
   };
 
   const feature: FeatureDef = {
