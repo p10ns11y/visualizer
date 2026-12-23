@@ -1,3 +1,4 @@
+import { applyDataModelUpdateToSurface, applySurfacePatch } from "@p10ns11y/sdk";
 import { MODES, type Capabilities, type Mode } from "./adapter";
 import type { AgUiEvent, ApprovalKind, Decision, Verdict } from "./events";
 import { stripTrailingNextOnPath } from "./message-text";
@@ -174,6 +175,24 @@ export function reduce(session: Session, event: AgUiEvent): Session {
         ...session,
         surfaces: [...session.surfaces.filter((s) => s.surfaceId !== event.surface.surfaceId), event.surface],
       };
+    case "A2UI_SURFACE_PATCH": {
+      const idx = session.surfaces.findIndex((s) => s.surfaceId === event.patch.surfaceId);
+      const existing = idx === -1 ? undefined : session.surfaces[idx];
+      if (!existing) return session;
+      const patched = applySurfacePatch(existing, event.patch);
+      if (!patched.ok) return session;
+      const surfaces = [...session.surfaces];
+      surfaces[idx] = patched.surface;
+      return { ...session, surfaces };
+    }
+    case "A2UI_DATA_MODEL_UPDATE": {
+      const idx = session.surfaces.findIndex((s) => s.surfaceId === event.update.surfaceId);
+      const existing = idx === -1 ? undefined : session.surfaces[idx];
+      if (!existing) return session;
+      const surfaces = [...session.surfaces];
+      surfaces[idx] = applyDataModelUpdateToSurface(existing, event.update);
+      return { ...session, surfaces };
+    }
     default: {
       const exhaustive: never = event;
       return exhaustive;

@@ -1,6 +1,18 @@
 import * as S from "@p10ns11y/sdk";
-import { CopyIcon, DownloadIcon, FileCodeIcon, Trash2Icon, XIcon } from "lucide-react";
-import { Button, ChoiceGroup, ChoiceItem, Field, FieldLabel, Separator, Textarea, type By } from "@/ui";
+import { ChevronDownIcon, CopyIcon, DownloadIcon, FileCodeIcon, Trash2Icon, XIcon } from "lucide-react";
+import {
+  Button,
+  ChoiceGroup,
+  ChoiceItem,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Field,
+  FieldLabel,
+  Separator,
+  Textarea,
+  type By,
+} from "@/ui";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const labelFor = (card: string, choice: string) =>
@@ -141,7 +153,13 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
       FileCodeIcon,
       () => exported && onDownload("skeleton.html", exported.skeleton),
     ],
-    [state.flow === "handedOff", "Clear session", Trash2Icon, onClear],
+    [
+      state.flow === "handedOff",
+      "Clear session",
+      Trash2Icon,
+      onClear,
+      { "data-agent-confirm": "Clears the current session and returns to the start screen" },
+    ],
   ];
 
   return (
@@ -283,14 +301,20 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
           <section className="grid min-w-0 gap-4" aria-label="Handoff">
             <h2 className="type-display text-2xl">Handed off</h2>
             <HandoffSummary handoff={exported.handoff} />
-            <details className="min-w-0 text-sm">
-              <summary className="cursor-pointer font-medium">View JSON</summary>
-              <div className="min-w-0 pt-2">
+            <Collapsible className="min-w-0 text-sm">
+              <CollapsibleTrigger className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg py-1.5 text-left font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                <span>View JSON</span>
+                <ChevronDownIcon
+                  className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 in-data-open:rotate-180"
+                  aria-hidden="true"
+                />
+              </CollapsibleTrigger>
+              <CollapsibleContent className="min-w-0 pt-2">
                 <pre className="max-h-80 w-full min-w-0 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-words">
                   {pretty(exported.json)}
                 </pre>
-              </div>
-            </details>
+              </CollapsibleContent>
+            </Collapsible>
           </section>
         ) : null}
       </div>
@@ -346,7 +370,11 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
           </Button>
         ) : null}
         {state.flow === "reviewing" ? (
-          <Button {...lcv("handoff", "reviewing", "handedOff")} onClick={() => commit(S.applyFlow(state, "HANDOFF"))}>
+          <Button
+            {...lcv("handoff", "reviewing", "handedOff")}
+            data-agent-confirm="Hands off this specification to build the app"
+            onClick={() => commit(S.applyFlow(state, "HANDOFF"))}
+          >
             Hand off
           </Button>
         ) : null}

@@ -195,6 +195,79 @@ describe("run workspace", () => {
     expect(names).toMatch(/Affected area/);
   });
 
+  it("renders arbitrary validated A2UI surfaces, routes their actions, and filters invalid ones", async () => {
+    const user = userEvent.setup();
+    const received: { surfaceId: string; name: string; context: Record<string, unknown> }[] = [];
+    const customForm = surface({
+      type: "A2UI_SURFACE",
+      surfaceId: "deploy-config",
+      rootId: "root",
+      dataModel: { target: "staging", canary: false },
+      nodes: [
+        { id: "root", component: "Column", props: { children: ["title", "controls", "apply"] } },
+        { id: "title", component: "Text", props: { text: { path: "/target" }, variant: "h3" } },
+        { id: "controls", component: "Row", props: { children: ["canary"] } },
+        {
+          id: "canary",
+          component: "Switch",
+          props: { label: "Canary rollout", checked: { path: "/canary" } },
+        },
+        {
+          id: "apply",
+          component: "Button",
+          props: {
+            label: "Save target",
+            variant: "primary",
+            action: {
+              event: { name: "save_target", context: { target: { path: "/target" }, canary: { path: "/canary" } } },
+            },
+          },
+        },
+      ],
+    });
+    const invalidSurface = {
+      surfaceId: "broken-surface",
+      rootId: "missing-root",
+      nodes: [{ id: "x", component: "Text", props: { id: "x", text: "Should not render", variant: "body" } }],
+    } as unknown as ReturnType<typeof surface>;
+
+    render(
+      <RunWorkspace
+        surfaces={[customForm, invalidSurface]}
+        turns={[
+          {
+            index: 1,
+            prompt: "Prepare rollout",
+            messages: [],
+            surfaces: [
+              surface({
+                type: "A2UI_SURFACE",
+                surfaceId: "turn-summary",
+                rootId: "note",
+                nodes: [{ id: "note", component: "Text", props: { text: "Archived surface note", variant: "body" } }],
+              }),
+            ],
+          },
+        ]}
+        messages={[]}
+        prompt="Deploy settings"
+        onAction={(action, surfaceId) => received.push({ surfaceId, name: action.name, context: action.context })}
+      />,
+    );
+
+    expect(screen.getByText("Archived surface note")).toBeTruthy();
+    expect(document.querySelector('[data-surface="deploy-config"]')).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "staging" })).toBeTruthy();
+    expect(screen.queryByText("Should not render")).toBeNull();
+    expect(screen.queryByText("The graph appears when the run starts.")).toBeNull();
+
+    await user.click(screen.getByRole("switch", { name: "Canary rollout" }));
+    await user.click(screen.getByRole("button", { name: "Save target" }));
+    expect(received).toEqual([
+      { surfaceId: "deploy-config", name: "save_target", context: { target: "staging", canary: true } },
+    ]);
+  });
+
   it("renders role routing ownership sentences without a leading period before ACP", () => {
     render(<HarnessPicker cards={[]} onStart={() => {}} />);
     const visualRow = screen.getByText(/Workflow graph, canvas rendering, and the affected-area diagram/);

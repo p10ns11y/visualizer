@@ -1,25 +1,49 @@
-export { createAgent, registerTools } from "@ui-sdk/react/agent";
-export { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-export { Badge } from "@/components/ui/badge";
-export { Button } from "@/components/ui/button";
-export { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-export { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+export { createAgent, registerTools, type ObservedChange } from "@ui-sdk/react/agent";
 export {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-export { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-export { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-export { Input } from "@/components/ui/input";
-export { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@ui-sdk/react/popover";
-export { Separator } from "@/components/ui/separator";
-export { Textarea } from "@/components/ui/textarea";
-export { Toggle } from "@/components/ui/toggle";
-export { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+  AlertDialog,
+  AlertDialogBackdrop,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogShortcut,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+  confirm,
+  createAlertDialogController,
+  createConfirm,
+  type AlertDialogController,
+  type AlertDialogProps,
+  type ConfirmEntry,
+  type ConfirmOptions,
+} from "@ui-sdk/react/alert-dialog";
+export { createCollapsibleController } from "@ui-sdk/react/collapsible";
+export { createDialogController } from "@ui-sdk/react/dialog";
+export {
+  OverlayHost,
+  createOverlays,
+  overlays,
+  type OverlayEntry,
+  type OverlayHostProps,
+  type Overlays,
+} from "@ui-sdk/react/overlays";
+export { createPopoverController } from "@ui-sdk/react/popover";
+export {
+  Toast,
+  ToastAction,
+  ToastClose,
+  ToastDescription,
+  ToastProgress,
+  ToastRegion,
+  ToastTitle,
+  createToaster,
+  toast,
+  type ToastData,
+  type ToastItem,
+  type ToastOptions,
+  type ToastRegionProps,
+  type ToastType,
+  type Toaster,
+} from "@ui-sdk/react/toast";
 export {
   TokenInput,
   TokenInputEditor,
@@ -34,10 +58,109 @@ export {
   TriggerMenu,
   TriggerMenuContent,
   TriggerMenuEmpty,
+  TriggerMenuGroup,
+  TriggerMenuGroupLabel,
+  TriggerMenuHint,
+  TriggerMenuInput,
   TriggerMenuItem,
+  TriggerMenuItemIcon,
   TriggerMenuList,
+  TriggerMenuSeparator,
+  TriggerMenuStatus,
+  createTriggerMenuController,
 } from "@ui-sdk/react/trigger-menu";
+export { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+export { Badge, badgeVariants } from "@/components/ui/badge";
+export { Button, buttonVariants } from "@/components/ui/button";
+export { ButtonGroup, ButtonGroupSeparator, ButtonGroupText, buttonGroupVariants } from "@/components/ui/button-group";
+export {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+export { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+export {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogOverlay,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+export {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+export { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty";
+export { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
+export { Input } from "@/components/ui/input";
+export {
+  Popover,
+  PopoverClose,
+  PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+export { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+export {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+export { Separator } from "@/components/ui/separator";
+export {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+export { Skeleton } from "@/components/ui/skeleton";
+export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants } from "@/components/ui/tabs";
+export { Textarea } from "@/components/ui/textarea";
+export { Toggle, toggleVariants } from "@/components/ui/toggle";
+export { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+export { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 export { ElyxRenderRoot, type ElyxRenderRootProps } from "./ElyxRenderRoot";
-export { FilterBar, Inline, SectionHeader, Stack, ToolbarRow, ViewShell, type SpaceToken } from "./layout";
+export {
+  FilterBar,
+  Grid,
+  Inline,
+  SectionHeader,
+  Stack,
+  ToolbarRow,
+  ViewShell,
+  type GridColumns,
+  type SpaceToken,
+} from "./layout";
 export { ErrorFallbackCard, MetricReadout, MonoLabel, StatusPill, SurfaceCard } from "./observatory";
 export { ChoiceGroup, ChoiceItem, FileInput, Radio, Segmented, SwitchField, type By } from "./primitives";

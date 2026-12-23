@@ -1655,6 +1655,7 @@ export function ArchifyLiteCanvas({
                   variant="ghost"
                   size="sm"
                   aria-label="Remove node"
+                  data-agent-confirm={`Deletes node "${selectedNode.label}" and its connected edges`}
                   className="h-7 gap-1.5 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive"
                   onClick={() => handleDeleteNode(selectedNode.id)}
                 >

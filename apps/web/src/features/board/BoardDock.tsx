@@ -16,33 +16,35 @@ const SHEET_LABEL: Record<string, string> = { app: "App", system: "System", conn
 const sheetName = (s: Snapshot) =>
   SHEET_LABEL[s.activeSheet] ?? s.freehand.find((i) => i.id === s.activeSheet)?.title ?? "this sheet";
 
-function suggestionsFor(s: Snapshot, hasSel: boolean): BoardCommand[] {
-  if (s.flow === "reviewing")
-    return [
-      { label: "Hand off", command: "hand off" },
-      { label: "Keep editing", command: "edit" },
-    ];
-  if (s.flow === "handedOff")
-    return [
-      { label: "Keep editing", command: "edit" },
-      { label: "Start over", command: "start over" },
-    ];
-  return [
-    ...(hasSel
-      ? [
-          { label: "Label this…", command: "label this ", fill: true },
-          { label: "Delete this", command: "delete this" },
-        ]
-      : []),
-    { label: "Review", command: "review" },
-    ...(["system", "app"] as const)
-      .filter((k) => k !== s.activeSheet)
-      .map((k) => ({
-        label: `Note to ${k === "app" ? "Design" : sheetLabel(k)}…`,
-        command: `note to ${k} `,
-        fill: true,
-      })),
+export function suggestionsFor(s: Snapshot, hasSel: boolean): BoardCommand[] {
+  const selHint = hasSel ? undefined : "Select an item first";
+  const reviewHint = !s.type
+    ? "Pick an app type first"
+    : s.flow === "reviewing"
+      ? "Already in review"
+      : s.flow === "handedOff"
+        ? "Switch back to editing first"
+        : undefined;
+  const handOffHint =
+    s.flow === "composing" ? "Move to review first" : s.flow === "handedOff" ? "Already handed off" : undefined;
+  const editHint = s.flow === "composing" ? "Already editing" : undefined;
+  const startOverHint = s.flow === "handedOff" ? undefined : "Available after handoff";
+
+  const all: BoardCommand[] = [
+    { label: "Label this…", command: "label this ", fill: true, disabled: !hasSel, hint: selHint },
+    { label: "Delete this", command: "delete this", disabled: !hasSel, hint: selHint },
+    { label: "Review", command: "review", disabled: Boolean(reviewHint), hint: reviewHint },
+    { label: "Hand off", command: "hand off", disabled: Boolean(handOffHint), hint: handOffHint },
+    { label: "Keep editing", command: "edit", disabled: Boolean(editHint), hint: editHint },
+    { label: "Start over", command: "start over", disabled: Boolean(startOverHint), hint: startOverHint },
+    ...(["app", "system", "connections"] as const).map((k) => ({
+      label: `Note to ${k === "app" ? "Design" : sheetLabel(k)}…`,
+      command: `note to ${k} `,
+      fill: true,
+      keywords: k === "app" ? ["app", "design"] : [k],
+    })),
   ];
+  return [...all.filter((c) => !c.disabled), ...all.filter((c) => c.disabled)];
 }
 
 function placeMenu(anchor: HTMLElement): CSSProperties {
@@ -216,15 +218,35 @@ export function BoardDock({
           aria-label="Suggestions"
         >
           {commands
-            .filter((c) => !typed || c.command.startsWith(typed) || c.label.toLowerCase().startsWith(typed))
+            .filter(
+              (c) =>
+                !typed ||
+                c.command.startsWith(typed) ||
+                c.label.toLowerCase().startsWith(typed) ||
+                c.keywords?.some((k) => k.startsWith(typed)),
+            )
             .map((chip) => (
               <Button
                 key={chip.command}
                 type="button"
                 variant="outline"
                 size="sm"
-                className="h-7 shrink-0 rounded-full border-border/80 bg-card/95 px-3 text-xs transition-all duration-200 ease-(--ease-gem) hover:-translate-y-0.5 hover:border-phase/55 hover:bg-phase-wash/55"
+                disabled={chip.disabled}
+                title={chip.hint}
+                aria-description={chip.hint}
+                data-hint={chip.hint}
+                className="h-7 shrink-0 rounded-full border-border/80 bg-card/95 px-3 text-xs transition-all duration-200 ease-(--ease-gem) not-disabled:hover:-translate-y-0.5 not-disabled:hover:border-phase/55 not-disabled:hover:bg-phase-wash/55"
+                data-agent-confirm={
+                  chip.command === "delete this"
+                    ? "Deletes the selected items from the board"
+                    : chip.command === "start over"
+                      ? "Resets the board and starts over"
+                      : chip.command === "hand off"
+                        ? "Hands off this specification to build the app"
+                        : undefined
+                }
                 onClick={() => {
+                  if (chip.disabled) return;
                   if (chip.fill) {
                     box.setValue([commandToken(chip), " "]);
                     box.focus({ at: "end" });

@@ -1,17 +1,22 @@
 import {
+  applyDataModelUpdateToSurface,
+  applySurfacePatch,
   confirmLine,
   saidOf,
+  validateDataModelUpdate,
   validateSurface,
+  validateSurfacePatch,
   type DeviceRole,
   type OpCall,
   type Surface,
   type SurfaceActionRoute,
 } from "@p10ns11y/sdk";
-import { Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
+import { ChevronDownIcon, Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMachineActor } from "@/lib/actor";
+import { flushHumanEdits, setRunnerSessionActive } from "@/lib/agent-bridge";
 import { VoiceDock } from "@/features/voice/VoiceDock";
-import { Button, Segmented } from "@/ui";
+import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Segmented } from "@/ui";
 import { HarnessPicker, PromptBox, RunWorkspace, type HarnessCard, type RunTurn } from "./RunWorkspace";
 import { runnerPanelMachine } from "./runnerPanelMachine";
 import { SurfaceView, type SurfaceAction } from "./SurfaceView";
@@ -115,6 +120,69 @@ export const agentSurfaces = (s: RunnerSession): Surface[] =>
     return res.ok ? [res.surface] : [];
   });
 
+export type RunnerFrame = {
+  type: string;
+  name?: string;
+  value?: unknown;
+  snapshot?: { agent?: string; label?: string; session?: RunnerSession };
+  [key: string]: unknown;
+};
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function applyRunnerFrame(current: RunnerSession | null, frame: RunnerFrame): RunnerSession | null {
+  if (frame.type === "STATE_SNAPSHOT") {
+    return frame.snapshot ? (frame.snapshot.session ?? null) : current;
+  }
+  if (!current) return current;
+
+  if ((frame.type === "CUSTOM" && frame.name === "a2ui_surface") || frame.type === "A2UI_SURFACE") {
+    const payload = frame.type === "CUSTOM" ? frame.value : frame;
+    if (!isObjectRecord(payload)) return current;
+    const res = validateSurface({ ...payload, type: "A2UI_SURFACE" });
+    if (!res.ok) return current;
+    const prev = current.surfaces ?? [];
+    const idx = prev.findIndex((s) => s.surfaceId === res.surface.surfaceId);
+    const surfaces = idx === -1 ? [...prev, res.surface] : prev.map((s, i) => (i === idx ? res.surface : s));
+    return { ...current, surfaces };
+  }
+
+  if ((frame.type === "CUSTOM" && frame.name === "a2ui_surface_patch") || frame.type === "A2UI_SURFACE_PATCH") {
+    const payload = frame.type === "CUSTOM" ? frame.value : frame;
+    if (!isObjectRecord(payload)) return current;
+    const res = validateSurfacePatch({ ...payload, type: "A2UI_SURFACE_PATCH" });
+    if (!res.ok) return current;
+    const prev = current.surfaces ?? [];
+    const idx = prev.findIndex((s) => s.surfaceId === res.patch.surfaceId);
+    const existing = idx === -1 ? undefined : prev[idx];
+    if (!existing) return current;
+    const patched = applySurfacePatch(existing, res.patch);
+    if (!patched.ok) return current;
+    const surfaces = prev.map((s, i) => (i === idx ? patched.surface : s));
+    return { ...current, surfaces };
+  }
+
+  if (
+    (frame.type === "CUSTOM" && (frame.name === "a2ui_data_model_update" || frame.name === "dataModelUpdate")) ||
+    frame.type === "A2UI_DATA_MODEL_UPDATE" ||
+    frame.type === "DATA_MODEL_UPDATE"
+  ) {
+    const payload = frame.type === "CUSTOM" ? frame.value : frame;
+    if (!isObjectRecord(payload)) return current;
+    const res = validateDataModelUpdate({ ...payload, type: "A2UI_DATA_MODEL_UPDATE" });
+    if (!res.ok) return current;
+    const prev = current.surfaces ?? [];
+    const idx = prev.findIndex((s) => s.surfaceId === res.update.surfaceId);
+    if (idx === -1) return current;
+    const surfaces = prev.map((s, i) => (i === idx ? applyDataModelUpdateToSurface(s, res.update) : s));
+    return { ...current, surfaces };
+  }
+
+  return current;
+}
+
 async function post(path: string, body: unknown): Promise<string> {
   const reply = await fetch(path, {
     method: "POST",
@@ -189,14 +257,14 @@ export function RunnerPanel({
       };
       source.onmessage = (m) => {
         if (panel.current.getSnapshot().matches("connecting")) panel.current.send({ type: "SSE_OPEN" });
-        const frame = JSON.parse(m.data as string) as {
-          type: string;
-          snapshot?: { agent?: string; label?: string; session?: RunnerSession };
-        };
-        if (frame.type !== "STATE_SNAPSHOT" || !frame.snapshot) return;
-        setSession(frame.snapshot.session ?? null);
-        setAgent(frame.snapshot.agent);
-        setLabel(frame.snapshot.label ?? "");
+        const frame = JSON.parse(m.data as string) as RunnerFrame;
+        if (frame.type === "STATE_SNAPSHOT" && frame.snapshot) {
+          setSession(frame.snapshot.session ?? null);
+          setAgent(frame.snapshot.agent);
+          setLabel(frame.snapshot.label ?? "");
+          return;
+        }
+        setSession((cur) => applyRunnerFrame(cur, frame));
       };
     };
     fetch("/runner/agents")
@@ -246,6 +314,18 @@ export function RunnerPanel({
   const inHarness = Boolean(selected);
   const showLog = phase === "running" || phase === "asking" || phase === "ended";
 
+  useEffect(() => {
+    if (online === null) return;
+    const isActive = Boolean(
+      online &&
+      session &&
+      (session.status === "idle" ||
+        session.status === "running" ||
+        (session.status === "finished" && session.thread === "open")),
+    );
+    setRunnerSessionActive(isActive);
+  }, [online, session]);
+
   useEffect(() => setDraft((cur) => (cur.trim() ? cur : prompt)), [prompt]);
   useEffect(() => {
     if (!picked || phase === "choose" || phase === "checking") return;
@@ -258,6 +338,7 @@ export function RunnerPanel({
       if (!panel.current.getSnapshot().can({ type: "SEND_PROMPT" })) return;
       panel.current.send({ type: "SEND_PROMPT" });
       const seq = panel.current.getSnapshot().context.sendSeq;
+      await flushHumanEdits();
       const err = await post(path, body);
       panel.current.send({ type: err ? "SEND_ERROR" : "SEND_ACK", seq });
       setNote(err);
@@ -475,11 +556,21 @@ export function RunnerPanel({
         {inHarness && showLog ? null : (
           <div className="mt-auto grid border-t text-sm">
             {info.map(([h, a, b]) => (
-              <details key={h} className="border-b py-2">
-                <summary className="cursor-pointer font-medium outline-none">{h}</summary>
-                <p className={h === "ACP" ? "text-muted-foreground" : "font-mono text-xs text-muted-foreground"}>{a}</p>
-                {b ? <p className="text-muted-foreground">{b}</p> : null}
-              </details>
+              <Collapsible key={h} className="border-b">
+                <CollapsibleTrigger className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 py-2 text-left font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                  <span>{h}</span>
+                  <ChevronDownIcon
+                    className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 in-data-open:rotate-180"
+                    aria-hidden="true"
+                  />
+                </CollapsibleTrigger>
+                <CollapsibleContent className="grid gap-1 pb-2.5">
+                  <p className={h === "ACP" ? "text-muted-foreground" : "font-mono text-xs text-muted-foreground"}>
+                    {a}
+                  </p>
+                  {b ? <p className="text-muted-foreground">{b}</p> : null}
+                </CollapsibleContent>
+              </Collapsible>
             ))}
           </div>
         )}
@@ -488,7 +579,11 @@ export function RunnerPanel({
             <Button onClick={() => void act("/runner/prompt", { text: handoff, images })}>Send the handoff</Button>
           ) : null}
           {phase === "running" || phase === "asking" ? (
-            <Button variant="outline" onClick={() => void act("/runner/stop")}>
+            <Button
+              variant="outline"
+              data-agent-confirm="Stops the running agent session"
+              onClick={() => void act("/runner/stop")}
+            >
               Stop
             </Button>
           ) : null}
@@ -496,7 +591,12 @@ export function RunnerPanel({
             <Button onClick={() => void act("/runner/start", { agent, mode: session?.mode })}>Run again</Button>
           ) : null}
           {phase === "running" || phase === "asking" || phase === "ready" || phase === "ended" ? (
-            <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>
+            <Button
+              variant="outline"
+              className="order-first mr-auto"
+              data-agent-confirm="Clears the active runner session and starts fresh"
+              onClick={() => void act("/runner/clear")}
+            >
               {inHarness ? "New session" : phase === "running" || phase === "asking" ? "New run" : "Clear"}
             </Button>
           ) : null}

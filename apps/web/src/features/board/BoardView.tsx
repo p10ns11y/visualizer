@@ -490,6 +490,7 @@ export function BoardView({
                               variant="destructive"
                               size="sm"
                               className="h-7 px-2.5 text-xs"
+                              data-agent-confirm={`Deletes the ${sheetTitle} sheet and its drawings`}
                               onClick={() => {
                                 const removed = S.applyRemoveSheet(state, sheet);
                                 const pruned = { ...removed, state: pruneFiles(removed.state) };
@@ -501,7 +502,7 @@ export function BoardView({
                                 board.setStatus(`Removed ${sheetTitle}.`);
                               }}
                             >
-                              Remove
+                              Delete sheet
                             </UI.Button>
                           </div>
                         </UI.PopoverContent>

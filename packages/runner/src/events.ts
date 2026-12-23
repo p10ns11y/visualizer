@@ -1,5 +1,12 @@
 import { parse } from "@adaptate/core/result";
-import { validateSurface, type Surface } from "@p10ns11y/sdk";
+import {
+  validateDataModelUpdate,
+  validateSurface,
+  validateSurfacePatch,
+  type DataModelUpdate,
+  type Surface,
+  type SurfacePatch,
+} from "@p10ns11y/sdk";
 import { z } from "zod";
 
 export const APPROVAL_KINDS = ["read", "edit", "write", "command"] as const;
@@ -66,17 +73,51 @@ const Wire = z.discriminatedUnion("type", [
       .min(1),
   }),
   z.strictObject({ type: z.literal("ACP_DEBUG"), message: z.string().min(1) }),
-  z.strictObject({ type: z.literal("A2UI_SURFACE"), surfaceId: id, rootId: id, nodes: z.array(z.unknown()).min(1) }),
+  z.strictObject({
+    type: z.literal("A2UI_SURFACE"),
+    surfaceId: id,
+    rootId: id,
+    nodes: z.array(z.unknown()).min(1),
+    dataModel: z.record(z.string(), z.unknown()).optional(),
+  }),
+  z.strictObject({
+    type: z.literal("A2UI_SURFACE_PATCH"),
+    surfaceId: id,
+    rootId: id.optional(),
+    nodes: z.array(z.unknown()).min(1).optional(),
+    removeNodeIds: z.array(id).min(1).optional(),
+    dataModel: z.record(z.string(), z.unknown()).optional(),
+  }),
+  z.strictObject({
+    type: z.literal("A2UI_DATA_MODEL_UPDATE"),
+    surfaceId: id,
+    path: id.optional(),
+    value: z.unknown().optional(),
+    values: z.record(z.string(), z.unknown()).optional(),
+    ops: z.array(z.unknown()).min(1).optional(),
+  }),
 ]);
 
 type WireEvent = z.output<typeof Wire>;
 type Decided = { decision?: Decision };
 
 export type AgUiEvent =
-  | Exclude<WireEvent, { type: "A2UI_SURFACE" | "APPROVAL_REQUEST" | "APPROVAL_RESOLVED" }>
+  | Exclude<
+      WireEvent,
+      {
+        type:
+          | "A2UI_SURFACE"
+          | "A2UI_SURFACE_PATCH"
+          | "A2UI_DATA_MODEL_UPDATE"
+          | "APPROVAL_REQUEST"
+          | "APPROVAL_RESOLVED";
+      }
+    >
   | (Extract<WireEvent, { type: "APPROVAL_REQUEST" }> & Decided)
   | (Extract<WireEvent, { type: "APPROVAL_RESOLVED" }> & Decided)
-  | { type: "A2UI_SURFACE"; surface: Surface };
+  | { type: "A2UI_SURFACE"; surface: Surface }
+  | { type: "A2UI_SURFACE_PATCH"; patch: SurfacePatch }
+  | { type: "A2UI_DATA_MODEL_UPDATE"; update: DataModelUpdate };
 
 export type EventResult = { ok: true; event: AgUiEvent } | { ok: false; reason: string };
 
@@ -84,9 +125,23 @@ export function parseEvent(raw: unknown): EventResult {
   const wire = parse(Wire as never, raw);
   if (!wire.ok) return { ok: false, reason: "event does not match the AG-UI schema" };
   const event = wire.value as WireEvent;
-  if (event.type !== "A2UI_SURFACE") return { ok: true, event };
-  const surface = validateSurface(raw);
-  return surface.ok
-    ? { ok: true, event: { type: "A2UI_SURFACE", surface: surface.surface } }
-    : { ok: false, reason: surface.detail };
+  if (event.type === "A2UI_SURFACE") {
+    const surface = validateSurface(raw);
+    return surface.ok
+      ? { ok: true, event: { type: "A2UI_SURFACE", surface: surface.surface } }
+      : { ok: false, reason: surface.detail };
+  }
+  if (event.type === "A2UI_SURFACE_PATCH") {
+    const patch = validateSurfacePatch(raw);
+    return patch.ok
+      ? { ok: true, event: { type: "A2UI_SURFACE_PATCH", patch: patch.patch } }
+      : { ok: false, reason: patch.detail };
+  }
+  if (event.type === "A2UI_DATA_MODEL_UPDATE") {
+    const update = validateDataModelUpdate(raw);
+    return update.ok
+      ? { ok: true, event: { type: "A2UI_DATA_MODEL_UPDATE", update: update.update } }
+      : { ok: false, reason: update.detail };
+  }
+  return { ok: true, event };
 }

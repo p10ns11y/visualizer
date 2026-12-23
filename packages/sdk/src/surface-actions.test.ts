@@ -5,8 +5,10 @@ import {
   ADMIT_BYTE_CAP,
   admitAction,
   admitAndRouteAction,
+  admitDataModelUpdate,
   admitJson,
   admitSurface,
+  admitSurfacePatch,
   replyPrompt,
   routeSurfaceAction,
   type ButtonAction,
@@ -98,6 +100,75 @@ describe("routeSurfaceAction", () => {
   it("matches a button context whose keys arrive in another order", () => {
     const surface = buttonSurface("save_draft", { b: 1, a: 2 });
     expect(routeSurfaceAction(surface, { event: { name: "save_draft", context: { a: 2, b: 1 } } }).kind).toBe("reply");
+  });
+
+  it("routes button actions with resolved { path } bindings and interactive control actions", () => {
+    const surface = surfaceOf({
+      type: "A2UI_SURFACE",
+      surfaceId: "form",
+      rootId: "root",
+      dataModel: { email: "ada@example.com" },
+      nodes: [
+        { id: "root", component: "Column", props: { children: ["email", "submit"] } },
+        {
+          id: "email",
+          component: "Field",
+          props: { label: "Email", value: { path: "/email" }, action: { event: { name: "change_email" } } },
+        },
+        {
+          id: "submit",
+          component: "Button",
+          props: {
+            label: "Save",
+            action: { event: { name: "save_email", context: { email: { path: "/email" } } } },
+          },
+        },
+      ],
+    });
+    expect(routeSurfaceAction(surface, action("save_email", { email: "grace@example.com" }))).toEqual({
+      kind: "reply",
+      name: "save_email",
+      context: { email: "grace@example.com" },
+    });
+    expect(routeSurfaceAction(surface, action("change_email", { value: "grace@example.com", path: "/email" }))).toEqual(
+      {
+        kind: "reply",
+        name: "change_email",
+        context: { value: "grace@example.com", path: "/email" },
+      },
+    );
+  });
+
+  it("admits valid incremental surface patches and data model updates and rejects invalid ones", async () => {
+    expect(
+      (
+        await admitSurfacePatch({
+          type: "A2UI_SURFACE_PATCH",
+          surfaceId: "s",
+          nodes: [{ id: "t", component: "Text", props: { text: "Updated" } }],
+        })
+      ).ok,
+    ).toBe(true);
+    expect(
+      (
+        await admitSurfacePatch({
+          type: "A2UI_SURFACE_PATCH",
+          surfaceId: "s",
+          nodes: [{ id: "t", component: "Iframe", props: {} }],
+        })
+      ).ok,
+    ).toBe(false);
+    expect(
+      (
+        await admitDataModelUpdate({
+          type: "A2UI_DATA_MODEL_UPDATE",
+          surfaceId: "s",
+          path: "/status",
+          value: "done",
+        })
+      ).ok,
+    ).toBe(true);
+    expect((await admitDataModelUpdate({ type: "A2UI_DATA_MODEL_UPDATE", surfaceId: "s" })).ok).toBe(false);
   });
 });
 
