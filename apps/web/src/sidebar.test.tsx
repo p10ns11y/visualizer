@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react";
-import type { Handoff } from "@p10ns11y/sdk";
-import { HandoffSummary } from "./features/board/QuestionsSidebar";
+import * as S from "@p10ns11y/sdk";
+import { HandoffSummary, QuestionsSidebar } from "./features/board/QuestionsSidebar";
 
-const handoff: Handoff = {
+const handoff: S.Handoff = {
   model: "unset",
   answers: { what: "webApp", who: "team", hold: "records" },
   open: ["auth"],
@@ -31,5 +31,34 @@ describe("handoff summary", () => {
     expect(screen.getByText(/1 screen: Sign in/)).toBeTruthy();
     expect(screen.getByText("Still open: Do people need an account?")).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/"settled"|"model"|unset/);
+  });
+
+  it("wraps and scrolls View JSON without horizontal clipping in handedOff state", () => {
+    const longUrl = "https://example.com/" + "segment/".repeat(20);
+    const snap: S.Snapshot = {
+      ...S.emptySnapshot(),
+      text: longUrl,
+      type: "webApp",
+      flow: "handedOff",
+      answers: {
+        who: { choice: "users", by: "human" },
+        hold: { choice: "records", by: "human" },
+        reach: { choice: "page", by: "human" },
+      },
+      decisions: [{ card: "auth", choice: "email", by: "human", seq: 1 }],
+    };
+
+    render(
+      <QuestionsSidebar state={snap} commit={() => {}} onClear={() => {}} onCopy={() => {}} onDownload={() => {}} />,
+    );
+
+    const summary = screen.getByText("View JSON");
+    expect(summary).toBeTruthy();
+    const pre = summary.closest("details")?.querySelector("pre");
+    expect(pre).not.toBeNull();
+    expect(pre?.className).toContain("whitespace-pre-wrap");
+    expect(pre?.className).toContain("break-words");
+    expect(pre?.className).toContain("overflow-auto");
+    expect(pre?.closest("section")?.className).toContain("min-w-0");
   });
 });

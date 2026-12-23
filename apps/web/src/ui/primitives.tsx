@@ -54,7 +54,7 @@ export const ChoiceItem = ({
 export function Segmented<T extends string>(p: {
   label: string;
   value: T;
-  options: readonly { value: T; label: string }[];
+  options: readonly { value: T; label: string; disabled?: boolean }[];
   onChange: (value: T) => void;
   className?: string;
 }) {
@@ -64,16 +64,17 @@ export function Segmented<T extends string>(p: {
       value={p.value}
       onValueChange={(next) => next && p.onChange(next as T)}
       className={cn(
-        "relative isolate inline-grid h-8 auto-cols-fr grid-flow-col items-center gap-0 rounded-lg border-0 bg-muted p-0.5",
+        "relative isolate inline-grid h-8 auto-cols-fr grid-flow-col items-center gap-0 rounded-lg border border-border bg-muted p-0.5",
         p.className,
       )}
     >
-      <SegmentedControlIndicator className="segmented-indicator absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-md border-0 bg-card shadow-sm not-data-visible:hidden motion-reduce:transition-none" />
+      <SegmentedControlIndicator className="segmented-indicator absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) -z-10 h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-md border border-border/80 bg-card shadow-sm not-data-visible:hidden motion-reduce:transition-none" />
       {p.options.map((o) => (
         <SegmentedControlItem
           key={o.value}
           value={o.value}
-          className="h-7 rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:text-foreground"
+          disabled={o.disabled}
+          className="h-7 rounded-md px-2.5 text-sm font-medium whitespace-nowrap text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:text-foreground data-disabled:pointer-events-none data-disabled:opacity-50"
         >
           {o.label}
         </SegmentedControlItem>

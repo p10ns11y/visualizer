@@ -5,6 +5,7 @@ export { createRunnerNodeEngine } from "./runner-node";
 export {
   DEFAULT_VOICE_SETTINGS,
   VOICE_ENGINES,
+  WEB_SPEECH_PRIVACY_NOTICE,
   loadVoiceSettings,
   saveVoiceSettings,
   summarizeForSpeech,
@@ -17,4 +18,4 @@ export {
   type VoiceRate,
   type VoiceSettings,
 } from "./types";
-export { createWebSpeechEngine } from "./web-speech";
+export { createWebSpeechEngine, isSpeechRecognitionSupported } from "./web-speech";

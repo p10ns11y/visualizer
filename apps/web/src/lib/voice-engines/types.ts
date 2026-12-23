@@ -29,8 +29,11 @@ export type VoiceEngineMeta = {
   label: string;
   shortLabel: string;
   detail: string;
+  privacyNotice?: string;
   mode: "stream" | "clip";
 };
+
+export const WEB_SPEECH_PRIVACY_NOTICE = "Browser speech recognition may send audio to your browser vendor.";
 
 export const VOICE_ENGINES: readonly [VoiceEngineMeta, ...VoiceEngineMeta[]] = [
   {
@@ -38,6 +41,7 @@ export const VOICE_ENGINES: readonly [VoiceEngineMeta, ...VoiceEngineMeta[]] = [
     label: "Browser",
     shortLabel: "Browser",
     detail: "Built-in Web Speech API. Instant, 0 MB download.",
+    privacyNotice: WEB_SPEECH_PRIVACY_NOTICE,
     mode: "stream",
   },
   {

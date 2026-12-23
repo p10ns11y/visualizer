@@ -5,9 +5,10 @@ import { useRunnerSlice } from "@/features/runner";
 import { useSettingsSlice } from "@/features/settings";
 import { useDeviceRole } from "@/lib/media";
 import { AppShell } from "@/shell/AppShell";
+import { ErrorBoundary } from "@/shell/ErrorBoundary";
 import { activeFeature, type AppContext } from "@/shell/registry";
 
-export function App() {
+function AppContent() {
   const role = useDeviceRole();
   const settings = useSettingsSlice();
   const runner = useRunnerSlice();
@@ -40,5 +41,13 @@ export function App() {
     >
       {active?.render?.(ctx)}
     </AppShell>
+  );
+}
+
+export function App() {
+  return (
+    <ErrorBoundary>
+      <AppContent />
+    </ErrorBoundary>
   );
 }

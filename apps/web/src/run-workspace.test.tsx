@@ -2,7 +2,7 @@ import { validateSurface } from "@p10ns11y/sdk";
 import { createAgent } from "@ui-sdk/react/agent";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { PromptBox, RunWorkspace } from "./features/runner/RunWorkspace";
+import { PromptBox, RunWorkspace, HarnessPicker } from "./features/runner/RunWorkspace";
 
 function surface(raw: unknown) {
   const result = validateSurface(raw);
@@ -193,5 +193,14 @@ describe("run workspace", () => {
     expect(names).toMatch(/Run/);
     expect(names).toMatch(/Plain diff/);
     expect(names).toMatch(/Affected area/);
+  });
+
+  it("renders role routing ownership sentences without a leading period before ACP", () => {
+    render(<HarnessPicker cards={[]} onStart={() => {}} />);
+    const visualRow = screen.getByText(/Workflow graph, canvas rendering, and the affected-area diagram/);
+    expect(visualRow.textContent).toBe(
+      "Workflow graph, canvas rendering, and the affected-area diagram. ACP when gemini is on this machine and signed in.",
+    );
+    expect(visualRow.textContent).not.toMatch(/^\.\s*ACP/);
   });
 });

@@ -47,6 +47,14 @@ const CANVASES = [
 export const openHtml = (html: string) =>
   window.open(URL.createObjectURL(new Blob([html], { type: "text/html" })), "_blank", "noopener,noreferrer");
 
+function formatOwnership(owns: string, transport?: string): string {
+  return [owns, transport]
+    .map((part) => part?.trim().replace(/\.+$/, "") ?? "")
+    .filter(Boolean)
+    .join(". ")
+    .replace(/([^.])$/, "$1.");
+}
+
 export function HarnessPicker({ cards, onStart }: { cards: readonly HarnessCard[]; onStart: (id: string) => void }) {
   const body = (c: HarnessCard, click: boolean) => (
     <>
@@ -110,10 +118,7 @@ export function HarnessPicker({ cards, onStart }: { cards: readonly HarnessCard[
               <tr key={row.role} className="border-t align-top">
                 <th className="py-2 pr-3 font-medium">{ROLE_NAME[row.role]}</th>
                 <td className="py-2 pr-3">{row.targetLabel}</td>
-                <td className="py-2 text-muted-foreground">
-                  {row.owns}
-                  {row.transport ? `. ${row.transport}.` : ""}
-                </td>
+                <td className="py-2 text-muted-foreground">{formatOwnership(row.owns, row.transport)}</td>
               </tr>
             ))}
           </tbody>

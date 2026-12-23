@@ -280,13 +280,13 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
           </section>
         ) : null}
         {state.flow === "handedOff" && exported ? (
-          <section className="grid gap-4" aria-label="Handoff">
+          <section className="grid min-w-0 gap-4" aria-label="Handoff">
             <h2 className="type-display text-2xl">Handed off</h2>
             <HandoffSummary handoff={exported.handoff} />
-            <details className="text-sm">
+            <details className="min-w-0 text-sm">
               <summary className="cursor-pointer font-medium">View JSON</summary>
-              <div className="pt-2">
-                <pre className="max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5">
+              <div className="min-w-0 pt-2">
+                <pre className="max-h-80 w-full min-w-0 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-words">
                   {pretty(exported.json)}
                 </pre>
               </div>

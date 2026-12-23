@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { accessSync, constants, statSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import {
   ROLE_ASSIGNMENTS,
   STEP_LABEL,
@@ -534,18 +535,47 @@ export function machineAlias(value: string | undefined): MachineAlias | undefine
   return undefined;
 }
 
+export function commandExists(
+  name: string,
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): boolean {
+  if (!/^[A-Za-z0-9._+-]+$/.test(name)) return false;
+  const pathValue = env.PATH ?? env.Path ?? "";
+  if (!pathValue) return false;
+  const sep = platform === "win32" ? ";" : delimiter;
+  const exts =
+    platform === "win32"
+      ? (env.PATHEXT ?? ".EXE;.CMD;.BAT;.COM")
+          .split(";")
+          .map((ext) => ext.trim())
+          .filter(Boolean)
+      : [""];
+
+  for (const dir of pathValue.split(sep)) {
+    if (!dir) continue;
+    for (const ext of exts) {
+      const candidate =
+        platform === "win32" && !name.toLowerCase().endsWith(ext.toLowerCase())
+          ? join(dir, `${name}${ext}`)
+          : join(dir, name);
+      try {
+        if (!statSync(candidate).isFile()) continue;
+        if (platform !== "win32") accessSync(candidate, constants.X_OK);
+        return true;
+      } catch {
+        continue;
+      }
+    }
+  }
+  return false;
+}
+
 export function processProbe(env: NodeJS.ProcessEnv = process.env): HarnessProbe {
   return {
     machine: machineAlias(env.VISUALIZER_MACHINE),
     command(name: string) {
-      if (!/^[A-Za-z0-9._+-]+$/.test(name)) return false;
-      const result = spawnSync("command", ["-v", name], {
-        encoding: "utf8",
-        shell: true,
-        timeout: 1500,
-        stdio: ["ignore", "pipe", "ignore"],
-      });
-      return result.status === 0;
+      return commandExists(name, env);
     },
     signIn: (agent) => checkSignIn(agent),
   };
