@@ -1,0 +1,32 @@
+{
+  "answers": {
+    "hold": "nothing",
+    "reach": "page",
+    "what": "website",
+    "who": "public"
+  },
+  "design": {
+    "settled": []
+  },
+  "model": "unset",
+  "open": [],
+  "sheets": [
+    {
+      "id": "system",
+      "items": [
+        {
+          "id": "item-1",
+          "kind": "note",
+          "sheet": "system",
+          "text": "Static pages",
+          "x": 120,
+          "y": 80
+        }
+      ],
+      "kind": "system",
+      "title": "System"
+    }
+  ],
+  "template": "website",
+  "tools": []
+}

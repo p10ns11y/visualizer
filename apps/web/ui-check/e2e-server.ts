@@ -1,0 +1,111 @@
+import { createReadStream, existsSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { extname, join, normalize, resolve, sep } from "node:path";
+import {
+  ACP_SESSION,
+  HARNESS_IDS,
+  HARNESS_TARGETS,
+  ReplayAdapter,
+  checkRequest,
+  createRunnerRoutes,
+  type AdapterFactory,
+  type HarnessCard,
+} from "@p10ns11y/runner";
+
+const INSTALLED_ID = "grok-4-7";
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".svg": "image/svg+xml",
+  ".woff2": "font/woff2",
+  ".png": "image/png",
+};
+
+function header(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value;
+}
+
+function readFlag(argv: string[], name: string): string | undefined {
+  const index = argv.indexOf(name);
+  if (index === -1) return undefined;
+  return argv[index + 1];
+}
+
+function replayFactory(): AdapterFactory {
+  return () => new ReplayAdapter([...ACP_SESSION]);
+}
+
+function harnessCards(): HarnessCard[] {
+  return HARNESS_TARGETS.map((target) =>
+    target.id === INSTALLED_ID
+      ? {
+          ...target,
+          reach: "installed",
+          reason: "Installed. It does not say whether you are signed in until it runs.",
+        }
+      : { ...target, reach: "missing", reason: "Not installed on this machine." },
+  );
+}
+
+function serveFile(root: string, pathname: string, method: string, response: import("node:http").ServerResponse): void {
+  const relative = normalize(decodeURIComponent(pathname)).replace(/^(\.\.[/\\])+/, "");
+  const file = resolve(root, relative === "/" ? "index.html" : relative.slice(1));
+  const rootPrefix = root.endsWith(sep) ? root : root + sep;
+  const found = file.startsWith(rootPrefix) && existsSync(file) && statSync(file).isFile();
+  const target = found ? file : join(root, "index.html");
+  response.writeHead(200, {
+    "content-type": found ? (TYPES[extname(file)] ?? "application/octet-stream") : TYPES[".html"],
+  });
+  if (method === "HEAD") {
+    response.end();
+    return;
+  }
+  createReadStream(target).pipe(response);
+}
+
+const argv = process.argv.slice(2);
+const port = Number(readFlag(argv, "--port") ?? 4319);
+const root = resolve(readFlag(argv, "--root") ?? join(process.cwd(), "dist"));
+const replay = replayFactory();
+const agents: Record<string, AdapterFactory> = {
+  replay,
+  claude: replay,
+  grok: replay,
+  gemini: replay,
+};
+for (const id of HARNESS_IDS) agents[id] = replay;
+
+const routes = createRunnerRoutes(agents, (entry) => process.stderr.write(`${JSON.stringify(entry)}\n`), {
+  harnesses: async () => harnessCards(),
+  store: {
+    examplesPath: resolve(process.cwd(), "src/features/board/data/examples.json"),
+    appsPath: resolve(process.cwd(), "../../design/examples"),
+  },
+});
+
+const server = createServer(async (request, response) => {
+  const verdict = checkRequest(
+    {
+      method: request.method ?? "GET",
+      host: header(request.headers.host),
+      origin: header(request.headers.origin),
+      fetchSite: header(request.headers["sec-fetch-site"]),
+      contentType: header(request.headers["content-type"]),
+    },
+    port,
+  );
+  if (!verdict.ok) {
+    response.writeHead(verdict.status, { "content-type": "text/plain" });
+    response.end(verdict.reason);
+    return;
+  }
+  const url = new URL(request.url ?? "/", "http://127.0.0.1");
+  if (await routes.handle(request, response, url.pathname)) return;
+  serveFile(root, url.pathname, request.method ?? "GET", response);
+});
+
+server.listen(port, "127.0.0.1", () => {
+  process.stdout.write(`Visualizer e2e harness is on http://127.0.0.1:${port}\n`);
+});

@@ -8,7 +8,8 @@
     "build": "tsc --noEmit && vp build",
     "test": "vp test run",
     "typecheck": "tsc --noEmit",
-    "check:ui": "playwright test"
+    "check:ui": "playwright test",
+    "test:e2e": "playwright test --config playwright.e2e.config.ts"
   },
   "dependencies": {
     "@excalidraw/excalidraw": "0.18.1",
