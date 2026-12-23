@@ -11,6 +11,7 @@ import {
   sheetIds,
   validateArchifyLiteSpec,
   type ArchifyLiteSpec,
+  type HandoffExtras,
   type Snapshot,
 } from "@p10ns11y/sdk";
 import { fetchElyxDiagnostics, fetchElyxTokens, fetchElyxTree, findElyxLayers } from "./elyxClient";
@@ -40,6 +41,7 @@ export type ElyxInspectRequest = {
 
 export type BoardBridge = {
   read: () => Snapshot;
+  handoffExtras?: () => HandoffExtras;
   apply: (next: Snapshot, previous: Snapshot, said: string) => void;
   ask: (sentence: string, signal?: AbortSignal) => Promise<boolean>;
   renderDiagram?: (spec: ArchifyLiteSpec, sheet: string, target: DiagramRenderTarget) => void;
@@ -98,7 +100,7 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
       description: "Read the board's handoff and the questions still open. Changes nothing.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
-      execute: async () => handoffOf(bridge.read()),
+      execute: async () => handoffOf(bridge.read(), bridge.handoffExtras?.()),
     },
     {
       name: "board_route_decision",

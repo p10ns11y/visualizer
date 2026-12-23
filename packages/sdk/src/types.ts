@@ -1,3 +1,4 @@
+import type { ArchifyLiteSpec } from "./archify-lite";
 import type { AppType, QuestionId } from "./catalog";
 
 export type Actor = "human" | "agent";
@@ -73,6 +74,7 @@ export type Snapshot = {
   exampleKey?: string;
   // Pictures placed on the canvas, by file id, as data URLs.
   files: Record<string, BoardFile>;
+  diagramSpecs?: Record<string, ArchifyLiteSpec>;
 };
 
 export type BoardFile = { mimeType: string; dataURL: string };

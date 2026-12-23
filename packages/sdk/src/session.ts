@@ -1,5 +1,6 @@
 import { parse } from "@adaptate/core/result";
 import { z } from "zod";
+import { validateArchifyLiteSpec, type ArchifyLiteSpec } from "./archify-lite";
 import { APP_TYPES } from "./catalog";
 import { commitBoard, viewPersisted } from "./machine";
 import { emptySnapshot, type Snapshot } from "./types";
@@ -65,7 +66,17 @@ export const SnapshotSchema = z.object({
     .regex(/^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$/)
     .refine((value) => !value.includes(".."))
     .optional(),
+  diagramSpecs: z.record(z.string(), z.unknown()).optional(),
 });
+
+export function diagramSpecsOf(raw: unknown): Record<string, ArchifyLiteSpec> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: Record<string, ArchifyLiteSpec> = {};
+  for (const [sheet, spec] of Object.entries(raw as Record<string, unknown>)) {
+    if (validateArchifyLiteSpec(spec).ok) out[sheet] = spec as ArchifyLiteSpec;
+  }
+  return out;
+}
 
 export const SESSION_KEY = "visualizer:state:v1";
 
@@ -77,6 +88,7 @@ export function restoreSession(raw: unknown): Snapshot | undefined {
       ...emptySnapshot(),
       ...value,
       attachments: value.attachments.map((file) => ({ ...file, lost: true })),
+      diagramSpecs: diagramSpecsOf(value.diagramSpecs),
     };
     return commitBoard(snapshot, snapshot);
   }

@@ -1,4 +1,4 @@
-import { startPhase } from "@p10ns11y/sdk";
+import { startPhase, type HandoffExtras } from "@p10ns11y/sdk";
 import { Fragment } from "react";
 import { useBoardSlice } from "@/features/board";
 import { useRunnerSlice } from "@/features/runner";
@@ -24,7 +24,11 @@ function AppContent() {
     role,
     appearance: settings.appearance,
     openHarness: runner.openHarness,
-    renderAgent: (p) => runner.renderPanel(board.state, role, board.onBoard, p),
+    renderAgent: (p) =>
+      runner.renderPanel(board.state, role, board.onBoard, p, {
+        system: board.diagramSpecs.system,
+        elyx: board.elyxFile ? { file: board.elyxFile, ...(board.elyxRef ? { ref: board.elyxRef } : {}) } : undefined,
+      } satisfies HandoffExtras),
   };
 
   const features = [runner.feature, board.feature, settings.feature].sort((a, b) => a.order - b.order);

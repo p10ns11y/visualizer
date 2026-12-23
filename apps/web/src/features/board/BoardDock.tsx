@@ -8,11 +8,25 @@ import { decisionSurfaceOf, dispatchToLocalLlm, evaluateDecision } from "@/lib/l
 import { useMedia, useNarrow } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import type { RouteLayer } from "@/lib/voice-engines";
-import { Badge, Button, FileInput, Textarea, createTokenInputController } from "@/ui";
+import { Alert, AlertDescription, Badge, Button, FileInput, Textarea, createTokenInputController } from "@/ui";
 import { BoardBox, boxText, commandToken, routeOf, sheetLabel, type BoardCommand } from "./BoardBox";
 import type { BoardState } from "./index";
 
 const accepted = (f: File) => /\.(md|json|pdf)$/i.test(f.name) || /^(text|image|audio)\//.test(f.type);
+
+export function promptFromDecisionSurface(surface: Surface): string {
+  for (const node of surface.nodes) {
+    if (node.component === "Approval" && typeof node.props.detail === "string") {
+      const cut = node.props.detail.split(" — ")[0]?.trim() ?? "";
+      if (cut) return cut;
+    }
+  }
+  return "";
+}
+
+export function allowRouteText(draft: string, pending: string, surface: Surface | undefined): string {
+  return draft.trim() || pending.trim() || (surface ? promptFromDecisionSurface(surface) : "");
+}
 const SHEET_LABEL: Record<string, string> = { app: "App", system: "System", connections: "Connections" };
 const sheetName = (s: Snapshot) =>
   SHEET_LABEL[s.activeSheet] ?? s.freehand.find((i) => i.id === s.activeSheet)?.title ?? "this sheet";
@@ -75,10 +89,12 @@ export function BoardDock({
   board,
   studio,
   onAdvance,
+  seedDecision,
 }: {
   board: BoardState;
   studio: boolean;
   onAdvance: (text: string) => void;
+  seedDecision?: { surface: Surface; pending: string };
 }) {
   const {
     state,
@@ -99,7 +115,9 @@ export function BoardDock({
   const compact = useMedia("(max-width: 389px)");
   const [draft, setDraft] = useState("");
   const [voiceOpen, setVoiceOpen] = useState(false);
-  const [decisionSurface, setDecisionSurface] = useState<Surface | undefined>();
+  const [decisionSurface, setDecisionSurface] = useState<Surface | undefined>(seedDecision?.surface);
+  const [pendingDecisionText, setPendingDecisionText] = useState(seedDecision?.pending ?? "");
+  const [allowHint, setAllowHint] = useState("");
   const [box] = useState(createTokenInputController);
   const [menuBox, setMenuBox] = useState<CSSProperties>({});
   const [undoRef, fileRef, plusRef, menuRef, talkRef] = [
@@ -169,11 +187,15 @@ export function BoardDock({
     if (!clean) return;
     if (layer === "decision") {
       const result = await evaluateDecision(clean);
+      setPendingDecisionText(clean);
+      setAllowHint("");
       setDecisionSurface(decisionSurfaceOf(clean, result));
       setStatus(`${result.verdict}: ${result.reason}`);
       return;
     }
     setDecisionSurface(undefined);
+    setPendingDecisionText("");
+    setAllowHint("");
     if (layer === "llm") {
       setStatus("Sending to local ACP agent…");
       const res = await dispatchToLocalLlm(clean);
@@ -272,17 +294,33 @@ export function BoardDock({
         ))}
       </div>
       {decisionSurface ? (
-        <div className="rounded-xl border border-border bg-card p-3 shadow-xs">
+        <div className="grid gap-2 rounded-xl border border-border bg-card p-3 shadow-xs">
           <SurfaceView
             surface={decisionSurface}
             onAction={(action) => {
-              setDecisionSurface(undefined);
-              if (action.name === "approve" && action.context.allow === true && draft.trim()) {
-                void routeThroughLayer(draft, "llm");
+              if (action.name === "approve" && action.context.allow === true) {
+                const text = allowRouteText(draft, pendingDecisionText, decisionSurface);
+                if (!text) {
+                  setAllowHint("Nothing to send. Write or speak a prompt, then Allow.");
+                  return;
+                }
+                setDecisionSurface(undefined);
+                setPendingDecisionText("");
+                setAllowHint("");
+                void routeThroughLayer(text, "llm");
                 setDraft("");
+                return;
               }
+              setDecisionSurface(undefined);
+              setPendingDecisionText("");
+              setAllowHint("");
             }}
           />
+          {allowHint ? (
+            <Alert>
+              <AlertDescription>{allowHint}</AlertDescription>
+            </Alert>
+          ) : null}
         </div>
       ) : null}
       <VoiceDock

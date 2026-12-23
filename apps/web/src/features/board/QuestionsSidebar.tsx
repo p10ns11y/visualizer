@@ -119,9 +119,10 @@ type Props = {
   onCopy: (text: string) => void;
   onDownload: (filename: string, text: string) => void;
   onClose?: () => void;
+  handoffExtras?: S.HandoffExtras;
 };
 
-export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, onClose }: Props) {
+export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, onClose, handoffExtras }: Props) {
   const count = S.progress(state);
   const open = S.openIds(state);
   const qId = state.flow === "composing" ? S.nextQuestion(state) : undefined;
@@ -131,7 +132,8 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
     S.QUESTION_IDS.find((id) => state.suggestions[id]) ??
     (state.suggestions.auth ? "auth" : Object.keys(state.suggestions)[0]);
   const pending = card ? state.suggestions[card] : undefined;
-  const exported = state.flow === "reviewing" || state.flow === "handedOff" ? S.handoffOf(state) : undefined;
+  const exported =
+    state.flow === "reviewing" || state.flow === "handedOff" ? S.handoffOf(state, handoffExtras) : undefined;
   const decisionOf = (id: string) => state.decisions.find((d) => d.card === id)?.choice ?? null;
   const wordsDone = (id: S.QuestionId, t: string) => {
     const w = S.applyWords(state, id, t);

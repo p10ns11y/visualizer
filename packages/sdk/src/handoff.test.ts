@@ -1,12 +1,23 @@
 import { createHash } from "node:crypto";
+import fc from "fast-check";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { matchedType, orderedTypes } from "./catalog";
 import { createVisualizer, handoffOf, runPrompt } from "./apply";
-import { exportHandoff, hashMaterial } from "./handoff";
+import type { ArchifyLiteSpec } from "./archify-lite";
+import { canonical, exportHandoff, hashMaterial } from "./handoff";
 import { boardMachine, stepMachine } from "./machine";
 import { openIds, progress, startPhase } from "./phase";
 import { restoreSession } from "./session";
 import { emptySnapshot } from "./types";
+
+const systemSpec = (title: string): ArchifyLiteSpec => ({
+  version: 1,
+  id: "system-board",
+  title,
+  type: "architecture",
+  nodes: [{ id: "web", label: "Web", role: "frontend" }],
+  edges: [],
+});
 
 function sha(value: string): string {
   return createHash("sha256").update(value).digest("hex");
@@ -196,5 +207,77 @@ describe("handoff", () => {
     expect(openIds(visualizer.getState())).toContain("auth");
     visualizer.decide("auth", "email");
     expect(openIds(visualizer.getState())).not.toContain("auth");
+  });
+
+  it("keeps prompt text, attachment metadata, the System spec, and the Elyx file ref", () => {
+    const state = {
+      ...emptySnapshot(),
+      text: "  bakery orders  ",
+      attachments: [
+        { name: "notes.md", type: "text/markdown", size: 12, lost: false },
+        { name: "menu.pdf", type: "application/pdf", size: 40, lost: true },
+      ],
+      diagramSpecs: { system: systemSpec("Orders") },
+    };
+    const first = exportHandoff(state, [], { elyx: { file: "design/screens/landing.elyx", ref: "hero" } });
+    const second = exportHandoff(state, [], { elyx: { file: "design/screens/landing.elyx", ref: "hero" } });
+    expect(canonical(first)).toBe(canonical(second));
+    expect(first.text).toBe("bakery orders");
+    expect(first.attachments).toEqual([
+      { name: "menu.pdf", type: "application/pdf", size: 40, lost: true },
+      { name: "notes.md", type: "text/markdown", size: 12 },
+    ]);
+    expect(first.system?.title).toBe("Orders");
+    expect(first.elyx).toEqual({ file: "design/screens/landing.elyx", ref: "hero" });
+    expect(exportHandoff({ ...emptySnapshot(), text: "   " }, []).text).toBeUndefined();
+  });
+
+  it("stays byte-identical and keeps extras across generated boards", () => {
+    fc.assert(
+      fc.property(
+        fc.string(),
+        fc.array(
+          fc.record({
+            name: fc.string({ minLength: 1, maxLength: 12 }),
+            type: fc.constantFrom("text/plain", "application/pdf"),
+            size: fc.integer({ min: 0, max: 99 }),
+            lost: fc.boolean(),
+          }),
+          { maxLength: 4 },
+        ),
+        fc.boolean(),
+        fc.boolean(),
+        (text, attachments, withSystem, withElyx) => {
+          const state = { ...emptySnapshot(), text, attachments };
+          const extras = {
+            ...(withSystem ? { system: systemSpec("Generated") } : {}),
+            ...(withElyx ? { elyx: { file: "design/screens/landing.elyx" } } : {}),
+          };
+          const a = canonical(exportHandoff(state, [], extras));
+          const b = canonical(exportHandoff(state, [], extras));
+          if (a !== b) return false;
+          const handoff = exportHandoff(state, [], extras);
+          if (text.trim() && handoff.text !== text.trim()) return false;
+          if (!text.trim() && handoff.text !== undefined) return false;
+          if (attachments.length > 0 && (handoff.attachments?.length ?? 0) !== attachments.length) return false;
+          if (withSystem && handoff.system?.title !== "Generated") return false;
+          if (withElyx && handoff.elyx?.file !== "design/screens/landing.elyx") return false;
+          return JSON.stringify(handoff.attachments ?? []).includes("data:") === false;
+        },
+      ),
+    );
+  });
+
+  it("restores diagram specs and defaults missing specs to an empty map", () => {
+    const saved = {
+      ...emptySnapshot(),
+      type: "website" as const,
+      diagramSpecs: { system: systemSpec("Kept") },
+    };
+    expect(restoreSession(saved)?.diagramSpecs?.system?.title).toBe("Kept");
+    const older = { ...emptySnapshot(), type: "website" as const };
+    expect(restoreSession(older)?.diagramSpecs).toEqual({});
+    const written = restoreSession({ ...saved, diagramSpecs: { system: { nope: true } } });
+    expect(written?.diagramSpecs).toEqual({});
   });
 });

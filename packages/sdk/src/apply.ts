@@ -1,7 +1,7 @@
 import { parse } from "@adaptate/core/result";
 import { z } from "zod";
 import { gapById, isAppType, isQuestionId, questionChoice, type QuestionId } from "./catalog";
-import { canonical, exportHandoff, skeletonHtml } from "./handoff";
+import { canonical, exportHandoff, skeletonHtml, type HandoffExtras } from "./handoff";
 import { commitBoard, sendBoard, type MachineEvent } from "./machine";
 import { openIds } from "./phase";
 import { emptySnapshot, type Actor, type SheetItem, type Snapshot } from "./types";
@@ -282,14 +282,17 @@ export function applyRemoveSheet(state: Snapshot, sheetId: string): ApplyResult 
   return { state: kept(state, { ...state, freehand, items, activeSheet }) };
 }
 
-export function handoffOf(state: Snapshot): {
+export function handoffOf(
+  state: Snapshot,
+  extras?: HandoffExtras,
+): {
   handoff: ReturnType<typeof exportHandoff>;
   open: string[];
   json: string;
   skeleton: string;
 } {
   const open = openIds(state);
-  const handoff = exportHandoff(state, open);
+  const handoff = exportHandoff(state, open, extras);
   return { handoff, open, json: canonical(handoff), skeleton: skeletonHtml(state, open) };
 }
 
