@@ -429,6 +429,14 @@ describe("env tie-break", () => {
     expect(tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: "file:///tmp/tie" }, fetchImpl)).toBe(noTieBreak);
     expect(tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: "not a url" }, fetchImpl)).toBe(noTieBreak);
     expect(tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: "https://tie.example/vote" }, fetchImpl)).toBe(noTieBreak);
+    expect(tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: "http://127.example.com/vote" }, fetchImpl)).toBe(noTieBreak);
+    expect(
+      await classify(input(), tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: "http://127.example.com/vote" }, fetchImpl)),
+    ).toEqual({
+      verdict: "ask",
+      lane: "human",
+      reason: "No rule decides this, so a person has to allow it.",
+    });
     expect(await classify(input(), tieBreakFromEnv({}, fetchImpl))).toEqual({
       verdict: "ask",
       lane: "human",
@@ -503,6 +511,7 @@ describe("env tie-break", () => {
   it("uses a high-confidence non-irreversible env vote and records the SI lane", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async (_url, init) => {
       expect(init?.method).toBe("POST");
+      expect(init?.redirect).toBe("manual");
       expect(JSON.parse(typeof init?.body === "string" ? init.body : "")).toMatchObject({
         title: "Inspect notes",
         kind: "edit",

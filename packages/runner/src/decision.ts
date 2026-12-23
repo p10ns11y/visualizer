@@ -43,9 +43,12 @@ export type TieBreakEnv = {
   VISUALIZER_TIEBREAK_TIMEOUT_MS?: string;
 };
 
+const LOOPBACK_V4 =
+  /^127\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/;
+
 function loopbackHost(hostname: string): boolean {
   const host = hostname.replace(/^\[|\]$/g, "").toLowerCase();
-  return host === "localhost" || host === "::1" || host === "127.0.0.1" || host.startsWith("127.");
+  return host === "localhost" || host === "::1" || LOOPBACK_V4.test(host);
 }
 
 function tieBreakUrl(raw: string | undefined, allowRemote: boolean): URL | undefined {
@@ -89,6 +92,7 @@ export function tieBreakFromEnv(env: TieBreakEnv = process.env, fetchImpl: typeo
         method: "POST",
         headers,
         body: JSON.stringify(input),
+        redirect: "manual",
         signal: AbortSignal.timeout(wait),
       });
       if (!response.ok) return undefined;
