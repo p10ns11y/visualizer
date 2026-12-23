@@ -565,7 +565,9 @@ export function BoardView({
                         ? "Offline"
                         : board.storePhase === "loading"
                           ? "Loading"
-                          : "Saved"}
+                          : board.storePhase === "unsaved"
+                            ? "Unsaved"
+                            : "Saved"}
                   </UI.MonoLabel>
                 )}
               </div>

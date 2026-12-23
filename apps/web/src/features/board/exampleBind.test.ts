@@ -4,6 +4,7 @@ import {
   elyxScreenForBoard,
   exampleKeyForBoard,
   examplePreviewPath,
+  keepChosenElyxFile,
   withExampleKey,
   workedExampleForBoard,
 } from "./exampleBind";
@@ -46,5 +47,13 @@ describe("example bind", () => {
     expect(examplePreviewPath(edited)).toBe("/runner/examples/kiln");
     expect(elyxScreenForBoard(files, edited)).toBe("design/screens/landing.elyx");
     expect(withExampleKey({ ...emptySnapshot(), type: kiln.type, text: kiln.idea }).exampleKey).toBe("kiln");
+  });
+
+  it("keeps a chosen Elyx file after the board prompt changes", () => {
+    const kiln = WORKED_EXAMPLES.find((example) => example.key === "kiln");
+    if (!kiln) throw new Error("Kiln example missing");
+    const edited = { ...emptySnapshot(), type: kiln.type, text: "Kiln studio, edited.", exampleKey: "kiln" };
+    expect(keepChosenElyxFile("design/screens/monthbook.elyx", files, edited)).toBe("design/screens/monthbook.elyx");
+    expect(keepChosenElyxFile("design/screens/missing.elyx", files, edited)).toBe("design/screens/landing.elyx");
   });
 });

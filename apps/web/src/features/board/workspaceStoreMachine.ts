@@ -36,8 +36,15 @@ export const workspaceStoreMachine = setup({
     saving: {
       on: {
         SAVED: { target: "ready" },
-        SAVE_FAILED: { target: "ready" },
+        SAVE_FAILED: { target: "unsaved" },
         SAVE: { target: "saving" },
+      },
+    },
+    unsaved: {
+      on: {
+        SAVE: { target: "saving" },
+        SAVED: { target: "ready" },
+        OFFLINE: { target: "offline" },
       },
     },
     offline: {

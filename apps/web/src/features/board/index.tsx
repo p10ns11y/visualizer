@@ -46,7 +46,7 @@ import { BoardView } from "./BoardView";
 import { boardSessionMachine } from "./boardSessionMachine";
 import { designFaceMachine } from "./designFaceMachine";
 import { diagramCanvasMachine } from "./diagramCanvasMachine";
-import { elyxScreenForBoard, examplePreviewPath, withExampleKey } from "./exampleBind";
+import { elyxScreenForBoard, examplePreviewPath, keepChosenElyxFile, withExampleKey } from "./exampleBind";
 import { webMcpAskMachine } from "./webMcpAskMachine";
 import { workspaceStoreMachine } from "./workspaceStoreMachine";
 import { workspaceUiMachine } from "./workspaceUiMachine";
@@ -107,7 +107,7 @@ export type BoardState = {
   designFace: "design" | "preview";
   setDesignFace: (face: "design" | "preview") => void;
   previewPath: string | undefined;
-  storePhase: "loading" | "ready" | "saving" | "offline";
+  storePhase: "loading" | "ready" | "saving" | "unsaved" | "offline";
 };
 
 const STAGE: Record<Phase | Flow, string> = {
@@ -148,12 +148,18 @@ export function useBoardSlice() {
   const [elyxRef, setElyxRef] = useState<string | undefined>(undefined);
   const [elyxTheme, setElyxTheme] = useState<"light" | "dark" | undefined>(undefined);
   const elyxProbedRef = useRef(false);
+  const elyxChosenRef = useRef(false);
+  const elyxBindRef = useRef("");
+  const elyxFilesRef = useRef(elyxStatus.files);
+  elyxFilesRef.current = elyxStatus.files;
   const [diskReady, setDiskReady] = useState(false);
-  const [storePhase, setStorePhase] = useState<"loading" | "ready" | "saving" | "offline">("loading");
+  const [storePhase, setStorePhase] = useState<"loading" | "ready" | "saving" | "unsaved" | "offline">("loading");
   const diskEpoch = useRef(0);
   const forgotten = useRef(new Set<string>());
   const [agentAsk, setAgentAsk] = useState<{ sentence: string; answer: (yes: boolean) => void } | null>(null);
   const [projects, setProjects] = useState<Project[]>(boot.projects);
+  const projectsRef = useRef(projects);
+  projectsRef.current = projects;
   const [projectId, setProjectId] = useState<string | undefined>(boot.projectId);
   const projectIdRef = useRef(projectId);
   projectIdRef.current = projectId;
@@ -175,7 +181,8 @@ export function useBoardSlice() {
     const actor = storeActor.current;
     const sync = () => {
       const value = actor.getSnapshot().value;
-      if (value === "loading" || value === "ready" || value === "saving" || value === "offline") setStorePhase(value);
+      if (value === "loading" || value === "ready" || value === "saving" || value === "unsaved" || value === "offline")
+        setStorePhase(value);
     };
     sync();
     const sub = actor.subscribe(sync);
@@ -337,15 +344,25 @@ export function useBoardSlice() {
   }, [state.type]);
 
   const elyxBind = `${projectId ?? ""}:${state.exampleKey ?? ""}:${state.type ?? ""}`;
+  const elyxReady = elyxStatus.status === "ready";
+  const elyxFilesKey = (elyxStatus.files ?? []).join("\0");
   useEffect(() => {
+    if (elyxBindRef.current !== elyxBind) {
+      elyxBindRef.current = elyxBind;
+      elyxChosenRef.current = false;
+    }
     if (!stateRef.current.type) {
       setElyxFile("");
       return;
     }
-    if (elyxStatus.status === "ready" && elyxStatus.files && elyxStatus.files.length > 0) {
-      setElyxFile(elyxScreenForBoard(elyxStatus.files, stateRef.current));
-    }
-  }, [elyxBind, elyxStatus]);
+    const files = elyxFilesRef.current ?? [];
+    if (!elyxReady || files.length === 0) return;
+    setElyxFile((cur) =>
+      elyxChosenRef.current
+        ? keepChosenElyxFile(cur, files, stateRef.current)
+        : elyxScreenForBoard(files, stateRef.current),
+    );
+  }, [elyxBind, elyxReady, elyxFilesKey]);
 
   useEffect(
     () =>
@@ -385,14 +402,16 @@ export function useBoardSlice() {
           }
         },
         renderElyx: ({ file, ref, theme }) => {
+          elyxChosenRef.current = true;
           setElyxFile(file);
           setElyxRef(ref);
           setElyxTheme(theme);
-          setElyxStatus((cur) =>
-            cur.status === "ready"
-              ? { ...cur, files: cur.files?.includes(file) ? cur.files : [...(cur.files ?? []), file] }
-              : { status: "ready", files: [file] },
-          );
+          setElyxStatus((cur) => {
+            if (cur.status === "ready" && cur.files?.includes(file)) return cur;
+            return cur.status === "ready"
+              ? { ...cur, files: [...(cur.files ?? []), file] }
+              : { status: "ready", files: [file] };
+          });
           const before = stateRef.current;
           if (before.activeSheet !== "app") {
             const switched = applySheet(before, "app");
@@ -437,18 +456,15 @@ export function useBoardSlice() {
       storeActor.current.send({ type: "HYDRATED" });
       if (epoch !== diskEpoch.current) return;
       if (disk.projects.length > 0) {
-        let merged: Project[] | undefined;
-        setProjects((list) => {
-          const byId = new Map(list.map((project) => [project.id, project]));
-          for (const project of disk.projects) {
-            if (forgotten.current.has(project.id)) continue;
-            const current = byId.get(project.id);
-            if (!current || project.updatedAt >= current.updatedAt) byId.set(project.id, project);
-          }
-          merged = [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 40);
-          return merged;
-        });
-        if (merged) saveProjects(localStorage, merged);
+        const byId = new Map(projectsRef.current.map((project) => [project.id, project]));
+        for (const project of disk.projects) {
+          if (forgotten.current.has(project.id)) continue;
+          const current = byId.get(project.id);
+          if (!current || project.updatedAt >= current.updatedAt) byId.set(project.id, project);
+        }
+        const merged = [...byId.values()].sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 40);
+        setProjects(merged);
+        saveProjects(localStorage, merged);
       }
       if (!stateRef.current.type && disk.snapshot?.type && epoch === diskEpoch.current) {
         if (disk.currentId) {
@@ -562,6 +578,7 @@ export function useBoardSlice() {
     diagramActor.current.send({ type: "RESET" });
     setProjectId(undefined);
     setState(emptySnapshot());
+    elyxChosenRef.current = false;
     setElyxFile("");
     designFaceActor.current.send({ type: "RESET" });
     saveCurrentId(undefined);
@@ -629,7 +646,10 @@ export function useBoardSlice() {
     elyxFile,
     elyxRef,
     elyxTheme,
-    setElyxFile,
+    setElyxFile: (file) => {
+      elyxChosenRef.current = Boolean(file);
+      setElyxFile(file);
+    },
     designFace: designFaceActor.current.getSnapshot().matches("preview") ? "preview" : "design",
     setDesignFace: (face) => {
       designFaceActor.current.send({ type: face === "preview" ? "SHOW_PREVIEW" : "SHOW_DESIGN" });

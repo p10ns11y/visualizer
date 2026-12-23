@@ -13,6 +13,12 @@ describe("workspaceStoreMachine", () => {
     expect(actor.getSnapshot().value).toBe("saving");
     actor.send({ type: "SAVED" });
     expect(actor.getSnapshot().value).toBe("ready");
+    actor.send({ type: "SAVE" });
+    actor.send({ type: "SAVE_FAILED" });
+    expect(actor.getSnapshot().value).toBe("unsaved");
+    actor.send({ type: "SAVE" });
+    actor.send({ type: "SAVED" });
+    expect(actor.getSnapshot().value).toBe("ready");
     actor.send({ type: "OFFLINE" });
     expect(actor.getSnapshot().value).toBe("offline");
     actor.send({ type: "SAVE" });

@@ -53,6 +53,15 @@ export function examplePreviewPath(state: Pick<Snapshot, "text" | "type" | "exam
   return key ? `/runner/examples/${key}` : undefined;
 }
 
+export function keepChosenElyxFile(
+  chosen: string,
+  files: readonly string[],
+  state: Pick<Snapshot, "text" | "type" | "exampleKey">,
+): string {
+  if (chosen && files.includes(chosen)) return chosen;
+  return elyxScreenForBoard(files, state);
+}
+
 export function withExampleKey(snapshot: Snapshot): Snapshot {
   if (snapshot.exampleKey) return snapshot;
   const key = exampleKeyForBoard(snapshot);
