@@ -577,8 +577,13 @@ export function RunnerPanel({
           </div>
         )}
         <div className="flex flex-wrap items-center justify-end gap-2 pt-1 empty:hidden">
-          {phase === "ready" && !selected ? (
-            <Button onClick={() => void act("/runner/prompt", { text: handoff, images })}>Send the handoff</Button>
+          {phase === "ready" ? (
+            <Button
+              variant={selected ? "outline" : "default"}
+              onClick={() => void act("/runner/prompt", { text: handoff, images })}
+            >
+              Send the handoff
+            </Button>
           ) : null}
           {phase === "running" || phase === "asking" ? (
             <Button

@@ -8,10 +8,24 @@ import {
   type Surface,
   type WorkflowStep,
 } from "@p10ns11y/sdk";
-import { MicIcon } from "lucide-react";
+import { MicIcon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type Ref } from "react";
 import { cn } from "@/lib/utils";
-import { Badge, Button, Field, FieldLabel, Segmented, SwitchField, Textarea } from "@/ui";
+import {
+  Badge,
+  Button,
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  Field,
+  FieldLabel,
+  Segmented,
+  SwitchField,
+  Textarea,
+} from "@/ui";
 import { SurfaceView, type SurfaceAction, type SurfaceFlags } from "./SurfaceView";
 
 export type RunTurn = { index: number; prompt: string; messages: { id: string; text: string }[]; surfaces: Surface[] };
@@ -64,8 +78,7 @@ function surfaceLabel(surfaceId: string): string {
   return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : surfaceId;
 }
 
-export const openHtml = (html: string) =>
-  window.open(URL.createObjectURL(new Blob([html], { type: "text/html" })), "_blank", "noopener,noreferrer");
+export const ARTIFACT_SANDBOX = "allow-scripts";
 
 function formatOwnership(owns: string, transport?: string): string {
   return [owns, transport]
@@ -244,6 +257,7 @@ export function RunWorkspace({
   const [tracked, setTracked] = useState(step);
   const [plainDiff, setPlainDiff] = useState(true);
   const [affected, setAffected] = useState(true);
+  const [artifactHtml, setArtifactHtml] = useState<string | null>(null);
   const logRef = useRef<HTMLOListElement>(null);
   if (tracked !== step) {
     setTracked(step);
@@ -258,7 +272,7 @@ export function RunWorkspace({
     if (action.name === "open_artifact") {
       const target = byId(surfaceId) ?? preview;
       const page = target?.nodes.find((n) => n.component === "Artifact");
-      if (page?.component === "Artifact") openHtml(page.props.html);
+      if (page?.component === "Artifact") setArtifactHtml(page.props.html);
       return;
     }
     onAction(action, surfaceId);
@@ -329,7 +343,7 @@ export function RunWorkspace({
               {artifact?.component === "Artifact" ? (
                 <iframe
                   title={artifact.props.title}
-                  sandbox="allow-same-origin"
+                  sandbox={ARTIFACT_SANDBOX}
                   srcDoc={artifact.props.html}
                   className="absolute inset-0 h-full w-full border-0 bg-background"
                 />
@@ -379,6 +393,35 @@ export function RunWorkspace({
         </ol>
         {approval ? show(approval) : null}
       </aside>
+      <Dialog open={artifactHtml !== null} onOpenChange={(open) => !open && setArtifactHtml(null)}>
+        <DialogContent showCloseButton={false} className="flex h-dvh w-full max-w-4xl flex-col gap-3 sm:max-w-4xl">
+          <DialogHeader className="flex-row items-center justify-between gap-2">
+            <DialogTitle>Built page</DialogTitle>
+            <DialogClose
+              render={
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-8 gap-1.5 rounded-lg px-2"
+                  aria-label="Esc, close built page"
+                />
+              }
+            >
+              <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+              <XIcon className="size-3.5" aria-hidden="true" />
+            </DialogClose>
+          </DialogHeader>
+          <DialogDescription className="sr-only">Sandboxed preview of the built page.</DialogDescription>
+          {artifactHtml !== null ? (
+            <iframe
+              title="Built page preview"
+              sandbox={ARTIFACT_SANDBOX}
+              srcDoc={artifactHtml}
+              className="min-h-0 w-full flex-1 rounded-xl border border-border bg-background"
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

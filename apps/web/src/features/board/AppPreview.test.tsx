@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import fc from "fast-check";
 import { AppPreview, iframeSandboxIsScriptsOnly } from "./AppPreview";
 
 describe("AppPreview", () => {
@@ -35,5 +36,17 @@ describe("AppPreview", () => {
     expect(iframeSandboxIsScriptsOnly("allow-same-origin")).toBe(false);
     render(<AppPreview src="/runner/examples/kiln" title="Example app preview" appearance="light" />);
     expect(iframeSandboxIsScriptsOnly(screen.getByTitle("Example app preview").getAttribute("sandbox"))).toBe(true);
+  });
+
+  it("treats only the exact allow-scripts sandbox as scripts-only", () => {
+    fc.assert(
+      fc.property(fc.option(fc.string(), { nil: null }), (sandbox) => {
+        const tokens = (sandbox ?? "")
+          .split(/\s+/)
+          .map((token) => token.trim())
+          .filter(Boolean);
+        return iframeSandboxIsScriptsOnly(sandbox) === (tokens.length === 1 && tokens[0] === "allow-scripts");
+      }),
+    );
   });
 });

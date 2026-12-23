@@ -48,6 +48,10 @@ export function BoardView({
   }
 
   const isMobileCompanion = shell.role === "mobile";
+  const handoffExtras = {
+    system: board.diagramSpecs.system,
+    elyx: board.elyxFile ? { file: board.elyxFile, ...(board.elyxRef ? { ref: board.elyxRef } : {}) } : undefined,
+  };
   const storageError = board.status.toLowerCase().includes("storage") || board.status.toLowerCase().includes("too big");
   const sheets = ["app", "system", ...state.freehand.map((s) => s.id)];
   const caption = C.captionFor(state.activeSheet, state.items);
@@ -120,6 +124,7 @@ export function BoardView({
               <QuestionsSidebar
                 state={state}
                 commit={commit}
+                handoffExtras={handoffExtras}
                 onClear={() => {
                   board.leaveProject();
                   board.setUndo(state);
@@ -233,6 +238,7 @@ export function BoardView({
             <QuestionsSidebar
               state={state}
               commit={commit}
+              handoffExtras={handoffExtras}
               onClose={board.closeInspector}
               onClear={() => {
                 board.leaveProject();
@@ -665,6 +671,7 @@ export function BoardView({
               <QuestionsSidebar
                 state={state}
                 commit={commit}
+                handoffExtras={handoffExtras}
                 onClose={board.closeInspector}
                 onClear={() => {
                   board.leaveProject();

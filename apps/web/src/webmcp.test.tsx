@@ -3,7 +3,6 @@ import {
   SESSION_KEY,
   canonical,
   emptySnapshot,
-  handoffOf,
   hashMaterial,
   type ArchifyLiteSpec,
   type Handoff,
@@ -372,7 +371,9 @@ describe("WebMCP in the app", () => {
     await user.click(sidebar.getByRole("radio", { name: "Email" }));
     await user.click(sidebar.getByRole("button", { name: "Review" }));
     await user.click(sidebar.getByRole("button", { name: "Hand off" }));
-    const uiHandoff = handoffOf(storedSnapshot()).handoff;
+    const uiHandoff = ((await tool(registered, "board_handoff").execute({})) as { handoff: Handoff }).handoff;
+    expect(uiHandoff.text).toBe("a team inbox saas");
+    expect(uiHandoff.system?.title).toBeTruthy();
     uiRender.unmount();
 
     // Drive the exact same spec through WebMCP tools only.
@@ -408,7 +409,14 @@ describe("WebMCP in the app", () => {
     await confirmTool("board_hand_off", {});
 
     const webmcpHandoff = ((await run("board_handoff")) as { handoff: Handoff }).handoff;
-    expect(await sha256Hex(canonical(webmcpHandoff))).toBe(await sha256Hex(canonical(uiHandoff)));
-    expect(await sha256Hex(hashMaterial(webmcpHandoff))).toBe(await sha256Hex(hashMaterial(uiHandoff)));
+    expect(webmcpHandoff.text).toBe("a team inbox saas");
+    const { system: uiSystem, ...uiRest } = uiHandoff;
+    const { system: webmcpSystem, ...webmcpRest } = webmcpHandoff;
+    expect(uiSystem).toBeTruthy();
+    expect(webmcpSystem).toBeUndefined();
+    expect(await sha256Hex(canonical(webmcpRest))).toBe(await sha256Hex(canonical(uiRest)));
+    expect(await sha256Hex(hashMaterial(webmcpHandoff))).toBe(
+      await sha256Hex(hashMaterial({ ...uiHandoff, system: undefined })),
+    );
   });
 });
