@@ -11,6 +11,7 @@ import { ArchifyLiteCanvas } from "./ArchifyLiteCanvas";
 import { BoardDock } from "./BoardDock";
 import { CanvasPane } from "./CanvasPane";
 import * as C from "./catalog";
+import { AppPreview } from "./AppPreview";
 import { ElyxCanvas } from "./ElyxCanvas";
 import { ProjectsSidebar } from "./ProjectsSidebar";
 import type { BoardState } from "./index";
@@ -152,7 +153,11 @@ export function BoardView({
                     </UI.Button>
                   ))}
                 </div>
-                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+                <div
+                  className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5"
+                  tabIndex={0}
+                  aria-label="Notes on this sheet"
+                >
                   <p className="text-xs text-muted-foreground">{caption}</p>
                   {notes.length ? (
                     <ul className="grid gap-2 text-sm" aria-label="Notes on this sheet">
@@ -195,7 +200,9 @@ export function BoardView({
   const isAppSheet = state.activeSheet === "app";
   const elyxReady = board.elyxStatus?.status === "ready";
   const elyxFiles = board.elyxStatus?.files ?? [];
-  const activeElyxFile = board.elyxFile || elyxFiles[0] || "";
+  const activeElyxFile = board.elyxFile;
+  const previewPath = board.previewPath;
+  const showPreview = Boolean(previewPath) && board.designFace === "preview";
   const isEditMode = isSystemSheet && !readOnly && board.canvasMode === "edit";
   const canvasProps = {
     sheet: state.activeSheet,
@@ -243,96 +250,102 @@ export function BoardView({
               readOnly={readOnly}
             />
           ) : isAppSheet ? (
-            elyxReady && activeElyxFile.length > 0 ? (
-              <ElyxCanvas
-                files={elyxFiles}
-                activeFile={activeElyxFile}
-                activeRef={board.elyxRef}
-                appearance={shell.appearance}
-                themeOverride={board.elyxTheme}
-                availableContexts={board.elyxStatus?.contexts}
-                zen={zen}
-                onSelectFile={board.setElyxFile}
-                onStatus={board.setStatus}
-                onAnnotateInSketch={({ file, dataURL, width, height }) => {
-                  const stamp = Date.now();
-                  const fileId = `elyx-ref-${stamp}`;
-                  const maxW = Math.min(Math.max(width, 200), 960);
-                  const scaledH = Math.max(120, Math.round((height / Math.max(width, 1)) * maxW));
-                  let createdSheet = "";
-                  setState((cur) => {
-                    const added = S.applyAddSheet(cur).state;
-                    createdSheet = added.activeSheet;
-                    const withFile: S.Snapshot = {
-                      ...added,
-                      files: {
-                        ...added.files,
-                        [fileId]: { mimeType: "image/png", dataURL },
-                      },
-                    };
-                    const nextItem: S.SheetItem = {
-                      id: `elyx-img-${stamp}`,
-                      sheet: createdSheet,
-                      kind: "image",
-                      file: fileId,
-                      text: file,
-                      x: 40,
-                      y: 40,
-                      w: maxW,
-                      h: scaledH,
-                    };
-                    const updated = S.applySetItems(withFile, createdSheet, [nextItem]).state;
-                    return { ...updated, revision: updated.revision + 1 };
-                  });
-                  if (createdSheet) board.selectSheet(createdSheet);
-                }}
-              />
-            ) : (
-              <div
-                className="flex min-h-0 flex-1 items-center justify-center p-6"
-                data-slot="elyx-empty"
-                aria-label="Design Elyx setup"
-              >
-                <UI.Empty className="max-w-md rounded-2xl border border-dashed border-border bg-background/50 py-10">
-                  <UI.EmptyHeader>
-                    <UI.EmptyTitle className="type-display text-lg">Design with Elyx</UI.EmptyTitle>
-                    <UI.EmptyDescription>
-                      {board.elyxStatus?.status === "no-files"
-                        ? "No .elyx screens found in this workspace yet. Ask the Agent below to generate a .elyx screen for your prompt, view your System diagram, or open a freehand sketch."
-                        : "Install @elyx-design/cli and add a .elyx file to preview live screens here, or jump to your System diagram or a freehand sketch."}
-                    </UI.EmptyDescription>
-                  </UI.EmptyHeader>
-                  <div className="flex flex-wrap items-center justify-center gap-2">
-                    <UI.Button
-                      type="button"
-                      variant="secondary"
-                      size="sm"
-                      className="gap-1.5"
-                      onClick={() => {
-                        board.selectSheet("system");
-                        commit(S.applySheet(state, "system"));
-                      }}
-                    >
-                      <span>Open System diagram</span>
-                    </UI.Button>
-                    <UI.Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="gap-1.5"
-                      onClick={() => {
-                        const next = S.applyAddSheet(state);
-                        board.selectSheet(next.state.activeSheet);
-                        commit(next);
-                      }}
-                    >
-                      <PlusIcon className="size-3.5" aria-hidden="true" />
-                      <span>Open freehand sketch</span>
-                    </UI.Button>
-                  </div>
-                </UI.Empty>
-              </div>
-            )
+            <div className="relative flex min-h-0 flex-1 flex-col">
+              {showPreview && previewPath ? (
+                <AppPreview src={previewPath} title="Example app preview" appearance={shell.appearance} />
+              ) : elyxReady && activeElyxFile.length > 0 ? (
+                <ElyxCanvas
+                  files={elyxFiles}
+                  activeFile={activeElyxFile}
+                  activeRef={board.elyxRef}
+                  appearance={shell.appearance}
+                  themeOverride={board.elyxTheme}
+                  availableContexts={board.elyxStatus?.contexts}
+                  zen={zen}
+                  onSelectFile={board.setElyxFile}
+                  onStatus={board.setStatus}
+                  onAnnotateInSketch={({ file, dataURL, width, height }) => {
+                    const stamp = Date.now();
+                    const fileId = `elyx-ref-${stamp}`;
+                    const maxW = Math.min(Math.max(width, 200), 960);
+                    const scaledH = Math.max(120, Math.round((height / Math.max(width, 1)) * maxW));
+                    let createdSheet = "";
+                    setState((cur) => {
+                      const added = S.applyAddSheet(cur).state;
+                      createdSheet = added.activeSheet;
+                      const withFile: S.Snapshot = {
+                        ...added,
+                        files: {
+                          ...added.files,
+                          [fileId]: { mimeType: "image/png", dataURL },
+                        },
+                      };
+                      const nextItem: S.SheetItem = {
+                        id: `elyx-img-${stamp}`,
+                        sheet: createdSheet,
+                        kind: "image",
+                        file: fileId,
+                        text: file,
+                        x: 40,
+                        y: 40,
+                        w: maxW,
+                        h: scaledH,
+                      };
+                      const updated = S.applySetItems(withFile, createdSheet, [nextItem]).state;
+                      return { ...updated, revision: updated.revision + 1 };
+                    });
+                    if (createdSheet) board.selectSheet(createdSheet);
+                  }}
+                />
+              ) : (
+                <div
+                  className="flex min-h-0 flex-1 items-center justify-center p-6"
+                  data-slot="elyx-empty"
+                  aria-label="Design Elyx setup"
+                >
+                  <UI.Empty className="max-w-md rounded-2xl border border-dashed border-border bg-background/50 py-10">
+                    <UI.EmptyHeader>
+                      <UI.EmptyTitle className="type-display text-lg">Design with Elyx</UI.EmptyTitle>
+                      <UI.EmptyDescription>
+                        {board.elyxStatus?.status === "ready"
+                          ? "This board has no matching Elyx screen yet. Open Preview for the generated app, view the System diagram, or open a freehand sketch."
+                          : board.elyxStatus?.status === "no-files"
+                            ? "No .elyx screens found in this workspace yet. Ask the Agent below to generate a .elyx screen for your prompt, view your System diagram, or open a freehand sketch."
+                            : "Install @elyx-design/cli and add a .elyx file to preview live screens here, or jump to your System diagram or a freehand sketch."}
+                      </UI.EmptyDescription>
+                    </UI.EmptyHeader>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <UI.Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        className="gap-1.5"
+                        onClick={() => {
+                          board.selectSheet("system");
+                          commit(S.applySheet(state, "system"));
+                        }}
+                      >
+                        <span>Open System diagram</span>
+                      </UI.Button>
+                      <UI.Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="gap-1.5"
+                        onClick={() => {
+                          const next = S.applyAddSheet(state);
+                          board.selectSheet(next.state.activeSheet);
+                          commit(next);
+                        }}
+                      >
+                        <PlusIcon className="size-3.5" aria-hidden="true" />
+                        <span>Open freehand sketch</span>
+                      </UI.Button>
+                    </div>
+                  </UI.Empty>
+                </div>
+              )}
+            </div>
           ) : readOnly ? (
             <div className="flex min-h-0 flex-1 flex-col">
               <CanvasPane key={state.activeSheet} {...canvasProps} readOnly onItems={() => {}} />
@@ -399,21 +412,40 @@ export function BoardView({
                   const sheetTitle = SHEET_NAMES[sheet] ?? freehandEntry?.title ?? sheet;
                   const isActive = state.activeSheet === sheet;
                   if (!freehandEntry) {
+                    const designPressed = sheet === "app" ? isActive && board.designFace !== "preview" : isActive;
                     return (
-                      <UI.Button
-                        key={sheet}
-                        variant="ghost"
-                        size="sm"
-                        className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
-                        aria-pressed={isActive}
-                        onClick={() => {
-                          board.selectSheet(sheet);
-                          commit(S.applySheet(state, sheet));
-                        }}
-                      >
-                        <C.SheetIcon sheet={sheet} />
-                        {sheetTitle}
-                      </UI.Button>
+                      <span key={sheet} className="contents">
+                        <UI.Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
+                          aria-pressed={designPressed}
+                          onClick={() => {
+                            board.selectSheet(sheet);
+                            commit(S.applySheet(state, sheet));
+                            if (sheet === "app") board.setDesignFace("design");
+                          }}
+                        >
+                          <C.SheetIcon sheet={sheet} />
+                          {sheetTitle}
+                        </UI.Button>
+                        {sheet === "app" && previewPath ? (
+                          <UI.Button
+                            variant="ghost"
+                            size="sm"
+                            className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
+                            aria-pressed={isAppSheet && board.designFace === "preview"}
+                            onClick={() => {
+                              board.selectSheet("app");
+                              commit(S.applySheet(state, "app"));
+                              board.setDesignFace("preview");
+                            }}
+                          >
+                            <C.SheetIcon sheet="preview" />
+                            Preview
+                          </UI.Button>
+                        ) : null}
+                      </span>
                     );
                   }
                   return (
@@ -608,6 +640,20 @@ export function BoardView({
               data-gem={zenListening ? "rosequartz" : "onyx"}
               className="gem-halo pointer-events-auto absolute bottom-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-gem/45 bg-card/90 p-1 shadow-md backdrop-blur transition-all duration-200 ease-(--ease-gem)"
             >
+              {isAppSheet && previewPath ? (
+                <>
+                  <UI.Segmented
+                    label="Design face"
+                    value={board.designFace}
+                    options={[
+                      { value: "design", label: "Design" },
+                      { value: "preview", label: "Preview" },
+                    ]}
+                    onChange={board.setDesignFace}
+                  />
+                  <span className="h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />
+                </>
+              ) : null}
               <UI.Button
                 variant={zenListening ? "default" : "ghost"}
                 size="sm"

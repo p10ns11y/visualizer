@@ -1,0 +1,39 @@
+use "design/fonts/Newsreader.ttf"
+use "design/fonts/Inter.ttf"
+
+import "design/tokens/colors.elyx" as palette
+
+file {}
+
+page = frame {
+  left: 0px,
+  top: 0px,
+  width: 1280px,
+  height: 800px,
+  overflow: .clip,
+  fill: palette.colors.kiln,
+  padding: 36px,
+  layout: {stack: {direction: .column, item-gap: 18px, align-items: .stretch}},
+  children: [title, lead, stage, hint],
+  doc: "Rooftop one-stage jump.",
+  meta: {code: "design/screens/rooftop.elyx#page"}
+
+  title = text { contents: "Rooftop", font-family: "Newsreader", font-style: "Regular", font-size: 44, fill: palette.colors.porcelain }
+  lead = text { contents: "Jump the roofs. Reach the water tower.", font-family: "Inter", font-style: "Regular", font-size: 16, fill: palette.colors.glow }
+
+  stage = frame {
+    width: 100%,
+    height: 520px,
+    corner-radius: 24px,
+    fill: palette.colors.clay-deep,
+    children: [roofA, roofB, roofC, tower, player]
+
+    roofA = frame { left: 60px, top: 400px, width: 220px, height: 16px, corner-radius: 4px, fill: palette.colors.clay }
+    roofB = frame { left: 340px, top: 400px, width: 180px, height: 16px, corner-radius: 4px, fill: palette.colors.clay }
+    roofC = frame { left: 580px, top: 400px, width: 200px, height: 16px, corner-radius: 4px, fill: palette.colors.clay }
+    tower = frame { left: 1040px, top: 140px, width: 70px, height: 276px, corner-radius: 8px, fill: palette.colors.glaze }
+    player = frame { left: 120px, top: 360px, width: 28px, height: 36px, corner-radius: 8px, fill: palette.colors.glow }
+  }
+
+  hint = text { contents: "Best time stays on this device.", font-family: "Inter", font-style: "Regular", font-size: 14, fill: palette.colors.porcelain }
+}

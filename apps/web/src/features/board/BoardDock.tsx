@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { SurfaceView } from "@/features/runner/SurfaceView";
 import { VoiceDock } from "@/features/voice/VoiceDock";
 import { decisionSurfaceOf, dispatchToLocalLlm, evaluateDecision } from "@/lib/layer-router";
+import { useMedia, useNarrow } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import type { RouteLayer } from "@/lib/voice-engines";
 import { Badge, Button, FileInput, Textarea, createTokenInputController } from "@/ui";
@@ -94,6 +95,8 @@ export function BoardDock({
     setAddOpen,
     voice,
   } = board;
+  const narrow = useNarrow();
+  const compact = useMedia("(max-width: 389px)");
   const [draft, setDraft] = useState("");
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [decisionSurface, setDecisionSurface] = useState<Surface | undefined>();
@@ -214,7 +217,7 @@ export function BoardDock({
     >
       {!studio && !voice.pending ? (
         <fieldset
-          className="flex min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 empty:hidden sm:flex-wrap sm:overflow-visible sm:pb-0"
+          className="flex min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 empty:hidden lg:flex-wrap lg:overflow-visible lg:pb-0"
           aria-label="Suggestions"
         >
           {commands
@@ -338,7 +341,13 @@ export function BoardDock({
           <BoardBox
             controller={box}
             commands={commands}
-            placeholder="Write a note, or type / for commands"
+            placeholder={
+              compact
+                ? "Note or /command"
+                : narrow
+                  ? "Write a note or /command"
+                  : "Write a note, or type / for commands"
+            }
             onText={setDraft}
             onSend={sendDraft}
             onPaste={addFiles}

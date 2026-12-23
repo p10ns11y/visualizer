@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Turntable</title>
+    <script>
+      (function () {
+        var asked = new URLSearchParams(window.location.search).get("theme");
+        var theme =
+          asked === "dark" || asked === "light"
+            ? asked
+            : window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
+    <style>
+      :root,
+      [data-theme="light"] {
+        color-scheme: light;
+        --paper: #f3eee4;
+        --paper-deep: #e7dfd0;
+        --ink: #1c1914;
+        --muted: #6a6256;
+        --card: #fbf7f0;
+        --line: #d8cfc0;
+        --shade: #d4784a;
+        --shade-deep: #b55232;
+        --stem: #8a7a66;
+        --base: #6a6256;
+        --glow: #f0c9a055;
+      }
+      [data-theme="dark"] {
+        color-scheme: dark;
+        --paper: #2a241c;
+        --paper-deep: #100e0c;
+        --ink: #f4eee4;
+        --muted: #b3a898;
+        --card: #221d17;
+        --line: #3a332a;
+        --shade: #f0c9a0;
+        --shade-deep: #d4784a;
+        --stem: #c9b8a0;
+        --base: #8a7a66;
+        --glow: #f0c9a033;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme]) {
+          color-scheme: dark;
+          --paper: #2a241c;
+          --paper-deep: #100e0c;
+          --ink: #f4eee4;
+          --muted: #b3a898;
+          --card: #221d17;
+          --line: #3a332a;
+          --shade: #f0c9a0;
+          --shade-deep: #d4784a;
+          --stem: #c9b8a0;
+          --base: #8a7a66;
+          --glow: #f0c9a033;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        background-color: var(--paper-deep);
+        background-image: radial-gradient(circle at 50% 40%, var(--paper), var(--paper-deep) 70%);
+        color: var(--ink);
+        font:
+          15px/1.4 "Avenir Next",
+          sans-serif;
+      }
+      main {
+        height: 100%;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        padding: 24px 28px;
+        gap: 12px;
+      }
+      h1 {
+        margin: 0;
+        font:
+          500 34px/1 "Iowan Old Style",
+          Palatino,
+          Georgia,
+          serif;
+      }
+      p {
+        color: var(--muted);
+      }
+      .stage {
+        display: grid;
+        place-items: center;
+      }
+      .lamp {
+        width: 180px;
+        height: 280px;
+        position: relative;
+        transform-style: preserve-3d;
+        transition: transform 200ms ease;
+      }
+      .shade {
+        position: absolute;
+        left: 20px;
+        top: 18px;
+        width: 140px;
+        height: 90px;
+        background: linear-gradient(var(--shade), var(--shade-deep));
+        border-radius: 70px 70px 18px 18px;
+        box-shadow: 0 30px 60px var(--glow);
+      }
+      .stem {
+        position: absolute;
+        left: 84px;
+        top: 108px;
+        width: 12px;
+        height: 110px;
+        background: var(--stem);
+      }
+      .base {
+        position: absolute;
+        left: 48px;
+        bottom: 18px;
+        width: 84px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--base);
+      }
+      footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+      button {
+        height: 44px;
+        padding: 0 16px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--card);
+        color: var(--ink);
+        cursor: pointer;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div>
+        <h1>Turntable</h1>
+        <p>Orbit one lamp. No account.</p>
+      </div>
+      <div class="stage">
+        <div class="lamp" id="lamp">
+          <div class="shade"></div>
+          <div class="stem"></div>
+          <div class="base"></div>
+        </div>
+      </div>
+      <footer>
+        <button type="button" id="left">Turn left</button>
+        <span id="angle">0°</span>
+        <button type="button" id="right">Turn right</button>
+      </footer>
+    </main>
+    <script>
+      let angle = 0;
+      const lamp = document.getElementById("lamp");
+      const label = document.getElementById("angle");
+      const turn = (delta) => {
+        angle = (angle + delta + 360) % 360;
+        lamp.style.transform = `rotateY(${angle}deg)`;
+        label.textContent = `${angle}°`;
+      };
+      document.getElementById("left").onclick = () => turn(-24);
+      document.getElementById("right").onclick = () => turn(24);
+    </script>
+  </body>
+</html>

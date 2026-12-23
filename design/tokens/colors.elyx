@@ -1,0 +1,20 @@
+import "./colors-dark.elyx" as dark
+
+@variants(dark.dark-colors)
+export colors = tokens {
+  paper: #f3eee4,
+  paper-deep: #e7dfd0,
+  card: #fbf7f0,
+  ink: #1c1914,
+  muted: #6a6256,
+  line: #d8cfc0,
+  clay: #b55232,
+  clay-deep: #8a3b24,
+  ember: #d4784a,
+  glaze: #3f6f68,
+  on-clay: #fbf7f0,
+  kiln: #2a241c,
+  glow: #f0c9a0,
+  porcelain: #f7f1e6,
+  stage-ink: #f7f1e6
+}

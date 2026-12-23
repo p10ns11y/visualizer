@@ -9,6 +9,7 @@ import { historyLoaderMachine } from "../apps/web/src/archive/history/historyLoa
 import { runnerPanelMachine } from "../apps/web/src/features/runner/runnerPanelMachine.ts";
 import { voiceDockMachine } from "../apps/web/src/features/voice/voiceDockMachine.ts";
 import { workspaceStoreMachine } from "../apps/web/src/features/board/workspaceStoreMachine.ts";
+import { designFaceMachine } from "../apps/web/src/features/board/designFaceMachine.ts";
 
 export type MachineRegistration = {
   id: string;
@@ -83,5 +84,11 @@ export const machineRegistry: MachineRegistration[] = [
     config: workspaceStoreMachine,
     rulesPath: "apps/web/src/features/board/workspaceStoreMachine.rules.json",
     testPath: "apps/web/src/features/board/workspaceStoreMachine.test.ts",
+  },
+  {
+    id: "designFace",
+    config: designFaceMachine,
+    rulesPath: "apps/web/src/features/board/designFaceMachine.rules.json",
+    testPath: "apps/web/src/features/board/designFaceMachine.test.ts",
   },
 ];

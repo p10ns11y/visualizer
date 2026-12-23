@@ -1,0 +1,249 @@
+use "design/fonts/Newsreader.ttf"
+use "design/fonts/Inter.ttf"
+
+import "design/tokens/colors.elyx" as palette
+
+file {}
+
+page = frame {
+  left: 0px,
+  top: 0px,
+  width: 1280px,
+  height: 800px,
+  overflow: .clip,
+  fill: palette.colors.paper,
+  layout: {stack: {direction: .row, align-items: .stretch}},
+  children: [rail, main],
+  doc: "Monthbook one-viewport planner.",
+  meta: {code: "design/screens/monthbook.elyx#page"}
+
+  rail = frame {
+    width: 240px,
+    fill: palette.colors.paper-deep,
+    padding: 28px,
+    layout: {stack: {direction: .column, item-gap: 16px, align-items: .stretch, justify-content: .space-between}},
+    children: [railTop, leftCard]
+
+    railTop = frame {
+      width: 100%,
+      layout: {stack: {direction: .column, item-gap: 16px, align-items: .stretch}},
+      children: [brand, who, monthNav, accountsNav, planNav]
+
+      brand = text {
+        contents: "Monthbook",
+        font-family: "Newsreader",
+        font-style: "Regular",
+        font-size: 28,
+        fill: palette.colors.ink
+      }
+
+      who = text { contents: "One person  ·  April", font-family: "Inter", font-style: "Regular", font-size: 13, fill: palette.colors.muted }
+      monthNav = text { contents: "Month", font-family: "Inter", font-style: "Medium", font-size: 15, fill: palette.colors.ink }
+      accountsNav = text { contents: "Accounts", font-family: "Inter", font-style: "Regular", font-size: 15, fill: palette.colors.muted }
+      planNav = text { contents: "Plan", font-family: "Inter", font-style: "Regular", font-size: 15, fill: palette.colors.muted }
+    }
+
+    leftCard = frame {
+      width: 100%,
+      height: 88px,
+      corner-radius: 16px,
+      fill: palette.colors.card,
+      border: {color: palette.colors.line, width: 1px},
+      padding: 14px,
+      layout: {stack: {direction: .column, item-gap: 6px}},
+      children: [leftLabel, leftValue]
+
+      leftLabel = text { contents: "LEFT THIS MONTH", font-family: "Inter", font-style: "Medium", font-size: 11, letter-spacing: 10%, fill: palette.colors.muted }
+      leftValue = text { contents: "£640", font-family: "Newsreader", font-style: "Regular", font-size: 24, fill: palette.colors.ink }
+    }
+  }
+
+  main = frame {
+    width: 100%,
+    padding: 24px,
+    layout: {stack: {direction: .column, item-gap: 14px, align-items: .stretch}},
+    children: [kicker, title, metrics, week, cards]
+
+    kicker = text {
+      contents: "ONE PERSON  ·  APRIL",
+      font-family: "Inter",
+      font-style: "Medium",
+      font-size: 12,
+      letter-spacing: 14%,
+      fill: palette.colors.glaze
+    }
+
+    title = text {
+      contents: "April, held lightly.",
+      font-family: "Newsreader",
+      font-style: "Regular",
+      font-size: 40,
+      fill: palette.colors.ink
+    }
+
+    metrics = frame {
+      width: 100%,
+      height: 92px,
+      layout: {stack: {direction: .row, item-gap: 12px, align-items: .stretch}},
+      children: [balance, spent, planned]
+
+      balance = frame {
+        width: 100%,
+        corner-radius: 20px,
+        fill: palette.colors.glaze,
+        padding: 16px,
+        layout: {stack: {direction: .row, align-items: .center, justify-content: .space-between}},
+        children: [balanceLabel, balanceValue]
+
+        balanceLabel = text { contents: "Balance", font-family: "Inter", font-style: "Medium", font-size: 15, fill: palette.colors.porcelain }
+        balanceValue = text { contents: "£1,840", font-family: "Newsreader", font-style: "Regular", font-size: 32, fill: palette.colors.porcelain }
+      }
+
+      spent = frame {
+        width: 220px,
+        corner-radius: 20px,
+        fill: palette.colors.card,
+        border: {color: palette.colors.line, width: 1px},
+        padding: 16px,
+        layout: {stack: {direction: .column, item-gap: 6px}},
+        children: [spentLabel, spentValue]
+
+        spentLabel = text { contents: "Spent", font-family: "Inter", font-style: "Regular", font-size: 13, fill: palette.colors.muted }
+        spentValue = text { contents: "£1,146", font-family: "Newsreader", font-style: "Regular", font-size: 28, fill: palette.colors.ink }
+      }
+
+      planned = frame {
+        width: 220px,
+        corner-radius: 20px,
+        fill: palette.colors.card,
+        border: {color: palette.colors.line, width: 1px},
+        padding: 16px,
+        layout: {stack: {direction: .column, item-gap: 6px}},
+        children: [plannedLabel, plannedValue]
+
+        plannedLabel = text { contents: "Still planned", font-family: "Inter", font-style: "Regular", font-size: 13, fill: palette.colors.muted }
+        plannedValue = text { contents: "£640", font-family: "Newsreader", font-style: "Regular", font-size: 28, fill: palette.colors.ink }
+      }
+    }
+
+    week = frame {
+      width: 100%,
+      height: 64px,
+      layout: {stack: {direction: .row, item-gap: 8px, align-items: .stretch}},
+      children: [mon, tue, wed, thu, fri, sat, sun]
+
+      mon = frame { width: 100%, corner-radius: 14px, fill: palette.colors.card, border: {color: palette.colors.line, width: 1px}, padding: 8px, layout: {stack: {direction: .column, item-gap: 2px, align-items: .center}}, children: [monName, monNum]
+        monName = text { contents: "Mon", font-family: "Inter", font-style: "Medium", font-size: 12, fill: palette.colors.muted }
+        monNum = text { contents: "14", font-family: "Inter", font-style: "Regular", font-size: 14, fill: palette.colors.ink }
+      }
+      tue = frame { width: 100%, corner-radius: 14px, fill: palette.colors.card, border: {color: palette.colors.line, width: 1px}, padding: 8px, layout: {stack: {direction: .column, item-gap: 2px, align-items: .center}}, children: [tueName, tueNum]
+        tueName = text { contents: "Tue", font-family: "Inter", font-style: "Medium", font-size: 12, fill: palette.colors.muted }
+        tueNum = text { contents: "15", font-family: "Inter", font-style: "Regular", font-size: 14, fill: palette.colors.ink }
+      }
+      wed = frame { width: 100%, corner-radius: 14px, fill: palette.colors.paper-deep, border: {color: palette.colors.line, width: 1px}, padding: 8px, layout: {stack: {direction: .column, item-gap: 2px, align-items: .center}}, children: [wedName, wedNum]
+        wedName = text { contents: "Wed", font-family: "Inter", font-style: "Medium", font-size: 12, fill: palette.colors.glaze }
+        wedNum = text { contents: "16", font-family: "Inter", font-style: "Medium", font-size: 14, fill: palette.colors.ink }
+      }
+      thu = frame { width: 100%, corner-radius: 14px, fill: palette.colors.card, border: {color: palette.colors.line, width: 1px}, padding: 8px, layout: {stack: {direction: .column, item-gap: 2px, align-items: .center}}, children: [thuName, thuNum]
+        thuName = text { contents: "Thu", font-family: "Inter", font-style: "Medium", font-size: 12, fill: palette.colors.muted }
+        thuNum = text { contents: "17", font-family: "Inter", font-style: "Regular", font-size: 14, fill: palette.colors.ink }
+      }
+      fri = frame { width: 100%, corner-radius: 14px, fill: palette.colors.card, border: {color: palette.colors.line, width: 1px}, padding: 8px, layout: {stack: {direction: .column, item-gap: 2px, align-items: .center}}, children: [friName, friNum]
+        friName = text { contents: "Fri", font-family: "Inter", font-style: "Medium", font-size: 12, fill: palette.colors.muted }
+        friNum = text { contents: "18", font-family: "Inter", font-style: "Regular", font-size: 14, fill: palette.colors.ink }
+      }
+      sat = frame { width: 100%, corner-radius: 14px, fill: palette.colors.card, border: {color: palette.colors.line, width: 1px}, padding: 8px, layout: {stack: {direction: .column, item-gap: 2px, align-items: .center}}, children: [satName, satNum]
+        satName = text { contents: "Sat", font-family: "Inter", font-style: "Medium", font-size: 12, fill: palette.colors.muted }
+        satNum = text { contents: "19", font-family: "Inter", font-style: "Regular", font-size: 14, fill: palette.colors.ink }
+      }
+      sun = frame { width: 100%, corner-radius: 14px, fill: palette.colors.card, border: {color: palette.colors.line, width: 1px}, padding: 8px, layout: {stack: {direction: .column, item-gap: 2px, align-items: .center}}, children: [sunName, sunNum]
+        sunName = text { contents: "Sun", font-family: "Inter", font-style: "Medium", font-size: 12, fill: palette.colors.muted }
+        sunNum = text { contents: "20", font-family: "Inter", font-style: "Regular", font-size: 14, fill: palette.colors.ink }
+      }
+    }
+
+    cards = frame {
+      width: 100%,
+      height: 456px,
+      layout: {stack: {direction: .row, item-gap: 14px, align-items: .stretch}},
+      children: [upcoming, cats]
+
+      upcoming = frame {
+        width: 100%,
+        fill: palette.colors.card,
+        corner-radius: 20px,
+        border: {color: palette.colors.line, width: 1px},
+        padding: 20px,
+        layout: {stack: {direction: .column, item-gap: 12px, justify-content: .space-between}},
+        children: [upcomingBody, upcomingNote]
+
+        upcomingBody = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, item-gap: 12px}},
+          children: [upcomingTitle, rent, groceries, railLine, studio, council, phone]
+
+          upcomingTitle = text { contents: "Upcoming", font-family: "Newsreader", font-style: "Regular", font-size: 24, fill: palette.colors.ink }
+          rent = text { contents: "Rent  ·  28 Apr  ·  £920", font-family: "Inter", font-style: "Regular", font-size: 15, fill: palette.colors.muted }
+          groceries = text { contents: "Groceries  ·  Sat  ·  £180", font-family: "Inter", font-style: "Regular", font-size: 15, fill: palette.colors.muted }
+          railLine = text { contents: "Rail  ·  Fri  ·  £46", font-family: "Inter", font-style: "Regular", font-size: 15, fill: palette.colors.muted }
+          studio = text { contents: "Studio class  ·  Tue  ·  £32", font-family: "Inter", font-style: "Regular", font-size: 15, fill: palette.colors.muted }
+          council = text { contents: "Council tax  ·  30 Apr  ·  £148", font-family: "Inter", font-style: "Regular", font-size: 15, fill: palette.colors.muted }
+          phone = text { contents: "Phone  ·  2 May  ·  £18", font-family: "Inter", font-style: "Regular", font-size: 15, fill: palette.colors.muted }
+        }
+        upcomingNote = text { contents: "Nothing leaves this device until you say so.", font-family: "Inter", font-style: "Regular", font-size: 13, fill: palette.colors.muted }
+      }
+
+      cats = frame {
+        width: 100%,
+        fill: palette.colors.card,
+        corner-radius: 20px,
+        border: {color: palette.colors.line, width: 1px},
+        padding: 20px,
+        layout: {stack: {direction: .column, item-gap: 12px, justify-content: .space-between}},
+        children: [catsBody, catsNote]
+
+        catsBody = frame {
+          width: 100%,
+          layout: {stack: {direction: .column, item-gap: 12px}},
+          children: [catsTitle, home, homeBar, food, foodBar, rest, restBar]
+
+        catsTitle = text { contents: "Where it goes", font-family: "Newsreader", font-style: "Regular", font-size: 24, fill: palette.colors.ink }
+        home = text { contents: "Home  ·  52%", font-family: "Inter", font-style: "Regular", font-size: 15, fill: palette.colors.muted }
+        homeBar = frame {
+          width: 100%,
+          height: 8px,
+          corner-radius: 99px,
+          overflow: .clip,
+          fill: palette.colors.paper-deep,
+          layout: {stack: {direction: .row}},
+          children: [homeFill]
+          homeFill = frame { width: 52%, height: 8px, corner-radius: 99px, fill: palette.colors.glaze }
+        }
+        food = text { contents: "Food  ·  21%", font-family: "Inter", font-style: "Regular", font-size: 15, fill: palette.colors.muted }
+        foodBar = frame {
+          width: 100%,
+          height: 8px,
+          corner-radius: 99px,
+          overflow: .clip,
+          fill: palette.colors.paper-deep,
+          layout: {stack: {direction: .row}},
+          children: [foodFill]
+          foodFill = frame { width: 21%, height: 8px, corner-radius: 99px, fill: palette.colors.glaze }
+        }
+        rest = text { contents: "Rest  ·  27%", font-family: "Inter", font-style: "Regular", font-size: 15, fill: palette.colors.muted }
+        restBar = frame {
+          width: 100%,
+          height: 8px,
+          corner-radius: 99px,
+          overflow: .clip,
+          fill: palette.colors.paper-deep,
+          layout: {stack: {direction: .row}},
+          children: [restFill]
+          restFill = frame { width: 27%, height: 8px, corner-radius: 99px, fill: palette.colors.glaze }
+        }
+        }
+        catsNote = text { contents: "Home is rent and the quiet bills. Rest is the unplanned part.", font-family: "Inter", font-style: "Regular", font-size: 13, fill: palette.colors.muted }
+      }
+    }
+  }
+}

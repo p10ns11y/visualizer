@@ -36,6 +36,7 @@ type Raw = {
   shapes: [string, number, number, number, number, string][];
 };
 export type WorkedExample = {
+  key: string;
   type: S.AppType;
   name: string;
   line: string;
@@ -77,6 +78,7 @@ const shape = (id: string, sheet: string, x: number, y: number, w: number, h: nu
   },
 ];
 const hydrate = (r: Raw): WorkedExample => ({
+  key: r.key,
   type: r.type,
   name: r.name,
   line: r.line,
@@ -230,13 +232,12 @@ export const applyInfra = (s: S.Snapshot, n: string) =>
     "That boilerplate is not in the set.",
     true,
   );
-export const applyWorkedExample = (s: S.Snapshot, t: S.AppType) =>
-  fill(
-    s,
-    WORKED_EXAMPLES.find((i) => i.type === t),
-    "app",
-    "That example is not in the set.",
-  );
+export const applyWorkedExample = (s: S.Snapshot, t: S.AppType) => {
+  const item = WORKED_EXAMPLES.find((i) => i.type === t);
+  const result = fill(s, item, "app", "That example is not in the set.");
+  if (result.error || !item) return result;
+  return { state: { ...result.state, exampleKey: item.key } };
+};
 export const exampleMatchingPrompt = (text: string) => {
   const n = text.replace(/\s+/g, " ").trim();
   return n ? WORKED_EXAMPLES.find((e) => e.idea.replace(/\s+/g, " ").trim() === n) : undefined;

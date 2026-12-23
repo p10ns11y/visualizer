@@ -152,6 +152,10 @@ export function ElyxCanvas({
   const [selectedLayerId, setSelectedLayerId] = useState<string | null>(null);
   const [hoveredLayerId, setHoveredLayerId] = useState<string | null>(null);
   const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null);
+  const frameRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const [frameSize, setFrameSize] = useState({ width: 0, height: 0 });
+  const [imgSize, setImgSize] = useState({ left: 0, top: 0, width: 0, height: 0 });
   const [fileMenuOpen, setFileMenuOpen] = useState(false);
   const [contextMenuOpen, setContextMenuOpen] = useState(false);
   const [selectedContextMap, setSelectedContextMap] = useState<Record<string, string>>({});
@@ -310,6 +314,32 @@ export function ElyxCanvas({
   }, [files, activeFile]);
 
   const canvasDims = useMemo(() => deriveCanvasDimensions(naturalSize, hitboxes), [naturalSize, hitboxes]);
+
+  useEffect(() => {
+    const frame = frameRef.current;
+    if (!frame) return;
+    const syncFrame = () => setFrameSize({ width: frame.clientWidth, height: frame.clientHeight });
+    syncFrame();
+    const observer = new ResizeObserver(syncFrame);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, [renderResult]);
+
+  useEffect(() => {
+    const img = imgRef.current;
+    if (!img) return;
+    const syncImg = () =>
+      setImgSize({
+        left: img.offsetLeft,
+        top: img.offsetTop,
+        width: img.offsetWidth,
+        height: img.offsetHeight,
+      });
+    syncImg();
+    const observer = new ResizeObserver(syncImg);
+    observer.observe(img);
+    return () => observer.disconnect();
+  }, [renderResult, frameSize, naturalSize]);
 
   const handleAnnotate = () => {
     if (!renderResult || !activeFile) return;
@@ -674,70 +704,90 @@ export function ElyxCanvas({
             className="max-w-md"
           />
         ) : renderResult ? (
-          <div
-            className="relative max-h-full max-w-full origin-center transition-transform duration-100 ease-out"
-            style={{
-              transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
-            }}
-          >
-            <img
-              src={renderResult.dataURL}
-              alt={`Elyx render of ${basenameOf(activeFile)}`}
-              draggable={false}
-              className="block max-h-full max-w-full rounded-xl border border-border bg-card shadow-sm"
-              onLoad={(e) => {
-                const img = e.currentTarget;
-                if (img.naturalWidth > 0 && img.naturalHeight > 0) {
-                  setNaturalSize({ width: img.naturalWidth, height: img.naturalHeight });
-                }
+          <div ref={frameRef} className="flex h-full w-full items-center justify-center">
+            <div
+              className="relative inline-block max-h-full max-w-full origin-center overflow-hidden rounded-xl border border-border bg-card shadow-sm transition-transform duration-100 ease-out"
+              data-slot="elyx-stage"
+              style={{
+                transform: `translate3d(${pan.x}px, ${pan.y}px, 0) scale(${zoom})`,
               }}
-            />
-            {hitboxes.length > 0 ? (
-              <svg
-                aria-label="Elyx layer hitboxes"
-                viewBox={`0 0 ${canvasDims.width} ${canvasDims.height}`}
-                preserveAspectRatio="none"
-                className="pointer-events-auto absolute inset-0 h-full w-full"
-              >
-                {hitboxes.map((layer, index) => {
-                  const isSelected = layer.id === selectedLayerId;
-                  const isHovered = layer.id === hoveredLayerId;
-                  return (
-                    <rect
-                      key={`${layer.id}::${index}`}
-                      data-elyx-layer={layer.id}
-                      role="button"
-                      tabIndex={0}
-                      aria-label={`Inspect layer ${layer.name}`}
-                      aria-pressed={isSelected}
-                      x={layer.absoluteBounds.x}
-                      y={layer.absoluteBounds.y}
-                      width={layer.absoluteBounds.width}
-                      height={layer.absoluteBounds.height}
-                      fill={isSelected || isHovered ? "var(--primary)" : "transparent"}
-                      fillOpacity={isSelected ? 0.14 : isHovered ? 0.08 : 0}
-                      stroke={isSelected ? "var(--primary)" : isHovered ? "var(--ring)" : "transparent"}
-                      strokeWidth={isSelected ? 2 : 1.5}
-                      className="cursor-pointer outline-none focus-visible:stroke-ring"
-                      onMouseEnter={() => setHoveredLayerId(layer.id)}
-                      onMouseLeave={() => setHoveredLayerId((cur) => (cur === layer.id ? null : cur))}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        setSelectedLayerId(layer.id);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
+            >
+              <img
+                ref={imgRef}
+                src={renderResult.dataURL}
+                alt={`Elyx render of ${basenameOf(activeFile)}`}
+                draggable={false}
+                className="block h-auto w-auto max-w-full"
+                style={{
+                  maxWidth: frameSize.width > 0 ? frameSize.width : undefined,
+                  maxHeight: frameSize.height > 0 ? frameSize.height : undefined,
+                }}
+                onLoad={(e) => {
+                  const img = e.currentTarget;
+                  if (img.naturalWidth > 0 && img.naturalHeight > 0) {
+                    setNaturalSize({ width: img.naturalWidth, height: img.naturalHeight });
+                  }
+                  setImgSize({
+                    left: img.offsetLeft,
+                    top: img.offsetTop,
+                    width: img.offsetWidth,
+                    height: img.offsetHeight,
+                  });
+                }}
+              />
+              {hitboxes.length > 0 ? (
+                <svg
+                  aria-label="Elyx layer hitboxes"
+                  viewBox={`0 0 ${canvasDims.width} ${canvasDims.height}`}
+                  preserveAspectRatio="none"
+                  className="pointer-events-auto absolute"
+                  style={{
+                    left: imgSize.width > 0 ? imgSize.left : 0,
+                    top: imgSize.height > 0 ? imgSize.top : 0,
+                    width: imgSize.width > 0 ? imgSize.width : "100%",
+                    height: imgSize.height > 0 ? imgSize.height : "100%",
+                  }}
+                >
+                  {hitboxes.map((layer, index) => {
+                    const isSelected = layer.id === selectedLayerId;
+                    const isHovered = layer.id === hoveredLayerId;
+                    return (
+                      <rect
+                        key={`${layer.id}::${index}`}
+                        data-elyx-layer={layer.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Inspect layer ${layer.name}`}
+                        aria-pressed={isSelected}
+                        x={layer.absoluteBounds.x}
+                        y={layer.absoluteBounds.y}
+                        width={layer.absoluteBounds.width}
+                        height={layer.absoluteBounds.height}
+                        fill={isSelected || isHovered ? "var(--primary)" : "transparent"}
+                        fillOpacity={isSelected ? 0.14 : isHovered ? 0.08 : 0}
+                        stroke={isSelected ? "var(--primary)" : isHovered ? "var(--ring)" : "transparent"}
+                        strokeWidth={isSelected ? 2 : 1.5}
+                        className="cursor-pointer outline-none focus-visible:stroke-ring"
+                        onMouseEnter={() => setHoveredLayerId(layer.id)}
+                        onMouseLeave={() => setHoveredLayerId((cur) => (cur === layer.id ? null : cur))}
+                        onClick={(event) => {
+                          event.stopPropagation();
                           setSelectedLayerId(layer.id);
-                        }
-                      }}
-                    >
-                      <title>{layer.kind ? `${layer.name} (${layer.kind})` : layer.name}</title>
-                    </rect>
-                  );
-                })}
-              </svg>
-            ) : null}
+                        }}
+                        onKeyDown={(event) => {
+                          if (event.key === "Enter" || event.key === " ") {
+                            event.preventDefault();
+                            setSelectedLayerId(layer.id);
+                          }
+                        }}
+                      >
+                        <title>{layer.kind ? `${layer.name} (${layer.kind})` : layer.name}</title>
+                      </rect>
+                    );
+                  })}
+                </svg>
+              ) : null}
+            </div>
           </div>
         ) : null}
 

@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Rooftop</title>
+    <script>
+      (function () {
+        var asked = new URLSearchParams(window.location.search).get("theme");
+        var theme =
+          asked === "dark" || asked === "light"
+            ? asked
+            : window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
+    <style>
+      :root,
+      [data-theme="light"] {
+        color-scheme: light;
+        --paper: #e8eef4;
+        --paper-deep: #d5dee8;
+        --ink: #1b2433;
+        --muted: #4d5b6c;
+        --stage: #c5d2e0;
+        --stage-deep: #aebccc;
+        --roof: #b55232;
+        --tower: #5d738a;
+        --player: #8a3b24;
+        --cta: #b55232;
+        --on-cta: #fbf7f0;
+        --glow: #f0c9a055;
+      }
+      [data-theme="dark"] {
+        color-scheme: dark;
+        --paper: #1b2433;
+        --paper-deep: #0d1218;
+        --ink: #f4efe6;
+        --muted: #c5d0dc;
+        --stage: #243044;
+        --stage-deep: #151b24;
+        --roof: #c46a45;
+        --tower: #8aa0b8;
+        --player: #f0c9a0;
+        --cta: #f0c9a0;
+        --on-cta: #1b2433;
+        --glow: #f0c9a033;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme]) {
+          color-scheme: dark;
+          --paper: #1b2433;
+          --paper-deep: #0d1218;
+          --ink: #f4efe6;
+          --muted: #c5d0dc;
+          --stage: #243044;
+          --stage-deep: #151b24;
+          --roof: #c46a45;
+          --tower: #8aa0b8;
+          --player: #f0c9a0;
+          --cta: #f0c9a0;
+          --on-cta: #1b2433;
+          --glow: #f0c9a033;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        background-color: var(--paper);
+        background-image: linear-gradient(var(--paper), var(--paper-deep) 70%);
+        color: var(--ink);
+        font:
+          15px/1.4 "Avenir Next",
+          sans-serif;
+      }
+      main {
+        height: 100%;
+        padding: 24px 28px;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        gap: 14px;
+      }
+      h1 {
+        margin: 0;
+        font:
+          500 34px/1 "Iowan Old Style",
+          Palatino,
+          Georgia,
+          serif;
+      }
+      p {
+        color: var(--muted);
+      }
+      .stage {
+        position: relative;
+        border-radius: 24px;
+        overflow: hidden;
+        background:
+          radial-gradient(circle at 80% 18%, var(--glow), transparent 28%),
+          linear-gradient(var(--stage), var(--stage-deep));
+      }
+      .roof {
+        position: absolute;
+        bottom: 18%;
+        height: 18px;
+        background: var(--roof);
+        border-radius: 4px;
+      }
+      .tower {
+        position: absolute;
+        right: 8%;
+        bottom: 18%;
+        width: 54px;
+        height: 46%;
+        background: var(--tower);
+        border-radius: 8px 8px 0 0;
+      }
+      .player {
+        position: absolute;
+        bottom: calc(18% + 18px);
+        width: 22px;
+        height: 28px;
+        border-radius: 8px 8px 4px 4px;
+        background: var(--player);
+        transition:
+          left 180ms ease,
+          bottom 180ms ease;
+      }
+      button {
+        height: 44px;
+        padding: 0 18px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--cta);
+        color: var(--on-cta);
+        font:
+          600 14px/1 "Avenir Next",
+          sans-serif;
+        cursor: pointer;
+      }
+      footer {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div>
+        <h1>Rooftop</h1>
+        <p>Jump the roofs. Reach the water tower.</p>
+      </div>
+      <div class="stage" id="stage">
+        <div class="roof" style="left: 6%; width: 22%"></div>
+        <div class="roof" style="left: 32%; width: 18%"></div>
+        <div class="roof" style="left: 54%; width: 20%"></div>
+        <div class="tower"></div>
+        <div class="player" id="player" style="left: 10%"></div>
+      </div>
+      <footer>
+        <span id="status">Best time stays on this device.</span>
+        <button type="button" id="jump">Jump</button>
+      </footer>
+    </main>
+    <script>
+      const spots = ["10%", "36%", "58%", "84%"];
+      let i = 0;
+      const player = document.getElementById("player");
+      document.getElementById("jump").onclick = () => {
+        i = Math.min(i + 1, spots.length - 1);
+        player.style.left = spots[i];
+        player.style.bottom = i === spots.length - 1 ? "52%" : "calc(18% + 18px)";
+        document.getElementById("status").textContent = i === spots.length - 1 ? "Tower reached." : "Keep going.";
+      };
+    </script>
+  </body>
+</html>

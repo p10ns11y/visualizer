@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Pocket</title>
+    <script>
+      (function () {
+        var asked = new URLSearchParams(window.location.search).get("theme");
+        var theme =
+          asked === "dark" || asked === "light"
+            ? asked
+            : window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
+    <style>
+      :root,
+      [data-theme="light"] {
+        color-scheme: light;
+        --paper: #efe8dc;
+        --ink: #1c1914;
+        --muted: #6a6256;
+        --card: #fbf7f0;
+        --line: #d8cfc0;
+        --field: #ffffff;
+        --on-ink: #fbf7f0;
+        --glow: #f0c9a0;
+        --ember: #d4784a;
+        --glaze: #3f6f68;
+        --shadow: #1c191414;
+      }
+      [data-theme="dark"] {
+        color-scheme: dark;
+        --paper: #16130f;
+        --ink: #f4eee4;
+        --muted: #b3a898;
+        --card: #221d17;
+        --line: #3a332a;
+        --field: #1b1713;
+        --on-ink: #16130f;
+        --glow: #6a3d28;
+        --ember: #f0a57a;
+        --glaze: #7eaea6;
+        --shadow: #00000066;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme]) {
+          color-scheme: dark;
+          --paper: #16130f;
+          --ink: #f4eee4;
+          --muted: #b3a898;
+          --card: #221d17;
+          --line: #3a332a;
+          --field: #1b1713;
+          --on-ink: #16130f;
+          --glow: #6a3d28;
+          --ember: #f0a57a;
+          --glaze: #7eaea6;
+          --shadow: #00000066;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          15px/1.4 "Avenir Next",
+          sans-serif;
+        display: grid;
+        place-items: center;
+      }
+      .phone {
+        width: min(360px, 92vw);
+        height: min(640px, 92vh);
+        border-radius: 36px;
+        background: var(--card);
+        border: 1px solid var(--line);
+        padding: 18px 16px;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        gap: 12px;
+        box-shadow: 0 24px 50px var(--shadow);
+      }
+      h1 {
+        margin: 0;
+        font:
+          500 28px/1 "Iowan Old Style",
+          Palatino,
+          Georgia,
+          serif;
+      }
+      .body {
+        min-height: 0;
+        display: grid;
+        grid-template-rows: minmax(0, 1fr) auto auto;
+        gap: 10px;
+      }
+      .photo {
+        border-radius: 22px;
+        min-height: 0;
+        background:
+          radial-gradient(circle at 30% 30%, var(--glow), transparent 40%),
+          linear-gradient(160deg, var(--ember), var(--glaze));
+      }
+      textarea {
+        width: 100%;
+        min-height: 88px;
+        resize: none;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        padding: 12px;
+        font: inherit;
+        background: var(--field);
+        color: var(--ink);
+      }
+      button {
+        height: 44px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--ink);
+        color: var(--on-ink);
+        cursor: pointer;
+      }
+      .muted {
+        color: var(--muted);
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="phone">
+      <div>
+        <p class="muted">Today · on this device</p>
+        <h1>Pocket</h1>
+      </div>
+      <div class="body">
+        <div class="photo" aria-hidden="true"></div>
+        <p class="muted">One photo, kept with the note.</p>
+        <textarea id="note" aria-label="Note">Walked the long way home. Light on the brick.</textarea>
+      </div>
+      <button type="button" id="save">Keep note</button>
+    </div>
+    <script>
+      document.getElementById("save").onclick = () => {
+        document.getElementById("save").textContent = "Kept on this device";
+      };
+    </script>
+  </body>
+</html>
