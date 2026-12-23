@@ -218,6 +218,54 @@ describe("first paint", () => {
     expect(screen.getByRole("textbox", { name: "Describe the idea" })).toBeTruthy();
   });
 
+  it("keeps the open board, sheet, and project across refresh, restart, and Back", async () => {
+    const user = userEvent.setup();
+    const first = render(<App />);
+    await user.click(screen.getByRole("button", { name: /Kiln & Co\./ }));
+    await user.click(screen.getByRole("button", { name: "System" }));
+    expect(screen.getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe("true");
+    first.unmount();
+
+    const refreshed = render(<App />);
+    expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe("true");
+    refreshed.unmount();
+
+    sessionStorage.clear();
+    const restarted = render(<App />);
+    expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Back to the start" }));
+    expect(screen.getByRole("heading", { name: "What are you making?" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Continue Kiln/ })).toBeTruthy();
+    restarted.unmount();
+
+    sessionStorage.clear();
+    render(<App />);
+    expect(screen.getByRole("heading", { name: "What are you making?" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Continue Kiln/ }));
+    expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("opens a second worked example on its own board and preview", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /Kiln & Co\./ }));
+    expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).text).toMatch(/Kiln & Co\./);
+    await user.click(screen.getByRole("button", { name: "Back to the start" }));
+    await user.click(screen.getByRole("button", { name: /Monthbook/ }));
+    expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).text).toMatch(/Monthbook/);
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    expect(screen.getByTitle("Example app preview").getAttribute("src")).toBe("/runner/examples/month");
+    expect(screen.getByTitle("Example app preview").getAttribute("sandbox")).toBe("allow-scripts");
+    expect(screen.getByRole("button", { name: "Preview" }).getAttribute("aria-pressed")).toBe("true");
+    await user.click(screen.getByRole("button", { name: "Design" }));
+    expect(screen.queryByTitle("Example app preview")).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Preview" }));
+    expect(screen.getByTitle("Example app preview").getAttribute("src")).toBe("/runner/examples/month");
+  });
+
   it("opens a worked example with full-viewport canvas, Zen mode, and toggleable Questions", async () => {
     const user = userEvent.setup();
     render(<App />);

@@ -46,7 +46,9 @@ import { Badge, Button, Separator } from "@/ui";
 import { routeOf } from "./BoardBox";
 import { BoardView } from "./BoardView";
 import { boardSessionMachine } from "./boardSessionMachine";
+import { designFaceMachine } from "./designFaceMachine";
 import { diagramCanvasMachine } from "./diagramCanvasMachine";
+import { elyxScreenForBoard, examplePreviewPath, keepChosenElyxFile, withExampleKey } from "./exampleBind";
 import { webMcpAskMachine } from "./webMcpAskMachine";
 import { workspaceStoreMachine } from "./workspaceStoreMachine";
 import { workspaceUiMachine } from "./workspaceUiMachine";
@@ -104,6 +106,9 @@ export type BoardState = {
   elyxRef?: string;
   elyxTheme?: "light" | "dark";
   setElyxFile: (file: string) => void;
+  designFace: "design" | "preview";
+  setDesignFace: (face: "design" | "preview") => void;
+  previewPath: string | undefined;
   storePhase: "loading" | "ready" | "saving" | "unsaved" | "offline";
 };
 
@@ -133,7 +138,7 @@ const PILL =
 
 export function useBoardSlice() {
   const [boot] = useState(loadBootState);
-  const [state, setState] = useState<Snapshot>(boot.state);
+  const [state, setState] = useState<Snapshot>(() => withExampleKey(boot.state));
   const [status, setStatus] = useState("");
   const [undo, setUndo] = useState<Snapshot | null>(null);
   const [selection, setSelection] = useState<string[]>([]);
@@ -145,6 +150,10 @@ export function useBoardSlice() {
   const [elyxRef, setElyxRef] = useState<string | undefined>(undefined);
   const [elyxTheme, setElyxTheme] = useState<"light" | "dark" | undefined>(undefined);
   const elyxProbedRef = useRef(false);
+  const elyxChosenRef = useRef(false);
+  const elyxBindRef = useRef("");
+  const elyxFilesRef = useRef(elyxStatus.files);
+  elyxFilesRef.current = elyxStatus.files;
   const [diskReady, setDiskReady] = useState(false);
   const [storePhase, setStorePhase] = useState<"loading" | "ready" | "saving" | "unsaved" | "offline">("loading");
   const diskEpoch = useRef(0);
@@ -168,6 +177,7 @@ export function useBoardSlice() {
   const askActor = useMachineActor(webMcpAskMachine);
   const uiActor = useMachineActor(workspaceUiMachine);
   const diagramActor = useMachineActor(diagramCanvasMachine);
+  const designFaceActor = useMachineActor(designFaceMachine);
   const [, setUiTick] = useState(0);
   useEffect(() => {
     const actor = storeActor.current;
@@ -191,6 +201,10 @@ export function useBoardSlice() {
     const sub = diagramActor.current.subscribe(() => setUiTick((n) => n + 1));
     return () => sub.unsubscribe();
   }, [diagramActor]);
+  useEffect(() => {
+    const sub = designFaceActor.current.subscribe(() => setUiTick((n) => n + 1));
+    return () => sub.unsubscribe();
+  }, [designFaceActor]);
   useEffect(() => {
     if (diagramActor.current.getSnapshot().context.sheet !== state.activeSheet) {
       diagramActor.current.send({ type: "SELECT_SHEET", sheet: state.activeSheet });
@@ -324,17 +338,32 @@ export function useBoardSlice() {
       elyxProbedRef.current = true;
       setElyxStatus(next);
       if (next.status === "ready" && next.files && next.files.length > 0) {
-        const preferred =
-          next.files.find((f) => /\/screens\/.*landing/i.test(f)) ??
-          next.files.find((f) => /\/screens\//i.test(f)) ??
-          next.files.find((f) => /(?:^|\/)(?:index|app)\.elyx$/i.test(f)) ??
-          next.files[0] ??
-          "";
-        setElyxFile((cur) => (cur && next.files?.includes(cur) ? cur : preferred));
+        setElyxFile(elyxScreenForBoard(next.files, stateRef.current));
       }
     });
     return () => controller.abort();
   }, [state.type]);
+
+  const elyxBind = `${projectId ?? ""}:${state.exampleKey ?? ""}:${state.type ?? ""}`;
+  const elyxReady = elyxStatus.status === "ready";
+  const elyxFilesKey = (elyxStatus.files ?? []).join("\0");
+  useEffect(() => {
+    if (elyxBindRef.current !== elyxBind) {
+      elyxBindRef.current = elyxBind;
+      elyxChosenRef.current = false;
+    }
+    if (!stateRef.current.type) {
+      setElyxFile("");
+      return;
+    }
+    const files = elyxFilesRef.current ?? [];
+    if (!elyxReady || files.length === 0) return;
+    setElyxFile((cur) =>
+      elyxChosenRef.current
+        ? keepChosenElyxFile(cur, files, stateRef.current)
+        : elyxScreenForBoard(files, stateRef.current),
+    );
+  }, [elyxBind, elyxReady, elyxFilesKey]);
 
   useEffect(
     () =>
@@ -374,14 +403,16 @@ export function useBoardSlice() {
           }
         },
         renderElyx: ({ file, ref, theme }) => {
+          elyxChosenRef.current = true;
           setElyxFile(file);
           setElyxRef(ref);
           setElyxTheme(theme);
-          setElyxStatus((cur) =>
-            cur.status === "ready"
-              ? { ...cur, files: cur.files?.includes(file) ? cur.files : [...(cur.files ?? []), file] }
-              : { status: "ready", files: [file] },
-          );
+          setElyxStatus((cur) => {
+            if (cur.status === "ready" && cur.files?.includes(file)) return cur;
+            return cur.status === "ready"
+              ? { ...cur, files: [...(cur.files ?? []), file] }
+              : { status: "ready", files: [file] };
+          });
           const before = stateRef.current;
           if (before.activeSheet !== "app") {
             const switched = applySheet(before, "app");
@@ -436,7 +467,7 @@ export function useBoardSlice() {
           sessionActor.current.send({ type: "BIND_PROJECT", projectId: disk.currentId });
           setProjectId(disk.currentId);
         }
-        setState(disk.snapshot);
+        setState(withExampleKey(disk.snapshot));
         return;
       }
       if (stateRef.current.type) {
@@ -543,6 +574,9 @@ export function useBoardSlice() {
     diagramActor.current.send({ type: "RESET" });
     setProjectId(undefined);
     setState(emptySnapshot());
+    elyxChosenRef.current = false;
+    setElyxFile("");
+    designFaceActor.current.send({ type: "RESET" });
     saveCurrentId(undefined);
     void runStoreWrite(storeActor.current, () => saveWorkspaceSession(null, emptySnapshot()));
   };
@@ -555,7 +589,8 @@ export function useBoardSlice() {
     sessionActor.current.send({ type: "BIND_PROJECT", projectId: p.id });
     diagramActor.current.send({ type: "SELECT_SHEET", sheet: p.snapshot.activeSheet });
     setProjectId(p.id);
-    setState(p.snapshot);
+    setState(withExampleKey(p.snapshot));
+    designFaceActor.current.send({ type: "RESET" });
   };
   const forgetProject = (p: Project) => {
     forgotten.current.add(p.id);
@@ -607,7 +642,15 @@ export function useBoardSlice() {
     elyxFile,
     elyxRef,
     elyxTheme,
-    setElyxFile,
+    setElyxFile: (file) => {
+      elyxChosenRef.current = Boolean(file);
+      setElyxFile(file);
+    },
+    designFace: designFaceActor.current.getSnapshot().matches("preview") ? "preview" : "design",
+    setDesignFace: (face) => {
+      designFaceActor.current.send({ type: face === "preview" ? "SHOW_PREVIEW" : "SHOW_DESIGN" });
+    },
+    previewPath: examplePreviewPath(state),
     storePhase,
   };
 

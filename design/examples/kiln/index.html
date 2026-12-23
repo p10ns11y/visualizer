@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Kiln & Co.</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f4efe6;
+        --ink: #1c1914;
+        --muted: #6d6458;
+        --clay: #b55232;
+        --line: #e2d8c8;
+        --card: #fbf7f1;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        background: radial-gradient(1200px 520px at 82% 18%, #f0c9a055, transparent 60%), var(--paper);
+        color: var(--ink);
+        font:
+          15px/1.4 "Avenir Next",
+          "Segoe UI",
+          sans-serif;
+      }
+      main {
+        height: 100%;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto auto;
+        gap: clamp(8px, 1.8vh, 16px);
+        padding: clamp(12px, 2.4vh, 22px) clamp(16px, 3vw, 36px);
+      }
+      header,
+      footer,
+      nav {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .brand {
+        font:
+          500 clamp(22px, 3.4vh, 28px)/1 "Iowan Old Style",
+          Palatino,
+          Georgia,
+          serif;
+        letter-spacing: -0.03em;
+      }
+      nav {
+        gap: 22px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      nav a {
+        color: inherit;
+        text-decoration: none;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 1.15fr 0.85fr;
+        gap: clamp(12px, 2vw, 24px);
+        min-height: 0;
+      }
+      .hero > div:first-child {
+        min-height: 0;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+      }
+      .kicker {
+        margin: 0 0 8px;
+        color: var(--clay);
+        font-size: 11px;
+        letter-spacing: 0.16em;
+      }
+      h1 {
+        margin: 0;
+        font:
+          500 clamp(28px, 5.4vh, 46px)/0.96 "Iowan Old Style",
+          Palatino,
+          Georgia,
+          serif;
+        letter-spacing: -0.03em;
+      }
+      .when {
+        margin: 8px 0 0;
+        color: var(--muted);
+        font:
+          italic clamp(16px, 2.4vh, 20px)/1.2 "Iowan Old Style",
+          Palatino,
+          Georgia,
+          serif;
+      }
+      .lead {
+        margin: 10px 0 0;
+        max-width: 38ch;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 14px;
+      }
+      button,
+      .ghost {
+        height: 40px;
+        padding: 0 16px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: var(--card);
+        color: var(--ink);
+        font:
+          500 14px/1 "Avenir Next",
+          sans-serif;
+        cursor: pointer;
+      }
+      button.primary {
+        background: var(--clay);
+        border-color: var(--clay);
+        color: #fbf7f1;
+      }
+      .stage {
+        border-radius: 24px;
+        min-height: 0;
+        background: radial-gradient(circle at 50% 42%, #f0c9a0, #d4784a 46%, #2a241c 100%);
+        position: relative;
+        overflow: hidden;
+      }
+      .mouth {
+        position: absolute;
+        left: 18%;
+        top: 16%;
+        width: 64%;
+        height: 58%;
+        border-radius: 50%;
+        background: #2a241c;
+        box-shadow: inset 0 0 0 10px #d4784a;
+      }
+      .bowl {
+        position: absolute;
+        left: 50%;
+        border-radius: 50%;
+        transform: translateX(-50%);
+      }
+      .bowl.a {
+        top: 32%;
+        width: 34%;
+        height: 12%;
+        background: #b55232;
+      }
+      .bowl.b {
+        top: 46%;
+        width: 26%;
+        height: 10%;
+        background: #3f6f68;
+      }
+      .bowl.c {
+        top: 58%;
+        width: 18%;
+        height: 8%;
+        background: #f7f1e6;
+      }
+      .caption {
+        position: absolute;
+        left: 18px;
+        bottom: 12px;
+        color: #f7f1e6;
+        font-size: 11px;
+        letter-spacing: 0.08em;
+      }
+      .chapters {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 12px;
+      }
+      article {
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: #fbf7f180;
+      }
+      article span {
+        color: var(--clay);
+        font-size: 11px;
+        letter-spacing: 0.12em;
+      }
+      article h2 {
+        margin: 4px 0;
+        font:
+          500 20px/1.1 "Iowan Old Style",
+          Palatino,
+          Georgia,
+          serif;
+      }
+      article p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      footer {
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .hero,
+      .hero > div:first-child,
+      .chapters,
+      article {
+        min-height: 0;
+        overflow: hidden;
+      }
+      @media (max-height: 520px) {
+        main {
+          gap: 6px;
+          padding: 8px 14px;
+        }
+        .brand {
+          font-size: 20px;
+        }
+        nav {
+          display: none;
+        }
+        .kicker {
+          margin: 0 0 2px;
+        }
+        h1 {
+          font-size: 22px;
+        }
+        .when {
+          margin-top: 2px;
+          font-size: 14px;
+        }
+        .lead {
+          display: none;
+        }
+        .note {
+          margin-top: 4px;
+          font-size: 12px;
+        }
+        .actions {
+          margin-top: 6px;
+        }
+        button,
+        .ghost {
+          height: 32px;
+        }
+        article {
+          padding: 6px 8px;
+        }
+        article h2 {
+          font-size: 15px;
+        }
+        article p,
+        footer {
+          font-size: 12px;
+        }
+      }
+      @media (max-width: 640px) {
+        body {
+          overflow: auto;
+        }
+        main {
+          height: auto;
+          min-height: 100%;
+        }
+        .hero,
+        .hero > div:first-child,
+        .chapters,
+        article {
+          overflow: visible;
+        }
+        .hero {
+          grid-template-columns: 1fr;
+        }
+        .stage {
+          min-height: 180px;
+        }
+        .chapters {
+          grid-template-columns: 1fr;
+        }
+      }
+      .note {
+        margin: 8px 0 0;
+        color: var(--clay);
+        min-height: 1.2em;
+        font-size: 13px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div class="brand">Kiln & Co.</div>
+        <nav>
+          <a href="#shop">Shop</a>
+          <a href="#visit">Visit</a>
+        </nav>
+      </header>
+      <section class="hero">
+        <div>
+          <p class="kicker">AUTUMN FIRING</p>
+          <h1>The kiln opens<br />this Saturday.</h1>
+          <p class="when">Saturday 18 April, dusk until the last shelf cools.</p>
+          <p class="lead">
+            A public firing for anyone who wants to watch river clay become stone. No account, no booking wall.
+          </p>
+          <div class="actions">
+            <button class="primary" type="button" id="visit">Visit the studio</button>
+            <button class="ghost" type="button" id="shop">See the shop</button>
+          </div>
+          <p class="note" id="note"></p>
+        </div>
+        <div class="stage" aria-hidden="true">
+          <div class="mouth"></div>
+          <div class="bowl a"></div>
+          <div class="bowl b"></div>
+          <div class="bowl c"></div>
+          <div class="caption">CONE 6 · RIVER STONEWARE · ONE NIGHT</div>
+        </div>
+      </section>
+      <section class="chapters" id="shop">
+        <article>
+          <span>01</span>
+          <h2>The clay</h2>
+          <p>Stoneware from the riverbank, wedged this week and thrown while it is still cool.</p>
+        </article>
+        <article>
+          <span>02</span>
+          <h2>The firing</h2>
+          <p>The kiln climbs through the night. Come at dusk, stay for the glow.</p>
+        </article>
+        <article id="visit-card">
+          <span>03</span>
+          <h2>The visit</h2>
+          <p>14 Kiln Lane. Thursday to Sunday, 11 to 5. Walk in. Nothing is stored.</p>
+        </article>
+      </section>
+      <footer>
+        <span>Open Thursday–Sunday · 11:00–17:00</span>
+        <span>14 Kiln Lane</span>
+      </footer>
+    </main>
+    <script>
+      const note = document.getElementById("note");
+      document.getElementById("visit").onclick = () => {
+        note.textContent = "The door is open Saturday at dusk. No booking.";
+      };
+      document.getElementById("shop").onclick = () => {
+        note.textContent = "Bowls from the last firing are on the front table.";
+      };
+    </script>
+  </body>
+</html>

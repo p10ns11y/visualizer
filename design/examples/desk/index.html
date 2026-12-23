@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Deskline</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f3f1fb;
+        --ink: #1b1830;
+        --muted: #655f7a;
+        --violet: #5b4b8a;
+        --line: #ddd8ea;
+        --card: #fbfaff;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      body {
+        overflow: hidden;
+        background: var(--paper);
+        color: var(--ink);
+        font:
+          15px/1.4 "Avenir Next",
+          sans-serif;
+      }
+      main {
+        height: 100%;
+        padding: 26px 32px;
+        display: grid;
+        grid-template-rows: auto auto 1fr;
+        gap: 16px;
+      }
+      header {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+      }
+      h1 {
+        margin: 0;
+        font:
+          500 36px/1 "Iowan Old Style",
+          Palatino,
+          Georgia,
+          serif;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .filters {
+        display: flex;
+        gap: 8px;
+      }
+      .filters button {
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 999px;
+        padding: 8px 14px;
+        cursor: pointer;
+        color: var(--muted);
+      }
+      .filters button[aria-pressed="true"] {
+        background: var(--violet);
+        border-color: var(--violet);
+        color: white;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: var(--card);
+        border-radius: 18px;
+        overflow: hidden;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      th {
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 12px;
+        letter-spacing: 0.08em;
+      }
+      .pill {
+        padding: 3px 8px;
+        border-radius: 999px;
+        background: #ece7f6;
+        color: var(--violet);
+        font-size: 12px;
+      }
+      @media (max-width: 640px) {
+        body {
+          overflow: auto;
+        }
+        main {
+          height: auto;
+          min-height: 100%;
+          padding: 16px;
+        }
+        header {
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+        .filters {
+          flex-wrap: wrap;
+        }
+        table {
+          display: block;
+          overflow-x: auto;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <div>
+          <p class="muted">Support team · one queue</p>
+          <h1>Deskline</h1>
+        </div>
+        <div class="muted">12 open · 4 waiting · 30 closed</div>
+      </header>
+      <div class="filters">
+        <button type="button" data-state="all" aria-pressed="true">All</button>
+        <button type="button" data-state="open" aria-pressed="false">Open</button>
+        <button type="button" data-state="waiting" aria-pressed="false">Waiting</button>
+        <button type="button" data-state="closed" aria-pressed="false">Closed</button>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>REQUEST</th>
+            <th>PERSON</th>
+            <th>OWNER</th>
+            <th>STATE</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </main>
+    <script>
+      const rows = [
+        ["Printer jam on 3", "Ada", "Nia", "open"],
+        ["Invoice copy", "Ben", "Omar", "waiting"],
+        ["Seat change", "Cho", "Nia", "open"],
+        ["VPN reset", "Dee", "Ivo", "closed"],
+        ["Badge reprint", "Eli", "Omar", "waiting"],
+      ];
+      const body = document.getElementById("rows");
+      const draw = (state) => {
+        body.innerHTML = rows
+          .filter((row) => state === "all" || row[3] === state)
+          .map(
+            (row) =>
+              `<tr><td>${row[0]}</td><td>${row[1]}</td><td>${row[2]}</td><td><span class="pill">${row[3]}</span></td></tr>`,
+          )
+          .join("");
+      };
+      draw("all");
+      for (const button of document.querySelectorAll(".filters button")) {
+        button.onclick = () => {
+          for (const other of document.querySelectorAll(".filters button")) other.setAttribute("aria-pressed", "false");
+          button.setAttribute("aria-pressed", "true");
+          draw(button.dataset.state);
+        };
+      }
+    </script>
+  </body>
+</html>

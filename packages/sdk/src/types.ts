@@ -70,6 +70,7 @@ export type Snapshot = {
   log: { event: string; seq: number }[];
   seq: number;
   revision: number;
+  exampleKey?: string;
   // Pictures placed on the canvas, by file id, as data URLs.
   files: Record<string, BoardFile>;
 };
