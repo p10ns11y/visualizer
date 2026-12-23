@@ -306,7 +306,7 @@ export function classifyFiles(inputFiles, options = {}) {
     return fullScope(files, "fail-closed: shared config or harness");
   }
   if (state.unmatched.length > 0) {
-    return fullScope(files, `fail-closed: unmatched ${state.unmatched.join(",")}`);
+    return fullScope(files, `fail-closed: unmatched (${state.unmatched.length} file(s))`);
   }
 
   const testPackages = serializePackages(state.testPackages, state.testAll);
@@ -376,7 +376,13 @@ function parseArgs(argv) {
   return options;
 }
 
-function toGithubOutput(scope) {
+export function sanitizeGithubOutputValue(value) {
+  return String(value ?? "")
+    .replace(/[\r\n]+/g, " ")
+    .replace(/[\u0000-\u001F\u007F]/g, "");
+}
+
+export function toGithubOutput(scope) {
   const keys = [
     "run_docs",
     "run_vp_check",
@@ -392,7 +398,8 @@ function toGithubOutput(scope) {
   return keys
     .map((key) => {
       const value = scope[key];
-      return `${key}=${typeof value === "boolean" ? String(value) : value}`;
+      const rendered = typeof value === "boolean" ? String(value) : value;
+      return `${key}=${sanitizeGithubOutputValue(rendered)}`;
     })
     .join("\n")
     .concat("\n");

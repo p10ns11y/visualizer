@@ -13,22 +13,31 @@ permissions:
 jobs:
   docs:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - run: git fetch --no-tags origin "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" || true
+      - env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA" || true
       - id: scope
-        run: node scripts/ci-scope.mjs --base "${{ github.event.pull_request.base.sha }}" --head "${{ github.event.pull_request.head.sha }}" --github-output
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci-scope.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --github-output
       - name: Fast pass
         if: steps.scope.outputs.run_docs != 'true'
+        env:
+          SCOPE_REASON: ${{ steps.scope.outputs.reason }}
         run: |
           {
             echo "## docs"
             echo
             echo "Skipped — no docs or shared config changes."
             echo
-            echo "Scope: ${{ steps.scope.outputs.reason }}"
+            echo "Scope: $SCOPE_REASON"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.scope.outputs.run_docs == 'true'
@@ -53,19 +62,27 @@ jobs:
           fetch-depth: 0
       - id: timer
         run: echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
-      - run: git fetch --no-tags origin "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" || true
+      - env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA" || true
       - id: scope
-        run: node scripts/ci-scope.mjs --base "${{ github.event.pull_request.base.sha }}" --head "${{ github.event.pull_request.head.sha }}" --github-output
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci-scope.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --github-output
       - run: node --test scripts/ci-scope.test.mjs
       - name: Fast pass
         if: steps.scope.outputs.run_check != 'true'
+        env:
+          SCOPE_REASON: ${{ steps.scope.outputs.reason }}
         run: |
           {
             echo "## check"
             echo
             echo "Skipped — no check-scope files changed."
             echo
-            echo "Scope: ${{ steps.scope.outputs.reason }}"
+            echo "Scope: $SCOPE_REASON"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.scope.outputs.run_check == 'true'
@@ -84,8 +101,10 @@ jobs:
         run: pnpm exec vp check
       - name: Scoped tests
         if: steps.scope.outputs.test_packages != ''
+        env:
+          TEST_PACKAGES: ${{ steps.scope.outputs.test_packages }}
         run: |
-          pkgs="${{ steps.scope.outputs.test_packages }}"
+          pkgs="$TEST_PACKAGES"
           if [[ "$pkgs" == "all" ]]; then
             pnpm exec vp test
           else
@@ -98,8 +117,10 @@ jobs:
           fi
       - name: Build
         if: steps.scope.outputs.run_build == 'true'
+        env:
+          BUILD_PACKAGES: ${{ steps.scope.outputs.build_packages }}
         run: |
-          pkgs="${{ steps.scope.outputs.build_packages }}"
+          pkgs="$BUILD_PACKAGES"
           if [[ "$pkgs" == "all" || -z "$pkgs" ]]; then
             pnpm exec vp run build
           else
@@ -131,13 +152,16 @@ jobs:
         run: ELYX_REQUIRE_CLI=1 pnpm check:elyx
       - name: Timing summary
         if: always()
+        env:
+          STARTED: ${{ steps.timer.outputs.started }}
+          SCOPE_REASON: ${{ steps.scope.outputs.reason }}
         run: |
-          started="${{ steps.timer.outputs.started }}"
+          started="$STARTED"
           elapsed=$(( $(date +%s) - started ))
           {
             echo "## check"
             echo
-            echo "Scope: ${{ steps.scope.outputs.reason }}"
+            echo "Scope: $SCOPE_REASON"
             echo
             echo "Elapsed: ${elapsed}s (budget 90s)"
           } >> "$GITHUB_STEP_SUMMARY"

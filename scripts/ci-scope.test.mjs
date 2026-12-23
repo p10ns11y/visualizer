@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { describe, it } from "node:test";
-import { ALL_LAYERS, classifyFiles } from "./ci-scope.mjs";
+import { ALL_LAYERS, classifyFiles, toGithubOutput } from "./ci-scope.mjs";
 import { playwrightVersionFromLockfile, readPlaywrightVersion } from "./playwright-lock-version.mjs";
 import { renderLiturgySummary } from "./liturgy-summary.mjs";
 
@@ -49,6 +49,59 @@ describe("ci-scope classifyFiles", () => {
     const scope = classifyFiles(["skills-lock.json"]);
     assertFull(scope);
     assert.match(scope.reason, /unmatched/);
+    assert.equal(scope.reason.includes("skills-lock.json"), false);
+  });
+
+  it("fails closed on hostile filenames without echoing them or injecting output keys", () => {
+    const hostile = [
+      "odd\nrun_check=false\nrun_docs=false\nliturgy_layers=",
+      "payload-$(id)",
+      "payload-`id`",
+      'quote-"-name',
+      "crlf\rname",
+    ];
+    for (const file of hostile) {
+      const scope = classifyFiles([file]);
+      assertFull(scope);
+      assert.equal(scope.reason, "fail-closed: unmatched (1 file(s))");
+      assert.equal(scope.reason.includes(file), false);
+      assert.equal(scope.reason.includes("$(id)"), false);
+      assert.equal(scope.reason.includes("`id`"), false);
+      assert.equal(scope.reason.includes('"'), false);
+      const output = toGithubOutput(scope);
+      const lines = output.trimEnd().split("\n");
+      assert.equal(lines.length, 10);
+      assert.equal(
+        lines.some((line) => line.startsWith("run_check=") && line !== "run_check=true"),
+        false,
+      );
+      assert.equal(
+        lines.some((line) => line.startsWith("run_docs=") && line !== "run_docs=true"),
+        false,
+      );
+      assert.match(output, /^reason=fail-closed: unmatched \(1 file\(s\)\)$/m);
+      assert.equal(output.includes(file), false);
+    }
+
+    const injected = toGithubOutput({
+      run_docs: true,
+      run_vp_check: true,
+      test_packages: "all",
+      run_build: true,
+      build_packages: "all",
+      run_ui: true,
+      run_elyx: true,
+      liturgy_layers: ALL_LAYERS,
+      run_check: true,
+      reason: "fail-closed: unmatched (1 file(s))\nrun_check=false\nrun_docs=false\nliturgy_layers=",
+    });
+    const injectedLines = injected.trimEnd().split("\n");
+    assert.equal(injectedLines.length, 10);
+    assert.equal(injectedLines.filter((line) => line.startsWith("run_check=")).length, 1);
+    assert.equal(injectedLines.filter((line) => line.startsWith("run_docs=")).length, 1);
+    assert.equal(injectedLines.filter((line) => line.startsWith("liturgy_layers=")).length, 1);
+    assert.match(injected, /^run_check=true$/m);
+    assert.match(injected, /^run_docs=true$/m);
   });
 
   it("fails closed on root manifests, lockfiles, and workflow files", () => {

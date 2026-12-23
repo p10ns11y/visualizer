@@ -67,8 +67,10 @@ jobs:
       - run: ELYX_REQUIRE_CLI=1 pnpm check:elyx
       - name: Timing summary
         if: always()
+        env:
+          STARTED: ${{ steps.timer.outputs.started }}
         run: |
-          started="${{ steps.timer.outputs.started }}"
+          started="$STARTED"
           elapsed=$(( $(date +%s) - started ))
           {
             echo "## full-ci"
@@ -101,8 +103,10 @@ jobs:
         run: bash scripts/liturgy-guard.sh
       - name: Summary
         if: always()
+        env:
+          STARTED: ${{ steps.timer.outputs.started }}
         run: |
-          started="${{ steps.timer.outputs.started }}"
+          started="$STARTED"
           elapsed=$(( $(date +%s) - started ))
           node scripts/liturgy-summary.mjs \
             --report artifacts/liturgy-report.v1.json \

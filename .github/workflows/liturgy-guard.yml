@@ -20,13 +20,21 @@ jobs:
           fetch-depth: 0
       - id: timer
         run: echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
-      - run: git fetch --no-tags origin "${{ github.event.pull_request.base.sha }}" "${{ github.event.pull_request.head.sha }}" || true
+      - env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA" || true
       - id: scope
-        run: node scripts/ci-scope.mjs --base "${{ github.event.pull_request.base.sha }}" --head "${{ github.event.pull_request.head.sha }}" --github-output
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci-scope.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --github-output
       - name: Skip
         if: steps.scope.outputs.liturgy_layers == ''
+        env:
+          SCOPE_REASON: ${{ steps.scope.outputs.reason }}
         run: |
-          node scripts/liturgy-summary.mjs --skipped --reason "${{ steps.scope.outputs.reason }}" --title "liturgy-guard"
+          node scripts/liturgy-summary.mjs --skipped --reason "$SCOPE_REASON" --title "liturgy-guard"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         if: steps.scope.outputs.liturgy_layers != ''
         with:
@@ -48,13 +56,17 @@ jobs:
         run: bash scripts/liturgy-guard.sh
       - name: Summary
         if: always() && steps.scope.outputs.liturgy_layers != ''
+        env:
+          STARTED: ${{ steps.timer.outputs.started }}
+          LITURGY_LAYERS: ${{ steps.scope.outputs.liturgy_layers }}
+          SCOPE_REASON: ${{ steps.scope.outputs.reason }}
         run: |
-          started="${{ steps.timer.outputs.started }}"
+          started="$STARTED"
           elapsed=$(( $(date +%s) - started ))
           node scripts/liturgy-summary.mjs \
             --report artifacts/liturgy-report.v1.json \
-            --layers "${{ steps.scope.outputs.liturgy_layers }}" \
-            --reason "${{ steps.scope.outputs.reason }}" \
+            --layers "$LITURGY_LAYERS" \
+            --reason "$SCOPE_REASON" \
             --elapsed "$elapsed" \
             --budget 90 \
             --title "liturgy-guard"
