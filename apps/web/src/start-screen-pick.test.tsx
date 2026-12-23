@@ -30,11 +30,22 @@ describe("start screen explicit type pick", () => {
       "a neighborhood bakery for weekend cakes{Enter}",
     );
     expect(screen.getByRole("radiogroup", { name: "What are you making?" })).toBeTruthy();
+    const pickHeading = screen.getByRole("heading", { name: "Pick a type" });
+    expect(pickHeading.getAttribute("tabindex")).toBe("-1");
+    await waitFor(() => expect(document.activeElement).toBe(pickHeading));
+    expect(screen.getByRole("radio", { name: "Website" })).not.toBe(document.activeElement);
+    await user.tab();
+    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Website" }));
     expect(screen.queryByRole("region", { name: "How it works" })).toBeNull();
     expect(document.querySelector("[data-chrome]")).toBeNull();
     expect(stored().type).toBeUndefined();
     expect(stored().text).toBe("a neighborhood bakery for weekend cakes");
     expect(JSON.stringify(stored())).not.toMatch(/"by":"human"/);
+    const rail = screen.getByRole("radiogroup", { name: "What are you making?" });
+    expect(rail.className).toContain("grid-cols-3");
+    expect(rail.className).toContain("max-w-3xl");
+    expect(rail.className).toContain("mx-auto");
+    expect(screen.getAllByRole("radio")).toHaveLength(6);
   });
 
   it("AC-02 never picks a type from generated free-text prompts", async () => {
@@ -116,8 +127,14 @@ describe("design empty state", () => {
       await user.click(screen.getByRole("button", { name: "Design" }));
       expect(await screen.findByText("No Design screen yet")).toBeTruthy();
       expect(screen.queryByText(/Kiln & Co/)).toBeNull();
-      await user.click(screen.getByRole("button", { name: "Ask SI to draft a screen" }));
+      await user.click(screen.getByRole("button", { name: "Open Local agent" }));
       expect(screen.getByRole("button", { name: "Local agent" }).getAttribute("aria-expanded")).toBe("true");
+      const agentPanel = screen.getByRole("region", { name: "Local agent" });
+      const agentHeading = agentPanel.querySelector("h2");
+      expect(agentHeading).toBeTruthy();
+      expect(agentHeading?.getAttribute("tabindex")).toBe("-1");
+      await waitFor(() => expect(document.activeElement).toBe(agentHeading));
+      expect(document.activeElement).not.toBe(screen.queryByRole("textbox", { name: "Tell the board" }));
       await user.click(screen.getByRole("button", { name: "Design" }));
       await user.click(screen.getByRole("button", { name: "Open freehand sketch" }));
       expect(screen.getByRole("button", { name: "Design" }).getAttribute("aria-pressed")).toBe("false");

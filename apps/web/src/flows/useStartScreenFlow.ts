@@ -1,5 +1,5 @@
 import * as S from "@p10ns11y/sdk";
-import { useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import * as C from "@/features/board/catalog";
 import { withExampleKey } from "@/features/board/exampleBind";
 import type { BoardState } from "@/features/board";
@@ -33,6 +33,14 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
     const cards = [...(typesRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])];
     (cards.find((n) => n.textContent?.includes(label)) ?? cards[0])?.focus();
   };
+
+  useEffect(() => {
+    if (!awaitingPick) return;
+    const frame = requestAnimationFrame(() => {
+      typesRef.current?.querySelector<HTMLElement>("h2")?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [awaitingPick]);
 
   function enterSystemDiagram(nextState: S.Snapshot, promptText: string, appType: S.AppType) {
     const spec = S.proposeDiagramFromPrompt(promptText, appType);
@@ -68,13 +76,13 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
     }
     commit(prompted);
     setAwaitingPick(true);
-    requestAnimationFrame(() => focusType(trimmed));
   }
 
   function pickTemplate(type: S.AppType, by: S.Actor) {
     const fresh = !state.type;
     commit(S.applyPick(state, type, by));
     setAwaitingPick(false);
+    if (fresh) board.setDiagramSpec("system", S.proposeDiagramFromPrompt(state.text, type));
     if (fresh && by === "human") requestAnimationFrame(() => board.openQuestions());
   }
 

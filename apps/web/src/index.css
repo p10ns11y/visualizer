@@ -1950,25 +1950,29 @@
   max-height: 3.75rem;
 }
 .type-pick-rail {
-  display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
-  justify-content: center;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  max-width: 48rem;
+  margin-inline: auto;
 }
 .type-pick-card {
-  width: auto;
+  width: 100%;
   height: auto;
-  min-width: 8.5rem;
+  min-width: 0;
   justify-content: flex-start;
 }
 @media (max-width: 479px) {
   .type-pick-rail {
+    display: flex;
     flex-direction: row;
     flex-wrap: nowrap;
     justify-content: flex-start;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
     padding-bottom: 0.25rem;
+    max-width: none;
+    margin-inline: 0;
   }
   .type-pick-card {
     flex: 0 0 68%;

@@ -369,10 +369,12 @@ export function BoardView({
                             className="min-h-11 gap-1.5"
                             onClick={() => {
                               board.openAgent();
-                              document.querySelector<HTMLElement>('[aria-label="Tell the board"]')?.focus();
+                              requestAnimationFrame(() => {
+                                document.querySelector<HTMLElement>('[data-lcv="runner"] h2')?.focus();
+                              });
                             }}
                           >
-                            <span>Ask SI to draft a screen</span>
+                            <span>Open Local agent</span>
                           </UI.Button>
                         </div>
                       </UI.EmptyContent>

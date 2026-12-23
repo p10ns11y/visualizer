@@ -17,11 +17,11 @@ export function TypePickBar({ board, flow }: { board: BoardState; flow: StartScr
       data-slot="type-pick"
       className="studio-types relative z-10 flex w-full flex-col gap-2"
     >
-      <UI.MonoLabel as="h2" className="text-center">
+      <UI.MonoLabel as="h2" tabIndex={-1} className="text-center outline-none">
         Pick a type
       </UI.MonoLabel>
       <UI.ChoiceGroup
-        className="type-pick-rail flex w-full gap-2"
+        className="type-pick-rail mx-auto grid w-full max-w-3xl grid-cols-3 gap-2"
         value={board.state.type ?? null}
         aria-label="What are you making?"
         onChoose={(value, by) => {
