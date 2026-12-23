@@ -20,6 +20,10 @@ pnpm dev          # dev server on http://127.0.0.1:4317
 pnpm start        # built board + local loopback runner
 ```
 
+`pnpm start` writes the machine store under `~/.visualizer` and admits workspace files through Adaptate `parse`. Worked examples open a live `Preview` tab. At `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a side-by-side split (closed by default); below that width they stay overlay drawers.
+
+Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the non-blocking `pr-hygiene` check. `main-release-ci` runs on `main`, tags, and published releases.
+
 ## Architecture
 
 [![Interactive Architecture Map](docs/screenshots/architecture-map-light-1280.png)](https://p10ns11y.github.io/visualizer/architecture.html)

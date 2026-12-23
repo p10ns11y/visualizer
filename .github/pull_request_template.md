@@ -1,3 +1,13 @@
+Refs #
+
+KSP id: none yet, Linear workspace is at its free issue limit; to add when an issue can be created.
+
+skill:
+
+touches:
+
+proof:
+
 ## Summary
 
 - What changed and why:
@@ -21,8 +31,26 @@
 
 ## Documentation & Checks
 
-- [ ] `pnpm check`
+- [ ] `pnpm exec vp check`
 - [ ] `pnpm build`
 - [ ] `pnpm check:ui`
 - [ ] `pnpm docs:mermaid`
 - [ ] Updated `README.md`, `DESIGN.md`, or `AGENTS.md` if architecture, flows, or commands changed.
+- [ ] Pull request checks: scoped `check`, `docs`, and `liturgy-guard`. `main-release-ci` runs on `main`, tags, and published releases.
+- [ ] `pr-hygiene` reports local paths, private hosts, Tailscale addresses, and wording. It is non-blocking and allows `Co-authored-by` trailers with the owner's Gmail.
+
+## Read only
+
+-
+
+## Ran locally
+
+-
+
+## Tests and CI
+
+-
+
+## Not run
+
+-

@@ -6,11 +6,11 @@
 
 Visualizer separates headless domain state and capability profiles (`packages/sdk/src/capabilities.ts`, `apps/web/src/flows/`) from thin presentational surfaces (`apps/web/src/surfaces/`):
 
-| Profile     | Viewport / Role              | Surface 1 (Start)                                                                                         | Surface 2 (Workspace)                                                                                                                            |
-| :---------- | :--------------------------- | :-------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Desktop** | `>= 768 px` (mouse/keyboard) | Sidebar-free landing, prompt box, 2 examples, `How it works`, compact `Continue` pill for returning users | Full-viewport canvas (`100% × 100%`), floating left `Projects` rail, floating right `Agent` / `Questions` drawer (closed by default), `Zen` mode |
-| **Tablet**  | Touch tablet role            | Clean start entry                                                                                         | Pen-first full-viewport canvas hero with floating overlays                                                                                       |
-| **Mobile**  | `< 768 px`                   | Calm single latest-session companion (no heavy editor or new-session creation)                            | Remote session companion                                                                                                                         |
+| Profile     | Viewport / Role              | Surface 1 (Start)                                                                                         | Surface 2 (Workspace)                                                                                                                                                                    |
+| :---------- | :--------------------------- | :-------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Desktop** | `>= 768 px` (mouse/keyboard) | Sidebar-free landing, prompt box, 2 examples, `How it works`, compact `Continue` pill for returning users | Full-viewport canvas (`100% × 100%`); at `>= 1024 px`, `Questions` / `Agent` / `Workspace` open as a side-by-side split (closed by default); overlay drawers below `1024 px`; `Zen` mode |
+| **Tablet**  | Touch tablet role            | Clean start entry                                                                                         | Pen-first full-viewport canvas hero with floating overlays                                                                                                                               |
+| **Mobile**  | `< 768 px`                   | Calm single latest-session companion (no heavy editor or new-session creation)                            | Remote session companion                                                                                                                                                                 |
 
 ## Workspace Statechart (`workspaceUiMachine`)
 
@@ -31,6 +31,7 @@ stateDiagram-v2
 - Every visible control must work end-to-end.
 - Retired or incomplete UI (e.g., calendar `History`, Start Screen `Templates`/`Boilerplates`, Surface 2 top app-type strip) is moved into `apps/web/src/archive/` rather than deleted or left half-wired.
 - Canvas shapes (`rectangle`, `diamond`, `ellipse`, frames, arrows, notes) auto-save with a `SAVED` cue and persist their real shape types across refreshes.
+- Boards persist in `~/.visualizer`. Workspace writes go through Adaptate `parse`. `GET /runner/examples/<key>` serves the generated app for Preview. At desktop `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a collapsible side-by-side split (default closed).
 
 ## Monorepo Packages
 
