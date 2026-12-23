@@ -2,7 +2,10 @@ import { validateSurface } from "@p10ns11y/sdk";
 import { createAgent } from "@ui-sdk/react/agent";
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { PromptBox, RunWorkspace, HarnessPicker } from "./features/runner/RunWorkspace";
+import fc from "fast-check";
+import { vi } from "vite-plus/test";
+import { iframeSandboxIsScriptsOnly } from "./features/board/AppPreview";
+import { ARTIFACT_SANDBOX, PromptBox, RunWorkspace, HarnessPicker } from "./features/runner/RunWorkspace";
 
 function surface(raw: unknown) {
   const result = validateSurface(raw);
@@ -157,6 +160,52 @@ describe("run workspace", () => {
     expect(screen.getByRole("button", { name: "Open in a new tab" })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Open pull requests" }).getAttribute("href")).toBe(
       "https://github.com/p10ns11y/visualizer/pulls",
+    );
+  });
+
+  it("opens Artifact HTML in a scripts-only sandbox and never a loopback blob popup", async () => {
+    const user = userEvent.setup();
+    const open = vi.fn();
+    const createObjectURL = vi.fn(() => "blob:http://127.0.0.1:4317/artifact");
+    vi.stubGlobal("open", open);
+    vi.stubGlobal("URL", { ...URL, createObjectURL, revokeObjectURL: vi.fn() });
+    render(
+      <RunWorkspace
+        surfaces={[workflow, decisions, preview]}
+        messages={[]}
+        prompt="Kanithanj shortlist"
+        full
+        onAction={() => {}}
+      />,
+    );
+    await user.click(screen.getByRole("radio", { name: "Built page" }));
+    const previewFrame = screen.getByTitle("Kanithanj");
+    expect(previewFrame.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(previewFrame.getAttribute("sandbox")).not.toContain("allow-same-origin");
+    await user.click(screen.getByRole("button", { name: "Open in a new tab" }));
+    const viewer = await screen.findByTitle("Built page preview");
+    expect(viewer.tagName).toBe("IFRAME");
+    expect(viewer.getAttribute("sandbox")).toBe("allow-scripts");
+    expect(viewer.getAttribute("srcdoc") ?? viewer.getAttribute("srcDoc")).toContain("Kanithanj");
+    expect(createObjectURL).not.toHaveBeenCalled();
+    expect(open).not.toHaveBeenCalled();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByTitle("Built page preview")).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps Artifact HTML on the scripts-only sandbox for every extra token", () => {
+    expect(iframeSandboxIsScriptsOnly(ARTIFACT_SANDBOX)).toBe(true);
+    fc.assert(
+      fc.property(
+        fc.array(fc.constantFrom("allow-same-origin", "allow-top-navigation", "allow-popups", "allow-forms")),
+        (extra) => {
+          const sandbox = [ARTIFACT_SANDBOX, ...extra].join(" ");
+          return extra.length === 0
+            ? iframeSandboxIsScriptsOnly(sandbox)
+            : iframeSandboxIsScriptsOnly(sandbox) === false;
+        },
+      ),
     );
   });
 

@@ -1,5 +1,6 @@
 import { SESSION_KEY, emptySnapshot } from "@p10ns11y/sdk";
-import { CURRENT_KEY, PROJECTS_KEY, loadBootState, saveCurrentId, saveProjects } from "./storage";
+import fc from "fast-check";
+import { CURRENT_KEY, PROJECTS_KEY, loadBootState, loadProjects, saveCurrentId, saveProjects } from "./storage";
 
 describe("loadBootState", () => {
   beforeEach(() => {
@@ -40,5 +41,93 @@ describe("loadBootState", () => {
     const boot = loadBootState();
     expect(boot.state.type).toBeUndefined();
     expect(boot.projectId).toBeUndefined();
+  });
+
+  it("restores each project's System diagram edits after reload and keeps older snapshots empty", () => {
+    const spec = (title: string) => ({
+      version: 1 as const,
+      id: "system-board",
+      title,
+      type: "architecture" as const,
+      nodes: [{ id: "web", label: "Web", role: "frontend" as const }],
+      edges: [],
+    });
+    const projectA = {
+      ...emptySnapshot(),
+      text: "Project A",
+      type: "website" as const,
+      diagramSpecs: { system: spec("A diagram") },
+    };
+    const projectB = {
+      ...emptySnapshot(),
+      text: "Project B",
+      type: "webApp" as const,
+      diagramSpecs: { system: spec("B diagram") },
+    };
+    saveProjects(localStorage, [
+      { id: "proj-a", title: "Project A", type: "website", done: false, updatedAt: 2, snapshot: projectA },
+      { id: "proj-b", title: "Project B", type: "webApp", done: false, updatedAt: 1, snapshot: projectB },
+    ]);
+    saveCurrentId("proj-a");
+    sessionStorage.removeItem(SESSION_KEY);
+    const boot = loadBootState();
+    expect(boot.state.diagramSpecs?.system?.title).toBe("A diagram");
+    const again = loadBootState();
+    expect(again.projects.find((project) => project.id === "proj-b")?.snapshot.diagramSpecs?.system?.title).toBe(
+      "B diagram",
+    );
+    saveProjects(localStorage, [
+      {
+        id: "proj-old",
+        title: "Older",
+        type: "website",
+        done: false,
+        updatedAt: 3,
+        snapshot: { ...emptySnapshot(), text: "Older", type: "website" },
+      },
+    ]);
+    expect(loadProjects(localStorage)[0]?.snapshot.diagramSpecs).toEqual({});
+  });
+
+  it("keeps generated project diagram specs isolated across reload", () => {
+    fc.assert(
+      fc.property(
+        fc.stringMatching(/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,15}$/),
+        fc.stringMatching(/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,15}$/),
+        (titleA, titleB) => {
+          const spec = (title: string) => ({
+            version: 1 as const,
+            id: "system-board",
+            title,
+            type: "architecture" as const,
+            nodes: [{ id: "web", label: "Web", role: "frontend" as const }],
+            edges: [],
+          });
+          saveProjects(localStorage, [
+            {
+              id: "proj-a",
+              title: "A",
+              type: "website",
+              done: false,
+              updatedAt: 2,
+              snapshot: { ...emptySnapshot(), text: "A", type: "website", diagramSpecs: { system: spec(titleA) } },
+            },
+            {
+              id: "proj-b",
+              title: "B",
+              type: "webApp",
+              done: false,
+              updatedAt: 1,
+              snapshot: { ...emptySnapshot(), text: "B", type: "webApp", diagramSpecs: { system: spec(titleB) } },
+            },
+          ]);
+          const loaded = loadProjects(localStorage);
+          return (
+            loaded.find((project) => project.id === "proj-a")?.snapshot.diagramSpecs?.system?.title === titleA &&
+            loaded.find((project) => project.id === "proj-b")?.snapshot.diagramSpecs?.system?.title === titleB
+          );
+        },
+      ),
+    );
   });
 });

@@ -42,13 +42,16 @@ export {
   hashMaterial,
   skeletonHtml,
   type Handoff,
+  type HandoffAttachment,
+  type HandoffElyx,
+  type HandoffExtras,
   type HandoffImage,
   type HandoffScreen,
 } from "./handoff";
 export { boardGraphEvents, boardGraphExport } from "./board.graph";
 export { boardMachine, restoreBoard, stepMachine } from "./machine";
 export { activeGaps, nextQuestion, openIds, progress, startPhase } from "./phase";
-export { restoreSession, SESSION_KEY } from "./session";
+export { diagramSpecsOf, restoreSession, SESSION_KEY } from "./session";
 export {
   emptySnapshot,
   type Acp,

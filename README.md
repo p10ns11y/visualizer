@@ -22,7 +22,7 @@ pnpm start        # built board + local loopback runner
 
 `pnpm start` writes the machine store under `~/.visualizer` and admits workspace files through Adaptate `parse`. Worked examples open a live `Preview` tab. At `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a side-by-side split (closed by default); below that width they stay overlay drawers.
 
-Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the non-blocking `pr-hygiene` check. `main-release-ci` runs on `main`, tags, and published releases.
+Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygiene` check, which is not required. `main-release-ci` runs on `main`, tags, and published releases.
 
 ## Architecture
 
@@ -49,10 +49,10 @@ Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the non-bloc
 
 ## Voice & Layer Routing
 
-- **Docked `VoiceDock` (`apps/web/src/features/voice/`):** Sits above both the main board composer and the Agent prompt box with 4 selectable local voice engines (`Browser` Web Speech, `Local AI` Web Worker with Moonshine STT + Kokoro-82M TTS, `Server` OpenAI-compatible audio endpoint, and `Runner` in-process Node endpoints `/runner/voice/*`).
+- **Docked `VoiceDock` (`apps/web/src/features/voice/`):** Sits above both the main board composer and the Agent prompt box with 4 selectable local voice engines (`Browser` Web Speech, `Local SI` Web Worker with Moonshine STT + Kokoro-82M TTS, `Server` OpenAI-compatible audio endpoint, and `Runner` in-process Node endpoints `/runner/voice/*`).
 - **App-wide 3-layer routing:** Route voice or prompts directly to the **Deterministic** (`Rule`), **Decision Model** (`Decide` via `/runner/decide` with A2UI `SurfaceView` rendering), or **Local ACP LLM** (`LLM`) layers, also exposed read-only via WebMCP (`board_route_decision`) and MCP (`route_decision`).
 
-## Elyx Design & AI Integration
+## Elyx Design & SI Integration
 
 Visualizer pairs with [`@elyx-design/cli`](https://elyx.design) for Git-native `.elyx` screens, Code Components, and agent workflows:
 
@@ -63,7 +63,7 @@ pnpm check:elyx                        # run whole-project `elyx diagnostics`
 
 - **Live Design canvas (`ElyxCanvas`):** Renders 2x Retina PNGs with automatic `appearance` (`light`/`dark`) and multi-axis `@context(...)` switching (e.g., `lang=fr`), interactive SVG layer hitboxes, Semantic Passport (`doc`, copyable `meta.code`, `instanceOf`, bound tokens, and on-demand **Inspect CSS**), and **Markup in Freehand** handoff.
 - **Code Components (`elyx.root`):** Root `elyx.json` and `apps/web/package.json` (`ElyxRenderRoot`) let `.elyx` screens instantiate live `@/ui` React components and run `elyx code preview` without a dev server or Storybook.
-- **AI Workflows & WebMCP:** Committed project recipes live in `.agents/elyx/workflows/` (`design-to-code`, `sync-from-code`, `audit-tokens-and-a11y`, `check-contexts`), and in-app/browser agents can call `board_elyx_render`, `board_elyx_inspect` (`tree` / `tokens` / `find`), and `board_elyx_diagnostics`.
+- **SI Workflows & WebMCP:** Committed project recipes live in `.agents/elyx/workflows/` (`design-to-code`, `sync-from-code`, `audit-tokens-and-a11y`, `check-contexts`), and in-app/browser agents can call `board_elyx_render`, `board_elyx_inspect` (`tree` / `tokens` / `find`), and `board_elyx_diagnostics`.
 
 ## Verification
 

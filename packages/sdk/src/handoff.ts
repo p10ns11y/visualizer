@@ -1,4 +1,5 @@
-import type { SheetItem, Snapshot } from "./types";
+import type { ArchifyLiteSpec } from "./archify-lite";
+import type { Attachment, SheetItem, Snapshot } from "./types";
 
 export type HandoffSheet = {
   id: string;
@@ -20,6 +21,19 @@ export type Handoff = {
   screens?: HandoffScreen[];
   // Pictures on the board; the runner sends their bytes to the agent beside this JSON.
   images?: HandoffImage[];
+  text?: string;
+  attachments?: HandoffAttachment[];
+  system?: ArchifyLiteSpec;
+  elyx?: HandoffElyx;
+};
+
+export type HandoffAttachment = Pick<Attachment, "name" | "type" | "size"> & { lost?: boolean };
+
+export type HandoffElyx = { file: string; ref?: string };
+
+export type HandoffExtras = {
+  system?: ArchifyLiteSpec;
+  elyx?: HandoffElyx;
 };
 
 export type HandoffImage = { file: string; mimeType: string; sheet: string; frame?: string };
@@ -44,7 +58,7 @@ function round(value: number | undefined): number | undefined {
   return Math.round(value);
 }
 
-export function exportHandoff(state: Snapshot, open: string[]): Handoff {
+export function exportHandoff(state: Snapshot, open: string[], extras?: HandoffExtras): Handoff {
   const answers: Record<string, string> = {};
   if (state.type) answers.what = state.type;
   for (const id of ["hold", "reach", "who"] as const) {
@@ -122,6 +136,24 @@ export function exportHandoff(state: Snapshot, open: string[]): Handoff {
       ...(item.frame ? { frame: item.frame } : {}),
     }));
   if (images.length > 0) handoff.images = images;
+  const text = state.text.trim();
+  if (text) handoff.text = text;
+  const attachments = state.attachments
+    .map((file) => ({
+      name: file.name,
+      type: file.type,
+      size: file.size,
+      ...(file.lost ? { lost: true } : {}),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name) || a.type.localeCompare(b.type) || a.size - b.size);
+  if (attachments.length > 0) handoff.attachments = attachments;
+  const system = extras?.system ?? state.diagramSpecs?.system;
+  if (system) handoff.system = system;
+  const elyxFile = extras?.elyx?.file.trim();
+  if (elyxFile) {
+    const ref = extras?.elyx?.ref?.trim();
+    handoff.elyx = ref ? { file: elyxFile, ref } : { file: elyxFile };
+  }
   return handoff;
 }
 

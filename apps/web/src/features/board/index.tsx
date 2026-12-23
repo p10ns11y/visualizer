@@ -17,7 +17,7 @@ import {
   type Snapshot,
 } from "@p10ns11y/sdk";
 import { HomeIcon, Maximize2Icon, PanelLeftCloseIcon, PanelLeftIcon, PanelRightIcon, TerminalIcon } from "lucide-react";
-import { useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { Actor } from "xstate";
 import {
   keeps,
@@ -146,7 +146,9 @@ export function useBoardSlice() {
   const [undo, setUndo] = useState<Snapshot | null>(null);
   const [selection, setSelection] = useState<string[]>([]);
   const [addOpen, setAddOpen] = useState(false);
-  const [diagramSpecs, setDiagramSpecs] = useState<Record<string, ArchifyLiteSpec>>({});
+  const [diagramSpecs, setDiagramSpecs] = useState<Record<string, ArchifyLiteSpec>>(
+    () => boot.state.diagramSpecs ?? {},
+  );
   const [htmlBlobs, setHtmlBlobs] = useState<Record<string, string>>({});
   const [elyxStatus, setElyxStatus] = useState<ElyxStatus>({ status: "off" });
   const [elyxFile, setElyxFile] = useState<string>("");
@@ -174,7 +176,8 @@ export function useBoardSlice() {
   const zenToggleRef = useRef<HTMLButtonElement>(null);
   const quietUndo = useRef(false);
   const stateRef = useRef(state);
-  stateRef.current = state;
+  const elyxFileRef = useRef("");
+  const elyxRefRef = useRef<string | undefined>(undefined);
   const sessionActor = useMachineActor(boardSessionMachine);
   const storeActor = useMachineActor(workspaceStoreMachine);
   const askActor = useMachineActor(webMcpAskMachine);
@@ -229,10 +232,12 @@ export function useBoardSlice() {
       quietUndo.current = true;
       setUndo(prev);
       setState(next);
+      setDiagramSpecs(next.diagramSpecs ?? prev.diagramSpecs ?? {});
     },
     onUndo: () => {
       if (!undo) return;
       setState(undo);
+      setDiagramSpecs(undo.diagramSpecs ?? {});
       setUndo(null);
     },
   });
@@ -276,7 +281,7 @@ export function useBoardSlice() {
   };
   const commit = (next: { state: Snapshot; error?: string }) => {
     sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
-    setState(next.state);
+    setState({ ...next.state, diagramSpecs: next.state.diagramSpecs ?? stateRef.current.diagramSpecs ?? {} });
     setStatus(next.error ?? "");
   };
 
@@ -293,8 +298,9 @@ export function useBoardSlice() {
     if (res.state !== before) {
       quietUndo.current = true;
       setUndo(before);
-      stateRef.current = res.state;
-      setState(res.state);
+      const kept = { ...res.state, diagramSpecs: res.state.diagramSpecs ?? before.diagramSpecs ?? {} };
+      stateRef.current = kept;
+      setState(kept);
     }
     const said = saidOf(parsed.call, "human");
     setStatus(said);
@@ -303,6 +309,7 @@ export function useBoardSlice() {
 
   const setDiagramSpec = (sheet: string, spec: ArchifyLiteSpec) => {
     setDiagramSpecs((cur) => ({ ...cur, [sheet]: spec }));
+    setState((snap) => ({ ...snap, diagramSpecs: { ...snap.diagramSpecs, [sheet]: spec } }));
   };
   const selectSheet = (sheet: string) => {
     diagramActor.current.send({ type: "SELECT_SHEET", sheet });
@@ -317,6 +324,10 @@ export function useBoardSlice() {
       diagramActor.current.send({ type: "SET_MODE_VIEW" });
     }
   };
+  const persisted = useMemo(() => ({ ...state, diagramSpecs }), [state, diagramSpecs]);
+  stateRef.current = persisted;
+  elyxFileRef.current = elyxFile;
+  elyxRefRef.current = elyxRef;
   const diagramSnap = diagramActor.current.getSnapshot();
   const canvasMode: "view" | "edit" | "sketch" = diagramSnap.matches("sketchMode")
     ? "sketch"
@@ -373,11 +384,19 @@ export function useBoardSlice() {
     () =>
       registerBoardTools({
         read: () => stateRef.current,
+        handoffExtras: () => ({
+          system: stateRef.current.diagramSpecs?.system,
+          elyx: elyxFileRef.current
+            ? { file: elyxFileRef.current, ...(elyxRefRef.current ? { ref: elyxRefRef.current } : {}) }
+            : undefined,
+        }),
         apply: (next, prev, said) => {
-          stateRef.current = next;
+          const kept = { ...next, diagramSpecs: next.diagramSpecs ?? prev.diagramSpecs ?? {} };
+          stateRef.current = kept;
           quietUndo.current = true;
           setUndo(prev);
-          setState(next);
+          setState(kept);
+          setDiagramSpecs(kept.diagramSpecs ?? {});
           setStatus(`Browser agent: ${said}`);
         },
         ask: (sentence, signal) =>
@@ -397,7 +416,7 @@ export function useBoardSlice() {
             });
           }),
         renderDiagram: (spec, sheet, target) => {
-          setDiagramSpecs((cur) => ({ ...cur, [sheet]: spec }));
+          setDiagramSpec(sheet, spec);
           if (diagramActor.current.getSnapshot().context.sheet !== sheet) {
             diagramActor.current.send({ type: "SELECT_SHEET", sheet });
           }
@@ -433,16 +452,16 @@ export function useBoardSlice() {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(SESSION_KEY, JSON.stringify(state));
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(persisted));
     } catch {
       setStatus("This board is too big for the browser to keep. Remove a picture to keep working safely.");
     }
     if (!diskReady) return;
     const timer = window.setTimeout(() => {
-      void runStoreWrite(storeActor.current, () => saveWorkspaceSession(projectId ?? null, state));
+      void runStoreWrite(storeActor.current, () => saveWorkspaceSession(projectId ?? null, persisted));
     }, 160);
     return () => window.clearTimeout(timer);
-  }, [state, projectId, storeActor, diskReady]);
+  }, [persisted, projectId, storeActor, diskReady]);
 
   useEffect(() => {
     let cancelled = false;
@@ -472,13 +491,19 @@ export function useBoardSlice() {
           sessionActor.current.send({ type: "BIND_PROJECT", projectId: disk.currentId });
           setProjectId(disk.currentId);
         }
-        setState(withExampleKey(disk.snapshot));
+        const restored = withExampleKey(disk.snapshot);
+        setState(restored);
+        setDiagramSpecs(restored.diagramSpecs ?? {});
         return;
       }
       if (stateRef.current.type) {
         const id = projectIdRef.current ?? disk.currentId;
         void runStoreWrite(storeActor.current, async () => {
-          const sessionOk = await saveWorkspaceSession(id, stateRef.current);
+          const persisted = {
+            ...stateRef.current,
+            diagramSpecs: stateRef.current.diagramSpecs ?? {},
+          };
+          const sessionOk = await saveWorkspaceSession(id, persisted);
           if (!id) return sessionOk;
           const projectOk = await saveWorkspaceProject({
             id,
@@ -486,7 +511,7 @@ export function useBoardSlice() {
             type: stateRef.current.type as string,
             done: stateRef.current.flow === "handedOff",
             updatedAt: Date.now(),
-            snapshot: stateRef.current,
+            snapshot: persisted,
           });
           return sessionOk && projectOk;
         });
@@ -504,11 +529,11 @@ export function useBoardSlice() {
       sessionActor.current.send({ type: "BIND_PROJECT", projectId: id });
     if (!projectId) setProjectId(id);
     const existing = projectsRef.current.find((project) => project.id === id);
-    if (!projectNeedsDiskWrite(existing, state)) return;
+    if (!projectNeedsDiskWrite(existing, persisted)) return;
     const next = upsertProject(
       projectsRef.current,
       id,
-      state,
+      persisted,
       titleOf(state, TYPE_LABEL[state.type as keyof typeof TYPE_LABEL]),
       Date.now(),
     );
@@ -518,7 +543,7 @@ export function useBoardSlice() {
       setStatus("Browser storage is full. Remove an old project or a picture so this board is kept.");
     const saved = next.find((project) => project.id === id);
     if (saved && diskReady) void runStoreWrite(storeActor.current, () => saveWorkspaceProject(saved));
-  }, [state, projectId, diskReady, sessionActor, storeActor]);
+  }, [state, persisted, projectId, diskReady, sessionActor, storeActor]);
 
   useEffect(() => {
     saveCurrentId(projectId);
@@ -589,12 +614,13 @@ export function useBoardSlice() {
     diskEpoch.current += 1;
     setUndo(null);
     setStatus("");
-    setDiagramSpecs({});
     setHtmlBlobs({});
     sessionActor.current.send({ type: "BIND_PROJECT", projectId: p.id });
     diagramActor.current.send({ type: "SELECT_SHEET", sheet: p.snapshot.activeSheet });
     setProjectId(p.id);
-    setState(withExampleKey(p.snapshot));
+    const restored = withExampleKey(p.snapshot);
+    setState(restored);
+    setDiagramSpecs(restored.diagramSpecs ?? {});
     designFaceActor.current.send({ type: "RESET" });
   };
   const forgetProject = (p: Project) => {
@@ -605,7 +631,7 @@ export function useBoardSlice() {
     void runStoreWrite(storeActor.current, () => forgetWorkspaceProject(p.id));
   };
   const board: BoardState = {
-    state,
+    state: persisted,
     setState,
     commit,
     projectId,
@@ -779,5 +805,5 @@ export function useBoardSlice() {
     },
     render: (ctx) => <BoardView board={board} shell={ctx} />,
   };
-  return { state, commit, projects, openProject, onBoard, feature };
+  return { ...board, state: persisted, commit, projects, openProject, onBoard, feature };
 }

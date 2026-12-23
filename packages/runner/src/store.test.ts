@@ -62,6 +62,32 @@ describe("machine store", () => {
     expect(again.projects[0]?.id).toBe("proj-1");
   });
 
+  it("keeps optional diagram specs on session and project writes", () => {
+    const dataDir = tempDir();
+    ensureStore({ dataDir });
+    const snapshot = {
+      ...typedBoard(),
+      diagramSpecs: {
+        system: {
+          version: 1 as const,
+          id: "system-board",
+          title: "Kept",
+          type: "architecture" as const,
+          nodes: [{ id: "web", label: "Web", role: "frontend" as const }],
+          edges: [],
+        },
+      },
+    };
+    writeProject({ id: "proj-1", title: "Kiln", type: "website", done: false, updatedAt: 10, snapshot }, { dataDir });
+    writeSession({ currentId: "proj-1", snapshot, updatedAt: 11 }, { dataDir });
+    const again = readWorkspace({ dataDir });
+    expect(again.snapshot?.diagramSpecs?.system?.title).toBe("Kept");
+    expect(again.projects[0]?.snapshot.diagramSpecs?.system?.title).toBe("Kept");
+    const older = typedBoard();
+    writeSession({ currentId: "proj-1", snapshot: older, updatedAt: 12 }, { dataDir });
+    expect(readWorkspace({ dataDir }).snapshot?.diagramSpecs).toEqual({});
+  });
+
   it("seeds generated example apps into the machine folder", () => {
     const dataDir = tempDir();
     const examplesPath = join(dataDir, "seed-examples.json");

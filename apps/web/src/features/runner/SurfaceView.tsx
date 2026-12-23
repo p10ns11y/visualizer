@@ -578,7 +578,7 @@ function Node({
       return (
         <iframe
           title={node.props.title}
-          sandbox="allow-same-origin"
+          sandbox="allow-scripts"
           srcDoc={node.props.html}
           className="aspect-card w-full rounded-xl border-0 bg-background"
         />

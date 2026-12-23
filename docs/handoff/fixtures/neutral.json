@@ -5,8 +5,18 @@
     "what": "website",
     "who": "public"
   },
+  "attachments": [
+    {
+      "name": "notes.md",
+      "size": 12,
+      "type": "text/markdown"
+    }
+  ],
   "design": {
     "settled": []
+  },
+  "elyx": {
+    "file": "design/screens/landing.elyx"
   },
   "model": "unset",
   "open": [],
@@ -27,6 +37,21 @@
       "title": "System"
     }
   ],
+  "system": {
+    "edges": [],
+    "id": "system-board",
+    "nodes": [
+      {
+        "id": "web",
+        "label": "Web",
+        "role": "frontend"
+      }
+    ],
+    "title": "Static pages",
+    "type": "architecture",
+    "version": 1
+  },
   "template": "website",
+  "text": "Public website notes",
   "tools": []
 }
