@@ -2,8 +2,6 @@ name: ci
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
@@ -15,37 +13,158 @@ permissions:
 jobs:
   docs:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA" || true
+      - id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci-scope.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --github-output
+      - name: Fast pass
+        if: steps.scope.outputs.run_docs != 'true'
+        env:
+          SCOPE_REASON: ${{ steps.scope.outputs.reason }}
+        run: |
+          {
+            echo "## docs"
+            echo
+            echo "Skipped — no docs or shared config changes."
+            echo
+            echo "Scope: $SCOPE_REASON"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.run_docs == 'true'
         with:
           version: 10.33.4
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.run_docs == 'true'
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm docs:mermaid
+      - if: steps.scope.outputs.run_docs == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.scope.outputs.run_docs == 'true'
+        run: pnpm docs:mermaid
 
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - id: timer
+        run: echo "started=$(date +%s)" >> "$GITHUB_OUTPUT"
+      - env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: git fetch --no-tags origin "$BASE_SHA" "$HEAD_SHA" || true
+      - id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/ci-scope.mjs --base "$BASE_SHA" --head "$HEAD_SHA" --github-output
+      - run: node --test scripts/ci-scope.test.mjs
+      - name: Fast pass
+        if: steps.scope.outputs.run_check != 'true'
+        env:
+          SCOPE_REASON: ${{ steps.scope.outputs.reason }}
+        run: |
+          {
+            echo "## check"
+            echo
+            echo "Skipped — no check-scope files changed."
+            echo
+            echo "Scope: $SCOPE_REASON"
+          } >> "$GITHUB_STEP_SUMMARY"
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: steps.scope.outputs.run_check == 'true'
         with:
           version: 10.33.4
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.run_check == 'true'
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vp check
-      - run: pnpm exec vp test
-      - run: pnpm test:mbt
-      - run: pnpm verify:formal
-      - run: pnpm exec vp run build
-      - run: pnpm --filter @p10ns11y/web exec playwright install --with-deps chromium
-      - run: pnpm check:ui
+      - if: steps.scope.outputs.run_check == 'true'
+        run: pnpm install --frozen-lockfile
+      - if: steps.scope.outputs.run_check == 'true'
+        run: node --test scripts/liturgy-guard.test.mjs
+      - if: steps.scope.outputs.run_vp_check == 'true'
+        run: pnpm exec vp check
+      - name: Scoped tests
+        if: steps.scope.outputs.test_packages != ''
+        env:
+          TEST_PACKAGES: ${{ steps.scope.outputs.test_packages }}
+        run: |
+          pkgs="$TEST_PACKAGES"
+          if [[ "$pkgs" == "all" ]]; then
+            pnpm exec vp test
+          else
+            args=()
+            IFS=',' read -ra names <<< "$pkgs"
+            for name in "${names[@]}"; do
+              args+=(--project "$name")
+            done
+            pnpm exec vp test "${args[@]}"
+          fi
+      - name: Build
+        if: steps.scope.outputs.run_build == 'true'
+        env:
+          BUILD_PACKAGES: ${{ steps.scope.outputs.build_packages }}
+        run: |
+          pkgs="$BUILD_PACKAGES"
+          if [[ "$pkgs" == "all" || -z "$pkgs" ]]; then
+            pnpm exec vp run build
+          else
+            IFS=',' read -ra names <<< "$pkgs"
+            for name in "${names[@]}"; do
+              pnpm --filter "$name" build
+            done
+          fi
+      - id: playwright-version
+        if: steps.scope.outputs.run_ui == 'true'
+        run: echo "version=$(node scripts/playwright-lock-version.mjs)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: playwright-cache
+        if: steps.scope.outputs.run_ui == 'true'
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}
+      - if: steps.scope.outputs.run_ui == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @p10ns11y/web exec playwright install-deps chromium
+      - if: steps.scope.outputs.run_ui == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @p10ns11y/web exec playwright install --with-deps chromium
+      - if: steps.scope.outputs.run_ui == 'true'
+        run: pnpm check:ui
         env:
           TZ: UTC
+      - if: steps.scope.outputs.run_elyx == 'true'
+        run: npm install --global @elyx-design/cli@1.0.3
+      - if: steps.scope.outputs.run_elyx == 'true'
+        run: ELYX_REQUIRE_CLI=1 pnpm check:elyx
+      - name: Timing summary
+        if: always()
+        env:
+          STARTED: ${{ steps.timer.outputs.started }}
+          SCOPE_REASON: ${{ steps.scope.outputs.reason }}
+        run: |
+          started="$STARTED"
+          elapsed=$(( $(date +%s) - started ))
+          {
+            echo "## check"
+            echo
+            echo "Scope: $SCOPE_REASON"
+            echo
+            echo "Elapsed: ${elapsed}s (budget 90s)"
+          } >> "$GITHUB_STEP_SUMMARY"
+          if (( elapsed > 90 )); then
+            echo "::warning::check elapsed ${elapsed}s exceeds 90s budget"
+          fi

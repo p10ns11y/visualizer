@@ -9,6 +9,7 @@ coverage
 .DS_Store
 playwright-report
 test-results
+artifacts/
 repos/*
 !repos/.gitkeep
 .vitest/
