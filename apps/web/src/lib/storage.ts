@@ -56,6 +56,37 @@ export function loadSession(): Snapshot {
   return emptySnapshot();
 }
 
+export function loadCurrentId(): string | undefined {
+  try {
+    return sessionStorage.getItem(CURRENT_KEY) ?? localStorage.getItem(CURRENT_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+export function saveCurrentId(id: string | undefined): void {
+  try {
+    if (id) {
+      sessionStorage.setItem(CURRENT_KEY, id);
+      localStorage.setItem(CURRENT_KEY, id);
+    } else {
+      sessionStorage.removeItem(CURRENT_KEY);
+      localStorage.removeItem(CURRENT_KEY);
+    }
+  } catch {
+    /* private mode */
+  }
+}
+
+export function loadBootState(): { state: Snapshot; projectId: string | undefined; projects: Project[] } {
+  const projects = loadProjects(localStorage);
+  const projectId = loadCurrentId();
+  const session = loadSession();
+  if (session.type) return { state: session, projectId, projects };
+  const current = projectId ? projects.find((project) => project.id === projectId) : undefined;
+  return { state: current?.snapshot ?? session, projectId: current ? projectId : undefined, projects };
+}
+
 export const keeps = (s: Snapshot) => s.type !== undefined;
 export function titleOf(s: Snapshot, fallback: string): string {
   const w = s.text.trim().replace(/\s+/g, " ");

@@ -52,13 +52,11 @@ describe("history paths", () => {
         home,
       ),
     ).toBe(join(tmpdir(), "vz-override"));
-    expect(resolveDataDir({ XDG_DATA_HOME: join(tmpdir(), "xdg") }, "linux", home)).toBe(
-      join(tmpdir(), "xdg", "visualizer"),
-    );
-    expect(resolveDataDir({}, "linux", home)).toBe(join(home, ".local", "share", "visualizer"));
-    expect(resolveDataDir({}, "darwin", home)).toBe(join(home, "Library", "Application Support", "visualizer"));
+    expect(resolveDataDir({ XDG_DATA_HOME: join(tmpdir(), "xdg") }, "linux", home)).toBe(join(home, ".visualizer"));
+    expect(resolveDataDir({}, "linux", home)).toBe(join(home, ".visualizer"));
+    expect(resolveDataDir({}, "darwin", home)).toBe(join(home, ".visualizer"));
     expect(resolveDataDir({ LOCALAPPDATA: join(tmpdir(), "local-app") }, "win32", home)).toBe(
-      join(tmpdir(), "local-app", "visualizer"),
+      join(home, ".visualizer"),
     );
   });
 

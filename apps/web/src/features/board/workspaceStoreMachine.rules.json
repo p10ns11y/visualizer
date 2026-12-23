@@ -1,0 +1,11 @@
+{
+  "id": "workspaceStore",
+  "rules": [
+    { "id": "LoadBeforeSave", "require": "SAVE is ignored until HYDRATED or OFFLINE" },
+    { "id": "OfflineKeepsBrowserCopy", "require": "OFFLINE stays usable without the machine store" },
+    {
+      "id": "FailedSaveIsNotSaved",
+      "require": "SAVE_FAILED leaves saving for unsaved, and the sheet bar does not say Saved"
+    }
+  ]
+}

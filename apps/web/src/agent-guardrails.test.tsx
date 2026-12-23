@@ -90,6 +90,7 @@ function makeBoard(overrides: Partial<BoardState> = {}): BoardState {
     elyxStatus: { status: "off" },
     elyxFile: "",
     setElyxFile: vi.fn(),
+    storePhase: "ready",
     ...overrides,
   };
 }

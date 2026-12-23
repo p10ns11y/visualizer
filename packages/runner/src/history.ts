@@ -57,14 +57,26 @@ const decoder = new TextDecoder();
 
 export function resolveDataDir(
   env: NodeJS.ProcessEnv = process.env,
-  platform = process.platform,
+  _platform = process.platform,
   home?: string,
 ): string {
   if (env.VISUALIZER_DATA_DIR) return env.VISUALIZER_DATA_DIR;
+  return join(home ?? homedir(), ".visualizer");
+}
+
+export function legacyDataDir(
+  env: NodeJS.ProcessEnv = process.env,
+  platform = process.platform,
+  home?: string,
+): string {
   const root = home ?? homedir();
-  if (platform === "win32") return join(env.LOCALAPPDATA ?? join(root, "AppData", "Local"), "visualizer");
   if (platform === "darwin") return join(root, "Library", "Application Support", "visualizer");
-  return join(env.XDG_DATA_HOME ?? join(root, ".local", "share"), "visualizer");
+  if (platform === "win32") {
+    const local = env.LOCALAPPDATA;
+    return join(local && local.length > 0 ? local : join(root, "AppData", "Local"), "visualizer");
+  }
+  const xdg = env.XDG_DATA_HOME;
+  return join(xdg && xdg.length > 0 ? xdg : join(root, ".local", "share"), "visualizer");
 }
 
 export function isDay(value: string): boolean {
