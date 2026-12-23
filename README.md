@@ -2,15 +2,19 @@
 
 The Visualizer is the layer before the build. A person, or an SI agent, sketches an idea on a canvas instead of writing walls of text — diagrams, freehand strokes, system design, and UI layouts — and hands off a deterministic spec that any coding agent can build from.
 
-![Design canvas — Elyx 2x Retina screen (Light) with pixel-aligned layer hitboxes and Semantic Passport](docs/screenshots/design-elyx-light-1280.png)
+![Start screen — What are you making, with Kiln & Co. and Monthbook examples](docs/screenshots/start-screen-light-1280.png)
 
-![Design canvas — Elyx 2x Retina screen (Dark) with bottom workspace chrome](docs/screenshots/design-elyx-dark-1280.png)
+![Design canvas — Kiln & Co. Elyx screen (Light) with Design, Preview, and System tabs](docs/screenshots/design-elyx-light-1280.png)
 
-![System canvas — Notebook preset (Light) with handwritten font, graph paper, Live flow comets, and top-left legend](docs/screenshots/system-diagram-light-1280.png)
+![Preview — Kiln & Co. generated app in the sandboxed web view](docs/screenshots/preview-app-light-1280.png)
 
-![System canvas — Signal Flow preset (Dark) with ambient telemetry glow and Live flow comets](docs/screenshots/system-diagram-dark-1280.png)
+![Design canvas — Kiln & Co. Elyx screen (Dark) with bottom workspace chrome](docs/screenshots/design-elyx-dark-1280.png)
 
-![Zen mode — full-viewport Design canvas with bottom-center Talk and Exit Zen controls](docs/screenshots/zen-mode-light-1280.png)
+![System canvas — Kiln & Co. Editorial preset (Light) with role legend and Live flow](docs/screenshots/system-diagram-light-1280.png)
+
+![System canvas — Kiln & Co. Editorial preset (Dark) with role legend and Live flow](docs/screenshots/system-diagram-dark-1280.png)
+
+![Zen mode — full-viewport Kiln & Co. Design canvas with Talk and Exit Zen controls](docs/screenshots/zen-mode-light-1280.png)
 
 ## Quick Start
 
