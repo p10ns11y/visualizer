@@ -3,10 +3,22 @@ import {
   COMPONENT_NAMES,
   DEVICE_ROLES,
   MIN_TARGET_PX,
+  applyDataModelUpdate,
+  applyDataModelUpdateToSurface,
+  applySurfacePatch,
+  isBinding,
+  readDataPath,
+  removeDataPath,
+  resolveActionContext,
+  resolveBoolean,
+  resolveString,
   spokenLabel,
   supports,
+  validateDataModelUpdate,
   validateSurface,
+  validateSurfacePatch,
   variantFor,
+  writeDataPath,
 } from "./surfaces";
 
 const approval = {
@@ -80,5 +92,202 @@ describe("validateSurface", () => {
       ],
     });
     expect(result.ok).toBe(true);
+  });
+
+  it("validates Field, Select, Switch, Tabs, Row, Grid schemas and dataModel", () => {
+    const result = validateSurface({
+      type: "A2UI_SURFACE",
+      surfaceId: "settings-panel",
+      rootId: "root",
+      dataModel: {
+        form: { title: "Launch checklist", env: "staging", notify: true, tab: "general" },
+      },
+      nodes: [
+        { id: "root", component: "Column", props: { children: ["tabs", "actions"] } },
+        {
+          id: "tabs",
+          component: "Tabs",
+          props: {
+            label: "Settings sections",
+            value: { path: "/form/tab" },
+            tabs: [
+              { value: "general", label: "General", child: "grid" },
+              { value: "alerts", label: "Alerts", child: "notify" },
+            ],
+            action: { event: { name: "select_tab" } },
+          },
+        },
+        { id: "grid", component: "Grid", props: { columns: 2, gap: 3, children: ["title-field", "env-select"] } },
+        {
+          id: "title-field",
+          component: "Field",
+          props: {
+            label: "Release title",
+            value: { path: "/form/title" },
+            placeholder: "Enter title",
+            description: "Shown on the deploy card.",
+            action: { event: { name: "update_title" } },
+          },
+        },
+        {
+          id: "env-select",
+          component: "Select",
+          props: {
+            label: "Environment",
+            value: { path: "/form/env" },
+            options: [
+              { value: "staging", label: "Staging" },
+              { value: "prod", label: "Production" },
+            ],
+            action: { event: { name: "update_env" } },
+          },
+        },
+        {
+          id: "notify",
+          component: "Switch",
+          props: {
+            label: "Notify reviewers",
+            checked: { path: "/form/notify" },
+            action: { event: { name: "toggle_notify" } },
+          },
+        },
+        { id: "actions", component: "Row", props: { gap: 2, align: "center", wrap: true, children: ["summary"] } },
+        { id: "summary", component: "Text", props: { text: { path: "/form/title" }, variant: "h3" } },
+      ],
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) throw new Error(result.detail);
+    expect(result.surface.dataModel).toEqual({
+      form: { title: "Launch checklist", env: "staging", notify: true, tab: "general" },
+    });
+    const summary = result.surface.nodes.find((n) => n.id === "summary");
+    if (!summary) throw new Error("missing summary");
+    expect(spokenLabel(summary, result.surface.dataModel)).toBe("Launch checklist");
+  });
+
+  it("rejects invalid props on new interactive schemas", () => {
+    const emptySelect = validateSurface({
+      type: "A2UI_SURFACE",
+      surfaceId: "bad",
+      rootId: "s",
+      nodes: [{ id: "s", component: "Select", props: { label: "Env", options: [] } }],
+    });
+    expect(emptySelect).toMatchObject({ ok: false, code: "INVALID_PROPS" });
+
+    const badGrid = validateSurface({
+      type: "A2UI_SURFACE",
+      surfaceId: "bad-grid",
+      rootId: "g",
+      nodes: [{ id: "g", component: "Grid", props: { children: [], columns: 7 } }],
+    });
+    expect(badGrid).toMatchObject({ ok: false, code: "INVALID_PROPS" });
+
+    const emptyTabs = validateSurface({
+      type: "A2UI_SURFACE",
+      surfaceId: "bad-tabs",
+      rootId: "t",
+      nodes: [{ id: "t", component: "Tabs", props: { tabs: [] } }],
+    });
+    expect(emptyTabs).toMatchObject({ ok: false, code: "INVALID_PROPS" });
+  });
+});
+
+describe("dataModel binding resolver and incremental patches", () => {
+  it("resolves JSON Pointer, dot, array, and flat paths while blocking prototype keys", () => {
+    expect(isBinding({ path: "/user/name" })).toBe(true);
+    expect(isBinding({ path: "" })).toBe(false);
+    expect(isBinding("plain")).toBe(false);
+
+    const model = {
+      user: { name: "Ada", flags: { active: true }, roles: ["editor", "reviewer"] },
+      "/flat/key": "flat-value",
+    };
+    expect(readDataPath(model, "/user/name")).toBe("Ada");
+    expect(readDataPath(model, "user.name")).toBe("Ada");
+    expect(readDataPath(model, "/user/roles/1")).toBe("reviewer");
+    expect(readDataPath(model, "/flat/key")).toBe("flat-value");
+    expect(readDataPath(model, "/__proto__/polluted")).toBeUndefined();
+    expect(readDataPath(model, "constructor.prototype")).toBeUndefined();
+
+    expect(resolveString({ path: "/user/name" }, model)).toBe("Ada");
+    expect(resolveString({ path: "/missing" }, model, "fallback")).toBe("fallback");
+    expect(resolveBoolean({ path: "/user/flags/active" }, model)).toBe(true);
+    expect(resolveBoolean({ path: "/missing" }, model, false)).toBe(false);
+    expect(resolveActionContext({ who: { path: "/user/name" }, fixed: 1 }, model)).toEqual({ who: "Ada", fixed: 1 });
+
+    const written = writeDataPath(model, "/user/name", "Grace");
+    expect(readDataPath(written, "/user/name")).toBe("Grace");
+    expect(readDataPath(model, "/user/name")).toBe("Ada");
+
+    const safe = writeDataPath(model, "/__proto__/polluted", true);
+    expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+    expect(readDataPath(safe, "/__proto__/polluted")).toBeUndefined();
+
+    const removed = removeDataPath(written, "/user/flags/active");
+    expect(readDataPath(removed, "/user/flags/active")).toBeUndefined();
+  });
+
+  it("validates and applies incremental surface and dataModelUpdate patches", () => {
+    const initial = validateSurface({
+      type: "A2UI_SURFACE",
+      surfaceId: "live",
+      rootId: "root",
+      dataModel: { status: "idle", count: 1 },
+      nodes: [
+        { id: "root", component: "Column", props: { children: ["title", "old"] } },
+        { id: "title", component: "Text", props: { text: { path: "/status" }, variant: "h3" } },
+        { id: "old", component: "Text", props: { text: "Temporary", variant: "caption" } },
+      ],
+    });
+    if (!initial.ok) throw new Error(initial.detail);
+
+    const patchRes = validateSurfacePatch({
+      type: "A2UI_SURFACE_PATCH",
+      surfaceId: "live",
+      nodes: [
+        { id: "root", component: "Column", props: { children: ["title", "badge"] } },
+        { id: "badge", component: "Text", props: { text: "Ready", variant: "body" } },
+      ],
+      removeNodeIds: ["old"],
+      dataModel: { count: 2 },
+    });
+    expect(patchRes.ok).toBe(true);
+    if (!patchRes.ok) throw new Error(patchRes.detail);
+
+    const patched = applySurfacePatch(initial.surface, patchRes.patch);
+    expect(patched.ok).toBe(true);
+    if (!patched.ok) throw new Error(patched.detail);
+    expect(patched.surface.nodes.map((n) => n.id)).toEqual(["root", "title", "badge"]);
+    expect(patched.surface.dataModel).toEqual({ status: "idle", count: 2 });
+
+    const dataRes = validateDataModelUpdate({
+      type: "A2UI_DATA_MODEL_UPDATE",
+      surfaceId: "live",
+      ops: [
+        { path: "/status", value: "running" },
+        { path: "/count", remove: true },
+      ],
+    });
+    expect(dataRes.ok).toBe(true);
+    if (!dataRes.ok) throw new Error(dataRes.detail);
+
+    const updated = applyDataModelUpdateToSurface(patched.surface, dataRes.update);
+    expect(updated.dataModel).toEqual({ status: "running" });
+
+    const nestedUpdate = applyDataModelUpdate(updated.dataModel, {
+      surfaceId: "live",
+      path: "/meta",
+      values: { step: "verify" },
+    });
+    expect(readDataPath(nestedUpdate, "/meta/step")).toBe("verify");
+
+    expect(
+      validateDataModelUpdate({
+        type: "A2UI_DATA_MODEL_UPDATE",
+        surfaceId: "live",
+        path: "/__proto__/x",
+        value: "bad",
+      }),
+    ).toMatchObject({ ok: false, code: "INVALID_PROPS" });
   });
 });

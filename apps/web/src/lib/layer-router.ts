@@ -69,7 +69,7 @@ export function decisionSurfaceOf(prompt: string, decision: DecisionResult): Sur
           {
             id: "summary",
             component: "Text",
-            props: { text: `${verdictLabel} · ${decision.lane} lane`, variant: "heading" },
+            props: { text: `${verdictLabel} · ${decision.lane} lane`, variant: "h3" },
           },
           { id: "reason", component: "Text", props: { text: decision.reason, variant: "caption" } },
         ];

@@ -53,4 +53,41 @@ describe("voice-engines helpers", () => {
     expect(surface?.surfaceId).toBe("decision-layer");
     expect(surface?.nodes.some((n) => n.component === "Approval")).toBe(true);
   });
+
+  it("projects valid A2UI surfaces for allow, ask, and reject verdicts", () => {
+    const allow = decisionSurfaceOf("rename header", {
+      verdict: "allow",
+      lane: "rule",
+      reason: "Reversible local action allowed by deterministic rules.",
+    });
+    expect(allow).toBeDefined();
+    expect(allow?.surfaceId).toBe("decision-layer");
+    const allowSummary = allow?.nodes.find((n) => n.id === "summary");
+    expect(allowSummary?.component).toBe("Text");
+    if (allowSummary?.component === "Text") {
+      expect(allowSummary.props.variant).toBe("h3");
+      expect(allowSummary.props.text).toContain("Allowed");
+    }
+
+    const reject = decisionSurfaceOf("wipe production db", {
+      verdict: "reject",
+      lane: "si",
+      reason: "Blocked by safety policy.",
+    });
+    expect(reject).toBeDefined();
+    const rejectSummary = reject?.nodes.find((n) => n.id === "summary");
+    expect(rejectSummary?.component).toBe("Text");
+    if (rejectSummary?.component === "Text") {
+      expect(rejectSummary.props.variant).toBe("h3");
+      expect(rejectSummary.props.text).toContain("Rejected");
+    }
+
+    const ask = decisionSurfaceOf("reset branch", {
+      verdict: "ask",
+      lane: "human",
+      reason: "Needs confirmation.",
+    });
+    expect(ask).toBeDefined();
+    expect(ask?.nodes.some((n) => n.component === "Approval")).toBe(true);
+  });
 });

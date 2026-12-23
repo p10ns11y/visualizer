@@ -2,6 +2,7 @@ import {
   ROLE_ASSIGNMENTS,
   createRuleRouter,
   isWorkflowStep,
+  validateSurface,
   type CanvasId,
   type DeviceRole,
   type Surface,
@@ -43,6 +44,25 @@ const CANVASES = [
   { value: "decisions", label: "Decisions" },
   { value: "preview", label: "Built page" },
 ] as const;
+const BUILTIN_SURFACES: ReadonlySet<string> = new Set(["workflow", "decisions", "preview"]);
+
+function validatedSurfaces(items: readonly Surface[]): Surface[] {
+  return items.flatMap((item) => {
+    const res = validateSurface({
+      type: "A2UI_SURFACE",
+      surfaceId: item.surfaceId,
+      rootId: item.rootId,
+      nodes: item.nodes,
+      ...(item.dataModel !== undefined ? { dataModel: item.dataModel } : {}),
+    });
+    return res.ok ? [res.surface] : [];
+  });
+}
+
+function surfaceLabel(surfaceId: string): string {
+  const clean = surfaceId.replace(/[-_]+/g, " ").trim();
+  return clean ? clean.charAt(0).toUpperCase() + clean.slice(1) : surfaceId;
+}
 
 export const openHtml = (html: string) =>
   window.open(URL.createObjectURL(new Blob([html], { type: "text/html" })), "_blank", "noopener,noreferrer");
@@ -209,8 +229,10 @@ export function RunWorkspace({
   approval,
   onAction,
 }: Props) {
-  const byId = (id: string) => surfaces.find((s) => s.surfaceId === id);
+  const validSurfaces = useMemo(() => validatedSurfaces(surfaces), [surfaces]);
+  const byId = (id: string) => validSurfaces.find((s) => s.surfaceId === id);
   const [workflow, decisions, preview] = [byId("workflow"), byId("decisions"), byId("preview")];
+  const customSurfaces = validSurfaces.filter((s) => !BUILTIN_SURFACES.has(s.surfaceId));
   const step = currentStep(workflow);
   const plan = useMemo(() => createRuleRouter().route({ prompt, step }), [prompt, step]);
   const [pin, setPin] = useState<CanvasId | null>(null);
@@ -229,7 +251,8 @@ export function RunWorkspace({
 
   const act = (action: SurfaceAction, surfaceId: string) => {
     if (action.name === "open_artifact") {
-      const page = preview?.nodes.find((n) => n.component === "Artifact");
+      const target = byId(surfaceId) ?? preview;
+      const page = target?.nodes.find((n) => n.component === "Artifact");
       if (page?.component === "Artifact") openHtml(page.props.html);
       return;
     }
@@ -246,7 +269,9 @@ export function RunWorkspace({
     <div className={cn("grid min-h-0 flex-1 gap-4", full && "run-split-full")}>
       <div className="grid min-h-0 content-start gap-4 overflow-auto pr-1">
         {turns.map((turn) => {
-          const wf = turn.surfaces.find((s) => s.surfaceId === "workflow");
+          const turnValid = validatedSurfaces(turn.surfaces);
+          const wf = turnValid.find((s) => s.surfaceId === "workflow");
+          const turnCustom = turnValid.filter((s) => !BUILTIN_SURFACES.has(s.surfaceId));
           return (
             <section key={turn.index} aria-label={`Turn ${turn.index}`} className="grid gap-3 rounded-xl border p-3">
               <h3 className="type-display text-lg">Turn {turn.index}</h3>
@@ -257,6 +282,11 @@ export function RunWorkspace({
                 {turn.prompt}
               </p>
               {wf ? show(wf) : null}
+              {turnCustom.map((s) => (
+                <div key={s.surfaceId} data-surface={s.surfaceId} className="min-w-0">
+                  {show(s)}
+                </div>
+              ))}
             </section>
           );
         })}
@@ -270,9 +300,9 @@ export function RunWorkspace({
         {canvas === "workflow" ? (
           workflow ? (
             show(workflow)
-          ) : (
+          ) : customSurfaces.length === 0 ? (
             <p className="text-sm text-muted-foreground">The graph appears when the run starts.</p>
-          )
+          ) : null
         ) : null}
         {canvas === "decisions" ? (
           <div className="grid gap-3">
@@ -309,6 +339,20 @@ export function RunWorkspace({
             {openBtn && preview ? show({ ...preview, rootId: openBtn.id }) : null}
             {plainDiff && decisions ? show(decisions, { lines: true }) : null}
           </section>
+        ) : null}
+        {customSurfaces.length > 0 ? (
+          <div data-slot="dynamic-surfaces" className="grid min-w-0 gap-3">
+            {customSurfaces.map((s) => (
+              <section
+                key={s.surfaceId}
+                data-surface={s.surfaceId}
+                aria-label={surfaceLabel(s.surfaceId)}
+                className="grid min-w-0 gap-3 rounded-xl border border-border bg-card p-3"
+              >
+                {show(s)}
+              </section>
+            ))}
+          </div>
         ) : null}
       </div>
       <aside

@@ -13,10 +13,21 @@ export {
   DialogTrigger,
 } from "@/components/ui/dialog";
 export { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-export { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+export { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field";
 export { Input } from "@/components/ui/input";
 export { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from "@ui-sdk/react/popover";
+export {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectSeparator,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 export { Separator } from "@/components/ui/separator";
+export { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 export { Textarea } from "@/components/ui/textarea";
 export { Toggle } from "@/components/ui/toggle";
 export { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
@@ -38,6 +49,16 @@ export {
   TriggerMenuList,
 } from "@ui-sdk/react/trigger-menu";
 export { ElyxRenderRoot, type ElyxRenderRootProps } from "./ElyxRenderRoot";
-export { FilterBar, Inline, SectionHeader, Stack, ToolbarRow, ViewShell, type SpaceToken } from "./layout";
+export {
+  FilterBar,
+  Grid,
+  Inline,
+  SectionHeader,
+  Stack,
+  ToolbarRow,
+  ViewShell,
+  type GridColumns,
+  type SpaceToken,
+} from "./layout";
 export { ErrorFallbackCard, MetricReadout, MonoLabel, StatusPill, SurfaceCard } from "./observatory";
 export { ChoiceGroup, ChoiceItem, FileInput, Radio, Segmented, SwitchField, type By } from "./primitives";
