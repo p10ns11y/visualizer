@@ -4,9 +4,67 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Rooftop</title>
+    <script>
+      (function () {
+        var asked = new URLSearchParams(window.location.search).get("theme");
+        var theme =
+          asked === "dark" || asked === "light"
+            ? asked
+            : window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
     <style>
-      :root {
+      :root,
+      [data-theme="light"] {
+        color-scheme: light;
+        --paper: #e8eef4;
+        --paper-deep: #d5dee8;
+        --ink: #1b2433;
+        --muted: #4d5b6c;
+        --stage: #c5d2e0;
+        --stage-deep: #aebccc;
+        --roof: #b55232;
+        --tower: #5d738a;
+        --player: #8a3b24;
+        --cta: #b55232;
+        --on-cta: #fbf7f0;
+        --glow: #f0c9a055;
+      }
+      [data-theme="dark"] {
         color-scheme: dark;
+        --paper: #1b2433;
+        --paper-deep: #0d1218;
+        --ink: #f4efe6;
+        --muted: #c5d0dc;
+        --stage: #243044;
+        --stage-deep: #151b24;
+        --roof: #c46a45;
+        --tower: #8aa0b8;
+        --player: #f0c9a0;
+        --cta: #f0c9a0;
+        --on-cta: #1b2433;
+        --glow: #f0c9a033;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme]) {
+          color-scheme: dark;
+          --paper: #1b2433;
+          --paper-deep: #0d1218;
+          --ink: #f4efe6;
+          --muted: #c5d0dc;
+          --stage: #243044;
+          --stage-deep: #151b24;
+          --roof: #c46a45;
+          --tower: #8aa0b8;
+          --player: #f0c9a0;
+          --cta: #f0c9a0;
+          --on-cta: #1b2433;
+          --glow: #f0c9a033;
+        }
       }
       * {
         box-sizing: border-box;
@@ -18,8 +76,9 @@
       }
       body {
         overflow: hidden;
-        background: linear-gradient(#1b2433, #0d1218 70%);
-        color: #f4efe6;
+        background-color: var(--paper);
+        background-image: linear-gradient(var(--paper), var(--paper-deep) 70%);
+        color: var(--ink);
         font:
           15px/1.4 "Avenir Next",
           sans-serif;
@@ -39,17 +98,22 @@
           Georgia,
           serif;
       }
+      p {
+        color: var(--muted);
+      }
       .stage {
         position: relative;
         border-radius: 24px;
         overflow: hidden;
-        background: radial-gradient(circle at 80% 18%, #f0c9a033, transparent 28%), linear-gradient(#243044, #151b24);
+        background:
+          radial-gradient(circle at 80% 18%, var(--glow), transparent 28%),
+          linear-gradient(var(--stage), var(--stage-deep));
       }
       .roof {
         position: absolute;
         bottom: 18%;
         height: 18px;
-        background: #c46a45;
+        background: var(--roof);
         border-radius: 4px;
       }
       .tower {
@@ -58,7 +122,7 @@
         bottom: 18%;
         width: 54px;
         height: 46%;
-        background: #8aa0b8;
+        background: var(--tower);
         border-radius: 8px 8px 0 0;
       }
       .player {
@@ -67,7 +131,7 @@
         width: 22px;
         height: 28px;
         border-radius: 8px 8px 4px 4px;
-        background: #f0c9a0;
+        background: var(--player);
         transition:
           left 180ms ease,
           bottom 180ms ease;
@@ -77,8 +141,8 @@
         padding: 0 18px;
         border: 0;
         border-radius: 999px;
-        background: #f0c9a0;
-        color: #1b2433;
+        background: var(--cta);
+        color: var(--on-cta);
         font:
           600 14px/1 "Avenir Next",
           sans-serif;

@@ -1795,10 +1795,14 @@
 .studio-main {
   padding-top: 12vh;
 }
+.board-editor[data-empty] {
+  white-space: nowrap;
+}
 .board-editor[data-empty]::before {
   content: attr(aria-placeholder);
   pointer-events: none;
   color: var(--muted-foreground);
+  white-space: nowrap;
 }
 .segmented-indicator {
   transition:

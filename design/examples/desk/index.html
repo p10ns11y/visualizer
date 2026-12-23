@@ -4,8 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Deskline</title>
+    <script>
+      (function () {
+        var asked = new URLSearchParams(window.location.search).get("theme");
+        var theme =
+          asked === "dark" || asked === "light"
+            ? asked
+            : window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
     <style>
-      :root {
+      :root,
+      [data-theme="light"] {
         color-scheme: light;
         --paper: #f3f1fb;
         --ink: #1b1830;
@@ -13,6 +27,32 @@
         --violet: #5b4b8a;
         --line: #ddd8ea;
         --card: #fbfaff;
+        --on-violet: #ffffff;
+        --pill: #ece7f6;
+      }
+      [data-theme="dark"] {
+        color-scheme: dark;
+        --paper: #16141f;
+        --ink: #f1eef8;
+        --muted: #b3adc4;
+        --violet: #b7a8e0;
+        --line: #353044;
+        --card: #221e2c;
+        --on-violet: #1b1830;
+        --pill: #2d283a;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme]) {
+          color-scheme: dark;
+          --paper: #16141f;
+          --ink: #f1eef8;
+          --muted: #b3adc4;
+          --violet: #b7a8e0;
+          --line: #353044;
+          --card: #221e2c;
+          --on-violet: #1b1830;
+          --pill: #2d283a;
+        }
       }
       * {
         box-sizing: border-box;
@@ -68,7 +108,7 @@
       .filters button[aria-pressed="true"] {
         background: var(--violet);
         border-color: var(--violet);
-        color: white;
+        color: var(--on-violet);
       }
       table {
         width: 100%;
@@ -92,7 +132,7 @@
       .pill {
         padding: 3px 8px;
         border-radius: 999px;
-        background: #ece7f6;
+        background: var(--pill);
         color: var(--violet);
         font-size: 12px;
       }

@@ -258,13 +258,13 @@ describe("first paint", () => {
     await user.click(screen.getByRole("button", { name: /Monthbook/ }));
     expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).text).toMatch(/Monthbook/);
     await user.click(screen.getByRole("button", { name: "Preview" }));
-    expect(screen.getByTitle("Example app preview").getAttribute("src")).toBe("/runner/examples/month");
+    expect(screen.getByTitle("Example app preview").getAttribute("src")).toBe("/runner/examples/month?theme=light");
     expect(screen.getByTitle("Example app preview").getAttribute("sandbox")).toBe("allow-scripts");
     expect(screen.getByRole("button", { name: "Preview" }).getAttribute("aria-pressed")).toBe("true");
     await user.click(screen.getByRole("button", { name: "Design" }));
     expect(screen.queryByTitle("Example app preview")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Preview" }));
-    expect(screen.getByTitle("Example app preview").getAttribute("src")).toBe("/runner/examples/month");
+    expect(screen.getByTitle("Example app preview").getAttribute("src")).toBe("/runner/examples/month?theme=light");
   });
 
   it("leaves Preview and shows the Elyx canvas when renderElyx runs on a worked example", async () => {

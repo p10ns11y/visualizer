@@ -153,7 +153,11 @@ export function BoardView({
                     </UI.Button>
                   ))}
                 </div>
-                <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5">
+                <div
+                  className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5"
+                  tabIndex={0}
+                  aria-label="Notes on this sheet"
+                >
                   <p className="text-xs text-muted-foreground">{caption}</p>
                   {notes.length ? (
                     <ul className="grid gap-2 text-sm" aria-label="Notes on this sheet">
@@ -248,7 +252,7 @@ export function BoardView({
           ) : isAppSheet ? (
             <div className="relative flex min-h-0 flex-1 flex-col">
               {showPreview && previewPath ? (
-                <AppPreview src={previewPath} title="Example app preview" />
+                <AppPreview src={previewPath} title="Example app preview" appearance={shell.appearance} />
               ) : elyxReady && activeElyxFile.length > 0 ? (
                 <ElyxCanvas
                   files={elyxFiles}
@@ -632,22 +636,24 @@ export function BoardView({
         ) : null}
         {zen ? (
           <>
-            {isAppSheet && previewPath ? (
-              <UI.Segmented
-                className="absolute bottom-3 left-3 z-50"
-                label="Design face"
-                value={board.designFace}
-                options={[
-                  { value: "design", label: "Design" },
-                  { value: "preview", label: "Preview" },
-                ]}
-                onChange={board.setDesignFace}
-              />
-            ) : null}
             <div
               data-gem={zenListening ? "rosequartz" : "onyx"}
               className="gem-halo pointer-events-auto absolute bottom-3 left-1/2 z-50 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-gem/45 bg-card/90 p-1 shadow-md backdrop-blur transition-all duration-200 ease-(--ease-gem)"
             >
+              {isAppSheet && previewPath ? (
+                <>
+                  <UI.Segmented
+                    label="Design face"
+                    value={board.designFace}
+                    options={[
+                      { value: "design", label: "Design" },
+                      { value: "preview", label: "Preview" },
+                    ]}
+                    onChange={board.setDesignFace}
+                  />
+                  <span className="h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />
+                </>
+              ) : null}
               <UI.Button
                 variant={zenListening ? "default" : "ghost"}
                 size="sm"

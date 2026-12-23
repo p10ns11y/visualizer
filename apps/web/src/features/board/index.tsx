@@ -698,7 +698,7 @@ export function useBoardSlice() {
             data-chrome
           >
             <span className="size-2 shrink-0 rounded-full bg-phase ring-4 ring-phase/20" aria-hidden="true" />
-            <span className="truncate font-mono text-xs font-medium">{STAGE[uiState]}</span>
+            <span className="font-mono text-xs font-medium whitespace-nowrap">{STAGE[uiState]}</span>
             {!mobile && last && !STAGE_EV.has(last) ? <Badge variant="secondary">{LOG[last] ?? last}</Badge> : null}
           </div>
         </div>

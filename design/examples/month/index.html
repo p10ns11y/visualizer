@@ -4,8 +4,22 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Monthbook</title>
+    <script>
+      (function () {
+        var asked = new URLSearchParams(window.location.search).get("theme");
+        var theme =
+          asked === "dark" || asked === "light"
+            ? asked
+            : window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
     <style>
-      :root {
+      :root,
+      [data-theme="light"] {
         color-scheme: light;
         --paper: #eef3f1;
         --ink: #17211e;
@@ -14,6 +28,40 @@
         --line: #d5e0dc;
         --card: #f7fbf9;
         --wash: #e7eeeb;
+        --on-teal: #f4fffc;
+        --now: #dceae6;
+        --now-line: #b7d0c9;
+        --bar: #d7e4e0;
+      }
+      [data-theme="dark"] {
+        color-scheme: dark;
+        --paper: #121816;
+        --ink: #eef4f1;
+        --muted: #a8b8b2;
+        --teal: #7eaea6;
+        --line: #2c3834;
+        --card: #1b2421;
+        --wash: #17201d;
+        --on-teal: #10201c;
+        --now: #24332f;
+        --now-line: #3d5550;
+        --bar: #2a3834;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root:not([data-theme]) {
+          color-scheme: dark;
+          --paper: #121816;
+          --ink: #eef4f1;
+          --muted: #a8b8b2;
+          --teal: #7eaea6;
+          --line: #2c3834;
+          --card: #1b2421;
+          --wash: #17201d;
+          --on-teal: #10201c;
+          --now: #24332f;
+          --now-line: #3d5550;
+          --bar: #2a3834;
+        }
       }
       * {
         box-sizing: border-box;
@@ -134,7 +182,7 @@
         justify-content: space-between;
         align-items: end;
         background: var(--teal);
-        color: #f4fffc;
+        color: var(--on-teal);
       }
       .balance strong,
       .metric strong {
@@ -181,8 +229,11 @@
         font-size: 13px;
       }
       .day.now {
-        background: #dceae6;
-        border-color: #b7d0c9;
+        background: var(--now);
+        border-color: var(--now-line);
+      }
+      .day.now b {
+        color: var(--ink);
       }
       .grid {
         display: grid;
@@ -223,7 +274,7 @@
       .bar {
         height: 8px;
         border-radius: 99px;
-        background: #d7e4e0;
+        background: var(--bar);
         overflow: hidden;
         margin-top: 8px;
       }
