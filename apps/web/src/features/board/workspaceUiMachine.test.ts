@@ -68,4 +68,37 @@ describe("workspaceUiMachine", () => {
     actor.send({ type: "TOGGLE_RAIL" });
     expect(actor.getSnapshot().context.railOpen).toBe(false);
   });
+
+  it("keeps railOpen and inspector mutually exclusive", () => {
+    const actor = createActor(workspaceUiMachine).start();
+    const assertExclusive = () => {
+      const { railOpen, inspector } = actor.getSnapshot().context;
+      expect(!(railOpen && inspector !== "closed")).toBe(true);
+    };
+    assertExclusive();
+    const events = [
+      { type: "TOGGLE_RAIL" },
+      { type: "OPEN_QUESTIONS" },
+      { type: "TOGGLE_QUESTIONS" },
+      { type: "OPEN_AGENT" },
+      { type: "TOGGLE_AGENT" },
+      { type: "EXPAND_AGENT" },
+      { type: "SHRINK_AGENT" },
+      { type: "TOGGLE_RAIL" },
+      { type: "OPEN_QUESTIONS" },
+      { type: "TOGGLE_RAIL" },
+      { type: "OPEN_AGENT" },
+      { type: "CLOSE_INSPECTOR" },
+      { type: "TOGGLE_RAIL" },
+      { type: "ESCAPE" },
+      { type: "OPEN_AGENT" },
+      { type: "ENTER_ZEN" },
+      { type: "EXIT_ZEN" },
+      { type: "RESET" },
+    ] as const;
+    for (const event of events) {
+      actor.send(event);
+      assertExclusive();
+    }
+  });
 });

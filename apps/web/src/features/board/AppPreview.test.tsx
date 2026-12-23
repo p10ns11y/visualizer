@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { AppPreview } from "./AppPreview";
+import { AppPreview, iframeSandboxIsScriptsOnly } from "./AppPreview";
 
 describe("AppPreview", () => {
   it("sandboxes the example iframe to scripts only", () => {
@@ -25,5 +25,15 @@ describe("AppPreview", () => {
     expect(frame.getAttribute("sandbox")).not.toContain("allow-same-origin");
     expect(frame.getAttribute("sandbox")).not.toContain("allow-top-navigation");
     expect(frame.getAttribute("sandbox")).not.toContain("allow-popups");
+  });
+
+  it("accepts only the allow-scripts iframe sandbox token", () => {
+    expect(iframeSandboxIsScriptsOnly("allow-scripts")).toBe(true);
+    expect(iframeSandboxIsScriptsOnly(null)).toBe(false);
+    expect(iframeSandboxIsScriptsOnly("")).toBe(false);
+    expect(iframeSandboxIsScriptsOnly("allow-scripts allow-same-origin")).toBe(false);
+    expect(iframeSandboxIsScriptsOnly("allow-same-origin")).toBe(false);
+    render(<AppPreview src="/runner/examples/kiln" title="Example app preview" appearance="light" />);
+    expect(iframeSandboxIsScriptsOnly(screen.getByTitle("Example app preview").getAttribute("sandbox"))).toBe(true);
   });
 });
