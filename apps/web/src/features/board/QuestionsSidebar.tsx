@@ -141,7 +141,13 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
       FileCodeIcon,
       () => exported && onDownload("skeleton.html", exported.skeleton),
     ],
-    [state.flow === "handedOff", "Clear session", Trash2Icon, onClear],
+    [
+      state.flow === "handedOff",
+      "Clear session",
+      Trash2Icon,
+      onClear,
+      { "data-agent-confirm": "Clears the current session and returns to the start screen" },
+    ],
   ];
 
   return (
@@ -346,7 +352,11 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
           </Button>
         ) : null}
         {state.flow === "reviewing" ? (
-          <Button {...lcv("handoff", "reviewing", "handedOff")} onClick={() => commit(S.applyFlow(state, "HANDOFF"))}>
+          <Button
+            {...lcv("handoff", "reviewing", "handedOff")}
+            data-agent-confirm="Hands off this specification to build the app"
+            onClick={() => commit(S.applyFlow(state, "HANDOFF"))}
+          >
             Hand off
           </Button>
         ) : null}

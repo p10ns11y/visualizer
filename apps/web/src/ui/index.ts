@@ -1,4 +1,4 @@
-export { createAgent, registerTools } from "@ui-sdk/react/agent";
+export { createAgent, registerTools, type ObservedChange } from "@ui-sdk/react/agent";
 export { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 export { Badge } from "@/components/ui/badge";
 export { Button } from "@/components/ui/button";

@@ -224,6 +224,13 @@ export function BoardDock({
                 variant="outline"
                 size="sm"
                 className="h-7 shrink-0 rounded-full border-border/80 bg-card/95 px-3 text-xs transition-all duration-200 ease-(--ease-gem) hover:-translate-y-0.5 hover:border-phase/55 hover:bg-phase-wash/55"
+                data-agent-confirm={
+                  chip.command === "delete this"
+                    ? "Deletes the selected items from the board"
+                    : chip.command === "start over"
+                      ? "Resets the board and starts over"
+                      : undefined
+                }
                 onClick={() => {
                   if (chip.fill) {
                     box.setValue([commandToken(chip), " "]);

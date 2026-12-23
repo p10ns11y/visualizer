@@ -23,7 +23,7 @@ import { ElyxAdapter, ElyxError, type ElyxOptions } from "./elyx";
 import { classify, noTieBreak, type TieBreak } from "./decision";
 import { APPROVAL_KINDS } from "./events";
 import { checkRequest } from "./guard";
-import { Runner, type LogEntry } from "./runner";
+import { MAX_UI_EDITS, Runner, type LogEntry } from "./runner";
 import { createRunnerVoiceBackend, SpeakBody, TranscribeBody, type RunnerVoiceBackend } from "./voice";
 
 export type AdapterFactory = () => Adapter;
@@ -76,6 +76,19 @@ export async function takeAnswer(
   return [200, { ok: true }];
 }
 const ModeBody = z.object({ mode: z.enum(MODES) });
+const UiEditItem = z.object({
+  ref: z.string().min(1).max(128),
+  component: z.string().min(1).max(128),
+  label: z.string().max(256).optional(),
+  key: z.string().min(1).max(64),
+  previous: z.unknown(),
+  value: z.unknown(),
+  reason: z.string().min(1).max(64),
+  source: z.string().min(1).max(64),
+});
+const UiChangesBody = z.object({
+  changes: z.array(UiEditItem).min(1).max(MAX_UI_EDITS),
+});
 const DecideBody = z.object({
   title: z.string().min(1).max(2_000),
   detail: z.string().max(8_000).default(""),
@@ -349,6 +362,12 @@ export function createRunnerRoutes(
       return ok
         ? [200, snapshot()]
         : [409, { error: "This agent cannot enforce that mode", offered: runner.session.offered }];
+    }
+    if (path === "/runner/ui-changes") {
+      const input = UiChangesBody.safeParse(body);
+      if (!input.success) return [400, { error: "changes must be a non-empty array" }];
+      const pending = runner.recordUiEdits(input.data.changes);
+      return [200, { ok: true, pending }];
     }
     if (path === "/runner/stop") {
       return serialize(() => stopRun());

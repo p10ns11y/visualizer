@@ -15,12 +15,36 @@ export type Thread = "open" | "closed" | "once";
 
 export type LogEntry = { level: "debug" | "info" | "warn"; msg: string; detail?: string };
 
+export type UiEdit = {
+  ref: string;
+  component: string;
+  label?: string;
+  key: string;
+  previous: unknown;
+  value: unknown;
+  reason: string;
+  source: string;
+};
+
+export const MAX_UI_EDITS = 50;
+
+export function formatUiEdits(edits: readonly UiEdit[]): string {
+  const lines = edits.map((edit) => {
+    const name = edit.label || edit.component || edit.ref;
+    const prev = JSON.stringify(edit.previous);
+    const next = JSON.stringify(edit.value);
+    return `- ${name} (${edit.key}): ${prev} -> ${next} (${edit.source}/${edit.reason})`;
+  });
+  return `[Human UI edits since last turn]\n${lines.join("\n")}`;
+}
+
 export type RunnerOptions = { mode?: Mode; log?: (entry: LogEntry) => void; tieBreak?: TieBreak };
 
 export class Runner {
   #session: Session;
   #rejected = 0;
   #turns: RunTurn[] = [];
+  #uiEdits: UiEdit[] = [];
   #prompt = "";
   #kept = 0;
   #idleEnded = false;
@@ -52,6 +76,22 @@ export class Runner {
 
   get turns(): readonly RunTurn[] {
     return this.#turns;
+  }
+
+  get uiEdits(): readonly UiEdit[] {
+    return this.#uiEdits;
+  }
+
+  recordUiEdits(edits: readonly UiEdit[]): number {
+    if (edits.length === 0) return this.#uiEdits.length;
+    const combined = [...this.#uiEdits, ...edits];
+    this.#uiEdits = combined.length > MAX_UI_EDITS ? combined.slice(combined.length - MAX_UI_EDITS) : combined;
+    this.#log({
+      level: "info",
+      msg: "ui.human_edit",
+      detail: JSON.stringify({ count: edits.length, pending: this.#uiEdits.length }),
+    });
+    return this.#uiEdits.length;
   }
 
   continues(): boolean {
@@ -121,7 +161,10 @@ export class Runner {
 
   async prompt(text: string, images: readonly PromptImage[] = []): Promise<void> {
     this.#prompt = text;
-    await this.#adapter.prompt(text, images);
+    const pendingEdits = this.#uiEdits;
+    this.#uiEdits = [];
+    const payload = pendingEdits.length > 0 ? `${formatUiEdits(pendingEdits)}\n\n${text}` : text;
+    await this.#adapter.prompt(payload, images);
     await this.settled();
   }
 

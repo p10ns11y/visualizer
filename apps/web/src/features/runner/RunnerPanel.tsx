@@ -14,6 +14,7 @@ import {
 import { Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMachineActor } from "@/lib/actor";
+import { flushHumanEdits, setRunnerSessionActive } from "@/lib/agent-bridge";
 import { VoiceDock } from "@/features/voice/VoiceDock";
 import { Button, Segmented } from "@/ui";
 import { HarnessPicker, PromptBox, RunWorkspace, type HarnessCard, type RunTurn } from "./RunWorkspace";
@@ -313,6 +314,18 @@ export function RunnerPanel({
   const inHarness = Boolean(selected);
   const showLog = phase === "running" || phase === "asking" || phase === "ended";
 
+  useEffect(() => {
+    if (online === null) return;
+    const isActive = Boolean(
+      online &&
+      session &&
+      (session.status === "idle" ||
+        session.status === "running" ||
+        (session.status === "finished" && session.thread === "open")),
+    );
+    setRunnerSessionActive(isActive);
+  }, [online, session]);
+
   useEffect(() => setDraft((cur) => (cur.trim() ? cur : prompt)), [prompt]);
   useEffect(() => {
     if (!picked || phase === "choose" || phase === "checking") return;
@@ -325,6 +338,7 @@ export function RunnerPanel({
       if (!panel.current.getSnapshot().can({ type: "SEND_PROMPT" })) return;
       panel.current.send({ type: "SEND_PROMPT" });
       const seq = panel.current.getSnapshot().context.sendSeq;
+      await flushHumanEdits();
       const err = await post(path, body);
       panel.current.send({ type: err ? "SEND_ERROR" : "SEND_ACK", seq });
       setNote(err);
@@ -555,7 +569,11 @@ export function RunnerPanel({
             <Button onClick={() => void act("/runner/prompt", { text: handoff, images })}>Send the handoff</Button>
           ) : null}
           {phase === "running" || phase === "asking" ? (
-            <Button variant="outline" onClick={() => void act("/runner/stop")}>
+            <Button
+              variant="outline"
+              data-agent-confirm="Stops the running agent session"
+              onClick={() => void act("/runner/stop")}
+            >
               Stop
             </Button>
           ) : null}
@@ -563,7 +581,12 @@ export function RunnerPanel({
             <Button onClick={() => void act("/runner/start", { agent, mode: session?.mode })}>Run again</Button>
           ) : null}
           {phase === "running" || phase === "asking" || phase === "ready" || phase === "ended" ? (
-            <Button variant="outline" className="order-first mr-auto" onClick={() => void act("/runner/clear")}>
+            <Button
+              variant="outline"
+              className="order-first mr-auto"
+              data-agent-confirm="Clears the active runner session and starts fresh"
+              onClick={() => void act("/runner/clear")}
+            >
               {inHarness ? "New session" : phase === "running" || phase === "asking" ? "New run" : "Clear"}
             </Button>
           ) : null}
