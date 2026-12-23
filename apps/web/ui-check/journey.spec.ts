@@ -1,30 +1,39 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 
 const TTV_BUDGET_MS = 4_000;
 const CARD = "Journey card";
 const IDEA = "A website for a neighborhood bakery";
 const SPLIT_TARGET = 0.62;
+const KNOWN_OPEN_BOARD_AXE_IDS = new Set(["label-content-name-mismatch", "nested-interactive"]);
+const SESSION_PHASE = /^(ready|running|asking|ended)$/;
 
-type ConsoleBag = { errors: string[] };
+type ConsoleBag = { errors: string[]; runnerHttp: string[] };
 
 function isBrowserNoise(text: string) {
   return text.includes("Permissions policy violation: unload is not allowed");
 }
 
 function watchConsole(page: Page): ConsoleBag {
-  const bag: ConsoleBag = { errors: [] };
+  const bag: ConsoleBag = { errors: [], runnerHttp: [] };
   page.on("console", (msg) => {
     if (msg.type() === "error" && !isBrowserNoise(msg.text())) bag.errors.push(msg.text());
   });
   page.on("pageerror", (error) => {
     bag.errors.push(error.message);
   });
+  page.on("response", (response) => {
+    const url = new URL(response.url());
+    if (url.pathname.startsWith("/runner/") && response.status() >= 400) {
+      bag.runnerHttp.push(`${response.status()} ${response.request().method()} ${url.pathname}`);
+    }
+  });
   return bag;
 }
 
 function expectClean(bag: ConsoleBag) {
   expect(bag.errors, bag.errors.join("\n")).toEqual([]);
+  expect(bag.runnerHttp, bag.runnerHttp.join("\n")).toEqual([]);
 }
 
 async function expectNoHorizontalOverflow(page: Page) {
@@ -35,15 +44,22 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(measured.scrollWidth).toBeLessThanOrEqual(measured.innerWidth);
 }
 
-async function expectAxe(page: Page) {
+async function expectAxe(page: Page, width: number) {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   const ids = results.violations.map((violation) => violation.id);
   process.stdout.write(`axe violations ${ids.join(",") || "none"}\n`);
-  if (results.violations.length > 0) {
+  if (width <= 390) {
+    expect(results.violations).toEqual([]);
+    return;
+  }
+  const known = results.violations.filter((violation) => KNOWN_OPEN_BOARD_AXE_IDS.has(violation.id));
+  if (known.length > 0) {
     process.stdout.write(
-      `::warning::open board axe found ${results.violations.length} violation(s): ${ids.join(", ")}\n`,
+      `::warning::open board axe found ${known.length} known violation(s): ${known.map((violation) => violation.id).join(", ")}\n`,
     );
   }
+  const unexpected = results.violations.filter((violation) => !KNOWN_OPEN_BOARD_AXE_IDS.has(violation.id));
+  expect(unexpected, unexpected.map((violation) => violation.id).join(", ")).toEqual([]);
 }
 
 async function openStart(page: Page, theme: "light" | "dark", viewport: { width: number; height: number }) {
@@ -125,14 +141,28 @@ async function reviewAndHandoff(page: Page) {
   await expect(questions.getByRole("heading", { name: "Handed off" })).toBeVisible();
 }
 
-async function runAgent(page: Page) {
+async function openRunner(page: Page) {
+  const runner = page.locator("[data-lcv='runner']");
+  if (await runner.isVisible()) return runner;
   const local = page.getByRole("button", { name: "Local agent", exact: true });
   if (await local.isVisible()) await local.click();
   else await page.getByRole("button", { name: "Agent", exact: true }).click();
-  const runner = page.locator("[data-lcv='runner']");
   await expect(runner).toBeVisible();
+  return runner;
+}
+
+async function expectLiveSession(runner: Locator) {
+  await expect(runner).toHaveAttribute("data-phase", SESSION_PHASE, { timeout: 15_000 });
+  const status = runner.getByRole("status");
+  await expect(status).not.toHaveText("Pick an agent to work on this handoff.");
+  await expect(status).not.toHaveText(/did not start|did not go through|No agent named|Start a session first/i);
+  await expect(runner.getByRole("alert")).toHaveCount(0);
+  await expect(runner.getByRole("button", { name: "New session" })).toBeVisible();
+}
+
+async function startInstalledHarness(page: Page, runner: Locator, keyboard = false) {
   const listed = await page.request.get("/runner/agents");
-  expect(listed.ok()).toBeTruthy();
+  expect(listed.status(), await listed.text()).toBeLessThan(400);
   const body = (await listed.json()) as {
     agents?: string[];
     harnesses?: { id: string; label: string; reach: string }[];
@@ -140,16 +170,47 @@ async function runAgent(page: Page) {
   process.stdout.write(
     `agents ${JSON.stringify(body.agents ?? [])} harnesses ${JSON.stringify(body.harnesses ?? [])}\n`,
   );
-  const startClaude = runner.getByRole("button", { name: "Start Claude", exact: true });
-  const startable = runner.getByRole("button").filter({ hasText: /Claude|Grok|Gemini|^Start / });
-  if (await startClaude.isVisible()) await startClaude.click();
-  else {
-    await expect(startable.first(), "no startable local agent or harness").toBeVisible({ timeout: 10_000 });
-    await startable.first().click();
+  const installed = body.harnesses?.find((card) => card.reach === "installed" || card.reach === "live");
+  expect(installed, "installed or live harness").toBeTruthy();
+  await expect(runner).not.toHaveAttribute("data-phase", "checking", { timeout: 10_000 });
+  if (await runner.getByRole("button", { name: "New session" }).isVisible()) return;
+  const card = runner.getByRole("button", { name: /Grok 4\.7/ });
+  await expect(card).toBeVisible({ timeout: 10_000 });
+  const started = page.waitForResponse(
+    (response) => response.url().includes("/runner/start") && response.request().method() === "POST",
+  );
+  if (keyboard) {
+    await card.focus();
+    await expect(card).toBeFocused();
+    await page.keyboard.press("Enter");
+  } else {
+    await card.click();
   }
-  await expect(runner.getByRole("status")).not.toHaveText("Pick an agent to work on this handoff.", {
-    timeout: 30_000,
-  });
+  const startReply = await started;
+  expect(startReply.status(), await startReply.text()).toBeLessThan(400);
+}
+
+async function promptReplay(page: Page, runner: Locator) {
+  const prompt = runner.getByRole("textbox", { name: "Prompt" });
+  if (!(await prompt.isVisible())) return;
+  await prompt.fill("Replay the bakery handoff");
+  const prompted = page.waitForResponse(
+    (response) => response.url().includes("/runner/prompt") && response.request().method() === "POST",
+  );
+  await runner.getByRole("button", { name: "Run", exact: true }).click();
+  const promptReply = await prompted;
+  expect(promptReply.status(), await promptReply.text()).toBeLessThan(400);
+  await expect(
+    runner.getByText(/I'll read the README|The agent is waiting for you|Read README.md|Done\./).first(),
+  ).toBeVisible({ timeout: 15_000 });
+}
+
+async function runAgent(page: Page, keyboard = false) {
+  const runner = await openRunner(page);
+  await startInstalledHarness(page, runner, keyboard);
+  await expectLiveSession(runner);
+  await promptReplay(page, runner);
+  await expectLiveSession(runner);
 }
 
 async function keyboardActivate(page: Page, name: string, root?: ReturnType<Page["locator"]>) {
@@ -238,7 +299,7 @@ test("workspace journey: start, pick, canvas edit, decide, handoff, agent, reloa
   await runAgent(page);
   await waitForSaved(page);
   const disk = await request.get("/runner/workspace");
-  expect(disk.ok()).toBeTruthy();
+  expect(disk.status(), await disk.text()).toBeLessThan(400);
   const payload = (await disk.json()) as { snapshot?: { items?: { text?: string }[]; flow?: string } };
   expect(payload.snapshot?.flow).toBe("handedOff");
   expect(payload.snapshot?.items?.some((item) => item.text === CARD)).toBeTruthy();
@@ -251,7 +312,7 @@ test("workspace journey: start, pick, canvas edit, decide, handoff, agent, reloa
   await page.reload();
   await expect(page.locator("[data-lcv='preview']")).toBeVisible();
   const restored = await request.get("/runner/workspace");
-  expect(restored.ok()).toBeTruthy();
+  expect(restored.status(), await restored.text()).toBeLessThan(400);
   const restoredBody = (await restored.json()) as {
     snapshot?: { items?: { text?: string }[]; flow?: string; freehand?: { id: string }[] };
   };
@@ -260,6 +321,8 @@ test("workspace journey: start, pick, canvas edit, decide, handoff, agent, reloa
   expect(restoredBody.snapshot?.freehand?.length ?? 0).toBeGreaterThan(0);
   await expect(page.getByRole("button", { name: "Freehand", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Freehand", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const runner = await openRunner(page);
+  await expectLiveSession(runner);
   await expectNoHorizontalOverflow(page);
   expectClean(bag);
 });
@@ -287,16 +350,7 @@ test("keyboard path covers the journey pointer actions", async ({ page }) => {
   await keyboardActivate(page, "Hand off", questions);
   await expect(questions.getByRole("heading", { name: "Handed off" })).toBeVisible();
   await keyboardActivate(page, "Local agent");
-  const runner = page.locator("[data-lcv='runner']");
-  await expect(runner).toBeVisible();
-  const startClaude = runner.getByRole("button", { name: "Start Claude", exact: true });
-  if (await startClaude.isVisible()) {
-    await startClaude.focus();
-    await page.keyboard.press("Enter");
-    await expect(runner.getByRole("status")).not.toHaveText("Pick an agent to work on this handoff.", {
-      timeout: 30_000,
-    });
-  }
+  await runAgent(page, true);
   await page.keyboard.press("Escape");
   await expectNoHorizontalOverflow(page);
   expectClean(bag);
@@ -316,7 +370,7 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize(viewport);
       await expect(page.locator("[data-slot='primary-content']")).toBeVisible();
       await expectNoHorizontalOverflow(page);
-      await expectAxe(page);
+      await expectAxe(page, viewport.width);
       expectClean(bag);
     });
   }
@@ -345,6 +399,8 @@ test("390 px walk answers, reviews, approves, and tweaks", async ({ page }) => {
   await typeInto(page, "Tell the board", "Tweak the header");
   await page.getByRole("button", { name: "Send", exact: true }).click();
   await expect(page.getByText("Tweak the header").first()).toBeVisible();
+  await page.getByRole("button", { name: "Agent", exact: true }).click();
+  await runAgent(page);
   await expectNoHorizontalOverflow(page);
   expectClean(bag);
 });

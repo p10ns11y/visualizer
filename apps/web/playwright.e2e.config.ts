@@ -5,7 +5,9 @@ import { defineConfig } from "@playwright/test";
 
 const dataDir = mkdtempSync(path.join(tmpdir(), "visualizer-e2e-"));
 const repoRoot = path.resolve(import.meta.dirname, "../..");
-const cli = path.join(repoRoot, "packages/cli/dist/bin.js");
+const bundle = path.join(dataDir, "e2e-server.mjs");
+const source = path.join(import.meta.dirname, "ui-check/e2e-server.ts");
+const esbuild = path.join(repoRoot, "packages/cli/node_modules/.bin/esbuild");
 const port = 4319;
 
 export default defineConfig({
@@ -24,9 +26,9 @@ export default defineConfig({
     timezoneId: "UTC",
   },
   webServer: {
-    command: `node ${cli} start --port ${port}`,
+    command: `${esbuild} ${source} --bundle --platform=node --format=esm --outfile=${bundle} --external:@huggingface/transformers --external:kokoro-js && node ${bundle} --port ${port} --root ${path.join(import.meta.dirname, "dist")}`,
     url: `http://127.0.0.1:${port}`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
     env: {
       ...process.env,
       TZ: "UTC",

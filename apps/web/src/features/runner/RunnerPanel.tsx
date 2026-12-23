@@ -312,9 +312,6 @@ export function RunnerPanel({
   const liveMessages = (session?.messages ?? []).filter((m) => !kept.has(m.id));
   const selected = harnesses.find((c) => c.id === agent);
   const inHarness = Boolean(selected);
-  const canStartHarness = harnesses.some(
-    (card) => card.reach === "live" || card.reach === "installed" || card.reach === "replay",
-  );
   const showLog = phase === "running" || phase === "asking" || phase === "ended";
 
   useEffect(() => {
@@ -457,7 +454,7 @@ export function RunnerPanel({
         {phase === "choose" && harnesses.length > 0 ? (
           <HarnessPicker cards={harnesses} onStart={(id) => void pick(id)} />
         ) : null}
-        {phase === "choose" && !canStartHarness ? (
+        {phase === "choose" && !harnesses.length ? (
           <div className="flex flex-wrap gap-2">
             {agents.map((n) => (
               <Button key={n} onClick={() => void act("/runner/start", { agent: n })}>
