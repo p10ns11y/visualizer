@@ -74,7 +74,7 @@ All UI controls, layout primitives, and `@ui-sdk/react` bindings sit behind a si
   - **System:** Dedicated `ArchifyLiteCanvas` with top-left semantic role legend, top-right zoom/export HUD, bottom-left `READ | % | Still · Live | Visual identity | KB` HUD, and a separate bottom-right `View | Edit` mode container.
   - **Freehand (`+`):** Dedicated Excalidraw canvases keyed by sheet ID, each with a `×` button and confirmation popover (`Remove Freehand?`).
 - **`children`:** The active feature view. Never invent a second top-level application header bar inside a feature view.
-- **Machine store:** First run writes `~/.visualizer`, seeds the worked examples and generated apps under `examples/<key>/index.html`, and keeps the open board, current sheet, and project list across refresh, restart, Back, and Continue. Workspace writes are admitted with Adaptate `parse`. The sheet bar shows Saving, Saved, Unsaved, or Offline from the store phase. A failed save stays Unsaved. Design renders and Agent artifacts stay out of that folder until those views are finished.
+- **Machine store:** First run writes `~/.visualizer`, seeds the worked examples and generated apps under `examples/<key>/index.html`, and keeps the open board, current sheet, and project list across refresh, restart, Back, and Continue. Workspace writes are admitted with Adaptate `parse`. The sheet bar shows Saving, Saved, Unsaved, or Offline from the store phase. A failed save stays Unsaved, including a later save that fails after an earlier one succeeded. Design renders and Agent artifacts stay out of that folder until those views are finished.
 
 ### Device Surface Profiles & Workspace Layers
 

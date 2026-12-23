@@ -94,7 +94,7 @@ for (const theme of THEMES) {
 
   test(`board ${theme} 1280x800 returning user shows Continue without Start Screen sidebar`, async ({ page }) => {
     await openRoute(page, { id: "board", path: "/" }, theme, "no-preference", { width: 1280, height: 800 });
-    await page.getByRole("button", { name: "Monthbook" }).click();
+    await page.getByRole("button", { name: "Monthbook", exact: true }).click();
     await expect(page.getByRole("complementary", { name: "Projects" })).toBeVisible();
     await page.getByRole("button", { name: "Back to the start" }).click();
     await expect(page.getByRole("complementary", { name: "Projects" })).toHaveCount(0);
@@ -110,6 +110,48 @@ for (const theme of THEMES) {
   });
 }
 
+test("kiln preview keeps the visit note inside a short iframe", async ({ page }) => {
+  await resetWorkspace(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Kiln & Co\./ }).click();
+  await page.getByRole("complementary", { name: "Projects" }).getByRole("button", { name: "Hide projects" }).click();
+  await page.getByRole("button", { name: "Preview", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Preview", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.setViewportSize({ width: 1280, height: 391 });
+  const iframe = page.locator('iframe[data-slot="app-preview"]');
+  await expect(iframe).toBeVisible();
+  const frame = page.frameLocator('iframe[data-slot="app-preview"]');
+  await frame.getByRole("button", { name: "Visit the studio" }).click();
+  const note = frame.locator("#note");
+  await expect(note).toBeVisible();
+  await expect(note).toContainText("The door is open Saturday at dusk. No booking.");
+  const iframeBox = await iframe.boundingBox();
+  const noteBox = await note.boundingBox();
+  expect(iframeBox, "preview iframe").not.toBeNull();
+  expect(noteBox, "kiln note").not.toBeNull();
+  if (!iframeBox || !noteBox) return;
+  expect(noteBox.y).toBeGreaterThanOrEqual(iframeBox.y - 1);
+  expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(iframeBox.y + iframeBox.height + 1);
+});
+
+async function resetWorkspace(page: Page) {
+  const reply = await page.request.get("/runner/workspace");
+  if (!reply.ok()) return;
+  const body = (await reply.json()) as { projects?: { id?: unknown }[] };
+  for (const project of body.projects ?? []) {
+    if (typeof project.id !== "string") continue;
+    await page.request.post("/runner/workspace/forget", {
+      headers: { "content-type": "application/json" },
+      data: { id: project.id },
+    });
+  }
+  await page.request.put("/runner/workspace/session", {
+    headers: { "content-type": "application/json" },
+    data: { currentId: null, snapshot: null },
+  });
+}
+
 async function openRoute(
   page: Page,
   route: RouteDef,
@@ -117,6 +159,7 @@ async function openRoute(
   motion: (typeof MOTIONS)[number],
   viewport: { width: number; height: number },
 ) {
+  if (route.id === "board") await resetWorkspace(page);
   await page.addInitScript((next) => {
     localStorage.setItem("visualizer:theme", next);
   }, theme);

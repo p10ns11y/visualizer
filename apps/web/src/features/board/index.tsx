@@ -155,6 +155,7 @@ export function useBoardSlice() {
   const [diskReady, setDiskReady] = useState(false);
   const [storePhase, setStorePhase] = useState<"loading" | "ready" | "saving" | "unsaved" | "offline">("loading");
   const diskEpoch = useRef(0);
+  const saveSeq = useRef(0);
   const forgotten = useRef(new Set<string>());
   const [agentAsk, setAgentAsk] = useState<{ sentence: string; answer: (yes: boolean) => void } | null>(null);
   const [projects, setProjects] = useState<Project[]>(boot.projects);
@@ -336,7 +337,7 @@ export function useBoardSlice() {
       if (controller.signal.aborted) return;
       elyxProbedRef.current = true;
       setElyxStatus(next);
-      if (next.status === "ready" && next.files && next.files.length > 0) {
+      if (!elyxChosenRef.current && next.status === "ready" && next.files && next.files.length > 0) {
         setElyxFile(elyxScreenForBoard(next.files, stateRef.current));
       }
     });
@@ -434,13 +435,19 @@ export function useBoardSlice() {
     if (!diskReady) return;
     if (storeActor.current.getSnapshot().value === "offline") return;
     storeActor.current.send({ type: "SAVE" });
+    const seq = saveSeq.current + 1;
+    saveSeq.current = seq;
     const timer = window.setTimeout(() => {
       void saveWorkspaceSession(projectId ?? null, state).then((ok) => {
+        if (seq !== saveSeq.current) return;
         if (storeActor.current.getSnapshot().value === "offline") return;
         storeActor.current.send({ type: ok ? "SAVED" : "SAVE_FAILED" });
       });
     }, 160);
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.clearTimeout(timer);
+      if (saveSeq.current === seq) saveSeq.current += 1;
+    };
   }, [state, projectId, storeActor, diskReady]);
 
   useEffect(() => {

@@ -5,7 +5,7 @@
     { "id": "OfflineKeepsBrowserCopy", "require": "OFFLINE stays usable without the machine store" },
     {
       "id": "FailedSaveIsNotSaved",
-      "require": "SAVE_FAILED leaves saving for unsaved, and the sheet bar does not say Saved"
+      "require": "SAVE_FAILED from saving, ready, or unsaved leaves the sheet bar on Unsaved"
     }
   ]
 }

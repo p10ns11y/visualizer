@@ -132,6 +132,12 @@ export function findKilnShortHeight(html, path = "design/examples/kiln/index.htm
   return findings;
 }
 
+function machineState(machine, name, nextName) {
+  const start = machine.indexOf(`${name}:`);
+  const end = nextName ? machine.indexOf(`${nextName}:`) : machine.length;
+  return start >= 0 && end > start ? machine.slice(start, end) : "";
+}
+
 export function findFailedSaveShownSaved(machine, view, path = "workspaceStore") {
   const findings = [];
   const failed = machine.match(/SAVE_FAILED:\s*\{\s*target:\s*"([^"]+)"/);
@@ -145,7 +151,34 @@ export function findFailedSaveShownSaved(machine, view, path = "workspaceStore")
   if (failed && failed[1] !== "ready" && !view.includes(`"${failed[1]}"`) && !view.includes("Unsaved")) {
     findings.push(`failed-save-label ${path}`);
   }
+  for (const [name, next] of [
+    ["ready", "saving"],
+    ["saving", "unsaved"],
+    ["unsaved", "offline"],
+  ]) {
+    const block = machineState(machine, name, next);
+    if (!/SAVE_FAILED:\s*\{\s*target:\s*"unsaved"/.test(block)) {
+      findings.push(`dropped-save-failed ${path} ${name}`);
+    }
+  }
   return findings;
+}
+
+export function findStaleSaveReply(source, path = "board") {
+  if (!/\bsaveSeq\b/.test(source) || !/seq !== saveSeq\.current/.test(source)) {
+    return [`stale-save-reply ${path}`];
+  }
+  return [];
+}
+
+export function findProbeOverwrite(source, path = "board") {
+  const at = source.indexOf("fetchElyxStatus");
+  if (at < 0) return [`probe-overwrite ${path} missing-probe`];
+  const slice = source.slice(at, at + 800);
+  if (/\bsetElyxFile\(/.test(slice) && !/\belyxChosenRef\b/.test(slice)) {
+    return [`probe-overwrite ${path}`];
+  }
+  return [];
 }
 
 export function findMissingSelfTransition(machine, path = "designFace") {
@@ -228,6 +261,8 @@ export function checkMisses({
     ...findUpdaterSideEffect(boardSource, "apps/web/src/features/board/index.tsx"),
     ...findUpdaterThenRead(boardSource, "apps/web/src/features/board/index.tsx"),
     ...findFailedSaveShownSaved(machineSource, viewSource),
+    ...findStaleSaveReply(boardSource, "apps/web/src/features/board/index.tsx"),
+    ...findProbeOverwrite(boardSource, "apps/web/src/features/board/index.tsx"),
     ...findMissingSelfTransition(designFace),
     ...findDurabilityGaps(storeSource, bindSource, cliSource, cliPackage),
     ...examples.flatMap((example) => findHiddenClickTarget(example.html, example.path)),
@@ -345,6 +380,40 @@ const seeded = [
       findFailedSaveShownSaved(
         `SAVED: { target: "ready" }, SAVE_FAILED: { target: "ready" }`,
         `board.storePhase === "loading" ? "Loading" : "Saved"`,
+      ),
+  },
+  {
+    name: "dropped-save-failed",
+    expectPrefix: "dropped-save-failed",
+    run: () =>
+      findFailedSaveShownSaved(
+        `ready: { on: { SAVE: { target: "saving" } } }, saving: { on: { SAVED: { target: "ready" }, SAVE_FAILED: { target: "unsaved" } } }, unsaved: { on: { SAVE: { target: "saving" }, SAVED: { target: "ready" } } }, offline: {}`,
+        `board.storePhase === "unsaved" ? "Unsaved" : "Saved"`,
+      ),
+  },
+  {
+    name: "stale-save-reply",
+    expectPrefix: "stale-save-reply",
+    run: () =>
+      findStaleSaveReply(
+        `void saveWorkspaceSession(projectId ?? null, state).then((ok) => {
+          storeActor.current.send({ type: ok ? "SAVED" : "SAVE_FAILED" });
+        });`,
+        "seed",
+      ),
+  },
+  {
+    name: "probe-overwrite",
+    expectPrefix: "probe-overwrite",
+    run: () =>
+      findProbeOverwrite(
+        `void fetchElyxStatus({ signal }).then((next) => {
+          setElyxStatus(next);
+          if (next.status === "ready" && next.files && next.files.length > 0) {
+            setElyxFile(elyxScreenForBoard(next.files, stateRef.current));
+          }
+        });`,
+        "seed",
       ),
   },
 ];

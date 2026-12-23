@@ -81,7 +81,7 @@ function runnerDev() {
             fetchSite: header(req.headers["sec-fetch-site"]),
             contentType: header(req.headers["content-type"]),
           },
-          4317,
+          server.config.server.port ?? 4317,
         );
         if (!verdict.ok) {
           res.statusCode = verdict.status;
