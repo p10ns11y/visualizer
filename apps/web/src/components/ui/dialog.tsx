@@ -8,9 +8,10 @@ import { Button } from "@/components/ui/button"
 import { XIcon } from "lucide-react"
 
 function Dialog({
+  presentation = "auto",
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Dialog>) {
-  return <DialogPrimitive.Dialog {...props} />
+  return <DialogPrimitive.Dialog presentation={presentation} {...props} />
 }
 
 function DialogTrigger({
@@ -57,7 +58,7 @@ function DialogContent({
       <DialogOverlay />
       <DialogPrimitive.DialogContent
         className={cn(
-          "fixed top-1/2 left-1/2 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-sm data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:fill-mode-forwards data-closed:zoom-out-95",
+          "grid w-full gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none not-data-[presentation=sheet]:fixed not-data-[presentation=sheet]:top-1/2 not-data-[presentation=sheet]:left-1/2 not-data-[presentation=sheet]:max-w-[calc(100%-2rem)] not-data-[presentation=sheet]:-translate-x-1/2 not-data-[presentation=sheet]:-translate-y-1/2 not-data-[presentation=sheet]:sm:max-w-sm not-data-[presentation=sheet]:data-open:animate-in not-data-[presentation=sheet]:data-open:fade-in-0 not-data-[presentation=sheet]:data-open:zoom-in-95 not-data-[presentation=sheet]:data-closed:animate-out not-data-[presentation=sheet]:data-closed:fade-out-0 not-data-[presentation=sheet]:data-closed:fill-mode-forwards not-data-[presentation=sheet]:data-closed:zoom-out-95 data-[presentation=sheet]:max-h-(--available-height) data-[presentation=sheet]:max-w-none data-[presentation=sheet]:rounded-b-none",
           className
         )}
         {...props}

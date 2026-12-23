@@ -11,12 +11,12 @@ import {
   type Surface,
   type SurfaceActionRoute,
 } from "@p10ns11y/sdk";
-import { Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
+import { ChevronDownIcon, Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMachineActor } from "@/lib/actor";
 import { flushHumanEdits, setRunnerSessionActive } from "@/lib/agent-bridge";
 import { VoiceDock } from "@/features/voice/VoiceDock";
-import { Button, Segmented } from "@/ui";
+import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Segmented } from "@/ui";
 import { HarnessPicker, PromptBox, RunWorkspace, type HarnessCard, type RunTurn } from "./RunWorkspace";
 import { runnerPanelMachine } from "./runnerPanelMachine";
 import { SurfaceView, type SurfaceAction } from "./SurfaceView";
@@ -556,11 +556,21 @@ export function RunnerPanel({
         {inHarness && showLog ? null : (
           <div className="mt-auto grid border-t text-sm">
             {info.map(([h, a, b]) => (
-              <details key={h} className="border-b py-2">
-                <summary className="cursor-pointer font-medium outline-none">{h}</summary>
-                <p className={h === "ACP" ? "text-muted-foreground" : "font-mono text-xs text-muted-foreground"}>{a}</p>
-                {b ? <p className="text-muted-foreground">{b}</p> : null}
-              </details>
+              <Collapsible key={h} className="border-b">
+                <CollapsibleTrigger className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 py-2 text-left font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                  <span>{h}</span>
+                  <ChevronDownIcon
+                    className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 in-data-open:rotate-180"
+                    aria-hidden="true"
+                  />
+                </CollapsibleTrigger>
+                <CollapsibleContent className="grid gap-1 pb-2.5">
+                  <p className={h === "ACP" ? "text-muted-foreground" : "font-mono text-xs text-muted-foreground"}>
+                    {a}
+                  </p>
+                  {b ? <p className="text-muted-foreground">{b}</p> : null}
+                </CollapsibleContent>
+              </Collapsible>
             ))}
           </div>
         )}

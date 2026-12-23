@@ -6,6 +6,7 @@ import { useSettingsSlice } from "@/features/settings";
 import { useDeviceRole } from "@/lib/media";
 import { AppShell } from "@/shell/AppShell";
 import { activeFeature, type AppContext } from "@/shell/registry";
+import { OverlayHost } from "@/ui";
 
 export function App() {
   const role = useDeviceRole();
@@ -30,15 +31,18 @@ export function App() {
   const active = activeFeature(features, ctx);
 
   return (
-    <AppShell
-      phase={phase}
-      flow={board.state.flow}
-      uiState={board.state.flow === "composing" ? phase : board.state.flow}
-      headerStart={board.feature.headerStart?.(ctx)}
-      headerCenter={board.feature.headerCenter?.(ctx)}
-      headerEnd={features.map((f) => (f.headerEnd ? <Fragment key={f.id}>{f.headerEnd(ctx)}</Fragment> : null))}
-    >
-      {active?.render?.(ctx)}
-    </AppShell>
+    <>
+      <AppShell
+        phase={phase}
+        flow={board.state.flow}
+        uiState={board.state.flow === "composing" ? phase : board.state.flow}
+        headerStart={board.feature.headerStart?.(ctx)}
+        headerCenter={board.feature.headerCenter?.(ctx)}
+        headerEnd={features.map((f) => (f.headerEnd ? <Fragment key={f.id}>{f.headerEnd(ctx)}</Fragment> : null))}
+      >
+        {active?.render?.(ctx)}
+      </AppShell>
+      <OverlayHost />
+    </>
   );
 }

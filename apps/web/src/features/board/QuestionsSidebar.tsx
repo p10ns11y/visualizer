@@ -1,6 +1,18 @@
 import * as S from "@p10ns11y/sdk";
-import { CopyIcon, DownloadIcon, FileCodeIcon, Trash2Icon, XIcon } from "lucide-react";
-import { Button, ChoiceGroup, ChoiceItem, Field, FieldLabel, Separator, Textarea, type By } from "@/ui";
+import { ChevronDownIcon, CopyIcon, DownloadIcon, FileCodeIcon, Trash2Icon, XIcon } from "lucide-react";
+import {
+  Button,
+  ChoiceGroup,
+  ChoiceItem,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Field,
+  FieldLabel,
+  Separator,
+  Textarea,
+  type By,
+} from "@/ui";
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const labelFor = (card: string, choice: string) =>
@@ -289,14 +301,20 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
           <section className="grid gap-4" aria-label="Handoff">
             <h2 className="type-display text-2xl">Handed off</h2>
             <HandoffSummary handoff={exported.handoff} />
-            <details className="text-sm">
-              <summary className="cursor-pointer font-medium">View JSON</summary>
-              <div className="pt-2">
+            <Collapsible className="text-sm">
+              <CollapsibleTrigger className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg py-1.5 text-left font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
+                <span>View JSON</span>
+                <ChevronDownIcon
+                  className="size-4 shrink-0 text-muted-foreground transition-transform duration-150 in-data-open:rotate-180"
+                  aria-hidden="true"
+                />
+              </CollapsibleTrigger>
+              <CollapsibleContent className="pt-2">
                 <pre className="max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5">
                   {pretty(exported.json)}
                 </pre>
-              </div>
-            </details>
+              </CollapsibleContent>
+            </Collapsible>
           </section>
         ) : null}
       </div>
