@@ -1,10 +1,12 @@
 import * as S from "@p10ns11y/sdk";
 import { ArrowRightIcon } from "lucide-react";
 import type { BoardState } from "@/features/board";
+import { BoardDock } from "@/features/board/BoardDock";
 import * as C from "@/features/board/catalog";
 import { GemDust } from "@/features/board/Showcase";
 import type { StartScreenFlow } from "@/flows/useStartScreenFlow";
 import { ago } from "@/lib/storage";
+import { TypePickBar } from "@/surfaces/TypePickBar";
 import * as UI from "@/ui";
 
 export function MobileStartScreen({ board, flow }: { board: BoardState; flow: StartScreenFlow }) {
@@ -23,11 +25,17 @@ export function MobileStartScreen({ board, flow }: { board: BoardState; flow: St
         <GemDust />
         <div className="studio-center relative z-10 flex w-full max-w-md flex-col items-center gap-4">
           <div className="grid gap-1 text-center">
-            <h1 className="type-display text-2xl text-balance">Current session</h1>
-            <p className="text-sm text-muted-foreground">Pick up the latest session right where you left off.</p>
+            <h1 className="type-display text-2xl text-balance">
+              {flow.awaitingPick ? "What are you making?" : "Current session"}
+            </h1>
+            <p className="text-sm text-muted-foreground">
+              {flow.awaitingPick
+                ? "Pick the type that matches this idea."
+                : "Pick up the latest session right where you left off."}
+            </p>
           </div>
           <div data-slot="primary-content" className="flex w-full flex-col gap-3">
-            {latest ? (
+            {flow.awaitingPick ? null : latest ? (
               <UI.SurfaceCard
                 gem={gem}
                 className="gem-halo"
@@ -41,6 +49,7 @@ export function MobileStartScreen({ board, flow }: { board: BoardState; flow: St
                 }
               >
                 <UI.Button
+                  variant="outline"
                   className="group min-h-11 w-full justify-between rounded-xl px-4"
                   onClick={() => board.openProject(latest)}
                 >
@@ -53,12 +62,14 @@ export function MobileStartScreen({ board, flow }: { board: BoardState; flow: St
                 <UI.EmptyHeader>
                   <UI.EmptyTitle className="type-display text-lg">No active session yet</UI.EmptyTitle>
                   <UI.EmptyDescription>
-                    Start a session on desktop and your latest session will appear here.
+                    Describe an idea below, or start a session on desktop and resume it here.
                   </UI.EmptyDescription>
                 </UI.EmptyHeader>
               </UI.Empty>
             )}
+            <BoardDock board={board} studio onAdvance={flow.advanceIdea} />
           </div>
+          {flow.awaitingPick ? <TypePickBar board={board} flow={flow} /> : null}
         </div>
       </main>
     </div>

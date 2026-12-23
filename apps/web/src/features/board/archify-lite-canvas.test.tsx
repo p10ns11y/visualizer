@@ -270,6 +270,8 @@ describe("ArchifyLiteCanvas", () => {
         exitZen: () => {},
         toggleZenVoice: () => {},
         closeInspector: () => {},
+        openQuestions: () => {},
+        openAgent: () => {},
         status,
         setStatus,
         undo: null,
@@ -321,7 +323,7 @@ describe("ArchifyLiteCanvas", () => {
     const { container } = render(<Harness />);
     // Design is Elyx-only: keeps Excalidraw off Design and hides View | Edit toggle
     expect(screen.queryByTestId("canvas")).toBeNull();
-    expect(screen.getByText("Design with Elyx")).toBeTruthy();
+    expect(screen.getByText("No Design screen yet")).toBeTruthy();
     expect(screen.queryByRole("group", { name: "System mode" })).toBeNull();
 
     // Switching to System renders ArchifyLiteCanvas in View mode and reveals View | Edit toggle

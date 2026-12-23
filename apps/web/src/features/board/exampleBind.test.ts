@@ -1,4 +1,5 @@
 import { emptySnapshot, restoreSession } from "@p10ns11y/sdk";
+import fc from "fast-check";
 import { WORKED_EXAMPLES } from "./catalog";
 import {
   elyxScreenForBoard,
@@ -63,5 +64,29 @@ describe("example bind", () => {
     expect(restoreSession({ ...kiln, exampleKey: ".hidden" })).toBeUndefined();
     expect(restoreSession({ ...kiln, exampleKey: ".." })).toBeUndefined();
     expect(restoreSession({ ...kiln, exampleKey: "kiln..co" })).toBeUndefined();
+  });
+
+  it("H7 leaves unkeyed custom prompts unbound from worked-example screens", () => {
+    const custom = {
+      ...emptySnapshot(),
+      type: "webApp" as const,
+      text: "a neighborhood bakery that takes weekend cake orders",
+    };
+    expect(exampleKeyForBoard(custom)).toBeUndefined();
+    expect(elyxScreenForBoard(files, custom)).toBe("");
+    expect(elyxScreenForBoard(files, custom)).not.toMatch(/landing/);
+  });
+
+  it("H7 never binds a worked-example screen for any unkeyed custom prompt", () => {
+    const ideas = new Set(WORKED_EXAMPLES.map((example) => example.idea.replace(/\s+/g, " ").trim()));
+    fc.assert(
+      fc.property(fc.string({ minLength: 1, maxLength: 80 }), (text) => {
+        const idea = text.replace(/\s+/g, " ").trim();
+        fc.pre(idea.length > 0 && !ideas.has(idea));
+        const board = { ...emptySnapshot(), type: "webApp" as const, text: idea };
+        expect(exampleKeyForBoard(board)).toBeUndefined();
+        expect(elyxScreenForBoard(files, board)).toBe("");
+      }),
+    );
   });
 });

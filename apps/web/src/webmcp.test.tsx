@@ -364,7 +364,10 @@ describe("WebMCP in the app", () => {
 
     // Drive the UI as a human: submit a SaaS prompt from the start screen, open Questions, answer questions, decide auth, review, hand off.
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a team inbox saas{Enter}");
-    await user.click(screen.getByRole("button", { name: "Questions" }));
+    await user.click(screen.getByRole("radio", { name: "SaaS" }));
+    if (!screen.queryByRole("complementary", { name: "Questions" })) {
+      await user.click(screen.getByRole("button", { name: "Questions" }));
+    }
     const sidebar = within(screen.getByRole("complementary", { name: "Questions" }));
     await user.click(sidebar.getByRole("radio", { name: "Users" }));
     await user.click(sidebar.getByRole("radio", { name: "Records" }));

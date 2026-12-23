@@ -5,6 +5,7 @@ import { BoardDock } from "@/features/board/BoardDock";
 import * as C from "@/features/board/catalog";
 import { GemDust, ProductFlow } from "@/features/board/Showcase";
 import type { StartScreenFlow } from "@/flows/useStartScreenFlow";
+import { TypePickBar } from "@/surfaces/TypePickBar";
 import * as UI from "@/ui";
 
 const FEATURED_EXAMPLES = C.WORKED_EXAMPLES.slice(0, 2);
@@ -66,7 +67,7 @@ export function DesktopStartScreen({ board, flow }: { board: BoardState; flow: S
               ) : null}
             </div>
           </div>
-          <ProductFlow />
+          {flow.awaitingPick ? <TypePickBar board={board} flow={flow} /> : <ProductFlow />}
           {sug ? (
             <div
               data-gem="amethyst"
