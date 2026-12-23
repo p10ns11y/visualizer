@@ -177,10 +177,12 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
               variant="ghost"
               size="sm"
               className="h-7 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
-              aria-label="Close questions"
+              aria-label="Esc, close questions"
               onClick={onClose}
             >
-              <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+              <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono text-foreground">
+                Esc
+              </kbd>
               <XIcon className="size-3.5" aria-hidden="true" />
             </Button>
           ) : null}

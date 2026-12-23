@@ -5,7 +5,6 @@ const TTV_BUDGET_MS = 4_000;
 const CARD = "Journey card";
 const IDEA = "A website for a neighborhood bakery";
 const SPLIT_TARGET = 0.62;
-const KNOWN_OPEN_BOARD_AXE_IDS = new Set(["label-content-name-mismatch", "nested-interactive"]);
 const SESSION_PHASE = /^(ready|running|asking|ended)$/;
 
 type ConsoleBag = { errors: string[]; runnerHttp: string[] };
@@ -44,27 +43,20 @@ async function expectNoHorizontalOverflow(page: Page) {
   expect(measured.scrollWidth).toBeLessThanOrEqual(measured.innerWidth);
 }
 
-async function expectAxe(page: Page, width: number) {
+async function expectAxe(page: Page) {
   const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
   const ids = results.violations.map((violation) => violation.id);
   process.stdout.write(`axe violations ${ids.join(",") || "none"}\n`);
-  if (width <= 390) {
-    expect(results.violations).toEqual([]);
-    return;
-  }
-  const known = results.violations.filter((violation) => KNOWN_OPEN_BOARD_AXE_IDS.has(violation.id));
-  if (known.length > 0) {
-    process.stdout.write(
-      `::warning::open board axe found ${known.length} known violation(s): ${known.map((violation) => violation.id).join(", ")}\n`,
-    );
-  }
-  const unexpected = results.violations.filter((violation) => !KNOWN_OPEN_BOARD_AXE_IDS.has(violation.id));
-  expect(unexpected, unexpected.map((violation) => violation.id).join(", ")).toEqual([]);
+  expect(results.violations).toEqual([]);
 }
 
 async function openStart(page: Page, theme: "light" | "dark", viewport: { width: number; height: number }) {
   await page.addInitScript((next) => {
-    localStorage.setItem("visualizer:theme", next);
+    try {
+      localStorage.setItem("visualizer:theme", next);
+    } catch {
+      return;
+    }
   }, theme);
   await page.emulateMedia({ colorScheme: theme, reducedMotion: "no-preference" });
   await page.setViewportSize(viewport);
@@ -370,7 +362,13 @@ for (const theme of ["light", "dark"] as const) {
       await page.setViewportSize(viewport);
       await expect(page.locator("[data-slot='primary-content']")).toBeVisible();
       await expectNoHorizontalOverflow(page);
-      await expectAxe(page, viewport.width);
+      await expectAxe(page);
+      if (viewport.width >= 1280) {
+        await page.getByRole("button", { name: "System", exact: true }).click();
+        await expect(page.locator("[data-archify-canvas='true']")).toBeVisible();
+        await expectAxe(page);
+        await page.getByRole("button", { name: "Design", exact: true }).click();
+      }
       expectClean(bag);
     });
   }
@@ -409,10 +407,13 @@ for (const width of [1280, 1920] as const) {
   test(`desktop split at ${width} keeps the sidebar at least 320 px`, async ({ page }) => {
     const bag = watchConsole(page);
     await openStart(page, "light", { width, height: 900 });
-    await openHome(page);
-    await resumeOrPick(page);
+    await backToStart(page);
+    await page.getByRole("button", { name: "Kiln & Co.", exact: true }).click();
+    await expect(page.locator("[data-lcv='preview']")).toBeVisible();
     await hideProjects(page);
+    await expect(page.locator("[data-split='true']")).toHaveCount(0);
     await openQuestions(page);
+    await expect(page.locator("[data-split='true']")).toBeVisible();
     const sidebar = page.getByRole("complementary", { name: "Questions" });
     await expect(sidebar).toBeVisible();
     const canvas = page.locator("[data-lcv='preview']");
@@ -422,15 +423,32 @@ for (const width of [1280, 1920] as const) {
     expect(canvasBox).not.toBeNull();
     if (!sideBox || !canvasBox) return;
     expect(sideBox.width).toBeGreaterThanOrEqual(320);
+    const questionsClear =
+      canvasBox.x + canvasBox.width <= sideBox.x + 1 || sideBox.x + sideBox.width <= canvasBox.x + 1;
+    expect(questionsClear).toBe(true);
     const split = canvasBox.width / (canvasBox.width + sideBox.width);
     process.stdout.write(
       `split ${width}: canvas ${canvasBox.width.toFixed(0)} sidebar ${sideBox.width.toFixed(0)} ratio ${split.toFixed(2)} target ${SPLIT_TARGET}\n`,
     );
-    if (split < 0.55 || split > 0.72) {
-      process.stdout.write(
-        `::warning::split ${width} ratio ${split.toFixed(2)} is outside about 62/38; sidebar is ${sideBox.width.toFixed(0)} px\n`,
-      );
-    }
+    expect(split).toBeGreaterThanOrEqual(0.55);
+    expect(split).toBeLessThanOrEqual(0.78);
+    await page.getByRole("button", { name: "Local agent", exact: true }).click();
+    const runner = page.locator("[data-lcv='runner']");
+    await expect(runner).toBeVisible();
+    const agentBox = await runner.boundingBox();
+    const canvasAfterAgent = await canvas.boundingBox();
+    expect(agentBox).not.toBeNull();
+    expect(canvasAfterAgent).not.toBeNull();
+    if (!agentBox || !canvasAfterAgent) return;
+    expect(agentBox.width).toBeGreaterThanOrEqual(320);
+    const agentClear =
+      canvasAfterAgent.x + canvasAfterAgent.width <= agentBox.x + 1 ||
+      agentBox.x + agentBox.width <= canvasAfterAgent.x + 1;
+    expect(agentClear).toBe(true);
+    const preview = page.getByRole("button", { name: "Preview", exact: true });
+    await expect(preview).toBeVisible();
+    await preview.click();
+    await expect(preview).toHaveAttribute("aria-pressed", "true");
     await expectNoHorizontalOverflow(page);
     expectClean(bag);
   });

@@ -49,6 +49,8 @@ describe("first paint", () => {
     await user.click(resume);
     expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
+    expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Show projects Workspace/ }));
     const projects = screen.getByRole("complementary", { name: "Projects" });
     const open = within(within(projects).getByRole("region", { name: "In progress" })).getAllByRole(
       "button",
@@ -60,12 +62,16 @@ describe("first paint", () => {
     const user = userEvent.setup();
     const first = render(<App />);
     await user.click(screen.getByRole("button", { name: /Monthbook/ }));
-    await user.click(screen.getAllByRole("button", { name: "Hide projects" })[0] as HTMLElement);
     expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Show projects" })).toBeTruthy();
+    await user.click(screen.getByRole("button", { name: /Show projects Workspace/ }));
+    expect(screen.getByRole("complementary", { name: "Projects" })).toBeTruthy();
+    await user.click(screen.getAllByRole("button", { name: /Hide projects/ })[0] as HTMLElement);
+    expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
+    expect(screen.getByRole("button", { name: /Show projects Workspace/ })).toBeTruthy();
     first.unmount();
     render(<App />);
-    await user.click(screen.getByRole("button", { name: "Show projects" }));
+    expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Show projects Workspace/ }));
     expect(screen.getByRole("region", { name: "In progress" })).toBeTruthy();
   });
 
@@ -93,6 +99,7 @@ describe("first paint", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole("button", { name: /Monthbook/ }));
+    await user.click(screen.getByRole("button", { name: /Show projects Workspace/ }));
     await user.click(screen.getByRole("button", { name: "New app" }));
     const field = screen.getByRole("textbox", { name: "Describe the idea" });
     await waitFor(() => expect(document.activeElement).toBe(field));
@@ -102,6 +109,8 @@ describe("first paint", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole("button", { name: /Monthbook/ }));
+    expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Show projects Workspace/ }));
     expect(screen.getByRole("complementary", { name: "Projects" })).toBeTruthy();
 
     // Open Add popup while Projects drawer is open: first Escape closes only the popup.
@@ -114,7 +123,7 @@ describe("first paint", () => {
     // Second Escape closes the Projects drawer and returns focus to its trigger.
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show projects" }));
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: /Show projects Workspace/ }));
   });
 
   it("Enter on an example prompt opens that example", async () => {

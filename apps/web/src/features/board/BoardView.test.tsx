@@ -118,5 +118,6 @@ describe("BoardView", () => {
     const notes = screen.getByLabelText("Notes on this sheet");
     expect(notes.getAttribute("tabindex")).toBe("0");
     expect(notes.className).toContain("overflow-y-auto");
+    expect(screen.getAllByLabelText("Notes on this sheet")).toHaveLength(1);
   });
 });

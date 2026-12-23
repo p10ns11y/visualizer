@@ -100,11 +100,13 @@ export function ProjectsSidebar({
           variant="ghost"
           size="sm"
           className="h-8 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
-          aria-label="Hide projects"
+          aria-label="Esc, hide projects"
           aria-expanded={true}
           onClick={toggle}
         >
-          <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
+          <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono text-foreground">
+            Esc
+          </kbd>
           <XIcon className="size-3.5" aria-hidden="true" />
         </Button>
       </div>

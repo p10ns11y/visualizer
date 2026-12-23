@@ -47,7 +47,7 @@ export const workspaceUiMachine = setup({
   id: "workspaceUi",
   initial: "chrome",
   context: {
-    railOpen: true,
+    railOpen: false,
     inspector: "closed",
   },
   states: {

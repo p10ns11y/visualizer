@@ -3,6 +3,7 @@ import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, Termina
 import { useState } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { downloadText, useMedia } from "@/lib/media";
+import { DESKTOP_SPLIT_MIN } from "@/lib/split";
 import { cn } from "@/lib/utils";
 import type { AppContext } from "@/shell/registry";
 import { DesktopStartScreen, MobileStartScreen } from "@/surfaces";
@@ -17,7 +18,6 @@ import { ProjectsSidebar } from "./ProjectsSidebar";
 import type { BoardState } from "./index";
 import { QuestionsSidebar } from "./QuestionsSidebar";
 
-const clamp = (v: number) => Math.min(440, Math.max(320, v));
 const pruneFiles = (s: S.Snapshot): S.Snapshot => {
   const used = new Set(s.items.flatMap((i) => (i.kind === "image" && i.file ? [i.file] : [])));
   const files = Object.fromEntries(Object.entries(s.files).filter(([id]) => used.has(id)));
@@ -35,7 +35,7 @@ export function BoardView({
   const { state, setState, commit, panel, agentFull, setAgentFull, zen, zenListening } = board;
   const startFlow = useStartScreenFlow(board, shell.role);
   const narrow = useMedia("(max-width: 720px)");
-  const [sidebarPx] = useState(() => clamp(Math.round(window.innerWidth * 0.32)));
+  const desktopSplit = useMedia(`(min-width: ${DESKTOP_SPLIT_MIN}px)`);
   const [mobileTab, setMobileTab] = useState<"agent" | "questions" | "notes">("agent");
   const [confirmRemoveSheet, setConfirmRemoveSheet] = useState<string | null>(null);
 
@@ -160,7 +160,7 @@ export function BoardView({
                 >
                   <p className="text-xs text-muted-foreground">{caption}</p>
                   {notes.length ? (
-                    <ul className="grid gap-2 text-sm" aria-label="Notes on this sheet">
+                    <ul className="grid gap-2 text-sm">
                       {notes.map((i) => (
                         <li
                           key={i.id}
@@ -193,6 +193,8 @@ export function BoardView({
   const sidebarOpen = panel !== "none";
   const agentOpen = panel === "agent";
   const full = agentOpen && agentFull;
+  const projectsOpen = !zen && board.projects.length > 0 && board.railOpen && !full;
+  const splitOpen = desktopSplit && !zen && !full && (sidebarOpen || projectsOpen);
   const cs = getComputedStyle(document.documentElement);
   const [ink, paper] = [cs.getPropertyValue("--canvas-ink").trim(), cs.getPropertyValue("--canvas-paper").trim()];
   const readOnly = narrow && shell.role !== "tablet";
@@ -219,11 +221,34 @@ export function BoardView({
     <>
       <div
         className={cn(
-          "relative flex min-h-0 flex-1 flex-col gap-2 overflow-hidden",
+          "relative flex min-h-0 flex-1 gap-2 overflow-hidden",
+          splitOpen ? "flex-row" : "flex-col",
           zen && "fixed inset-0 z-50 bg-background",
         )}
         data-zen={zen ? "true" : undefined}
+        data-split={splitOpen ? "true" : undefined}
       >
+        {splitOpen && panel === "questions" ? (
+          <div className="sidebar-drawer workspace-split-sidebar flex min-h-0 shrink-0">
+            <QuestionsSidebar
+              state={state}
+              commit={commit}
+              onClose={board.closeInspector}
+              onClear={() => {
+                board.leaveProject();
+                board.setUndo(state);
+                board.setStatus("Session cleared.");
+              }}
+              onCopy={(t) =>
+                void navigator.clipboard.writeText(t).then(
+                  () => board.setStatus("Copied."),
+                  () => board.setStatus("Copy did not finish."),
+                )
+              }
+              onDownload={downloadText}
+            />
+          </div>
+        ) : null}
         <section
           data-slot="primary-content"
           className={cn(
@@ -579,7 +604,31 @@ export function BoardView({
             </div>
           ) : null}
         </section>
-        {!zen && board.projects.length > 0 && board.railOpen && !full ? (
+        {splitOpen && agentOpen ? (
+          <div className="sidebar-drawer workspace-split-sidebar flex min-h-0 shrink-0">
+            {shell.renderAgent({ full: agentFull, onFull: setAgentFull, onClose: board.closeInspector })}
+          </div>
+        ) : null}
+        {splitOpen && projectsOpen ? (
+          <div className="workspace-split-sidebar flex min-h-0 shrink-0">
+            <ProjectsSidebar
+              projects={board.projects}
+              activeId={board.projectId}
+              gem={(t) => C.TYPE_GEM[t as S.AppType] ?? "pearl"}
+              collapsed={false}
+              onToggleCollapsed={board.toggleRail}
+              onOpen={board.openProject}
+              onNew={() => {
+                board.leaveProject();
+                requestAnimationFrame(() => {
+                  document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Describe the idea"]')?.focus();
+                });
+              }}
+              onRemove={board.forgetProject}
+            />
+          </div>
+        ) : null}
+        {!splitOpen && projectsOpen ? (
           <div className="pointer-events-auto absolute inset-y-3 right-3 z-40 flex max-md:inset-2">
             <ProjectsSidebar
               projects={board.projects}
@@ -598,7 +647,7 @@ export function BoardView({
             />
           </div>
         ) : null}
-        {!zen && sidebarOpen ? (
+        {!splitOpen && !zen && sidebarOpen ? (
           <div
             className={cn(
               "sidebar-drawer pointer-events-auto z-40 flex min-h-0 shrink-0",
@@ -606,10 +655,9 @@ export function BoardView({
               full
                 ? "min-w-0 flex-1"
                 : agentOpen
-                  ? "absolute inset-y-3 right-3 max-md:inset-2"
-                  : "absolute inset-y-3 left-3 max-md:inset-2",
+                  ? "workspace-split-sidebar absolute inset-y-3 right-3 max-md:inset-2"
+                  : "workspace-split-sidebar absolute inset-y-3 left-3 max-md:inset-2",
             )}
-            style={{ width: narrow || full ? undefined : sidebarPx }}
           >
             {agentOpen ? (
               shell.renderAgent({ full: agentFull, onFull: setAgentFull, onClose: board.closeInspector })

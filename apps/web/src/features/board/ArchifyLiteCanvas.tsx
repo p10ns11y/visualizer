@@ -729,7 +729,7 @@ export function ArchifyLiteCanvas({
             type="button"
             variant="ghost"
             size="sm"
-            aria-label="Reset view"
+            aria-label="Fit view"
             title="Fit view (0)"
             className="h-7 gap-1 px-2 text-xs"
             onClick={resetView}
@@ -1122,7 +1122,7 @@ export function ArchifyLiteCanvas({
             viewBox={`0 0 ${layout.width} ${layout.height}`}
             width={layout.width}
             height={layout.height}
-            role="img"
+            role="group"
             aria-label={activeSpec.title}
             data-archify-id={activeSpec.id}
             data-archify-type={activeSpec.type}
@@ -1379,7 +1379,13 @@ export function ArchifyLiteCanvas({
                     data-lens-dimmed={lensDimmed ? "true" : undefined}
                     role="button"
                     tabIndex={0}
-                    aria-label={n.node.label}
+                    aria-label={[
+                      n.node.label,
+                      n.node.sublabel && depth !== "MAP" ? n.node.sublabel : "",
+                      depth === "FULL" && n.node.cite?.path ? n.node.cite.path : "",
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
                     aria-pressed={isSelected}
                     className="cursor-pointer outline-none"
                     opacity={nodeOpacity}
@@ -1527,7 +1533,7 @@ export function ArchifyLiteCanvas({
                       fontSize={13}
                       fontWeight={600}
                     >
-                      {n.node.label}
+                      {n.node.sublabel && depth !== "MAP" ? `${n.node.label} ` : n.node.label}
                     </text>
 
                     {/* Node sublabel */}
@@ -1540,7 +1546,7 @@ export function ArchifyLiteCanvas({
                         fontFamily="var(--diagram-font-label)"
                         fontSize={10.5}
                       >
-                        {n.node.sublabel}
+                        {depth === "FULL" && n.node.cite?.path ? `${n.node.sublabel} ` : n.node.sublabel}
                       </text>
                     ) : null}
 
