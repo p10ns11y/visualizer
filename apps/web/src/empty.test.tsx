@@ -1,7 +1,8 @@
 import { SESSION_KEY, emptySnapshot, type Snapshot } from "@p10ns11y/sdk";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
+import type { BoardTool } from "./lib/webmcp";
 
 vi.mock("./features/board/CanvasPane", () => ({
   CanvasPane: () => <div data-testid="canvas" />,
@@ -264,6 +265,65 @@ describe("first paint", () => {
     expect(screen.queryByTitle("Example app preview")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Preview" }));
     expect(screen.getByTitle("Example app preview").getAttribute("src")).toBe("/runner/examples/month");
+  });
+
+  it("leaves Preview and shows the Elyx canvas when renderElyx runs on a worked example", async () => {
+    const registered: BoardTool[] = [];
+    Object.defineProperty(document, "modelContext", {
+      configurable: true,
+      value: { registerTool: async (tool: BoardTool) => void registered.push(tool) },
+    });
+    const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith("/integrations/elyx")) {
+        return new Response(
+          JSON.stringify({ status: "ready", version: "1.0.3", files: ["design/screens/landing.elyx"] }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        );
+      }
+      if (url.endsWith("/integrations/elyx/render")) {
+        return new Response(JSON.stringify({ mimeType: "image/png", base64: png, bytes: 68 }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.endsWith("/integrations/elyx/tree")) {
+        return new Response(JSON.stringify({ tree: { id: "root", name: "Landing", kind: "frame" } }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (url.endsWith("/integrations/elyx/diagnostics")) {
+        return new Response(JSON.stringify({ status: "clean", issues: [] }), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({ error: "Not found" }), { status: 404 });
+    });
+    const user = userEvent.setup();
+    try {
+      render(<App />);
+      await user.click(screen.getByRole("button", { name: /Kiln & Co\./ }));
+      await user.click(screen.getByRole("button", { name: "Preview" }));
+      expect(screen.getByTitle("Example app preview")).toBeTruthy();
+      expect(screen.getByRole("button", { name: "Preview" }).getAttribute("aria-pressed")).toBe("true");
+      await waitFor(() => expect(registered.some((tool) => tool.name === "board_elyx_render")).toBe(true));
+      const renderTool = registered.find((tool) => tool.name === "board_elyx_render");
+      if (!renderTool) throw new Error("board_elyx_render missing");
+      await act(async () => {
+        await renderTool.execute({ file: "design/screens/landing.elyx" });
+      });
+      await waitFor(() => {
+        expect(screen.queryByTitle("Example app preview")).toBeNull();
+        expect(screen.getByRole("button", { name: "Design" }).getAttribute("aria-pressed")).toBe("true");
+      });
+      expect(await screen.findByRole("img", { name: /Elyx render of landing\.elyx/i })).toBeTruthy();
+    } finally {
+      vi.restoreAllMocks();
+      Reflect.deleteProperty(document, "modelContext");
+    }
   });
 
   it("opens a worked example with full-viewport canvas, Zen mode, and toggleable Questions", async () => {

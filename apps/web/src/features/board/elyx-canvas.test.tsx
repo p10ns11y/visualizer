@@ -167,8 +167,22 @@ describe("ElyxCanvas", () => {
 
     const img = await screen.findByRole("img", { name: /Elyx render of app\.elyx/i });
     expect(img.getAttribute("src")).toBe(`data:image/png;base64,${VALID_PNG_BASE64}`);
-    expect(img.className).toContain("max-h-full");
     expect(img.className).toContain("max-w-full");
+    expect(img.className).toContain("h-auto");
+    expect(img.className).not.toMatch(/(?:^|\s)h-full(?:\s|$)/);
+    expect(img.className).not.toMatch(/(?:^|\s)w-full(?:\s|$)/);
+    const stage = img.closest("[data-slot='elyx-stage']");
+    expect(stage).toBeTruthy();
+    expect(stage?.className).toContain("inline-block");
+    expect(stage?.className).not.toMatch(/(?:^|\s)h-full(?:\s|$)/);
+    expect(stage?.querySelector("img")).toBe(img);
+    const hitboxSvg = await waitFor(() => {
+      const node = document.querySelector("svg[aria-label='Elyx layer hitboxes']");
+      expect(node).toBeTruthy();
+      return node;
+    });
+    expect(hitboxSvg?.parentElement).toBe(stage);
+    expect(hitboxSvg?.classList.contains("absolute")).toBe(true);
     expect(await screen.findByText("Clean")).toBeTruthy();
 
     const ctaHitbox = await screen.findByRole("button", { name: "Inspect layer Primary CTA" });

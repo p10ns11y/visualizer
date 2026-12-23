@@ -420,6 +420,7 @@ export function useBoardSlice() {
             setState(switched.state);
           }
           diagramActor.current.send({ type: "SELECT_SHEET", sheet: "app" });
+          designFaceActor.current.send({ type: "SHOW_DESIGN" });
           setStatus(`Browser agent: Rendered Elyx ${file}${ref ? ` (#${ref})` : ""}.`);
         },
       }),
@@ -645,6 +646,7 @@ export function useBoardSlice() {
     setElyxFile: (file) => {
       elyxChosenRef.current = Boolean(file);
       setElyxFile(file);
+      if (file) designFaceActor.current.send({ type: "SHOW_DESIGN" });
     },
     designFace: designFaceActor.current.getSnapshot().matches("preview") ? "preview" : "design",
     setDesignFace: (face) => {
