@@ -20,7 +20,7 @@ import {
 import { createActor } from "xstate";
 import { coordinatorMachine } from "./coordinatorMachine";
 import { ElyxAdapter, ElyxError, type ElyxOptions } from "./elyx";
-import { classify, noTieBreak, type TieBreak } from "./decision";
+import { classify, tieBreakFromEnv, type TieBreak } from "./decision";
 import { APPROVAL_KINDS } from "./events";
 import { checkRequest } from "./guard";
 import { MAX_UI_EDITS, Runner, type LogEntry } from "./runner";
@@ -230,7 +230,7 @@ export function createRunnerRoutes(
   const history = new HistoryLog(catalog.history ?? {}, log);
   const elyx = catalog.elyx ?? new ElyxAdapter(catalog.elyxOptions ?? { workspaceRoot: process.cwd() });
   const voice = catalog.voice ?? createRunnerVoiceBackend();
-  const tieBreak = catalog.tieBreak ?? noTieBreak;
+  const tieBreak = catalog.tieBreak ?? tieBreakFromEnv();
   const coordinator = createActor(coordinatorMachine).start();
   let chain = Promise.resolve();
   const serialize = <T>(work: () => Promise<T>): Promise<T> => {
@@ -390,7 +390,7 @@ export function createRunnerRoutes(
     if (!factory) return [404, { error: `No agent named ${input.data.agent}`, agents: Object.keys(agents) }];
     await haltCurrent();
     coordinator.send({ type: "START" });
-    const next = new Runner(factory(), { mode: input.data.mode as Mode | undefined, log });
+    const next = new Runner(factory(), { mode: input.data.mode as Mode | undefined, log, tieBreak });
     const thread = `${input.data.agent}-${++threads}`;
     runId = "pending";
     next.subscribe((event) => {

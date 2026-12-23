@@ -11,6 +11,8 @@ import {
   decideApproval,
   decideApprovalBytes,
   isIrreversible,
+  noTieBreak,
+  tieBreakFromEnv,
   type DecisionInput,
   type TieBreak,
   type TieBreakVote,
@@ -411,6 +413,132 @@ describe("recorded sessions", () => {
       expect(result.decisions).toEqual([]);
       expect(result.logged).toEqual([]);
     }
+  });
+});
+
+describe("env tie-break", () => {
+  const LOOPBACK = "http://127.0.0.1:9/tie-break";
+
+  function jsonResponse(body: unknown, status = 200): Response {
+    return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  }
+
+  it("keeps noTieBreak and never calls fetch when the URL is absent or invalid", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    expect(tieBreakFromEnv({}, fetchImpl)).toBe(noTieBreak);
+    expect(tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: "file:///tmp/tie" }, fetchImpl)).toBe(noTieBreak);
+    expect(tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: "not a url" }, fetchImpl)).toBe(noTieBreak);
+    expect(tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: "https://tie.example/vote" }, fetchImpl)).toBe(noTieBreak);
+    expect(await classify(input(), tieBreakFromEnv({}, fetchImpl))).toEqual({
+      verdict: "ask",
+      lane: "human",
+      reason: "No rule decides this, so a person has to allow it.",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("does not call the env provider when a deterministic rule already matches", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => jsonResponse({ verdict: "reject", confidence: 1 }));
+    const tie = tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: LOOPBACK }, fetchImpl);
+    expect(await classify(input({ mode: "supervised", kind: "read" }), tie)).toEqual({
+      verdict: "allow",
+      lane: "rule",
+      reason: "Supervised allows a read.",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("does not call the env provider for an irreversible request", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => jsonResponse({ verdict: "allow", confidence: 1 }));
+    const tie = tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: LOOPBACK }, fetchImpl);
+    expect(await classify(input({ title: "delete the cache" }), tie)).toEqual({
+      verdict: "ask",
+      lane: "human",
+      reason: "This can delete, remove, or move something, so a person has to allow it.",
+    });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("sends a low-confidence, needsHuman, malformed, error, or timeout vote to a person", async () => {
+    const low = vi.fn<typeof fetch>(async () => jsonResponse({ verdict: "allow", confidence: 0.69 }));
+    expect(await classify(input(), tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: LOOPBACK }, low))).toEqual({
+      verdict: "ask",
+      lane: "human",
+      reason: "The tie-break is below 0.7, so a person has to allow it.",
+    });
+    const needs = vi.fn<typeof fetch>(async () =>
+      jsonResponse({ verdict: "allow", confidence: 0.99, needsHuman: true }),
+    );
+    expect(await classify(input(), tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: LOOPBACK }, needs))).toEqual({
+      verdict: "ask",
+      lane: "human",
+      reason: "No rule decides this, so a person has to allow it.",
+    });
+    const bad = vi.fn<typeof fetch>(async () => jsonResponse({ verdict: "maybe", confidence: 1 }));
+    expect(await classify(input(), tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: LOOPBACK }, bad))).toMatchObject({
+      verdict: "ask",
+      lane: "human",
+    });
+    const down = vi.fn<typeof fetch>(async () => {
+      throw new Error("tie-break down");
+    });
+    expect(await classify(input(), tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: LOOPBACK }, down))).toMatchObject({
+      verdict: "ask",
+      lane: "human",
+    });
+    const late = vi.fn<typeof fetch>(
+      (_url, init) =>
+        new Promise((_, reject) => {
+          init?.signal?.addEventListener("abort", () => reject(init.signal?.reason ?? new Error("aborted")));
+        }),
+    );
+    expect(
+      await classify(
+        input(),
+        tieBreakFromEnv({ VISUALIZER_TIEBREAK_URL: LOOPBACK, VISUALIZER_TIEBREAK_TIMEOUT_MS: "20" }, late),
+      ),
+    ).toMatchObject({ verdict: "ask", lane: "human" });
+  });
+
+  it("uses a high-confidence non-irreversible env vote and records the SI lane", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async (_url, init) => {
+      expect(init?.method).toBe("POST");
+      expect(JSON.parse(typeof init?.body === "string" ? init.body : "")).toMatchObject({
+        title: "Inspect notes",
+        kind: "edit",
+      });
+      const headers = new Headers(init?.headers);
+      expect(headers.get("authorization")).toBe("Bearer secret-token");
+      return jsonResponse({ verdict: "allow", confidence: 0.91 });
+    });
+    const tie = tieBreakFromEnv(
+      { VISUALIZER_TIEBREAK_URL: LOOPBACK, VISUALIZER_TIEBREAK_TOKEN: "secret-token" },
+      fetchImpl,
+    );
+    expect(await classify(input(), tie)).toEqual({
+      verdict: "allow",
+      lane: "si",
+      reason: "The tie-break allows this.",
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows a remote URL only with the explicit opt-in", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => jsonResponse({ verdict: "reject", confidence: 0.8 }));
+    expect(
+      await classify(
+        input({ kind: "write" }),
+        tieBreakFromEnv(
+          { VISUALIZER_TIEBREAK_URL: "https://tie.example/vote", VISUALIZER_TIEBREAK_ALLOW_REMOTE: "1" },
+          fetchImpl,
+        ),
+      ),
+    ).toEqual({
+      verdict: "reject",
+      lane: "si",
+      reason: "The tie-break rejects this.",
+    });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
 
