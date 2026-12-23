@@ -116,6 +116,21 @@ export function SurfaceView({
   );
 }
 
+const SENSITIVE_FIELD_RE =
+  /\b(?:api[-_\s]?keys?|tokens?|secrets?|auth(?:orization)?(?:[-_\s]?headers?)?|bearer|passwords?|passphrases?|credentials?|private[-_\s]?keys?)\b/i;
+
+function isSensitiveField(meta: {
+  inputType?: string;
+  label?: string;
+  placeholder?: string;
+  boundPath?: string;
+}): boolean {
+  if (meta.inputType === "password") return true;
+  return [meta.label, meta.placeholder, meta.boundPath].some(
+    (part) => typeof part === "string" && SENSITIVE_FIELD_RE.test(part),
+  );
+}
+
 function FieldNode({
   props,
   dataModel,
@@ -138,6 +153,12 @@ function FieldNode({
   const value = boundPath ? S.resolveString(props.value, dataModel, "") : localValue;
   const labelText = S.resolveString(props.label, dataModel);
   const descriptionText = props.description ? S.resolveString(props.description, dataModel) : "";
+  const sensitive = isSensitiveField({
+    inputType: props.inputType,
+    label: labelText,
+    placeholder: props.placeholder,
+    boundPath,
+  });
 
   const handleChange = (next: string) => {
     const nextModel = boundPath ? updatePath(boundPath, next) : dataModel;
@@ -155,7 +176,7 @@ function FieldNode({
   };
 
   return (
-    <Field disabled={props.disabled}>
+    <Field disabled={props.disabled} data-agent-secret={sensitive ? "" : undefined}>
       <FieldLabel>{labelText}</FieldLabel>
       {props.multiline ? (
         <Textarea
@@ -453,6 +474,7 @@ function Node({
                 className="min-h-11"
                 variant={variant}
                 aria-label={`${t}: ${title}`}
+                data-agent-confirm={allow ? `Approves the runner request: ${title}` : undefined}
                 onClick={() => onAction({ name: "approve", context: { requestId, allow } })}
               >
                 {t}

@@ -20,7 +20,14 @@ import {
   type TokenInputValue,
 } from "@/ui";
 
-export type BoardCommand = { label: string; command: string; fill?: boolean };
+export type BoardCommand = {
+  label: string;
+  command: string;
+  fill?: boolean;
+  disabled?: boolean;
+  hint?: string;
+  keywords?: string[];
+};
 export type Route = { sheet: "app" | "system" | "connections"; start: number; end: number; rest: string };
 
 const SHEET_LABEL: Record<string, string> = { app: "App", system: "System", connections: "Connections" };
@@ -44,6 +51,7 @@ export function pillFor(value: TokenInputValue, commands: BoardCommand[]): Token
   const text = value[0];
   const lower = text.toLowerCase();
   const match = [...commands]
+    .filter((c) => !c.disabled)
     .sort((a, b) => b.command.trim().length - a.command.trim().length)
     .find((c) => lower.startsWith(`${c.command.trim().toLowerCase()} `));
   return match ? [commandToken(match), ` ${text.slice(match.command.trim().length).replace(/^\s+/, "")}`] : null;
@@ -107,7 +115,13 @@ export function BoardBox({
   onSend: (text: string) => void;
   onPaste?: (files: FileList) => void;
 }) {
-  const items = commands.map((c) => ({ value: c.command.trim(), label: c.label.replace(/…$/, "") }));
+  const byValue = new Map(commands.map((c) => [c.command.trim(), c]));
+  const items = commands.map((c) => ({
+    value: c.command.trim(),
+    label: c.label.replace(/…$/, ""),
+    disabled: c.disabled,
+    keywords: c.keywords,
+  }));
   const editorRef = useRef<HTMLDivElement>(null);
   const [picked, setPicked] = useState<{ token: Token; anchor: HTMLElement } | null>(null);
   useEffect(() => () => paintRoute(null, []), []);
@@ -175,17 +189,29 @@ export function BoardBox({
             </TriggerMenuEmpty>
             <TriggerMenuList>
               {(state) =>
-                (state.items as { value: string; label: string }[]).map((item) => (
-                  <TriggerMenuItem
-                    key={item.value}
-                    value={item.value}
-                    label={item.label}
-                    className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md px-2 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
-                  >
-                    <SlashIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                    {item.label}
-                  </TriggerMenuItem>
-                ))
+                (state.items as { value: string; label: string; disabled?: boolean }[]).map((item) => {
+                  const cmd = byValue.get(item.value);
+                  return (
+                    <TriggerMenuItem
+                      key={item.value}
+                      value={item.value}
+                      label={item.label}
+                      disabled={item.disabled}
+                      aria-description={cmd?.hint}
+                      className="flex min-h-9 cursor-pointer items-center justify-between gap-3 rounded-md px-2 data-disabled:cursor-not-allowed data-disabled:opacity-60 data-highlighted:bg-accent data-highlighted:text-accent-foreground"
+                    >
+                      <span className="flex items-center gap-2">
+                        <SlashIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                        <span>{item.label}</span>
+                      </span>
+                      {cmd?.hint ? (
+                        <span data-slot="hint" className="text-xs text-muted-foreground">
+                          {cmd.hint}
+                        </span>
+                      ) : null}
+                    </TriggerMenuItem>
+                  );
+                })
               }
             </TriggerMenuList>
           </TriggerMenuContent>
@@ -217,11 +243,17 @@ export function BoardBox({
                   key={c.command}
                   type="button"
                   variant="ghost"
-                  className="min-h-9 justify-start gap-2 px-2 text-left font-normal"
+                  disabled={c.disabled}
+                  title={c.hint}
+                  aria-description={c.hint}
+                  className="min-h-9 justify-between gap-2 px-2 text-left font-normal"
                   onClick={() => replacePicked(commandToken(c))}
                 >
-                  <SlashIcon aria-hidden="true" className="size-3.5 text-muted-foreground" />
-                  {c.label.replace(/…$/, "")}
+                  <span className="flex items-center gap-2">
+                    <SlashIcon aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+                    <span>{c.label.replace(/…$/, "")}</span>
+                  </span>
+                  {c.hint ? <span className="text-xs text-muted-foreground">{c.hint}</span> : null}
                 </Button>
               ))}
           </div>

@@ -148,6 +148,7 @@ export function ProjectsSidebar({
                       size="sm"
                       variant="destructive"
                       className="h-7"
+                      data-agent-confirm={`Removes saved project "${project.title}" from this browser`}
                       onClick={() => onRemove(project)}
                       onBlur={() => setConfirming(undefined)}
                     >

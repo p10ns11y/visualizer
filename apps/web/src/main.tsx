@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./index.css";
+import { attachHumanEditBridge } from "./lib/agent-bridge";
 import { applyStoredPreset } from "./shell/preset";
 
 applyStoredPreset();
@@ -16,6 +17,7 @@ registerTools(agent, {
     !step.confirm &&
     (step.action !== "press" || !step.args.some((arg) => String(arg).toLowerCase().includes("confirm"))),
 });
+attachHumanEditBridge(agent);
 
 const root = document.getElementById("root");
 if (root) {

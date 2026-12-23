@@ -472,7 +472,7 @@ export function VoiceDock({
               </div>
 
               {activeEngineId === "local-server" ? (
-                <Field>
+                <Field data-agent-hidden="">
                   <FieldLabel>OpenAI-compatible server URL</FieldLabel>
                   <Input
                     value={settings.serverUrl}
@@ -603,6 +603,7 @@ export function VoiceDock({
                 variant="ghost"
                 size="sm"
                 type="button"
+                data-agent-confirm="Clears the captured voice transcript"
                 onClick={() => actor.current.send({ type: "CLEAR_TRANSCRIPT" })}
               >
                 Clear
