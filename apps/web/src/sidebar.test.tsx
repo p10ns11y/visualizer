@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import * as S from "@p10ns11y/sdk";
 import { HandoffSummary, QuestionsSidebar } from "./features/board/QuestionsSidebar";
 
@@ -52,9 +52,10 @@ describe("handoff summary", () => {
       <QuestionsSidebar state={snap} commit={() => {}} onClear={() => {}} onCopy={() => {}} onDownload={() => {}} />,
     );
 
-    const summary = screen.getByText("View JSON");
-    expect(summary).toBeTruthy();
-    const pre = summary.closest("details")?.querySelector("pre");
+    const trigger = screen.getByRole("button", { name: "View JSON" });
+    expect(trigger).toBeTruthy();
+    fireEvent.click(trigger);
+    const pre = trigger.closest("section")?.querySelector("pre");
     expect(pre).not.toBeNull();
     expect(pre?.className).toContain("whitespace-pre-wrap");
     expect(pre?.className).toContain("break-words");
