@@ -1,7 +1,11 @@
 import {
+  applyDataModelUpdateToSurface,
+  applySurfacePatch,
   confirmLine,
   saidOf,
+  validateDataModelUpdate,
   validateSurface,
+  validateSurfacePatch,
   type DeviceRole,
   type OpCall,
   type Surface,
@@ -115,6 +119,69 @@ export const agentSurfaces = (s: RunnerSession): Surface[] =>
     return res.ok ? [res.surface] : [];
   });
 
+export type RunnerFrame = {
+  type: string;
+  name?: string;
+  value?: unknown;
+  snapshot?: { agent?: string; label?: string; session?: RunnerSession };
+  [key: string]: unknown;
+};
+
+function isObjectRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function applyRunnerFrame(current: RunnerSession | null, frame: RunnerFrame): RunnerSession | null {
+  if (frame.type === "STATE_SNAPSHOT") {
+    return frame.snapshot ? (frame.snapshot.session ?? null) : current;
+  }
+  if (!current) return current;
+
+  if ((frame.type === "CUSTOM" && frame.name === "a2ui_surface") || frame.type === "A2UI_SURFACE") {
+    const payload = frame.type === "CUSTOM" ? frame.value : frame;
+    if (!isObjectRecord(payload)) return current;
+    const res = validateSurface({ ...payload, type: "A2UI_SURFACE" });
+    if (!res.ok) return current;
+    const prev = current.surfaces ?? [];
+    const idx = prev.findIndex((s) => s.surfaceId === res.surface.surfaceId);
+    const surfaces = idx === -1 ? [...prev, res.surface] : prev.map((s, i) => (i === idx ? res.surface : s));
+    return { ...current, surfaces };
+  }
+
+  if ((frame.type === "CUSTOM" && frame.name === "a2ui_surface_patch") || frame.type === "A2UI_SURFACE_PATCH") {
+    const payload = frame.type === "CUSTOM" ? frame.value : frame;
+    if (!isObjectRecord(payload)) return current;
+    const res = validateSurfacePatch({ ...payload, type: "A2UI_SURFACE_PATCH" });
+    if (!res.ok) return current;
+    const prev = current.surfaces ?? [];
+    const idx = prev.findIndex((s) => s.surfaceId === res.patch.surfaceId);
+    const existing = idx === -1 ? undefined : prev[idx];
+    if (!existing) return current;
+    const patched = applySurfacePatch(existing, res.patch);
+    if (!patched.ok) return current;
+    const surfaces = prev.map((s, i) => (i === idx ? patched.surface : s));
+    return { ...current, surfaces };
+  }
+
+  if (
+    (frame.type === "CUSTOM" && (frame.name === "a2ui_data_model_update" || frame.name === "dataModelUpdate")) ||
+    frame.type === "A2UI_DATA_MODEL_UPDATE" ||
+    frame.type === "DATA_MODEL_UPDATE"
+  ) {
+    const payload = frame.type === "CUSTOM" ? frame.value : frame;
+    if (!isObjectRecord(payload)) return current;
+    const res = validateDataModelUpdate({ ...payload, type: "A2UI_DATA_MODEL_UPDATE" });
+    if (!res.ok) return current;
+    const prev = current.surfaces ?? [];
+    const idx = prev.findIndex((s) => s.surfaceId === res.update.surfaceId);
+    if (idx === -1) return current;
+    const surfaces = prev.map((s, i) => (i === idx ? applyDataModelUpdateToSurface(s, res.update) : s));
+    return { ...current, surfaces };
+  }
+
+  return current;
+}
+
 async function post(path: string, body: unknown): Promise<string> {
   const reply = await fetch(path, {
     method: "POST",
@@ -189,14 +256,14 @@ export function RunnerPanel({
       };
       source.onmessage = (m) => {
         if (panel.current.getSnapshot().matches("connecting")) panel.current.send({ type: "SSE_OPEN" });
-        const frame = JSON.parse(m.data as string) as {
-          type: string;
-          snapshot?: { agent?: string; label?: string; session?: RunnerSession };
-        };
-        if (frame.type !== "STATE_SNAPSHOT" || !frame.snapshot) return;
-        setSession(frame.snapshot.session ?? null);
-        setAgent(frame.snapshot.agent);
-        setLabel(frame.snapshot.label ?? "");
+        const frame = JSON.parse(m.data as string) as RunnerFrame;
+        if (frame.type === "STATE_SNAPSHOT" && frame.snapshot) {
+          setSession(frame.snapshot.session ?? null);
+          setAgent(frame.snapshot.agent);
+          setLabel(frame.snapshot.label ?? "");
+          return;
+        }
+        setSession((cur) => applyRunnerFrame(cur, frame));
       };
     };
     fetch("/runner/agents")

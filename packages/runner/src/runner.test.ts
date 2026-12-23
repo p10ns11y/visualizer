@@ -7,7 +7,8 @@ import { AcpAdapter } from "./acp";
 import { ACP_SESSION } from "./acp-session.fixture";
 import { createAcpTranslator } from "./acp-translate";
 import type { Adapter, Capabilities, Mode } from "./adapter";
-import { APPROVAL_KINDS, type AgUiEvent } from "./events";
+import { toAgUi } from "./agui";
+import { APPROVAL_KINDS, parseEvent, type AgUiEvent } from "./events";
 import { ReplayAdapter } from "./replay";
 import { Runner, type LogEntry } from "./runner";
 import { isIrreversible } from "./decision";
@@ -133,6 +134,76 @@ describe("runner over a recorded ACP session", () => {
     await a.runner.prompt("x");
     await b.runner.prompt("x");
     expect(a.runner.session).toEqual(b.runner.session);
+  });
+
+  it("applies incremental A2UI_SURFACE_PATCH and A2UI_DATA_MODEL_UPDATE events and translates them to AG-UI", async () => {
+    const adapter = new SilentAdapter();
+    const runner = new Runner(adapter, { mode: "supervised" });
+    const emitted: ReturnType<typeof toAgUi> = [];
+    runner.subscribe((event) => emitted.push(...toAgUi(event, "t-1")));
+    await runner.start();
+
+    runner.ingest({
+      type: "A2UI_SURFACE",
+      surfaceId: "config",
+      rootId: "root",
+      dataModel: { target: "staging", enabled: false },
+      nodes: [
+        { id: "root", component: "Column", props: { children: ["heading"] } },
+        { id: "heading", component: "Text", props: { text: { path: "/target" }, variant: "h3" } },
+      ],
+    });
+    runner.ingest({
+      type: "A2UI_SURFACE_PATCH",
+      surfaceId: "config",
+      nodes: [
+        { id: "root", component: "Column", props: { children: ["heading", "toggle"] } },
+        { id: "toggle", component: "Switch", props: { label: "Enable deploy", checked: { path: "/enabled" } } },
+      ],
+    });
+    runner.ingest({
+      type: "A2UI_DATA_MODEL_UPDATE",
+      surfaceId: "config",
+      ops: [
+        { path: "/target", value: "production" },
+        { path: "/enabled", value: true },
+      ],
+    });
+    // Invalid patch is rejected cleanly without corrupting the surface.
+    runner.ingest({
+      type: "A2UI_SURFACE_PATCH",
+      surfaceId: "config",
+      nodes: [{ id: "bad", component: "Iframe", props: {} }],
+    });
+    await runner.settled();
+
+    expect(runner.rejected).toBe(1);
+    expect(runner.session.surfaces).toHaveLength(1);
+    expect(runner.session.surfaces[0]?.nodes.map((n) => n.id)).toEqual(["root", "heading", "toggle"]);
+    expect(runner.session.surfaces[0]?.dataModel).toEqual({ target: "production", enabled: true });
+    expect(emitted.some((f) => f.type === "CUSTOM" && f.name === "a2ui_surface_patch")).toBe(true);
+    expect(emitted.some((f) => f.type === "CUSTOM" && f.name === "a2ui_data_model_update")).toBe(true);
+
+    // Direct reduce ignores patches for unknown surfaces or patches that remove rootId.
+    const parsedUnknown = parseEvent({
+      type: "A2UI_DATA_MODEL_UPDATE",
+      surfaceId: "missing",
+      path: "/x",
+      value: 1,
+    });
+    expect(parsedUnknown.ok).toBe(true);
+    if (parsedUnknown.ok) {
+      expect(reduce(runner.session, parsedUnknown.event)).toBe(runner.session);
+    }
+    const parsedBadRoot = parseEvent({
+      type: "A2UI_SURFACE_PATCH",
+      surfaceId: "config",
+      removeNodeIds: ["root"],
+    });
+    expect(parsedBadRoot.ok).toBe(true);
+    if (parsedBadRoot.ok) {
+      expect(reduce(runner.session, parsedBadRoot.event)).toBe(runner.session);
+    }
   });
 });
 

@@ -6,7 +6,14 @@ import userEvent from "@testing-library/user-event";
 import { App } from "./App";
 import { deviceRole } from "./lib/media";
 import { routeOf } from "./features/board/BoardBox";
-import { RunnerPanel, endLine, runnerPhase, sessionSurface, type RunnerSession } from "./features/runner/RunnerPanel";
+import {
+  RunnerPanel,
+  applyRunnerFrame,
+  endLine,
+  runnerPhase,
+  sessionSurface,
+  type RunnerSession,
+} from "./features/runner/RunnerPanel";
 import type { HarnessCard } from "./features/runner/RunWorkspace";
 
 vi.mock("./features/board/CanvasPane", () => ({
@@ -344,6 +351,81 @@ describe("runner panel", () => {
     expect(screen.queryByRole("radiogroup", { name: "Permission mode" })).toBeNull();
     frames[0]?.onmessage?.({ data: JSON.stringify(state({})) });
     expect(await screen.findByRole("button", { name: "Start Replay" })).toBeTruthy();
+    vi.unstubAllGlobals();
+  });
+
+  it("applies incremental surface and dataModelUpdate SSE patches alongside STATE_SNAPSHOT", async () => {
+    const frames: { onmessage?: (message: { data: string }) => void }[] = [];
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay"] }) }));
+    vi.stubGlobal(
+      "EventSource",
+      class {
+        onmessage?: (message: { data: string }) => void;
+        constructor() {
+          frames.push(this);
+        }
+        close() {}
+      },
+    );
+
+    const baseSession: RunnerSession = {
+      ...ran("running"),
+      surfaces: [
+        {
+          surfaceId: "live-card",
+          rootId: "root",
+          dataModel: { title: "Initial title" },
+          nodes: [
+            { id: "root", component: "Column", props: { id: "root", children: ["t1"] } },
+            { id: "t1", component: "Text", props: { id: "t1", text: { path: "/title" }, variant: "h3" } },
+          ],
+        },
+      ],
+    };
+
+    const patchedOnce = applyRunnerFrame(baseSession, {
+      type: "CUSTOM",
+      name: "dataModelUpdate",
+      value: { surfaceId: "live-card", path: "/title", value: "Patched title" },
+    });
+    expect(patchedOnce?.surfaces?.[0]?.dataModel).toEqual({ title: "Patched title" });
+
+    render(<RunnerPanel handoff="{}" />);
+    await screen.findByRole("button", { name: "Start Replay" });
+    act(() => {
+      frames[0]?.onmessage?.({
+        data: JSON.stringify(state({ agent: "replay", label: "Replay", session: baseSession })),
+      });
+    });
+    expect(await screen.findByRole("heading", { name: "Initial title" })).toBeTruthy();
+
+    act(() => {
+      frames[0]?.onmessage?.({
+        data: JSON.stringify({
+          type: "CUSTOM",
+          name: "a2ui_data_model_update",
+          value: { surfaceId: "live-card", path: "/title", value: "Streamed title" },
+        }),
+      });
+    });
+    expect(await screen.findByRole("heading", { name: "Streamed title" })).toBeTruthy();
+
+    act(() => {
+      frames[0]?.onmessage?.({
+        data: JSON.stringify({
+          type: "CUSTOM",
+          name: "a2ui_surface_patch",
+          value: {
+            surfaceId: "live-card",
+            nodes: [
+              { id: "root", component: "Column", props: { children: ["t1", "t2"] } },
+              { id: "t2", component: "Text", props: { text: "Incremental node", variant: "body" } },
+            ],
+          },
+        }),
+      });
+    });
+    expect(await screen.findByText("Incremental node")).toBeTruthy();
     vi.unstubAllGlobals();
   });
 

@@ -14,7 +14,14 @@ export type AgUiFrame =
   | { type: "STATE_SNAPSHOT"; snapshot: Record<string, unknown> }
   | {
       type: "CUSTOM";
-      name: "approval_request" | "approval_resolved" | "tool_call_status" | "a2ui_surface" | "decision";
+      name:
+        | "approval_request"
+        | "approval_resolved"
+        | "tool_call_status"
+        | "a2ui_surface"
+        | "a2ui_surface_patch"
+        | "a2ui_data_model_update"
+        | "decision";
       value: unknown;
     };
 
@@ -66,6 +73,10 @@ export function toAgUi(event: AgUiEvent, threadId: string): AgUiFrame[] {
     }
     case "A2UI_SURFACE":
       return [{ type: "CUSTOM", name: "a2ui_surface", value: event.surface }];
+    case "A2UI_SURFACE_PATCH":
+      return [{ type: "CUSTOM", name: "a2ui_surface_patch", value: event.patch }];
+    case "A2UI_DATA_MODEL_UPDATE":
+      return [{ type: "CUSTOM", name: "a2ui_data_model_update", value: event.update }];
     case "PLAN_UPDATE":
     case "ACP_DEBUG":
       return [];

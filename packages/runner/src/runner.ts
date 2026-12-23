@@ -1,4 +1,4 @@
-import { admitSurface } from "@p10ns11y/sdk";
+import { admitDataModelUpdate, admitSurface, admitSurfacePatch } from "@p10ns11y/sdk";
 import type { Adapter, Mode, PromptImage } from "./adapter";
 import { admitApproval, classify, decisionInput, humanDecision, noTieBreak, type TieBreak } from "./decision";
 import { parseEvent, type AgUiEvent, type Decision } from "./events";
@@ -169,6 +169,20 @@ export class Runner {
           return;
         }
         raw = admitted.value;
+      } else if (looksLikeSurfacePatch(raw)) {
+        const admitted = await admitSurfacePatch(raw);
+        if (!admitted.ok) {
+          this.noteRejection(admitted.reason);
+          return;
+        }
+        raw = admitted.value;
+      } else if (looksLikeDataModelUpdate(raw)) {
+        const admitted = await admitDataModelUpdate(raw);
+        if (!admitted.ok) {
+          this.noteRejection(admitted.reason);
+          return;
+        }
+        raw = admitted.value;
       }
       this.#applyParsed(raw);
     } catch (error) {
@@ -228,10 +242,18 @@ function looksLikeSurface(raw: unknown): boolean {
   return typeof raw === "object" && raw !== null && (raw as { type?: unknown }).type === "A2UI_SURFACE";
 }
 
+function looksLikeSurfacePatch(raw: unknown): boolean {
+  return typeof raw === "object" && raw !== null && (raw as { type?: unknown }).type === "A2UI_SURFACE_PATCH";
+}
+
+function looksLikeDataModelUpdate(raw: unknown): boolean {
+  return typeof raw === "object" && raw !== null && (raw as { type?: unknown }).type === "A2UI_DATA_MODEL_UPDATE";
+}
+
 function looksLikeApproval(raw: unknown): boolean {
   return typeof raw === "object" && raw !== null && (raw as { type?: unknown }).type === "APPROVAL_REQUEST";
 }
 
 function needsQueue(raw: unknown): boolean {
-  return looksLikeSurface(raw) || looksLikeApproval(raw);
+  return looksLikeSurface(raw) || looksLikeSurfacePatch(raw) || looksLikeDataModelUpdate(raw) || looksLikeApproval(raw);
 }

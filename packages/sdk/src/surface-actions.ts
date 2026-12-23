@@ -3,7 +3,14 @@ import type { VerifyFailure, Verifier } from "@adaptate/core/verify";
 import { parse } from "@adaptate/core/result";
 import { z } from "zod";
 import { isOpName, needsConfirm, parseOp, type OpCall } from "./ops";
-import { validateSurface, type Surface } from "./surfaces";
+import {
+  isBinding,
+  resolveActionContext,
+  validateDataModelUpdate,
+  validateSurface,
+  validateSurfacePatch,
+  type Surface,
+} from "./surfaces";
 
 export const ADMIT_BYTE_CAP = 256 * 1024;
 
@@ -100,7 +107,31 @@ const actionVerifier: Verifier = {
   },
 };
 
+const surfacePatchVerifier: Verifier = {
+  check: "custom",
+  verify(context) {
+    if (!withinCap(context.bytes)) return { ok: true, value: context.bytes };
+    const read = readJsonBytes(context.bytes);
+    if (!read.ok) return failure("Payload is not JSON.");
+    const result = validateSurfacePatch(read.value);
+    return result.ok ? { ok: true, value: context.bytes } : failure(result.detail);
+  },
+};
+
+const dataModelUpdateVerifier: Verifier = {
+  check: "custom",
+  verify(context) {
+    if (!withinCap(context.bytes)) return { ok: true, value: context.bytes };
+    const read = readJsonBytes(context.bytes);
+    if (!read.ok) return failure("Payload is not JSON.");
+    const result = validateDataModelUpdate(read.value);
+    return result.ok ? { ok: true, value: context.bytes } : failure(result.detail);
+  },
+};
+
 const surfaceManifest = { custom: [sizeVerifier, jsonVerifier, surfaceVerifier] };
+const surfacePatchManifest = { custom: [sizeVerifier, jsonVerifier, surfacePatchVerifier] };
+const dataModelUpdateManifest = { custom: [sizeVerifier, jsonVerifier, dataModelUpdateVerifier] };
 const actionManifest = { mime: "application/json", custom: [sizeVerifier, jsonVerifier, actionVerifier] };
 const actionContext = { mime: "application/json" };
 
@@ -130,8 +161,9 @@ async function admitChecked(
   }
 }
 
-export async function admitSurface(
+async function admitObject(
   raw: unknown,
+  manifest: AdmitManifest,
 ): Promise<{ ok: true; value: unknown } | { ok: false; reason: string }> {
   let bytes: Uint8Array;
   try {
@@ -141,10 +173,24 @@ export async function admitSurface(
   } catch {
     return { ok: false, reason: "Payload is not JSON." };
   }
-  const admitted = await admitChecked(bytes, surfaceManifest);
+  const admitted = await admitChecked(bytes, manifest);
   if (!admitted.ok) return admitted;
   const read = readJsonBytes(bytes);
   return read.ok ? { ok: true, value: read.value } : { ok: false, reason: "Payload is not JSON." };
+}
+
+export function admitSurface(raw: unknown): Promise<{ ok: true; value: unknown } | { ok: false; reason: string }> {
+  return admitObject(raw, surfaceManifest);
+}
+
+export function admitSurfacePatch(raw: unknown): Promise<{ ok: true; value: unknown } | { ok: false; reason: string }> {
+  return admitObject(raw, surfacePatchManifest);
+}
+
+export function admitDataModelUpdate(
+  raw: unknown,
+): Promise<{ ok: true; value: unknown } | { ok: false; reason: string }> {
+  return admitObject(raw, dataModelUpdateManifest);
 }
 
 export async function admitJson<T>(
@@ -194,6 +240,7 @@ function envelopeOf(surface: Surface): unknown {
     surfaceId: surface.surfaceId,
     rootId: surface.rootId,
     nodes: surface.nodes.map((node) => ({ id: node.id, component: node.component, props: propsWithoutId(node.props) })),
+    ...(surface.dataModel !== undefined ? { dataModel: surface.dataModel } : {}),
   };
 }
 
@@ -217,18 +264,39 @@ function stable(value: unknown): string {
   return JSON.stringify(value) ?? "null";
 }
 
+function matchesContextTemplate(
+  declared: Record<string, unknown>,
+  actual: Record<string, unknown>,
+  dataModel?: Record<string, unknown>,
+): boolean {
+  if (stable(declared) === stable(actual)) return true;
+  if (stable(resolveActionContext(declared, dataModel)) === stable(actual)) return true;
+  const declaredKeys = Object.keys(declared).sort();
+  const actualKeys = Object.keys(actual).sort();
+  if (declaredKeys.length !== actualKeys.length || declaredKeys.some((k, i) => k !== actualKeys[i])) return false;
+  return declaredKeys.every((key) => isBinding(declared[key]) || stable(declared[key]) === stable(actual[key]));
+}
+
 function fromSurface(surface: Surface, action: ButtonAction): boolean {
   const name = action.event.name;
   const context = action.event.context ?? {};
-  const wanted = stable(context);
   const approvalKeys = Object.keys(context).sort().join(",");
   for (const node of surface.nodes) {
     if (
       node.component === "Button" &&
       node.props.action.event.name === name &&
-      stable(node.props.action.event.context ?? {}) === wanted
+      matchesContextTemplate(node.props.action.event.context ?? {}, context, surface.dataModel)
     )
       return true;
+    if (
+      (node.component === "Field" ||
+        node.component === "Select" ||
+        node.component === "Switch" ||
+        node.component === "Tabs") &&
+      node.props.action?.event.name === name
+    ) {
+      return true;
+    }
     if (
       node.component === "Approval" &&
       name === "approve" &&

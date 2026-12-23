@@ -82,14 +82,20 @@ export function Segmented<T extends string>(p: {
   );
 }
 
-export const SwitchField = (p: { label: string; checked: boolean; onCheckedChange: (checked: boolean) => void }) => (
+export const SwitchField = (p: {
+  label: string;
+  checked: boolean;
+  disabled?: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) => (
   <div className="flex min-h-11 items-center gap-3 text-sm font-medium">
     <span>{p.label}</span>
     <Switch
       aria-label={p.label}
       checked={p.checked}
+      disabled={p.disabled}
       onCheckedChange={p.onCheckedChange}
-      className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border border-border bg-muted p-0.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:bg-primary"
+      className="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border border-border bg-muted p-0.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 data-checked:bg-primary"
     >
       <SwitchThumb className="pointer-events-none block size-6 rounded-full bg-card shadow-sm transition-transform data-checked:translate-x-5 rtl:data-checked:-translate-x-5" />
     </Switch>

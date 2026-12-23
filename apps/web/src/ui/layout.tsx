@@ -16,9 +16,22 @@ const GAP: Record<SpaceToken, string> = {
   8: "gap-8",
 };
 const ALIGN = { center: "items-center", baseline: "items-baseline", start: "items-start" } as const;
+const GRID_COLS = {
+  1: "grid-cols-1",
+  2: "grid-cols-1 sm:grid-cols-2",
+  3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
+  4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+} as const;
+export type GridColumns = keyof typeof GRID_COLS;
 
 export const Stack = (p: { gap?: SpaceToken; children: ReactNode; className?: string }) => (
   <div data-slot="stack" className={cn("flex min-w-0 flex-col", GAP[p.gap ?? 3], p.className)}>
+    {p.children}
+  </div>
+);
+
+export const Grid = (p: { columns?: GridColumns; gap?: SpaceToken; children: ReactNode; className?: string }) => (
+  <div data-slot="grid" className={cn("grid min-w-0", GRID_COLS[p.columns ?? 2], GAP[p.gap ?? 3], p.className)}>
     {p.children}
   </div>
 );

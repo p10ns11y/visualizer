@@ -1,7 +1,26 @@
 import * as S from "@p10ns11y/sdk";
-import type { ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Button } from "@/ui";
+import {
+  Button,
+  Field,
+  FieldDescription,
+  FieldLabel,
+  Grid,
+  Inline,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  SwitchField,
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Textarea,
+} from "@/ui";
 
 export type SurfaceAction = { name: string; context: Record<string, unknown> };
 export type SurfaceFlags = { lines?: boolean; regions?: boolean };
@@ -34,20 +53,45 @@ const DiffRow = (p: { path: string; added: number; removed: number }) => (
   </p>
 );
 
+function mergeDataModels(base?: S.DataModel, override?: S.DataModel): S.DataModel {
+  if (!base && !override) return {};
+  return { ...base, ...override };
+}
+
 export function SurfaceView({
   surface,
   deviceRole: role = "desktop",
   flags,
+  dataModel,
   onAction,
+  onDataModelChange,
 }: {
   surface: S.Surface;
   deviceRole?: S.DeviceRole;
   flags?: SurfaceFlags;
+  dataModel?: S.DataModel;
   onAction: (action: SurfaceAction) => void;
+  onDataModelChange?: (path: string, value: unknown, nextModel: S.DataModel) => void;
 }) {
   const byId = new Map(surface.nodes.map((n) => [n.id, n]));
   const variant = S.variantFor(role);
   const view: Required<SurfaceFlags> = { lines: flags?.lines ?? false, regions: flags?.regions ?? false };
+  const incomingModel = useMemo(() => mergeDataModels(surface.dataModel, dataModel), [surface.dataModel, dataModel]);
+  const incomingKey = useMemo(() => JSON.stringify(incomingModel), [incomingModel]);
+  const [trackedKey, setTrackedKey] = useState(incomingKey);
+  const [liveModel, setLiveModel] = useState<S.DataModel>(incomingModel);
+  if (trackedKey !== incomingKey) {
+    setTrackedKey(incomingKey);
+    setLiveModel(incomingModel);
+  }
+
+  const updatePath = (path: string, value: unknown): S.DataModel => {
+    const next = S.writeDataPath(liveModel, path, value);
+    setLiveModel(next);
+    onDataModelChange?.(path, value, next);
+    return next;
+  };
+
   const render = (id: string, trail: readonly string[] = []): ReactNode => {
     if (trail.includes(id)) return null;
     const node = byId.get(id);
@@ -58,6 +102,8 @@ export function SurfaceView({
         node={node}
         compact={variant === "compact"}
         flags={view}
+        dataModel={liveModel}
+        updatePath={updatePath}
         render={(c) => render(c, [...trail, id])}
         onAction={onAction}
       />
@@ -70,23 +116,259 @@ export function SurfaceView({
   );
 }
 
+function FieldNode({
+  props,
+  dataModel,
+  updatePath,
+  onAction,
+}: {
+  props: S.PropsOf<"Field">;
+  dataModel: S.DataModel;
+  updatePath: (path: string, value: unknown) => S.DataModel;
+  onAction: (a: SurfaceAction) => void;
+}) {
+  const boundPath = S.isBinding(props.value) ? props.value.path : undefined;
+  const literalValue = typeof props.value === "string" ? props.value : "";
+  const [localValue, setLocalValue] = useState(literalValue);
+  const [trackedLiteral, setTrackedLiteral] = useState(literalValue);
+  if (!boundPath && trackedLiteral !== literalValue) {
+    setTrackedLiteral(literalValue);
+    setLocalValue(literalValue);
+  }
+  const value = boundPath ? S.resolveString(props.value, dataModel, "") : localValue;
+  const labelText = S.resolveString(props.label, dataModel);
+  const descriptionText = props.description ? S.resolveString(props.description, dataModel) : "";
+
+  const handleChange = (next: string) => {
+    const nextModel = boundPath ? updatePath(boundPath, next) : dataModel;
+    if (!boundPath) setLocalValue(next);
+    if (props.action) {
+      onAction({
+        name: props.action.event.name,
+        context: {
+          ...S.resolveActionContext(props.action.event.context, nextModel),
+          value: next,
+          ...(boundPath ? { path: boundPath } : {}),
+        },
+      });
+    }
+  };
+
+  return (
+    <Field disabled={props.disabled}>
+      <FieldLabel>{labelText}</FieldLabel>
+      {props.multiline ? (
+        <Textarea
+          value={value}
+          placeholder={props.placeholder}
+          required={props.required}
+          disabled={props.disabled}
+          onValueChange={handleChange}
+        />
+      ) : (
+        <Input
+          type={props.inputType}
+          className="min-h-11"
+          value={value}
+          placeholder={props.placeholder}
+          required={props.required}
+          disabled={props.disabled}
+          onValueChange={handleChange}
+        />
+      )}
+      {descriptionText ? <FieldDescription>{descriptionText}</FieldDescription> : null}
+    </Field>
+  );
+}
+
+function SelectNode({
+  props,
+  dataModel,
+  updatePath,
+  onAction,
+}: {
+  props: S.PropsOf<"Select">;
+  dataModel: S.DataModel;
+  updatePath: (path: string, value: unknown) => S.DataModel;
+  onAction: (a: SurfaceAction) => void;
+}) {
+  const boundPath = S.isBinding(props.value) ? props.value.path : undefined;
+  const literalValue = typeof props.value === "string" ? props.value : "";
+  const [localValue, setLocalValue] = useState(literalValue);
+  const [trackedLiteral, setTrackedLiteral] = useState(literalValue);
+  if (!boundPath && trackedLiteral !== literalValue) {
+    setTrackedLiteral(literalValue);
+    setLocalValue(literalValue);
+  }
+  const value = boundPath ? S.resolveString(props.value, dataModel, "") : localValue;
+  const labelText = S.resolveString(props.label, dataModel);
+  const items = props.options.map((option) => ({
+    value: option.value,
+    label: option.label,
+    disabled: option.disabled,
+  }));
+
+  const handleChange = (next: string | null) => {
+    if (typeof next !== "string") return;
+    const nextModel = boundPath ? updatePath(boundPath, next) : dataModel;
+    if (!boundPath) setLocalValue(next);
+    if (props.action) {
+      onAction({
+        name: props.action.event.name,
+        context: {
+          ...S.resolveActionContext(props.action.event.context, nextModel),
+          value: next,
+          ...(boundPath ? { path: boundPath } : {}),
+        },
+      });
+    }
+  };
+
+  return (
+    <Field disabled={props.disabled}>
+      <FieldLabel>{labelText}</FieldLabel>
+      <Select
+        items={items}
+        value={value || null}
+        placeholder={props.placeholder}
+        disabled={props.disabled}
+        onValueChange={handleChange}
+      >
+        <SelectTrigger className="min-h-11 w-full">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {props.options.map((option) => (
+            <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
+              {option.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </Field>
+  );
+}
+
+function SwitchNode({
+  props,
+  dataModel,
+  updatePath,
+  onAction,
+}: {
+  props: S.PropsOf<"Switch">;
+  dataModel: S.DataModel;
+  updatePath: (path: string, value: unknown) => S.DataModel;
+  onAction: (a: SurfaceAction) => void;
+}) {
+  const boundPath = S.isBinding(props.checked) ? props.checked.path : undefined;
+  const literalChecked = typeof props.checked === "boolean" ? props.checked : false;
+  const [localChecked, setLocalChecked] = useState(literalChecked);
+  const [trackedLiteral, setTrackedLiteral] = useState(literalChecked);
+  if (!boundPath && trackedLiteral !== literalChecked) {
+    setTrackedLiteral(literalChecked);
+    setLocalChecked(literalChecked);
+  }
+  const checked = boundPath ? S.resolveBoolean(props.checked, dataModel, false) : localChecked;
+  const labelText = S.resolveString(props.label, dataModel);
+
+  const handleChange = (next: boolean) => {
+    const nextModel = boundPath ? updatePath(boundPath, next) : dataModel;
+    if (!boundPath) setLocalChecked(next);
+    if (props.action) {
+      onAction({
+        name: props.action.event.name,
+        context: {
+          ...S.resolveActionContext(props.action.event.context, nextModel),
+          checked: next,
+          ...(boundPath ? { path: boundPath } : {}),
+        },
+      });
+    }
+  };
+
+  return <SwitchField label={labelText} checked={checked} disabled={props.disabled} onCheckedChange={handleChange} />;
+}
+
+function TabsNode({
+  props,
+  dataModel,
+  updatePath,
+  render,
+  onAction,
+}: {
+  props: S.PropsOf<"Tabs">;
+  dataModel: S.DataModel;
+  updatePath: (path: string, value: unknown) => S.DataModel;
+  render: (id: string) => ReactNode;
+  onAction: (a: SurfaceAction) => void;
+}) {
+  const boundPath = S.isBinding(props.value) ? props.value.path : undefined;
+  const fallback = props.tabs.find((tab) => !tab.disabled)?.value ?? props.tabs[0]?.value ?? "";
+  const literalValue = typeof props.value === "string" && props.value ? props.value : fallback;
+  const [localValue, setLocalValue] = useState(literalValue);
+  const [trackedLiteral, setTrackedLiteral] = useState(literalValue);
+  if (!boundPath && trackedLiteral !== literalValue) {
+    setTrackedLiteral(literalValue);
+    setLocalValue(literalValue);
+  }
+  const resolved = boundPath ? S.resolveString(props.value, dataModel, fallback) : localValue;
+  const activeValue = props.tabs.some((tab) => tab.value === resolved) ? resolved : fallback;
+
+  const handleChange = (next: string | null) => {
+    if (typeof next !== "string") return;
+    const nextModel = boundPath ? updatePath(boundPath, next) : dataModel;
+    if (!boundPath) setLocalValue(next);
+    if (props.action) {
+      onAction({
+        name: props.action.event.name,
+        context: {
+          ...S.resolveActionContext(props.action.event.context, nextModel),
+          value: next,
+          ...(boundPath ? { path: boundPath } : {}),
+        },
+      });
+    }
+  };
+
+  return (
+    <Tabs value={activeValue || null} onValueChange={handleChange}>
+      <TabsList aria-label={props.label} className="h-auto w-fit max-w-full flex-wrap">
+        {props.tabs.map((tab) => (
+          <TabsTrigger key={tab.value} value={tab.value} disabled={tab.disabled} className="min-h-11">
+            {tab.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {props.tabs.map((tab) => (
+        <TabsContent key={tab.value} value={tab.value}>
+          {render(tab.child)}
+        </TabsContent>
+      ))}
+    </Tabs>
+  );
+}
+
 function Node({
   node,
   compact,
   flags,
+  dataModel,
+  updatePath,
   render,
   onAction,
 }: {
   node: S.SurfaceNode;
   compact: boolean;
   flags: Required<SurfaceFlags>;
+  dataModel: S.DataModel;
+  updatePath: (path: string, value: unknown) => S.DataModel;
   render: (id: string) => ReactNode;
   onAction: (a: SurfaceAction) => void;
 }) {
-  const label = S.spokenLabel(node) || undefined;
+  const label = S.spokenLabel(node, dataModel) || undefined;
   switch (node.component) {
     case "Text": {
-      const text = typeof node.props.text === "string" ? node.props.text : "";
+      const text = S.resolveString(node.props.text, dataModel);
       if (compact && node.props.variant === "caption") return null;
       return node.props.variant === "h3" ? (
         <h3 className="font-medium">{text}</h3>
@@ -101,7 +383,10 @@ function Node({
           variant={node.props.variant === "primary" ? "default" : "outline"}
           aria-label={label}
           onClick={() =>
-            onAction({ name: node.props.action.event.name, context: node.props.action.event.context ?? {} })
+            onAction({
+              name: node.props.action.event.name,
+              context: S.resolveActionContext(node.props.action.event.context, dataModel),
+            })
           }
         >
           {node.props.label}
@@ -111,6 +396,39 @@ function Node({
       return <div className={cn("rounded-lg border", compact ? "p-2" : "p-3")}>{render(node.props.child)}</div>;
     case "Column":
       return <div className="grid min-w-0 gap-2">{node.props.children.map(render)}</div>;
+    case "Row":
+      return (
+        <Inline
+          gap={node.props.gap}
+          align={node.props.align}
+          nowrap={!node.props.wrap}
+          className={cn(node.props.wrap && "flex-wrap")}
+        >
+          {node.props.children.map(render)}
+        </Inline>
+      );
+    case "Grid":
+      return (
+        <Grid columns={compact ? 1 : node.props.columns} gap={node.props.gap}>
+          {node.props.children.map(render)}
+        </Grid>
+      );
+    case "Field":
+      return <FieldNode props={node.props} dataModel={dataModel} updatePath={updatePath} onAction={onAction} />;
+    case "Select":
+      return <SelectNode props={node.props} dataModel={dataModel} updatePath={updatePath} onAction={onAction} />;
+    case "Switch":
+      return <SwitchNode props={node.props} dataModel={dataModel} updatePath={updatePath} onAction={onAction} />;
+    case "Tabs":
+      return (
+        <TabsNode
+          props={node.props}
+          dataModel={dataModel}
+          updatePath={updatePath}
+          render={render}
+          onAction={onAction}
+        />
+      );
     case "Approval": {
       const { requestId, kind, title, detail } = node.props;
       return (
