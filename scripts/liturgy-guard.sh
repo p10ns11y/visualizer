@@ -3,13 +3,64 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
+canonical_layers=(bdd tdd mbt pbt liturgy mutate coverage crap formal rc drift)
 report_out="${LITURGY_REPORT_OUT:-}"
 commit="$(git rev-parse HEAD 2>/dev/null || echo unknown)"
+warn_seconds="${LITURGY_WARN_SECONDS:-90}"
 layers_file=""
 if [[ -n "$report_out" ]]; then
   layers_file="$(mktemp)"
   trap 'rm -f "$layers_file"' EXIT
 fi
+
+is_canonical_layer() {
+  local candidate="$1"
+  local layer
+  for layer in "${canonical_layers[@]}"; do
+    if [[ "$layer" == "$candidate" ]]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+select_layers() {
+  selected_layers=()
+  if [[ -z "${LITURGY_LAYERS+x}" || -z "${LITURGY_LAYERS}" ]]; then
+    selected_layers=("${canonical_layers[@]}")
+    return 0
+  fi
+
+  local raw="${LITURGY_LAYERS}"
+  local part
+  local trimmed
+  local -A seen=()
+  IFS=',' read -ra requested <<< "$raw"
+  if [[ ${#requested[@]} -eq 0 ]]; then
+    echo "LITURGY_LAYERS is empty after parsing" >&2
+    return 1
+  fi
+  for part in "${requested[@]}"; do
+    trimmed="${part#"${part%%[![:space:]]*}"}"
+    trimmed="${trimmed%"${trimmed##*[![:space:]]}"}"
+    if [[ -z "$trimmed" ]]; then
+      echo "LITURGY_LAYERS contains an empty layer name" >&2
+      return 1
+    fi
+    if ! is_canonical_layer "$trimmed"; then
+      echo "unknown liturgy layer: $trimmed" >&2
+      return 1
+    fi
+    seen["$trimmed"]=1
+  done
+
+  local layer
+  for layer in "${canonical_layers[@]}"; do
+    if [[ -n "${seen[$layer]:-}" ]]; then
+      selected_layers+=("$layer")
+    fi
+  done
+}
 
 write_report() {
   local overall_status="$1"
@@ -34,8 +85,13 @@ fs.writeFileSync(reportPath, `${JSON.stringify(report, null, 2)}\n`);
 ' "$report_out" "$commit" "$overall_status" "$layers_file"
 }
 
+if ! select_layers; then
+  exit 1
+fi
+
+run_started_ms="$(node -e 'console.log(Date.now())')"
 overall_status="pass"
-for layer in bdd tdd mbt pbt liturgy mutate coverage crap formal rc drift; do
+for layer in "${selected_layers[@]}"; do
   script="scripts/liturgy-guard-${layer}.sh"
   if [[ ! -f "$script" ]]; then
     echo "missing $script" >&2
@@ -76,4 +132,13 @@ for layer in bdd tdd mbt pbt liturgy mutate coverage crap formal rc drift; do
 done
 
 write_report "$overall_status"
+run_elapsed_ms=$(( $(node -e 'console.log(Date.now())') - run_started_ms ))
+warn_ms=$((warn_seconds * 1000))
+ran_all_layers=0
+if [[ ${#selected_layers[@]} -eq ${#canonical_layers[@]} ]]; then
+  ran_all_layers=1
+fi
+if (( run_elapsed_ms > warn_ms )) && { [[ "$ran_all_layers" -eq 1 ]] || [[ "${GITHUB_ACTIONS:-}" == "true" ]]; }; then
+  echo "::warning::liturgy-guard elapsed ${run_elapsed_ms}ms exceeds ${warn_seconds}s budget"
+fi
 echo "liturgy guard passed"

@@ -6,22 +6,22 @@ directories add layered proofs; they do not replace `packages/*/src/*.test.ts`.
 
 ## Placement map
 
-| What                  | Where                                                                                                    |
-| --------------------- | -------------------------------------------------------------------------------------------------------- |
-| Hand-written oracle   | `docs/liturgy/board-intent.json` (independent of XState `getAdjacencyMap`)                               |
-| Graph exporter (`v1`) | `scripts/liturgy-export-graph.mjs` (`schema_version: "graph-export.v1"`)                                 |
-| Liturgy checker       | `scripts/liturgy-check.mjs` + `scripts/liturgy-guard-liturgy.sh`                                         |
-| BDD specs             | `tests/bdd/`                                                                                             |
-| Blind TDD             | `tests/tdd/`                                                                                             |
-| Model-based tests     | `tests/mbt/` + `packages/sdk/src/board.mbt.test.ts` (via `pnpm test:mbt`)                                |
-| Property tests        | `tests/pbt/` (seeded randomized sequences and adversarial inputs)                                        |
-| Mutation isolation    | `scripts/liturgy-mutate.mjs` + `liturgy-mutate-loader.mjs` (temp dir, no in-place writes)                |
-| RC live HTTP probes   | `scripts/liturgy-rc.mjs` (ephemeral loopback `packages/runner/src/server.ts`)                            |
-| Bidirectional drift   | `scripts/liturgy-drift.mjs` (passing test names ↔ `machine.ts` states/events)                            |
-| Guard scripts         | `scripts/liturgy-guard.sh` and `scripts/liturgy-guard-*.sh`                                              |
-| CI                    | `.github/workflows/liturgy-guard.yml` (`liturgy-guard`, runs `liturgy` as stage 5 of 11; fulfills `#98`) |
-| Reviewable invariants | `docs/invariants.md`                                                                                     |
-| Pre-push              | `.git/hooks/pre-push`, installed by `scripts/liturgy-guard-install-hooks.sh`                             |
+| What                  | Where                                                                                                                                                          |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Hand-written oracle   | `docs/liturgy/board-intent.json` (independent of XState `getAdjacencyMap`)                                                                                     |
+| Graph exporter (`v1`) | `scripts/liturgy-export-graph.mjs` (`schema_version: "graph-export.v1"`)                                                                                       |
+| Liturgy checker       | `scripts/liturgy-check.mjs` + `scripts/liturgy-guard-liturgy.sh`                                                                                               |
+| BDD specs             | `tests/bdd/`                                                                                                                                                   |
+| Blind TDD             | `tests/tdd/`                                                                                                                                                   |
+| Model-based tests     | `tests/mbt/` + `packages/sdk/src/board.mbt.test.ts` (via `pnpm test:mbt`)                                                                                      |
+| Property tests        | `tests/pbt/` (seeded randomized sequences and adversarial inputs)                                                                                              |
+| Mutation isolation    | `scripts/liturgy-mutate.mjs` + `liturgy-mutate-loader.mjs` (temp dir, no in-place writes)                                                                      |
+| RC live HTTP probes   | `scripts/liturgy-rc.mjs` (ephemeral loopback `packages/runner/src/server.ts`)                                                                                  |
+| Bidirectional drift   | `scripts/liturgy-drift.mjs` (passing test names ↔ `machine.ts` states/events)                                                                                  |
+| Guard scripts         | `scripts/liturgy-guard.sh` and `scripts/liturgy-guard-*.sh`                                                                                                    |
+| CI                    | `.github/workflows/liturgy-guard.yml` on pull requests (scoped `LITURGY_LAYERS`) and `.github/workflows/main-release-ci.yml` on `main`/release (all 11 layers) |
+| Reviewable invariants | `docs/invariants.md`                                                                                                                                           |
+| Pre-push              | `.git/hooks/pre-push`, installed by `scripts/liturgy-guard-install-hooks.sh`                                                                                   |
 
 ## Existing homes kept intact
 
