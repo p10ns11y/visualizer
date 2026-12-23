@@ -72,10 +72,10 @@ describe("ArchifyLiteCanvas", () => {
     const user = userEvent.setup();
     const { container } = render(<ArchifyLiteCanvas spec={SAMPLE_SPEC} sheetId="system" />);
 
-    expect(screen.getByRole("img", { name: "Sample System" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Web Client" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Core API" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Primary DB" })).toBeTruthy();
+    expect(screen.getByRole("group", { name: "Sample System" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Web Client React" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Core API Node / HTTP" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Primary DB Postgres" })).toBeTruthy();
     expect(container.querySelectorAll("[data-edge-id]")).toHaveLength(2);
 
     const wrapper = container.querySelector("[data-archify-canvas='true']");
@@ -98,7 +98,7 @@ describe("ArchifyLiteCanvas", () => {
     const user = userEvent.setup();
     render(<ArchifyLiteCanvas spec={SAMPLE_SPEC} sheetId="system" />);
 
-    await user.click(screen.getByRole("button", { name: "Web Client" }));
+    await user.click(screen.getByRole("button", { name: "Web Client React" }));
     const dialog = screen.getByRole("dialog", { name: "Passport: Web Client" });
     expect(dialog).toBeTruthy();
     expect(screen.getByText("Interactive browser client.")).toBeTruthy();
@@ -114,11 +114,11 @@ describe("ArchifyLiteCanvas", () => {
     const user = userEvent.setup();
     const { container } = render(<ArchifyLiteCanvas spec={SAMPLE_SPEC} sheetId="system" />);
 
-    await user.click(screen.getByRole("button", { name: "Web Client" }));
+    await user.click(screen.getByRole("button", { name: "Web Client React" }));
     await user.click(screen.getByRole("button", { name: "Trace route from here" }));
 
     expect(screen.getByText(/click a target node/)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "Primary DB" }));
+    await user.click(screen.getByRole("button", { name: "Primary DB Postgres" }));
 
     const activeNodes = container.querySelectorAll("[data-node-id][data-route-active='true']");
     const activeEdges = container.querySelectorAll("[data-edge-id][data-route-active='true']");
@@ -340,7 +340,7 @@ describe("ArchifyLiteCanvas", () => {
     expect(screen.getByRole("button", { name: "Add node" })).toBeTruthy();
 
     // Clicking a node in Edit mode opens Edit node card (not read-only Passport)
-    await user.click(screen.getByRole("button", { name: "Web Client" }));
+    await user.click(screen.getByRole("button", { name: "Web Client React" }));
     expect(screen.getByRole("dialog", { name: "Edit node: Web Client" })).toBeTruthy();
     expect(screen.queryByRole("dialog", { name: "Passport: Web Client" })).toBeNull();
 
@@ -348,7 +348,7 @@ describe("ArchifyLiteCanvas", () => {
     const labelInput = screen.getByLabelText("Node label");
     await user.clear(labelInput);
     await user.type(labelInput, "Edge Gateway");
-    expect(screen.getByRole("button", { name: "Edge Gateway" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edge Gateway React" })).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "Set role: security" }));
     const editedNode = container.querySelector("[data-node-id='web']");

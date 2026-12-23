@@ -55,11 +55,14 @@ import { workspaceUiMachine } from "./workspaceUiMachine";
 
 type PanelMode = "none" | "questions" | "agent";
 const COLLAPSED_KEY = "visualizer:projects-collapsed:v1";
-const readRailCollapsed = () => {
+const readRailPreference = (): "open" | "closed" | "unset" => {
   try {
-    return localStorage.getItem(COLLAPSED_KEY) === "1";
+    const stored = localStorage.getItem(COLLAPSED_KEY);
+    if (stored === "1") return "closed";
+    if (stored === "0") return "open";
+    return "unset";
   } catch {
-    return false;
+    return "unset";
   }
 };
 export type BoardState = {
@@ -192,9 +195,10 @@ export function useBoardSlice() {
   }, [storeActor]);
   useEffect(() => {
     const sub = uiActor.current.subscribe(() => setUiTick((n) => n + 1));
-    if (readRailCollapsed() && uiActor.current.getSnapshot().context.railOpen) {
-      uiActor.current.send({ type: "TOGGLE_RAIL" });
-    }
+    const preference = readRailPreference();
+    const railOpenNow = uiActor.current.getSnapshot().context.railOpen;
+    if (preference === "closed" && railOpenNow) uiActor.current.send({ type: "TOGGLE_RAIL" });
+    if (preference === "open" && !railOpenNow) uiActor.current.send({ type: "TOGGLE_RAIL" });
     return () => sub.unsubscribe();
   }, [uiActor]);
   useEffect(() => {
@@ -698,7 +702,7 @@ export function useBoardSlice() {
             data-chrome
           >
             <span className="size-2 shrink-0 rounded-full bg-phase ring-4 ring-phase/20" aria-hidden="true" />
-            <span className="font-mono text-xs font-medium whitespace-nowrap">{STAGE[uiState]}</span>
+            <span className="min-w-0 truncate font-mono text-xs font-medium">{STAGE[uiState]}</span>
             {!mobile && last && !STAGE_EV.has(last) ? <Badge variant="secondary">{LOG[last] ?? last}</Badge> : null}
           </div>
         </div>
@@ -760,12 +764,12 @@ export function useBoardSlice() {
                 size="sm"
                 data-gem="pearl"
                 className={PILL}
-                aria-label={railOpen ? "Hide projects" : "Show projects"}
+                aria-label={`${railOpen ? "Hide" : "Show"} projects Workspace ${projects.length}`}
                 aria-expanded={railOpen}
                 onClick={toggleRail}
               >
                 {railOpen ? <PanelLeftCloseIcon /> : <PanelLeftIcon />}
-                <span className="max-sm:hidden">Workspace</span>
+                <span className="max-sm:hidden">Workspace </span>
                 <span className="text-micro font-mono text-muted-foreground tabular-nums">{projects.length}</span>
               </Button>
             </>

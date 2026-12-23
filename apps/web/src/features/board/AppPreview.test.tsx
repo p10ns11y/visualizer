@@ -22,6 +22,8 @@ describe("AppPreview", () => {
     const frame = screen.getByTitle("Example app preview");
     expect(frame.getAttribute("src")).toBe("/runner/examples/month?theme=light");
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts");
-    expect(frame.getAttribute("src")).not.toContain("allow-same-origin");
+    expect(frame.getAttribute("sandbox")).not.toContain("allow-same-origin");
+    expect(frame.getAttribute("sandbox")).not.toContain("allow-top-navigation");
+    expect(frame.getAttribute("sandbox")).not.toContain("allow-popups");
   });
 });

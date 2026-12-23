@@ -20,6 +20,16 @@ const TOOLS = [
 ] as const;
 
 const isKept = (id: string) => id.startsWith("tpl-") || id.startsWith("ex-");
+
+function labelCanvasChrome(root: ParentNode) {
+  const menu = root.querySelector<HTMLElement>(".main-menu-trigger");
+  if (menu && !menu.getAttribute("aria-label")) menu.setAttribute("aria-label", "Canvas menu");
+  const zoom = root.querySelector<HTMLElement>(".reset-zoom-button");
+  if (!zoom) return;
+  const visible = zoom.textContent?.replace(/\s+/g, " ").trim() ?? "";
+  zoom.setAttribute("aria-label", visible ? `Reset zoom ${visible}` : "Reset zoom");
+}
+
 const isEcho = (el: { id: string }) => {
   const r = el as { containerId?: unknown; customData?: { template?: unknown } };
   return (
@@ -172,6 +182,16 @@ export function CanvasPane({
     [...templateFor(sheet, type, items), ...userShapes].map((s) => toSkeleton(s, ink)),
     { regenerateIds: false },
   );
+
+  useEffect(() => {
+    const host = document.querySelector(".canvas-host");
+    if (!host) return undefined;
+    const sync = () => labelCanvasChrome(host);
+    sync();
+    const observer = new MutationObserver(sync);
+    observer.observe(host, { childList: true, subtree: true, characterData: true });
+    return () => observer.disconnect();
+  }, [sheet, appearance]);
 
   useEffect(() => {
     const canvas = api.current;

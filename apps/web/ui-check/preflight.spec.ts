@@ -95,6 +95,8 @@ for (const theme of THEMES) {
   test(`board ${theme} 1280x800 returning user shows Continue without Start Screen sidebar`, async ({ page }) => {
     await openRoute(page, { id: "board", path: "/" }, theme, "no-preference", { width: 1280, height: 800 });
     await page.getByRole("button", { name: "Monthbook" }).click();
+    await expect(page.getByRole("complementary", { name: "Projects" })).toHaveCount(0);
+    await page.getByRole("button", { name: /Show projects Workspace/ }).click();
     await expect(page.getByRole("complementary", { name: "Projects" })).toBeVisible();
     await page.getByRole("button", { name: "Back to the start" }).click();
     await expect(page.getByRole("complementary", { name: "Projects" })).toHaveCount(0);

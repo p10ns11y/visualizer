@@ -6,6 +6,7 @@ describe("workspaceUiMachine", () => {
     const actor = createActor(workspaceUiMachine).start();
     expect(actor.getSnapshot().value).toBe("chrome");
     expect(actor.getSnapshot().context.inspector).toBe("closed");
+    expect(actor.getSnapshot().context.railOpen).toBe(false);
 
     actor.send({ type: "OPEN_AGENT" });
     expect(actor.getSnapshot().context.inspector).toBe("agent");
