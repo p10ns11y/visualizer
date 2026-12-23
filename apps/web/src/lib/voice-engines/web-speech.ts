@@ -1,4 +1,12 @@
-import type { VoiceEngine } from "./types";
+import { WEB_SPEECH_PRIVACY_NOTICE, type VoiceEngine } from "./types";
+
+export { WEB_SPEECH_PRIVACY_NOTICE };
+
+export function isSpeechRecognitionSupported(): boolean {
+  if (typeof window === "undefined") return false;
+  const root = window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown };
+  return typeof root.SpeechRecognition === "function" || typeof root.webkitSpeechRecognition === "function";
+}
 
 export function createWebSpeechEngine(): VoiceEngine {
   return {

@@ -17,10 +17,12 @@ import { speechCtor, type SpeechRec } from "@/lib/use-voice";
 import { cn } from "@/lib/utils";
 import {
   VOICE_ENGINES,
+  WEB_SPEECH_PRIVACY_NOTICE,
   createBrowserLocalEngine,
   createLocalServerEngine,
   createRunnerNodeEngine,
   createWebSpeechEngine,
+  isSpeechRecognitionSupported,
   loadVoiceSettings,
   saveVoiceSettings,
   startMicCapture,
@@ -287,6 +289,7 @@ export function VoiceDock({
   const isTranscribing = snap.matches("transcribing");
   const isError = snap.matches("error");
   const liveText = [transcript, interim].filter(Boolean).join(" ").trim();
+  const speechSupported = isSpeechRecognitionSupported();
 
   async function handleMicClick() {
     if (isSpeaking) {
@@ -403,7 +406,7 @@ export function VoiceDock({
                   : "Mute microphone"
             }
             aria-pressed={!muted}
-            disabled={isLoading || isTranscribing}
+            disabled={isLoading || isTranscribing || (activeEngineId === "web-speech" && !speechSupported)}
             onClick={() => void handleMicClick()}
           >
             {muted ? <MicOffIcon className="size-4" /> : <MicIcon className="size-4" />}
@@ -460,7 +463,11 @@ export function VoiceDock({
                 <Segmented
                   label="Voice engine"
                   value={activeEngineId}
-                  options={VOICE_ENGINES.map((e) => ({ value: e.id, label: e.shortLabel }))}
+                  options={VOICE_ENGINES.map((e) => ({
+                    value: e.id,
+                    label: e.shortLabel,
+                    disabled: e.id === "web-speech" && !speechSupported,
+                  }))}
                   onChange={(next) => {
                     const id = next as VoiceEngineId;
                     patchSettings({ engine: id });
@@ -468,7 +475,11 @@ export function VoiceDock({
                   }}
                   className="w-full"
                 />
-                <p className="text-xs text-muted-foreground">{activeMeta.detail}</p>
+                <p className="text-xs text-muted-foreground">
+                  {activeEngineId === "web-speech" && !speechSupported
+                    ? "Browser SpeechRecognition is unavailable here. Choose Local AI, Server, or Runner."
+                    : activeMeta.detail}
+                </p>
               </div>
 
               {activeEngineId === "local-server" ? (
@@ -543,6 +554,38 @@ export function VoiceDock({
         </div>
       </div>
 
+      {activeEngineId === "web-speech" && speechSupported ? (
+        <p
+          data-slot="voice-privacy-notice"
+          className="border-t border-border/60 px-3 py-1.5 text-xs text-muted-foreground"
+        >
+          {activeMeta.privacyNotice ?? WEB_SPEECH_PRIVACY_NOTICE}
+        </p>
+      ) : null}
+
+      {isError && !expanded ? (
+        <div
+          role="status"
+          data-slot="voice-error-notice"
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 px-3 py-1.5 text-xs text-destructive"
+        >
+          <span>{errorMessage}</span>
+          {activeEngineId === "web-speech" && !speechSupported ? (
+            <Button
+              size="xs"
+              variant="outline"
+              type="button"
+              onClick={() => {
+                patchSettings({ engine: "browser-local" });
+                void activateEngine("browser-local");
+              }}
+            >
+              Use Local AI
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
       {expanded ? (
         <div className="grid gap-3 border-t border-border/80 bg-gem-wash/20 px-4 py-3">
           {isError ? (
@@ -561,7 +604,20 @@ export function VoiceDock({
                   >
                     Retry
                   </Button>
-                  {activeEngineId !== "web-speech" ? (
+                  {activeEngineId === "web-speech" && !speechSupported ? (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      type="button"
+                      onClick={() => {
+                        patchSettings({ engine: "browser-local" });
+                        void activateEngine("browser-local");
+                      }}
+                    >
+                      Use Local AI
+                    </Button>
+                  ) : null}
+                  {activeEngineId !== "web-speech" && speechSupported ? (
                     <Button
                       size="sm"
                       variant="secondary"

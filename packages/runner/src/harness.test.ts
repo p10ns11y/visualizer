@@ -1,4 +1,4 @@
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,11 +8,13 @@ import { ACP_AGENTS, checkSignIn, type AcpAgent, type SignIn } from "./acp";
 import {
   HARNESS_IDS,
   HARNESS_TARGETS,
+  commandExists,
   createHarness,
   describeReach,
   harnessCards,
   harnessCatalog,
   machineAlias,
+  processProbe,
   type HarnessProbe,
 } from "./harness";
 import { acpAgentFor } from "./live-harness";
@@ -133,6 +135,40 @@ describe("harness reach", () => {
     expect(acpAgentFor("gemini-4-neon")).toBe(ACP_AGENTS.gemini);
     expect(ACP_AGENTS.gemini).toMatchObject({ command: "npx", args: ["-y", "@google/gemini-cli@0.74.0", "--acp"] });
     expect(VIEWPORT.width).toBeGreaterThanOrEqual(1280);
+  });
+
+  it("looks up executables on PATH without spawning a shell or emitting DEP0190", () => {
+    const dir = mkdtempSync(join(tmpdir(), "visualizer-path-"));
+    const warnings: string[] = [];
+    const onWarning = (warning: Error & { code?: string }) => {
+      warnings.push(`${warning.code ?? ""}:${warning.message}`);
+    };
+    process.on("warning", onWarning);
+    try {
+      const execFile = join(dir, "fake-cli");
+      writeFileSync(execFile, "#!/bin/sh\nexit 0\n");
+      chmodSync(execFile, 0o755);
+
+      const plainFile = join(dir, "plain-file");
+      writeFileSync(plainFile, "not executable");
+      chmodSync(plainFile, 0o644);
+
+      mkdirSync(join(dir, "dir-entry"));
+
+      const env = { PATH: dir };
+      const probe = processProbe(env);
+      expect(commandExists("fake-cli", env, "linux")).toBe(true);
+      expect(probe.command("fake-cli")).toBe(true);
+      expect(commandExists("plain-file", env, "linux")).toBe(false);
+      expect(commandExists("dir-entry", env, "linux")).toBe(false);
+      expect(probe.command("missing-cli")).toBe(false);
+      expect(probe.command("bad/name")).toBe(false);
+      expect(probe.command("bad;cmd")).toBe(false);
+      expect(warnings.some((w) => w.includes("DEP0190"))).toBe(false);
+    } finally {
+      process.off("warning", onWarning);
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
 

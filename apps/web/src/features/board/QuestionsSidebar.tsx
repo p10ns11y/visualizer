@@ -298,10 +298,10 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
           </section>
         ) : null}
         {state.flow === "handedOff" && exported ? (
-          <section className="grid gap-4" aria-label="Handoff">
+          <section className="grid min-w-0 gap-4" aria-label="Handoff">
             <h2 className="type-display text-2xl">Handed off</h2>
             <HandoffSummary handoff={exported.handoff} />
-            <Collapsible className="text-sm">
+            <Collapsible className="min-w-0 text-sm">
               <CollapsibleTrigger className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg py-1.5 text-left font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                 <span>View JSON</span>
                 <ChevronDownIcon
@@ -309,8 +309,8 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
                   aria-hidden="true"
                 />
               </CollapsibleTrigger>
-              <CollapsibleContent className="pt-2">
-                <pre className="max-h-80 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5">
+              <CollapsibleContent className="min-w-0 pt-2">
+                <pre className="max-h-80 w-full min-w-0 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs leading-5 whitespace-pre-wrap break-words">
                   {pretty(exported.json)}
                 </pre>
               </CollapsibleContent>
