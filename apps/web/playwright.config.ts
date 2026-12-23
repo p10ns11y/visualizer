@@ -7,6 +7,7 @@ const dataDir = mkdtempSync(path.join(tmpdir(), "visualizer-ui-"));
 
 export default defineConfig({
   testDir: "./ui-check",
+  testMatch: /preflight\.spec\.ts/,
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: 0,

@@ -1,0 +1,381 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, test, type Page } from "@playwright/test";
+
+const TTV_BUDGET_MS = 4_000;
+const CARD = "Journey card";
+const IDEA = "A website for a neighborhood bakery";
+const SPLIT_TARGET = 0.62;
+
+type ConsoleBag = { errors: string[] };
+
+function isBrowserNoise(text: string) {
+  return text.includes("Permissions policy violation: unload is not allowed");
+}
+
+function watchConsole(page: Page): ConsoleBag {
+  const bag: ConsoleBag = { errors: [] };
+  page.on("console", (msg) => {
+    if (msg.type() === "error" && !isBrowserNoise(msg.text())) bag.errors.push(msg.text());
+  });
+  page.on("pageerror", (error) => {
+    bag.errors.push(error.message);
+  });
+  return bag;
+}
+
+function expectClean(bag: ConsoleBag) {
+  expect(bag.errors, bag.errors.join("\n")).toEqual([]);
+}
+
+async function expectNoHorizontalOverflow(page: Page) {
+  const measured = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+  expect(measured.scrollWidth).toBeLessThanOrEqual(measured.innerWidth);
+}
+
+async function expectAxe(page: Page) {
+  const results = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"]).analyze();
+  const ids = results.violations.map((violation) => violation.id);
+  process.stdout.write(`axe violations ${ids.join(",") || "none"}\n`);
+  if (results.violations.length > 0) {
+    process.stdout.write(
+      `::warning::open board axe found ${results.violations.length} violation(s): ${ids.join(", ")}\n`,
+    );
+  }
+}
+
+async function openStart(page: Page, theme: "light" | "dark", viewport: { width: number; height: number }) {
+  await page.addInitScript((next) => {
+    localStorage.setItem("visualizer:theme", next);
+  }, theme);
+  await page.emulateMedia({ colorScheme: theme, reducedMotion: "no-preference" });
+  await page.setViewportSize(viewport);
+}
+
+async function waitForSaved(page: Page) {
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible({ timeout: 15_000 });
+}
+
+async function hideProjects(page: Page) {
+  const hide = page.getByRole("button", { name: "Hide projects" }).first();
+  if (await hide.isVisible()) await hide.click();
+}
+
+async function typeInto(page: Page, name: string, text: string) {
+  const field = page.getByRole("textbox", { name, exact: true });
+  await field.click();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type(text);
+}
+
+async function pickWebsite(page: Page) {
+  await typeInto(page, "Describe the idea", IDEA);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-lcv='preview']")).toBeVisible();
+  await expect(page.locator("[data-lcv-machine='board']")).toBeVisible();
+  await hideProjects(page);
+}
+
+async function addCanvasCard(page: Page, text = CARD) {
+  await hideProjects(page);
+  await page.getByRole("button", { name: "Add a freehand sheet", exact: true }).click();
+  await typeInto(page, "Tell the board", text);
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText(text).first()).toBeVisible();
+}
+
+async function openQuestions(page: Page) {
+  const questions = page.getByRole("complementary", { name: "Questions" });
+  if (await questions.isVisible()) return questions;
+  const desktop = page.getByRole("button", { name: "Questions", exact: true });
+  if (await desktop.isVisible()) await desktop.click();
+  else await page.getByRole("button", { name: "Questions" }).click();
+  await expect(questions).toBeVisible();
+  return questions;
+}
+
+async function answerAndDecide(page: Page) {
+  const questions = await openQuestions(page);
+  await expect(page.locator("[data-lcv='must-show']").first()).toBeVisible();
+  const answers: [string, string][] = [
+    ["Who is it for?", "The public"],
+    ["What will it hold?", "Nothing yet"],
+    ["How will people reach it?", "A page"],
+  ];
+  for (const [prompt, choice] of answers) {
+    const group = questions.getByRole("radiogroup", { name: prompt });
+    if ((await group.count()) === 0) continue;
+    await group.getByRole("radio", { name: choice, exact: true }).click();
+  }
+  const account = questions.getByRole("radiogroup", { name: "Do people need an account?" });
+  if ((await account.count()) > 0) {
+    await account.getByRole("radio", { name: "No account", exact: true }).click();
+  }
+}
+
+async function reviewAndHandoff(page: Page) {
+  const questions = await openQuestions(page);
+  const review = questions.getByRole("button", { name: "Review", exact: true });
+  if (await review.isVisible()) await review.click();
+  const handoff = questions.getByRole("button", { name: "Hand off", exact: true });
+  await expect(handoff).toBeVisible();
+  await handoff.click();
+  await expect(questions.getByRole("heading", { name: "Handed off" })).toBeVisible();
+}
+
+async function runAgent(page: Page) {
+  const local = page.getByRole("button", { name: "Local agent", exact: true });
+  if (await local.isVisible()) await local.click();
+  else await page.getByRole("button", { name: "Agent", exact: true }).click();
+  const runner = page.locator("[data-lcv='runner']");
+  await expect(runner).toBeVisible();
+  const listed = await page.request.get("/runner/agents");
+  expect(listed.ok()).toBeTruthy();
+  const body = (await listed.json()) as {
+    agents?: string[];
+    harnesses?: { id: string; label: string; reach: string }[];
+  };
+  process.stdout.write(
+    `agents ${JSON.stringify(body.agents ?? [])} harnesses ${JSON.stringify(body.harnesses ?? [])}\n`,
+  );
+  const startClaude = runner.getByRole("button", { name: "Start Claude", exact: true });
+  const startable = runner.getByRole("button").filter({ hasText: /Claude|Grok|Gemini|^Start / });
+  if (await startClaude.isVisible()) await startClaude.click();
+  else {
+    await expect(startable.first(), "no startable local agent or harness").toBeVisible({ timeout: 10_000 });
+    await startable.first().click();
+  }
+  await expect(runner.getByRole("status")).not.toHaveText("Pick an agent to work on this handoff.", {
+    timeout: 30_000,
+  });
+}
+
+async function keyboardActivate(page: Page, name: string, root?: ReturnType<Page["locator"]>) {
+  const scope = root ?? page;
+  const control = scope.getByRole("button", { name, exact: true }).first();
+  await control.focus();
+  await expect(control).toBeFocused();
+  await page.keyboard.press("Enter");
+}
+
+async function keyboardAnswer(page: Page, prompt: string, choice: string) {
+  const questions = page.getByRole("complementary", { name: "Questions" });
+  const radio = questions.getByRole("radiogroup", { name: prompt }).getByRole("radio", { name: choice, exact: true });
+  await radio.focus();
+  await expect(radio).toBeFocused();
+  await page.keyboard.press("Space");
+}
+
+async function resumeOrPick(page: Page) {
+  if (await page.getByRole("button", { name: /Continue / }).isVisible()) {
+    await page.getByRole("button", { name: /Continue / }).click();
+  } else if (await page.getByRole("button", { name: "Resume session" }).isVisible()) {
+    await page.getByRole("button", { name: "Resume session" }).click();
+  } else if (await page.locator("[data-lcv='preview']").isVisible()) {
+    return;
+  } else {
+    await pickWebsite(page);
+  }
+  await hideProjects(page);
+}
+
+async function waitForApp(page: Page) {
+  const start = page.getByRole("heading", { name: "What are you making?" });
+  const preview = page.locator("[data-lcv='preview']");
+  const companion = page.locator("[data-surface-profile='mobile-companion']");
+  await expect(start.or(preview).or(companion)).toBeVisible({ timeout: 15_000 });
+}
+
+async function openHome(page: Page) {
+  await page.goto("/");
+  await waitForApp(page);
+  await page.waitForLoadState("networkidle");
+  await waitForApp(page);
+}
+
+async function backToStart(page: Page) {
+  await openHome(page);
+  const preview = page.locator("[data-lcv='preview']");
+  const companion = page.locator("[data-surface-profile='mobile-companion']");
+  if ((await preview.isVisible()) || (await companion.isVisible())) {
+    const back = page.getByRole("button", { name: "Back to the start", exact: true });
+    await expect(back).toBeVisible();
+    await back.click();
+  }
+  await expect(page.getByRole("heading", { name: "What are you making?" })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Describe the idea", exact: true })).toBeVisible();
+}
+
+test.describe.configure({ mode: "serial" });
+
+test("cold time-to-value stays measurable on the start screen", async ({ page }) => {
+  const bag = watchConsole(page);
+  await openStart(page, "light", { width: 1280, height: 800 });
+  const started = Date.now();
+  await page.goto("/");
+  await expect(page.locator("[data-slot='primary-content']")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "What are you making?" })).toBeVisible();
+  const elapsed = Date.now() - started;
+  process.stdout.write(`ttv measured ${elapsed}ms budget ${TTV_BUDGET_MS}ms\n`);
+  if (elapsed > TTV_BUDGET_MS) {
+    process.stdout.write(`::warning::time-to-value ${elapsed}ms exceeds warning budget ${TTV_BUDGET_MS}ms\n`);
+  }
+  expectClean(bag);
+});
+
+test("workspace journey: start, pick, canvas edit, decide, handoff, agent, reload", async ({ page, request }) => {
+  const bag = watchConsole(page);
+  await openStart(page, "light", { width: 1280, height: 800 });
+  await openHome(page);
+  await expect(page.getByRole("heading", { name: "What are you making?" })).toBeVisible();
+  await pickWebsite(page);
+  await addCanvasCard(page);
+  await hideProjects(page);
+  await answerAndDecide(page);
+  await reviewAndHandoff(page);
+  await runAgent(page);
+  await waitForSaved(page);
+  const disk = await request.get("/runner/workspace");
+  expect(disk.ok()).toBeTruthy();
+  const payload = (await disk.json()) as { snapshot?: { items?: { text?: string }[]; flow?: string } };
+  expect(payload.snapshot?.flow).toBe("handedOff");
+  expect(payload.snapshot?.items?.some((item) => item.text === CARD)).toBeTruthy();
+  await page.evaluate(() => {
+    sessionStorage.clear();
+    localStorage.removeItem("visualizer:projects:v1");
+    localStorage.removeItem("visualizer:current:v1");
+    localStorage.removeItem("visualizer:state:v1");
+  });
+  await page.reload();
+  await expect(page.locator("[data-lcv='preview']")).toBeVisible();
+  const restored = await request.get("/runner/workspace");
+  expect(restored.ok()).toBeTruthy();
+  const restoredBody = (await restored.json()) as {
+    snapshot?: { items?: { text?: string }[]; flow?: string; freehand?: { id: string }[] };
+  };
+  expect(restoredBody.snapshot?.flow).toBe("handedOff");
+  expect(restoredBody.snapshot?.items?.some((item) => item.text === CARD)).toBeTruthy();
+  expect(restoredBody.snapshot?.freehand?.length ?? 0).toBeGreaterThan(0);
+  await expect(page.getByRole("button", { name: "Freehand", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Freehand", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await expectNoHorizontalOverflow(page);
+  expectClean(bag);
+});
+
+test("keyboard path covers the journey pointer actions", async ({ page }) => {
+  const bag = watchConsole(page);
+  await openStart(page, "light", { width: 1280, height: 800 });
+  await backToStart(page);
+  await typeInto(page, "Describe the idea", IDEA);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-lcv='preview']")).toBeVisible();
+  await hideProjects(page);
+  await keyboardActivate(page, "Add a freehand sheet");
+  await typeInto(page, "Tell the board", "Keyboard card");
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("Keyboard card").first()).toBeVisible();
+  await keyboardActivate(page, "Questions");
+  const questions = page.getByRole("complementary", { name: "Questions" });
+  await expect(questions).toBeVisible();
+  await keyboardAnswer(page, "Who is it for?", "The public");
+  await keyboardAnswer(page, "What will it hold?", "Nothing yet");
+  await keyboardAnswer(page, "How will people reach it?", "A page");
+  await keyboardActivate(page, "Review", questions);
+  await expect(questions.getByRole("button", { name: "Hand off", exact: true })).toBeVisible();
+  await keyboardActivate(page, "Hand off", questions);
+  await expect(questions.getByRole("heading", { name: "Handed off" })).toBeVisible();
+  await keyboardActivate(page, "Local agent");
+  const runner = page.locator("[data-lcv='runner']");
+  await expect(runner).toBeVisible();
+  const startClaude = runner.getByRole("button", { name: "Start Claude", exact: true });
+  if (await startClaude.isVisible()) {
+    await startClaude.focus();
+    await page.keyboard.press("Enter");
+    await expect(runner.getByRole("status")).not.toHaveText("Pick an agent to work on this handoff.", {
+      timeout: 30_000,
+    });
+  }
+  await page.keyboard.press("Escape");
+  await expectNoHorizontalOverflow(page);
+  expectClean(bag);
+});
+
+for (const theme of ["light", "dark"] as const) {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 390, height: 844 },
+  ] as const) {
+    test(`open board axe ${theme} ${viewport.width}`, async ({ page }) => {
+      const bag = watchConsole(page);
+      await openStart(page, theme, { width: 1280, height: 800 });
+      await openHome(page);
+      await resumeOrPick(page);
+      await hideProjects(page);
+      await page.setViewportSize(viewport);
+      await expect(page.locator("[data-slot='primary-content']")).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await expectAxe(page);
+      expectClean(bag);
+    });
+  }
+}
+
+test("390 px walk answers, reviews, approves, and tweaks", async ({ page }) => {
+  const bag = watchConsole(page);
+  await openStart(page, "light", { width: 1280, height: 800 });
+  await backToStart(page);
+  await pickWebsite(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator("[data-surface-profile='mobile-companion']")).toBeVisible();
+  await page.getByRole("button", { name: "Questions" }).click();
+  const who = page.getByRole("radiogroup", { name: "Who is it for?" });
+  if ((await who.count()) > 0) await who.getByRole("radio", { name: "The public", exact: true }).click();
+  const hold = page.getByRole("radiogroup", { name: "What will it hold?" });
+  if ((await hold.count()) > 0) await hold.getByRole("radio", { name: "Nothing yet", exact: true }).click();
+  const reach = page.getByRole("radiogroup", { name: "How will people reach it?" });
+  if ((await reach.count()) > 0) await reach.getByRole("radio", { name: "A page", exact: true }).click();
+  const questions = page.getByRole("complementary", { name: "Questions" });
+  const review = questions.getByRole("button", { name: "Review", exact: true });
+  if (await review.isVisible()) await review.click();
+  const handoff = questions.getByRole("button", { name: "Hand off", exact: true });
+  if (await handoff.isVisible()) await handoff.click();
+  await page.getByRole("button", { name: "Notes" }).click();
+  await typeInto(page, "Tell the board", "Tweak the header");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Tweak the header").first()).toBeVisible();
+  await expectNoHorizontalOverflow(page);
+  expectClean(bag);
+});
+
+for (const width of [1280, 1920] as const) {
+  test(`desktop split at ${width} keeps the sidebar at least 320 px`, async ({ page }) => {
+    const bag = watchConsole(page);
+    await openStart(page, "light", { width, height: 900 });
+    await openHome(page);
+    await resumeOrPick(page);
+    await hideProjects(page);
+    await openQuestions(page);
+    const sidebar = page.getByRole("complementary", { name: "Questions" });
+    await expect(sidebar).toBeVisible();
+    const canvas = page.locator("[data-lcv='preview']");
+    const sideBox = await sidebar.boundingBox();
+    const canvasBox = await canvas.boundingBox();
+    expect(sideBox).not.toBeNull();
+    expect(canvasBox).not.toBeNull();
+    if (!sideBox || !canvasBox) return;
+    expect(sideBox.width).toBeGreaterThanOrEqual(320);
+    const split = canvasBox.width / (canvasBox.width + sideBox.width);
+    process.stdout.write(
+      `split ${width}: canvas ${canvasBox.width.toFixed(0)} sidebar ${sideBox.width.toFixed(0)} ratio ${split.toFixed(2)} target ${SPLIT_TARGET}\n`,
+    );
+    if (split < 0.55 || split > 0.72) {
+      process.stdout.write(
+        `::warning::split ${width} ratio ${split.toFixed(2)} is outside about 62/38; sidebar is ${sideBox.width.toFixed(0)} px\n`,
+      );
+    }
+    await expectNoHorizontalOverflow(page);
+    expectClean(bag);
+  });
+}

@@ -16,6 +16,10 @@ const FULL = {
   build_packages: "all",
   run_ui: true,
   run_elyx: true,
+  run_e2e: true,
+  run_cli_smoke: true,
+  run_handoff: true,
+  run_budget: true,
   liturgy_layers: ALL_LAYERS,
   run_check: true,
 };
@@ -28,6 +32,10 @@ function assertFull(scope) {
   assert.equal(scope.build_packages, FULL.build_packages);
   assert.equal(scope.run_ui, FULL.run_ui);
   assert.equal(scope.run_elyx, FULL.run_elyx);
+  assert.equal(scope.run_e2e, FULL.run_e2e);
+  assert.equal(scope.run_cli_smoke, FULL.run_cli_smoke);
+  assert.equal(scope.run_handoff, FULL.run_handoff);
+  assert.equal(scope.run_budget, FULL.run_budget);
   assert.equal(scope.liturgy_layers, FULL.liturgy_layers);
   assert.equal(scope.run_check, FULL.run_check);
 }
@@ -70,7 +78,7 @@ describe("ci-scope classifyFiles", () => {
       assert.equal(scope.reason.includes('"'), false);
       const output = toGithubOutput(scope);
       const lines = output.trimEnd().split("\n");
-      assert.equal(lines.length, 10);
+      assert.equal(lines.length, 14);
       assert.equal(
         lines.some((line) => line.startsWith("run_check=") && line !== "run_check=true"),
         false,
@@ -91,12 +99,16 @@ describe("ci-scope classifyFiles", () => {
       build_packages: "all",
       run_ui: true,
       run_elyx: true,
+      run_e2e: true,
+      run_cli_smoke: true,
+      run_handoff: true,
+      run_budget: true,
       liturgy_layers: ALL_LAYERS,
       run_check: true,
       reason: "fail-closed: unmatched (1 file(s))\nrun_check=false\nrun_docs=false\nliturgy_layers=",
     });
     const injectedLines = injected.trimEnd().split("\n");
-    assert.equal(injectedLines.length, 10);
+    assert.equal(injectedLines.length, 14);
     assert.equal(injectedLines.filter((line) => line.startsWith("run_check=")).length, 1);
     assert.equal(injectedLines.filter((line) => line.startsWith("run_docs=")).length, 1);
     assert.equal(injectedLines.filter((line) => line.startsWith("liturgy_layers=")).length, 1);
@@ -130,6 +142,10 @@ describe("ci-scope classifyFiles", () => {
     assert.equal(docs.run_build, false);
     assert.equal(docs.run_ui, false);
     assert.equal(docs.run_elyx, false);
+    assert.equal(docs.run_e2e, false);
+    assert.equal(docs.run_cli_smoke, false);
+    assert.equal(docs.run_handoff, false);
+    assert.equal(docs.run_budget, false);
     assert.equal(docs.liturgy_layers, "");
     assert.equal(docs.reason, "docs-only");
 
@@ -176,13 +192,17 @@ describe("ci-scope classifyFiles", () => {
     assert.equal(cli.run_build, true);
     assert.equal(cli.liturgy_layers, "");
     assert.equal(cli.run_ui, false);
+    assert.equal(cli.run_cli_smoke, true);
+    assert.equal(cli.run_e2e, false);
   });
 
   it("scopes apps/web, machines, surface files, and ui elyx paths", () => {
     const web = classifyFiles(["apps/web/src/App.tsx"]);
     assert.equal(web.test_packages, "@p10ns11y/web");
-    assert.equal(web.build_packages, "@p10ns11y/web");
     assert.equal(web.run_ui, true);
+    assert.equal(web.run_e2e, true);
+    assert.equal(web.run_budget, true);
+    assert.equal(web.build_packages, "all");
     assert.equal(web.liturgy_layers, "");
     assert.equal(web.run_elyx, false);
 
@@ -219,6 +239,20 @@ describe("ci-scope classifyFiles", () => {
     const oxlint = classifyFiles(["scripts/oxlint-ui-rules.mjs"]);
     assert.equal(oxlint.run_vp_check, true);
     assert.equal(oxlint.test_packages, "@p10ns11y/web");
+
+    const fixture = classifyFiles(["docs/handoff/fixtures/neutral.json"]);
+    assert.equal(fixture.reason, "scoped");
+    assert.equal(fixture.run_handoff, true);
+    assert.equal(fixture.run_docs, true);
+    assert.equal(fixture.run_check, true);
+
+    const smoke = classifyFiles(["scripts/smoke-cli.mjs"]);
+    assert.equal(smoke.run_cli_smoke, true);
+    assert.equal(smoke.run_build, true);
+
+    const budget = classifyFiles(["scripts/check-bundle-budget.mjs"]);
+    assert.equal(budget.run_budget, true);
+    assert.equal(budget.run_build, true);
   });
 
   it("unions scopes across mixed paths and keeps canonical layer order", () => {

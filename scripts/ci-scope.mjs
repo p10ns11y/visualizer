@@ -52,6 +52,10 @@ function emptyScope() {
     build_packages: "",
     run_ui: false,
     run_elyx: false,
+    run_e2e: false,
+    run_cli_smoke: false,
+    run_handoff: false,
+    run_budget: false,
     liturgy_layers: "",
     run_check: false,
     reason: "",
@@ -68,6 +72,10 @@ function fullScope(files, reason) {
     build_packages: "all",
     run_ui: true,
     run_elyx: true,
+    run_e2e: true,
+    run_cli_smoke: true,
+    run_handoff: true,
+    run_budget: true,
     liturgy_layers: ALL_LAYERS,
     run_check: true,
     reason,
@@ -111,6 +119,7 @@ function isLiturgyDocs(path) {
 
 function isDocsOnlyFile(path) {
   if (isInvariants(path) || isLiturgyDocs(path)) return false;
+  if (path.startsWith("docs/handoff/fixtures/")) return false;
   return isMarkdown(path) || isDocsTree(path);
 }
 
@@ -181,6 +190,7 @@ function classifyKnownFile(path, state) {
     addPackages(state.testPackages, ["@p10ns11y/runner", "@p10ns11y/visualizer", "@p10ns11y/web"]);
     state.runBuild = true;
     state.buildAll = true;
+    state.runCliSmoke = true;
     addLayers(state.layers, ["tdd", "pbt", "formal", "rc"]);
     if (path === "packages/runner/src/guard.ts") {
       addLayers(state.layers, ["mutate", "coverage", "crap"]);
@@ -193,6 +203,7 @@ function classifyKnownFile(path, state) {
     addPackages(state.testPackages, ["@p10ns11y/visualizer"]);
     state.runBuild = true;
     state.buildCli = true;
+    state.runCliSmoke = true;
     matched = true;
   }
 
@@ -201,7 +212,10 @@ function classifyKnownFile(path, state) {
     addPackages(state.testPackages, ["@p10ns11y/web"]);
     state.runBuild = true;
     state.buildWeb = true;
+    state.buildCli = true;
     state.runUi = true;
+    state.runE2e = true;
+    state.runBudget = true;
     if (path.endsWith("Machine.ts") || path.endsWith(".rules.json")) {
       addLayers(state.layers, ["formal"]);
     }
@@ -260,6 +274,37 @@ function classifyKnownFile(path, state) {
     matched = true;
   }
 
+  if (
+    path.startsWith("docs/handoff/fixtures/") ||
+    path === "scripts/verify-handoff-fixture.mjs" ||
+    path === "scripts/verify-handoff-fixture.test.mjs"
+  ) {
+    state.runDocs = path.startsWith("docs/");
+    state.runHandoff = true;
+    matched = true;
+  }
+
+  if (path === "scripts/smoke-cli.mjs") {
+    state.runCliSmoke = true;
+    state.runBuild = true;
+    state.buildCli = true;
+    matched = true;
+  }
+
+  if (path === "scripts/check-bundle-budget.mjs") {
+    state.runBudget = true;
+    state.runBuild = true;
+    state.buildWeb = true;
+    matched = true;
+  }
+
+  if (path === "apps/web/playwright.e2e.config.ts" || path === "apps/web/ui-check/journey.spec.ts") {
+    state.runE2e = true;
+    state.runBuild = true;
+    state.buildAll = true;
+    matched = true;
+  }
+
   return matched;
 }
 
@@ -287,6 +332,10 @@ export function classifyFiles(inputFiles, options = {}) {
     buildCli: false,
     runUi: false,
     runElyx: false,
+    runE2e: false,
+    runCliSmoke: false,
+    runHandoff: false,
+    runBudget: false,
     layers: new Set(),
     unmatched: [],
     failClosed: false,
@@ -312,7 +361,17 @@ export function classifyFiles(inputFiles, options = {}) {
   const testPackages = serializePackages(state.testPackages, state.testAll);
   const buildPackages = serializeBuild(state.buildAll, state.buildWeb, state.buildCli);
   const liturgyLayers = serializeLayers(state.layers);
-  const runCheck = Boolean(state.runVpCheck || testPackages || state.runBuild || state.runUi || state.runElyx);
+  const runCheck = Boolean(
+    state.runVpCheck ||
+    testPackages ||
+    state.runBuild ||
+    state.runUi ||
+    state.runElyx ||
+    state.runE2e ||
+    state.runCliSmoke ||
+    state.runHandoff ||
+    state.runBudget,
+  );
 
   return {
     run_docs: state.runDocs,
@@ -322,6 +381,10 @@ export function classifyFiles(inputFiles, options = {}) {
     build_packages: buildPackages,
     run_ui: state.runUi,
     run_elyx: state.runElyx,
+    run_e2e: state.runE2e,
+    run_cli_smoke: state.runCliSmoke,
+    run_handoff: state.runHandoff,
+    run_budget: state.runBudget,
     liturgy_layers: liturgyLayers,
     run_check: runCheck,
     reason: "scoped",
@@ -391,6 +454,10 @@ export function toGithubOutput(scope) {
     "build_packages",
     "run_ui",
     "run_elyx",
+    "run_e2e",
+    "run_cli_smoke",
+    "run_handoff",
+    "run_budget",
     "liturgy_layers",
     "run_check",
     "reason",

@@ -55,7 +55,7 @@ jobs:
 
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -116,12 +116,15 @@ jobs:
             pnpm exec vp test "${args[@]}"
           fi
       - name: Build
-        if: steps.scope.outputs.run_build == 'true'
+        if: steps.scope.outputs.run_build == 'true' || steps.scope.outputs.run_e2e == 'true' || steps.scope.outputs.run_cli_smoke == 'true' || steps.scope.outputs.run_budget == 'true'
         env:
           BUILD_PACKAGES: ${{ steps.scope.outputs.build_packages }}
+          RUN_E2E: ${{ steps.scope.outputs.run_e2e }}
+          RUN_CLI_SMOKE: ${{ steps.scope.outputs.run_cli_smoke }}
+          RUN_BUDGET: ${{ steps.scope.outputs.run_budget }}
         run: |
           pkgs="$BUILD_PACKAGES"
-          if [[ "$pkgs" == "all" || -z "$pkgs" ]]; then
+          if [[ "$RUN_E2E" == "true" || "$RUN_CLI_SMOKE" == "true" || "$RUN_BUDGET" == "true" || "$pkgs" == "all" || -z "$pkgs" ]]; then
             pnpm exec vp run build
           else
             IFS=',' read -ra names <<< "$pkgs"
@@ -129,21 +132,31 @@ jobs:
               pnpm --filter "$name" build
             done
           fi
+      - if: steps.scope.outputs.run_cli_smoke == 'true'
+        run: pnpm test:cli-smoke
+      - if: steps.scope.outputs.run_handoff == 'true'
+        run: pnpm test:handoff
+      - if: steps.scope.outputs.run_budget == 'true'
+        run: pnpm check:budget
       - id: playwright-version
-        if: steps.scope.outputs.run_ui == 'true'
+        if: steps.scope.outputs.run_ui == 'true' || steps.scope.outputs.run_e2e == 'true'
         run: echo "version=$(node scripts/playwright-lock-version.mjs)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: playwright-cache
-        if: steps.scope.outputs.run_ui == 'true'
+        if: steps.scope.outputs.run_ui == 'true' || steps.scope.outputs.run_e2e == 'true'
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}
-      - if: steps.scope.outputs.run_ui == 'true' && steps.playwright-cache.outputs.cache-hit == 'true'
+      - if: (steps.scope.outputs.run_ui == 'true' || steps.scope.outputs.run_e2e == 'true') && steps.playwright-cache.outputs.cache-hit == 'true'
         run: pnpm --filter @p10ns11y/web exec playwright install-deps chromium
-      - if: steps.scope.outputs.run_ui == 'true' && steps.playwright-cache.outputs.cache-hit != 'true'
+      - if: (steps.scope.outputs.run_ui == 'true' || steps.scope.outputs.run_e2e == 'true') && steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @p10ns11y/web exec playwright install --with-deps chromium
       - if: steps.scope.outputs.run_ui == 'true'
         run: pnpm check:ui
+        env:
+          TZ: UTC
+      - if: steps.scope.outputs.run_e2e == 'true'
+        run: pnpm test:e2e
         env:
           TZ: UTC
       - if: steps.scope.outputs.run_elyx == 'true'
