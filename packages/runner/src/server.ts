@@ -1,5 +1,6 @@
 import { createReadStream, existsSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { resolve } from "node:path";
 import { admitJson, replyPrompt, routeSurfaceAction, admitAction } from "@p10ns11y/sdk";
 import { z } from "zod";
 import { MODES, type Adapter, type Mode, type PromptImage } from "./adapter";
@@ -22,6 +23,7 @@ import { coordinatorMachine } from "./coordinatorMachine";
 import { ElyxAdapter, ElyxError, type ElyxOptions } from "./elyx";
 import { classify, tieBreakFromEnv, type TieBreak } from "./decision";
 import { APPROVAL_KINDS } from "./events";
+import { createWorkspaceFolder, resolveWorkspaceDir, resolveWorkspaceRoot } from "./cwd";
 import { checkRequest } from "./guard";
 import { MAX_UI_EDITS, Runner, type LogEntry } from "./runner";
 import {
@@ -217,7 +219,18 @@ export type RunnerCatalog = {
   voice?: RunnerVoiceBackend;
   tieBreak?: TieBreak;
   store?: StoreOptions;
+  workspace?: {
+    cwd?: string;
+    root?: string;
+    agentsFor?: (cwd: string) => Record<string, AdapterFactory>;
+  };
 };
+
+const SelectTarget = z.object({ path: z.string().min(1) });
+const CreateTarget = z.object({
+  name: z.string().min(1),
+  parent: z.string().min(1).optional(),
+});
 
 const IDLE_MS = 10 * 60 * 1000;
 
@@ -238,6 +251,11 @@ export function createRunnerRoutes(
   let threadId = "";
   let runId = "pending";
   let threads = 0;
+  const rooted = resolveWorkspaceRoot(catalog.workspace?.root ?? catalog.workspace?.cwd ?? process.cwd());
+  const workspaceRoot = rooted.ok ? rooted.cwd : resolve(process.cwd());
+  const started = resolveWorkspaceDir(catalog.workspace?.cwd ?? workspaceRoot, workspaceRoot);
+  let workspaceCwd = started.ok ? started.cwd : workspaceRoot;
+  let activeAgents = agents;
   let idle: ReturnType<typeof setTimeout> | undefined;
   const idleMs = catalog.idleMs ?? IDLE_MS;
   const streams = new Set<ServerResponse>();
@@ -402,8 +420,8 @@ export function createRunnerRoutes(
   async function startRun(body: unknown): Promise<[number, unknown]> {
     const input = Start.safeParse(body);
     if (!input.success) return [400, { error: "agent is required" }];
-    const factory = agents[input.data.agent];
-    if (!factory) return [404, { error: `No agent named ${input.data.agent}`, agents: Object.keys(agents) }];
+    const factory = activeAgents[input.data.agent];
+    if (!factory) return [404, { error: `No agent named ${input.data.agent}`, agents: Object.keys(activeAgents) }];
     await haltCurrent();
     coordinator.send({ type: "START" });
     const next = new Runner(factory(), { mode: input.data.mode as Mode | undefined, log, tieBreak });
@@ -643,6 +661,10 @@ export function createRunnerRoutes(
         send(response, 200, readWorkspace(store));
         return true;
       }
+      if (request.method === "GET" && path === "/runner/workspace/target") {
+        send(response, 200, { cwd: workspaceCwd, root: workspaceRoot });
+        return true;
+      }
       if (request.method === "GET" && path.startsWith("/runner/examples/")) {
         const key = path.slice("/runner/examples/".length);
         const file = isExampleKey(key) ? exampleAppFile(key, store) : undefined;
@@ -658,7 +680,7 @@ export function createRunnerRoutes(
         return true;
       }
       if (request.method === "GET" && path === "/runner/agents") {
-        const listed = listedAgents(Object.keys(agents));
+        const listed = listedAgents(Object.keys(activeAgents));
         send(response, 200, { agents: listed, harnesses: (await catalog.harnesses?.()) ?? [] });
         return true;
       }
@@ -783,6 +805,46 @@ export function createRunnerRoutes(
         body = JSON.parse(text || "{}");
       } catch (error) {
         send(response, 400, { error: parseFailure(error) });
+        return true;
+      }
+      if (path === "/runner/workspace/target" || path === "/runner/workspace/target/create") {
+        if (runner && runner.session.status === "running") {
+          send(response, 409, { error: "Stop the current run before changing the workspace folder." });
+          return true;
+        }
+        if (path === "/runner/workspace/target") {
+          const input = SelectTarget.safeParse(body);
+          if (!input.success) {
+            send(response, 400, { error: "path is required" });
+            return true;
+          }
+          const selected = resolveWorkspaceDir(input.data.path, workspaceRoot);
+          if (!selected.ok) {
+            send(response, 400, { error: selected.error });
+            return true;
+          }
+          workspaceCwd = selected.cwd;
+          if (catalog.workspace?.agentsFor) activeAgents = catalog.workspace.agentsFor(workspaceCwd);
+          send(response, 200, { cwd: workspaceCwd, root: workspaceRoot });
+          return true;
+        }
+        const createdInput = CreateTarget.safeParse(body);
+        if (!createdInput.success) {
+          send(response, 400, { error: "name is required" });
+          return true;
+        }
+        const created = createWorkspaceFolder(
+          createdInput.data.parent ?? workspaceCwd,
+          createdInput.data.name,
+          workspaceRoot,
+        );
+        if (!created.ok) {
+          send(response, 400, { error: created.error });
+          return true;
+        }
+        workspaceCwd = created.cwd;
+        if (catalog.workspace?.agentsFor) activeAgents = catalog.workspace.agentsFor(workspaceCwd);
+        send(response, 200, { cwd: workspaceCwd, root: workspaceRoot });
         return true;
       }
       if (path === "/runner/workspace/forget") {

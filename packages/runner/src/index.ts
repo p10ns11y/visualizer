@@ -1,4 +1,13 @@
-export { AcpAdapter, ACP_AGENTS, type AcpAgent } from "./acp";
+export { AcpAdapter, ACP_AGENTS, type AcpAdapterOptions, type AcpAgent, type McpEnvVar, type McpServer } from "./acp";
+export {
+  createWorkspaceFolder,
+  isInsideRoot,
+  resolveWorkspaceDir,
+  resolveWorkspaceRoot,
+  type CwdErr,
+  type CwdOk,
+  type CwdResult,
+} from "./cwd";
 export { createAcpTranslator } from "./acp-translate";
 export { MODES, type Adapter, type Capabilities, type Mode, type Sink } from "./adapter";
 export { APPROVAL_KINDS, parseEvent, type AgUiEvent, type ApprovalKind, type Decision } from "./events";
