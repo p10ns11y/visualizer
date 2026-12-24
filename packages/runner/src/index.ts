@@ -54,6 +54,27 @@ export {
 } from "./elyx";
 export { checkRequest, loopbackOrigins, type RequestFacts, type Verdict } from "./guard";
 export {
+  MCP_PROPOSAL_BYTE_CAP,
+  createRunnerToken,
+  parseLoopbackRunnerUrl,
+  readBearer,
+  tokensEqual,
+} from "./mcp-bridge";
+export {
+  RUN_ARTIFACT_CAP,
+  contentTypeFor,
+  isArtifactName,
+  isRunId,
+  listRuns,
+  readRun,
+  readRunArtifact,
+  runsRoot,
+  writeRunArtifact,
+  type ArtifactRead,
+  type RunRecord,
+  type RunsOptions,
+} from "./runs";
+export {
   HARNESS_IDS,
   HARNESS_TARGETS,
   MACHINE_ALIASES,

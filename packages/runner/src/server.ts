@@ -1,7 +1,16 @@
 import { createReadStream, existsSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { resolve } from "node:path";
-import { admitJson, replyPrompt, routeSurfaceAction, admitAction } from "@p10ns11y/sdk";
+import {
+  admitAction,
+  admitJson,
+  emptySnapshot,
+  parseOp,
+  pendingAgentProposal,
+  replyPrompt,
+  routeSurfaceAction,
+  type AgentProposal,
+} from "@p10ns11y/sdk";
 import { z } from "zod";
 import { MODES, type Adapter, type Mode, type PromptImage } from "./adapter";
 import { toAgUi, type AgUiFrame } from "./agui";
@@ -25,7 +34,17 @@ import { classify, tieBreakFromEnv, type TieBreak } from "./decision";
 import { APPROVAL_KINDS } from "./events";
 import { createWorkspaceFolder, resolveWorkspaceDir, resolveWorkspaceRoot } from "./cwd";
 import { checkRequest } from "./guard";
+import { MCP_PROPOSAL_BYTE_CAP, createRunnerToken, readBearer, tokensEqual } from "./mcp-bridge";
 import { MAX_UI_EDITS, Runner, type LogEntry } from "./runner";
+import {
+  isArtifactName,
+  isRunId,
+  listRuns,
+  readRun,
+  readRunArtifact,
+  writeRunArtifact,
+  type RunsOptions,
+} from "./runs";
 import {
   admitForget,
   admitProjectWrite,
@@ -208,6 +227,7 @@ export type RunnerRoutes = {
   close(): Promise<void>;
   flushed(): Promise<void>;
   readonly runner: Runner | undefined;
+  readonly mcpToken: string;
 };
 
 export type RunnerCatalog = {
@@ -219,6 +239,8 @@ export type RunnerCatalog = {
   voice?: RunnerVoiceBackend;
   tieBreak?: TieBreak;
   store?: StoreOptions;
+  runs?: RunsOptions;
+  mcpToken?: string;
   workspace?: {
     cwd?: string;
     root?: string;
@@ -265,6 +287,9 @@ export function createRunnerRoutes(
   const tieBreak = catalog.tieBreak ?? tieBreakFromEnv();
   const store = catalog.store ?? {};
   ensureStore(store);
+  const runs = catalog.runs ?? { dataDir: store.dataDir, env: store.env, home: store.home };
+  const mcpToken = catalog.mcpToken ?? createRunnerToken();
+  const proposals: AgentProposal[] = [];
   const coordinator = createActor(coordinatorMachine).start();
   let chain = Promise.resolve();
   const serialize = <T>(work: () => Promise<T>): Promise<T> => {
@@ -439,6 +464,12 @@ export function createRunnerRoutes(
     runner = next;
     threadId = thread;
     agent = input.data.agent;
+    writeRunArtifact(
+      thread,
+      "run.json",
+      JSON.stringify({ id: thread, agent: input.data.agent, at: new Date().toISOString() }),
+      runs,
+    );
     try {
       await next.start();
     } catch (error) {
@@ -563,9 +594,30 @@ export function createRunnerRoutes(
     }
   }
 
+  function tokenOk(request: IncomingMessage): boolean {
+    const given = readBearer(headerValue(request.headers.authorization));
+    return typeof given === "string" && tokensEqual(given, mcpToken);
+  }
+
+  function liveSnapshot() {
+    return readWorkspace(store).snapshot ?? emptySnapshot();
+  }
+
+  function artifactHeaders(contentType: string): Record<string, string> {
+    return {
+      "content-type": contentType,
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "content-security-policy": "sandbox allow-scripts",
+    };
+  }
+
   return {
     get runner() {
       return runner;
+    },
+    get mcpToken() {
+      return mcpToken;
     },
     async handle(request, response, path) {
       const isRunnerPath = path.startsWith("/runner/");
@@ -659,6 +711,53 @@ export function createRunnerRoutes(
       }
       if (request.method === "GET" && path === "/runner/workspace") {
         send(response, 200, readWorkspace(store));
+        return true;
+      }
+      if (request.method === "GET" && path === "/runner/runs") {
+        send(response, 200, { runs: listRuns(runs) });
+        return true;
+      }
+      if (request.method === "GET" && path.startsWith("/runner/runs/")) {
+        const rest = path.slice("/runner/runs/".length);
+        const artifactAt = rest.indexOf("/artifacts/");
+        if (artifactAt === -1) {
+          if (!isRunId(rest)) {
+            send(response, 400, { error: "run id is invalid" });
+            return true;
+          }
+          const found = readRun(rest, runs);
+          if (!found) {
+            send(response, 404, { error: "No run" });
+            return true;
+          }
+          send(response, 200, found);
+          return true;
+        }
+        const runId = rest.slice(0, artifactAt);
+        const name = rest.slice(artifactAt + "/artifacts/".length);
+        if (!isRunId(runId) || !isArtifactName(name) || name.includes("/")) {
+          send(response, 400, { error: "run artifact path is invalid" });
+          return true;
+        }
+        const artifact = readRunArtifact(runId, name, runs);
+        if (!artifact) {
+          send(response, 404, { error: "No artifact" });
+          return true;
+        }
+        response.writeHead(200, artifactHeaders(artifact.contentType));
+        response.end(artifact.bytes);
+        return true;
+      }
+      if (request.method === "GET" && path === "/runner/mcp/proposals") {
+        send(response, 200, { proposals: proposals.filter((row) => row.status === "pending") });
+        return true;
+      }
+      if (request.method === "GET" && path === "/runner/mcp/board") {
+        if (!tokenOk(request)) {
+          send(response, 401, { error: "runner token is required" });
+          return true;
+        }
+        send(response, 200, { snapshot: liveSnapshot() });
         return true;
       }
       if (request.method === "GET" && path === "/runner/workspace/target") {
@@ -771,6 +870,51 @@ export function createRunnerRoutes(
         bytes = await readBytes(request);
       } catch (error) {
         send(response, 400, { error: readFailure(error) });
+        return true;
+      }
+      if (path === "/runner/mcp/proposal") {
+        if (!tokenOk(request)) {
+          send(response, 401, { error: "runner token is required" });
+          return true;
+        }
+        if (bytes.byteLength > MCP_PROPOSAL_BYTE_CAP) {
+          send(response, 400, { error: "proposal is over the size cap" });
+          return true;
+        }
+        let proposalBody: unknown;
+        try {
+          proposalBody = JSON.parse(Buffer.from(bytes).toString("utf8") || "{}");
+        } catch (error) {
+          send(response, 400, { error: parseFailure(error) });
+          return true;
+        }
+        const input =
+          typeof proposalBody === "object" && proposalBody !== null
+            ? (proposalBody as { name?: unknown; arguments?: unknown })
+            : {};
+        const name = typeof input.name === "string" ? input.name : "";
+        const parsed = parseOp(name, input.arguments ?? {});
+        if (!parsed.ok) {
+          send(response, 400, { error: parsed.error });
+          return true;
+        }
+        const before = liveSnapshot();
+        const proposal = pendingAgentProposal(
+          `p${proposals.length + 1}`,
+          parsed.call.name,
+          parsed.call.input as Record<string, unknown>,
+        );
+        proposals.push(proposal);
+        const runKey = isRunId(threadId) ? threadId : "board";
+        writeRunArtifact(runKey, `proposal-${proposal.id}.json`, JSON.stringify(proposal), runs);
+        broadcast({ type: "CUSTOM", name: "mcp_proposal", value: proposal }, stateFrame());
+        const after = liveSnapshot();
+        send(response, 200, {
+          ok: true,
+          pending: true,
+          proposal,
+          snapshotUnchanged: JSON.stringify(before) === JSON.stringify(after),
+        });
         return true;
       }
       if (path === "/runner/action") {

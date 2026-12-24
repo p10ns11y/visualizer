@@ -8,6 +8,7 @@ import {
   parseOp,
   type Snapshot,
 } from "@p10ns11y/sdk";
+import { MCP_PROPOSAL_BYTE_CAP, parseLoopbackRunnerUrl } from "@p10ns11y/runner";
 
 type Id = string | number | null;
 type Reply = { jsonrpc: "2.0"; id: Id; result?: unknown; error?: { code: number; message: string } };
@@ -148,4 +149,85 @@ function call(state: Snapshot, id: Id, params: Request["params"]): McpTurn {
 
 export function freshState(): Snapshot {
   return emptySnapshot();
+}
+
+export type RunnerBridge = { url: URL; token: string };
+
+export function readRunnerBridge(env: NodeJS.ProcessEnv = process.env): RunnerBridge | { error: string } | undefined {
+  const urlRaw = env.VISUALIZER_RUNNER_URL;
+  const token = env.VISUALIZER_RUNNER_TOKEN;
+  if (!urlRaw && !token) return undefined;
+  if (!urlRaw || !token) return { error: "runner bridge is incomplete" };
+  const url = parseLoopbackRunnerUrl(urlRaw);
+  if (!url) return { error: "runner url must be http://127.0.0.1" };
+  if (token.length < 16) return { error: "runner token is invalid" };
+  return { url, token };
+}
+
+async function runnerFetch(
+  bridge: RunnerBridge,
+  path: string,
+  init: { method: string; body?: string },
+): Promise<{ status: number; json: unknown }> {
+  const target = new URL(path, bridge.url);
+  if (target.hostname !== "127.0.0.1" || target.protocol !== "http:") {
+    return { status: 400, json: { error: "runner url must be http://127.0.0.1" } };
+  }
+  const headers: Record<string, string> = { authorization: `Bearer ${bridge.token}` };
+  if (init.body !== undefined) headers["content-type"] = "application/json";
+  const response = await fetch(target, { method: init.method, headers, body: init.body });
+  const textBody = await response.text();
+  try {
+    return { status: response.status, json: JSON.parse(textBody) as unknown };
+  } catch {
+    return { status: response.status, json: { error: "runner reply was not JSON" } };
+  }
+}
+
+async function liveCall(bridge: RunnerBridge, state: Snapshot, id: Id, params: Request["params"]): Promise<McpTurn> {
+  const name = typeof params?.name === "string" ? params.name : "";
+  if (name === HANDOFF_TOOL.name) {
+    const reply = await runnerFetch(bridge, "/runner/mcp/board", { method: "GET" });
+    if (reply.status !== 200) {
+      return { state, reply: text(id, { ok: false, error: "RUNNER_UNAVAILABLE" }, true) };
+    }
+    const snapshot = (reply.json as { snapshot?: Snapshot }).snapshot ?? state;
+    const { handoff, open } = handoffOf(snapshot);
+    return { state: snapshot, reply: text(id, { handoff, open }) };
+  }
+  if (name === ROUTE_DECISION_TOOL.name) return call(state, id, params);
+  const parsed = parseOp(name, params?.arguments ?? {});
+  if (!parsed.ok) return { state, reply: fail(id, INVALID_PARAMS, parsed.error) };
+  const body = JSON.stringify({ name: parsed.call.name, arguments: parsed.call.input });
+  if (Buffer.byteLength(body) > MCP_PROPOSAL_BYTE_CAP) {
+    return { state, reply: text(id, { ok: false, error: "PAYLOAD_TOO_LARGE" }, true) };
+  }
+  const posted = await runnerFetch(bridge, "/runner/mcp/proposal", { method: "POST", body });
+  if (posted.status === 401) return { state, reply: text(id, { ok: false, error: "RUNNER_TOKEN" }, true) };
+  if (posted.status !== 200) {
+    const error = (posted.json as { error?: string }).error ?? "proposal was rejected";
+    return { state, reply: text(id, { ok: false, error }, true) };
+  }
+  return {
+    state,
+    reply: text(id, { ok: true, pending: true, proposal: (posted.json as { proposal?: unknown }).proposal }),
+  };
+}
+
+export async function mcpLineLive(bridge: RunnerBridge, state: Snapshot, line: string): Promise<McpTurn> {
+  if (!line.trim()) return { state };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(line);
+  } catch {
+    return { state, reply: fail(null, PARSE_ERROR, "Parse error") };
+  }
+  const request = readRequest(raw);
+  if (!request) return { state, reply: fail(null, INVALID_REQUEST, "Invalid Request") };
+  if (request.method !== "tools/call") {
+    const turn = dispatch(state, request);
+    return request.id === undefined ? { state: turn.state } : turn;
+  }
+  const turn = await liveCall(bridge, state, request.id ?? null, request.params);
+  return request.id === undefined ? { state: turn.state } : turn;
 }
