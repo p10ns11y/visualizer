@@ -76,7 +76,7 @@ describe("runner routes on loopback", () => {
 
   beforeAll(async () => {
     routes = createRunnerRoutes({
-      replay: () => new ReplayAdapter([...ACP_SESSION]),
+      grok: () => new ReplayAdapter([...ACP_SESSION]),
       gemini: () => new ReplayAdapter([...ACP_SESSION]),
     });
     server = createServer(async (req, res) => {
@@ -117,7 +117,7 @@ describe("runner routes on loopback", () => {
     });
     stream.on("data", (chunk: Buffer) => frames.push(chunk.toString()));
 
-    expect((await call(port, "POST", "/runner/start", { agent: "replay" })).status).toBe(200);
+    expect((await call(port, "POST", "/runner/start", { agent: "grok" })).status).toBe(200);
     expect((await call(port, "POST", "/runner/prompt", { text: "tidy the readme" })).status).toBe(202);
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(routes.runner?.session.approvals[0]?.state).toBe("pending");
@@ -161,7 +161,7 @@ describe("runner routes on loopback", () => {
     expect(names).not.toContain("EVENT");
     // Standard AG-UI fields, so a stock AG-UI client can attach.
     const started = events.find((event) => event.type === "RUN_STARTED");
-    expect(started).toMatchObject({ threadId: "replay-1", runId: expect.any(String) });
+    expect(started).toMatchObject({ threadId: "grok-1", runId: expect.any(String) });
     expect(events.find((event) => event.type === "TOOL_CALL_START")).toMatchObject({
       toolCallId: expect.any(String),
       toolCallName: expect.any(String),
@@ -170,7 +170,7 @@ describe("runner routes on loopback", () => {
     expect(names.filter((name) => name !== "STATE_SNAPSHOT").at(-1)).toBe("RUN_FINISHED");
     expect(events.at(-1)).toMatchObject({
       type: "STATE_SNAPSHOT",
-      snapshot: { agent: "replay", session: { status: "finished" } },
+      snapshot: { agent: "grok", session: { status: "finished" } },
     });
   });
 
@@ -185,8 +185,8 @@ describe("runner routes on loopback", () => {
   });
 
   it("names the agent so the page can run it again", async () => {
-    const started = await call(port, "POST", "/runner/start", { agent: "replay" });
-    expect(JSON.parse(started.body)).toMatchObject({ agent: "replay", session: { status: "idle" } });
+    const started = await call(port, "POST", "/runner/start", { agent: "grok" });
+    expect(JSON.parse(started.body)).toMatchObject({ agent: "grok", session: { status: "idle" } });
     expect((await call(port, "POST", "/runner/mode", { mode: "supervised" })).status).toBe(200);
   });
 
@@ -195,7 +195,7 @@ describe("runner routes on loopback", () => {
       port,
       "POST",
       "/runner/start",
-      { agent: "replay" },
+      { agent: "grok" },
       { origin: "https://evil.example", "content-type": "text/plain" },
     );
     expect(reply.status).toBe(403);
@@ -203,14 +203,14 @@ describe("runner routes on loopback", () => {
 
   it("lists gemini with no unfixed note", async () => {
     const listing = createRunnerRoutes(
-      { replay: () => new ReplayAdapter([...ACP_SESSION]), gemini: () => new ReplayAdapter([...ACP_SESSION]) },
+      { grok: () => new ReplayAdapter([...ACP_SESSION]), gemini: () => new ReplayAdapter([...ACP_SESSION]) },
       () => {},
       { harnesses: () => harnessCards({ command: (name) => name === "gemini", signIn: async () => "signed-out" }) },
     );
     const reply = response();
     await listing.handle(request("GET"), reply.res, "/runner/agents");
     const body = JSON.parse(reply.reply.body);
-    expect(body.agents).toEqual(["replay", "gemini"]);
+    expect(body.agents).toEqual(["grok", "gemini"]);
     expect(body).not.toHaveProperty("unfixed");
     expect(body.harnesses.map((card: { id: string; reach: string }) => [card.id, card.reach])).toContainEqual([
       "gemini-4-neon",
@@ -221,7 +221,6 @@ describe("runner routes on loopback", () => {
 
   it("lists grok first and keeps the rest in their current order", async () => {
     const listing = createRunnerRoutes({
-      replay: () => new ReplayAdapter([...ACP_SESSION]),
       claude: () => new ReplayAdapter([...ACP_SESSION]),
       grok: () => new ReplayAdapter([...ACP_SESSION]),
       gemini: () => new ReplayAdapter([...ACP_SESSION]),
@@ -229,12 +228,12 @@ describe("runner routes on loopback", () => {
     });
     const reply = response();
     await listing.handle(request("GET"), reply.res, "/runner/agents");
-    expect(JSON.parse(reply.reply.body).agents).toEqual(["grok", "replay", "claude", "gemini"]);
+    expect(JSON.parse(reply.reply.body).agents).toEqual(["grok", "claude", "gemini"]);
     await listing.close();
   });
 
   it("keeps grok first for every insertion order, and drops harness ids", () => {
-    const pool = ["replay", "claude", "grok", "gemini", ...HARNESS_IDS];
+    const pool = ["claude", "grok", "gemini", ...HARNESS_IDS];
     fc.assert(
       fc.property(fc.shuffledSubarray(pool, { minLength: 0 }), (names) => {
         const listed = listedAgents(names);
@@ -262,18 +261,18 @@ describe("runner routes on loopback", () => {
 
 describe("runner handle request checks", () => {
   it("accepts a valid loopback read and write", async () => {
-    const routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) });
+    const routes = createRunnerRoutes({ grok: () => new ReplayAdapter([...ACP_SESSION]) });
     const listed = response();
     await routes.handle(request("GET"), listed.res, "/runner/agents");
     expect(listed.reply.status).toBe(200);
     const started = response();
-    await routes.handle(request("POST", { agent: "replay" }), started.res, "/runner/start");
+    await routes.handle(request("POST", { agent: "grok" }), started.res, "/runner/start");
     expect(started.reply.status).toBe(200);
     await routes.close();
   });
 
   it("rejects a foreign host, a foreign origin, and a non-JSON write", async () => {
-    const routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) });
+    const routes = createRunnerRoutes({ grok: () => new ReplayAdapter([...ACP_SESSION]) });
     const host = response();
     await routes.handle(request("GET", undefined, { host: "evil.example:4317" }), host.res, "/runner/agents");
     expect(host.reply.status).toBe(421);
@@ -281,7 +280,7 @@ describe("runner handle request checks", () => {
 
     const origin = response();
     await routes.handle(
-      request("POST", { agent: "replay" }, { origin: "https://evil.example" }),
+      request("POST", { agent: "grok" }, { origin: "https://evil.example" }),
       origin.res,
       "/runner/start",
     );
@@ -290,7 +289,7 @@ describe("runner handle request checks", () => {
 
     const type = response();
     await routes.handle(
-      request("POST", { agent: "replay" }, { "content-type": "text/plain" }),
+      request("POST", { agent: "grok" }, { "content-type": "text/plain" }),
       type.res,
       "/runner/start",
     );
@@ -301,7 +300,7 @@ describe("runner handle request checks", () => {
   });
 
   it("returns 400 for a malformed JSON payload", async () => {
-    const routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) });
+    const routes = createRunnerRoutes({ grok: () => new ReplayAdapter([...ACP_SESSION]) });
     const reply = response();
     await routes.handle(rawRequest("POST", "<<<"), reply.res, "/runner/start");
     expect(reply.reply.status).toBe(400);
@@ -318,7 +317,7 @@ describe("runner routes enforce request checks on the socket", () => {
 
   beforeAll(async () => {
     routes = createRunnerRoutes({
-      replay: () => new ReplayAdapter([...ACP_SESSION]),
+      grok: () => new ReplayAdapter([...ACP_SESSION]),
     });
     server = createServer(async (req, res) => {
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
@@ -367,7 +366,7 @@ describe("runner routes enforce request checks on the socket", () => {
   it("accepts a valid loopback request", async () => {
     const listed = await raw("GET", "/runner/agents", undefined);
     expect(listed.status).toBe(200);
-    const started = await raw("POST", "/runner/start", Buffer.from(JSON.stringify({ agent: "replay" })));
+    const started = await raw("POST", "/runner/start", Buffer.from(JSON.stringify({ agent: "grok" })));
     expect(started.status).toBe(200);
   });
 
@@ -376,7 +375,7 @@ describe("runner routes enforce request checks on the socket", () => {
     expect(host.status).toBe(421);
     expect(JSON.parse(host.body)).toEqual({ error: "host is not this loopback server" });
 
-    const origin = await raw("POST", "/runner/start", Buffer.from(JSON.stringify({ agent: "replay" })), {
+    const origin = await raw("POST", "/runner/start", Buffer.from(JSON.stringify({ agent: "grok" })), {
       origin: "https://evil.example",
     });
     expect(origin.status).toBe(403);
@@ -396,7 +395,7 @@ describe("runner routes enforce request checks on the socket", () => {
   });
 
   it("sends a supervised permission through the catalog tie-break before the panel waits", async () => {
-    const routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) }, () => {}, {
+    const routes = createRunnerRoutes({ grok: () => new ReplayAdapter([...ACP_SESSION]) }, () => {}, {
       tieBreak: {
         async decide() {
           return { verdict: "allow", confidence: 0.91 };
@@ -404,7 +403,7 @@ describe("runner routes enforce request checks on the socket", () => {
       },
     });
     const started = response();
-    await routes.handle(request("POST", { agent: "replay" }), started.res, "/runner/start");
+    await routes.handle(request("POST", { agent: "grok" }), started.res, "/runner/start");
     expect(started.reply.status).toBe(200);
     const prompted = response();
     await routes.handle(request("POST", { text: "tidy the readme" }), prompted.res, "/runner/prompt");
@@ -423,9 +422,7 @@ describe("runner routes enforce request checks on the socket", () => {
 describe("answer admit", () => {
   it("drops a bad answer, logs runner.rejected, and leaves the pending request", async () => {
     const log: { msg: string }[] = [];
-    const routes = createRunnerRoutes({ replay: () => new ReplayAdapter([...ACP_SESSION]) }, (entry) =>
-      log.push(entry),
-    );
+    const routes = createRunnerRoutes({ grok: () => new ReplayAdapter([...ACP_SESSION]) }, (entry) => log.push(entry));
     const server = createServer(async (req, res) => {
       const verdict = checkRequest(
         {
@@ -447,7 +444,7 @@ describe("answer admit", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const local = (server.address() as AddressInfo).port;
     try {
-      expect((await call(local, "POST", "/runner/start", { agent: "replay" })).status).toBe(200);
+      expect((await call(local, "POST", "/runner/start", { agent: "grok" })).status).toBe(200);
       expect((await call(local, "POST", "/runner/prompt", { text: "tidy" })).status).toBe(202);
       const start = Date.now();
       while (routes.runner?.session.approvals[0]?.state !== "pending") {

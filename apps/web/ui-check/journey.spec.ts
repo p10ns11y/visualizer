@@ -183,10 +183,10 @@ async function startInstalledHarness(page: Page, runner: Locator, keyboard = fal
   expect(startReply.status(), await startReply.text()).toBeLessThan(400);
 }
 
-async function promptReplay(page: Page, runner: Locator) {
+async function promptAgent(page: Page, runner: Locator) {
   const prompt = runner.getByRole("textbox", { name: "Prompt" });
   if (!(await prompt.isVisible())) return;
-  await prompt.fill("Replay the bakery handoff");
+  await prompt.fill("Read the bakery handoff");
   const prompted = page.waitForResponse(
     (response) => response.url().includes("/runner/prompt") && response.request().method() === "POST",
   );
@@ -202,7 +202,7 @@ async function runAgent(page: Page, keyboard = false) {
   const runner = await openRunner(page);
   await startInstalledHarness(page, runner, keyboard);
   await expectLiveSession(runner);
-  await promptReplay(page, runner);
+  await promptAgent(page, runner);
   await expectLiveSession(runner);
 }
 

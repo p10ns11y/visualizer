@@ -14,12 +14,10 @@ type RunnerModule = {
     grok: { label: string; command: string; args: readonly string[] };
     gemini: { label: string; command: string; args: readonly string[] };
   };
-  ACP_SESSION: unknown[];
   AcpAdapter: new (
     agent: { label: string; command: string; args: readonly string[] },
     cwd: string,
   ) => ReturnType<AdapterFactory>;
-  ReplayAdapter: new (script: unknown[]) => ReturnType<AdapterFactory>;
   checkRequest: (
     facts: { method: string; host?: string; origin?: string; fetchSite?: string; contentType?: string },
     port: number,
@@ -49,7 +47,6 @@ function runnerDev() {
       const repoRoot = path.resolve(import.meta.dirname, "../..");
       const routes = runner.createRunnerRoutes(
         {
-          replay: () => new runner.ReplayAdapter([...runner.ACP_SESSION]),
           claude: () => new runner.AcpAdapter(runner.ACP_AGENTS.claude, repoRoot),
           grok: () => new runner.AcpAdapter(runner.ACP_AGENTS.grok, repoRoot),
           gemini: () => new runner.AcpAdapter(runner.ACP_AGENTS.gemini, repoRoot),

@@ -14,7 +14,7 @@ export class ReplayAdapter implements Adapter {
 
   constructor(
     script: unknown[],
-    capabilities: Capabilities = { label: "Replay", modes: ["supervised", "autoEdits", "full"] },
+    capabilities: Capabilities = { label: "Fixture", modes: ["supervised", "autoEdits", "full"] },
   ) {
     this.#script = script;
     this.capabilities = capabilities;

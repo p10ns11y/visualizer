@@ -196,7 +196,7 @@ describe("Wave 3b live UI", () => {
 
   it("keeps concurrent onDataModel updates for distinct surfaces", async () => {
     const frames: { onmessage?: (message: { data: string }) => void }[] = [];
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay"] }) }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["grok"] }) }));
     vi.stubGlobal(
       "EventSource",
       class {
@@ -223,7 +223,7 @@ describe("Wave 3b live UI", () => {
       );
     }
     render(<Harness />);
-    await screen.findByRole("button", { name: "Start Replay" });
+    await screen.findByRole("button", { name: "Start Grok" });
     const session: RunnerSession = {
       mode: "supervised",
       offered: ["supervised"],
@@ -262,7 +262,7 @@ describe("Wave 3b live UI", () => {
       frames[0]?.onmessage?.({
         data: JSON.stringify({
           type: "STATE_SNAPSHOT",
-          snapshot: { agent: "replay", label: "Replay", session },
+          snapshot: { agent: "grok", label: "Grok", session },
         }),
       });
     });

@@ -275,10 +275,10 @@ describe("history adapters", () => {
     const line = (at: string, frame: Record<string, unknown>): HistoryLine => ({
       v: 1,
       at,
-      threadId: "replay-1",
+      threadId: "grok-1",
       runId: "run-1",
-      agent: "replay",
-      speaker: "Replay",
+      agent: "grok",
+      speaker: "Grok",
       frame,
     });
     const read = mapRunnerLines([
@@ -311,7 +311,7 @@ describe("history adapters", () => {
     expect(read.events.find((event) => event.actor === "person")).toMatchObject({
       kind: "session",
       summary: "tidy the notes [2 images]",
-      agent: "replay",
+      agent: "grok",
       harness: "grok-4-7",
     });
     expect(read.events.find((event) => event.kind === "approval")).toMatchObject({

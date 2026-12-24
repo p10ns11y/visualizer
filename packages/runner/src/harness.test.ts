@@ -8,8 +8,8 @@ import { ACP_AGENTS, checkSignIn, type AcpAgent, type SignIn } from "./acp";
 import {
   HARNESS_IDS,
   HARNESS_TARGETS,
+  HarnessAdapter,
   commandExists,
-  createHarness,
   describeReach,
   harnessCards,
   harnessCatalog,
@@ -172,13 +172,12 @@ describe("harness reach", () => {
   });
 });
 
-describe("replay walkthrough", () => {
+describe("walkthrough", () => {
   it("streams the graph, the decision diff, the preview, and a verification screenshot", async () => {
     const root = mkdtempSync(join(tmpdir(), "visualizer-shots-"));
-    const runner = new Runner(
-      createHarness("claude-agent", absent, { stepMs: 0, replay: true, shoot: stubShoot, runsRoot: root }),
-      { mode: "full" },
-    );
+    const runner = new Runner(new HarnessAdapter("claude-agent", { stepMs: 0, shoot: stubShoot, runsRoot: root }), {
+      mode: "full",
+    });
     await runner.start();
     await runner.prompt(
       "A job-hunt matcher that proposes a shortlist for Kanithanj. SI proposes, rules decide, a person signs.",
@@ -192,7 +191,7 @@ describe("replay walkthrough", () => {
     expect(steps?.every((node) => node.component === "Step" && node.props.status === "done")).toBe(true);
     const verification = steps?.find((node) => node.component === "Step" && node.id === "verification");
     expect(verification && verification.component === "Step" ? verification.props.image : "").toMatch(
-      /\/runner\/shots\/replay-.*\/page\.png$/,
+      /\/runner\/shots\/walk-.*\/page\.png$/,
     );
     const decisions = runner.session.surfaces.find((surface) => surface.surfaceId === "decisions");
     const diff = decisions?.nodes.find((node) => node.component === "PlainDiff");
@@ -207,7 +206,7 @@ describe("replay walkthrough", () => {
     expect(html).not.toContain("…");
     expect(html).not.toContain("overflow:hidden");
     const log = runner.session.messages.map((message) => message.text).join("\n");
-    expect(log).toMatch(/replay/i);
+    expect(log).toMatch(/planning the workflow/);
     expect(log).toMatch(/harness router/);
     expect(log).not.toMatch(/liturgy/);
     expect(
@@ -219,9 +218,8 @@ describe("replay walkthrough", () => {
 
   it("keeps going when the screenshot browser fails", async () => {
     const runner = new Runner(
-      createHarness("claude-agent", absent, {
+      new HarnessAdapter("claude-agent", {
         stepMs: 0,
-        replay: true,
         shoot: async () => {
           throw new Error("no browser");
         },
@@ -240,7 +238,7 @@ describe("replay walkthrough", () => {
   });
 
   it("stops without leaving the run open", async () => {
-    const runner = new Runner(createHarness("grok-tui", absent, { stepMs: 5_000, replay: true, shoot: stubShoot }), {
+    const runner = new Runner(new HarnessAdapter("grok-tui", { stepMs: 5_000, shoot: stubShoot }), {
       mode: "supervised",
     });
     await runner.start();

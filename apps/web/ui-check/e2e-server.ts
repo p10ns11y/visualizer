@@ -2,15 +2,14 @@ import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, resolve, sep } from "node:path";
 import {
-  ACP_SESSION,
-  HARNESS_IDS,
   HARNESS_TARGETS,
-  ReplayAdapter,
   checkRequest,
   createRunnerRoutes,
   type AdapterFactory,
   type HarnessCard,
 } from "@p10ns11y/runner";
+import { ACP_SESSION } from "../../../packages/runner/src/acp-session.fixture";
+import { ReplayAdapter } from "../../../packages/runner/src/replay";
 
 const INSTALLED_ID = "grok-4-7";
 const TYPES: Record<string, string> = {
@@ -33,8 +32,8 @@ function readFlag(argv: string[], name: string): string | undefined {
   return argv[index + 1];
 }
 
-function replayFactory(): AdapterFactory {
-  return () => new ReplayAdapter([...ACP_SESSION]);
+function stubFactory(label: string): AdapterFactory {
+  return () => new ReplayAdapter([...ACP_SESSION], { label, modes: ["supervised", "autoEdits", "full"] });
 }
 
 function harnessCards(): HarnessCard[] {
@@ -68,14 +67,12 @@ function serveFile(root: string, pathname: string, method: string, response: imp
 const argv = process.argv.slice(2);
 const port = Number(readFlag(argv, "--port") ?? 4319);
 const root = resolve(readFlag(argv, "--root") ?? join(process.cwd(), "dist"));
-const replay = replayFactory();
 const agents: Record<string, AdapterFactory> = {
-  replay,
-  claude: replay,
-  grok: replay,
-  gemini: replay,
+  claude: stubFactory("Claude"),
+  grok: stubFactory("Grok"),
+  gemini: stubFactory("Gemini"),
 };
-for (const id of HARNESS_IDS) agents[id] = replay;
+for (const target of HARNESS_TARGETS) agents[target.id] = stubFactory(target.label);
 
 const routes = createRunnerRoutes(agents, (entry) => process.stderr.write(`${JSON.stringify(entry)}\n`), {
   harnesses: async () => harnessCards(),

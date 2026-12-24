@@ -11,7 +11,7 @@ Two builders worked from the same [handoff pack](handoff/README.md). Claude read
 flowchart LR
   P95["#95 Grok Build<br/>workspace, pure reducers,<br/>same-site write guard"] -->|"base, kept as is"| R["This remix"]
   P94["#94 Gemini Hydrogen + Neon<br/>catalog checks, MCP errors,<br/>one tool list, transition oracle"] -->|"patterns, rewritten"| R
-  R --> RUN["packages/runner<br/>ACP + replay adapters, SSE<br/>(issue 93)"]
+  R --> RUN["packages/runner<br/>ACP adapters, SSE<br/>(issue 93)"]
   R --> ROLE["Device roles, voice, 44 px floor<br/>(issue 96)"]
   R --> UI["shadcn classes on ui-sdk behaviour,<br/>gem theme"]
 ```
@@ -31,7 +31,7 @@ flowchart LR
 
 ## Added on top
 
-- `packages/runner`: ACP adapters for Gemini and Claude and a replay adapter, served over loopback SSE with Supervised, Auto-accept edits and Full access modes. Session rules are property-tested, formally proved with Aristotle, model-checked with Stately, and covered by a fast-check model-based test.
+- `packages/runner`: ACP adapters for Gemini, Grok, and Claude, served over loopback SSE with Supervised, Auto-accept edits and Full access modes. A replay adapter shipped in the first remix and was later removed from production; tests still play recorded ACP scripts through a test-only stub. Session rules are property-tested, formally proved with Aristotle, model-checked with Stately, and covered by a fast-check model-based test.
 - Device roles, voice commands with a spoken yes for risky ops, and a 44 px touch floor.
 - The board box: commands become pills, and `/` lists them (pattern from [ui-sdk-demos](https://github.com/kostyniuk/ui-sdk-demos)).
 - A start screen after Google's Gemini studio: a hideable projects list, a product-flow animation, and floating cards for easy-to-miss features. Screen, Image, Diagram and Laser canvas tools.

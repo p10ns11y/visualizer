@@ -40,7 +40,7 @@ export type HarnessCard = {
   label: string;
   place: string;
   detail: string;
-  reach: "live" | "installed" | "signed-out" | "missing" | "replay";
+  reach: "live" | "installed" | "signed-out" | "missing";
   reason: string;
   role: "visual" | "engineering" | "review" | null;
 };
@@ -50,14 +50,12 @@ const REACH_LABEL = {
   live: "Live",
   installed: "Sign-in unknown",
   "signed-out": "Not signed in",
-  replay: "Replay",
 } as const;
 const REACH_GEM = {
   live: "emerald",
   installed: "citrine",
   "signed-out": "ruby",
   missing: "onyx",
-  replay: "pearl",
 } as const;
 const CANVASES = [
   { value: "workflow", label: "Graph" },
