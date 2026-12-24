@@ -1,6 +1,11 @@
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import fc from "fast-check";
+import { afterEach, describe, expect, it } from "vite-plus/test";
 import { AppPreview, iframeSandboxIsScriptsOnly } from "./AppPreview";
+
+afterEach(() => {
+  cleanup();
+});
 
 describe("AppPreview", () => {
   it("sandboxes the example iframe to scripts only", () => {
@@ -48,5 +53,23 @@ describe("AppPreview", () => {
         return iframeSandboxIsScriptsOnly(sandbox) === (tokens.length === 1 && tokens[0] === "allow-scripts");
       }),
     );
+  });
+
+  it("clears the hosted preview surface when the framed source changes", async () => {
+    const surface = {
+      type: "A2UI_SURFACE",
+      surfaceId: "preview-host",
+      rootId: "root",
+      nodes: [{ id: "root", component: "Text", props: { text: "Hello preview", variant: "body" } }],
+    };
+    const { rerender } = render(
+      <AppPreview src="/runner/examples/kiln" title="Example app preview" appearance="light" />,
+    );
+    const frame = screen.getByTitle("Example app preview") as HTMLIFrameElement;
+    window.dispatchEvent(new MessageEvent("message", { data: surface, origin: "null", source: frame.contentWindow }));
+    expect(await screen.findByText("Hello preview")).toBeTruthy();
+    rerender(<AppPreview src="/runner/examples/kiln" title="Example app preview" appearance="dark" />);
+    await waitFor(() => expect(screen.queryByText("Hello preview")).toBeNull());
+    expect(screen.getByTitle("Example app preview").getAttribute("src")).toBe("/runner/examples/kiln?theme=dark");
   });
 });

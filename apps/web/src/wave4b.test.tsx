@@ -1,13 +1,20 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { emptySnapshot, validateSurface, type Snapshot, type Surface } from "@p10ns11y/sdk";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { createActor } from "xstate";
 import { AppPreview, iframeSandboxIsScriptsOnly } from "./features/board/AppPreview";
 import { BoardDock } from "./features/board/BoardDock";
+import { BoardView } from "./features/board/BoardView";
+import { diagramCanvasMachine } from "./features/board/diagramCanvasMachine";
 import type { BoardState } from "./features/board/index";
 import { DraftFrame } from "./features/runner/DraftFrame";
 import { FolderPicker } from "./features/runner/FolderPicker";
+import { RunnerPanel } from "./features/runner/RunnerPanel";
 import { SurfaceView } from "./features/runner/SurfaceView";
 import { undoAgentChanges } from "./lib/agent";
 import {
@@ -23,14 +30,19 @@ import { isVoiceTriggerAvailable } from "./lib/voice-trigger";
 import { folderBasename } from "./lib/workspaceTarget";
 import { OverlayHost } from "./ui";
 
+vi.mock("./features/board/CanvasPane", () => ({
+  CanvasPane: () => <div data-testid="canvas" />,
+}));
+
 function mustSurface(raw: unknown): Surface {
   const res = validateSurface(raw);
   if (!res.ok) throw new Error(res.detail);
   return res.surface;
 }
 
-function makeBoard(): BoardState {
-  const state: Snapshot = { ...emptySnapshot(), text: "team wiki", type: "webApp" };
+function makeBoard(overrides: Partial<BoardState> = {}): BoardState {
+  const state: Snapshot = { ...emptySnapshot(), text: "team wiki", type: "webApp", activeSheet: "app" };
+  const diagramActor = createActor(diagramCanvasMachine).start();
   return {
     state,
     setState: vi.fn(),
@@ -51,6 +63,8 @@ function makeBoard(): BoardState {
     exitZen: vi.fn(),
     toggleZenVoice: vi.fn(),
     closeInspector: vi.fn(),
+    openQuestions: vi.fn(),
+    openAgent: vi.fn(),
     status: "",
     setStatus: vi.fn(),
     undo: null,
@@ -77,7 +91,7 @@ function makeBoard(): BoardState {
     canvasMode: "view",
     setCanvasMode: vi.fn(),
     selectSheet: vi.fn(),
-    diagramActor: {} as BoardState["diagramActor"],
+    diagramActor,
     htmlBlobs: {},
     setHtmlBlob: vi.fn(),
     elyxStatus: { status: "off" },
@@ -87,7 +101,33 @@ function makeBoard(): BoardState {
     setDesignFace: vi.fn(),
     previewPath: undefined,
     storePhase: "ready",
+    ...overrides,
   } as unknown as BoardState;
+}
+
+function stubDesktopSplit() {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: query.includes("min-width: 1024"),
+    media: query,
+    onchange: null,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+    dispatchEvent() {
+      return false;
+    },
+  }));
+}
+
+function stubRunner() {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: [] }) }));
+  vi.stubGlobal(
+    "EventSource",
+    class {
+      close() {}
+    },
+  );
 }
 
 const draftSurface = mustSurface({
@@ -142,6 +182,7 @@ describe("workspace folder picker", () => {
     await user.click(await screen.findByRole("button", { name: "Workspace folder visualizer" }));
     expect(await screen.findByText("Stop the current run before changing the workspace folder.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Switch folder", hidden: true })).toHaveProperty("disabled", true);
+    expect(screen.getByRole("button", { name: "Create folder", hidden: true })).toBeTruthy();
   });
 
   it("keeps folder basenames stable across generated paths", () => {
@@ -202,6 +243,28 @@ describe("draft then mount", () => {
     expect(discardDraft(draftSurface.surfaceId)).toBe(true);
     proposeDraft(draftSurface);
     expect(listDrafts()).toHaveLength(0);
+  });
+
+  it("keeps one Mount and one Discard per surface on desktop split", async () => {
+    stubDesktopSplit();
+    stubRunner();
+    proposeDraft(draftSurface);
+    render(
+      <BoardView
+        board={makeBoard({ panel: "agent" })}
+        shell={{
+          role: "desktop",
+          appearance: "light",
+          openHarness: vi.fn(),
+          renderAgent: () => <RunnerPanel handoff="{}" />,
+        }}
+      />,
+    );
+    await waitFor(() => expect(screen.getByText("Draft shown on canvas")).toBeTruthy());
+    expect(screen.getAllByRole("button", { name: "Mount" })).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Discard" })).toHaveLength(1);
+    expect(document.querySelector("[data-slot='design-draft']")).toBeTruthy();
+    expect(document.querySelector("[data-slot='draft-canvas-hint']")).toBeTruthy();
   });
 });
 
@@ -287,5 +350,20 @@ describe("voice trigger", () => {
 describe("agent-only undo", () => {
   it("exposes undoAgentChanges as the agent history seam", async () => {
     await expect(undoAgentChanges()).resolves.toEqual([]);
+  });
+});
+
+describe("agent scroll fade", () => {
+  it("masks the agent scroller only while more content sits below", () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "index.css"), "utf8");
+    expect(css).toMatch(/\.agent-scroll-fade \{\s*mask-image: none;/);
+    expect(css).toMatch(/\.agent-scroll-fade\[data-can-scroll-down="true"\]/);
+    stubRunner();
+    render(<RunnerPanel handoff="{}" />);
+    const scroll = document.querySelector("[data-slot='agent-scroll']");
+    const actions = document.querySelector("[data-slot='agent-actions']");
+    expect(scroll?.contains(actions)).toBe(false);
+    expect(actions?.textContent).toMatch(/Undo agent/);
+    expect(scroll?.getAttribute("data-can-scroll-down")).toBeNull();
   });
 });

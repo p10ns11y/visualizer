@@ -15,43 +15,49 @@ export function iframeSandboxIsScriptsOnly(sandbox: string | null): boolean {
   return tokens.length === 1 && tokens[0] === "allow-scripts";
 }
 
+type HostedPreview = { surface: Surface | null; dataModel: DataModel | undefined };
+
+const emptyHosted = (): HostedPreview => ({ surface: null, dataModel: undefined });
+
 export function AppPreview({ src, title, appearance }: { src: string; title: string; appearance: "light" | "dark" }) {
   const theme = appearance === "dark" ? "dark" : "light";
   const framed = `${src}?theme=${theme}`;
   const iframeRef = useRef<HTMLIFrameElement>(null);
-  const [hosted, setHosted] = useState<Surface | null>(null);
-  const [dataModel, setDataModel] = useState<DataModel | undefined>();
+  const [hosted, setHosted] = useState<HostedPreview>(emptyHosted);
 
   useEffect(() => {
+    setHosted(emptyHosted());
+    let cancelled = false;
     const onMessage = (event: MessageEvent) => {
       if (!previewMessageAllowed(event, iframeRef.current?.contentWindow)) return;
       void admitPreviewMessage(event.data).then((admitted) => {
-        if (!admitted) return;
+        if (cancelled || !admitted) return;
         if (admitted.kind === "surface") {
-          setHosted(admitted.surface);
-          setDataModel(admitted.surface.dataModel);
+          setHosted({ surface: admitted.surface, dataModel: admitted.surface.dataModel });
           return;
         }
         if (admitted.kind === "patch") {
           setHosted((cur) => {
-            if (!cur) return cur;
-            const next = applySurfacePatch(cur, admitted.patch);
-            return next.ok ? next.surface : cur;
+            if (!cur.surface) return cur;
+            const next = applySurfacePatch(cur.surface, admitted.patch);
+            return next.ok ? { ...cur, surface: next.surface } : cur;
           });
           return;
         }
         if (admitted.kind === "data") {
           setHosted((cur) => {
-            if (!cur) return cur;
-            const next = applyDataModelUpdateToSurface(cur, admitted.update);
-            setDataModel(next.dataModel);
-            return next;
+            if (!cur.surface) return cur;
+            const next = applyDataModelUpdateToSurface(cur.surface, admitted.update);
+            return { surface: next, dataModel: next.dataModel };
           });
         }
       });
     };
     window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("message", onMessage);
+    };
   }, [framed]);
 
   return (
@@ -65,13 +71,13 @@ export function AppPreview({ src, title, appearance }: { src: string; title: str
         className="min-h-0 w-full flex-1 border-0 bg-background"
         data-slot="app-preview"
       />
-      {hosted ? (
+      {hosted.surface ? (
         <div className="max-h-40 min-h-0 overflow-auto border-t border-border p-2" data-slot="preview-surface-host">
           <SurfaceView
-            surface={hosted}
+            surface={hosted.surface}
             source="preview"
-            dataModel={dataModel}
-            onDataModelChange={(_path, _value, next) => setDataModel(next)}
+            dataModel={hosted.dataModel}
+            onDataModelChange={(_path, _value, next) => setHosted((cur) => ({ ...cur, dataModel: next }))}
             onAction={() => {}}
           />
         </div>

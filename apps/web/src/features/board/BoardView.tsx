@@ -1,9 +1,9 @@
 import * as S from "@p10ns11y/sdk";
 import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
-import { useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { DraftFrame } from "@/features/runner/DraftFrame";
-import { listDrafts, subscribeDrafts } from "@/lib/draftSurfaces";
+import { listDrafts, setCanvasDraftOwner, subscribeDrafts } from "@/lib/draftSurfaces";
 import { downloadText, useMedia } from "@/lib/media";
 import { DESKTOP_SPLIT_MIN } from "@/lib/split";
 import { cn } from "@/lib/utils";
@@ -45,6 +45,24 @@ export function BoardView({
   const designDraft = drafts[0];
   const voiceReady = isVoiceTriggerAvailable();
   const removing = useRef(false);
+  const designOccupied =
+    (Boolean(board.previewPath) && board.designFace === "preview") ||
+    (board.elyxStatus?.status === "ready" && board.elyxFile.length > 0);
+  const canvasShowsDesignDraft =
+    Boolean(state.type) &&
+    shell.role !== "mobile" &&
+    desktopSplit &&
+    !zen &&
+    !(panel === "agent" && agentFull) &&
+    (panel !== "none" || (board.projects.length > 0 && board.railOpen)) &&
+    state.activeSheet === "app" &&
+    !designOccupied &&
+    Boolean(designDraft);
+
+  useLayoutEffect(() => {
+    setCanvasDraftOwner(canvasShowsDesignDraft && designDraft ? designDraft.surface.surfaceId : null);
+    return () => setCanvasDraftOwner(null);
+  }, [canvasShowsDesignDraft, designDraft]);
 
   if (!state.type) {
     return startFlow.capabilities.profile === "mobile" ? (

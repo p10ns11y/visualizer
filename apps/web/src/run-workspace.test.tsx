@@ -82,7 +82,7 @@ describe("run workspace", () => {
     expect(document.querySelector('[aria-label="Workflow"]')?.getAttribute("data-edges")).toBeNull();
     expect(document.querySelector('[data-step="planning"]')?.getAttribute("aria-current")).toBe("step");
     expect(screen.getByRole("complementary", { name: "Harness log" }).textContent).toMatch(/simulated/);
-    expect(screen.getByRole("list", { name: "Harness log entries" }).getAttribute("tabindex")).toBe("0");
+    expect(screen.getByRole("list", { name: "Agent log" }).getAttribute("tabindex")).toBe("0");
   });
 
   it("keeps the harness log keyboard reachable for generated message lists", () => {
@@ -96,7 +96,7 @@ describe("run workspace", () => {
             onAction={() => {}}
           />,
         );
-        const log = screen.getByRole("list", { name: "Harness log entries" });
+        const log = screen.getByRole("list", { name: "Agent log" });
         const reachable = log.getAttribute("tabindex") === "0";
         unmount();
         return reachable;

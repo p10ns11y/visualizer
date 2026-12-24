@@ -412,8 +412,8 @@ export function RunWorkspace({
         <ol
           ref={logRef}
           tabIndex={0}
-          aria-label="Harness log entries"
-          className="grid max-h-80 gap-2 overflow-auto lg:max-h-none"
+          aria-label="Agent log"
+          className="grid max-h-80 gap-2 overflow-auto rounded-lg focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none lg:max-h-none"
         >
           {!messages.length ? <li className="text-sm text-muted-foreground">The harness log streams here.</li> : null}
           {messages.map((m) => (

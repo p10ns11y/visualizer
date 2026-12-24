@@ -1,5 +1,7 @@
 import { FolderIcon, XIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useMedia } from "@/lib/media";
+import { cn } from "@/lib/utils";
 import {
   createWorkspaceTarget,
   folderBasename,
@@ -29,6 +31,7 @@ export function FolderPicker({ busy }: { busy: boolean }) {
   const [name, setName] = useState("");
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
+  const narrow = useMedia("(max-width: 1023px)");
 
   useEffect(() => {
     let closed = false;
@@ -52,7 +55,7 @@ export function FolderPicker({ busy }: { busy: boolean }) {
     const reply = await work();
     setPending(false);
     if (!reply.ok) {
-      setNote(reply.status === 409 ? reply.error : reply.error);
+      setNote(reply.error);
       if (reply.status === 0) setOffline(true);
       return;
     }
@@ -68,7 +71,7 @@ export function FolderPicker({ busy }: { busy: boolean }) {
 
   return (
     <div className="min-w-0" data-slot="workspace-target">
-      <Popover open={open} onOpenChange={setOpen} presentation="popover">
+      <Popover open={open} onOpenChange={setOpen} presentation={narrow ? "sheet" : "popover"}>
         <PopoverTrigger
           render={
             <Button
@@ -81,9 +84,16 @@ export function FolderPicker({ busy }: { busy: boolean }) {
           }
         >
           <FolderIcon className="size-3.5 shrink-0" aria-hidden="true" />
-          <span className="min-w-0 truncate type-ui-label text-xs">{label}</span>
+          <span className="min-w-0 truncate pr-0.5 type-ui-label text-xs">{label}</span>
         </PopoverTrigger>
-        <PopoverContent className="z-50 grid max-h-[min(24rem,calc(100dvh-6rem))] w-72 max-w-[calc(100vw-2rem)] gap-3 overflow-auto rounded-xl border border-border bg-card p-3 text-card-foreground opacity-100 shadow-xl">
+        <PopoverContent
+          align="end"
+          anchor={narrow ? undefined : '[data-lcv="runner"]'}
+          className={cn(
+            "z-50 grid max-h-[calc(100dvh-4rem)] gap-2 overflow-auto rounded-xl border border-border bg-card p-3 text-card-foreground opacity-100 shadow-xl",
+            narrow ? "w-full max-w-none" : "w-72 max-w-[calc(100vw-2rem)]",
+          )}
+        >
           <div className="flex items-center justify-between gap-2">
             <PopoverTitle className="type-ui-label text-sm">Workspace folder</PopoverTitle>
             <Button
@@ -102,12 +112,12 @@ export function FolderPicker({ busy }: { busy: boolean }) {
             {target ? folderBasename(target.cwd) : "Pick or create a folder for this run."}
           </PopoverDescription>
           {busy ? (
-            <Alert>
+            <Alert className="py-1.5 text-xs">
               <AlertDescription>Stop the current run before changing the workspace folder.</AlertDescription>
             </Alert>
           ) : null}
           {note ? (
-            <Alert>
+            <Alert className="py-1.5 text-xs">
               <AlertDescription>{note}</AlertDescription>
             </Alert>
           ) : null}

@@ -13,6 +13,7 @@ const mounted = new Set<string>();
 const discarded = new Set<string>();
 const listeners = new Set<Listener>();
 let snapshot: DraftRecord[] = [];
+let canvasOwnerId: string | null = null;
 
 function emit() {
   snapshot = [...drafts.values()];
@@ -26,6 +27,16 @@ export function subscribeDrafts(listener: Listener): () => void {
 
 export function listDrafts(): DraftRecord[] {
   return snapshot;
+}
+
+export function canvasDraftOwner(): string | null {
+  return canvasOwnerId;
+}
+
+export function setCanvasDraftOwner(surfaceId: string | null): void {
+  if (canvasOwnerId === surfaceId) return;
+  canvasOwnerId = surfaceId;
+  for (const listener of listeners) listener();
 }
 
 export function isMountedSurface(surfaceId: string): boolean {
@@ -58,6 +69,7 @@ export function resetDraftsForTests(): void {
   drafts.clear();
   mounted.clear();
   discarded.clear();
+  canvasOwnerId = null;
   emit();
 }
 

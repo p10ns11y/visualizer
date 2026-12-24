@@ -18,7 +18,16 @@ import { VoiceDock } from "@/features/voice/VoiceDock";
 import { useMachineActor } from "@/lib/actor";
 import { undoAgentChanges } from "@/lib/agent";
 import { flushHumanEdits, setRunnerSessionActive } from "@/lib/agent-bridge";
-import { isDraftCandidate, isMountedSurface, listDrafts, proposeDraft, subscribeDrafts } from "@/lib/draftSurfaces";
+import {
+  canvasDraftOwner,
+  isDraftCandidate,
+  isMountedSurface,
+  listDrafts,
+  proposeDraft,
+  subscribeDrafts,
+} from "@/lib/draftSurfaces";
+import { useMedia } from "@/lib/media";
+import { DESKTOP_SPLIT_MIN } from "@/lib/split";
 import { isVoiceTriggerAvailable } from "@/lib/voice-trigger";
 import { Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Segmented } from "@/ui";
 import { DraftFrame } from "./DraftFrame";
@@ -249,7 +258,12 @@ export function RunnerPanel({
   const heading = useRef<HTMLHeadingElement>(null);
   const promptField = useRef<HTMLTextAreaElement>(null);
   const voiceTriggerRef = useRef<HTMLButtonElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const panel = useMachineActor(runnerPanelMachine);
+  const desktopSplit = useMedia(`(min-width: ${DESKTOP_SPLIT_MIN}px)`);
+  const canvasOwner = useSyncExternalStore(subscribeDrafts, canvasDraftOwner, canvasDraftOwner);
+  const drafts = useSyncExternalStore(subscribeDrafts, listDrafts, listDrafts);
+  const [canScrollDown, setCanScrollDown] = useState(false);
 
   useEffect(() => {
     let source: EventSource | undefined;
@@ -325,7 +339,6 @@ export function RunnerPanel({
   const runnerActive = phase === "running" || phase === "asking" || phase === "checking";
   const surface = useMemo(() => (session ? sessionSurface(session) : undefined), [session]);
   const fromAgent = useMemo(() => (session ? agentSurfaces(session) : []), [session]);
-  const drafts = useSyncExternalStore(subscribeDrafts, listDrafts, listDrafts);
   const voiceReady = isVoiceTriggerAvailable();
   const turns = session?.turns ?? [];
   const kept = new Set(turns.flatMap((t) => t.messages.map((m) => m.id)));
@@ -333,6 +346,26 @@ export function RunnerPanel({
   const selected = harnesses.find((c) => c.id === agent);
   const inHarness = Boolean(selected);
   const showLog = phase === "running" || phase === "asking" || phase === "ended";
+
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return undefined;
+    const update = () => {
+      setCanScrollDown(el.scrollHeight - el.scrollTop - el.clientHeight > 2);
+    };
+    update();
+    el.addEventListener("scroll", update);
+    const observer = new ResizeObserver(update);
+    observer.observe(el);
+    for (const child of Array.from(el.children)) observer.observe(child);
+    const mutations = new MutationObserver(update);
+    mutations.observe(el, { childList: true, subtree: true, characterData: true });
+    return () => {
+      el.removeEventListener("scroll", update);
+      observer.disconnect();
+      mutations.disconnect();
+    };
+  }, [phase, session, drafts, online, note]);
 
   useEffect(() => {
     if (online === null) return;
@@ -451,8 +484,10 @@ export function RunnerPanel({
       data-gem={runnerGem}
     >
       <div
+        ref={scrollRef}
         className="agent-scroll-fade flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto p-4"
         data-slot="agent-scroll"
+        data-can-scroll-down={canScrollDown ? "true" : undefined}
         tabIndex={0}
       >
         <header className="cols-main-auto grid gap-x-2 gap-y-1">
@@ -488,17 +523,27 @@ export function RunnerPanel({
         </header>
         {drafts.length > 0 ? (
           <div className="grid min-w-0 gap-3" data-slot="draft-stack">
-            {drafts.map((draft) => (
-              <DraftFrame
-                key={draft.surface.surfaceId}
-                surface={draft.surface}
-                deviceRole={deviceRole}
-                receivedAt={draft.receivedAt}
-                dataModel={dataModels[draft.surface.surfaceId]}
-                onDataModel={persistModel}
-                onAction={approve}
-              />
-            ))}
+            {drafts.map((draft) =>
+              desktopSplit && canvasOwner === draft.surface.surfaceId ? (
+                <p
+                  key={draft.surface.surfaceId}
+                  className="type-ui-label text-xs text-muted-foreground"
+                  data-slot="draft-canvas-hint"
+                >
+                  Draft shown on canvas
+                </p>
+              ) : (
+                <DraftFrame
+                  key={draft.surface.surfaceId}
+                  surface={draft.surface}
+                  deviceRole={deviceRole}
+                  receivedAt={draft.receivedAt}
+                  dataModel={dataModels[draft.surface.surfaceId]}
+                  onDataModel={persistModel}
+                  onAction={approve}
+                />
+              ),
+            )}
           </div>
         ) : null}
         {phase === "choose" && harnesses.length > 0 ? (
@@ -638,47 +683,50 @@ export function RunnerPanel({
             ))}
           </div>
         )}
-        <div className="flex flex-wrap items-center justify-end gap-2 pt-1 empty:hidden">
-          <Button variant="ghost" className="min-h-11" data-slot="undo-agent" onClick={() => void undoAgentChanges()}>
-            Undo agent
+      </div>
+      <div
+        className="flex shrink-0 flex-wrap items-center justify-end gap-2 border-t border-border/60 bg-card px-4 py-2 empty:hidden"
+        data-slot="agent-actions"
+      >
+        <Button variant="ghost" className="min-h-11" data-slot="undo-agent" onClick={() => void undoAgentChanges()}>
+          Undo agent
+        </Button>
+        {phase === "ready" ? (
+          <Button
+            variant={selected ? "outline" : "default"}
+            data-agent-confirm="Sends the current handoff to the selected agent"
+            onClick={() => void act("/runner/prompt", { text: handoff, images })}
+          >
+            Send the handoff
           </Button>
-          {phase === "ready" ? (
-            <Button
-              variant={selected ? "outline" : "default"}
-              data-agent-confirm="Sends the current handoff to the selected agent"
-              onClick={() => void act("/runner/prompt", { text: handoff, images })}
-            >
-              Send the handoff
-            </Button>
-          ) : null}
-          {phase === "running" || phase === "asking" ? (
-            <Button
-              variant="outline"
-              data-agent-confirm="Stops the running agent session"
-              onClick={() => void act("/runner/stop")}
-            >
-              Stop
-            </Button>
-          ) : null}
-          {phase === "ended" && agent && session?.thread !== "open" ? (
-            <Button
-              data-agent-confirm="Starts the agent again with the current mode"
-              onClick={() => void act("/runner/start", { agent, mode: session?.mode })}
-            >
-              Run again
-            </Button>
-          ) : null}
-          {phase === "running" || phase === "asking" || phase === "ready" || phase === "ended" ? (
-            <Button
-              variant="outline"
-              className="order-first mr-auto"
-              data-agent-confirm="Clears the active runner session and starts fresh"
-              onClick={() => void act("/runner/clear")}
-            >
-              {inHarness ? "New session" : phase === "running" || phase === "asking" ? "New run" : "Clear"}
-            </Button>
-          ) : null}
-        </div>
+        ) : null}
+        {phase === "running" || phase === "asking" ? (
+          <Button
+            variant="outline"
+            data-agent-confirm="Stops the running agent session"
+            onClick={() => void act("/runner/stop")}
+          >
+            Stop
+          </Button>
+        ) : null}
+        {phase === "ended" && agent && session?.thread !== "open" ? (
+          <Button
+            data-agent-confirm="Starts the agent again with the current mode"
+            onClick={() => void act("/runner/start", { agent, mode: session?.mode })}
+          >
+            Run again
+          </Button>
+        ) : null}
+        {phase === "running" || phase === "asking" || phase === "ready" || phase === "ended" ? (
+          <Button
+            variant="outline"
+            className="order-first mr-auto"
+            data-agent-confirm="Clears the active runner session and starts fresh"
+            onClick={() => void act("/runner/clear")}
+          >
+            {inHarness ? "New session" : phase === "running" || phase === "asking" ? "New run" : "Clear"}
+          </Button>
+        ) : null}
       </div>
       <div
         className="agent-full-view flex shrink-0 justify-center border-t border-border/60 bg-card px-4 py-1.5"

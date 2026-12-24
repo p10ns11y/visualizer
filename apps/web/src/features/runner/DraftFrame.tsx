@@ -55,7 +55,7 @@ export function DraftFrame({
         onAction={(action) => onAction(action, surface.surfaceId)}
       />
       <div
-        className="sticky bottom-0 flex flex-nowrap items-center justify-end gap-2 bg-card/95 py-1"
+        className="sticky bottom-0 flex flex-nowrap items-center justify-end gap-2 rounded-b-lg border-t border-dashed border-gem/40 bg-gem-wash/95 px-2 py-1.5 backdrop-blur-sm"
         data-slot="draft-actions"
       >
         <Button type="button" variant="outline" className="min-h-11" onClick={discard}>
