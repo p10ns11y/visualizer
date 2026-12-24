@@ -369,7 +369,11 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
           </>
         ) : null}
         {state.flow === "composing" && state.type ? (
-          <Button {...lcv("review", "composing", "reviewing")} onClick={() => commit(S.applyFlow(state, "REVIEW"))}>
+          <Button
+            variant="outline"
+            {...lcv("review", "composing", "reviewing")}
+            onClick={() => commit(S.applyFlow(state, "REVIEW"))}
+          >
             Review
           </Button>
         ) : null}

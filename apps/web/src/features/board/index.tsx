@@ -85,6 +85,8 @@ export type BoardState = {
   exitZen: () => void;
   toggleZenVoice: () => void;
   closeInspector: () => void;
+  openQuestions: () => void;
+  openAgent: () => void;
   status: string;
   setStatus: (t: string) => void;
   undo: Snapshot | null;
@@ -278,6 +280,12 @@ export function useBoardSlice() {
     uiActor.current.send({ type: "CLOSE_INSPECTOR" });
     if (closing === "agent") agentToggleRef.current?.focus();
     else if (closing === "questions") toggleRef.current?.focus();
+  };
+  const openQuestions = () => {
+    uiActor.current.send({ type: "OPEN_QUESTIONS" });
+  };
+  const openAgent = () => {
+    uiActor.current.send({ type: "OPEN_AGENT" });
   };
   const commit = (next: { state: Snapshot; error?: string }) => {
     sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
@@ -650,6 +658,8 @@ export function useBoardSlice() {
     exitZen,
     toggleZenVoice,
     closeInspector,
+    openQuestions,
+    openAgent,
     status,
     setStatus,
     undo,

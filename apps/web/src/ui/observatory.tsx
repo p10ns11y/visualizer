@@ -3,10 +3,15 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
-export const MonoLabel = (p: { as?: "span" | "p" | "h2" | "h3"; children: ReactNode; className?: string }) => {
+export const MonoLabel = (p: {
+  as?: "span" | "p" | "h2" | "h3";
+  children: ReactNode;
+  className?: string;
+  tabIndex?: number;
+}) => {
   const Tag = p.as ?? "span";
   return (
-    <Tag data-slot="mono-label" className={cn("type-eyebrow", p.className)}>
+    <Tag data-slot="mono-label" tabIndex={p.tabIndex} className={cn("type-eyebrow", p.className)}>
       {p.children}
     </Tag>
   );

@@ -229,12 +229,13 @@ describe("voice confirmation on screen", () => {
     render(<App />);
     sessionStorage.clear();
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a budget web app{Enter}");
+    await user.click(screen.getByRole("radio", { name: "Web app" }));
     const box = screen.getByRole("textbox", { name: "Tell the board" });
     await user.type(box, "Totals at the top{Enter}");
     await waitFor(() => expect(box.textContent?.trim()).toBe(""));
     const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;
-    expect(stored.activeSheet).toBe("system");
-    expect(stored.items.some((item) => item.sheet === "system" && item.text === "Totals at the top")).toBe(true);
+    expect(stored.activeSheet).toBe("app");
+    expect(stored.items.some((item) => item.sheet === "app" && item.text === "Totals at the top")).toBe(true);
   });
 });
 

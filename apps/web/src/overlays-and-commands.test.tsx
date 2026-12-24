@@ -37,6 +37,8 @@ function makeBoard(overrides: Partial<BoardState> = {}): BoardState {
     exitZen: vi.fn(),
     toggleZenVoice: vi.fn(),
     closeInspector: vi.fn(),
+    openQuestions: vi.fn(),
+    openAgent: vi.fn(),
     status: "",
     setStatus: vi.fn(),
     undo: null,

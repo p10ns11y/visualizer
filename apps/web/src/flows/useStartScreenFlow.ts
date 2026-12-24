@@ -1,5 +1,5 @@
 import * as S from "@p10ns11y/sdk";
-import { useRef, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import * as C from "@/features/board/catalog";
 import { withExampleKey } from "@/features/board/exampleBind";
 import type { BoardState } from "@/features/board";
@@ -11,6 +11,7 @@ export type StartScreenFlow = {
   capabilities: S.SurfaceCapabilities;
   latestSession: Project | undefined;
   typesRef: RefObject<HTMLElement | null>;
+  awaitingPick: boolean;
   advanceIdea: (text: string) => void;
   pickTemplate: (type: S.AppType, by: S.Actor) => void;
   pickBoilerplate: (name: string) => void;
@@ -20,6 +21,7 @@ export type StartScreenFlow = {
 export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): StartScreenFlow {
   const { state, commit, setStatus } = board;
   const typesRef = useRef<HTMLElement>(null);
+  const [awaitingPick, setAwaitingPick] = useState(() => !state.type && Boolean(state.text.trim()));
   const capabilities = S.capabilitiesFor({
     role,
     width: typeof window === "undefined" ? undefined : window.innerWidth,
@@ -31,6 +33,14 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
     const cards = [...(typesRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])];
     (cards.find((n) => n.textContent?.includes(label)) ?? cards[0])?.focus();
   };
+
+  useEffect(() => {
+    if (!awaitingPick) return;
+    const frame = requestAnimationFrame(() => {
+      typesRef.current?.querySelector<HTMLElement>("h2")?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [awaitingPick]);
 
   function enterSystemDiagram(nextState: S.Snapshot, promptText: string, appType: S.AppType) {
     const spec = S.proposeDiagramFromPrompt(promptText, appType);
@@ -46,13 +56,6 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
       document.querySelector<HTMLElement>(".sidebar .choice, .sidebar .actions .primary")?.focus();
       return;
     }
-    if (!capabilities.canEnterWorkspace) {
-      if (trimmed) {
-        commit(S.applyPrompt(state, text));
-        setStatus("Saved on this device. Open on desktop to enter the workspace.");
-      }
-      return;
-    }
     if (!trimmed) {
       const cards = [...(typesRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])];
       if (cards.length > 0) return focusType("");
@@ -62,27 +65,25 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
     const known = C.exampleMatchingPrompt(trimmed);
     const prompted = S.applyPrompt(state, text);
     if (known) {
+      if (!capabilities.canEnterWorkspace) {
+        commit(prompted);
+        setStatus("Saved on this device. Open on desktop to enter the workspace.");
+        return;
+      }
       const applied = C.applyWorkedExample(prompted.state, known.type);
       if (applied.error) return commit(applied);
       return enterSystemDiagram(applied.state, known.idea, known.type);
     }
-    const cards = [...(typesRef.current?.querySelectorAll<HTMLElement>('[role="radio"]') ?? [])];
-    if (cards.length === 0) {
-      const inferred = S.orderedTypes(trimmed)[0] ?? "webApp";
-      const picked = S.applyPick(prompted.state, inferred, "human");
-      return enterSystemDiagram(picked.state, trimmed, inferred);
-    }
     commit(prompted);
-    requestAnimationFrame(() => focusType(trimmed));
+    setAwaitingPick(true);
   }
 
   function pickTemplate(type: S.AppType, by: S.Actor) {
-    if (!capabilities.canEnterWorkspace) return;
-    commit(
-      !state.type && (type === "website" || type === "webApp")
-        ? C.applyRunnable(noEx(state), type)
-        : S.applyPick(state, type, by),
-    );
+    const fresh = !state.type;
+    commit(S.applyPick(state, type, by));
+    setAwaitingPick(false);
+    if (fresh) board.setDiagramSpec("system", S.proposeDiagramFromPrompt(state.text, type));
+    if (fresh && by === "human") requestAnimationFrame(() => board.openQuestions());
   }
 
   function pickBoilerplate(name: string) {
@@ -104,6 +105,7 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
     capabilities,
     latestSession,
     typesRef,
+    awaitingPick,
     advanceIdea,
     pickTemplate,
     pickBoilerplate,

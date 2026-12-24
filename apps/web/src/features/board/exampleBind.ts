@@ -40,12 +40,7 @@ export function elyxScreenForBoard(
     const match = SCREEN_FOR_KEY[key];
     return (match ? files.find((file) => match.test(file)) : undefined) ?? "";
   }
-  return (
-    files.find((file) => /\/screens\/.*landing/i.test(file)) ??
-    files.find((file) => /\/screens\//i.test(file)) ??
-    files.find((file) => /(?:^|\/)(?:index|app)\.elyx$/i.test(file)) ??
-    ""
-  );
+  return "";
 }
 
 export function examplePreviewPath(state: Pick<Snapshot, "text" | "type" | "exampleKey">): string | undefined {

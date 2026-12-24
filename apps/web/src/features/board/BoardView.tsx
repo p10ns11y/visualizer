@@ -332,48 +332,54 @@ export function BoardView({
                 <div
                   className="flex min-h-0 flex-1 items-center justify-center p-6"
                   data-slot="elyx-empty"
-                  aria-label="Design Elyx setup"
+                  aria-label="Design empty"
                 >
-                  <UI.Empty className="max-w-md rounded-2xl border border-dashed border-border bg-background/50 py-10">
-                    <UI.EmptyHeader>
-                      <UI.EmptyTitle className="type-display text-lg">Design with Elyx</UI.EmptyTitle>
-                      <UI.EmptyDescription>
-                        {board.elyxStatus?.status === "ready"
-                          ? "This board has no matching Elyx screen yet. Open Preview for the generated app, view the System diagram, or open a freehand sketch."
-                          : board.elyxStatus?.status === "no-files"
-                            ? "No .elyx screens found in this workspace yet. Ask the Agent below to generate a .elyx screen for your prompt, view your System diagram, or open a freehand sketch."
-                            : "Install @elyx-design/cli and add a .elyx file to preview live screens here, or jump to your System diagram or a freehand sketch."}
-                      </UI.EmptyDescription>
-                    </UI.EmptyHeader>
-                    <div className="flex flex-wrap items-center justify-center gap-2">
-                      <UI.Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        className="gap-1.5"
-                        onClick={() => {
-                          board.selectSheet("system");
-                          commit(S.applySheet(state, "system"));
-                        }}
-                      >
-                        <span>Open System diagram</span>
-                      </UI.Button>
-                      <UI.Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className="gap-1.5"
-                        onClick={() => {
-                          const next = S.applyAddSheet(state);
-                          board.selectSheet(next.state.activeSheet);
-                          commit(next);
-                        }}
-                      >
-                        <PlusIcon className="size-3.5" aria-hidden="true" />
-                        <span>Open freehand sketch</span>
-                      </UI.Button>
-                    </div>
-                  </UI.Empty>
+                  <UI.Card className="w-full max-w-md border-dashed bg-card">
+                    <UI.Empty className="border-0 bg-transparent py-8">
+                      <UI.EmptyHeader>
+                        <UI.EmptyTitle className="type-display text-lg">No Design screen yet</UI.EmptyTitle>
+                        <UI.EmptyDescription>
+                          {board.elyxStatus?.status === "ready"
+                            ? "This idea has no Design screen yet. Sketch in Freehand, or ask SI to draft a screen for this prompt."
+                            : board.elyxStatus?.status === "no-files"
+                              ? "No .elyx screens are in this workspace yet. Sketch in Freehand, or ask SI to draft a screen."
+                              : "Install the Elyx CLI to preview screens here, or sketch in Freehand while you wait."}
+                        </UI.EmptyDescription>
+                      </UI.EmptyHeader>
+                      <UI.EmptyContent>
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          <UI.Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="min-h-11 gap-1.5"
+                            onClick={() => {
+                              const next = S.applyAddSheet(state);
+                              board.selectSheet(next.state.activeSheet);
+                              commit(next);
+                            }}
+                          >
+                            <PlusIcon className="size-3.5" aria-hidden="true" />
+                            <span>Open freehand sketch</span>
+                          </UI.Button>
+                          <UI.Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            className="min-h-11 gap-1.5"
+                            onClick={() => {
+                              board.openAgent();
+                              requestAnimationFrame(() => {
+                                document.querySelector<HTMLElement>('[data-lcv="runner"] h2')?.focus();
+                              });
+                            }}
+                          >
+                            <span>Open Local agent</span>
+                          </UI.Button>
+                        </div>
+                      </UI.EmptyContent>
+                    </UI.Empty>
+                  </UI.Card>
                 </div>
               )}
             </div>

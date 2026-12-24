@@ -102,6 +102,8 @@ function makeBoard(elyxStatus: ElyxStatus, activeSheet: string = "app"): BoardSt
     exitZen: vi.fn(),
     toggleZenVoice: vi.fn(),
     closeInspector: vi.fn(),
+    openQuestions: vi.fn(),
+    openAgent: vi.fn(),
     status: "",
     setStatus: vi.fn(),
     undo: null,
@@ -246,7 +248,7 @@ describe("BoardView Elyx integration boundary", () => {
 
       expect(screen.queryByTestId("sketch-canvas")).toBeNull();
       expect(screen.queryByRole("group", { name: "App Sketch mode" })).toBeNull();
-      expect(screen.getByText("Design with Elyx")).toBeTruthy();
+      expect(screen.getByText("No Design screen yet")).toBeTruthy();
       expect(screen.getByRole("button", { name: /Open freehand sketch/i })).toBeTruthy();
     },
   );
