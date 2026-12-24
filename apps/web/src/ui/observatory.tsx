@@ -93,7 +93,7 @@ export const ErrorFallbackCard = (p: {
   className?: string;
 }) => (
   <Alert data-slot="error-fallback-card" variant="destructive" className={cn("bg-card", p.className)}>
-    <AlertTitle className="type-display text-base">{p.title}</AlertTitle>
+    <AlertTitle className="type-display error-fallback-heading text-base">{p.title}</AlertTitle>
     <AlertDescription className="grid gap-3">
       <span>{p.description}</span>
       {p.actionLabel && p.onAction ? (

@@ -211,7 +211,7 @@ type Props = {
   onClose?: () => void;
   onBoard?: (call: OpCall, kind: "op" | "confirm") => string;
   dataModels?: Record<string, DataModel>;
-  onDataModels?: (next: Record<string, DataModel>) => void;
+  onDataModel?: (surfaceId: string, next: DataModel) => void;
 };
 
 export function RunnerPanel({
@@ -225,10 +225,10 @@ export function RunnerPanel({
   onClose,
   onBoard,
   dataModels = {},
-  onDataModels,
+  onDataModel,
 }: Props) {
   const persistModel = (surfaceId: string, next: DataModel) => {
-    onDataModels?.({ ...dataModels, [surfaceId]: next });
+    onDataModel?.(surfaceId, next);
   };
   const [online, setOnline] = useState<boolean | null>(null);
   const [agents, setAgents] = useState<string[]>([]);
@@ -638,7 +638,10 @@ export function RunnerPanel({
           ) : null}
         </div>
       </div>
-      <div className="flex shrink-0 justify-center border-t border-border/60 bg-card px-4 py-1.5">
+      <div
+        className="agent-full-view flex shrink-0 justify-center border-t border-border/60 bg-card px-4 py-1.5"
+        data-slot="agent-full-view"
+      >
         <Button
           variant="ghost"
           size="icon"

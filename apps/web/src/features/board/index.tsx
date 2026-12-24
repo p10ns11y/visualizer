@@ -10,6 +10,7 @@ import {
   saidOf,
   startPhase,
   type ArchifyLiteSpec,
+  type DataModel,
   type ElyxStatus,
   type Flow,
   type OpCall,
@@ -69,6 +70,7 @@ export type BoardState = {
   state: Snapshot;
   setState: Dispatch<SetStateAction<Snapshot>>;
   commit: (next: { state: Snapshot; error?: string }) => void;
+  commitDataModel: (surfaceId: string, next: DataModel) => void;
   projectId: string | undefined;
   projects: Project[];
   openProject: (p: Project) => void;
@@ -299,6 +301,15 @@ export function useBoardSlice() {
       dataModels: next.state.dataModels ?? stateRef.current.dataModels ?? {},
     });
     setStatus(next.error ?? "");
+  };
+  const commitDataModel = (surfaceId: string, nextModel: DataModel) => {
+    sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
+    setState((prev) => {
+      const dataModels = { ...prev.dataModels, [surfaceId]: nextModel };
+      const kept = { ...prev, dataModels };
+      stateRef.current = { ...kept, diagramSpecs: prev.diagramSpecs ?? stateRef.current.diagramSpecs ?? {} };
+      return kept;
+    });
   };
 
   function onBoard(call: OpCall, kind: "op" | "confirm"): string {
@@ -659,6 +670,7 @@ export function useBoardSlice() {
     state: persisted,
     setState,
     commit,
+    commitDataModel,
     projectId,
     projects,
     openProject,

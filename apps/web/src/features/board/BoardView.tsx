@@ -560,12 +560,12 @@ export function BoardView({
                 </UI.Button>
               </div>
               <span className="h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />
-              <div className="flex shrink-0 flex-wrap items-center gap-1.5" data-agent-hidden="">
-                {storageError ? (
-                  <UI.StatusPill gem="ruby" dot>
-                    Storage full
-                  </UI.StatusPill>
-                ) : (
+              {storageError ? (
+                <UI.StatusPill gem="ruby" dot>
+                  Storage full
+                </UI.StatusPill>
+              ) : (
+                <div className="flex shrink-0 flex-wrap items-center gap-1.5" data-agent-hidden="">
                   <UI.MonoLabel as="span" className="text-muted-foreground">
                     {board.storePhase === "saving"
                       ? "Saving"
@@ -577,8 +577,8 @@ export function BoardView({
                             ? "Unsaved"
                             : "Saved"}
                   </UI.MonoLabel>
-                )}
-              </div>
+                </div>
+              )}
             </div>
           ) : null}
         </section>

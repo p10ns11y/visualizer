@@ -18,6 +18,7 @@ export type VoiceDockContext = {
   statusText: string;
   progress: number | null;
   errorMessage: string;
+  consentAcked: boolean;
 };
 
 export const voiceDockMachine = setup({
@@ -25,6 +26,7 @@ export const voiceDockMachine = setup({
     context: types<VoiceDockContext>(),
     events: {
       OPEN: types<{ engine?: VoiceEngineId; needsLoad?: boolean }>(),
+      ACK_CONSENT: types<Record<string, never>>(),
       CLOSE: types<Record<string, never>>(),
       TOGGLE_EXPAND: types<Record<string, never>>(),
       TOGGLE_MUTE: types<Record<string, never>>(),
@@ -59,21 +61,30 @@ export const voiceDockMachine = setup({
     statusText: "",
     progress: null,
     errorMessage: "",
+    consentAcked: false,
   },
   states: {
     closed: {
       on: {
-        OPEN: ({ context, event }) => ({
-          target: event.needsLoad ? "loading" : "listening",
-          context: {
-            engine: event.engine ?? context.engine,
-            muted: false,
-            errorMessage: "",
-            interim: "",
-            statusText: event.needsLoad ? "Loading local voice models…" : "Listening. Ask anything.",
-            progress: event.needsLoad ? 0 : null,
-          },
-        }),
+        OPEN: ({ context, event }) => {
+          const engine = event.engine ?? context.engine;
+          const needsConsent = engine === "web-speech" && !context.consentAcked;
+          return {
+            target: needsConsent ? "awaitingConsent" : event.needsLoad ? "loading" : "listening",
+            context: {
+              engine,
+              muted: false,
+              errorMessage: "",
+              interim: "",
+              statusText: needsConsent
+                ? "Allow browser speech recognition to start listening."
+                : event.needsLoad
+                  ? "Loading local voice models…"
+                  : "Listening. Ask anything.",
+              progress: !needsConsent && event.needsLoad ? 0 : null,
+            },
+          };
+        },
         SET_ENGINE: ({ event }) => ({ context: { engine: event.engine } }),
         SET_RATE: ({ event }) => ({ context: { rate: event.rate } }),
         SET_ROUTE_LAYER: ({ event }) => ({ context: { routeLayer: event.routeLayer } }),
@@ -93,22 +104,87 @@ export const voiceDockMachine = setup({
         TOGGLE_TTS: ({ context }) => ({ context: { ttsEnabled: !context.ttsEnabled } }),
         SET_RATE: ({ event }) => ({ context: { rate: event.rate } }),
         SET_ROUTE_LAYER: ({ event }) => ({ context: { routeLayer: event.routeLayer } }),
-        SET_ENGINE: ({ event }) => ({
-          target: event.needsLoad ? "loading" : "listening",
-          context: {
-            engine: event.engine,
-            errorMessage: "",
-            progress: event.needsLoad ? 0 : null,
-            statusText: event.needsLoad ? "Loading local voice models…" : "Listening. Ask anything.",
-          },
-        }),
+        SET_ENGINE: ({ context, event }) => {
+          const needsConsent = event.engine === "web-speech" && !context.consentAcked;
+          return {
+            target: needsConsent ? "awaitingConsent" : event.needsLoad ? "loading" : "listening",
+            context: {
+              engine: event.engine,
+              errorMessage: "",
+              progress: !needsConsent && event.needsLoad ? 0 : null,
+              statusText: needsConsent
+                ? "Allow browser speech recognition to start listening."
+                : event.needsLoad
+                  ? "Loading local voice models…"
+                  : "Listening. Ask anything.",
+            },
+          };
+        },
         FAIL: ({ event }) => ({
           target: "error",
           context: { errorMessage: event.message, progress: null },
         }),
+        CLEAR_TRANSCRIPT: { context: { transcript: "", interim: "" } },
         CLOSE: {
           target: "closed",
-          context: { errorMessage: "", interim: "", progress: null, muted: false },
+          context: {
+            errorMessage: "",
+            transcript: "",
+            interim: "",
+            progress: null,
+            muted: false,
+            consentAcked: false,
+          },
+        },
+      },
+    },
+    awaitingConsent: {
+      on: {
+        ACK_CONSENT: {
+          target: "listening",
+          context: {
+            consentAcked: true,
+            muted: false,
+            errorMessage: "",
+            statusText: "Listening. Ask anything.",
+          },
+        },
+        TOGGLE_EXPAND: ({ context }) => ({ context: { expanded: !context.expanded } }),
+        TOGGLE_TTS: ({ context }) => ({ context: { ttsEnabled: !context.ttsEnabled } }),
+        SET_RATE: ({ event }) => ({ context: { rate: event.rate } }),
+        SET_ROUTE_LAYER: ({ event }) => ({ context: { routeLayer: event.routeLayer } }),
+        SET_ENGINE: ({ context, event }) => {
+          const needsConsent = event.engine === "web-speech" && !context.consentAcked;
+          return {
+            target: needsConsent ? "awaitingConsent" : event.needsLoad ? "loading" : "listening",
+            context: {
+              engine: event.engine,
+              errorMessage: "",
+              interim: "",
+              progress: !needsConsent && event.needsLoad ? 0 : null,
+              statusText: needsConsent
+                ? "Allow browser speech recognition to start listening."
+                : event.needsLoad
+                  ? "Loading local voice models…"
+                  : "Listening. Ask anything.",
+            },
+          };
+        },
+        FAIL: ({ event }) => ({
+          target: "error",
+          context: { errorMessage: event.message, progress: null },
+        }),
+        CLEAR_TRANSCRIPT: { context: { transcript: "", interim: "" } },
+        CLOSE: {
+          target: "closed",
+          context: {
+            errorMessage: "",
+            transcript: "",
+            interim: "",
+            progress: null,
+            muted: false,
+            consentAcked: false,
+          },
         },
       },
     },
@@ -125,16 +201,23 @@ export const voiceDockMachine = setup({
         TOGGLE_TTS: ({ context }) => ({ context: { ttsEnabled: !context.ttsEnabled } }),
         SET_RATE: ({ event }) => ({ context: { rate: event.rate } }),
         SET_ROUTE_LAYER: ({ event }) => ({ context: { routeLayer: event.routeLayer } }),
-        SET_ENGINE: ({ event }) => ({
-          target: event.needsLoad ? "loading" : "listening",
-          context: {
-            engine: event.engine,
-            errorMessage: "",
-            interim: "",
-            progress: event.needsLoad ? 0 : null,
-            statusText: event.needsLoad ? "Loading local voice models…" : "Listening. Ask anything.",
-          },
-        }),
+        SET_ENGINE: ({ context, event }) => {
+          const needsConsent = event.engine === "web-speech" && !context.consentAcked;
+          return {
+            target: needsConsent ? "awaitingConsent" : event.needsLoad ? "loading" : "listening",
+            context: {
+              engine: event.engine,
+              errorMessage: "",
+              interim: "",
+              progress: !needsConsent && event.needsLoad ? 0 : null,
+              statusText: needsConsent
+                ? "Allow browser speech recognition to start listening."
+                : event.needsLoad
+                  ? "Loading local voice models…"
+                  : "Listening. Ask anything.",
+            },
+          };
+        },
         INTERIM: ({ event }) => ({ context: { interim: event.text } }),
         TRANSCRIBE_START: {
           target: "transcribing",
@@ -162,7 +245,14 @@ export const voiceDockMachine = setup({
         }),
         CLOSE: {
           target: "closed",
-          context: { errorMessage: "", interim: "", progress: null, muted: false },
+          context: {
+            errorMessage: "",
+            transcript: "",
+            interim: "",
+            progress: null,
+            muted: false,
+            consentAcked: false,
+          },
         },
       },
     },
@@ -188,9 +278,17 @@ export const voiceDockMachine = setup({
           target: "error",
           context: { errorMessage: event.message },
         }),
+        CLEAR_TRANSCRIPT: { context: { transcript: "", interim: "" } },
         CLOSE: {
           target: "closed",
-          context: { errorMessage: "", interim: "", progress: null, muted: false },
+          context: {
+            errorMessage: "",
+            transcript: "",
+            interim: "",
+            progress: null,
+            muted: false,
+            consentAcked: false,
+          },
         },
       },
     },
@@ -234,29 +332,60 @@ export const voiceDockMachine = setup({
         }),
         CLOSE: {
           target: "closed",
-          context: { errorMessage: "", interim: "", progress: null, muted: false },
+          context: {
+            errorMessage: "",
+            transcript: "",
+            interim: "",
+            progress: null,
+            muted: false,
+            consentAcked: false,
+          },
         },
       },
     },
     error: {
       on: {
         TOGGLE_EXPAND: ({ context }) => ({ context: { expanded: !context.expanded } }),
-        RETRY: {
-          target: "listening",
-          context: { errorMessage: "", statusText: "Listening. Ask anything.", muted: false },
+        RETRY: ({ context }) => {
+          const needsConsent = context.engine === "web-speech" && !context.consentAcked;
+          return {
+            target: needsConsent ? "awaitingConsent" : "listening",
+            context: {
+              errorMessage: "",
+              statusText: needsConsent
+                ? "Allow browser speech recognition to start listening."
+                : "Listening. Ask anything.",
+              muted: false,
+            },
+          };
         },
-        SET_ENGINE: ({ event }) => ({
-          target: event.needsLoad ? "loading" : "listening",
-          context: {
-            engine: event.engine,
-            errorMessage: "",
-            progress: event.needsLoad ? 0 : null,
-            statusText: event.needsLoad ? "Loading local voice models…" : "Listening. Ask anything.",
-          },
-        }),
+        SET_ENGINE: ({ context, event }) => {
+          const needsConsent = event.engine === "web-speech" && !context.consentAcked;
+          return {
+            target: needsConsent ? "awaitingConsent" : event.needsLoad ? "loading" : "listening",
+            context: {
+              engine: event.engine,
+              errorMessage: "",
+              progress: !needsConsent && event.needsLoad ? 0 : null,
+              statusText: needsConsent
+                ? "Allow browser speech recognition to start listening."
+                : event.needsLoad
+                  ? "Loading local voice models…"
+                  : "Listening. Ask anything.",
+            },
+          };
+        },
+        CLEAR_TRANSCRIPT: { context: { transcript: "", interim: "" } },
         CLOSE: {
           target: "closed",
-          context: { errorMessage: "", interim: "", progress: null, muted: false },
+          context: {
+            errorMessage: "",
+            transcript: "",
+            interim: "",
+            progress: null,
+            muted: false,
+            consentAcked: false,
+          },
         },
       },
     },

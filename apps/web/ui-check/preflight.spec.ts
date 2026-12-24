@@ -372,6 +372,111 @@ async function expectOpenFiltersStillFit(page: Page, headerSelector: string) {
   await expectInFirstViewport(page, headerSelector, 1);
 }
 
+async function openAgentBoard(page: Page, theme: "light" | "dark", viewport: { width: number; height: number }) {
+  await page.addInitScript((next) => {
+    localStorage.setItem("visualizer:theme", next);
+    class FakeRec {
+      continuous = false;
+      interimResults = false;
+      lang = "";
+      onresult = null;
+      onerror = null;
+      start() {}
+      stop() {}
+    }
+    const speechWindow = window as Window & {
+      SpeechRecognition?: typeof FakeRec;
+      webkitSpeechRecognition?: typeof FakeRec;
+    };
+    speechWindow.SpeechRecognition = FakeRec;
+    speechWindow.webkitSpeechRecognition = FakeRec;
+  }, theme);
+  await page.emulateMedia({ colorScheme: theme, reducedMotion: "no-preference" });
+  await page.setViewportSize(viewport);
+  await page.goto("/");
+  const idea = page.getByRole("textbox", { name: "Describe the idea" });
+  await idea.click();
+  await page.keyboard.type("A website for a neighborhood bakery");
+  await page.keyboard.press("Enter");
+  await page.getByRole("radio", { name: "Website" }).click();
+  await expect(page.locator("[data-lcv-machine='board']")).toBeVisible();
+  const hide = page.getByRole("button", { name: "Hide projects" }).first();
+  if (await hide.isVisible()) await hide.click();
+  const agent = page.getByRole("button", { name: viewport.width >= 1024 ? "Local agent" : "Agent", exact: true });
+  await agent.click();
+  await expect(page.getByRole("region", { name: "Local agent" })).toBeVisible();
+}
+
+async function expectLocalAgentUnclipped(page: Page) {
+  const measured = await page.evaluate(() => {
+    const panel = document.querySelector<HTMLElement>("[data-lcv='runner']");
+    const heading = panel?.querySelector("h2");
+    const bar = document.querySelector<HTMLElement>("[data-slot='agent-full-view']");
+    if (!panel || !heading) return null;
+    const headingBox = heading.getBoundingClientRect();
+    const panelBox = panel.getBoundingClientRect();
+    const barBox = bar?.getBoundingClientRect();
+    const barVisible = Boolean(bar && getComputedStyle(bar).display !== "none" && barBox && barBox.height > 0);
+    const overlap = Boolean(
+      barVisible &&
+      barBox &&
+      !(
+        headingBox.bottom <= barBox.top + 0.5 ||
+        barBox.bottom <= headingBox.top + 0.5 ||
+        headingBox.right <= barBox.left + 0.5 ||
+        barBox.right <= headingBox.left + 0.5
+      ),
+    );
+    return {
+      heading: {
+        x: headingBox.x,
+        y: headingBox.y,
+        width: headingBox.width,
+        height: headingBox.height,
+      },
+      clipped:
+        headingBox.top < panelBox.top - 0.5 ||
+        headingBox.bottom > panelBox.bottom + 0.5 ||
+        headingBox.left < panelBox.left - 0.5 ||
+        headingBox.right > panelBox.right + 0.5 ||
+        headingBox.height < 16,
+      overlap,
+      barVisible,
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    };
+  });
+  expect(measured).toBeTruthy();
+  expect(measured?.clipped, JSON.stringify(measured)).toBe(false);
+  expect(measured?.overlap, JSON.stringify(measured)).toBe(false);
+  expect(measured?.scrollWidth ?? 0).toBeLessThanOrEqual(measured?.innerWidth ?? 0);
+  return measured;
+}
+
+for (const theme of THEMES) {
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 390, height: 844 },
+  ] as const) {
+    test(`mobile ${theme} ${viewport.width}x${viewport.height} hides Full view and keeps Local agent unclipped`, async ({
+      page,
+    }) => {
+      await openAgentBoard(page, theme, viewport);
+      await expect(page.getByRole("button", { name: "Full view" })).toBeHidden();
+      await expectLocalAgentUnclipped(page);
+      await page.getByRole("button", { name: "Talk" }).click();
+      await expect(page.getByRole("button", { name: "Allow listening" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Full view" })).toBeHidden();
+      await expectLocalAgentUnclipped(page);
+    });
+  }
+
+  test(`desktop ${theme} 1280x800 keeps Full view`, async ({ page }) => {
+    await openAgentBoard(page, theme, { width: 1280, height: 800 });
+    await expect(page.getByRole("button", { name: "Full view" })).toBeVisible();
+  });
+}
+
 async function expectTouchTargets(page: Page | ReturnType<Page["locator"]>) {
   const buttons = page.locator("button:visible");
   const count = await buttons.count();

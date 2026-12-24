@@ -266,6 +266,7 @@ describe("Wave 2b live overlays and fail-closed Adaptate", () => {
     expect(screen.queryByText("Should not render")).toBeNull();
     const card = document.querySelector('[data-slot="error-fallback-card"]');
     expect(card?.getAttribute("role")).toBe("alert");
+    expect(card?.textContent).toContain("Could not show this surface");
     expect(card?.textContent).toContain(admitted.reason);
     expect(document.querySelector("[data-adaptate-reason]")?.getAttribute("data-adaptate-reason")).toBe(
       admitted.reason,
@@ -288,6 +289,7 @@ describe("Wave 2b live overlays and fail-closed Adaptate", () => {
           );
           const card = document.querySelector('[data-slot="error-fallback-card"]');
           expect(card?.getAttribute("role")).toBe("alert");
+          expect(card?.textContent).toContain("Could not show this surface");
           expect(card?.textContent).toContain(reason);
           expect(document.querySelector("[data-adaptate-reason]")?.getAttribute("data-adaptate-reason")).toBe(reason);
           expect(screen.queryByText("Admitted copy")).toBeNull();

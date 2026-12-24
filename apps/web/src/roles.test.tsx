@@ -858,6 +858,7 @@ describe("board box routing and pill menu", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole("button", { name: "Talk" }));
+    await user.click(await screen.findByRole("button", { name: "Allow listening" }));
     const said = (words: string) =>
       act(() =>
         heard[0]?.onresult?.({ resultIndex: 0, results: [Object.assign([{ transcript: words }], { isFinal: true })] }),

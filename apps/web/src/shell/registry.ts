@@ -1,4 +1,4 @@
-import type { HandoffElyx, OpCall, Snapshot } from "@p10ns11y/sdk";
+import type { DataModel, HandoffElyx, OpCall, Snapshot } from "@p10ns11y/sdk";
 import type { ReactNode } from "react";
 import type { Role } from "@/lib/media";
 import type { Project } from "@/lib/storage";
@@ -14,6 +14,7 @@ export type AgentSlot = (p: {
 export type AppContext = {
   state: Snapshot;
   commit: (next: { state: Snapshot; error?: string }) => void;
+  commitDataModel: (surfaceId: string, next: DataModel) => void;
   projects: Project[];
   openProject: (project: Project) => void;
   onBoard: (call: OpCall, kind: "op" | "confirm") => string;
