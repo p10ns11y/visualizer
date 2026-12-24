@@ -135,6 +135,7 @@ export function BoardDock({
   ];
   const askYesNo = useMemo(() => createConfirm(), []);
   const answering = useRef(false);
+  const confirmOpen = Boolean(voice.pending) || Boolean(agentAsk);
 
   useEffect(() => {
     if (!addOpen) return undefined;
@@ -458,8 +459,9 @@ export function BoardDock({
       <p
         className="flex min-h-8 flex-wrap items-center gap-2 px-1 text-sm text-muted-foreground empty:hidden"
         role="status"
+        data-slot="dock-status"
       >
-        {status}
+        {confirmOpen ? <span className="sr-only">{status}</span> : status}
         {agentAsk ? (
           <span
             data-gem="peridot"

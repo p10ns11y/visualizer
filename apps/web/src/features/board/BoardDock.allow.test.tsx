@@ -122,6 +122,7 @@ describe("BoardDock Allow", () => {
     const board = makeBoard();
     render(<BoardDock board={board} studio={false} onAdvance={vi.fn()} />);
     await user.click(screen.getByRole("button", { name: "Talk" }));
+    await user.click(await screen.findByRole("button", { name: "Allow listening" }));
     await waitFor(() => expect(capture.current).toBeTruthy());
     await user.click(screen.getByRole("button", { name: "Expand voice transcript" }));
     act(() => {

@@ -8,8 +8,12 @@ describe("voiceDockMachine", () => {
     expect(actor.getSnapshot().value).toBe("closed");
 
     actor.send({ type: "OPEN", engine: "web-speech" });
-    expect(actor.getSnapshot().value).toBe("listening");
+    expect(actor.getSnapshot().value).toBe("awaitingConsent");
     expect(actor.getSnapshot().context.expanded).toBe(false);
+
+    actor.send({ type: "ACK_CONSENT" });
+    expect(actor.getSnapshot().value).toBe("listening");
+    expect(actor.getSnapshot().context.consentAcked).toBe(true);
 
     actor.send({ type: "TOGGLE_EXPAND" });
     expect(actor.getSnapshot().context.expanded).toBe(true);
@@ -64,10 +68,30 @@ describe("voiceDockMachine", () => {
     actor.send({ type: "TRANSCRIBE_START" });
     expect(actor.getSnapshot().value).toBe("closed");
 
-    actor.send({ type: "OPEN" });
+    actor.send({ type: "OPEN", engine: "browser-local" });
     actor.send({ type: "FAIL", message: "Server offline" });
     actor.send({ type: "CLOSE" });
     expect(actor.getSnapshot().value).toBe("closed");
     expect(actor.getSnapshot().context.errorMessage).toBe("");
+  });
+
+  it("requires ACK_CONSENT before web-speech listening and clears transcript on CLOSE", () => {
+    const actor = createActor(voiceDockMachine).start();
+    actor.send({ type: "OPEN", engine: "web-speech" });
+    expect(actor.getSnapshot().value).toBe("awaitingConsent");
+    actor.send({ type: "TRANSCRIPT_READY", text: "should ignore" });
+    expect(actor.getSnapshot().context.transcript).toBe("");
+
+    actor.send({ type: "ACK_CONSENT" });
+    actor.send({ type: "TRANSCRIPT_READY", text: "keep this" });
+    expect(actor.getSnapshot().context.transcript).toBe("keep this");
+
+    actor.send({ type: "CLEAR_TRANSCRIPT" });
+    expect(actor.getSnapshot().context.transcript).toBe("");
+    actor.send({ type: "TRANSCRIPT_READY", text: "again" });
+    actor.send({ type: "CLOSE" });
+    expect(actor.getSnapshot().value).toBe("closed");
+    expect(actor.getSnapshot().context.transcript).toBe("");
+    expect(actor.getSnapshot().context.consentAcked).toBe(false);
   });
 });

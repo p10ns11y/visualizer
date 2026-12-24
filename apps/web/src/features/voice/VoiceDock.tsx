@@ -140,6 +140,7 @@ export function VoiceDock({
           });
           return;
         }
+        if (!actor.current.getSnapshot().context.consentAcked) return;
         const rec = new Ctor();
         rec.continuous = true;
         rec.interimResults = true;
@@ -221,6 +222,7 @@ export function VoiceDock({
       stopCapture();
       engines[settingsRef.current.engine]?.stop();
       if (!actor.current.getSnapshot().matches("closed")) {
+        actor.current.send({ type: "CLEAR_TRANSCRIPT" });
         actor.current.send({ type: "CLOSE" });
       }
       setDecisionSurface(undefined);
@@ -231,6 +233,7 @@ export function VoiceDock({
     actor.current.send({ type: "OPEN", engine: id, needsLoad });
     actor.current.send({ type: "SET_RATE", rate: settingsRef.current.rate });
     actor.current.send({ type: "SET_ROUTE_LAYER", routeLayer: settingsRef.current.routeLayer });
+    if (id === "web-speech" && isSpeechRecognitionSupported()) return;
     void activateEngine(id);
     return () => {
       stopCapture();
@@ -288,6 +291,7 @@ export function VoiceDock({
   const isLoading = snap.matches("loading");
   const isTranscribing = snap.matches("transcribing");
   const isError = snap.matches("error");
+  const awaitingConsent = snap.matches("awaitingConsent");
   const liveText = [transcript, interim].filter(Boolean).join(" ").trim();
   const speechSupported = isSpeechRecognitionSupported();
 
@@ -406,7 +410,9 @@ export function VoiceDock({
                   : "Mute microphone"
             }
             aria-pressed={!muted}
-            disabled={isLoading || isTranscribing || (activeEngineId === "web-speech" && !speechSupported)}
+            disabled={
+              isLoading || isTranscribing || awaitingConsent || (activeEngineId === "web-speech" && !speechSupported)
+            }
             onClick={() => void handleMicClick()}
           >
             {muted ? <MicOffIcon className="size-4" /> : <MicIcon className="size-4" />}
@@ -563,6 +569,24 @@ export function VoiceDock({
         </p>
       ) : null}
 
+      {awaitingConsent && speechSupported ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 px-3 py-1.5">
+          <p className="text-xs text-muted-foreground">
+            Allow browser speech recognition before the microphone starts.
+          </p>
+          <Button
+            size="sm"
+            type="button"
+            onClick={() => {
+              actor.current.send({ type: "ACK_CONSENT" });
+              void activateEngine(activeEngineId);
+            }}
+          >
+            Allow listening
+          </Button>
+        </div>
+      ) : null}
+
       {isError && !expanded ? (
         <div
           role="status"
@@ -599,6 +623,7 @@ export function VoiceDock({
                     type="button"
                     onClick={() => {
                       actor.current.send({ type: "RETRY" });
+                      if (activeEngineId === "web-speech" && !actor.current.getSnapshot().context.consentAcked) return;
                       void startCaptureFor(activeEngineId);
                     }}
                   >

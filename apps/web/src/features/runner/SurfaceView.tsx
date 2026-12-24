@@ -86,7 +86,7 @@ export function admitSurfaceView(raw: unknown): { ok: true; surface: S.Surface }
 function AdaptateReject({ reason }: { reason: string }) {
   return (
     <div data-adaptate-reject="" data-adaptate-reason={reason}>
-      <ErrorFallbackCard title="Adaptate rejected this surface" description={reason} />
+      <ErrorFallbackCard title="Could not show this surface" description={reason} />
     </div>
   );
 }

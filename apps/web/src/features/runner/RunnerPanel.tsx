@@ -211,7 +211,7 @@ type Props = {
   onClose?: () => void;
   onBoard?: (call: OpCall, kind: "op" | "confirm") => string;
   dataModels?: Record<string, DataModel>;
-  onDataModels?: (next: Record<string, DataModel>) => void;
+  onDataModel?: (surfaceId: string, next: DataModel) => void;
 };
 
 export function RunnerPanel({
@@ -225,10 +225,10 @@ export function RunnerPanel({
   onClose,
   onBoard,
   dataModels = {},
-  onDataModels,
+  onDataModel,
 }: Props) {
   const persistModel = (surfaceId: string, next: DataModel) => {
-    onDataModels?.({ ...dataModels, [surfaceId]: next });
+    onDataModel?.(surfaceId, next);
   };
   const [online, setOnline] = useState<boolean | null>(null);
   const [agents, setAgents] = useState<string[]>([]);

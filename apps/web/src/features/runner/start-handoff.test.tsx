@@ -31,6 +31,7 @@ describe("useRunnerSlice start extras", () => {
     const ctx = {
       state: emptySnapshot(),
       commit: vi.fn(),
+      commitDataModel: vi.fn(),
       projects: [],
       openProject: vi.fn(),
       onBoard: vi.fn(),

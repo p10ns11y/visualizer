@@ -21,6 +21,7 @@ function makeBoard(overrides: Partial<BoardState> = {}): BoardState {
     state: base,
     setState: vi.fn(),
     commit: vi.fn(),
+    commitDataModel: vi.fn(),
     projectId: "proj-1",
     projects: [],
     openProject: vi.fn(),

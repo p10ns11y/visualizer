@@ -18,6 +18,7 @@ function AppContent() {
   const ctx: AppContext = {
     state: board.state,
     commit: board.commit,
+    commitDataModel: board.commitDataModel,
     projects: board.projects,
     openProject: board.openProject,
     onBoard: board.onBoard,
@@ -36,7 +37,7 @@ function AppContent() {
         } satisfies HandoffExtras,
         {
           dataModels: board.state.dataModels ?? {},
-          onDataModels: (dataModels) => board.commit({ state: { ...board.state, dataModels } }),
+          onDataModel: board.commitDataModel,
         },
       ),
     elyx: board.elyxFile ? { file: board.elyxFile, ...(board.elyxRef ? { ref: board.elyxRef } : {}) } : undefined,

@@ -11,7 +11,7 @@ const boardImages = (s: Snapshot) =>
 
 export type RunnerPersist = {
   dataModels: Record<string, DataModel>;
-  onDataModels: (next: Record<string, DataModel>) => void;
+  onDataModel: (surfaceId: string, next: DataModel) => void;
 };
 
 export const startHandoffExtras = (state: Snapshot, elyx?: HandoffExtras["elyx"]): HandoffExtras => ({
@@ -34,7 +34,7 @@ const panelFor = (
     deviceRole={role}
     onBoard={onBoard}
     dataModels={persist?.dataModels ?? s.dataModels ?? {}}
-    onDataModels={persist?.onDataModels}
+    onDataModel={persist?.onDataModel}
     {...p}
   />
 );
@@ -59,7 +59,7 @@ export function useRunnerSlice() {
           startHandoffExtras(ctx.state, ctx.elyx),
           {
             dataModels: ctx.state.dataModels ?? {},
-            onDataModels: (dataModels) => ctx.commit({ state: { ...ctx.state, dataModels } }),
+            onDataModel: ctx.commitDataModel,
           },
         )}
       </div>
