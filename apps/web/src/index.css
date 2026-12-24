@@ -1907,6 +1907,9 @@
   .sidebar-drawer {
     height: 42vh;
   }
+  .agent-full-view {
+    display: none;
+  }
 }
 @media (min-width: 1024px) {
   .run-split-full {

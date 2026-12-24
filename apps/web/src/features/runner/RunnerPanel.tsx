@@ -638,7 +638,10 @@ export function RunnerPanel({
           ) : null}
         </div>
       </div>
-      <div className="flex shrink-0 justify-center border-t border-border/60 bg-card px-4 py-1.5">
+      <div
+        className="agent-full-view flex shrink-0 justify-center border-t border-border/60 bg-card px-4 py-1.5"
+        data-slot="agent-full-view"
+      >
         <Button
           variant="ghost"
           size="icon"

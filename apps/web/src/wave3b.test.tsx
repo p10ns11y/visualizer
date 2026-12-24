@@ -354,6 +354,21 @@ describe("Wave 3b live UI", () => {
     expect(css).toMatch(/max-height: 2\.75rem/);
   });
 
+  it("hides the Full view collapse bar below 768 px", () => {
+    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "index.css"), "utf8");
+    expect(css).toMatch(/@media \(max-width: 767px\) \{[\s\S]*\.agent-full-view \{\s*display: none;/);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: [] }) }));
+    vi.stubGlobal(
+      "EventSource",
+      class {
+        close() {}
+      },
+    );
+    render(<RunnerPanel handoff="{}" />);
+    expect(document.querySelector("[data-slot='agent-full-view']")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Full view" })).toBeTruthy();
+  });
+
   it("shows Could not show this surface with the exact Adaptate reason", () => {
     const invalid = {
       surfaceId: "broken",
