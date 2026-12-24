@@ -73,4 +73,35 @@ describe("createWorkspaceFolder", () => {
       error: "cwd is outside the workspace root",
     });
   });
+
+  it("creates multi-segment folders one level at a time", () => {
+    const root = scratch();
+    const created = createWorkspaceFolder(root, "apps/web", root);
+    expect(created.ok).toBe(true);
+    if (created.ok) expect(created.cwd).toBe(join(root, "apps", "web"));
+  });
+
+  it("refuses a symlink at every intermediate level", () => {
+    const root = scratch();
+    const outside = scratch();
+    mkdirSync(join(root, "keep"));
+    symlinkSync(outside, join(root, "keep", "escape"));
+    expect(createWorkspaceFolder(root, "keep/escape/nested", root)).toEqual({
+      ok: false,
+      error: "folder name is invalid",
+    });
+  });
+
+  it("refuses intermediate symlink segments for any generated child name", () => {
+    fc.assert(
+      fc.property(fc.stringMatching(/^[A-Za-z][A-Za-z0-9]{0,8}$/), (child) => {
+        const root = scratch();
+        const outside = scratch();
+        mkdirSync(join(root, "mid"));
+        symlinkSync(outside, join(root, "mid", "link"));
+        const created = createWorkspaceFolder(root, `mid/link/${child}`, root);
+        return created.ok === false;
+      }),
+    );
+  });
 });

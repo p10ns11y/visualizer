@@ -1,5 +1,5 @@
 import { lstatSync, mkdirSync, realpathSync, statSync } from "node:fs";
-import { dirname, isAbsolute, resolve, sep } from "node:path";
+import { isAbsolute, resolve, sep } from "node:path";
 
 export type CwdOk = { ok: true; cwd: string };
 export type CwdErr = { ok: false; error: string };
@@ -82,28 +82,31 @@ export function createWorkspaceFolder(parentInput: unknown, nameInput: unknown, 
   if (!parent.ok) return parent;
   const relative = nameInput.includes("/") || nameInput.includes("\\");
   if (relative ? !confinedRelative(nameInput) : !cleanName(nameInput)) return fail("folder name is invalid");
-  const target = resolve(parent.cwd, nameInput);
-  if (!isInsideRoot(root, target) || !isInsideRoot(parent.cwd, target)) return fail("folder name is invalid");
-  const existingParent = relative ? dirname(target) : parent.cwd;
-  const parentReal = resolveWorkspaceDir(existingParent, root);
-  if (!parentReal.ok) return fail("parent folder was not found");
-  try {
-    const listed = lstatSync(target);
-    if (listed.isSymbolicLink()) {
-      const real = realpathSync(target);
-      if (!isInsideRoot(root, real)) return fail("cwd is outside the workspace root");
+  const parts = relative ? segments(nameInput) : [nameInput];
+  if (parts.length === 0 || parts.some((part) => !cleanName(part))) return fail("folder name is invalid");
+  let current = parent.cwd;
+  for (const part of parts) {
+    const next = resolve(current, part);
+    if (!isInsideRoot(root, next) || !isInsideRoot(parent.cwd, next) || !isInsideRoot(current, next)) {
+      return fail("folder name is invalid");
     }
-    if (!statSync(target).isDirectory()) return fail("cwd must be a folder");
-    return resolveWorkspaceDir(target, root);
-  } catch {
     try {
-      mkdirSync(target);
+      const listed = lstatSync(next);
+      if (listed.isSymbolicLink()) return fail("folder name is invalid");
+      if (!listed.isDirectory()) return fail("cwd must be a folder");
     } catch {
-      return fail("folder could not be created");
+      try {
+        mkdirSync(next);
+      } catch {
+        return fail("folder could not be created");
+      }
     }
+    const descended = resolveWorkspaceDir(next, root);
+    if (!descended.ok) return descended;
+    if (!isInsideRoot(root, descended.cwd) || !isInsideRoot(current, descended.cwd)) {
+      return fail("cwd is outside the workspace root");
+    }
+    current = descended.cwd;
   }
-  const created = resolveWorkspaceDir(target, root);
-  if (!created.ok) return created;
-  if (!isInsideRoot(root, created.cwd)) return fail("cwd is outside the workspace root");
-  return created;
+  return { ok: true, cwd: current };
 }

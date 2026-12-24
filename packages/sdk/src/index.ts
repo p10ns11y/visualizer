@@ -144,6 +144,10 @@ export {
   validateSurfacePatch,
   variantFor,
   writeDataPath,
+  boundPathsOf,
+  draftSurface,
+  mountSurface,
+  surfaceTraceOf,
   type ComponentName,
   type DataBinding,
   type DataModel,
@@ -160,8 +164,10 @@ export {
   type SurfacePatch,
   type SurfacePatchResult,
   type SurfaceResult,
+  type SurfaceTrace,
   type Variant,
 } from "./surfaces";
+export { admitAgentProposal, pendingAgentProposal, type AgentProposal } from "./proposals";
 export {
   ADMIT_BYTE_CAP,
   admitAction,

@@ -14,12 +14,17 @@ import {
   resolveString,
   spokenLabel,
   supports,
+  boundPathsOf,
+  draftSurface,
+  mountSurface,
+  surfaceTraceOf,
   validateDataModelUpdate,
   validateSurface,
   validateSurfacePatch,
   variantFor,
   writeDataPath,
 } from "./surfaces";
+import { admitAgentProposal, pendingAgentProposal } from "./proposals";
 
 const approval = {
   type: "A2UI_SURFACE",
@@ -289,5 +294,35 @@ describe("dataModel binding resolver and incremental patches", () => {
         value: "bad",
       }),
     ).toMatchObject({ ok: false, code: "INVALID_PROPS" });
+  });
+});
+
+describe("draft and trace helpers", () => {
+  it("keeps draft and optional trace metadata without changing existing surfaces", () => {
+    const admitted = validateSurface(approval);
+    if (!admitted.ok) throw new Error(admitted.detail);
+    expect(admitted.surface.draft).toBeUndefined();
+    const drafted = draftSurface(admitted.surface, surfaceTraceOf(admitted.surface, { agent: "grok" }));
+    expect(drafted.draft).toBe(true);
+    expect(drafted.trace?.agent).toBe("grok");
+    expect(drafted.trace?.catalogVersion).toBe("0.9.1");
+    expect(mountSurface(drafted).draft).toBeUndefined();
+    const bound = validateSurface({
+      type: "A2UI_SURFACE",
+      surfaceId: "form",
+      rootId: "title",
+      nodes: [{ id: "title", component: "Text", props: { text: { path: "/form/title" } } }],
+      draft: true,
+      trace: { agent: "grok", boundPaths: ["/form/title"] },
+    });
+    expect(bound.ok).toBe(true);
+    if (bound.ok) expect(boundPathsOf(bound.surface)).toEqual(["/form/title"]);
+  });
+
+  it("admits only pending agent proposals", () => {
+    const pending = pendingAgentProposal("p1", "prompt", { text: "idea" }, "2026-12-24T00:00:00.000Z");
+    expect(admitAgentProposal(pending)).toEqual(pending);
+    expect(admitAgentProposal({ ...pending, by: "human" })).toBeUndefined();
+    expect(admitAgentProposal({ ...pending, status: "mounted" })).toBeUndefined();
   });
 });

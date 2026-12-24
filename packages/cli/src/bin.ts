@@ -8,6 +8,7 @@ import {
   AcpAdapter,
   checkRequest,
   createRunnerRoutes,
+  createRunnerToken,
   harnessCatalog,
   harnessFactories,
   processProbe,
@@ -15,7 +16,7 @@ import {
   type AdapterFactory,
   type McpServer,
 } from "@p10ns11y/runner";
-import { freshState, mcpLine } from "./mcp";
+import { freshState, mcpLine, mcpLineLive, readRunnerBridge } from "./mcp";
 
 function readFlag(argv: string[], name: string): string | undefined {
   const index = argv.indexOf(name);
@@ -51,9 +52,17 @@ export function mcpEntryPath(argv1 = process.argv[1], self = fileURLToPath(impor
   return self;
 }
 
-export function visualizerMcpServers(entry = mcpEntryPath()): McpServer[] {
+export type McpBridgeEnv = { url: string; token: string };
+
+export function visualizerMcpServers(entry = mcpEntryPath(), bridge?: McpBridgeEnv): McpServer[] {
   const args = entry.endsWith(".ts") ? [...process.execArgv, entry, "start", "mcp"] : [entry, "start", "mcp"];
-  return [{ name: "visualizer", command: process.execPath, args, env: [] }];
+  const env = bridge
+    ? [
+        { name: "VISUALIZER_RUNNER_URL", value: bridge.url },
+        { name: "VISUALIZER_RUNNER_TOKEN", value: bridge.token },
+      ]
+    : [];
+  return [{ name: "visualizer", command: process.execPath, args, env }];
 }
 
 export function runnerAgents(
@@ -89,15 +98,21 @@ export function createWebServer(root: string, port: number, cwd = process.cwd())
   const probe = processProbe();
   const harnesses = harnessCatalog(probe);
   void harnesses();
+  const token = createRunnerToken();
+  const mcpServers = visualizerMcpServers(mcpEntryPath(), {
+    url: `http://127.0.0.1:${port}`,
+    token,
+  });
   const routes = createRunnerRoutes(
-    runnerAgents(cwd, probe),
+    runnerAgents(cwd, probe, mcpServers),
     (entry) => process.stderr.write(`${JSON.stringify(entry)}\n`),
     {
       harnesses,
+      mcpToken: token,
       workspace: {
         cwd,
         root: cwd,
-        agentsFor: (next) => runnerAgents(next, probe),
+        agentsFor: (next) => runnerAgents(next, probe, mcpServers),
       },
       store: {
         examplesPath: [
@@ -167,12 +182,20 @@ export function serveWeb(root = webRoot(), port = 4317, cwd = process.cwd()): vo
 }
 
 function serveMcp() {
+  const bridge = readRunnerBridge();
+  if (bridge && "error" in bridge) {
+    process.stderr.write(`${bridge.error}\n`);
+    process.exit(1);
+  }
   let state = freshState();
+  let chain = Promise.resolve();
   const lines = createInterface({ input: process.stdin });
   lines.on("line", (line) => {
-    const turn = mcpLine(state, line);
-    state = turn.state;
-    if (turn.reply) process.stdout.write(`${JSON.stringify(turn.reply)}\n`);
+    chain = chain.then(async () => {
+      const turn = bridge ? await mcpLineLive(bridge, state, line) : mcpLine(state, line);
+      state = turn.state;
+      if (turn.reply) process.stdout.write(`${JSON.stringify(turn.reply)}\n`);
+    });
   });
 }
 

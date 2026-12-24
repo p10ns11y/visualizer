@@ -54,6 +54,18 @@ test("visualizer MCP descriptor uses the running runtime and start mcp args", ()
   assert.deepEqual(server.env, []);
 });
 
+test("visualizer MCP descriptor carries loopback runner env when the live bridge is set", () => {
+  const [server] = visualizerMcpServers("/opt/visualizer/bin.js", {
+    url: "http://127.0.0.1:4317",
+    token: "a".repeat(64),
+  });
+  assert.ok(server);
+  assert.deepEqual(server.env, [
+    { name: "VISUALIZER_RUNNER_URL", value: "http://127.0.0.1:4317" },
+    { name: "VISUALIZER_RUNNER_TOKEN", value: "a".repeat(64) },
+  ]);
+});
+
 test("runnerAgents builds ACP factories for a validated cwd", () => {
   const dir = scratch();
   const servers = visualizerMcpServers("/opt/visualizer/bin.js");

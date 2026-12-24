@@ -386,7 +386,21 @@ export function isComponentName(name: string): name is ComponentName {
 
 export type SurfaceNode = { [N in ComponentName]: { id: string; component: N; props: PropsOf<N> } }[ComponentName];
 
-export type Surface = { surfaceId: string; rootId: string; nodes: SurfaceNode[]; dataModel?: DataModel };
+export type SurfaceTrace = {
+  agent?: string;
+  catalogVersion?: string;
+  boundPaths?: readonly string[];
+  lastHumanEdit?: string;
+};
+
+export type Surface = {
+  surfaceId: string;
+  rootId: string;
+  nodes: SurfaceNode[];
+  dataModel?: DataModel;
+  draft?: boolean;
+  trace?: SurfaceTrace;
+};
 
 export type SurfacePatch = {
   surfaceId: string;
@@ -424,12 +438,21 @@ const RawNode = z.strictObject({
   props: z.record(z.string(), z.unknown()),
 });
 
+const TraceEnvelope = z.strictObject({
+  agent: z.string().min(1).max(80).optional(),
+  catalogVersion: z.string().min(1).max(20).optional(),
+  boundPaths: z.array(z.string().min(1).max(200)).max(64).optional(),
+  lastHumanEdit: z.string().min(1).max(80).optional(),
+});
+
 const Envelope = z.strictObject({
   type: z.literal("A2UI_SURFACE"),
   surfaceId: z.string().min(1),
   rootId: z.string().min(1),
   nodes: z.array(RawNode).min(1),
   dataModel: z.record(z.string(), z.unknown()).optional(),
+  draft: z.boolean().optional(),
+  trace: TraceEnvelope.optional(),
 });
 
 const PatchEnvelope = z
@@ -509,6 +532,8 @@ export function validateSurface(raw: unknown): SurfaceResult {
       rootId: event.rootId,
       nodes: checked.nodes,
       ...(event.dataModel !== undefined ? { dataModel: event.dataModel } : {}),
+      ...(event.draft !== undefined ? { draft: event.draft } : {}),
+      ...(event.trace !== undefined ? { trace: event.trace } : {}),
     },
   };
 }
@@ -594,6 +619,7 @@ export function applySurfacePatch(surface: Surface, patch: SurfacePatch): Surfac
   return {
     ok: true,
     surface: {
+      ...surface,
       surfaceId: surface.surfaceId,
       rootId,
       nodes,
@@ -644,6 +670,38 @@ export function variantFor(role: DeviceRole): Variant {
 
 export const A2UI_CATALOG_VERSION = "0.9.1";
 // Catalog names stay Field / Switch / Select. A2UI 0.9.1 maps them as Field↔TextField, Switch↔CheckBox, Select↔ChoicePicker.
+
+export function boundPathsOf(surface: Surface): string[] {
+  const found = new Set<string>();
+  const walk = (value: unknown) => {
+    if (isBinding(value)) found.add(value.path);
+    else if (Array.isArray(value)) value.forEach(walk);
+    else if (isPlainRecord(value)) Object.values(value).forEach(walk);
+  };
+  for (const node of surface.nodes) walk(node.props);
+  return [...found].sort();
+}
+
+export function draftSurface(surface: Surface, trace?: SurfaceTrace): Surface {
+  return { ...surface, draft: true, ...(trace ? { trace } : {}) };
+}
+
+export function mountSurface(surface: Surface): Surface {
+  const next = { ...surface };
+  delete next.draft;
+  return next;
+}
+
+export function surfaceTraceOf(surface: Surface, extra: SurfaceTrace = {}): SurfaceTrace {
+  return {
+    catalogVersion: extra.catalogVersion ?? surface.trace?.catalogVersion ?? A2UI_CATALOG_VERSION,
+    boundPaths: extra.boundPaths ?? surface.trace?.boundPaths ?? boundPathsOf(surface),
+    ...((extra.agent ?? surface.trace?.agent) ? { agent: extra.agent ?? surface.trace?.agent } : {}),
+    ...((extra.lastHumanEdit ?? surface.trace?.lastHumanEdit)
+      ? { lastHumanEdit: extra.lastHumanEdit ?? surface.trace?.lastHumanEdit }
+      : {}),
+  };
+}
 
 export function a2uiCatalog(): {
   catalogVersion: string;
