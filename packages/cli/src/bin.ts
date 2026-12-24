@@ -11,7 +11,9 @@ import {
   harnessCatalog,
   harnessFactories,
   processProbe,
+  resolveWorkspaceDir,
   type AdapterFactory,
+  type McpServer,
 } from "@p10ns11y/runner";
 import { freshState, mcpLine } from "./mcp";
 
@@ -35,13 +37,48 @@ export function webRoot(): string {
   return resolve(fileURLToPath(new URL("../../../apps/web/dist", import.meta.url)));
 }
 
-export function runnerAgents(cwd: string, probe = processProbe()): Record<string, AdapterFactory> {
+export function mcpEntryPath(argv1 = process.argv[1], self = fileURLToPath(import.meta.url)): string {
+  if (argv1) {
+    const resolved = resolve(argv1);
+    if (/(?:^|[/\\])(?:bin\.(?:js|mjs|cjs|ts)|visualizer)$/.test(resolved) && existsSync(resolved)) {
+      return resolved;
+    }
+  }
+  if (self.endsWith(".ts")) {
+    const built = resolve(fileURLToPath(new URL("../dist/bin.js", import.meta.url)));
+    if (existsSync(built)) return built;
+  }
+  return self;
+}
+
+export function visualizerMcpServers(entry = mcpEntryPath()): McpServer[] {
+  const args = entry.endsWith(".ts") ? [...process.execArgv, entry, "start", "mcp"] : [entry, "start", "mcp"];
+  return [{ name: "visualizer", command: process.execPath, args, env: [] }];
+}
+
+export function runnerAgents(
+  cwd: string,
+  probe = processProbe(),
+  mcpServers: readonly McpServer[] = visualizerMcpServers(),
+): Record<string, AdapterFactory> {
   return {
-    claude: () => new AcpAdapter(ACP_AGENTS.claude, cwd),
-    grok: () => new AcpAdapter(ACP_AGENTS.grok, cwd),
-    gemini: () => new AcpAdapter(ACP_AGENTS.gemini, cwd),
+    claude: () => new AcpAdapter(ACP_AGENTS.claude, cwd, { mcpServers }),
+    grok: () => new AcpAdapter(ACP_AGENTS.grok, cwd, { mcpServers }),
+    gemini: () => new AcpAdapter(ACP_AGENTS.gemini, cwd, { mcpServers }),
     ...harnessFactories(probe),
   };
+}
+
+export function cliCwd(
+  argv: string[],
+  fallback = process.cwd(),
+): { ok: true; cwd: string } | { ok: false; error: string } {
+  if (argv.includes("--cwd")) {
+    const raw = readFlag(argv, "--cwd");
+    if (raw === undefined || raw.startsWith("-")) return { ok: false, error: "Pass an existing folder after --cwd." };
+    return resolveWorkspaceDir(raw);
+  }
+  return resolveWorkspaceDir(fallback);
 }
 
 function header(value: string | string[] | undefined): string | undefined {
@@ -57,6 +94,11 @@ export function createWebServer(root: string, port: number, cwd = process.cwd())
     (entry) => process.stderr.write(`${JSON.stringify(entry)}\n`),
     {
       harnesses,
+      workspace: {
+        cwd,
+        root: cwd,
+        agentsFor: (next) => runnerAgents(next, probe),
+      },
       store: {
         examplesPath: [
           resolve(fileURLToPath(new URL("./assets/examples.json", import.meta.url))),
@@ -113,12 +155,12 @@ function serveFile(root: string, pathname: string, method: string, response: imp
   createReadStream(target).pipe(response);
 }
 
-export function serveWeb(root = webRoot(), port = 4317): void {
+export function serveWeb(root = webRoot(), port = 4317, cwd = process.cwd()): void {
   if (!existsSync(join(root, "index.html"))) {
     process.stdout.write("Build the web app first: pnpm build\n");
     process.exit(1);
   }
-  const { server } = createWebServer(root, port);
+  const { server } = createWebServer(root, port, cwd);
   server.listen(port, "127.0.0.1", () => {
     process.stdout.write(`Visualizer is on http://127.0.0.1:${port}\n`);
   });
@@ -134,6 +176,11 @@ function serveMcp() {
   });
 }
 
+function failCli(message: string): never {
+  process.stderr.write(`${message}\n`);
+  process.exit(1);
+}
+
 const invoked = process.argv[1] ? pathToFileURL(process.argv[1]).href : "";
 if (import.meta.url === invoked) {
   const argv = process.argv.slice(2);
@@ -141,9 +188,11 @@ if (import.meta.url === invoked) {
     serveMcp();
   } else if (argv[0] === "start") {
     const port = Number(readFlag(argv, "--port") ?? 4317);
-    serveWeb(webRoot(), Number.isInteger(port) && port > 0 && port < 65536 ? port : 4317);
+    const cwd = cliCwd(argv);
+    if (!cwd.ok) failCli(cwd.error);
+    serveWeb(webRoot(), Number.isInteger(port) && port > 0 && port < 65536 ? port : 4317, cwd.cwd);
   } else {
-    process.stdout.write("visualizer start [--port 4317]\n");
+    process.stdout.write("visualizer start [--port 4317] [--cwd <dir>]\n");
     process.stdout.write("visualizer start mcp\n");
   }
 }

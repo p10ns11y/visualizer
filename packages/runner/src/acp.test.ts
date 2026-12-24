@@ -1,6 +1,7 @@
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
+import { checkSignIn } from "./acp";
 import { validateSurface, type Surface } from "@p10ns11y/sdk";
 import fc from "fast-check";
 import { APPROVAL_KINDS } from "./events";
@@ -73,6 +74,44 @@ describe("AcpAdapter over a real child process", () => {
 });
 
 describe("session setup", () => {
+  it("sends configured MCP servers on session/new and session/load, and keeps the default empty", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "acp-mcp-"));
+    const servers = [
+      {
+        name: "visualizer",
+        command: process.execPath,
+        args: ["/opt/visualizer/bin.js", "start", "mcp"],
+        env: [],
+      },
+    ];
+    const runner = new Runner(agent("reload", undefined, dir, servers));
+    await runner.start();
+    await runner.prompt("first words");
+    await sleep(150);
+    runner.archive();
+    await runner.prompt("second words");
+    const opened = JSON.parse(readFileSync(join(dir, "session-new.json"), "utf8")) as {
+      cwd: string;
+      mcpServers: unknown;
+    };
+    const loaded = JSON.parse(readFileSync(join(dir, "session-load.json"), "utf8")) as {
+      cwd: string;
+      mcpServers: unknown;
+    };
+    expect(opened.cwd).toBe(dir);
+    expect(opened.mcpServers).toEqual(servers);
+    expect(loaded.cwd).toBe(dir);
+    expect(loaded.mcpServers).toEqual(servers);
+    await runner.stop();
+
+    const plain = mkdtempSync(join(tmpdir(), "acp-plain-"));
+    const empty = new Runner(agent("servers", undefined, plain));
+    await empty.start();
+    await empty.prompt("Build the page");
+    expect(empty.session.messages.map((message) => message.text).join("")).toBe("mcp:[]");
+    await empty.stop();
+  });
+
   it("opens a session with no MCP servers and forwards only the person's text", async () => {
     const runner = new Runner(agent("servers"));
     await runner.start();
@@ -86,6 +125,30 @@ describe("session setup", () => {
     expect(echo.session.messages.map((message) => message.text).join("")).toBe("Build the page");
     expect(echo.session.messages.map((message) => message.text).join("")).not.toContain("Next on path:");
     await echo.stop();
+  });
+
+  it("keeps the sign-in probe on an empty mcpServers list", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "acp-probe-"));
+    const file = join(dir, "probe.cjs");
+    writeFileSync(
+      file,
+      `const fs = require("node:fs");
+const rl = require("node:readline").createInterface({ input: process.stdin });
+rl.on("line", (line) => {
+  const m = JSON.parse(line);
+  if (m.method === "initialize") {
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: 1, authMethods: [] } }) + "\\n");
+  }
+  if (m.method === "session/new") {
+    fs.writeFileSync(process.argv[2], JSON.stringify(m.params && m.params.mcpServers));
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: m.id, result: { sessionId: "s1" } }) + "\\n");
+  }
+});
+`,
+    );
+    const log = join(dir, "mcp.json");
+    expect(await checkSignIn({ label: "Probe", command: process.execPath, args: [file, log] }, 3_000)).toBe("unknown");
+    expect(JSON.parse(readFileSync(log, "utf8"))).toEqual([]);
   });
 
   it("records raw session updates when VISUALIZER_ACP_RECORD is set", async () => {

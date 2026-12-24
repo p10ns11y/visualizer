@@ -3,7 +3,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Readable } from "node:stream";
-import { AcpAdapter } from "./acp";
+import { AcpAdapter, type McpServer } from "./acp";
 
 // A small ACP agent in a real child process: one prompt asks to run a command, then ends the turn.
 const AGENT = String.raw`
@@ -22,10 +22,11 @@ rl.on("line", (line) => {
   const m = JSON.parse(line);
   if (m.method && m.method !== "session/new") record(m, m.params && m.params.sessionId);
   if (m.method === "initialize") { if (mode === "mute") return; return send({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: mode === "reload", promptCapabilities: { image: mode === "images" } } } }); }
-  if (m.method === "session/new") { mcp = m.params && m.params.mcpServers; if (mode === "silent") return record(m); serial += 1; record(m, "s" + serial); return send({ jsonrpc: "2.0", id: m.id, result: { sessionId: "s" + serial } }); }
+  if (m.method === "session/new") { mcp = m.params && m.params.mcpServers; fs.writeFileSync("session-new.json", JSON.stringify({ cwd: m.params && m.params.cwd, mcpServers: mcp })); if (mode === "silent") return record(m); serial += 1; record(m, "s" + serial); return send({ jsonrpc: "2.0", id: m.id, result: { sessionId: "s" + serial } }); }
   if (m.method === "session/load") {
     prompts = fs.existsSync("turns.json") ? JSON.parse(fs.readFileSync("turns.json", "utf8")) : [];
     fs.writeFileSync("loaded", "yes");
+    fs.writeFileSync("session-load.json", JSON.stringify({ cwd: m.params && m.params.cwd, mcpServers: m.params && m.params.mcpServers }));
     return send({ jsonrpc: "2.0", id: m.id, result: {} });
   }
   if (m.method === "session/prompt" && (mode === "follow" || mode === "drop" || mode === "reload")) {
@@ -97,10 +98,14 @@ export function agent(
     | "record",
   setupTimeoutMs?: number,
   dir = mkdtempSync(join(tmpdir(), "acp-")),
+  mcpServers?: readonly McpServer[],
 ) {
   const file = join(dir, "agent.cjs");
   writeFileSync(file, AGENT);
-  return new AcpAdapter({ label: "Fake", command: process.execPath, args: [file, mode] }, dir, { setupTimeoutMs });
+  return new AcpAdapter({ label: "Fake", command: process.execPath, args: [file, mode] }, dir, {
+    setupTimeoutMs,
+    mcpServers,
+  });
 }
 
 export async function until(check: () => boolean, ms = 3000) {
