@@ -550,6 +550,7 @@ export function BoardView({
                               variant="ghost"
                               size="sm"
                               className="h-7 px-2.5 text-xs"
+                              data-agent-hidden=""
                               onClick={() => setConfirmRemoveSheet(null)}
                             >
                               Cancel
@@ -594,7 +595,7 @@ export function BoardView({
                 </UI.Button>
               </div>
               <span className="h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />
-              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5" data-agent-hidden="">
                 {storageError ? (
                   <UI.StatusPill gem="ruby" dot>
                     Storage full

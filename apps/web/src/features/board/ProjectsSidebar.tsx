@@ -64,7 +64,14 @@ export function ProjectsSidebar({
         >
           <PanelRightOpenIcon />
         </Button>
-        <Button variant="ghost" size="icon-sm" className="rounded-full" aria-label="New app" onClick={onNew}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="rounded-full"
+          aria-label="New app"
+          data-agent-confirm="Leaves the current board and starts a new app"
+          onClick={onNew}
+        >
           <PlusIcon />
         </Button>
         <span className="text-micro pr-2 font-mono text-muted-foreground tabular-nums" aria-hidden="true">
@@ -92,7 +99,12 @@ export function ProjectsSidebar({
       }}
     >
       <div className="flex items-center gap-1">
-        <Button variant="outline" className="flex-1 justify-start gap-2" onClick={onNew}>
+        <Button
+          variant="outline"
+          className="flex-1 justify-start gap-2"
+          data-agent-confirm="Leaves the current board and starts a new app"
+          onClick={onNew}
+        >
           <PlusIcon />
           New app
         </Button>

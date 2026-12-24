@@ -145,7 +145,13 @@ export function exportHandoff(state: Snapshot, open: string[], extras?: HandoffE
       size: file.size,
       ...(file.lost ? { lost: true } : {}),
     }))
-    .sort((a, b) => a.name.localeCompare(b.name) || a.type.localeCompare(b.type) || a.size - b.size);
+    .sort(
+      (a, b) =>
+        a.name.localeCompare(b.name) ||
+        a.type.localeCompare(b.type) ||
+        a.size - b.size ||
+        Number(Boolean(a.lost)) - Number(Boolean(b.lost)),
+    );
   if (attachments.length > 0) handoff.attachments = attachments;
   const system = extras?.system ?? state.diagramSpecs?.system;
   if (system) handoff.system = system;

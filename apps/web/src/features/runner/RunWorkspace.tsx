@@ -4,6 +4,7 @@ import {
   isWorkflowStep,
   validateSurface,
   type CanvasId,
+  type DataModel,
   type DeviceRole,
   type Surface,
   type WorkflowStep,
@@ -235,6 +236,8 @@ type Props = {
   deviceRole?: DeviceRole;
   approval?: Surface;
   onAction: (a: SurfaceAction, surfaceId: string) => void;
+  dataModels?: Record<string, DataModel>;
+  onDataModel?: (surfaceId: string, next: DataModel) => void;
 };
 
 export function RunWorkspace({
@@ -246,6 +249,8 @@ export function RunWorkspace({
   deviceRole = "desktop",
   approval,
   onAction,
+  dataModels = {},
+  onDataModel,
 }: Props) {
   const validSurfaces = useMemo(() => validatedSurfaces(surfaces), [surfaces]);
   const byId = (id: string) => validSurfaces.find((s) => s.surfaceId === id);
@@ -278,7 +283,14 @@ export function RunWorkspace({
     onAction(action, surfaceId);
   };
   const show = (s: Surface, flags?: SurfaceFlags) => (
-    <SurfaceView surface={s} flags={flags} deviceRole={deviceRole} onAction={(a) => act(a, s.surfaceId)} />
+    <SurfaceView
+      surface={s}
+      flags={flags}
+      deviceRole={deviceRole}
+      dataModel={dataModels[s.surfaceId]}
+      onDataModelChange={(_path, _value, next) => onDataModel?.(s.surfaceId, next)}
+      onAction={(a) => act(a, s.surfaceId)}
+    />
   );
   const artifact = preview?.nodes.find((n) => n.component === "Artifact");
   const schematic = preview?.nodes.find((n) => n.component === "Schematic");

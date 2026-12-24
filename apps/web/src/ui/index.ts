@@ -1,4 +1,6 @@
+export { definePrimitive } from "@ui-sdk/core";
 export { createAgent, registerTools, type ObservedChange } from "@ui-sdk/react/agent";
+export { createHistory, type HistoryEntry, type HistoryOptions } from "@ui-sdk/react/history";
 export {
   AlertDialog,
   AlertDialogBackdrop,

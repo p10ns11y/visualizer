@@ -643,6 +643,7 @@ export function variantFor(role: DeviceRole): Variant {
 }
 
 export const A2UI_CATALOG_VERSION = "0.9.1";
+// Catalog names stay Field / Switch / Select. A2UI 0.9.1 maps them as Field↔TextField, Switch↔CheckBox, Select↔ChoicePicker.
 
 export function a2uiCatalog(): {
   catalogVersion: string;
