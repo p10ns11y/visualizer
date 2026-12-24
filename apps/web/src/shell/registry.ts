@@ -1,4 +1,4 @@
-import type { OpCall, Snapshot } from "@p10ns11y/sdk";
+import type { HandoffElyx, OpCall, Snapshot } from "@p10ns11y/sdk";
 import type { ReactNode } from "react";
 import type { Role } from "@/lib/media";
 import type { Project } from "@/lib/storage";
@@ -21,6 +21,7 @@ export type AppContext = {
   appearance: "light" | "dark";
   openHarness: () => void;
   renderAgent: AgentSlot;
+  elyx?: HandoffElyx;
 };
 
 export type FeatureDef = {

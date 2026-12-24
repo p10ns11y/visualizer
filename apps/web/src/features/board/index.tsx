@@ -233,7 +233,11 @@ export function useBoardSlice() {
     onState: (next, prev) => {
       quietUndo.current = true;
       setUndo(prev);
-      setState(next);
+      setState({
+        ...next,
+        diagramSpecs: next.diagramSpecs ?? prev.diagramSpecs ?? {},
+        dataModels: next.dataModels ?? prev.dataModels ?? {},
+      });
       setDiagramSpecs(next.diagramSpecs ?? prev.diagramSpecs ?? {});
     },
     onUndo: () => {
@@ -289,7 +293,11 @@ export function useBoardSlice() {
   };
   const commit = (next: { state: Snapshot; error?: string }) => {
     sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
-    setState({ ...next.state, diagramSpecs: next.state.diagramSpecs ?? stateRef.current.diagramSpecs ?? {} });
+    setState({
+      ...next.state,
+      diagramSpecs: next.state.diagramSpecs ?? stateRef.current.diagramSpecs ?? {},
+      dataModels: next.state.dataModels ?? stateRef.current.dataModels ?? {},
+    });
     setStatus(next.error ?? "");
   };
 
@@ -306,7 +314,11 @@ export function useBoardSlice() {
     if (res.state !== before) {
       quietUndo.current = true;
       setUndo(before);
-      const kept = { ...res.state, diagramSpecs: res.state.diagramSpecs ?? before.diagramSpecs ?? {} };
+      const kept = {
+        ...res.state,
+        diagramSpecs: res.state.diagramSpecs ?? before.diagramSpecs ?? {},
+        dataModels: res.state.dataModels ?? before.dataModels ?? {},
+      };
       stateRef.current = kept;
       setState(kept);
     }
@@ -399,7 +411,11 @@ export function useBoardSlice() {
             : undefined,
         }),
         apply: (next, prev, said) => {
-          const kept = { ...next, diagramSpecs: next.diagramSpecs ?? prev.diagramSpecs ?? {} };
+          const kept = {
+            ...next,
+            diagramSpecs: next.diagramSpecs ?? prev.diagramSpecs ?? {},
+            dataModels: next.dataModels ?? prev.dataModels ?? {},
+          };
           stateRef.current = kept;
           quietUndo.current = true;
           setUndo(prev);
@@ -510,6 +526,7 @@ export function useBoardSlice() {
           const persisted = {
             ...stateRef.current,
             diagramSpecs: stateRef.current.diagramSpecs ?? {},
+            dataModels: stateRef.current.dataModels ?? {},
           };
           const sessionOk = await saveWorkspaceSession(id, persisted);
           if (!id) return sessionOk;

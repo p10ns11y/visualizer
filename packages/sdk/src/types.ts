@@ -75,6 +75,7 @@ export type Snapshot = {
   // Pictures placed on the canvas, by file id, as data URLs.
   files: Record<string, BoardFile>;
   diagramSpecs?: Record<string, ArchifyLiteSpec>;
+  dataModels?: Record<string, Record<string, unknown>>;
 };
 
 export type BoardFile = { mimeType: string; dataURL: string };

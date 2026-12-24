@@ -280,4 +280,78 @@ describe("handoff", () => {
     const written = restoreSession({ ...saved, diagramSpecs: { system: { nope: true } } });
     expect(written?.diagramSpecs).toEqual({});
   });
+
+  it("orders attachments with a lost tie-breaker when name, type, and size match", () => {
+    const state = {
+      ...emptySnapshot(),
+      attachments: [
+        { name: "notes.md", type: "text/markdown", size: 12, lost: true },
+        { name: "notes.md", type: "text/markdown", size: 12, lost: false },
+      ],
+    };
+    expect(exportHandoff(state, []).attachments).toEqual([
+      { name: "notes.md", type: "text/markdown", size: 12 },
+      { name: "notes.md", type: "text/markdown", size: 12, lost: true },
+    ]);
+    expect(canonical(exportHandoff(state, []))).toBe(canonical(exportHandoff(state, [])));
+  });
+
+  it("keeps attachment order total and deterministic across generated lost flags", () => {
+    fc.assert(
+      fc.property(
+        fc.array(
+          fc.record({
+            name: fc.constantFrom("a.md", "b.md"),
+            type: fc.constantFrom("text/plain", "text/markdown"),
+            size: fc.constantFrom(1, 2),
+            lost: fc.boolean(),
+          }),
+          { minLength: 2, maxLength: 6 },
+        ),
+        (attachments) => {
+          const state = { ...emptySnapshot(), attachments };
+          const first = exportHandoff(state, []).attachments ?? [];
+          const second = exportHandoff(state, []).attachments ?? [];
+          if (canonical(first) !== canonical(second)) return false;
+          for (let i = 1; i < first.length; i += 1) {
+            const prev = first[i - 1];
+            const next = first[i];
+            if (!prev || !next) return false;
+            const cmp =
+              prev.name.localeCompare(next.name) ||
+              prev.type.localeCompare(next.type) ||
+              prev.size - next.size ||
+              Number(Boolean(prev.lost)) - Number(Boolean(next.lost));
+            if (cmp > 0) return false;
+          }
+          return true;
+        },
+      ),
+    );
+  });
+
+  it("restores valid dataModels and drops invalid persisted shapes", () => {
+    const saved = {
+      ...emptySnapshot(),
+      type: "website" as const,
+      dataModels: { form: { title: "Kept", nested: { ok: true } } },
+    };
+    expect(restoreSession(saved)?.dataModels).toEqual({ form: { title: "Kept", nested: { ok: true } } });
+    expect(restoreSession({ ...emptySnapshot(), type: "website" as const })?.dataModels).toEqual({});
+    expect(restoreSession({ ...saved, dataModels: "nope" })?.dataModels).toEqual({});
+    expect(restoreSession({ ...saved, dataModels: ["nope"] })?.dataModels).toEqual({});
+    expect(restoreSession({ ...saved, dataModels: { form: "nope" } })?.dataModels).toEqual({});
+    expect(restoreSession({ ...saved, dataModels: { form: { title: "Kept" }, bad: 3 } })?.dataModels).toEqual({
+      form: { title: "Kept" },
+    });
+  });
+
+  it("drops invalid dataModels without poisoning generated restores", () => {
+    fc.assert(
+      fc.property(fc.oneof(fc.string(), fc.integer(), fc.array(fc.string()), fc.constant(null)), (payload) => {
+        const restored = restoreSession({ ...emptySnapshot(), type: "website", dataModels: payload });
+        return restored?.type === "website" && JSON.stringify(restored.dataModels) === "{}";
+      }),
+    );
+  });
 });

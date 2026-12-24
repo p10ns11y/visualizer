@@ -25,10 +25,21 @@ function AppContent() {
     appearance: settings.appearance,
     openHarness: runner.openHarness,
     renderAgent: (p) =>
-      runner.renderPanel(board.state, role, board.onBoard, p, {
-        system: board.diagramSpecs.system,
-        elyx: board.elyxFile ? { file: board.elyxFile, ...(board.elyxRef ? { ref: board.elyxRef } : {}) } : undefined,
-      } satisfies HandoffExtras),
+      runner.renderPanel(
+        board.state,
+        role,
+        board.onBoard,
+        p,
+        {
+          system: board.diagramSpecs.system,
+          elyx: board.elyxFile ? { file: board.elyxFile, ...(board.elyxRef ? { ref: board.elyxRef } : {}) } : undefined,
+        } satisfies HandoffExtras,
+        {
+          dataModels: board.state.dataModels ?? {},
+          onDataModels: (dataModels) => board.commit({ state: { ...board.state, dataModels } }),
+        },
+      ),
+    elyx: board.elyxFile ? { file: board.elyxFile, ...(board.elyxRef ? { ref: board.elyxRef } : {}) } : undefined,
   };
 
   const features = [runner.feature, board.feature, settings.feature].sort((a, b) => a.order - b.order);
