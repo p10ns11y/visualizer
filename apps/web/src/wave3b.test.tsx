@@ -351,7 +351,8 @@ describe("Wave 3b live UI", () => {
     const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "index.css"), "utf8");
     expect(css).toMatch(/@media \(max-width: 1023px\)/);
     expect(css).toMatch(/\.overlay-toast-viewport[\s\S]*top: 8rem/);
-    expect(css).toMatch(/max-height: 2\.75rem/);
+    expect(css).toMatch(/max-height: 3\.5rem/);
+    expect(css).toMatch(/-webkit-line-clamp: 1/);
   });
 
   it("hides the Full view collapse bar below 768 px", () => {

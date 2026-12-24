@@ -14,6 +14,7 @@ import { VoiceDock } from "@/features/voice/VoiceDock";
 import { decisionSurfaceOf, dispatchToLocalLlm, evaluateDecision } from "@/lib/layer-router";
 import { useMedia, useNarrow } from "@/lib/media";
 import { cn } from "@/lib/utils";
+import { isVoiceTriggerAvailable } from "@/lib/voice-trigger";
 import type { RouteLayer } from "@/lib/voice-engines";
 import {
   Alert,
@@ -426,17 +427,19 @@ export function BoardDock({
         )}
         <FileInput inputRef={fileRef} multiple accept="text/*,image/*,audio/*,.pdf,.md,.json" onFiles={addFiles} />
         <div className="flex items-center gap-1">
-          <Button
-            ref={talkRef}
-            variant={voiceOpen ? "secondary" : "ghost"}
-            size="icon"
-            type="button"
-            aria-label="Talk"
-            aria-pressed={voiceOpen}
-            onClick={() => setVoiceOpen((o) => !o)}
-          >
-            <MicIcon />
-          </Button>
+          {isVoiceTriggerAvailable() ? (
+            <Button
+              ref={talkRef}
+              variant={voiceOpen ? "secondary" : "ghost"}
+              size="icon"
+              type="button"
+              aria-label="Talk"
+              aria-pressed={voiceOpen}
+              onClick={() => setVoiceOpen((o) => !o)}
+            >
+              <MicIcon />
+            </Button>
+          ) : null}
           <Button
             size="icon"
             type="button"

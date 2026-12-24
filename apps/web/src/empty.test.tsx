@@ -342,6 +342,20 @@ describe("first paint", () => {
   });
 
   it("opens a worked example with full-viewport canvas, Zen mode, and toggleable Questions", async () => {
+    vi.stubGlobal(
+      "SpeechRecognition",
+      class {
+        continuous = false;
+        interimResults = false;
+        lang = "";
+        onresult = null;
+        onspeechstart = null;
+        onend = null;
+        onerror = null;
+        start() {}
+        stop() {}
+      },
+    );
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole("button", { name: /Kiln & Co\./ }));
@@ -361,6 +375,7 @@ describe("first paint", () => {
     expect(screen.getByText("Listening…")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Exit Zen mode" }));
     expect(document.querySelector('[data-zen="true"]')).toBeNull();
+    vi.unstubAllGlobals();
   });
 
   it("applies the chosen theme on the document", async () => {

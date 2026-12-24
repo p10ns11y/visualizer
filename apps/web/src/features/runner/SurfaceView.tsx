@@ -22,6 +22,7 @@ import {
   TabsTrigger,
   Textarea,
 } from "@/ui";
+import { TraceCard, traceFactsOf } from "./TraceCard";
 
 export type SurfaceAction = { name: string; context: Record<string, unknown> };
 export type SurfaceFlags = { lines?: boolean; regions?: boolean };
@@ -98,6 +99,8 @@ export function SurfaceView({
   dataModel,
   onAction,
   onDataModelChange,
+  source = "agent",
+  receivedAt,
 }: {
   surface: unknown;
   deviceRole?: S.DeviceRole;
@@ -105,18 +108,53 @@ export function SurfaceView({
   dataModel?: S.DataModel;
   onAction: (action: SurfaceAction) => void;
   onDataModelChange?: (path: string, value: unknown, nextModel: S.DataModel) => void;
+  source?: string;
+  receivedAt?: number;
 }) {
   const admitted = useMemo(() => admitSurfaceView(surface), [surface]);
-  if (!admitted.ok) return <AdaptateReject reason={admitted.reason} />;
-  return (
-    <AdmittedSurfaceView
-      surface={admitted.surface}
-      deviceRole={role}
-      flags={flags}
-      dataModel={dataModel}
-      onAction={onAction}
-      onDataModelChange={onDataModelChange}
+  const surfaceId = admitted.ok
+    ? admitted.surface.surfaceId
+    : isRecord(surface) && typeof surface.surfaceId === "string"
+      ? surface.surfaceId
+      : "rejected-surface";
+  const stamp = useMemo(() => receivedAt ?? Date.now(), [receivedAt, surfaceId]);
+  const trace = (
+    <TraceCard
+      facts={traceFactsOf({
+        surfaceId,
+        source,
+        role,
+        validation: admitted.ok ? "admitted" : admitted.reason,
+        receivedAt: stamp,
+        metadata: admitted.ok
+          ? {
+              catalog: S.A2UI_CATALOG_VERSION,
+              nodes: admitted.surface.nodes.length,
+              ...(admitted.surface.dataModel ? { dataModel: Object.keys(admitted.surface.dataModel).join(",") } : {}),
+            }
+          : undefined,
+      })}
     />
+  );
+  if (!admitted.ok)
+    return (
+      <div className="grid min-w-0 gap-2">
+        <AdaptateReject reason={admitted.reason} />
+        {trace}
+      </div>
+    );
+  return (
+    <div className="grid min-w-0 gap-2">
+      <AdmittedSurfaceView
+        surface={admitted.surface}
+        deviceRole={role}
+        flags={flags}
+        dataModel={dataModel}
+        onAction={onAction}
+        onDataModelChange={onDataModelChange}
+      />
+      {trace}
+    </div>
   );
 }
 

@@ -86,10 +86,21 @@ function makeBoard(overrides: Partial<BoardState> = {}): BoardState {
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
 });
 
 describe("BoardView", () => {
   it("keeps Design and Preview inside the centered Zen pill", () => {
+    vi.stubGlobal(
+      "SpeechRecognition",
+      class {
+        continuous = false;
+        interimResults = false;
+        lang = "";
+        start() {}
+        stop() {}
+      },
+    );
     render(
       <BoardView
         board={makeBoard({ zen: true })}
