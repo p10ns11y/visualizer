@@ -262,7 +262,7 @@ describe("WebMCP in the app", () => {
       reply = run("board_hand_off");
     });
     await waitFor(() => expect(screen.getByText(/A browser agent asks to:/)).toBeTruthy());
-    await user.click(screen.getByRole("button", { name: "Yes" }));
+    await user.click(await screen.findByRole("button", { name: "Yes", hidden: true }));
     expect(await reply).toMatchObject({ ok: true });
     expect(storedSnapshot().flow).toBe("handedOff");
   });
@@ -284,7 +284,7 @@ describe("WebMCP in the app", () => {
         reply = run(name, input);
       });
       await waitFor(() => expect(screen.getByText(/A browser agent asks to:/)).toBeTruthy());
-      await user.click(screen.getByRole("button", { name: button }));
+      await user.click(await screen.findByRole("button", { name: button, hidden: true }));
       return reply;
     };
 
@@ -393,7 +393,7 @@ describe("WebMCP in the app", () => {
         reply = run(name, input);
       });
       await waitFor(() => expect(screen.getByText(/A browser agent asks to:/)).toBeTruthy());
-      await user.click(screen.getByRole("button", { name: "Yes" }));
+      await user.click(await screen.findByRole("button", { name: "Yes", hidden: true }));
       return reply;
     };
 

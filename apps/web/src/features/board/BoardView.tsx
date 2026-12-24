@@ -1,6 +1,6 @@
 import * as S from "@p10ns11y/sdk";
 import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { downloadText, useMedia } from "@/lib/media";
 import { DESKTOP_SPLIT_MIN } from "@/lib/split";
@@ -37,7 +37,8 @@ export function BoardView({
   const narrow = useMedia("(max-width: 720px)");
   const desktopSplit = useMedia(`(min-width: ${DESKTOP_SPLIT_MIN}px)`);
   const [mobileTab, setMobileTab] = useState<"agent" | "questions" | "notes">("agent");
-  const [confirmRemoveSheet, setConfirmRemoveSheet] = useState<string | null>(null);
+  const askRemove = useMemo(() => UI.createConfirm(), []);
+  const removing = useRef(false);
 
   if (!state.type) {
     return startFlow.capabilities.profile === "mobile" ? (
@@ -340,9 +341,9 @@ export function BoardView({
                         <UI.EmptyTitle className="type-display text-lg">No Design screen yet</UI.EmptyTitle>
                         <UI.EmptyDescription>
                           {board.elyxStatus?.status === "ready"
-                            ? "This idea has no Design screen yet. Sketch in Freehand, or ask SI to draft a screen for this prompt."
+                            ? "This idea has no Design screen yet. Sketch in Freehand, or open Local agent for this prompt."
                             : board.elyxStatus?.status === "no-files"
-                              ? "No .elyx screens are in this workspace yet. Sketch in Freehand, or ask SI to draft a screen."
+                              ? "No .elyx screens are in this workspace yet. Sketch in Freehand, or open Local agent."
                               : "Install the Elyx CLI to preview screens here, or sketch in Freehand while you wait."}
                         </UI.EmptyDescription>
                       </UI.EmptyHeader>
@@ -506,77 +507,41 @@ export function BoardView({
                         <C.SheetIcon sheet={sheet} />
                         {sheetTitle}
                       </UI.Button>
-                      <UI.Popover
-                        open={confirmRemoveSheet === sheet}
-                        onOpenChange={(open) => setConfirmRemoveSheet(open ? sheet : null)}
+                      <UI.Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label={`Remove ${sheetTitle}`}
+                        className="size-5 text-muted-foreground"
+                        onClick={() => {
+                          void (async () => {
+                            if (removing.current) return;
+                            removing.current = true;
+                            try {
+                              const ok = await askRemove({
+                                title: `Remove ${sheetTitle}?`,
+                                description: "Drawings on this sheet will be deleted.",
+                                confirmLabel: "Delete sheet",
+                                cancelLabel: "Cancel",
+                                confirmVariant: "destructive",
+                                confirmAgent: `Deletes the ${sheetTitle} sheet and its drawings`,
+                              });
+                              if (!ok) return;
+                              const removed = S.applyRemoveSheet(state, sheet);
+                              const pruned = { ...removed, state: pruneFiles(removed.state) };
+                              if (state.activeSheet === sheet) {
+                                board.selectSheet(pruned.state.activeSheet);
+                              }
+                              commit(pruned);
+                              UI.toast.success(`Removed ${sheetTitle}.`);
+                            } finally {
+                              removing.current = false;
+                            }
+                          })();
+                        }}
                       >
-                        <UI.PopoverTrigger
-                          type="button"
-                          aria-label={`Remove ${sheetTitle}`}
-                          className="inline-flex size-5 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                        >
-                          <XIcon className="size-3" aria-hidden="true" />
-                        </UI.PopoverTrigger>
-                        <UI.PopoverContent
-                          side="top"
-                          align="end"
-                          sideOffset={8}
-                          className="z-50 flex w-60 flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-lg"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="grid gap-0.5">
-                              <span className="text-xs font-semibold text-foreground">Remove {sheetTitle}?</span>
-                              <span className="text-xs text-muted-foreground">
-                                Drawings on this sheet will be deleted.
-                              </span>
-                            </div>
-                            <UI.Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-6 shrink-0 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
-                              aria-label="Cancel remove sheet"
-                              onClick={() => setConfirmRemoveSheet(null)}
-                            >
-                              <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">
-                                Esc
-                              </kbd>
-                              <XIcon className="size-3" aria-hidden="true" />
-                            </UI.Button>
-                          </div>
-                          <div className="flex items-center justify-end gap-1.5">
-                            <UI.Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 px-2.5 text-xs"
-                              data-agent-hidden=""
-                              onClick={() => setConfirmRemoveSheet(null)}
-                            >
-                              Cancel
-                            </UI.Button>
-                            <UI.Button
-                              type="button"
-                              variant="destructive"
-                              size="sm"
-                              className="h-7 px-2.5 text-xs"
-                              data-agent-confirm={`Deletes the ${sheetTitle} sheet and its drawings`}
-                              onClick={() => {
-                                const removed = S.applyRemoveSheet(state, sheet);
-                                const pruned = { ...removed, state: pruneFiles(removed.state) };
-                                if (state.activeSheet === sheet) {
-                                  board.selectSheet(pruned.state.activeSheet);
-                                }
-                                commit(pruned);
-                                setConfirmRemoveSheet(null);
-                                board.setStatus(`Removed ${sheetTitle}.`);
-                              }}
-                            >
-                              Delete sheet
-                            </UI.Button>
-                          </div>
-                        </UI.PopoverContent>
-                      </UI.Popover>
+                        <XIcon className="size-3" aria-hidden="true" />
+                      </UI.Button>
                     </div>
                   );
                 })}

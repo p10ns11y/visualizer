@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SESSION_KEY, emptySnapshot, type Snapshot } from "@p10ns11y/sdk";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { App } from "./App";
 import { deviceRole } from "./lib/media";
@@ -208,10 +208,10 @@ describe("voice confirmation on screen", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByRole("textbox", { name: "Tell the board" }), "hand off{Enter}");
-    expect(screen.getByText(/Hand off now\? Say yes to confirm\./)).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "No" }));
+    expect(screen.getAllByText(/Hand off now\? Say yes to confirm\./).length).toBeGreaterThan(0);
+    await user.click(await screen.findByRole("button", { name: "No", hidden: true }));
     expect(screen.getByText(/Cancelled\./)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "No" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "No", hidden: true })).toBeNull();
   });
 
   it("drops a pending confirm when the board changes some other way", async () => {
@@ -219,9 +219,9 @@ describe("voice confirmation on screen", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByRole("textbox", { name: "Tell the board" }), "hand off{Enter}");
-    expect(screen.getByRole("button", { name: "Yes" })).toBeTruthy();
-    await user.click(screen.getByRole("button", { name: "System" }));
-    expect(screen.queryByRole("button", { name: "Yes" })).toBeNull();
+    expect(await screen.findByRole("button", { name: "Yes", hidden: true })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "System", hidden: true }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Yes", hidden: true })).toBeNull());
   });
 
   it("turns plain text into a note on the current sheet and empties the box", async () => {
@@ -389,7 +389,10 @@ describe("runner panel", () => {
       name: "dataModelUpdate",
       value: { surfaceId: "live-card", path: "/title", value: "Patched title" },
     });
-    expect(patchedOnce?.surfaces?.[0]?.dataModel).toEqual({ title: "Patched title" });
+    const patchedSurface = patchedOnce?.surfaces?.[0];
+    expect(patchedSurface && "dataModel" in patchedSurface ? patchedSurface.dataModel : undefined).toEqual({
+      title: "Patched title",
+    });
 
     render(<RunnerPanel handoff="{}" />);
     await screen.findByRole("button", { name: "Start Replay" });
@@ -579,7 +582,12 @@ describe("runner panel", () => {
     };
     frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "replay", label: "Replay", session })) });
     expect(await screen.findByText("Plan: add a cache")).toBeTruthy();
-    expect(document.querySelector('[data-surface="bad"]')).toBeNull();
+    expect(document.querySelector('[data-surface="bad"]')).toBeTruthy();
+    expect(
+      document.querySelector('[data-surface="bad"]')?.getAttribute("data-adaptate-reason") ??
+        document.querySelector('[data-surface="bad"] [data-adaptate-reason]')?.getAttribute("data-adaptate-reason"),
+    ).toBe("root: Iframe is not in the catalog.");
+    expect(screen.getByText("root: Iframe is not in the catalog.")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Allow: Write cache.ts" }));
     const answer = fetchMock.mock.calls.find(([path]) => path === "/runner/answer");
     expect(JSON.parse(answer?.[1].body)).toEqual({ requestId: "perm-9", allow: true });

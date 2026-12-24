@@ -12,7 +12,7 @@ import { RunnerPanel } from "./features/runner/RunnerPanel";
 import { SurfaceView } from "./features/runner/SurfaceView";
 import { VoiceDock } from "./features/voice/VoiceDock";
 import { attachHumanEditBridge } from "./lib/agent-bridge";
-import { createAgent, Field, FieldLabel, Input } from "./ui";
+import { createAgent, Field, FieldLabel, Input, OverlayHost } from "./ui";
 
 vi.mock("./features/board/CanvasPane", () => ({
   CanvasPane: () => <div data-testid="canvas" />,
@@ -185,15 +185,18 @@ describe("ui-sdk agent guardrails (confirm, secret, hidden)", () => {
     const user = userEvent.setup();
 
     render(
-      <BoardView
-        board={board}
-        shell={{ role: "desktop", appearance: "light", openHarness: vi.fn(), renderAgent: () => null }}
-      />,
+      <>
+        <BoardView
+          board={board}
+          shell={{ role: "desktop", appearance: "light", openHarness: vi.fn(), renderAgent: () => null }}
+        />
+        <OverlayHost />
+      </>,
     );
 
     await user.click(screen.getByRole("button", { name: `Remove ${sheetTitle}` }));
     const deleteBtn = await screen.findByRole("button", { name: "Delete sheet", hidden: true });
-    expect(deleteBtn.getAttribute("data-agent-confirm")).toContain(sheetTitle);
+    await waitFor(() => expect(deleteBtn.getAttribute("data-agent-confirm")).toContain(sheetTitle));
     expect(
       screen.getByRole("button", { name: "Cancel", hidden: true }).getAttribute("data-agent-hidden"),
     ).not.toBeNull();

@@ -29,7 +29,12 @@ import {
 } from "@/ui";
 import { SurfaceView, type SurfaceAction, type SurfaceFlags } from "./SurfaceView";
 
-export type RunTurn = { index: number; prompt: string; messages: { id: string; text: string }[]; surfaces: Surface[] };
+export type RunTurn = {
+  index: number;
+  prompt: string;
+  messages: { id: string; text: string }[];
+  surfaces: ShownSurface[];
+};
 export type HarnessCard = {
   id: string;
   label: string;
@@ -61,17 +66,25 @@ const CANVASES = [
 ] as const;
 const BUILTIN_SURFACES: ReadonlySet<string> = new Set(["workflow", "decisions", "preview"]);
 
-function validatedSurfaces(items: readonly Surface[]): Surface[] {
-  return items.flatMap((item) => {
+type ShownSurface = Surface | { surfaceId: string; rejectReason: string };
+
+function shownSurfaces(items: readonly ShownSurface[]): ShownSurface[] {
+  return items.map((item) => {
+    if ("rejectReason" in item && item.rejectReason) return item;
+    const live = item as Surface;
     const res = validateSurface({
       type: "A2UI_SURFACE",
-      surfaceId: item.surfaceId,
-      rootId: item.rootId,
-      nodes: item.nodes,
-      ...(item.dataModel !== undefined ? { dataModel: item.dataModel } : {}),
+      surfaceId: live.surfaceId,
+      rootId: live.rootId,
+      nodes: live.nodes,
+      ...(live.dataModel !== undefined ? { dataModel: live.dataModel } : {}),
     });
-    return res.ok ? [res.surface] : [];
+    return res.ok ? res.surface : { surfaceId: item.surfaceId || "rejected-surface", rejectReason: res.detail };
   });
+}
+
+function admittedOnly(items: readonly ShownSurface[]): Surface[] {
+  return items.filter((item): item is Surface => !("rejectReason" in item));
 }
 
 function surfaceLabel(surfaceId: string): string {
@@ -228,7 +241,7 @@ const PullRow = ({ text }: { text: string }) => (
 );
 
 type Props = {
-  surfaces: Surface[];
+  surfaces: ShownSurface[];
   messages: { id: string; text: string }[];
   turns?: RunTurn[];
   prompt: string;
@@ -252,10 +265,12 @@ export function RunWorkspace({
   dataModels = {},
   onDataModel,
 }: Props) {
-  const validSurfaces = useMemo(() => validatedSurfaces(surfaces), [surfaces]);
+  const liveSurfaces = useMemo(() => shownSurfaces(surfaces), [surfaces]);
+  const validSurfaces = useMemo(() => admittedOnly(liveSurfaces), [liveSurfaces]);
   const byId = (id: string) => validSurfaces.find((s) => s.surfaceId === id);
+  const shownById = (id: string) => liveSurfaces.find((s) => s.surfaceId === id);
   const [workflow, decisions, preview] = [byId("workflow"), byId("decisions"), byId("preview")];
-  const customSurfaces = validSurfaces.filter((s) => !BUILTIN_SURFACES.has(s.surfaceId));
+  const customSurfaces = liveSurfaces.filter((s) => !BUILTIN_SURFACES.has(s.surfaceId));
   const step = currentStep(workflow);
   const plan = useMemo(() => createRuleRouter().route({ prompt, step }), [prompt, step]);
   const [pin, setPin] = useState<CanvasId | null>(null);
@@ -282,13 +297,13 @@ export function RunWorkspace({
     }
     onAction(action, surfaceId);
   };
-  const show = (s: Surface, flags?: SurfaceFlags) => (
+  const show = (s: ShownSurface, flags?: SurfaceFlags) => (
     <SurfaceView
       surface={s}
       flags={flags}
       deviceRole={deviceRole}
-      dataModel={dataModels[s.surfaceId]}
-      onDataModelChange={(_path, _value, next) => onDataModel?.(s.surfaceId, next)}
+      dataModel={"rejectReason" in s ? undefined : dataModels[s.surfaceId]}
+      onDataModelChange={"rejectReason" in s ? undefined : (_path, _value, next) => onDataModel?.(s.surfaceId, next)}
       onAction={(a) => act(a, s.surfaceId)}
     />
   );
@@ -300,9 +315,9 @@ export function RunWorkspace({
     <div className={cn("grid min-h-0 flex-1 gap-4", full && "run-split-full")}>
       <div className="grid min-h-0 content-start gap-4 overflow-auto pr-1">
         {turns.map((turn) => {
-          const turnValid = validatedSurfaces(turn.surfaces);
-          const wf = turnValid.find((s) => s.surfaceId === "workflow");
-          const turnCustom = turnValid.filter((s) => !BUILTIN_SURFACES.has(s.surfaceId));
+          const turnLive = shownSurfaces(turn.surfaces);
+          const wf = admittedOnly(turnLive).find((s) => s.surfaceId === "workflow");
+          const turnCustom = turnLive.filter((s) => !BUILTIN_SURFACES.has(s.surfaceId));
           return (
             <section key={turn.index} aria-label={`Turn ${turn.index}`} className="grid gap-3 rounded-xl border p-3">
               <h3 className="type-display text-lg">Turn {turn.index}</h3>
@@ -331,6 +346,8 @@ export function RunWorkspace({
         {canvas === "workflow" ? (
           workflow ? (
             show(workflow)
+          ) : shownById("workflow") ? (
+            show(shownById("workflow") as ShownSurface)
           ) : customSurfaces.length === 0 ? (
             <p className="text-sm text-muted-foreground">The graph appears when the run starts.</p>
           ) : null

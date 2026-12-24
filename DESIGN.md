@@ -56,8 +56,8 @@ All UI controls, layout primitives, and `@ui-sdk/react` bindings sit behind a si
 
 ### Installed Primitives (`@/ui`)
 
-- **Controls & feedback:** `Alert`, `Badge`, `Button`, `Card`, `Collapsible`, `Dialog`, `Empty`, `Field`, `FileInput`, `Input`, `Popover`, `Radio`, `Separator`, `SwitchField`, `Textarea`, `Toggle`, `ToggleGroup`, `TokenInput`, `TriggerMenu`, `ChoiceGroup` / `ChoiceItem`, `Segmented`.
-- **Observatory & surface primitives:** `MonoLabel`, `StatusPill`, `SurfaceCard`, `MetricReadout`, `ErrorFallbackCard`.
+- **Controls & feedback:** `Alert`, `Badge`, `Button`, `Card`, `Collapsible`, `Dialog`, `Empty`, `Field`, `FileInput`, `Input`, `Popover`, `Radio`, `Separator`, `SwitchField`, `Textarea`, `Toggle`, `ToggleGroup`, `TokenInput`, `TriggerMenu`, `ChoiceGroup` / `ChoiceItem`, `Segmented`, `createConfirm`, `toast`, `OverlayHost`.
+- **Observatory & surface primitives:** `MonoLabel`, `StatusPill`, `SurfaceCard`, `MetricReadout`, `ErrorFallbackCard`. Adaptate surface, payload, or action rejects fail closed in `SurfaceView` with `ErrorFallbackCard`, `role="alert"`, and the exact reject reason in visible text plus `data-adaptate-reason`.
 - **Layout:** `ViewShell`, `ToolbarRow`, `FilterBar`, `SectionHeader`, `Stack`, `Inline` (`SpaceToken = 1 | 2 | 3 | 4 | 5 | 6 | 8`).
 - **Agent bridge:** `createAgent`, `registerTools`, `createHistory`, `definePrimitive`, `createTokenInputController`.
 
@@ -75,7 +75,7 @@ All UI controls, layout primitives, and `@ui-sdk/react` bindings sit behind a si
   - **Built page viewer:** Artifact HTML opens in an inline `@/ui` dialog with `Esc ×` close. The preview iframe uses `sandbox="allow-scripts"` only.
   - **Handoff JSON:** Deterministic export includes trimmed prompt text when present, attachment metadata, the System spec, and the active Elyx file ref.
   - **Live surface models:** Admitted A2UI `dataModels` persist on the project snapshot, restore fail-closed, and clear on `leaveProject`. Catalog names stay `Field` / `Switch` / `Select`; A2UI 0.9.1 maps them as `Field`↔`TextField`, `Switch`↔`CheckBox`, `Select`↔`ChoicePicker`.
-  - **Freehand (`+`):** Dedicated Excalidraw canvases keyed by sheet ID, each with a `×` button and confirmation popover (`Remove Freehand?`).
+  - **Freehand (`+`):** Dedicated Excalidraw canvases keyed by sheet ID, each with a `×` button. Removal asks through `createConfirm()` on the app `OverlayHost` (`Remove {sheet}?` / `Delete sheet` with destructive confirm, `Esc ×` dismiss, and `data-agent-confirm` on Delete sheet), then `toast()` reports the result. The toast viewport sits at the top center (`top-4 left-1/2 -translate-x-1/2 z-50`) so it clears desktop header controls and the mobile Home / Picked / Settings bar.
 - **`children`:** The active feature view. Never invent a second top-level application header bar inside a feature view.
 
 ### Device Surface Profiles & Workspace Layers

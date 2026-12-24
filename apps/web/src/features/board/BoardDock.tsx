@@ -1,6 +1,13 @@
 import { applyAttach, applyPrompt, type Snapshot, type Surface } from "@p10ns11y/sdk";
 import { ArrowUpIcon, MicIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react";
 import { createPortal } from "react-dom";
 import { SurfaceView } from "@/features/runner/SurfaceView";
 import { VoiceDock } from "@/features/voice/VoiceDock";
@@ -8,7 +15,17 @@ import { decisionSurfaceOf, dispatchToLocalLlm, evaluateDecision } from "@/lib/l
 import { useMedia, useNarrow } from "@/lib/media";
 import { cn } from "@/lib/utils";
 import type { RouteLayer } from "@/lib/voice-engines";
-import { Alert, AlertDescription, Badge, Button, FileInput, Textarea, createTokenInputController } from "@/ui";
+import {
+  Alert,
+  AlertDescription,
+  Badge,
+  Button,
+  FileInput,
+  Textarea,
+  createConfirm,
+  createTokenInputController,
+  toast,
+} from "@/ui";
 import { BoardBox, boxText, commandToken, routeOf, sheetLabel, type BoardCommand } from "./BoardBox";
 import type { BoardState } from "./index";
 
@@ -74,17 +91,6 @@ function placeMenu(anchor: HTMLElement): CSSProperties {
     : { left, width, maxHeight, top: r.bottom + 10 };
 }
 
-const YesNo = ({ onAnswer }: { onAnswer: (yes: boolean) => void }) => (
-  <>
-    <Button size="sm" onClick={() => onAnswer(true)}>
-      Yes
-    </Button>
-    <Button variant="outline" size="sm" onClick={() => onAnswer(false)}>
-      No
-    </Button>
-  </>
-);
-
 export function BoardDock({
   board,
   studio,
@@ -127,6 +133,8 @@ export function BoardDock({
     useRef<HTMLDivElement>(null),
     useRef<HTMLButtonElement>(null),
   ];
+  const askYesNo = useMemo(() => createConfirm(), []);
+  const answering = useRef(false);
 
   useEffect(() => {
     if (!addOpen) return undefined;
@@ -174,8 +182,13 @@ export function BoardDock({
       if (r.error) error = r.error;
     }
     setState(next);
-    setStatus(error);
+    setStatus("");
     setAddOpen(false);
+    if (error) toast.error(error);
+    else if (next.attachments.length > state.attachments.length) {
+      const added = next.attachments.length - state.attachments.length;
+      toast.success(added === 1 ? "Attached 1 file." : `Attached ${added} files.`);
+    }
   }
 
   const sendDraft = (t: string) => {
@@ -221,6 +234,24 @@ export function BoardDock({
     if (state.type) submitDraft();
     else onAdvance(e.currentTarget.value);
   };
+  useEffect(() => {
+    const pending = Boolean(voice.pending) || Boolean(agentAsk);
+    if (!pending) return undefined;
+    const ac = new AbortController();
+    const title = agentAsk?.sentence ?? (status || "Confirm?");
+    void askYesNo({ title, confirmLabel: "Yes", cancelLabel: "No" }, { signal: ac.signal }).then((yes) => {
+      if (ac.signal.aborted || answering.current) return;
+      answering.current = true;
+      try {
+        if (agentAsk) agentAsk.answer(yes);
+        else voice.answer(yes);
+      } finally {
+        answering.current = false;
+      }
+    });
+    return () => ac.abort();
+  }, [agentAsk, askYesNo, state, status, voice]);
+
   const commands = suggestionsFor(state, selection.length > 0);
   const typed = draft.trim().toLowerCase();
   const trimmed = draft.trim();
@@ -429,11 +460,6 @@ export function BoardDock({
         role="status"
       >
         {status}
-        {!studio && voice.pending ? (
-          <span className="inline-flex gap-1.5">
-            <YesNo onAnswer={voice.answer} />
-          </span>
-        ) : null}
         {agentAsk ? (
           <span
             data-gem="peridot"
@@ -442,7 +468,6 @@ export function BoardDock({
           >
             <span className="size-2 shrink-0 rounded-full bg-gem" aria-hidden="true" />
             <span>{agentAsk.sentence}</span>
-            <YesNo onAnswer={agentAsk.answer} />
           </span>
         ) : null}
         {undo ? (

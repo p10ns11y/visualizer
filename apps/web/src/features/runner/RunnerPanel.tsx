@@ -36,7 +36,7 @@ export type RunnerSession = {
     detail: string;
     state: string;
   }[];
-  surfaces?: Surface[];
+  surfaces?: Array<Surface | { surfaceId: string; rejectReason: string }>;
   turns?: RunTurn[];
   thread?: "open" | "closed" | "once";
 };
@@ -115,10 +115,11 @@ export function sessionSurface(session: RunnerSession): Surface | undefined {
   return res.ok ? res.surface : undefined;
 }
 
-export const agentSurfaces = (s: RunnerSession): Surface[] =>
-  (s.surfaces ?? []).flatMap((x) => {
-    const res = validateSurface({ type: "A2UI_SURFACE", ...x });
-    return res.ok ? [res.surface] : [];
+export const agentSurfaces = (s: RunnerSession): Array<Surface | { surfaceId: string; rejectReason: string }> =>
+  (s.surfaces ?? []).map((x) => {
+    if ("rejectReason" in x && typeof x.rejectReason === "string" && x.rejectReason.length > 0) return x;
+    const res = validateSurface({ type: "A2UI_SURFACE", ...(x as Surface) });
+    return res.ok ? res.surface : { surfaceId: x.surfaceId || "rejected-surface", rejectReason: res.detail };
   });
 
 export type RunnerFrame = {
@@ -143,10 +144,12 @@ export function applyRunnerFrame(current: RunnerSession | null, frame: RunnerFra
     const payload = frame.type === "CUSTOM" ? frame.value : frame;
     if (!isObjectRecord(payload)) return current;
     const res = validateSurface({ ...payload, type: "A2UI_SURFACE" });
-    if (!res.ok) return current;
+    const surfaceId =
+      typeof payload.surfaceId === "string" && payload.surfaceId ? payload.surfaceId : "rejected-surface";
+    const next = res.ok ? res.surface : { surfaceId, rejectReason: res.detail };
     const prev = current.surfaces ?? [];
-    const idx = prev.findIndex((s) => s.surfaceId === res.surface.surfaceId);
-    const surfaces = idx === -1 ? [...prev, res.surface] : prev.map((s, i) => (i === idx ? res.surface : s));
+    const idx = prev.findIndex((s) => s.surfaceId === next.surfaceId);
+    const surfaces = idx === -1 ? [...prev, next] : prev.map((s, i) => (i === idx ? next : s));
     return { ...current, surfaces };
   }
 
@@ -158,7 +161,7 @@ export function applyRunnerFrame(current: RunnerSession | null, frame: RunnerFra
     const prev = current.surfaces ?? [];
     const idx = prev.findIndex((s) => s.surfaceId === res.patch.surfaceId);
     const existing = idx === -1 ? undefined : prev[idx];
-    if (!existing) return current;
+    if (!existing || "rejectReason" in existing) return current;
     const patched = applySurfacePatch(existing, res.patch);
     if (!patched.ok) return current;
     const surfaces = prev.map((s, i) => (i === idx ? patched.surface : s));
@@ -177,7 +180,9 @@ export function applyRunnerFrame(current: RunnerSession | null, frame: RunnerFra
     const prev = current.surfaces ?? [];
     const idx = prev.findIndex((s) => s.surfaceId === res.update.surfaceId);
     if (idx === -1) return current;
-    const surfaces = prev.map((s, i) => (i === idx ? applyDataModelUpdateToSurface(s, res.update) : s));
+    const existing = prev[idx];
+    if (!existing || "rejectReason" in existing) return current;
+    const surfaces = prev.map((s, i) => (i === idx ? applyDataModelUpdateToSurface(existing, res.update) : s));
     return { ...current, surfaces };
   }
 
