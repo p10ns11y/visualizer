@@ -11,6 +11,20 @@ import type { Adapter, Capabilities, PromptImage, Sink } from "./adapter";
 
 export type AcpAgent = { label: string; command: string; args: readonly string[] };
 
+export type McpEnvVar = { name: string; value: string };
+
+export type McpServer = {
+  name: string;
+  command: string;
+  args: readonly string[];
+  env: readonly McpEnvVar[];
+};
+
+export type AcpAdapterOptions = {
+  setupTimeoutMs?: number;
+  mcpServers?: readonly McpServer[];
+};
+
 export const ACP_AGENTS = {
   claude: { label: "Claude (ACP)", command: "npx", args: ["-y", "@agentclientprotocol/claude-agent-acp@0.114.0"] },
   grok: { label: "Grok Build", command: "grok", args: ["agent", "stdio"] },
@@ -60,12 +74,14 @@ export class AcpAdapter implements Adapter {
   #signInMethods = 0;
   #loadSession = false;
   readonly #setupTimeoutMs: number;
+  readonly #mcpServers: readonly McpServer[];
   readonly #process = createActor(acpProcessMachine).start();
 
-  constructor(agent: AcpAgent, cwd: string, options: { setupTimeoutMs?: number } = {}) {
+  constructor(agent: AcpAgent, cwd: string, options: AcpAdapterOptions = {}) {
     this.#agent = agent;
     this.#cwd = cwd;
     this.#setupTimeoutMs = options.setupTimeoutMs ?? SETUP_TIMEOUT_MS;
+    this.#mcpServers = options.mcpServers ?? [];
     this.capabilities = { label: agent.label, modes: ["supervised", "autoEdits", "full"] };
   }
 
@@ -85,14 +101,16 @@ export class AcpAdapter implements Adapter {
       if (this.#process.getSnapshot().can({ type: "SPAWN_ERROR" })) this.#process.send({ type: "SPAWN_ERROR" });
       throw error;
     }
-    const session = await this.#call("session/new", { cwd: this.#cwd, mcpServers: [] }, this.#setupTimeoutMs).catch(
-      (error: unknown) => {
-        const message = `${this.#agent.label} did not start a session: ${error instanceof Error ? error.message : String(error)}`;
-        if (this.#process.getSnapshot().can({ type: "SPAWN_ERROR" })) this.#process.send({ type: "SPAWN_ERROR" });
-        this.#emit([{ type: "RUN_ERROR", message }]);
-        throw new AcpError(message, error instanceof AcpError ? error.code : undefined);
-      },
-    );
+    const session = await this.#call(
+      "session/new",
+      { cwd: this.#cwd, mcpServers: this.#mcpServers },
+      this.#setupTimeoutMs,
+    ).catch((error: unknown) => {
+      const message = `${this.#agent.label} did not start a session: ${error instanceof Error ? error.message : String(error)}`;
+      if (this.#process.getSnapshot().can({ type: "SPAWN_ERROR" })) this.#process.send({ type: "SPAWN_ERROR" });
+      this.#emit([{ type: "RUN_ERROR", message }]);
+      throw new AcpError(message, error instanceof AcpError ? error.code : undefined);
+    });
     const sessionId = (session as { sessionId?: unknown })?.sessionId;
     if (typeof sessionId !== "string") throw new Error(`${this.#agent.label} returned no session.`);
     this.#sessionId = sessionId;
@@ -237,7 +255,7 @@ export class AcpAdapter implements Adapter {
       await this.#handshake();
       await this.#call(
         "session/load",
-        { sessionId: this.#sessionId, cwd: this.#cwd, mcpServers: [] },
+        { sessionId: this.#sessionId, cwd: this.#cwd, mcpServers: this.#mcpServers },
         this.#setupTimeoutMs,
       );
       return true;
