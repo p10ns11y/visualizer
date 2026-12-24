@@ -328,7 +328,7 @@ describe("runner panel", () => {
 
   it("offers Run again and Clear after a run ends, never a dead Send", async () => {
     const frames: { onmessage?: (message: { data: string }) => void }[] = [];
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay"] }) }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["grok"] }) }));
     vi.stubGlobal(
       "EventSource",
       class {
@@ -340,24 +340,24 @@ describe("runner panel", () => {
       },
     );
     render(<RunnerPanel handoff="{}" />);
-    await screen.findByRole("button", { name: "Start Replay" });
+    await screen.findByRole("button", { name: "Start Grok" });
     frames[0]?.onmessage?.({
-      data: JSON.stringify(state({ agent: "replay", label: "Replay", session: ran("finished") })),
+      data: JSON.stringify(state({ agent: "grok", label: "Grok", session: ran("finished") })),
     });
     // Plain AG-UI events between snapshots change nothing on their own.
-    frames[0]?.onmessage?.({ data: JSON.stringify({ type: "RUN_FINISHED", threadId: "replay-1", runId: "r" }) });
+    frames[0]?.onmessage?.({ data: JSON.stringify({ type: "RUN_FINISHED", threadId: "grok-1", runId: "r" }) });
     expect(await screen.findByRole("button", { name: "Run again" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Clear" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Send the handoff" })).toBeNull();
     expect(screen.queryByRole("radiogroup", { name: "Permission mode" })).toBeNull();
     frames[0]?.onmessage?.({ data: JSON.stringify(state({})) });
-    expect(await screen.findByRole("button", { name: "Start Replay" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Start Grok" })).toBeTruthy();
     vi.unstubAllGlobals();
   });
 
   it("applies incremental surface and dataModelUpdate SSE patches alongside STATE_SNAPSHOT", async () => {
     const frames: { onmessage?: (message: { data: string }) => void }[] = [];
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay"] }) }));
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["grok"] }) }));
     vi.stubGlobal(
       "EventSource",
       class {
@@ -395,10 +395,10 @@ describe("runner panel", () => {
     });
 
     render(<RunnerPanel handoff="{}" />);
-    await screen.findByRole("button", { name: "Start Replay" });
+    await screen.findByRole("button", { name: "Start Grok" });
     act(() => {
       frames[0]?.onmessage?.({
-        data: JSON.stringify(state({ agent: "replay", label: "Replay", session: baseSession })),
+        data: JSON.stringify(state({ agent: "grok", label: "Grok", session: baseSession })),
       });
     });
     expect(await screen.findByRole("heading", { name: "Initial title" })).toBeTruthy();
@@ -437,7 +437,7 @@ describe("runner panel", () => {
     const frames: { onmessage?: (message: { data: string }) => void }[] = [];
     vi.stubGlobal(
       "fetch",
-      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay"], harnesses: cards }) }),
+      vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["grok"], harnesses: cards }) }),
     );
     vi.stubGlobal(
       "EventSource",
@@ -489,7 +489,7 @@ describe("runner panel", () => {
         }
         return { ok: true, json: async () => ({}) };
       }
-      return { ok: true, json: async () => ({ agents: ["replay"], harnesses: cards }) };
+      return { ok: true, json: async () => ({ agents: ["grok"], harnesses: cards }) };
     });
     vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal(
@@ -546,7 +546,7 @@ describe("runner panel", () => {
 
   it("draws the surfaces an agent sends, and leaves out one that fails the catalog", async () => {
     const frames: { onmessage?: (message: { data: string }) => void }[] = [];
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay"] }) });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["grok"] }) });
     vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal(
       "EventSource",
@@ -560,7 +560,7 @@ describe("runner panel", () => {
     );
     const user = userEvent.setup();
     render(<RunnerPanel handoff="{}" />);
-    await screen.findByRole("button", { name: "Start Replay" });
+    await screen.findByRole("button", { name: "Start Grok" });
     const session = {
       ...ran("running"),
       surfaces: [
@@ -580,7 +580,7 @@ describe("runner panel", () => {
         { surfaceId: "bad", rootId: "root", nodes: [{ id: "root", component: "Iframe", props: {} }] },
       ],
     };
-    frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "replay", label: "Replay", session })) });
+    frames[0]?.onmessage?.({ data: JSON.stringify(state({ agent: "grok", label: "Grok", session })) });
     expect(await screen.findByText("Plan: add a cache")).toBeTruthy();
     expect(document.querySelector('[data-surface="bad"]')).toBeTruthy();
     expect(
@@ -596,7 +596,7 @@ describe("runner panel", () => {
 
   it("lets the person switch to another agent after a run", async () => {
     const frames: { onmessage?: (message: { data: string }) => void }[] = [];
-    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["replay", "claude"] }) });
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["grok", "claude"] }) });
     vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal(
       "EventSource",
@@ -610,9 +610,9 @@ describe("runner panel", () => {
     );
     const user = userEvent.setup();
     render(<RunnerPanel handoff="{}" />);
-    await screen.findByRole("button", { name: "Start Replay" });
+    await screen.findByRole("button", { name: "Start Grok" });
     frames[0]?.onmessage?.({
-      data: JSON.stringify(state({ agent: "replay", label: "Replay", session: ran("finished") })),
+      data: JSON.stringify(state({ agent: "grok", label: "Grok", session: ran("finished") })),
     });
     const picker = await screen.findByRole("radiogroup", { name: "Agent" });
     await user.click(within(picker).getByRole("radio", { name: "Claude" }));
@@ -665,7 +665,7 @@ describe("runner panel", () => {
     const fetchMock = vi.fn(async (path: string) =>
       path === "/runner/start"
         ? { ok: start.ok, json: async () => (start.ok ? {} : { error: start.error }) }
-        : { ok: true, json: async () => ({ agents: ["replay", "claude", "grok", "gemini"], harnesses: cards }) },
+        : { ok: true, json: async () => ({ agents: ["claude", "grok", "gemini"], harnesses: cards }) },
     );
     vi.stubGlobal("fetch", fetchMock);
     vi.stubGlobal(
@@ -769,7 +769,7 @@ describe("runner panel", () => {
     );
     const view = render(<RunnerPanel handoff="{}" />);
     view.unmount();
-    answer({ ok: true, json: async () => ({ agents: ["replay"] }) });
+    answer({ ok: true, json: async () => ({ agents: ["grok"] }) });
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(opened).not.toHaveBeenCalled();
     vi.unstubAllGlobals();

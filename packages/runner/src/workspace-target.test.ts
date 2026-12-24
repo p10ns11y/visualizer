@@ -50,7 +50,7 @@ describe("workspace target routes", () => {
     mkdirSync(join(root, "child"));
     routes = createRunnerRoutes(
       {
-        replay: () => {
+        grok: () => {
           seen.push(root);
           return new ReplayAdapter([...ACP_SESSION]);
         },
@@ -61,7 +61,7 @@ describe("workspace target routes", () => {
           cwd: root,
           root,
           agentsFor: (cwd) => ({
-            replay: () => {
+            grok: () => {
               seen.push(cwd);
               return new ReplayAdapter([...ACP_SESSION]);
             },
@@ -110,7 +110,7 @@ describe("workspace target routes", () => {
     expect(selected.status).toBe(200);
     expect(JSON.parse(selected.body)).toEqual({ cwd: child, root });
     seen.length = 0;
-    expect((await call(port, "POST", "/runner/start", { agent: "replay" })).status).toBe(200);
+    expect((await call(port, "POST", "/runner/start", { agent: "grok" })).status).toBe(200);
     expect(seen).toEqual([child]);
     expect((await call(port, "POST", "/runner/clear", {})).status).toBe(200);
     expect(existsSync(join(child, ".visualizer"))).toBe(false);

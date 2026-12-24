@@ -27,7 +27,8 @@ Open the **Agent** panel on Surface 2, pick a harness, and run:
 - **Grok TUI / Grok 4.7:** runs `grok agent stdio` when `grok` is on `PATH`.
 - **Gemini 4 Neon:** runs `npx -y @google/gemini-cli@0.74.0 --acp` when `gemini` is on `PATH` (requires local Gemini sign-in or API key).
 - **Claude Code:** enabled when `VISUALIZER_MACHINE=mac-mini` and `claude` is installed.
-- **Replay:** replays a recorded walkthrough locally without starting a live ACP process.
+
+Production serves only the real harnesses `grok`, `gemini`, and `claude` (plus the five harness cards). Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in.
 
 ## Permission decisions
 

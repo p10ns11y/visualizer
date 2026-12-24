@@ -116,7 +116,7 @@ describe("a follow-up stays on the same session", () => {
     await routes.close();
   });
 
-  it("plays a replay follow-up as the next turn of the recorded walkthrough", async () => {
+  it("plays a walkthrough follow-up as the next turn of the recorded walkthrough", async () => {
     const runner = new Runner(new HarnessAdapter("claude-agent", { stepMs: 0, shoot: async () => {} }), {
       mode: "full",
     });

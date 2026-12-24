@@ -87,7 +87,7 @@ describe("history calendar model", () => {
         title: "Shelf planner",
         agent: "claude-mac-mini",
       }),
-      event({ id: "runner:t:replay", start: "2026-12-16T15:05:00.000Z", title: "Replay walk", agent: "replay" }),
+      event({ id: "runner:t:other", start: "2026-12-16T15:05:00.000Z", title: "Unknown walk", agent: "other-agent" }),
       event({ id: "note:1", source: "note", kind: "note", start: "2026-12-16T16:05:00.000Z", title: "A note" }),
     ];
     expect(providerOf(events[0] as HistoryEvent).label).toBe("Grok");

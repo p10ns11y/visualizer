@@ -71,7 +71,7 @@ export const HARNESS_TARGETS: readonly HarnessTarget[] = [
   },
 ];
 
-export type Reach = "live" | "installed" | "signed-out" | "missing" | "replay";
+export type Reach = "live" | "installed" | "signed-out" | "missing";
 
 export type HarnessProbe = {
   command(name: string): boolean;
@@ -170,8 +170,6 @@ export function harnessCatalog(
 
 export type Walkthrough = {
   harness: HarnessTarget;
-  reach: Reach;
-  reason: string;
   prompt: string;
   sink: Sink;
   stepMs: number;
@@ -228,7 +226,6 @@ function emitSurface(sink: Sink, raw: unknown): void {
 function workflowSurface(
   status: Record<WorkflowStep, StepStatus>,
   label: string,
-  reach: Reach,
   rule: string,
   shots: ShotFile[] = [],
   warning?: string,
@@ -245,7 +242,7 @@ function workflowSurface(
       {
         id: "meta",
         component: "Text",
-        props: { text: reach === "replay" ? `Replay. ${rule}` : rule, variant: "caption" },
+        props: { text: rule, variant: "caption" },
       },
       {
         id: "graph",
@@ -344,10 +341,10 @@ function say(sink: Sink, id: string, text: string): void {
   sink({ type: "TEXT_MESSAGE_END", messageId: id });
 }
 
-function logLine(step: WorkflowStep, label: string, reach: Reach): string {
+function logLine(step: WorkflowStep, label: string): string {
   switch (step) {
     case "planning":
-      return `${label} is planning the workflow.${reach === "replay" ? " This run is a replay." : ""}`;
+      return `${label} is planning the workflow.`;
     case "skill":
       return `The harness router sends this run to ${label}.`;
     case "coding":
@@ -401,11 +398,8 @@ export async function runWalkthrough(input: Walkthrough): Promise<void> {
       warning = captured.warning;
       if (warning) say(sink, `${input.runId}-shot`, warning);
     }
-    emitSurface(
-      sink,
-      workflowSurface(statuses(step, "running"), input.harness.label, input.reach, plan.rule, shots, warning),
-    );
-    say(sink, `${input.runId}-${step}`, logLine(step, input.harness.label, input.reach));
+    emitSurface(sink, workflowSurface(statuses(step, "running"), input.harness.label, plan.rule, shots, warning));
+    say(sink, `${input.runId}-${step}`, logLine(step, input.harness.label));
     if (step === "coding" || step === "verification" || step === "done")
       emitSurface(sink, decisionsSurface(plan, shots, warning));
     if (step === "verification") {
@@ -434,13 +428,12 @@ export async function runWalkthrough(input: Walkthrough): Promise<void> {
   const failed = Boolean(warning);
   const finished = {} as Record<WorkflowStep, StepStatus>;
   for (const step of WORKFLOW_STEPS) finished[step] = failed && step === "verification" ? "failed" : "done";
-  emitSurface(sink, workflowSurface(finished, input.harness.label, input.reach, last.rule, shots, warning));
+  emitSurface(sink, workflowSurface(finished, input.harness.label, last.rule, shots, warning));
   sink({ type: "RUN_FINISHED", runId: input.runId, reason: failed ? "failed" : "done" });
 }
 
 export type HarnessOptions = {
   stepMs?: number;
-  replay?: boolean;
   shoot?: Shoot;
   runsRoot?: string;
   mapHtml?: string;
@@ -450,8 +443,6 @@ export type HarnessOptions = {
 
 export class HarnessAdapter implements Adapter {
   readonly capabilities: Capabilities;
-  readonly reach: Reach;
-  readonly reason: string;
   readonly id: HarnessId;
   #sink: Sink = () => {};
   #stopped = false;
@@ -464,11 +455,9 @@ export class HarnessAdapter implements Adapter {
     this.id = id;
     this.#target = targetOf(id);
     this.#options = options;
-    this.reach = "replay";
-    this.reason = "Replay";
     this.#stepMs = options.stepMs ?? 700;
     this.capabilities = {
-      label: "Replay",
+      label: this.#target.label,
       modes: ["supervised", "autoEdits", "full"],
     };
   }
@@ -481,14 +470,12 @@ export class HarnessAdapter implements Adapter {
     this.#stopped = false;
     await runWalkthrough({
       harness: this.#target,
-      reach: this.reach,
-      reason: this.reason,
       prompt: text,
       sink: (raw) => {
         if (!this.#stopped) this.#sink(raw);
       },
       stepMs: this.#stepMs,
-      runId: `replay-${randomBytes(4).toString("hex")}`,
+      runId: `walk-${randomBytes(4).toString("hex")}`,
       shoot: this.#options.shoot,
       runsRoot: this.#options.runsRoot,
       mapHtml: this.#options.mapHtml,
@@ -610,7 +597,6 @@ class UnavailableHarness implements Adapter {
 }
 
 export function createHarness(id: HarnessId, probe: HarnessProbe, options: HarnessOptions = {}): Adapter {
-  if (options.replay) return new HarnessAdapter(id, options);
   const described = describeReach(id, probe);
   const target = targetOf(id);
   if (described.reach === "missing") return new UnavailableHarness(target, described.reason);
