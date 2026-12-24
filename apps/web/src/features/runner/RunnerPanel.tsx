@@ -453,6 +453,7 @@ export function RunnerPanel({
       <div
         className="agent-scroll-fade flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto p-4"
         data-slot="agent-scroll"
+        tabIndex={0}
       >
         <header className="cols-main-auto grid gap-x-2 gap-y-1">
           <h2 ref={heading} tabIndex={-1} className="type-display flex items-center gap-2 text-2xl outline-none">

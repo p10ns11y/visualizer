@@ -405,10 +405,16 @@ export function RunWorkspace({
       </div>
       <aside
         aria-label="Harness log"
+        tabIndex={0}
         className="grid min-h-40 content-start gap-3 overflow-auto rounded-xl bg-muted/50 p-3"
       >
         <h3 className="type-eyebrow">Harness log</h3>
-        <ol ref={logRef} className="grid max-h-80 gap-2 overflow-auto lg:max-h-none">
+        <ol
+          ref={logRef}
+          tabIndex={0}
+          aria-label="Harness log entries"
+          className="grid max-h-80 gap-2 overflow-auto lg:max-h-none"
+        >
           {!messages.length ? <li className="text-sm text-muted-foreground">The harness log streams here.</li> : null}
           {messages.map((m) => (
             <li
