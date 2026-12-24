@@ -67,6 +67,7 @@ export const SnapshotSchema = z.object({
     .refine((value) => !value.includes(".."))
     .optional(),
   diagramSpecs: z.record(z.string(), z.unknown()).optional(),
+  dataModels: z.unknown().optional(),
 });
 
 export function diagramSpecsOf(raw: unknown): Record<string, ArchifyLiteSpec> {
@@ -74,6 +75,39 @@ export function diagramSpecsOf(raw: unknown): Record<string, ArchifyLiteSpec> {
   const out: Record<string, ArchifyLiteSpec> = {};
   for (const [sheet, spec] of Object.entries(raw as Record<string, unknown>)) {
     if (validateArchifyLiteSpec(spec).ok) out[sheet] = spec as ArchifyLiteSpec;
+  }
+  return out;
+}
+
+const UNSAFE_MODEL_KEYS = new Set(["__proto__", "prototype", "constructor"]);
+
+function isPlainModel(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
+function admitModelValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(admitModelValue);
+  if (!isPlainModel(value)) return value;
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(value)) {
+    if (UNSAFE_MODEL_KEYS.has(key)) continue;
+    out[key] = admitModelValue(entry);
+  }
+  return out;
+}
+
+export function dataModelOf(raw: unknown): Record<string, unknown> | undefined {
+  if (!isPlainModel(raw)) return undefined;
+  return admitModelValue(raw) as Record<string, unknown>;
+}
+
+export function dataModelsOf(raw: unknown): Record<string, Record<string, unknown>> {
+  if (!isPlainModel(raw)) return {};
+  const out: Record<string, Record<string, unknown>> = {};
+  for (const [surfaceId, model] of Object.entries(raw)) {
+    if (!surfaceId || UNSAFE_MODEL_KEYS.has(surfaceId)) continue;
+    const admitted = dataModelOf(model);
+    if (admitted) out[surfaceId] = admitted;
   }
   return out;
 }
@@ -89,6 +123,7 @@ export function restoreSession(raw: unknown): Snapshot | undefined {
       ...value,
       attachments: value.attachments.map((file) => ({ ...file, lost: true })),
       diagramSpecs: diagramSpecsOf(value.diagramSpecs),
+      dataModels: dataModelsOf(value.dataModels),
     };
     return commitBoard(snapshot, snapshot);
   }

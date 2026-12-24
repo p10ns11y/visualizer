@@ -88,6 +88,24 @@ describe("machine store", () => {
     expect(readWorkspace({ dataDir }).snapshot?.diagramSpecs).toEqual({});
   });
 
+  it("keeps valid dataModels on session writes and drops invalid persisted models", () => {
+    const dataDir = tempDir();
+    ensureStore({ dataDir });
+    const snapshot = {
+      ...typedBoard(),
+      dataModels: { form: { title: "Kept" } },
+    };
+    writeSession({ currentId: "proj-1", snapshot, updatedAt: 11 }, { dataDir });
+    expect(readWorkspace({ dataDir }).snapshot?.dataModels).toEqual({ form: { title: "Kept" } });
+    writeSession(
+      { currentId: "proj-1", snapshot: { ...typedBoard(), dataModels: "nope" }, updatedAt: 12 },
+      { dataDir },
+    );
+    expect(readWorkspace({ dataDir }).snapshot?.dataModels).toEqual({});
+    writeSession({ currentId: null, snapshot: emptySnapshot(), updatedAt: 13 }, { dataDir });
+    expect(readWorkspace({ dataDir }).snapshot).toBeNull();
+  });
+
   it("seeds generated example apps into the machine folder", () => {
     const dataDir = tempDir();
     const examplesPath = join(dataDir, "seed-examples.json");

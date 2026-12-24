@@ -125,6 +125,7 @@ describe("ArchifyLiteCanvas", () => {
     expect(activeNodes).toHaveLength(3);
     expect(activeEdges).toHaveLength(2);
 
+    expect(screen.getByRole("button", { name: "Clear route" }).getAttribute("data-agent-confirm")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Clear route" }));
     expect(container.querySelectorAll("[data-route-active='true']")).toHaveLength(0);
   });

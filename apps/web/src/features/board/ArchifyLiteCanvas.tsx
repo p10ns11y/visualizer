@@ -1072,6 +1072,7 @@ export function ArchifyLiteCanvas({
               size="sm"
               className="h-6 px-2 text-xs"
               aria-label="Clear route"
+              data-agent-confirm="Clears the current directed route"
               onClick={() => actor.send({ type: "CLEAR_ROUTE" })}
             >
               Clear

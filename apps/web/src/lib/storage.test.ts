@@ -130,4 +130,48 @@ describe("loadBootState", () => {
       ),
     );
   });
+
+  it("restores live dataModels across reload and project switch, and drops invalid payloads", () => {
+    const projectA = {
+      ...emptySnapshot(),
+      text: "Project A",
+      type: "website" as const,
+      dataModels: { form: { title: "Alpha" } },
+    };
+    const projectB = {
+      ...emptySnapshot(),
+      text: "Project B",
+      type: "webApp" as const,
+      dataModels: { form: { title: "Beta" } },
+    };
+    saveProjects(localStorage, [
+      { id: "proj-a", title: "Project A", type: "website", done: false, updatedAt: 2, snapshot: projectA },
+      { id: "proj-b", title: "Project B", type: "webApp", done: false, updatedAt: 1, snapshot: projectB },
+    ]);
+    saveCurrentId("proj-a");
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(projectA));
+    expect(loadBootState().state.dataModels?.form?.title).toBe("Alpha");
+    saveCurrentId("proj-b");
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(projectB));
+    expect(loadBootState().state.dataModels?.form?.title).toBe("Beta");
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ ...projectA, dataModels: "corrupt" }));
+    expect(loadBootState().state.dataModels).toEqual({});
+    saveCurrentId(undefined);
+    sessionStorage.removeItem(SESSION_KEY);
+    expect(loadBootState().state.dataModels).toBeUndefined();
+  });
+
+  it("restores the previous dataModels snapshot used for undo", () => {
+    const previous = {
+      ...emptySnapshot(),
+      text: "Project A",
+      type: "website" as const,
+      dataModels: { form: { title: "before" } },
+    };
+    const next = { ...previous, dataModels: { form: { title: "after" } } };
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
+    expect(loadBootState().state.dataModels?.form?.title).toBe("after");
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(previous));
+    expect(loadBootState().state.dataModels?.form?.title).toBe("before");
+  });
 });

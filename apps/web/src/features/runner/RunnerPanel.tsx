@@ -6,6 +6,7 @@ import {
   validateDataModelUpdate,
   validateSurface,
   validateSurfacePatch,
+  type DataModel,
   type DeviceRole,
   type OpCall,
   type Surface,
@@ -209,6 +210,8 @@ type Props = {
   onFull?: (full: boolean) => void;
   onClose?: () => void;
   onBoard?: (call: OpCall, kind: "op" | "confirm") => string;
+  dataModels?: Record<string, DataModel>;
+  onDataModels?: (next: Record<string, DataModel>) => void;
 };
 
 export function RunnerPanel({
@@ -221,7 +224,12 @@ export function RunnerPanel({
   onFull,
   onClose,
   onBoard,
+  dataModels = {},
+  onDataModels,
 }: Props) {
+  const persistModel = (surfaceId: string, next: DataModel) => {
+    onDataModels?.({ ...dataModels, [surfaceId]: next });
+  };
   const [online, setOnline] = useState<boolean | null>(null);
   const [agents, setAgents] = useState<string[]>([]);
   const [harnesses, setHarnesses] = useState<HarnessCard[]>([]);
@@ -512,6 +520,8 @@ export function RunnerPanel({
             deviceRole={deviceRole}
             approval={surface}
             onAction={approve}
+            dataModels={dataModels}
+            onDataModel={persistModel}
           />
         ) : null}
         {inHarness && phase === "ended" && session?.thread === "open" ? (
@@ -546,7 +556,13 @@ export function RunnerPanel({
             ) : null}
             {fromAgent.map((s) => (
               <div key={s.surfaceId} className="min-w-0" data-surface={s.surfaceId}>
-                <SurfaceView surface={s} deviceRole={deviceRole} onAction={(a) => approve(a, s.surfaceId)} />
+                <SurfaceView
+                  surface={s}
+                  deviceRole={deviceRole}
+                  dataModel={dataModels[s.surfaceId]}
+                  onDataModelChange={(_path, _value, next) => persistModel(s.surfaceId, next)}
+                  onAction={(a) => approve(a, s.surfaceId)}
+                />
               </div>
             ))}
             {surface ? (
@@ -554,6 +570,8 @@ export function RunnerPanel({
                 <SurfaceView
                   surface={surface}
                   deviceRole={deviceRole}
+                  dataModel={dataModels[surface.surfaceId]}
+                  onDataModelChange={(_path, _value, next) => persistModel(surface.surfaceId, next)}
                   onAction={(a) => approve(a, surface.surfaceId)}
                 />
               </div>
@@ -585,6 +603,7 @@ export function RunnerPanel({
           {phase === "ready" ? (
             <Button
               variant={selected ? "outline" : "default"}
+              data-agent-confirm="Sends the current handoff to the selected agent"
               onClick={() => void act("/runner/prompt", { text: handoff, images })}
             >
               Send the handoff
@@ -600,7 +619,12 @@ export function RunnerPanel({
             </Button>
           ) : null}
           {phase === "ended" && agent && session?.thread !== "open" ? (
-            <Button onClick={() => void act("/runner/start", { agent, mode: session?.mode })}>Run again</Button>
+            <Button
+              data-agent-confirm="Starts the agent again with the current mode"
+              onClick={() => void act("/runner/start", { agent, mode: session?.mode })}
+            >
+              Run again
+            </Button>
           ) : null}
           {phase === "running" || phase === "asking" || phase === "ready" || phase === "ended" ? (
             <Button
@@ -621,6 +645,7 @@ export function RunnerPanel({
           className="size-11"
           aria-label={full ? (backLabel ?? "Back to the side") : "Full view"}
           aria-pressed={full}
+          data-agent-hidden=""
           onClick={() => onFull?.(!full)}
         >
           {full ? <Minimize2Icon className="size-5" /> : <Maximize2Icon className="size-5" />}

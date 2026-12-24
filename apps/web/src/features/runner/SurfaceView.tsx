@@ -548,7 +548,9 @@ function Node({
                 className="min-h-11"
                 variant={variant}
                 aria-label={`${t}: ${title}`}
-                data-agent-confirm={allow ? `Approves the runner request: ${title}` : undefined}
+                data-agent-confirm={
+                  allow ? `Approves the runner request: ${title}` : `Declines the runner request: ${title}`
+                }
                 onClick={() => onAction({ name: "approve", context: { requestId, allow } })}
               >
                 {t}

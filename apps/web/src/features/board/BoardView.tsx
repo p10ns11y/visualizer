@@ -517,29 +517,15 @@ export function BoardView({
                           void (async () => {
                             if (removing.current) return;
                             removing.current = true;
-                            const mark = () => {
-                              for (const btn of document.querySelectorAll<HTMLButtonElement>(
-                                '[role="alertdialog"] button',
-                              )) {
-                                if (btn.textContent?.trim() === "Delete sheet") {
-                                  btn.setAttribute(
-                                    "data-agent-confirm",
-                                    `Deletes the ${sheetTitle} sheet and its drawings`,
-                                  );
-                                }
-                              }
-                            };
-                            const obs = new MutationObserver(mark);
-                            obs.observe(document.body, { childList: true, subtree: true });
                             try {
-                              const pending = askRemove({
+                              const ok = await askRemove({
                                 title: `Remove ${sheetTitle}?`,
                                 description: "Drawings on this sheet will be deleted.",
                                 confirmLabel: "Delete sheet",
                                 cancelLabel: "Cancel",
+                                confirmVariant: "destructive",
+                                confirmAgent: `Deletes the ${sheetTitle} sheet and its drawings`,
                               });
-                              mark();
-                              const ok = await pending;
                               if (!ok) return;
                               const removed = S.applyRemoveSheet(state, sheet);
                               const pruned = { ...removed, state: pruneFiles(removed.state) };
@@ -547,10 +533,8 @@ export function BoardView({
                                 board.selectSheet(pruned.state.activeSheet);
                               }
                               commit(pruned);
-                              board.setStatus(`Removed ${sheetTitle}.`);
                               UI.toast.success(`Removed ${sheetTitle}.`);
                             } finally {
-                              obs.disconnect();
                               removing.current = false;
                             }
                           })();
@@ -576,7 +560,7 @@ export function BoardView({
                 </UI.Button>
               </div>
               <span className="h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />
-              <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+              <div className="flex shrink-0 flex-wrap items-center gap-1.5" data-agent-hidden="">
                 {storageError ? (
                   <UI.StatusPill gem="ruby" dot>
                     Storage full

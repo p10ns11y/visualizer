@@ -197,6 +197,10 @@ describe("ui-sdk agent guardrails (confirm, secret, hidden)", () => {
     await user.click(screen.getByRole("button", { name: `Remove ${sheetTitle}` }));
     const deleteBtn = await screen.findByRole("button", { name: "Delete sheet", hidden: true });
     await waitFor(() => expect(deleteBtn.getAttribute("data-agent-confirm")).toContain(sheetTitle));
+    expect(
+      screen.getByRole("button", { name: "Cancel", hidden: true }).getAttribute("data-agent-hidden"),
+    ).not.toBeNull();
+    expect(screen.getByText("Saved").closest("[data-agent-hidden]")).not.toBeNull();
 
     const refused = await agent.act({
       steps: [{ ref: "Delete sheet", action: "press" }],
@@ -312,6 +316,89 @@ describe("ui-sdk agent guardrails (confirm, secret, hidden)", () => {
     await waitFor(() => expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy());
     expect(screen.getByRole("button", { name: "Stop" }).getAttribute("data-agent-confirm")).toBeTruthy();
     expect(screen.getByRole("button", { name: "New run" }).getAttribute("data-agent-confirm")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Full view" }).getAttribute("data-agent-hidden")).not.toBeNull();
+  });
+
+  it("marks New app, Decline, and store chrome, and keeps registerTools from answering confirm steps", async () => {
+    render(
+      <ProjectsSidebar
+        projects={[
+          {
+            id: "p-1",
+            title: "Alpha",
+            type: "webApp",
+            updatedAt: Date.now(),
+            done: false,
+            snapshot: { ...emptySnapshot(), type: "webApp" as const, text: "alpha" },
+          },
+        ]}
+        activeId="p-1"
+        gem={() => "pearl"}
+        collapsed={false}
+        onToggleCollapsed={vi.fn()}
+        onOpen={vi.fn()}
+        onNew={vi.fn()}
+        onRemove={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "New app" }).getAttribute("data-agent-confirm")).toBeTruthy();
+    cleanup();
+
+    const onAction = vi.fn();
+    render(
+      <SurfaceView
+        surface={mustSurface({
+          type: "A2UI_SURFACE",
+          surfaceId: "ask-2",
+          rootId: "a",
+          nodes: [
+            {
+              id: "a",
+              component: "Approval",
+              props: { requestId: "req-2", kind: "command", title: "Drop table" },
+            },
+          ],
+        })}
+        onAction={onAction}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Decline: Drop table" }).getAttribute("data-agent-confirm")).toContain(
+      "Drop table",
+    );
+    expect((await agent.act({ steps: [{ ref: "Decline: Drop table", action: "press" }] })).ok).toBe(false);
+    expect(onAction).not.toHaveBeenCalled();
+    cleanup();
+
+    const { agentAllow } = await import("./lib/agent");
+    expect(agentAllow({ confirm: "Deletes the project", action: "press", args: ["Delete"] })).toBe(false);
+    expect(agentAllow({ action: "press", args: ["Confirm"] })).toBe(false);
+    expect(agentAllow({ action: "setValue", args: ["ok"] })).toBe(true);
+
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ agents: ["grok"], harnesses: [] })));
+    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal("EventSource", FakeEventSource);
+    render(<RunnerPanel handoff="{}" />);
+    await waitFor(() => expect(FakeEventSource.latest).not.toBeNull());
+    FakeEventSource.latest?.onmessage?.({
+      data: JSON.stringify({
+        type: "STATE_SNAPSHOT",
+        snapshot: {
+          agent: "grok",
+          label: "Grok",
+          session: {
+            mode: "supervised",
+            offered: ["supervised"],
+            status: "idle",
+            messages: [],
+            tools: [],
+            approvals: [],
+          },
+        },
+      }),
+    });
+    expect(
+      (await screen.findByRole("button", { name: "Send the handoff" })).getAttribute("data-agent-confirm"),
+    ).toBeTruthy();
   });
 
   it("redacts sensitive SurfaceView fields via data-agent-secret and keeps non-sensitive fields readable", () => {

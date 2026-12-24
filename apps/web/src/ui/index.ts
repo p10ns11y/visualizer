@@ -1,4 +1,6 @@
+export { definePrimitive } from "@ui-sdk/core";
 export { createAgent, registerTools, type ObservedChange } from "@ui-sdk/react/agent";
+export { createHistory, type HistoryEntry, type HistoryOptions } from "@ui-sdk/react/history";
 export {
   AlertDialog,
   AlertDialogBackdrop,
@@ -10,7 +12,6 @@ export {
   AlertDialogTrigger,
   confirm,
   createAlertDialogController,
-  createConfirm,
   type AlertDialogController,
   type AlertDialogProps,
   type ConfirmEntry,
@@ -19,13 +20,13 @@ export {
 export { createCollapsibleController } from "@ui-sdk/react/collapsible";
 export { createDialogController } from "@ui-sdk/react/dialog";
 export {
-  OverlayHost,
   createOverlays,
   overlays,
   type OverlayEntry,
   type OverlayHostProps,
   type Overlays,
 } from "@ui-sdk/react/overlays";
+export { OverlayHost, createConfirm, type ConfirmAsk } from "./overlays";
 export { createPopoverController } from "@ui-sdk/react/popover";
 export {
   Toast,

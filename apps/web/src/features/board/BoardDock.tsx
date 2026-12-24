@@ -182,7 +182,7 @@ export function BoardDock({
       if (r.error) error = r.error;
     }
     setState(next);
-    setStatus(error);
+    setStatus("");
     setAddOpen(false);
     if (error) toast.error(error);
     else if (next.attachments.length > state.attachments.length) {

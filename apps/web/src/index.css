@@ -2206,6 +2206,26 @@
   }
 }
 
+.overlay-toast-viewport {
+  width: min(24rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+}
+
+.overlay-confirm-content {
+  width: min(24rem, calc(100vw - 2rem));
+  max-width: calc(100vw - 2rem);
+}
+
+.overlay-confirm-action {
+  min-height: 2.5rem;
+}
+
+@media (max-width: 479px) {
+  .overlay-confirm-action {
+    min-height: 2.75rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

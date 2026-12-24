@@ -1,4 +1,4 @@
-import { handoffOf, type HandoffExtras, type OpCall, type Snapshot } from "@p10ns11y/sdk";
+import { handoffOf, type DataModel, type HandoffExtras, type OpCall, type Snapshot } from "@p10ns11y/sdk";
 import { useState } from "react";
 import type { Role } from "@/lib/media";
 import type { FeatureDef } from "@/shell/registry";
@@ -9,12 +9,23 @@ const boardImages = (s: Snapshot) =>
     .filter((f) => f.mimeType !== "image/svg+xml")
     .map((f) => ({ mimeType: f.mimeType, data: f.dataURL.slice(f.dataURL.indexOf(",") + 1) }));
 
+export type RunnerPersist = {
+  dataModels: Record<string, DataModel>;
+  onDataModels: (next: Record<string, DataModel>) => void;
+};
+
+export const startHandoffExtras = (state: Snapshot, elyx?: HandoffExtras["elyx"]): HandoffExtras => ({
+  system: state.diagramSpecs?.system,
+  ...(elyx?.file ? { elyx } : {}),
+});
+
 const panelFor = (
   s: Snapshot,
   role: Role,
   onBoard: (c: OpCall, k: "op" | "confirm") => string,
   p: { full: boolean; onFull: (v: boolean) => void; onClose?: () => void; backLabel?: string },
   extras?: HandoffExtras,
+  persist?: RunnerPersist,
 ) => (
   <RunnerPanel
     handoff={handoffOf(s, extras).json}
@@ -22,6 +33,8 @@ const panelFor = (
     prompt={s.text}
     deviceRole={role}
     onBoard={onBoard}
+    dataModels={persist?.dataModels ?? s.dataModels ?? {}}
+    onDataModels={persist?.onDataModels}
     {...p}
   />
 );
@@ -43,7 +56,11 @@ export function useRunnerSlice() {
             backLabel: "Back to the start",
             onFull: () => setHarnessOpen(false),
           },
-          { system: ctx.state.diagramSpecs?.system },
+          startHandoffExtras(ctx.state, ctx.elyx),
+          {
+            dataModels: ctx.state.dataModels ?? {},
+            onDataModels: (dataModels) => ctx.commit({ state: { ...ctx.state, dataModels } }),
+          },
         )}
       </div>
     ),

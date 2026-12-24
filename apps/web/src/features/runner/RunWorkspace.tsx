@@ -4,6 +4,7 @@ import {
   isWorkflowStep,
   validateSurface,
   type CanvasId,
+  type DataModel,
   type DeviceRole,
   type Surface,
   type WorkflowStep,
@@ -248,6 +249,8 @@ type Props = {
   deviceRole?: DeviceRole;
   approval?: Surface;
   onAction: (a: SurfaceAction, surfaceId: string) => void;
+  dataModels?: Record<string, DataModel>;
+  onDataModel?: (surfaceId: string, next: DataModel) => void;
 };
 
 export function RunWorkspace({
@@ -259,6 +262,8 @@ export function RunWorkspace({
   deviceRole = "desktop",
   approval,
   onAction,
+  dataModels = {},
+  onDataModel,
 }: Props) {
   const liveSurfaces = useMemo(() => shownSurfaces(surfaces), [surfaces]);
   const validSurfaces = useMemo(() => admittedOnly(liveSurfaces), [liveSurfaces]);
@@ -293,7 +298,14 @@ export function RunWorkspace({
     onAction(action, surfaceId);
   };
   const show = (s: ShownSurface, flags?: SurfaceFlags) => (
-    <SurfaceView surface={s} flags={flags} deviceRole={deviceRole} onAction={(a) => act(a, s.surfaceId)} />
+    <SurfaceView
+      surface={s}
+      flags={flags}
+      deviceRole={deviceRole}
+      dataModel={"rejectReason" in s ? undefined : dataModels[s.surfaceId]}
+      onDataModelChange={"rejectReason" in s ? undefined : (_path, _value, next) => onDataModel?.(s.surfaceId, next)}
+      onAction={(a) => act(a, s.surfaceId)}
+    />
   );
   const artifact = preview?.nodes.find((n) => n.component === "Artifact");
   const schematic = preview?.nodes.find((n) => n.component === "Schematic");

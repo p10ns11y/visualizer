@@ -1,5 +1,8 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { applyAddSheet, emptySnapshot, validateSurface, type Snapshot } from "@p10ns11y/sdk";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -122,16 +125,31 @@ describe("Wave 2b live overlays and fail-closed Adaptate", () => {
     await user.click(screen.getByRole("button", { name: `Remove ${sheetTitle}` }));
     const dialog = await screen.findByRole("alertdialog", { hidden: true });
     expect(dialog.textContent).toContain(`Remove ${sheetTitle}?`);
+    const cancel = within(dialog).getByRole("button", { name: "Cancel", hidden: true });
+    const del = within(dialog).getByRole("button", { name: "Delete sheet", hidden: true });
+    const dismiss = within(dialog).getByRole("button", { name: "Esc, close confirm", hidden: true });
+    expect(cancel.className).toMatch(/overlay-confirm-action/);
+    expect(del.className).toMatch(/overlay-confirm-action/);
+    expect(del.getAttribute("data-agent-confirm")).toContain(sheetTitle);
+    expect(cancel.getAttribute("data-agent-hidden")).not.toBeNull();
+    expect(dismiss.textContent).toContain("Esc");
+    expect(dialog.querySelector(".justify-end.gap-2")).not.toBeNull();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("alertdialog", { hidden: true })).toBeNull());
     expect(commit).not.toHaveBeenCalled();
 
     await user.click(screen.getByRole("button", { name: `Remove ${sheetTitle}` }));
-    const del = await screen.findByRole("button", { name: "Delete sheet", hidden: true });
-    await user.click(del);
+    await user.click(await screen.findByRole("button", { name: "Esc, close confirm", hidden: true }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog", { hidden: true })).toBeNull());
+    expect(commit).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole("button", { name: `Remove ${sheetTitle}` }));
+    await user.click(await screen.findByRole("button", { name: "Delete sheet", hidden: true }));
     await waitFor(() => expect(commit).toHaveBeenCalledTimes(1));
     expect(screen.queryByRole("button", { name: "Delete sheet", hidden: true })).toBeNull();
     expect(commit).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(`Removed ${sheetTitle}.`)).toBeTruthy();
+    expect(screen.queryAllByText(`Removed ${sheetTitle}.`)).toHaveLength(1);
   });
 
   it("asks Yes/No through OverlayHost and answers the pending voice prompt once", async () => {
@@ -179,7 +197,35 @@ describe("Wave 2b live overlays and fail-closed Adaptate", () => {
     expect(input).toBeTruthy();
     await user.upload(input as HTMLInputElement, file);
     expect(await screen.findByText("Attached 1 file.")).toBeTruthy();
+    expect(screen.queryAllByText("Attached 1 file.")).toHaveLength(1);
     expect(setState).toHaveBeenCalled();
+    const region = document.querySelector<HTMLElement>('[data-slot="toast-region"]');
+    expect(region?.className).toContain("top-4");
+    expect(region?.className).toContain("left-1/2");
+    expect(region?.className).toContain("-translate-x-1/2");
+    expect(region?.className).toContain("z-50");
+    expect(region?.className).toContain("overlay-toast-viewport");
+  });
+
+  it("keeps BoardView free of a document.body MutationObserver and stamps data-agent-confirm on Delete sheet", async () => {
+    const source = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "features/board/BoardView.tsx"), "utf8");
+    expect(source).not.toMatch(/MutationObserver/);
+    expect(source).toContain("confirmAgent:");
+    const withSheet = applyAddSheet({ ...emptySnapshot(), type: "webApp", text: "sketch app" }).state;
+    const sheetTitle = withSheet.freehand[0]?.title ?? "Sketch 1";
+    const user = userEvent.setup();
+    render(
+      <>
+        <BoardView
+          board={makeBoard({ state: withSheet })}
+          shell={{ role: "desktop", appearance: "light", openHarness: vi.fn(), renderAgent: () => null }}
+        />
+        <OverlayHost />
+      </>,
+    );
+    await user.click(screen.getByRole("button", { name: `Remove ${sheetTitle}` }));
+    const deleteBtn = await screen.findByRole("button", { name: "Delete sheet", hidden: true });
+    expect(deleteBtn.getAttribute("data-agent-confirm")).toBe(`Deletes the ${sheetTitle} sheet and its drawings`);
   });
 
   it("aligns ready and no-files empty descriptions to open Local agent", () => {
