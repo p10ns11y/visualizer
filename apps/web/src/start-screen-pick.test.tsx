@@ -126,6 +126,11 @@ describe("design empty state", () => {
       await user.click(screen.getByRole("radio", { name: "Web app" }));
       await user.click(screen.getByRole("button", { name: "Design" }));
       expect(await screen.findByText("No Design screen yet")).toBeTruthy();
+      expect(
+        screen.getByText(
+          "This idea has no Design screen yet. Sketch in Freehand, or open Local agent for this prompt.",
+        ),
+      ).toBeTruthy();
       expect(screen.queryByText(/Kiln & Co/)).toBeNull();
       await user.click(screen.getByRole("button", { name: "Open Local agent" }));
       expect(screen.getByRole("button", { name: "Local agent" }).getAttribute("aria-expanded")).toBe("true");

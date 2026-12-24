@@ -56,8 +56,8 @@ All UI controls, layout primitives, and `@ui-sdk/react` bindings sit behind a si
 
 ### Installed Primitives (`@/ui`)
 
-- **Controls & feedback:** `Alert`, `Badge`, `Button`, `Card`, `Collapsible`, `Dialog`, `Empty`, `Field`, `FileInput`, `Input`, `Popover`, `Radio`, `Separator`, `SwitchField`, `Textarea`, `Toggle`, `ToggleGroup`, `TokenInput`, `TriggerMenu`, `ChoiceGroup` / `ChoiceItem`, `Segmented`.
-- **Observatory & surface primitives:** `MonoLabel`, `StatusPill`, `SurfaceCard`, `MetricReadout`, `ErrorFallbackCard`.
+- **Controls & feedback:** `Alert`, `Badge`, `Button`, `Card`, `Collapsible`, `Dialog`, `Empty`, `Field`, `FileInput`, `Input`, `Popover`, `Radio`, `Separator`, `SwitchField`, `Textarea`, `Toggle`, `ToggleGroup`, `TokenInput`, `TriggerMenu`, `ChoiceGroup` / `ChoiceItem`, `Segmented`, `createConfirm`, `toast`, `OverlayHost`.
+- **Observatory & surface primitives:** `MonoLabel`, `StatusPill`, `SurfaceCard`, `MetricReadout`, `ErrorFallbackCard`. Adaptate surface, payload, or action rejects fail closed in `SurfaceView` with `ErrorFallbackCard`, `role="alert"`, and the exact reject reason in visible text plus `data-adaptate-reason`.
 - **Layout:** `ViewShell`, `ToolbarRow`, `FilterBar`, `SectionHeader`, `Stack`, `Inline` (`SpaceToken = 1 | 2 | 3 | 4 | 5 | 6 | 8`).
 - **Agent bridge:** `createAgent`, `registerTools`, `createTokenInputController`.
 
@@ -74,7 +74,7 @@ All UI controls, layout primitives, and `@ui-sdk/react` bindings sit behind a si
   - **System:** Dedicated `ArchifyLiteCanvas` with top-left semantic role legend, top-right zoom/export HUD, bottom-left `READ | % | Still · Live | Visual identity | KB` HUD, and a separate bottom-right `View | Edit` mode container. System diagram edits persist on the project snapshot and restore on reload or project switch.
   - **Built page viewer:** Artifact HTML opens in an inline `@/ui` dialog with `Esc ×` close. The preview iframe uses `sandbox="allow-scripts"` only.
   - **Handoff JSON:** Deterministic export includes trimmed prompt text when present, attachment metadata, the System spec, and the active Elyx file ref.
-  - **Freehand (`+`):** Dedicated Excalidraw canvases keyed by sheet ID, each with a `×` button and confirmation popover (`Remove Freehand?`).
+  - **Freehand (`+`):** Dedicated Excalidraw canvases keyed by sheet ID, each with a `×` button. Removal asks through `createConfirm()` on the app `OverlayHost` (`Remove {sheet}?` / `Delete sheet`), then `toast()` reports the result.
 - **`children`:** The active feature view. Never invent a second top-level application header bar inside a feature view.
 
 ### Device Surface Profiles & Workspace Layers

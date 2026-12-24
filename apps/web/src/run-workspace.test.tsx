@@ -308,6 +308,7 @@ describe("run workspace", () => {
     expect(document.querySelector('[data-surface="deploy-config"]')).toBeTruthy();
     expect(screen.getByRole("heading", { name: "staging" })).toBeTruthy();
     expect(screen.queryByText("Should not render")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("Root missing-root is missing.");
     expect(screen.queryByText("The graph appears when the run starts.")).toBeNull();
 
     await user.click(screen.getByRole("switch", { name: "Canary rollout" }));

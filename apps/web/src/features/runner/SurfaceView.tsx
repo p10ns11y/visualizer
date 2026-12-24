@@ -3,6 +3,7 @@ import { useMemo, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import {
   Button,
+  ErrorFallbackCard,
   Field,
   FieldDescription,
   FieldLabel,
@@ -58,7 +59,68 @@ function mergeDataModels(base?: S.DataModel, override?: S.DataModel): S.DataMode
   return { ...base, ...override };
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+export function admitSurfaceView(raw: unknown): { ok: true; surface: S.Surface } | { ok: false; reason: string } {
+  if (isRecord(raw) && typeof raw.rejectReason === "string" && raw.rejectReason.length > 0) {
+    return { ok: false, reason: raw.rejectReason };
+  }
+  const envelope =
+    isRecord(raw) && raw.type === "A2UI_SURFACE"
+      ? raw
+      : isRecord(raw)
+        ? {
+            type: "A2UI_SURFACE",
+            surfaceId: raw.surfaceId,
+            rootId: raw.rootId,
+            nodes: raw.nodes,
+            ...(raw.dataModel !== undefined ? { dataModel: raw.dataModel } : {}),
+          }
+        : raw;
+  const res = S.validateSurface(envelope);
+  return res.ok ? { ok: true, surface: res.surface } : { ok: false, reason: res.detail };
+}
+
+function AdaptateReject({ reason }: { reason: string }) {
+  return (
+    <div data-adaptate-reject="" data-adaptate-reason={reason}>
+      <ErrorFallbackCard title="Adaptate rejected this surface" description={reason} />
+    </div>
+  );
+}
+
 export function SurfaceView({
+  surface,
+  deviceRole: role = "desktop",
+  flags,
+  dataModel,
+  onAction,
+  onDataModelChange,
+}: {
+  surface: unknown;
+  deviceRole?: S.DeviceRole;
+  flags?: SurfaceFlags;
+  dataModel?: S.DataModel;
+  onAction: (action: SurfaceAction) => void;
+  onDataModelChange?: (path: string, value: unknown, nextModel: S.DataModel) => void;
+}) {
+  const admitted = useMemo(() => admitSurfaceView(surface), [surface]);
+  if (!admitted.ok) return <AdaptateReject reason={admitted.reason} />;
+  return (
+    <AdmittedSurfaceView
+      surface={admitted.surface}
+      deviceRole={role}
+      flags={flags}
+      dataModel={dataModel}
+      onAction={onAction}
+      onDataModelChange={onDataModelChange}
+    />
+  );
+}
+
+function AdmittedSurfaceView({
   surface,
   deviceRole: role = "desktop",
   flags,
@@ -80,10 +142,21 @@ export function SurfaceView({
   const incomingKey = useMemo(() => JSON.stringify(incomingModel), [incomingModel]);
   const [trackedKey, setTrackedKey] = useState(incomingKey);
   const [liveModel, setLiveModel] = useState<S.DataModel>(incomingModel);
+  const [actionReject, setActionReject] = useState<string | null>(null);
   if (trackedKey !== incomingKey) {
     setTrackedKey(incomingKey);
     setLiveModel(incomingModel);
+    setActionReject(null);
   }
+
+  const emit = (action: SurfaceAction) => {
+    const routed = S.routeSurfaceAction(surface, { event: { name: action.name, context: action.context } });
+    if (routed.kind === "rejected") {
+      setActionReject(routed.reason);
+      return;
+    }
+    onAction(action);
+  };
 
   const updatePath = (path: string, value: unknown): S.DataModel => {
     const next = S.writeDataPath(liveModel, path, value);
@@ -105,10 +178,11 @@ export function SurfaceView({
         dataModel={liveModel}
         updatePath={updatePath}
         render={(c) => render(c, [...trail, id])}
-        onAction={onAction}
+        onAction={emit}
       />
     );
   };
+  if (actionReject) return <AdaptateReject reason={actionReject} />;
   return (
     <div className="grid gap-3 text-sm" data-variant={variant}>
       {render(surface.rootId)}
