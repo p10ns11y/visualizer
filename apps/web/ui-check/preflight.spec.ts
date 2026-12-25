@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
 import { findRawHex } from "./raw-hex";
 
 const WIDTHS = [
@@ -28,6 +28,22 @@ const TRACKED_AXE: Record<RouteDef["id"], ReadonlySet<string>> = {
   board: new Set(),
   layout: new Set(),
 };
+
+async function resetWorkspace(request: APIRequestContext) {
+  const reply = await request.get("/runner/workspace");
+  if (!reply.ok()) return;
+  const body = (await reply.json()) as { projects?: { id?: unknown }[] };
+  for (const project of body.projects ?? []) {
+    if (typeof project.id === "string") {
+      await request.post("/runner/workspace/forget", { data: { id: project.id } });
+    }
+  }
+  await request.put("/runner/workspace/session", { data: { currentId: null, snapshot: null } });
+}
+
+test.beforeEach(async ({ request }) => {
+  await resetWorkspace(request);
+});
 
 test("static raw hex scan", () => {
   expect(findRawHex(path.resolve(import.meta.dirname, "../src"))).toEqual([]);

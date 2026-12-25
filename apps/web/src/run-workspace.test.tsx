@@ -82,6 +82,26 @@ describe("run workspace", () => {
     expect(document.querySelector('[aria-label="Workflow"]')?.getAttribute("data-edges")).toBeNull();
     expect(document.querySelector('[data-step="planning"]')?.getAttribute("aria-current")).toBe("step");
     expect(screen.getByRole("complementary", { name: "Harness log" }).textContent).toMatch(/simulated/);
+    expect(screen.getByRole("list", { name: "Agent log" }).getAttribute("tabindex")).toBe("0");
+  });
+
+  it("keeps the harness log keyboard reachable for generated message lists", () => {
+    fc.assert(
+      fc.property(fc.array(fc.string({ minLength: 1, maxLength: 24 }), { minLength: 1, maxLength: 6 }), (texts) => {
+        const { unmount } = render(
+          <RunWorkspace
+            surfaces={[workflow]}
+            messages={texts.map((text, index) => ({ id: `m${index}`, text }))}
+            prompt="Kanithanj"
+            onAction={() => {}}
+          />,
+        );
+        const log = screen.getByRole("list", { name: "Agent log" });
+        const reachable = log.getAttribute("tabindex") === "0";
+        unmount();
+        return reachable;
+      }),
+    );
   });
 
   it("shows a failed step and the edges between plan steps", () => {

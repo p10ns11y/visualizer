@@ -1,3 +1,6 @@
+import { afterEach } from "vite-plus/test";
+import { resetDraftsForTests } from "./lib/draftSurfaces";
+
 // jsdom has no layout. ui-sdk's caret-anchored menus measure text ranges, so give ranges an empty box.
 if (typeof Range !== "undefined" && !Range.prototype.getBoundingClientRect) {
   Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 0, 0);
@@ -59,4 +62,8 @@ beforeEach(() => {
   } catch {
     /* storage unavailable */
   }
+});
+
+afterEach(() => {
+  resetDraftsForTests();
 });

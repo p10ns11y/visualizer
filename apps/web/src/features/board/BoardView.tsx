@@ -1,18 +1,21 @@
 import * as S from "@p10ns11y/sdk";
 import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
+import { DraftFrame } from "@/features/runner/DraftFrame";
+import { listDrafts, setCanvasDraftOwner, subscribeDrafts } from "@/lib/draftSurfaces";
 import { downloadText, useMedia } from "@/lib/media";
 import { DESKTOP_SPLIT_MIN } from "@/lib/split";
 import { cn } from "@/lib/utils";
+import { isVoiceTriggerAvailable } from "@/lib/voice-trigger";
 import type { AppContext } from "@/shell/registry";
 import { DesktopStartScreen, MobileStartScreen } from "@/surfaces";
 import * as UI from "@/ui";
+import { AppPreview } from "./AppPreview";
 import { ArchifyLiteCanvas } from "./ArchifyLiteCanvas";
 import { BoardDock } from "./BoardDock";
 import { CanvasPane } from "./CanvasPane";
 import * as C from "./catalog";
-import { AppPreview } from "./AppPreview";
 import { ElyxCanvas } from "./ElyxCanvas";
 import { ProjectsSidebar } from "./ProjectsSidebar";
 import type { BoardState } from "./index";
@@ -38,7 +41,28 @@ export function BoardView({
   const desktopSplit = useMedia(`(min-width: ${DESKTOP_SPLIT_MIN}px)`);
   const [mobileTab, setMobileTab] = useState<"agent" | "questions" | "notes">("agent");
   const askRemove = useMemo(() => UI.createConfirm(), []);
+  const drafts = useSyncExternalStore(subscribeDrafts, listDrafts, listDrafts);
+  const designDraft = drafts[0];
+  const voiceReady = isVoiceTriggerAvailable();
   const removing = useRef(false);
+  const designOccupied =
+    (Boolean(board.previewPath) && board.designFace === "preview") ||
+    (board.elyxStatus?.status === "ready" && board.elyxFile.length > 0);
+  const canvasShowsDesignDraft =
+    Boolean(state.type) &&
+    shell.role !== "mobile" &&
+    desktopSplit &&
+    !zen &&
+    !(panel === "agent" && agentFull) &&
+    (panel !== "none" || (board.projects.length > 0 && board.railOpen)) &&
+    state.activeSheet === "app" &&
+    !designOccupied &&
+    Boolean(designDraft);
+
+  useLayoutEffect(() => {
+    setCanvasDraftOwner(canvasShowsDesignDraft && designDraft ? designDraft.surface.surfaceId : null);
+    return () => setCanvasDraftOwner(null);
+  }, [canvasShowsDesignDraft, designDraft]);
 
   if (!state.type) {
     return startFlow.capabilities.profile === "mobile" ? (
@@ -329,6 +353,15 @@ export function BoardView({
                     if (createdSheet) board.selectSheet(createdSheet);
                   }}
                 />
+              ) : designDraft ? (
+                <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4" data-slot="design-draft">
+                  <DraftFrame
+                    surface={designDraft.surface}
+                    receivedAt={designDraft.receivedAt}
+                    deviceRole={shell.role === "mobile" ? "mobile" : shell.role === "tablet" ? "tablet" : "desktop"}
+                    onAction={() => {}}
+                  />
+                </div>
               ) : (
                 <div
                   className="flex min-h-0 flex-1 items-center justify-center p-6"
@@ -681,17 +714,19 @@ export function BoardView({
                   <span className="h-4 w-px shrink-0 bg-border/80" aria-hidden="true" />
                 </>
               ) : null}
-              <UI.Button
-                variant={zenListening ? "default" : "ghost"}
-                size="sm"
-                className="rounded-full"
-                aria-label={zenListening ? "Stop listening" : "Talk in Zen mode"}
-                aria-pressed={zenListening}
-                onClick={board.toggleZenVoice}
-              >
-                <MicIcon />
-                <span>{zenListening ? "Listening" : "Talk"}</span>
-              </UI.Button>
+              {voiceReady ? (
+                <UI.Button
+                  variant={zenListening ? "default" : "ghost"}
+                  size="sm"
+                  className="rounded-full"
+                  aria-label={zenListening ? "Stop listening" : "Talk in Zen mode"}
+                  aria-pressed={zenListening}
+                  onClick={board.toggleZenVoice}
+                >
+                  <MicIcon />
+                  <span>{zenListening ? "Listening" : "Talk"}</span>
+                </UI.Button>
+              ) : null}
               <UI.Button
                 variant="ghost"
                 size="sm"

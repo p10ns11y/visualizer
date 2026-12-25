@@ -9,6 +9,7 @@ export default defineConfig({
   testDir: "./ui-check",
   testMatch: /preflight\.spec\.ts/,
   fullyParallel: true,
+  workers: 1,
   forbidOnly: !!process.env.CI,
   retries: 0,
   reporter: "list",
