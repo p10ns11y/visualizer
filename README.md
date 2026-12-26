@@ -4,7 +4,7 @@ The Visualizer is the layer before the build. A person, or an SI agent, sketches
 
 ![Design canvas — Kiln & Co. landing.elyx on the Elyx 2x Retina screen (Light) with Semantic Passport and the Saved cue](docs/screenshots/design-elyx-light-1280.png)
 
-Full light, dark, mobile, and settings gallery: [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
+Desktop gallery: [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
 
 ## Quick Start
 
@@ -22,7 +22,7 @@ Install, preflight, and runtime notes: [docs/GETTING-STARTED.md](docs/GETTING-ST
 | Path                                                           | What it covers                                                                |
 | :------------------------------------------------------------- | :---------------------------------------------------------------------------- |
 | [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)             | Install, preflight, machine store, drawers, and Agent connect                 |
-| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md)                     | Light, dark, mobile, and settings gallery                                     |
+| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md)                     | Desktop gallery at 1280 px                                                    |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                   | Packages, surfaces, statecharts, and thesis diagrams                          |
 | [docs/RUNNER.md](docs/RUNNER.md)                               | Local harnesses, Agent connect sidebar, MCP, WebMCP, AG-UI SSE                |
 | [docs/VOICE-AND-ROUTING.md](docs/VOICE-AND-ROUTING.md)         | VoiceDock engines and Deterministic / Decide / LLM routing                    |
