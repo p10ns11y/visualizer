@@ -36,6 +36,6 @@ stateDiagram-v2
 ## Monorepo Packages
 
 - `packages/sdk` — `boardMachine`, `SurfaceCapabilities`, Snapshot v1, handoff SHA-256, gap rules.
-- `apps/web` — Thin surfaces (`src/surfaces/`), headless flows (`src/flows/`), `@/ui` design-system boundary (`src/ui/`), Excalidraw canvas, and `src/archive/`.
+- `apps/web` — Thin surfaces (`src/surfaces/`), headless flows (`src/flows/`), `@/ui` design-system boundary (`src/ui/`), Excalidraw canvas, and `src/archive/`. Surface 1 does not load the workspace canvas chunk; `BoardSurface` lazy-loads `BoardView` after a board opens. Calendar History stays in `src/archive/history/`.
 - `packages/runner` — ACP agent coordinator, rule router, AG-UI SSE event stream, and read-only Elyx adapter rooted at the repository workspace. Harness listing is a PATH check; Connect starts ACP. Each session keeps one permission mode from `/runner/start`. Idle SSE disconnects and finished follow-up windows stop the runner after the idle timeout.
 - `packages/cli` — `visualizer` CLI, loopback web/runner server, and stdio MCP server.

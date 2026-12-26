@@ -72,7 +72,7 @@ describe("mobile continues a flow started elsewhere", () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
     const user = userEvent.setup();
     render(<App />);
-    const chips = screen.getByRole("group", { name: "Suggestions" });
+    const chips = await screen.findByRole("group", { name: "Suggestions" });
     expect(within(chips).getByRole("button", { name: "Review" })).toBeTruthy();
     const box = screen.getByRole("textbox", { name: "Tell the board" });
     await user.type(box, "rev");
@@ -95,7 +95,7 @@ describe("mobile continues a flow started elsewhere", () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
     const user = userEvent.setup();
     render(<App />);
-    const box = screen.getByRole("textbox", { name: "Tell the board" });
+    const box = await screen.findByRole("textbox", { name: "Tell the board" });
     await user.type(box, "note to system ");
     await waitFor(() => expect(within(box).getByText("Note to System")).toBeTruthy());
     await user.type(box, "queue{Enter}");
@@ -112,7 +112,7 @@ describe("mobile continues a flow started elsewhere", () => {
     const user = userEvent.setup();
     render(<App />);
     expect(document.documentElement.dataset.role).toBe("mobile");
-    await user.click(screen.getByRole("button", { name: "Questions" }));
+    await user.click(await screen.findByRole("button", { name: "Questions" }));
     expect(screen.getByText("What will it hold?")).toBeTruthy();
     await user.type(screen.getByRole("textbox", { name: "Tell the board" }), "add note shorter checkout{Enter}");
     await waitFor(() => expect(screen.getByText(/Note added to App: shorter checkout\./)).toBeTruthy());
@@ -124,7 +124,7 @@ describe("mobile continues a flow started elsewhere", () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole("button", { name: "Notes" }));
+    await user.click(await screen.findByRole("button", { name: "Notes" }));
     const box = screen.getByRole("textbox", { name: "Tell the board" });
     await user.type(box, "add note shorter checkout{Enter}");
     await waitFor(() => expect(screen.getByText("shorter checkout")).toBeTruthy());
@@ -143,7 +143,7 @@ describe("mobile continues a flow started elsewhere", () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
     const user = userEvent.setup();
     render(<App />);
-    expect(screen.getByRole("region", { name: "Local agent" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: "Local agent" })).toBeTruthy();
     expect(screen.queryByTestId("canvas")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Notes" }));
     expect(screen.getByRole("region", { name: "Board notes" })).toBeTruthy();
@@ -158,7 +158,7 @@ describe("tablet canvas", () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 1024 });
   });
 
-  it("opens at a readable zoom that fills the width, with the pen on", () => {
+  it("opens at a readable zoom that fills the width, with the pen on", async () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 820 });
     vi.stubGlobal("matchMedia", media(["(pointer: coarse)"]));
     sessionStorage.setItem(
@@ -166,12 +166,12 @@ describe("tablet canvas", () => {
       JSON.stringify({ ...seeded(), activeSheet: "freehand-1", freehand: [{ id: "freehand-1", title: "Freehand" }] }),
     );
     render(<App />);
-    const canvas = screen.getByTestId("canvas");
+    const canvas = await screen.findByTestId("canvas");
     expect(canvas.dataset.fitWidth).toBe("true");
     expect(canvas.dataset.pen).toBe("true");
   });
 
-  it("keeps the full canvas in split view, where the layout is narrow", () => {
+  it("keeps the full canvas in split view, where the layout is narrow", async () => {
     Object.defineProperty(window, "innerWidth", { configurable: true, value: 680 });
     vi.stubGlobal("matchMedia", media(["(pointer: coarse)", "(max-width: 720px)"]));
     sessionStorage.setItem(
@@ -179,7 +179,7 @@ describe("tablet canvas", () => {
       JSON.stringify({ ...seeded(), activeSheet: "freehand-1", freehand: [{ id: "freehand-1", title: "Freehand" }] }),
     );
     render(<App />);
-    expect(screen.getByTestId("canvas").dataset.readOnly).not.toBe("true");
+    expect((await screen.findByTestId("canvas")).dataset.readOnly).not.toBe("true");
   });
 
   it("sizes Excalidraw's own tools, Undo, Redo and zoom to 44px on touch roles", () => {
@@ -206,7 +206,7 @@ describe("voice confirmation on screen", () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify({ ...seeded(), flow: "reviewing" }));
     const user = userEvent.setup();
     render(<App />);
-    await user.type(screen.getByRole("textbox", { name: "Tell the board" }), "hand off{Enter}");
+    await user.type(await screen.findByRole("textbox", { name: "Tell the board" }), "hand off{Enter}");
     expect(screen.getAllByText(/Hand off now\? Say yes to confirm\./).length).toBeGreaterThan(0);
     await user.click(await screen.findByRole("button", { name: "No", hidden: true }));
     expect(screen.getByText(/Cancelled\./)).toBeTruthy();
@@ -217,7 +217,7 @@ describe("voice confirmation on screen", () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify({ ...seeded(), flow: "reviewing" }));
     const user = userEvent.setup();
     render(<App />);
-    await user.type(screen.getByRole("textbox", { name: "Tell the board" }), "hand off{Enter}");
+    await user.type(await screen.findByRole("textbox", { name: "Tell the board" }), "hand off{Enter}");
     expect(await screen.findByRole("button", { name: "Yes", hidden: true })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "System", hidden: true }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Yes", hidden: true })).toBeNull());
@@ -229,7 +229,7 @@ describe("voice confirmation on screen", () => {
     sessionStorage.clear();
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a budget web app{Enter}");
     await user.click(screen.getByRole("radio", { name: "Web app" }));
-    const box = screen.getByRole("textbox", { name: "Tell the board" });
+    const box = await screen.findByRole("textbox", { name: "Tell the board" });
     await user.type(box, "Totals at the top{Enter}");
     await waitFor(() => expect(box.textContent?.trim()).toBe(""));
     const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;
@@ -246,8 +246,9 @@ describe("side panel is one state", () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
     const user = userEvent.setup();
     render(<App />);
-    const questions = screen.getByRole("button", { name: "Questions" });
+    const questions = await screen.findByRole("button", { name: "Questions" });
     const agent = screen.getByRole("button", { name: "Local agent" });
+    await screen.findByRole("textbox", { name: "Tell the board" });
     await user.click(agent);
     expect(agent.getAttribute("aria-expanded")).toBe("true");
     expect(questions.getAttribute("aria-expanded")).toBe("false");
@@ -485,7 +486,7 @@ describe("board box routing and pill menu", () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
     const user = userEvent.setup();
     render(<App />);
-    const box = screen.getByRole("textbox", { name: "Tell the board" });
+    const box = await screen.findByRole("textbox", { name: "Tell the board" });
     await user.type(box, "cache layer on System");
     expect(screen.getByText("Enter adds this as a note on System.")).toBeTruthy();
     await user.keyboard("{Enter}");
@@ -525,7 +526,7 @@ describe("board box routing and pill menu", () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole("button", { name: "Talk" }));
+    await user.click(await screen.findByRole("button", { name: "Talk" }));
     await user.click(await screen.findByRole("button", { name: "Allow listening" }));
     const said = (words: string) =>
       act(() =>
@@ -545,7 +546,7 @@ describe("board box routing and pill menu", () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(seeded()));
     const user = userEvent.setup();
     render(<App />);
-    const box = screen.getByRole("textbox", { name: "Tell the board" });
+    const box = await screen.findByRole("textbox", { name: "Tell the board" });
     await user.type(box, "note to system ");
     const pill = await within(box).findByText("Note to System");
     await user.click(pill);

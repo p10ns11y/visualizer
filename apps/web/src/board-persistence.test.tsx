@@ -121,7 +121,7 @@ describe("board persistence", () => {
     const project = storedProjects()[0];
     if (!project) throw new Error("project missing");
     await user.click(screen.getByRole("button", { name: /Show projects Workspace/ }));
-    await user.click(screen.getByRole("button", { name: `Remove ${project.title}` }));
+    await user.click(await screen.findByRole("button", { name: `Remove ${project.title}` }));
     await user.click(screen.getByRole("button", { name: "Remove" }));
     await waitFor(() => expect(storedProjects()).toHaveLength(0));
     expect(screen.getByRole("textbox", { name: "Describe the idea" })).toBeTruthy();
@@ -211,7 +211,7 @@ describe("board persistence", () => {
     render(<App />);
     await user.click(screen.getByRole("button", { name: "Kiln & Co." }));
     await waitFor(() => expect(screen.getByText("Saved")).toBeTruthy());
-    await user.type(screen.getByRole("textbox", { name: "Tell the board" }), "note the glaze{Enter}");
+    await user.type(await screen.findByRole("textbox", { name: "Tell the board" }), "note the glaze{Enter}");
     await waitFor(() => expect(screen.getByText(/Unsaved|Saving/)).toBeTruthy());
     await waitFor(() => expect(screen.getByText("Saved")).toBeTruthy());
   });

@@ -5,7 +5,7 @@ Read `../../DESIGN.md` before adding or editing any screen.
 ## Structure
 
 - `src/shell/` — `AppShell` frame and declarative `FeatureDef` registry.
-- `src/features/<name>/` — self-contained feature slices (`board`, `history`, `runner`, `settings`).
+- `src/features/<name>/` — self-contained feature slices (`board`, `runner`, `settings`). Calendar History lives in `src/archive/history/`.
 - `src/ui/` — single `@/ui` design-system adapter barrel (re-exports `@/components/ui/*`, `@ui-sdk/react/*` behaviors, and layout primitives).
 - `src/components/ui/` — `ui-sdk-nova` generated primitives (never imported directly by features).
 - `src/lib/` — shared media/role hooks, persistence, voice hook, WebMCP bridge, fit math, and `cn`.
