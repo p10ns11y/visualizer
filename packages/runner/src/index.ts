@@ -42,6 +42,7 @@ export {
   discoverElyxContexts,
   discoverElyxFiles,
   probeElyxStatus,
+  resolveElyxBinary,
   resolveElyxFile,
   type ElyxDiagnosticsParams,
   type ElyxDiagnosticsResult,

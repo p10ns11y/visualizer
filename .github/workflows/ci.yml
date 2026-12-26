@@ -49,6 +49,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - if: steps.scope.outputs.run_docs == 'true'
+        run: npm install --global @elyx-design/cli@1.0.3
+      - if: steps.scope.outputs.run_docs == 'true'
         run: pnpm install --frozen-lockfile
       - if: steps.scope.outputs.run_docs == 'true'
         run: pnpm docs:mermaid
@@ -94,9 +96,11 @@ jobs:
           node-version: 22
           cache: pnpm
       - if: steps.scope.outputs.run_check == 'true'
+        run: npm install --global @elyx-design/cli@1.0.3
+      - if: steps.scope.outputs.run_check == 'true'
         run: pnpm install --frozen-lockfile
       - if: steps.scope.outputs.run_check == 'true'
-        run: node --test scripts/liturgy-guard.test.mjs
+        run: node --test scripts/liturgy-guard.test.mjs scripts/preflight-check.test.mjs
       - if: steps.scope.outputs.run_vp_check == 'true'
         run: pnpm exec vp check
       - name: Scoped tests
@@ -134,6 +138,8 @@ jobs:
           fi
       - if: steps.scope.outputs.run_cli_smoke == 'true'
         run: pnpm test:cli-smoke
+      - if: steps.scope.outputs.run_cli_smoke == 'true'
+        run: pnpm test:parity
       - if: steps.scope.outputs.run_handoff == 'true'
         run: pnpm test:handoff
       - if: steps.scope.outputs.run_budget == 'true'
@@ -160,9 +166,7 @@ jobs:
         env:
           TZ: UTC
       - if: steps.scope.outputs.run_elyx == 'true'
-        run: npm install --global @elyx-design/cli@1.0.3
-      - if: steps.scope.outputs.run_elyx == 'true'
-        run: ELYX_REQUIRE_CLI=1 pnpm check:elyx
+        run: pnpm check:elyx
       - name: Timing summary
         if: always()
         env:

@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { createInterface } from "node:readline";
@@ -12,6 +13,7 @@ import {
   harnessCatalog,
   harnessFactories,
   processProbe,
+  resolveElyxBinary,
   resolveWorkspaceDir,
   type AdapterFactory,
   type McpServer,
@@ -36,6 +38,10 @@ const TYPES: Record<string, string> = {
 
 export function webRoot(): string {
   return resolve(fileURLToPath(new URL("../../../apps/web/dist", import.meta.url)));
+}
+
+export function repoRoot(): string {
+  return resolve(fileURLToPath(new URL("../../..", import.meta.url)));
 }
 
 export function mcpEntryPath(argv1 = process.argv[1], self = fileURLToPath(import.meta.url)): string {
@@ -80,7 +86,7 @@ export function runnerAgents(
 
 export function cliCwd(
   argv: string[],
-  fallback = process.cwd(),
+  fallback = repoRoot(),
 ): { ok: true; cwd: string } | { ok: false; error: string } {
   if (argv.includes("--cwd")) {
     const raw = readFlag(argv, "--cwd");
@@ -90,11 +96,18 @@ export function cliCwd(
   return resolveWorkspaceDir(fallback);
 }
 
+export function runStartPreflight(): void {
+  const script = resolve(repoRoot(), "scripts/preflight-check.mjs");
+  if (!existsSync(script)) failCli("Preflight script is missing: scripts/preflight-check.mjs");
+  const result = spawnSync(process.execPath, [script, "--stage", "start"], { stdio: "inherit" });
+  if (result.status !== 0) process.exit(result.status ?? 1);
+}
+
 function header(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;
 }
 
-export function createWebServer(root: string, port: number, cwd = process.cwd()) {
+export function createWebServer(root: string, port: number, cwd = repoRoot()) {
   const probe = processProbe();
   const harnesses = harnessCatalog(probe);
   void harnesses();
@@ -109,6 +122,10 @@ export function createWebServer(root: string, port: number, cwd = process.cwd())
     {
       harnesses,
       mcpToken: token,
+      elyxOptions: {
+        workspaceRoot: cwd,
+        binary: resolveElyxBinary(cwd),
+      },
       store: {
         examplesPath: [
           resolve(fileURLToPath(new URL("./assets/examples.json", import.meta.url))),
@@ -165,7 +182,7 @@ function serveFile(root: string, pathname: string, method: string, response: imp
   createReadStream(target).pipe(response);
 }
 
-export function serveWeb(root = webRoot(), port = 4317, cwd = process.cwd()): void {
+export function serveWeb(root = webRoot(), port = 4317, cwd = repoRoot()): void {
   if (!existsSync(join(root, "index.html"))) {
     process.stdout.write("Build the web app first: pnpm build\n");
     process.exit(1);
@@ -208,6 +225,7 @@ if (import.meta.url === invoked) {
     const port = Number(readFlag(argv, "--port") ?? 4317);
     const cwd = cliCwd(argv);
     if (!cwd.ok) failCli(cwd.error);
+    runStartPreflight();
     serveWeb(webRoot(), Number.isInteger(port) && port > 0 && port < 65536 ? port : 4317, cwd.cwd);
   } else {
     process.stdout.write("visualizer start [--port 4317] [--cwd <dir>]\n");
