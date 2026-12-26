@@ -23,7 +23,9 @@ Run from the monorepo root:
 - `pnpm exec vp run build` (web + CLI builds)
 - `pnpm test:handoff` (SDK handoff SHA-256 & `boardMachine`)
 - `pnpm docs:mermaid` (Mermaid diagrams; `note` is a keyword in state diagrams, never name a state `note`)
-- `pnpm check:elyx` (whole-project `elyx diagnostics` when `@elyx-design/cli` is installed; set `ELYX_REQUIRE_CLI=1` to fail if missing)
+- `pnpm preflight` (Elyx CLI, six worked-example screens, and preview assets)
+- `pnpm test:parity` (`pnpm start` and `pnpm dev` serve the same Design screens and example previews)
+- `pnpm check:elyx` (whole-project `elyx diagnostics`; fails if `@elyx-design/cli` is missing)
 - `pnpm check:ui` (Playwright geometry, overflow, CTA, focus, and axe preflight)
 
 ## Design & UI
