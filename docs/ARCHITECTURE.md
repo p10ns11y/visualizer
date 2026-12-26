@@ -4,9 +4,19 @@
 
 ## EEaaS thesis parallel architecture
 
-The 2015 EEaaS theory layer and the 2026 Visualizer parallel architecture are in [architecture/visualizer-thesis-parallel-architecture.svg](architecture/visualizer-thesis-parallel-architecture.svg), [architecture/visualizer-thesis-parallel-architecture.png](architecture/visualizer-thesis-parallel-architecture.png), and [architecture/visualizer-thesis-parallel-architecture.mmd](architecture/visualizer-thesis-parallel-architecture.mmd).
+Two renders map the 2015 EEaaS theory layer to the 2026 Visualizer parallel architecture.
 
-![EEaaS theory layer and the Visualizer parallel architecture](architecture/visualizer-thesis-parallel-architecture.png)
+### Cloud overview render
+
+[architecture/visualizer-thesis-parallel-architecture-cloud.png](architecture/visualizer-thesis-parallel-architecture-cloud.png)
+
+![Cloud overview of the EEaaS theory layer and the Visualizer parallel architecture](architecture/visualizer-thesis-parallel-architecture-cloud.png)
+
+### pele flowchart render
+
+[architecture/visualizer-thesis-parallel-architecture.svg](architecture/visualizer-thesis-parallel-architecture.svg), [architecture/visualizer-thesis-parallel-architecture.png](architecture/visualizer-thesis-parallel-architecture.png), and [architecture/visualizer-thesis-parallel-architecture.mmd](architecture/visualizer-thesis-parallel-architecture.mmd).
+
+![pele flowchart of the EEaaS theory layer and the Visualizer parallel architecture](architecture/visualizer-thesis-parallel-architecture.png)
 
 ## Surfaces & Capability Matrix
 
