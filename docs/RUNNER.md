@@ -5,11 +5,12 @@ Visualizer's local runner (`packages/runner`, served by `packages/cli`) connects
 ## Running Locally
 
 ```bash
-npm install --global @elyx-design/cli
+npm install --global @elyx-design/cli@1.0.3
+pnpm install
 pnpm start
 ```
 
-`pnpm start` and `pnpm dev` resolve the workspace from the repository root, not from the `packages/cli` folder that `pnpm --filter` uses. Preflight refuses to start when `elyx` is missing or when `design/screens/*.elyx` and `design/examples/*/index.html` are absent. `GET /integrations/elyx` then lists the six worked-example screens, and `GET /runner/examples/<key>` serves each Preview app.
+Install the Elyx CLI before `pnpm install`. The install-stage preflight fails when `elyx` is missing. `pnpm start` and `pnpm dev` resolve the workspace from the repository root, not from the `packages/cli` folder that `pnpm --filter` uses. Preflight refuses to start when `elyx` is missing or when `design/screens/*.elyx` and `design/examples/*/index.html` are absent. `GET /integrations/elyx` then lists the six worked-example screens, and `GET /runner/examples/<key>` serves each Preview app.
 
 First `pnpm dev` or `visualizer start` creates the machine folder `~/.visualizer` (override with `VISUALIZER_DATA_DIR`). That folder holds `manifest.json`, seeded worked examples under `examples/` (JSON plus `examples/<key>/index.html` apps), the live `session.json`, saved `projects/`, runner `history/`, and an empty `runs/` slot for later agent artifacts. Workspace writes go through Adaptate `parse` before any file is written. The board refuses a project write when that id was removed, and a reload keeps a newer disk revision instead of saving a stale tab. If `~/.visualizer/history` is empty, the runner copies month files from the earlier platform folder (`~/Library/Application Support/visualizer/history` on macOS, `$XDG_DATA_HOME/visualizer/history` or `~/.local/share/visualizer/history` on Linux, `%LOCALAPPDATA%/visualizer/history` on Windows). Design renders and the Agent panel are not stored there yet.
 
@@ -31,21 +32,23 @@ Open the **Agent** panel on Surface 2, pick a harness, read the spawn-command pr
 - **Gemini:** runs `npx -y @google/gemini-cli@0.74.0 --acp` when `gemini` is on `PATH` (requires local Gemini sign-in or API key).
 - **Claude Code:** enabled when `VISUALIZER_MACHINE=mac-mini` and `claude` is installed.
 
-The panel shows `Starting` plus that exact command before Connect. Production serves only the real harnesses `grok`, `gemini`, and `claude` (plus the five harness cards). Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in. The retired `/runner/workspace/target` folder-picker routes return 404.
+The panel shows `Starting` plus that exact command before Connect. The connect sidebar lists Grok, Claude Code, Claude Agent, and Gemini. Production serves only the real harnesses `grok`, `gemini`, and `claude`. Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in. The retired `/runner/workspace/target` folder-picker routes return 404.
 
 ## Permission decisions
 
-Every `session/request_permission` goes through `classify` before the panel shows it. Deterministic rules run first. An irreversible request always waits for a person. When no rule matches, an optional tie-break may vote; otherwise the request stays with a person.
+Every `session/request_permission` goes through `classify` on the runner. Deterministic rules run first. An irreversible request always waits for a person. When no rule matches, an optional tie-break may vote; otherwise the request stays with a person. The Agent panel stays on the connect sidebar.
 
 The tie-break is off unless `VISUALIZER_TIEBREAK_URL` is set to an `http:` or `https:` URL. Loopback hosts are allowed by default. Any other host also needs `VISUALIZER_TIEBREAK_ALLOW_REMOTE=1`. `VISUALIZER_TIEBREAK_TOKEN`, when set, is sent as a Bearer header and is never written to logs. `VISUALIZER_TIEBREAK_TIMEOUT_MS` defaults to `2000`. A missing URL, a non-HTTP URL, a remote host without the opt-in, a timeout, an error, a malformed vote, `needsHuman`, or confidence below `0.7` all leave the request with a person.
 
 All harnesses run inside a scratch folder under the system temp directory, never in this checkout. When verification runs, the runner captures `1280 × 800` screenshots into `.visualizer-runs/` (gitignored).
 
-![Harness picker with Claude, Grok and Gemini cards](screenshots/pr-115/picker-light-1280.png)
+![Agent connect sidebar with Grok, Claude Code, Claude Agent, Gemini, spawn-command preview, and Connect](screenshots/agent-connect-light-1280.png)
 
 ## Session Lifecycle & Follow-Ups
 
 After a turn finishes, the ACP process stays open for follow-up `session/prompt` turns (closing after 10 minutes of idle time). If the process exits and advertised `session/load`, the runner resumes that `sessionId`; otherwise the server reports `session ended, start new`. The Agent panel itself stays on the connect sidebar.
+
+Human control edits travel through `apps/web/src/lib/agent-bridge.ts` to `POST /runner/ui-changes`. The runner holds those edits and prepends them to the next prompt. The bridge queues an edit that arrives while a POST is in flight, retries a failed POST instead of dropping the batch, and keeps unsent edits across a session reconnect so they still reach the agent. Sending a local prompt waits for that flush.
 
 ## Role Routing
 
