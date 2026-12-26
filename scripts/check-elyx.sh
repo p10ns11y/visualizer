@@ -13,10 +13,7 @@ fi
 
 if ! command -v elyx >/dev/null 2>&1; then
   echo "check:elyx — elyx CLI not found on PATH. Install with: npm install --global @elyx-design/cli"
-  if [[ "${ELYX_REQUIRE_CLI:-0}" == "1" ]]; then
-    exit 1
-  fi
-  exit 0
+  exit 1
 fi
 
 echo "check:elyx — using $(elyx --version)"

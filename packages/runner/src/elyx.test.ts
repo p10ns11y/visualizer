@@ -88,7 +88,7 @@ describe("probeElyxStatus & discovery", () => {
       errorMessage: "spawn elyx ENOENT",
     });
     const status = await probeElyxStatus({ workspaceRoot: dir, exec });
-    expect(status).toEqual({ status: "no-binary" });
+    expect(status).toEqual({ status: "no-binary", files: ["designs/home.elyx"] });
   });
 
   it("returns 'unsupported' when elyx --version fails or returns unparseable output", async () => {

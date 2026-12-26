@@ -250,6 +250,10 @@ describe("ci-scope classifyFiles", () => {
     assert.equal(smoke.run_cli_smoke, true);
     assert.equal(smoke.run_build, true);
 
+    const parity = classifyFiles(["scripts/parity-check.mjs"]);
+    assert.equal(parity.run_cli_smoke, true);
+    assert.equal(parity.run_elyx, true);
+
     const budget = classifyFiles(["scripts/check-bundle-budget.mjs"]);
     assert.equal(budget.run_budget, true);
     assert.equal(budget.run_build, true);

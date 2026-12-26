@@ -27,13 +27,14 @@ type RunnerModule = {
     log?: (entry: { level: "debug" | "info" | "warn"; msg: string }) => void,
     catalog?: {
       harnesses?: () => Promise<readonly HarnessCard[]>;
-      elyxOptions?: { workspaceRoot?: string };
+      elyxOptions?: { workspaceRoot?: string; binary?: string };
       store?: { dataDir?: string; examplesPath?: string; appsPath?: string };
     },
   ) => RunnerRoutes;
   harnessCatalog: (probe: HarnessProbe) => () => Promise<HarnessCard[]>;
   harnessFactories: (probe: HarnessProbe) => Record<string, AdapterFactory>;
   processProbe: () => HarnessProbe;
+  resolveElyxBinary: (workspaceRoot?: string) => string;
 };
 
 function runnerDev() {
@@ -55,7 +56,7 @@ function runnerDev() {
         () => {},
         {
           harnesses,
-          elyxOptions: { workspaceRoot: repoRoot },
+          elyxOptions: { workspaceRoot: repoRoot, binary: runner.resolveElyxBinary(repoRoot) },
           store: {
             examplesPath: path.resolve(repoRoot, "apps/web/src/features/board/data/examples.json"),
             appsPath: path.resolve(repoRoot, "design/examples"),

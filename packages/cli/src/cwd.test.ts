@@ -6,12 +6,18 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { APP_TYPES, QUESTION_IDS, QUESTIONS, emptySnapshot } from "@p10ns11y/sdk";
 import { test } from "vite-plus/test";
-import { cliCwd, mcpEntryPath, runnerAgents, visualizerMcpServers } from "./bin";
+import { cliCwd, mcpEntryPath, repoRoot, runnerAgents, visualizerMcpServers } from "./bin";
 import { mcpLine } from "./mcp";
 
 function scratch(): string {
   return mkdtempSync(join(tmpdir(), "cli-cwd-"));
 }
+
+test("cliCwd defaults to the repository root instead of process.cwd()", () => {
+  const found = cliCwd(["start"]);
+  assert.equal(found.ok, true);
+  if (found.ok) assert.equal(found.cwd, repoRoot());
+});
 
 test("cliCwd accepts an existing folder and resolves it with realpath", () => {
   const dir = scratch();

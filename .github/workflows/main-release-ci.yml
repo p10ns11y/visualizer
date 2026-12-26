@@ -28,6 +28,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - run: npm install --global @elyx-design/cli@1.0.3
       - run: pnpm install --frozen-lockfile
       - run: pnpm docs:mermaid
 
@@ -45,11 +46,14 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - run: npm install --global @elyx-design/cli@1.0.3
       - run: pnpm install --frozen-lockfile
       - run: pnpm exec vp check
       - run: pnpm exec vp test
+      - run: node --test scripts/preflight-check.test.mjs
       - run: pnpm exec vp run build
       - run: pnpm test:cli-smoke
+      - run: pnpm test:parity
       - run: pnpm test:handoff
       - run: pnpm check:budget
       - id: playwright-version
@@ -69,8 +73,7 @@ jobs:
       - run: pnpm test:e2e
         env:
           TZ: UTC
-      - run: npm install --global @elyx-design/cli@1.0.3
-      - run: ELYX_REQUIRE_CLI=1 pnpm check:elyx
+      - run: pnpm check:elyx
       - name: Timing summary
         if: always()
         env:
