@@ -3,6 +3,7 @@ import { setup, types } from "xstate";
 export type WorkspaceStoreEvent =
   | { type: "HYDRATED" }
   | { type: "OFFLINE" }
+  | { type: "DIRTY" }
   | { type: "SAVE" }
   | { type: "SAVED" }
   | { type: "SAVE_FAILED" };
@@ -12,6 +13,7 @@ export const workspaceStoreMachine = setup({
     events: {
       HYDRATED: types<Record<string, never>>(),
       OFFLINE: types<Record<string, never>>(),
+      DIRTY: types<Record<string, never>>(),
       SAVE: types<Record<string, never>>(),
       SAVED: types<Record<string, never>>(),
       SAVE_FAILED: types<Record<string, never>>(),
@@ -29,12 +31,14 @@ export const workspaceStoreMachine = setup({
     },
     ready: {
       on: {
+        DIRTY: { target: "unsaved" },
         SAVE: { target: "saving" },
         OFFLINE: { target: "offline" },
       },
     },
     saving: {
       on: {
+        DIRTY: { target: "unsaved" },
         SAVED: { target: "ready" },
         SAVE_FAILED: { target: "unsaved" },
         SAVE: { target: "saving" },
@@ -42,6 +46,7 @@ export const workspaceStoreMachine = setup({
     },
     unsaved: {
       on: {
+        DIRTY: { target: "unsaved" },
         SAVE: { target: "saving" },
         SAVED: { target: "ready" },
         OFFLINE: { target: "offline" },

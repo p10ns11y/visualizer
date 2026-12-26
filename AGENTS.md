@@ -46,7 +46,7 @@ Follow `.github/pull_request_template.md` on every PR:
 - **A2UI over AG-UI:** Visualizer renders admitted `A2UI_SURFACE` envelopes over AG-UI with the Zod catalog in `packages/sdk/src/surfaces.ts` and `apps/web/src/features/runner/SurfaceView.tsx`. Never drop, defer, or replace it with TanStack SI.
 - **Surface capability matrix (`packages/sdk/src/capabilities.ts`):** Keep presentational surfaces thin (`apps/web/src/surfaces/`) and headless flows shared (`apps/web/src/flows/`). Desktop = full-viewport canvas + floating overlays + Agent + Zen; Tablet = pen-first full-viewport canvas; Mobile = calm single latest-session companion.
 - **Codified typography:** Apply the font family, weight, italic, and monospace log rules documented in `DESIGN.md` (`.type-display`, `.type-ui-label`, `.type-strong`, `.type-emphasis`, `.type-eyebrow`, `.type-mono-num`, `.type-log`).
-- **Keep docs current:** After completing a coding session that changes flows, surfaces, or commands, update `README.md`, `DESIGN.md`, and `AGENTS.md` before merging.
+- **Keep docs current:** After completing a coding session that changes flows, surfaces, or commands, update `README.md`, `DESIGN.md`, `AGENTS.md`, relevant docs, and screenshots before merging. Clean stale README or docs sections when behavior changed or was removed.
 - **Commit & PR hygiene:** Use signed commits (`git commit -S`) on machines that hold the operator keys, allow `Co-authored-by` trailers carrying the owner's Gmail, keep design-system naming neutral, and never include local paths or private hostnames in PR bodies or commits.
 
 ## Commit Provenance (`vowit` + GPG)

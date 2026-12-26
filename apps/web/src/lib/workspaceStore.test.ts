@@ -50,4 +50,31 @@ describe("workspace store writes", () => {
     expect(await runStoreWrite(actor, () => saveWorkspaceSession(null, emptySnapshot()))).toBe(false);
     expect(actor.getSnapshot().value).toBe("unsaved");
   });
+
+  it("does not let a session write clear a failed project save", async () => {
+    setWorkspaceStoreNetworkForTests(true);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (input: RequestInfo | URL) => {
+        const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
+        if (url.includes("/runner/workspace/project")) return new Response("nope", { status: 500 });
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      }),
+    );
+    const actor = createActor(workspaceStoreMachine).start();
+    actor.send({ type: "HYDRATED" });
+    const snapshot = typedBoard();
+    const project = {
+      id: "proj-1",
+      title: "Kiln",
+      type: "website",
+      done: false,
+      updatedAt: 10,
+      snapshot,
+    };
+    expect(await runStoreWrite(actor, () => saveWorkspaceProject(project))).toBe(false);
+    expect(actor.getSnapshot().value).toBe("unsaved");
+    expect(await saveWorkspaceSession("proj-1", snapshot)).toBe(true);
+    expect(actor.getSnapshot().value).toBe("unsaved");
+  });
 });

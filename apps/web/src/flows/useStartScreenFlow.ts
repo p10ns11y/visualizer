@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import * as C from "@/features/board/catalog";
 import { withExampleKey } from "@/features/board/exampleBind";
 import type { BoardState } from "@/features/board";
+import { findWorkedExampleProject } from "@/lib/boardPersistence";
 import type { Project } from "@/lib/storage";
 
 const noEx = (s: S.Snapshot): S.Snapshot => ({ ...s, items: s.items.filter((i) => !i.id.startsWith("ex-")) });
@@ -72,7 +73,13 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
       }
       const applied = C.applyWorkedExample(prompted.state, known.type);
       if (applied.error) return commit(applied);
-      return enterSystemDiagram(applied.state, known.idea, known.type);
+      const keyed = withExampleKey(applied.state);
+      const existing = findWorkedExampleProject(board.projects, keyed);
+      if (existing) {
+        board.openProject(existing);
+        return;
+      }
+      return enterSystemDiagram(keyed, known.idea, known.type);
     }
     commit(prompted);
     setAwaitingPick(true);
@@ -95,10 +102,15 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
     if (!capabilities.canEnterWorkspace) return;
     const applied = C.applyWorkedExample(state, type);
     if (applied.error) return commit(applied);
-    const existing = board.projects.find((project) => project.snapshot.text.trim() === applied.state.text.trim());
-    if (existing) board.openProject(existing);
+    const keyed = withExampleKey(applied.state);
+    const existing = findWorkedExampleProject(board.projects, keyed);
+    if (existing) {
+      board.openProject(existing);
+      board.setDesignFace("preview");
+      return;
+    }
     board.setDesignFace("preview");
-    enterSystemDiagram(existing?.snapshot ?? applied.state, (existing?.snapshot ?? applied.state).text, type);
+    enterSystemDiagram(keyed, keyed.text, type);
   }
 
   return {

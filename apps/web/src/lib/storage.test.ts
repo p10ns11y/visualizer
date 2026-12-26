@@ -1,6 +1,15 @@
 import { SESSION_KEY, emptySnapshot } from "@p10ns11y/sdk";
 import fc from "fast-check";
-import { CURRENT_KEY, PROJECTS_KEY, loadBootState, loadProjects, saveCurrentId, saveProjects } from "./storage";
+import {
+  CURRENT_KEY,
+  PROJECTS_KEY,
+  SESSION_REV_KEY,
+  loadBootState,
+  loadProjects,
+  saveCurrentId,
+  saveProjects,
+  saveSessionRev,
+} from "./storage";
 
 describe("loadBootState", () => {
   beforeEach(() => {
@@ -159,6 +168,25 @@ describe("loadBootState", () => {
     saveCurrentId(undefined);
     sessionStorage.removeItem(SESSION_KEY);
     expect(loadBootState().state.dataModels).toBeUndefined();
+  });
+
+  it("loads the newer stored project when this tab still holds a stale session", () => {
+    const stale = {
+      ...emptySnapshot(),
+      text: "stale tab copy",
+      type: "website" as const,
+    };
+    const newer = { ...stale, text: "newer saved work" };
+    saveProjects(localStorage, [
+      { id: "proj-kiln", title: "newer saved work", type: "website", done: false, updatedAt: 20, snapshot: newer },
+    ]);
+    saveCurrentId("proj-kiln");
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify(stale));
+    saveSessionRev(10);
+    const boot = loadBootState();
+    expect(boot.state.text).toBe("newer saved work");
+    expect(boot.updatedAt).toBe(20);
+    sessionStorage.removeItem(SESSION_REV_KEY);
   });
 
   it("restores the previous dataModels snapshot used for undo", () => {
