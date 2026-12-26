@@ -11,8 +11,8 @@ import { createRunnerRoutes } from "./server";
 const FIXED_IDS = ["planning", "skill", "coding", "verification", "done"];
 
 const fake = fileURLToPath(new URL("./fake-acp.mjs", import.meta.url));
-const claude: HarnessProbe = { machine: "laptop-1", command: (name) => name === "claude" };
-const gemini: HarnessProbe = { machine: "mac-mini", command: (name) => name === "gemini" };
+const claude: HarnessProbe = { machine: "laptop-1", command: (name) => name === "claude" || name === "npx" };
+const gemini: HarnessProbe = { machine: "mac-mini", command: (name) => name === "gemini" || name === "npx" };
 
 async function waitFor(runner: Runner, ready: () => boolean): Promise<void> {
   if (ready()) return;

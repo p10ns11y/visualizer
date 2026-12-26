@@ -25,14 +25,50 @@ First `pnpm dev` or `visualizer start` creates the machine folder `~/.visualizer
 
 ## Supported Harnesses
 
-Open the **Agent** panel on Surface 2, pick a harness, read the spawn-command preview, then press **Connect**:
+Open the **Agent** panel on Surface 2, pick a harness, read the spawn command, then press **Connect**:
 
-- **Grok:** runs `grok agent stdio` when `grok` is on `PATH`.
-- **Claude Agent:** runs `npx -y @agentclientprotocol/claude-agent-acp@0.114.0` when `claude` is on `PATH`.
-- **Gemini:** runs `npx -y @google/gemini-cli@0.74.0 --acp` when `gemini` is on `PATH` (requires local Gemini sign-in or API key).
-- **Claude Code:** enabled when `VISUALIZER_MACHINE=mac-mini` and `claude` is installed.
+| Harness      | Spawn command                                          | Needs on `PATH` | Notes                                                               |
+| :----------- | :----------------------------------------------------- | :-------------- | :------------------------------------------------------------------ |
+| Grok         | `grok agent stdio`                                     | `grok`          | Local `grok` sign-in or `XAI_API_KEY`.                              |
+| Claude Agent | `npx -y @agentclientprotocol/claude-agent-acp@0.114.0` | `npx`, `claude` | Claude Code speaks ACP only through the `claude-agent-acp` adapter. |
+| Claude Code  | same as Claude Agent                                   | `npx`, `claude` | Same install and adapter. Pinned to `VISUALIZER_MACHINE=mac-mini`.  |
+| Gemini       | `npx -y @google/gemini-cli@0.74.0 --acp`               | `npx`, `gemini` | Local Gemini sign-in or API key.                                    |
 
-The panel shows `Starting` plus that exact command before Connect. The connect sidebar lists Grok, Claude Code, Claude Agent, and Gemini. `GET /runner/agents` is a PATH check only: a missing binary is `Not installed`, and listing never starts an ACP process or a sign-in probe. Connect starts the ACP handshake for the chosen harness. Claude Code stays gated on `VISUALIZER_MACHINE=mac-mini` (the alias is trimmed and lowercased). Production serves only the real harnesses `grok`, `gemini`, and `claude`. Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in. The retired `/runner/workspace/target` folder-picker routes return 404, including after Connect, so a client cannot switch the shown folder away from the folder bound when the runner started.
+`GET /runner/agents` is a PATH check only and never starts an ACP process or a sign-in probe. Each harness checks the program its spawn command runs, then the CLI whose sign-in it reuses, so harnesses that share a spawn command always agree. Labels: `Ready`, `Not installed` (the reason names the missing command), and `Only on mac-mini` for Claude Code on another machine (the alias is trimmed and lowercased). The **Spawn command** line shows the exact executable and flags, nothing else.
+
+```mermaid
+stateDiagram-v2
+  [*] --> idle
+  idle --> starting: Connect
+  starting --> connected: POST /runner/start ok
+  starting --> failed: start error
+  connected --> idle: Disconnect (POST /runner/clear)
+  connected --> idle: session ended on purpose
+  connected --> failed: agent quit or failed
+  failed --> starting: Try again
+  idle --> connected: live session snapshot
+  failed --> connected: live session snapshot
+```
+
+`harnessConnectionMachine` owns this one state. The status line and the single button come from one table: `Not connected.` + **Connect**, `Connecting to Grok.` + **Connecting…**, `Connected to Grok.` + **Disconnect**, or the start error + **Try again**. A session counts as connected while it is idle, working, or its thread is still open for follow-ups.
+
+Production serves only the real harnesses `grok`, `gemini`, and `claude`. Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in. The retired `/runner/workspace/target` folder-picker routes return 404, including after Connect, so a client cannot switch the shown folder away from the folder bound when the runner started.
+
+## Prompting the connected harness
+
+```mermaid
+flowchart LR
+  DOCK["Prompt dock<br/>typed or spoken (Auto)"] --> RULES{"Board rule?<br/>command, note, sheet route"}
+  RULES -->|yes| BOARD["Runs on the board"]
+  RULES -->|"no, and connected"| PROMPT["POST /runner/prompt"]
+  RULES -->|"no, not connected"| BOARD
+  PROMPT --> ACP["Same ACP session<br/>session/prompt"]
+  ACP --> PANEL["Local agent panel<br/>prompt, streamed reply, approvals"]
+```
+
+Rules run first: a board command, an explicit `note`, or sheet-routed text stays on the board. Other text goes to the connected session, the Agent drawer opens, and the reply streams under the prompt. Each later prompt is a follow-up on the same `sessionId`. If the agent is still working, the dock keeps the text and says so. If the session ended, the text becomes a note and the dock says why. Pending permission requests show **Allow** / **Decline** in the panel. Board pictures are not attached to dock prompts yet.
+
+![Connected Local agent panel with a dock prompt and its streamed reply](screenshots/agent-prompt-light-1280.png)
 
 ## Permission decisions
 
@@ -42,11 +78,11 @@ The tie-break is off unless `VISUALIZER_TIEBREAK_URL` is set to an `http:` or `h
 
 All harnesses run inside a scratch folder under the system temp directory, never in this checkout. When verification runs, the runner captures `1280 × 800` screenshots into `.visualizer-runs/` (gitignored).
 
-![Agent connect sidebar with Grok, Claude Code, Claude Agent, Gemini, spawn-command preview, and Connect](screenshots/agent-connect-light-1280.png)
+![Agent connect sidebar with Grok, Claude Code, Claude Agent, Gemini, the spawn command, and Connect](screenshots/agent-connect-light-1280.png)
 
 ## Session Lifecycle & Follow-Ups
 
-After a turn finishes, the ACP process stays open for follow-up `session/prompt` turns (closing after 10 minutes of idle time). A failed screenshot leaves the thread open, and the server accepts that follow-up. If the process exits and advertised `session/load`, the runner resumes that `sessionId`; a refused reload emits `session ended, start new` and a terminal finish. When the last `GET /runner/events` client disconnects, the same idle window stops the runner if no turn is running. Stop drops later in-flight errors, including `session ended, start new`. The Agent panel itself stays on the connect sidebar.
+After a turn finishes, the ACP process stays open for follow-up `session/prompt` turns (closing after 10 minutes of idle time). A failed screenshot leaves the thread open, and the server accepts that follow-up. The state snapshot carries the current turn's `prompt` beside its messages and the archived `turns`. If the process exits and advertised `session/load`, the runner resumes that `sessionId`; a refused reload emits `session ended, start new` and a terminal finish. When the last `GET /runner/events` client disconnects, the same idle window stops the runner if no turn is running. Stop drops later in-flight errors, including `session ended, start new`.
 
 Human control edits travel through `apps/web/src/lib/agent-bridge.ts` to `POST /runner/ui-changes`. The runner holds those edits and prepends them to the next prompt. The bridge queues an edit that arrives while a POST is in flight, retries a failed POST instead of dropping the batch, and keeps unsent edits across a session reconnect so they still reach the agent. Sending a local prompt waits for that flush.
 

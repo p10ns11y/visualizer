@@ -206,7 +206,7 @@ describe("runner routes on loopback", () => {
     const listing = createRunnerRoutes(
       { grok: () => new ReplayAdapter([...ACP_SESSION]), gemini: () => new ReplayAdapter([...ACP_SESSION]) },
       () => {},
-      { harnesses: () => harnessCards({ command: (name) => name === "gemini" }) },
+      { harnesses: () => harnessCards({ command: (name) => name === "gemini" || name === "npx" }) },
     );
     const reply = response();
     await listing.handle(request("GET"), reply.res, "/runner/agents");

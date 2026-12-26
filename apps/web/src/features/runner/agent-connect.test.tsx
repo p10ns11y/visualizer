@@ -1,8 +1,9 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { RunnerPanel } from "./RunnerPanel";
-import { CONNECT_CHOICES, spawnPreview } from "./harnessConnect";
+import { getRunnerLink, publishRunnerLink } from "@/lib/runner-link";
+import { CONNECT_CHOICES, reachLabel, type ConnectCard } from "./harnessConnect";
 
 const cards = [
   {
@@ -20,8 +21,8 @@ const cards = [
     label: "Claude Code",
     place: "mac-mini",
     detail: "The same Claude bridge, only on mac-mini.",
-    reach: "missing" as const,
-    reason: "This machine is not mac-mini.",
+    reach: "elsewhere" as const,
+    reason: "Claude Code is pinned to mac-mini. Start with VISUALIZER_MACHINE=mac-mini there, or use Claude Agent.",
     role: null,
     spawn: "npx -y @agentclientprotocol/claude-agent-acp@0.114.0",
   },
@@ -52,7 +53,9 @@ function serve(start: { ok: boolean; error?: string } = { ok: true }) {
   const fetchMock = vi.fn(async (path: string, _init?: RequestInit) =>
     path === "/runner/start"
       ? { ok: start.ok, json: async () => (start.ok ? {} : { error: start.error }) }
-      : { ok: true, json: async () => ({ agents: ["claude", "grok", "gemini"], harnesses: cards }) },
+      : path === "/runner/clear" || path === "/runner/answer"
+        ? { ok: true, json: async () => ({}) }
+        : { ok: true, json: async () => ({ agents: ["claude", "grok", "gemini"], harnesses: cards }) },
   );
   vi.stubGlobal("fetch", fetchMock);
   vi.stubGlobal(
@@ -71,7 +74,32 @@ function serve(start: { ok: boolean; error?: string } = { ok: true }) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  publishRunnerLink({ connected: false, label: "" });
 });
+
+const session = (extra: Record<string, unknown> = {}) => ({
+  mode: "supervised",
+  offered: ["supervised"],
+  status: "idle",
+  messages: [],
+  tools: [],
+  approvals: [],
+  ...extra,
+});
+
+function snapshot(
+  frames: { onmessage?: (message: { data: string }) => void }[],
+  body: Record<string, unknown> | undefined,
+) {
+  act(() => {
+    frames.at(-1)?.onmessage?.({
+      data: JSON.stringify({
+        type: "STATE_SNAPSHOT",
+        snapshot: body ? { agent: "grok-4-7", label: "Grok 4.7", session: body } : {},
+      }),
+    });
+  });
+}
 
 describe("agent connect sidebar", () => {
   it("renders only harness status, selector, spawn preview, and Connect", async () => {
@@ -84,7 +112,9 @@ describe("agent connect sidebar", () => {
     expect(screen.getByRole("radio", { name: /Claude Agent/ })).toBeTruthy();
     expect(screen.getByRole("radio", { name: /Gemini/ })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
-    expect(screen.getByText("Starting grok agent stdio")).toBeTruthy();
+    expect(screen.getByText("grok agent stdio")).toBeTruthy();
+    expect(screen.queryByText(/^Starting/)).toBeNull();
+    expect(screen.queryByRole("region", { name: "Conversation" })).toBeNull();
     expect(screen.queryByRole("button", { name: /web/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /Workspace folder/ })).toBeNull();
     expect(screen.queryByText("Switch to path")).toBeNull();
@@ -99,10 +129,10 @@ describe("agent connect sidebar", () => {
   });
 
   it.each([
-    ["Grok", "Starting grok agent stdio"],
-    ["Claude Code", "Starting npx -y @agentclientprotocol/claude-agent-acp@0.114.0"],
-    ["Claude Agent", "Starting npx -y @agentclientprotocol/claude-agent-acp@0.114.0"],
-    ["Gemini", "Starting npx -y @google/gemini-cli@0.74.0 --acp"],
+    ["Grok", "grok agent stdio"],
+    ["Claude Code", "npx -y @agentclientprotocol/claude-agent-acp@0.114.0"],
+    ["Claude Agent", "npx -y @agentclientprotocol/claude-agent-acp@0.114.0"],
+    ["Gemini", "npx -y @google/gemini-cli@0.74.0 --acp"],
   ] as const)("shows the exact spawn command for %s before Connect", async (label, preview) => {
     serve();
     const user = userEvent.setup();
@@ -128,45 +158,131 @@ describe("agent connect sidebar", () => {
     });
   });
 
-  it("keeps Connect disabled for Claude Code when this machine is not mac-mini", async () => {
+  it("says Claude Code is pinned to mac-mini instead of calling the same install Not installed", async () => {
     serve();
     const user = userEvent.setup();
     render(<RunnerPanel handoff="{}" />);
-    await user.click(await screen.findByRole("radio", { name: /Claude Code/ }));
-    expect(screen.getByText("This machine is not mac-mini.")).toBeTruthy();
+    const code = await screen.findByRole("radio", { name: /Claude Code/ });
+    expect(code.textContent).toContain("Only on mac-mini");
+    expect(screen.getByRole("radio", { name: /Claude Agent/ }).textContent).toContain("Ready");
+    expect(screen.queryByText("Not installed")).toBeNull();
+    await user.click(code);
+    expect(screen.getByText(/pinned to mac-mini/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Connect" })).toHaveProperty("disabled", true);
   });
 
-  it("shows Connected after the runner snapshot arrives", async () => {
+  it("shows one truthful state: Connected with Disconnect, never Connect or Starting", async () => {
     const { frames } = serve();
     const user = userEvent.setup();
     render(<RunnerPanel handoff="{}" />);
     await user.click(await screen.findByRole("button", { name: "Connect" }));
-    frames[0]?.onmessage?.({
-      data: JSON.stringify({
-        type: "STATE_SNAPSHOT",
-        snapshot: {
-          agent: "grok-4-7",
-          label: "Grok 4.7",
-          session: {
-            mode: "supervised",
-            offered: ["supervised"],
-            status: "idle",
-            messages: [],
-            tools: [],
-            approvals: [],
-          },
-        },
+    snapshot(frames, session());
+    expect(await screen.findByText("Connected to Grok. Write in the prompt box to talk to it.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Disconnect" })).toHaveProperty("disabled", false);
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+    expect(screen.queryByText(/^Starting/)).toBeNull();
+    expect(screen.getByText("grok agent stdio")).toBeTruthy();
+    expect(getRunnerLink()).toEqual({ connected: true, label: "Grok" });
+  });
+
+  it("shows the start error with Try again when the harness does not start", async () => {
+    serve({ ok: false, error: "Grok Build did not start a session: not signed in" });
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    expect(await screen.findByText("Grok Build did not start a session: not signed in")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toHaveProperty("disabled", false);
+    expect(screen.queryByText(/^Connected/)).toBeNull();
+    expect(getRunnerLink().connected).toBe(false);
+  });
+
+  it("Disconnect clears the runner session and offers Connect again", async () => {
+    const { frames, fetchMock } = serve();
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    snapshot(frames, session());
+    await user.click(await screen.findByRole("button", { name: "Disconnect" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => path === "/runner/clear")).toBe(true));
+    expect(await screen.findByText("Not connected.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
+    expect(getRunnerLink().connected).toBe(false);
+  });
+
+  it("goes to failed when the connected agent quits", async () => {
+    const { frames } = serve();
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    snapshot(frames, session());
+    await screen.findByRole("button", { name: "Disconnect" });
+    snapshot(frames, session({ status: "exited", thread: "closed" }));
+    expect(await screen.findByText("The agent quit.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  it("shows each prompt with its streamed reply, and keeps the thread for the next prompt", async () => {
+    const { frames } = serve();
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    snapshot(frames, session({ status: "running", prompt: "explain the plan" }));
+    expect(await screen.findByText("explain the plan")).toBeTruthy();
+    expect(screen.getByText("Grok is working.")).toBeTruthy();
+    snapshot(
+      frames,
+      session({ status: "running", prompt: "explain the plan", messages: [{ id: "m1", text: "Step one" }] }),
+    );
+    expect(await screen.findByText("Step one")).toBeTruthy();
+    snapshot(
+      frames,
+      session({
+        status: "finished",
+        thread: "open",
+        prompt: "shorter",
+        messages: [
+          { id: "m1", text: "Step one" },
+          { id: "m2", text: "Short." },
+        ],
+        turns: [{ index: 1, prompt: "explain the plan", messages: [{ id: "m1", text: "Step one" }], surfaces: [] }],
       }),
+    );
+    expect(await screen.findByText("Short.")).toBeTruthy();
+    expect(screen.getByText("shorter")).toBeTruthy();
+    expect(screen.getByText("explain the plan")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Disconnect" })).toBeTruthy();
+  });
+
+  it("answers a pending permission request from the panel", async () => {
+    const { frames, fetchMock } = serve();
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    snapshot(
+      frames,
+      session({
+        status: "running",
+        approvals: [{ requestId: "r1", kind: "edit", title: "Edit README.md", detail: "one line", state: "pending" }],
+      }),
+    );
+    await user.click(await screen.findByRole("button", { name: /^Allow/ }));
+    await waitFor(() => {
+      const call = fetchMock.mock.calls.find(([path]) => path === "/runner/answer");
+      const body = call?.[1]?.body;
+      expect(JSON.parse(typeof body === "string" ? body : "{}")).toEqual({ requestId: "r1", allow: true });
     });
-    expect(await screen.findByText("Connected.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Connect" })).toHaveProperty("disabled", true);
   });
 });
 
-describe("spawn preview helpers", () => {
-  it("prefixes every harness command with Starting", () => {
+describe("harness labels", () => {
+  it("names the real blocker for every reach", () => {
     expect(CONNECT_CHOICES.map((choice) => choice.label)).toEqual(["Grok", "Claude Code", "Claude Agent", "Gemini"]);
-    expect(spawnPreview("grok agent stdio")).toBe("Starting grok agent stdio");
+    const card = (reach: ConnectCard["reach"]): ConnectCard => ({ id: "grok-4-7", label: "Grok", reason: "", reach });
+    expect(reachLabel(card("installed"))).toBe("Ready");
+    expect(reachLabel(card("live"))).toBe("Ready");
+    expect(reachLabel(card("signed-out"))).toBe("Not signed in");
+    expect(reachLabel(card("elsewhere"))).toBe("Only on mac-mini");
+    expect(reachLabel(card("missing"))).toBe("Not installed");
+    expect(reachLabel(undefined)).toBe("Not installed");
   });
 });

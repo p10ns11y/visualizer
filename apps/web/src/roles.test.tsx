@@ -326,7 +326,7 @@ describe("runner panel", () => {
     expect(endLine("failed")).not.toBe("Finished.");
   });
 
-  it("shows Connected after a session snapshot and keeps retired session controls out of the panel", async () => {
+  it("shows Connected only while the session takes prompts, and keeps retired session controls out", async () => {
     const frames: { onmessage?: (message: { data: string }) => void }[] = [];
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["grok"] }) }));
     vi.stubGlobal(
@@ -342,10 +342,19 @@ describe("runner panel", () => {
     render(<RunnerPanel handoff="{}" />);
     await screen.findByRole("button", { name: "Connect" });
     frames[0]?.onmessage?.({
-      data: JSON.stringify(state({ agent: "grok", label: "Grok", session: ran("finished") })),
+      data: JSON.stringify(state({ agent: "grok", label: "Grok", session: { ...ran("finished"), thread: "open" } })),
     });
     frames[0]?.onmessage?.({ data: JSON.stringify({ type: "RUN_FINISHED", threadId: "grok-1", runId: "r" }) });
-    expect(await screen.findByText("Connected.")).toBeTruthy();
+    expect(await screen.findByText("Connected to Grok. Write in the prompt box to talk to it.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
+    act(() => {
+      frames[0]?.onmessage?.({
+        data: JSON.stringify(
+          state({ agent: "grok", label: "Grok", session: { ...ran("finished"), thread: "closed" } }),
+        ),
+      });
+    });
+    expect(await screen.findByText("Not connected.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Send the handoff" })).toBeNull();

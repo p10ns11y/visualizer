@@ -77,6 +77,24 @@ describe("a follow-up stays on the same session", () => {
     for (const call of prompts) expect(call.sessionId).toBe(opened[0]?.sessionId);
   });
 
+  it("names the prompt of the turn in progress beside its reply, and archives the earlier one", async () => {
+    const routes = createRunnerRoutes({ hold: () => new Hold() });
+    await routes.handle(request("POST", { agent: "hold" }), response().res, "/runner/start");
+    await routes.handle(request("POST", { text: "first ask" }), response().res, "/runner/prompt");
+    await until(() => routes.runner?.session.status === "finished");
+    await routes.handle(request("POST", { text: "second ask" }), response().res, "/runner/prompt");
+    await until(() => routes.runner?.session.status === "finished" && routes.runner.turns.length === 1);
+    const reply = response();
+    await routes.handle(request("POST", {}), reply.res, "/runner/stop");
+    const body = JSON.parse(reply.reply.body) as {
+      session: { prompt: string; turns: { prompt: string }[]; messages: { text: string }[] };
+    };
+    expect(body.session.prompt).toBe("second ask");
+    expect(body.session.turns.map((turn) => turn.prompt)).toEqual(["first ask"]);
+    expect(body.session.messages.map((message) => message.text).join("")).toContain("done");
+    await routes.close();
+  });
+
   it("says the session ended when the process dies and session/load is not advertised", async () => {
     const routes = createRunnerRoutes({ fake: () => agent("drop") });
     await routes.handle(request("POST", { agent: "fake" }), response().res, "/runner/start");

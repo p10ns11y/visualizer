@@ -1,0 +1,9 @@
+{
+  "id": "harnessConnection",
+  "rules": [
+    { "id": "OneTruthfulState", "require": "exactly one of idle, starting, connected, failed at a time" },
+    { "id": "NoDoubleStart", "forbid": "CONNECT while starting or connected" },
+    { "id": "FailureIsExplained", "require": "failed always carries a non-empty error" },
+    { "id": "ConnectedClearsError", "require": "connected never carries an error" }
+  ]
+}

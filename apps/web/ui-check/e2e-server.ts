@@ -33,8 +33,22 @@ function readFlag(argv: string[], name: string): string | undefined {
   return argv[index + 1];
 }
 
+/** A real ACP harness keeps its thread open for follow-ups; the CI stub does the same until it stops. */
+class OpenReplay extends ReplayAdapter {
+  #open = true;
+
+  continues(): boolean {
+    return this.#open;
+  }
+
+  override async stop(): Promise<void> {
+    this.#open = false;
+    await super.stop();
+  }
+}
+
 function stubFactory(label: string): AdapterFactory {
-  return () => new ReplayAdapter([...ACP_SESSION], { label, modes: ["supervised", "autoEdits", "full"] });
+  return () => new OpenReplay([...ACP_SESSION], { label, modes: ["supervised", "autoEdits", "full"] });
 }
 
 function harnessCards(): HarnessCard[] {
@@ -46,7 +60,12 @@ function harnessCards(): HarnessCard[] {
           reason: "Installed. Connect starts the ACP handshake for this harness.",
           spawn: harnessSpawn(target.id),
         }
-      : { ...target, reach: "missing", reason: "Not installed", spawn: harnessSpawn(target.id) },
+      : {
+          ...target,
+          reach: "missing",
+          reason: "Not installed: the command is not on PATH.",
+          spawn: harnessSpawn(target.id),
+        },
   );
 }
 

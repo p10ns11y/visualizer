@@ -5,6 +5,7 @@ import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { DraftFrame } from "@/features/runner/DraftFrame";
 import { listDrafts, setCanvasDraftOwner, subscribeDrafts } from "@/lib/draftSurfaces";
 import { downloadText, useMedia } from "@/lib/media";
+import { onAgentReveal } from "@/lib/runner-link";
 import { cn } from "@/lib/utils";
 import { isVoiceTriggerAvailable } from "@/lib/voice-trigger";
 import type { AppContext } from "@/shell/registry";
@@ -38,6 +39,7 @@ export function BoardView({
   const startFlow = useStartScreenFlow(board, shell.role);
   const narrow = useMedia("(max-width: 720px)");
   const [mobileTab, setMobileTab] = useState<"agent" | "questions" | "notes">("agent");
+  useEffect(() => onAgentReveal(() => setMobileTab("agent")), []);
   const [[ink, paper], setCanvasPalette] = useState<[string, string]>(["", ""]);
   const askRemove = useMemo(() => UI.createConfirm(), []);
   const drafts = useSyncExternalStore(subscribeDrafts, listDrafts, listDrafts);

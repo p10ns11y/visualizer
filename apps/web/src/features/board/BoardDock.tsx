@@ -11,8 +11,15 @@ import {
 import { createPortal } from "react-dom";
 import { SurfaceView } from "@/features/runner/SurfaceView";
 import { VoiceDock } from "@/features/voice/VoiceDock";
-import { decisionSurfaceOf, dispatchToLocalLlm, evaluateDecision } from "@/lib/layer-router";
+import {
+  decisionSurfaceOf,
+  dispatchToLocalLlm,
+  dockRoute,
+  evaluateDecision,
+  promptConnectedAgent,
+} from "@/lib/layer-router";
 import { useMedia, useNarrow } from "@/lib/media";
+import { publishRunnerLink, revealAgent, useRunnerLink } from "@/lib/runner-link";
 import { cn } from "@/lib/utils";
 import { isVoiceTriggerAvailable } from "@/lib/voice-trigger";
 import type { RouteLayer } from "@/lib/voice-engines";
@@ -120,6 +127,7 @@ export function BoardDock({
   } = board;
   const narrow = useNarrow();
   const compact = useMedia("(max-width: 389px)");
+  const runnerLink = useRunnerLink();
   const [draft, setDraft] = useState("");
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [decisionSurface, setDecisionSurface] = useState<Surface | undefined>(seedDecision?.surface);
@@ -193,8 +201,35 @@ export function BoardDock({
     }
   }
 
-  const sendDraft = (t: string) => {
+  const routeFor = (t: string) =>
+    dockRoute(t, { connected: runnerLink.connected, command: voice.recognises(t), routed: Boolean(routeOf(t)) });
+  const askAgent = async (t: string) => {
+    const name = runnerLink.label || "the agent";
+    setStatus(`Sending to ${name}.`);
+    if (board.panel !== "agent") board.openAgent();
+    revealAgent();
+    const res = await promptConnectedAgent(t);
+    if (res.kind === "sent") {
+      setStatus(`Sent to ${name}. The reply streams in the Local agent panel.`);
+      return;
+    }
+    if (res.kind === "busy") {
+      setStatus(res.message);
+      box.setValue([t]);
+      setDraft(t);
+      return;
+    }
+    publishRunnerLink({ connected: false, label: "" });
     voice.send(t);
+    setStatus(`${res.message} Added it as a note instead.`);
+  };
+  /** Rules first: commands and notes stay on the board; free text goes to the connected harness. */
+  const sendText = (t: string) => {
+    if (routeFor(t) === "agent") void askAgent(t.trim());
+    else voice.send(t);
+  };
+  const sendDraft = (t: string) => {
+    sendText(t);
     setDraft("");
   };
   const routeThroughLayer = async (text: string, layer: RouteLayer) => {
@@ -221,7 +256,7 @@ export function BoardDock({
       onAdvance(clean);
       return;
     }
-    voice.send(clean);
+    sendText(clean);
   };
   const submitDraft = () => {
     const t = boxText(box.getValue());
@@ -452,11 +487,13 @@ export function BoardDock({
       </div>
       {!studio && trimmed ? (
         <p className="px-1 text-xs text-muted-foreground" data-name="dock-hint">
-          {/^note to (app|system|connections)\b/i.test(trimmed)
-            ? `Enter adds this as a note on ${sheetLabel(trimmed.split(/\s+/)[2]?.toLowerCase() ?? "app")}.`
-            : voice.recognises(trimmed)
-              ? "Enter runs this."
-              : `Enter adds this as a note on ${routed ? sheetLabel(routed.sheet) : sheetName(state)}.`}
+          {routeFor(trimmed) === "agent"
+            ? `Enter sends this to ${runnerLink.label || "the connected agent"}.`
+            : /^note to (app|system|connections)\b/i.test(trimmed)
+              ? `Enter adds this as a note on ${sheetLabel(trimmed.split(/\s+/)[2]?.toLowerCase() ?? "app")}.`
+              : voice.recognises(trimmed)
+                ? "Enter runs this."
+                : `Enter adds this as a note on ${routed ? sheetLabel(routed.sheet) : sheetName(state)}.`}
         </p>
       ) : null}
       <p

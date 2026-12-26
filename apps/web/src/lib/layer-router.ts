@@ -83,6 +83,47 @@ export function decisionSurfaceOf(prompt: string, decision: DecisionResult): Sur
   return res.ok ? res.surface : undefined;
 }
 
+/**
+ * Rules first: board commands, explicit notes, and sheet-routed text always stay on the board.
+ * Only free text goes to the connected ACP harness, and only while one is connected.
+ */
+export function dockRoute(
+  text: string,
+  ctx: { connected: boolean; command: boolean; routed: boolean },
+): "board" | "agent" {
+  const clean = text.trim();
+  if (!clean || !ctx.connected || ctx.command || ctx.routed) return "board";
+  return /^note\b/i.test(clean) ? "board" : "agent";
+}
+
+export type AgentPromptResult =
+  | { kind: "sent" }
+  | { kind: "busy"; message: string }
+  | { kind: "gone"; message: string };
+
+const SESSION_GONE = /start a session|session ended|has ended|run it again/i;
+
+/** Sends one prompt to the session the Local agent panel connected. Never starts a harness. */
+export async function promptConnectedAgent(text: string): Promise<AgentPromptResult> {
+  try {
+    await flushHumanEdits();
+    const reply = await fetch("/runner/prompt", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ text }),
+    });
+    if (reply.ok) return { kind: "sent" };
+    const { error = "The agent did not take that prompt." } = (await reply.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    return reply.status === 409 && SESSION_GONE.test(error)
+      ? { kind: "gone", message: "The agent session has ended." }
+      : { kind: "busy", message: error };
+  } catch {
+    return { kind: "gone", message: "The local runner is not reachable." };
+  }
+}
+
 export async function dispatchToLocalLlm(text: string): Promise<{ ok: boolean; message: string }> {
   try {
     await flushHumanEdits();

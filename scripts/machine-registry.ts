@@ -7,6 +7,7 @@ import { webMcpAskMachine } from "../apps/web/src/features/board/webMcpAskMachin
 import { workspaceUiMachine } from "../apps/web/src/features/board/workspaceUiMachine.ts";
 import { historyLoaderMachine } from "../apps/web/src/archive/history/historyLoaderMachine.ts";
 import { runnerPanelMachine } from "../apps/web/src/features/runner/runnerPanelMachine.ts";
+import { harnessConnectionMachine } from "../apps/web/src/features/runner/harnessConnectionMachine.ts";
 import { voiceDockMachine } from "../apps/web/src/features/voice/voiceDockMachine.ts";
 import { workspaceStoreMachine } from "../apps/web/src/features/board/workspaceStoreMachine.ts";
 import { designFaceMachine } from "../apps/web/src/features/board/designFaceMachine.ts";
@@ -54,6 +55,12 @@ export const machineRegistry: MachineRegistration[] = [
     config: runnerPanelMachine,
     rulesPath: "apps/web/src/features/runner/runnerPanelMachine.rules.json",
     testPath: "apps/web/src/features/runner/runnerPanelMachine.test.ts",
+  },
+  {
+    id: "harnessConnection",
+    config: harnessConnectionMachine,
+    rulesPath: "apps/web/src/features/runner/harnessConnectionMachine.rules.json",
+    testPath: "apps/web/src/features/runner/harnessConnectionMachine.test.ts",
   },
   {
     id: "webMcpAsk",

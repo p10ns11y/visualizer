@@ -10,18 +10,22 @@ import { Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMachineActor } from "@/lib/actor";
 import { setRunnerSessionActive } from "@/lib/agent-bridge";
+import { publishRunnerLink } from "@/lib/runner-link";
 import { Button, ChoiceGroup, ChoiceItem } from "@/ui";
 import {
   CONNECT_CHOICES,
   canConnect,
   cardForChoice,
   choiceForAgent,
+  connectCopy,
+  reachLabel,
   spawnForChoice,
-  spawnPreview,
   type ConnectCard,
   type ConnectKey,
 } from "./harnessConnect";
+import { harnessConnectionMachine, type ConnectionState } from "./harnessConnectionMachine";
 import { runnerPanelMachine } from "./runnerPanelMachine";
+import { SurfaceView } from "./SurfaceView";
 
 type Mode = "supervised" | "autoEdits" | "full";
 export type RunnerSession = {
@@ -45,6 +49,7 @@ export type RunnerSession = {
     surfaces: Array<Surface | { surfaceId: string; rejectReason: string }>;
   }[];
   thread?: "open" | "closed" | "once";
+  prompt?: string;
 };
 export type Phase = "checking" | "offline" | "choose" | "ready" | "running" | "asking" | "ended";
 
@@ -66,6 +71,36 @@ export const runnerPhase = (online: boolean | null, s: RunnerSession | null): Ph
               : "running";
 
 export const endLine = (s: RunnerSession["status"] | undefined) => (s && END[s]) || "The agent quit.";
+
+/** A session takes the next prompt while it is idle or working, or when the runner keeps its thread open. */
+export const sessionLive = (s: RunnerSession | null): boolean =>
+  Boolean(s && (s.status === "idle" || s.status === "running" || s.thread === "open"));
+
+/** Why a session that is no longer live ended, or "" when it ended on purpose. */
+export const sessionEndError = (s: RunnerSession | null): string =>
+  s && (s.status === "failed" || s.status === "exited") ? endLine(s.status) : "";
+
+export type ThreadTurn = { key: string; prompt: string; reply: string; working: boolean };
+
+/** Prompt and reply pairs in order: archived turns, then the turn in progress. */
+export function threadTurns(s: RunnerSession | null): ThreadTurn[] {
+  if (!s) return [];
+  const archived = s.turns ?? [];
+  const seen = new Set(archived.flatMap((t) => t.messages.map((m) => m.id)));
+  const turns: ThreadTurn[] = archived.map((t) => ({
+    key: `turn-${t.index}`,
+    prompt: t.prompt,
+    reply: t.messages.map((m) => m.text).join("\n\n"),
+    working: false,
+  }));
+  const current = s.messages.filter((m) => !seen.has(m.id));
+  const prompt = s.prompt ?? "";
+  const working = s.status === "running";
+  const repeat = !working && !current.length && prompt === archived.at(-1)?.prompt;
+  if ((prompt || current.length || working) && !repeat)
+    turns.push({ key: "turn-now", prompt, reply: current.map((m) => m.text).join("\n\n"), working });
+  return turns;
+}
 
 export function sessionSurface(session: RunnerSession): Surface | undefined {
   const asks = session.approvals.filter((a) => a.state === "pending");
@@ -195,13 +230,10 @@ type Props = {
   onDataModel?: unknown;
 };
 
-function statusLine(online: boolean | null, session: RunnerSession | null, connecting: boolean, note: string): string {
-  if (note) return note;
-  if (online === null) return "Looking for a harness on this machine.";
-  if (!online) return "Start the app with visualizer start to run an agent here.";
-  if (connecting) return "Connecting.";
-  if (session) return "Connected.";
-  return "Not connected.";
+function offlineLine(online: boolean | null): string {
+  return online === null
+    ? "Looking for a harness on this machine."
+    : "Start the app with visualizer start to run an agent here.";
 }
 
 export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props) {
@@ -210,10 +242,16 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
   const [harnesses, setHarnesses] = useState<ConnectCard[]>([]);
   const [session, setSession] = useState<RunnerSession | null>(null);
   const [choice, setChoice] = useState<ConnectKey>("grok");
-  const [note, setNote] = useState("");
-  const [connecting, setConnecting] = useState(false);
+  const [answerNote, setAnswerNote] = useState("");
+  const [conn, setConn] = useState<{ value: ConnectionState; error: string }>({ value: "idle", error: "" });
   const heading = useRef<HTMLHeadingElement>(null);
   const panel = useMachineActor(runnerPanelMachine);
+  const link = useMachineActor(harnessConnectionMachine);
+  const sendConn = (event: Parameters<typeof link.current.send>[0]) => {
+    link.current.send(event);
+    const snap = link.current.getSnapshot();
+    setConn({ value: snap.value as ConnectionState, error: snap.context.error });
+  };
 
   useEffect(() => {
     let source: EventSource | undefined;
@@ -271,25 +309,50 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
 
   const selected = cardForChoice(choice, harnesses, agents);
   const spawn = spawnForChoice(choice, selected);
-  const connected = Boolean(session);
-  const connectReady = online === true && !connecting && !connected && canConnect(selected);
+  const label = CONNECT_CHOICES.find((item) => item.key === choice)?.label ?? "the harness";
+  const connected = conn.value === "connected";
+  const busy = connected || conn.value === "starting";
+  const copy = connectCopy(conn.value, label, conn.error);
+  const actionReady =
+    online === true && (copy.action === "disconnect" || (copy.action === "connect" && canConnect(selected)));
+  const turns = threadTurns(session);
+  const asks = session && connected ? sessionSurface(session) : undefined;
 
   useEffect(() => {
-    const isActive = Boolean(online && session);
-    setRunnerSessionActive(isActive);
-  }, [online, session]);
+    if (sessionLive(session)) sendConn({ type: "SESSION_LIVE" });
+    else sendConn({ type: "SESSION_ENDED", error: sessionEndError(session) });
+  }, [session]);
+
+  useEffect(() => {
+    setRunnerSessionActive(Boolean(online && connected));
+    publishRunnerLink({ connected: Boolean(online && connected), label });
+  }, [online, connected, label]);
 
   async function connectHarness() {
-    if (!selected || !connectReady) return;
-    setConnecting(true);
-    setNote("");
+    if (!selected || !canConnect(selected)) return;
+    sendConn({ type: "CONNECT" });
     const err = await post("/runner/start", { agent: selected.id });
-    setConnecting(false);
-    setNote(err);
+    sendConn(err ? { type: "START_FAILED", error: err } : { type: "START_OK" });
     if (!err) heading.current?.focus();
   }
 
-  const gem = online === null ? "topaz" : !online ? "onyx" : connected ? "emerald" : "pearl";
+  async function disconnectHarness() {
+    const err = await post("/runner/clear", {});
+    if (err) {
+      setAnswerNote(err);
+      return;
+    }
+    setSession(null);
+    sendConn({ type: "DISCONNECT" });
+  }
+
+  async function answer(requestId: unknown, allow: unknown) {
+    if (typeof requestId !== "string" || typeof allow !== "boolean") return;
+    setAnswerNote(await post("/runner/answer", { requestId, allow }));
+  }
+
+  const gem =
+    online === null ? "topaz" : !online ? "onyx" : connected ? "emerald" : conn.value === "failed" ? "ruby" : "pearl";
 
   return (
     <section
@@ -297,6 +360,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
       aria-label="Local agent"
       data-lcv="runner"
       data-phase={connected ? "ready" : online === false ? "offline" : online === null ? "checking" : "choose"}
+      data-connection={online ? conn.value : "idle"}
       data-gem={gem}
     >
       <div
@@ -306,7 +370,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
         <header className="cols-main-auto grid gap-x-2 gap-y-1">
           <h2 ref={heading} tabIndex={-1} className="type-display flex items-center gap-2 text-2xl outline-none">
             <span
-              className={`size-2.5 shrink-0 rounded-full bg-gem ${connecting ? "anim-breathe" : ""}`}
+              className={`size-2.5 shrink-0 rounded-full bg-gem ${conn.value === "starting" ? "anim-breathe" : ""}`}
               aria-hidden="true"
             />
             <span className="truncate">Local agent</span>
@@ -328,7 +392,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
             <span />
           )}
           <p className="col-span-2 text-sm text-muted-foreground" role="status">
-            {statusLine(online, session, connecting, note)}
+            {online ? copy.status : offlineLine(online)}
           </p>
         </header>
         <ChoiceGroup
@@ -340,16 +404,10 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
           {CONNECT_CHOICES.map((item) => {
             const card = cardForChoice(item.key, harnesses, agents);
             return (
-              <ChoiceItem key={item.key} value={item.key} className="min-h-11" disabled={connected || connecting}>
+              <ChoiceItem key={item.key} value={item.key} className="min-h-11" disabled={busy}>
                 <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
                   <span className="type-ui-label">{item.label}</span>
-                  <span className="text-xs text-muted-foreground">
-                    {card?.reach === "live" || card?.reach === "installed"
-                      ? "Ready"
-                      : card?.reach === "signed-out"
-                        ? "Not signed in"
-                        : "Not installed"}
-                  </span>
+                  <span className="text-xs text-muted-foreground">{reachLabel(card)}</span>
                 </span>
               </ChoiceItem>
             );
@@ -358,16 +416,46 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
         {selected && !canConnect(selected) ? <p className="text-sm text-muted-foreground">{selected.reason}</p> : null}
         <div className="grid gap-1" data-slot="spawn-preview">
           <p className="type-eyebrow text-muted-foreground">Spawn command</p>
-          <p className="type-log break-words text-foreground">{spawnPreview(spawn)}</p>
+          <code className="type-log break-words text-foreground">{spawn}</code>
         </div>
         <Button
-          className="min-h-11"
-          disabled={!connectReady}
-          data-agent-confirm={`Starts ${spawnPreview(spawn)}`}
-          onClick={() => void connectHarness()}
+          className="min-h-11 transition-colors"
+          variant={copy.action === "disconnect" ? "outline" : "default"}
+          disabled={!actionReady}
+          data-agent-confirm={copy.action === "connect" ? `Runs ${spawn}` : undefined}
+          onClick={() => void (copy.action === "disconnect" ? disconnectHarness() : connectHarness())}
         >
-          Connect
+          {copy.button}
         </Button>
+        {connected ? (
+          <section className="grid min-w-0 gap-3" aria-label="Conversation" data-slot="agent-thread">
+            {turns.length ? null : (
+              <p className="text-sm text-muted-foreground">No prompts yet. The reply appears here.</p>
+            )}
+            {turns.map((turn) => (
+              <article key={turn.key} className="grid min-w-0 gap-1">
+                {turn.prompt ? <p className="type-strong break-words text-sm text-foreground">{turn.prompt}</p> : null}
+                {turn.reply ? (
+                  <p className="text-sm break-words whitespace-pre-wrap text-muted-foreground">{turn.reply}</p>
+                ) : null}
+                {turn.working && !turn.reply ? (
+                  <p className="text-sm text-muted-foreground" aria-live="polite">
+                    {label} is working.
+                  </p>
+                ) : null}
+              </article>
+            ))}
+            {asks ? (
+              <SurfaceView
+                surface={asks}
+                onAction={(action) => {
+                  if (action.name === "approve") void answer(action.context.requestId, action.context.allow);
+                }}
+              />
+            ) : null}
+            {answerNote ? <p className="text-sm text-muted-foreground">{answerNote}</p> : null}
+          </section>
+        ) : null}
       </div>
       <div
         className="agent-full-view flex shrink-0 justify-center border-t border-border/60 bg-card px-4 py-1.5"

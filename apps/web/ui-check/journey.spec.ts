@@ -1,5 +1,25 @@
 import AxeBuilder from "@axe-core/playwright";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+
+/** Opt-in doc screenshots: set UI_SCREENSHOTS to a folder. */
+async function shot(page: Page, name: string) {
+  const dir = process.env.UI_SCREENSHOTS;
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
+  const size = page.viewportSize();
+  const scheme = await page.evaluate(() => (document.documentElement.classList.contains("dark") ? "dark" : "light"));
+  await page.screenshot({ path: path.join(dir, `${name}-${scheme}-${size?.width ?? 0}.png`) });
+}
 
 const TTV_BUDGET_MS = 4_000;
 const CARD = "Journey card";
@@ -146,9 +166,11 @@ async function openRunner(page: Page) {
 async function expectLiveSession(runner: Locator) {
   await expect(runner).toHaveAttribute("data-phase", SESSION_PHASE, { timeout: 15_000 });
   const status = runner.getByRole("status");
-  await expect(status).toHaveText("Connected.");
+  await expect(status).toHaveText(/^Connected to Grok\./);
   await expect(runner.getByRole("alert")).toHaveCount(0);
-  await expect(runner.getByRole("button", { name: "Connect" })).toBeDisabled();
+  await expect(runner.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
+  await expect(runner.getByRole("button", { name: "Disconnect" })).toBeEnabled();
+  await expect(runner.getByText(/^Starting/)).toHaveCount(0);
   await expect(runner.getByRole("button", { name: "New session" })).toHaveCount(0);
 }
 
@@ -165,12 +187,13 @@ async function startInstalledHarness(page: Page, runner: Locator, keyboard = fal
   const installed = body.harnesses?.find((card) => card.reach === "installed" || card.reach === "live");
   expect(installed, "installed or live harness").toBeTruthy();
   await expect(runner).not.toHaveAttribute("data-phase", "checking", { timeout: 10_000 });
-  if (await runner.getByText("Connected.", { exact: true }).isVisible()) return;
-  await expect(runner.getByText("Starting grok agent stdio")).toBeVisible();
+  if (await runner.getByText(/^Connected to /).isVisible()) return;
+  await expect(runner.getByText("grok agent stdio", { exact: true })).toBeVisible();
   const grok = runner.getByRole("radio", { name: /Grok/ });
   await expect(grok).toBeVisible({ timeout: 10_000 });
   const connect = runner.getByRole("button", { name: "Connect" });
   await expect(connect).toBeEnabled();
+  await shot(page, "agent-connect");
   const started = page.waitForResponse(
     (response) => response.url().includes("/runner/start") && response.request().method() === "POST",
   );
@@ -190,18 +213,30 @@ async function startInstalledHarness(page: Page, runner: Locator, keyboard = fal
 }
 
 async function promptAgent(page: Page, runner: Locator) {
-  const prompt = runner.getByRole("textbox", { name: "Prompt" });
-  if (!(await prompt.isVisible())) return;
-  await prompt.fill("Read the bakery handoff");
-  const prompted = page.waitForResponse(
-    (response) => response.url().includes("/runner/prompt") && response.request().method() === "POST",
-  );
-  await runner.getByRole("button", { name: "Run", exact: true }).click();
-  const promptReply = await prompted;
-  expect(promptReply.status(), await promptReply.text()).toBeLessThan(400);
+  const dock = page.getByRole("textbox", { name: "Tell the board" });
+  if (!(await dock.isVisible())) return;
+  const allow = runner.getByRole("button", { name: /^Allow/ }).first();
+  if (await allow.isVisible()) await allow.click();
+  await dock.click();
+  await page.keyboard.type("Read the bakery handoff");
+  // A busy agent answers 409 and the dock keeps the text, so Enter again retries the same prompt.
+  let status = 0;
+  for (let attempt = 0; attempt < 20 && !(status > 0 && status < 400); attempt += 1) {
+    if (attempt > 0) await page.waitForTimeout(250);
+    const prompted = page.waitForResponse(
+      (response) => response.url().includes("/runner/prompt") && response.request().method() === "POST",
+    );
+    await dock.click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    status = (await prompted).status();
+  }
+  expect(status, "prompt accepted by the connected session").toBeLessThan(400);
+  await expect(runner.getByText("Read the bakery handoff", { exact: true })).toBeVisible();
   await expect(
     runner.getByText(/I'll read the README|The agent is waiting for you|Read README.md|Done\./).first(),
   ).toBeVisible({ timeout: 15_000 });
+  await shot(page, "agent-prompt");
 }
 
 async function runAgent(page: Page, keyboard = false) {

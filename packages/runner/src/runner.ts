@@ -70,6 +70,11 @@ export class Runner {
     return this.#rejected;
   }
 
+  /** The prompt of the turn in progress, or of the last turn when it has not been archived yet. */
+  get currentPrompt(): string {
+    return this.#prompt;
+  }
+
   get label(): string {
     return this.#adapter.capabilities.label;
   }
