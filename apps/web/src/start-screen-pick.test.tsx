@@ -81,7 +81,7 @@ describe("start screen explicit type pick", () => {
     first.unmount();
 
     render(<App />);
-    expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Back to the start" })).toBeTruthy();
     expect(screen.queryByRole("complementary", { name: "Questions" })).toBeNull();
   });
 

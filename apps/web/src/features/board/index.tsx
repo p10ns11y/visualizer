@@ -48,7 +48,7 @@ import { registerBoardTools } from "@/lib/webmcp";
 import type { FeatureDef } from "@/shell/registry";
 import { Badge, Button, Separator } from "@/ui";
 import { routeOf } from "./BoardBox";
-import { BoardView } from "./BoardView";
+import { BoardSurface } from "./BoardSurface";
 import { boardSessionMachine } from "./boardSessionMachine";
 import { designFaceMachine } from "./designFaceMachine";
 import { diagramCanvasMachine } from "./diagramCanvasMachine";
@@ -947,7 +947,7 @@ export function useBoardSlice() {
         </div>
       );
     },
-    render: (ctx) => <BoardView board={board} shell={ctx} />,
+    render: (ctx) => <BoardSurface board={board} shell={ctx} />,
   };
   return { ...board, state: persisted, commit, projects, openProject, onBoard, feature };
 }
