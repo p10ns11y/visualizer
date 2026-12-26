@@ -109,11 +109,6 @@ export function createWebServer(root: string, port: number, cwd = process.cwd())
     {
       harnesses,
       mcpToken: token,
-      workspace: {
-        cwd,
-        root: cwd,
-        agentsFor: (next) => runnerAgents(next, probe, mcpServers),
-      },
       store: {
         examplesPath: [
           resolve(fileURLToPath(new URL("./assets/examples.json", import.meta.url))),

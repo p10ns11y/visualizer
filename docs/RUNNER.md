@@ -21,14 +21,14 @@ First `pnpm dev` or `visualizer start` creates the machine folder `~/.visualizer
 
 ## Supported Harnesses
 
-Open the **Agent** panel on Surface 2, pick a harness, and run:
+Open the **Agent** panel on Surface 2, pick a harness, read the spawn-command preview, then press **Connect**:
 
+- **Grok:** runs `grok agent stdio` when `grok` is on `PATH`.
 - **Claude Agent:** runs `npx -y @agentclientprotocol/claude-agent-acp@0.114.0` when `claude` is on `PATH`.
-- **Grok TUI / Grok 4.7:** runs `grok agent stdio` when `grok` is on `PATH`.
-- **Gemini 4 Neon:** runs `npx -y @google/gemini-cli@0.74.0 --acp` when `gemini` is on `PATH` (requires local Gemini sign-in or API key).
+- **Gemini:** runs `npx -y @google/gemini-cli@0.74.0 --acp` when `gemini` is on `PATH` (requires local Gemini sign-in or API key).
 - **Claude Code:** enabled when `VISUALIZER_MACHINE=mac-mini` and `claude` is installed.
 
-Production serves only the real harnesses `grok`, `gemini`, and `claude` (plus the five harness cards). Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in.
+The panel shows `Starting` plus that exact command before Connect. Production serves only the real harnesses `grok`, `gemini`, and `claude` (plus the five harness cards). Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in. The retired `/runner/workspace/target` folder-picker routes return 404.
 
 ## Permission decisions
 
@@ -42,7 +42,7 @@ All harnesses run inside a scratch folder under the system temp directory, never
 
 ## Session Lifecycle & Follow-Ups
 
-After a turn finishes, the ACP process stays open for follow-up `session/prompt` turns (closing after 10 minutes of idle time or on **New session**). If the process exits and advertised `session/load`, the runner resumes that `sessionId`; otherwise the UI prompts `session ended, start new`.
+After a turn finishes, the ACP process stays open for follow-up `session/prompt` turns (closing after 10 minutes of idle time). If the process exits and advertised `session/load`, the runner resumes that `sessionId`; otherwise the server reports `session ended, start new`. The Agent panel itself stays on the connect sidebar.
 
 ## Role Routing
 

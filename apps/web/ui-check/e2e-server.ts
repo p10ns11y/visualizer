@@ -5,6 +5,7 @@ import {
   HARNESS_TARGETS,
   checkRequest,
   createRunnerRoutes,
+  harnessSpawn,
   type AdapterFactory,
   type HarnessCard,
 } from "@p10ns11y/runner";
@@ -43,8 +44,9 @@ function harnessCards(): HarnessCard[] {
           ...target,
           reach: "installed",
           reason: "Installed. It does not say whether you are signed in until it runs.",
+          spawn: harnessSpawn(target.id),
         }
-      : { ...target, reach: "missing", reason: "Not installed on this machine." },
+      : { ...target, reach: "missing", reason: "Not installed on this machine.", spawn: harnessSpawn(target.id) },
   );
 }
 

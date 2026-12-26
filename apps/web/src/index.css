@@ -2248,21 +2248,6 @@
   }
 }
 
-.agent-scroll-fade {
-  mask-image: none;
-}
-
-.agent-scroll-fade[data-can-scroll-down="true"] {
-  mask-image: linear-gradient(to bottom, black 0%, black calc(100% - 1.75rem), transparent 100%);
-}
-
-@media (min-width: 1024px) {
-  .agent-scroll-fade,
-  .agent-scroll-fade[data-can-scroll-down="true"] {
-    mask-image: none;
-  }
-}
-
 .overlay-confirm-content {
   width: min(24rem, calc(100vw - 2rem));
   max-width: calc(100vw - 2rem);

@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { emptySnapshot, validateSurface, type Snapshot, type Surface } from "@p10ns11y/sdk";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -13,7 +10,6 @@ import { BoardView } from "./features/board/BoardView";
 import { diagramCanvasMachine } from "./features/board/diagramCanvasMachine";
 import type { BoardState } from "./features/board/index";
 import { DraftFrame } from "./features/runner/DraftFrame";
-import { FolderPicker } from "./features/runner/FolderPicker";
 import { RunnerPanel } from "./features/runner/RunnerPanel";
 import { SurfaceView } from "./features/runner/SurfaceView";
 import { undoAgentChanges } from "./lib/agent";
@@ -27,7 +23,6 @@ import {
 } from "./lib/draftSurfaces";
 import { admitPreviewMessage, previewMessageAllowed } from "./lib/previewBridge";
 import { isVoiceTriggerAvailable } from "./lib/voice-trigger";
-import { folderBasename } from "./lib/workspaceTarget";
 import { OverlayHost } from "./ui";
 
 vi.mock("./features/board/CanvasPane", () => ({
@@ -147,51 +142,14 @@ afterEach(() => {
   localStorage.clear();
 });
 
-describe("workspace folder picker", () => {
-  it("shows the active folder basename and degrades when no runner is attached", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => {
-        throw new Error("offline");
-      }),
-    );
-    render(<FolderPicker busy={false} />);
-    expect(await screen.findByRole("button", { name: "Workspace folder unavailable" })).toBeTruthy();
-    expect(screen.getByText("No runner")).toBeTruthy();
-  });
-
-  it("opens a compact popover and surfaces a 409 while a run is active", async () => {
-    const user = userEvent.setup();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async (input: unknown, init?: RequestInit) => {
-        if (
-          String(input) === "/runner/workspace/target" &&
-          (!init || init.method === undefined || init.method === "GET")
-        ) {
-          return { ok: true, status: 200, json: async () => ({ cwd: "/tmp/visualizer", root: "/tmp" }) };
-        }
-        return {
-          ok: false,
-          status: 409,
-          json: async () => ({ error: "Stop the current run before changing the workspace folder." }),
-        };
-      }),
-    );
-    render(<FolderPicker busy />);
-    await user.click(await screen.findByRole("button", { name: "Workspace folder visualizer" }));
-    expect(await screen.findByText("Stop the current run before changing the workspace folder.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Switch folder", hidden: true })).toHaveProperty("disabled", true);
-    expect(screen.getByRole("button", { name: "Create folder", hidden: true })).toBeTruthy();
-  });
-
-  it("keeps folder basenames stable across generated paths", () => {
-    fc.assert(
-      fc.property(fc.array(fc.stringMatching(/^[A-Za-z0-9_-]{1,8}$/), { minLength: 1, maxLength: 4 }), (parts) => {
-        const path = `/${parts.join("/")}`;
-        return folderBasename(path) === parts[parts.length - 1];
-      }),
-    );
+describe("agent view folder picker removal", () => {
+  it("does not render the workspace folder button or browse surface", async () => {
+    stubRunner();
+    render(<RunnerPanel handoff="{}" />);
+    expect(await screen.findByRole("button", { name: "Connect" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /Workspace folder/ })).toBeNull();
+    expect(screen.queryByText("Switch to path")).toBeNull();
+    expect(screen.queryByText("Create folder")).toBeNull();
   });
 });
 
@@ -260,11 +218,10 @@ describe("draft then mount", () => {
         }}
       />,
     );
-    await waitFor(() => expect(screen.getByText("Draft shown on canvas")).toBeTruthy());
+    await waitFor(() => expect(document.querySelector("[data-slot='design-draft']")).toBeTruthy());
     expect(screen.getAllByRole("button", { name: "Mount" })).toHaveLength(1);
     expect(screen.getAllByRole("button", { name: "Discard" })).toHaveLength(1);
-    expect(document.querySelector("[data-slot='design-draft']")).toBeTruthy();
-    expect(document.querySelector("[data-slot='draft-canvas-hint']")).toBeTruthy();
+    expect(screen.queryByText("Draft shown on canvas")).toBeNull();
   });
 });
 
@@ -353,17 +310,13 @@ describe("agent-only undo", () => {
   });
 });
 
-describe("agent scroll fade", () => {
-  it("masks the agent scroller only while more content sits below", () => {
-    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "index.css"), "utf8");
-    expect(css).toMatch(/\.agent-scroll-fade \{\s*mask-image: none;/);
-    expect(css).toMatch(/\.agent-scroll-fade\[data-can-scroll-down="true"\]/);
+describe("agent connect scroller", () => {
+  it("keeps Connect inside the agent scroller and drops retired session actions", async () => {
     stubRunner();
     render(<RunnerPanel handoff="{}" />);
     const scroll = document.querySelector("[data-slot='agent-scroll']");
-    const actions = document.querySelector("[data-slot='agent-actions']");
-    expect(scroll?.contains(actions)).toBe(false);
-    expect(actions?.textContent).toMatch(/Undo agent/);
-    expect(scroll?.getAttribute("data-can-scroll-down")).toBeNull();
+    expect(scroll?.contains(await screen.findByRole("button", { name: "Connect" }))).toBe(true);
+    expect(document.querySelector("[data-slot='agent-actions']")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Undo agent" })).toBeNull();
   });
 });

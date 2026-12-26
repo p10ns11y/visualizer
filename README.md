@@ -20,7 +20,7 @@ pnpm dev          # dev server on http://127.0.0.1:4317
 pnpm start        # built board + local loopback runner
 ```
 
-`pnpm start` writes the machine store under `~/.visualizer` and admits workspace files through Adaptate `parse`. Worked examples open a live `Preview` tab. At `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a side-by-side split (closed by default); below that width they stay overlay drawers.
+`pnpm start` writes the machine store under `~/.visualizer` and admits workspace files through Adaptate `parse`. Worked examples open a live `Preview` tab. At `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a side-by-side split (closed by default); below that width they stay overlay drawers. The Agent panel is a connect sidebar: harness status, Grok / Claude Code / Claude Agent / Gemini, the exact spawn command, and **Connect**.
 
 Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygiene` check, which is not required. `main-release-ci` runs on `main`, tags, and published releases.
 

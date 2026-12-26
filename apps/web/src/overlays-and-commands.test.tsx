@@ -345,24 +345,9 @@ describe("Step 12: @/ui barrel re-exports and Collapsible disclosures replacing 
 
     const runnerRender = render(<RunnerPanel handoff="{}" />);
     expect(runnerRender.container.querySelectorAll("details, summary")).toHaveLength(0);
-
-    for (const [heading, expectedBody] of [
-      ["ACP", "Runs a coding agent on this machine with the handoff."],
-      ["MCP", "visualizer start mcp"],
-      ["SDK", "createVisualizer() from @p10ns11y/sdk"],
-    ] as const) {
-      const trigger = screen.getByRole("button", { name: heading });
-      expect(trigger.getAttribute("data-slot")).toBe("collapsible-trigger");
-      expect(trigger.getAttribute("aria-expanded")).toBe("false");
-      expect(screen.queryByText(expectedBody)).toBeNull();
-
-      await user.click(trigger);
-      expect(trigger.getAttribute("aria-expanded")).toBe("true");
-      expect(screen.getByText(expectedBody)).toBeTruthy();
-
-      await user.click(trigger);
-      await waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("false"));
-    }
+    expect(screen.queryByRole("button", { name: "ACP" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "MCP" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "SDK" })).toBeNull();
     runnerRender.unmount();
 
     const reviewed = applyFlow({ ...emptySnapshot(), type: "webApp", text: "inventory" }, "REVIEW").state;

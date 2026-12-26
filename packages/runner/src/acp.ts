@@ -31,6 +31,10 @@ export const ACP_AGENTS = {
   gemini: { label: "Gemini (ACP)", command: "npx", args: ["-y", "@google/gemini-cli@0.74.0", "--acp"] },
 } as const satisfies Record<string, AcpAgent>;
 
+export function spawnCommand(agent: Pick<AcpAgent, "command" | "args">): string {
+  return [agent.command, ...agent.args].join(" ");
+}
+
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 
 const SETUP_TIMEOUT_MS = 30_000;

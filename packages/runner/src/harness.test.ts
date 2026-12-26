@@ -13,6 +13,7 @@ import {
   describeReach,
   harnessCards,
   harnessCatalog,
+  harnessSpawn,
   machineAlias,
   processProbe,
   type HarnessProbe,
@@ -134,6 +135,11 @@ describe("harness reach", () => {
     expect(acpAgentFor("grok-tui")).toMatchObject({ command: "grok", args: ["agent", "stdio"] });
     expect(acpAgentFor("gemini-4-neon")).toBe(ACP_AGENTS.gemini);
     expect(ACP_AGENTS.gemini).toMatchObject({ command: "npx", args: ["-y", "@google/gemini-cli@0.74.0", "--acp"] });
+    expect(harnessSpawn("grok-4-7")).toBe("grok agent stdio");
+    expect(harnessSpawn("claude-agent")).toBe("npx -y @agentclientprotocol/claude-agent-acp@0.114.0");
+    expect(harnessSpawn("claude-mac-mini")).toBe("npx -y @agentclientprotocol/claude-agent-acp@0.114.0");
+    expect(harnessSpawn("gemini-4-neon")).toBe("npx -y @google/gemini-cli@0.74.0 --acp");
+    expect((await harnessCards(claude)).every((card) => card.spawn === harnessSpawn(card.id))).toBe(true);
     expect(VIEWPORT.width).toBeGreaterThanOrEqual(1280);
   });
 

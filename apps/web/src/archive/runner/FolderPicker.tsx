@@ -8,7 +8,7 @@ import {
   readWorkspaceTarget,
   selectWorkspaceTarget,
   type WorkspaceTarget,
-} from "@/lib/workspaceTarget";
+} from "./workspaceTarget";
 import {
   Alert,
   AlertDescription,
