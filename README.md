@@ -2,25 +2,32 @@
 
 The Visualizer is the layer before the build. A person, or an SI agent, sketches an idea on a canvas instead of writing walls of text — diagrams, freehand strokes, system design, and UI layouts — and hands off a deterministic spec that any coding agent can build from.
 
-![Design canvas — Elyx 2x Retina screen (Light) with pixel-aligned layer hitboxes and Semantic Passport](docs/screenshots/design-elyx-light-1280.png)
+![Design canvas — Kiln & Co. landing.elyx on the Elyx 2x Retina screen (Light)](docs/screenshots/design-elyx-light-1280.png)
 
-![Design canvas — Elyx 2x Retina screen (Dark) with bottom workspace chrome](docs/screenshots/design-elyx-dark-1280.png)
+![Design canvas — Kiln & Co. landing.elyx on the Elyx 2x Retina screen (Dark)](docs/screenshots/design-elyx-dark-1280.png)
 
-![System canvas — Notebook preset (Light) with handwritten font, graph paper, Live flow comets, and top-left legend](docs/screenshots/system-diagram-light-1280.png)
+![System canvas — Kiln & Co. system diagram (Light)](docs/screenshots/system-diagram-light-1280.png)
 
-![System canvas — Signal Flow preset (Dark) with ambient telemetry glow and Live flow comets](docs/screenshots/system-diagram-dark-1280.png)
+![System canvas — Kiln & Co. system diagram (Dark)](docs/screenshots/system-diagram-dark-1280.png)
 
-![Zen mode — full-viewport Design canvas with bottom-center Talk and Exit Zen controls](docs/screenshots/zen-mode-light-1280.png)
+![Zen mode — full-viewport Kiln & Co. canvas with Talk and Exit Zen](docs/screenshots/zen-mode-light-1280.png)
+
+![Start screen — prompt, Kiln & Co. and Monthbook chips, and How it works (Light)](docs/screenshots/start-screen-light-1280.png)
+
+![Start screen — prompt, Kiln & Co. and Monthbook chips, and How it works (Dark)](docs/screenshots/start-screen-dark-1280.png)
 
 ## Quick Start
 
 ```bash
+npm install --global @elyx-design/cli
 pnpm install
 pnpm dev          # dev server on http://127.0.0.1:4317
 pnpm start        # built board + local loopback runner
 ```
 
-`pnpm start` writes the machine store under `~/.visualizer` and admits workspace files through Adaptate `parse`. Worked examples open a live `Preview` tab. At `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a side-by-side split (closed by default); below that width they stay overlay drawers. The Agent panel is a connect sidebar: harness status, Grok / Claude Code / Claude Agent / Gemini, the exact spawn command, and **Connect**.
+`pnpm install`, `pnpm build`, `pnpm start`, and `pnpm dev` run a shared preflight. The Elyx CLI must be on `PATH` (or in `node_modules/.bin`), and the six worked-example screens in `design/screens/` plus the six HTML previews in `design/examples/` must be present. `pnpm start` and `pnpm dev` both resolve that workspace from the repository root, even when `pnpm --filter` changes the process folder. Pass `--cwd` to `visualizer start` to override the workspace folder.
+
+`pnpm start` writes the machine store under `~/.visualizer` and admits workspace files through Adaptate `parse`. Worked examples open a live `Preview` tab and the matching Design screen. At `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a side-by-side split (closed by default); below that width they stay overlay drawers. The Agent panel is a connect sidebar: harness status, Grok / Claude Code / Claude Agent / Gemini, the exact spawn command, and **Connect**.
 
 Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygiene` check, which is not required. `main-release-ci` runs on `main`, tags, and published releases.
 
@@ -57,8 +64,9 @@ Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygi
 Visualizer pairs with [`@elyx-design/cli`](https://elyx.design) for Git-native `.elyx` screens, Code Components, and agent workflows:
 
 ```bash
-npm install --global @elyx-design/cli   # optional local CLI (Node 24+)
+npm install --global @elyx-design/cli   # required local CLI (Node 24+)
 pnpm check:elyx                        # run whole-project `elyx diagnostics`
+pnpm test:parity                       # confirm `pnpm start` and `pnpm dev` serve the same screens and previews
 ```
 
 - **Live Design canvas (`ElyxCanvas`):** Renders 2x Retina PNGs with automatic `appearance` (`light`/`dark`) and multi-axis `@context(...)` switching (e.g., `lang=fr`), interactive SVG layer hitboxes, Semantic Passport (`doc`, copyable `meta.code`, `instanceOf`, bound tokens, and on-demand **Inspect CSS**), and **Markup in Freehand** handoff.
@@ -70,7 +78,9 @@ pnpm check:elyx                        # run whole-project `elyx diagnostics`
 ```bash
 pnpm check        # Oxfmt, Oxlint, typecheck, Vitest, MBT, and formal machine checks
 pnpm build        # production web + CLI builds
-pnpm check:elyx   # whole-project Elyx diagnostics (set ELYX_REQUIRE_CLI=1 to enforce)
+pnpm preflight    # Elyx CLI, worked-example screens, and preview assets
+pnpm test:parity  # `pnpm start` and `pnpm dev` serve the same six examples
+pnpm check:elyx   # whole-project Elyx diagnostics
 pnpm check:ui     # Playwright geometry, overflow, focus, and WCAG AA suite
 pnpm docs:mermaid # parse every Mermaid diagram in README.md and docs/
 ```
@@ -78,4 +88,4 @@ pnpm docs:mermaid # parse every Mermaid diagram in README.md and docs/
 ## Credits
 
 - Diagram preset palettes (`Classic`, `Signal Flow`, `Blueprint`, `Editorial`, `Sketch`, `Pastel`, `Playbook`, `Notebook`), semantic role color system, live-flow motion treatment, and interactive docs hub inspired by and adapted from [Archify](https://github.com/tt-a1i/archify).
-- Interactive `.elyx` screen rendering (`appearance` + multi-axis `@context` switching), semantic layer trees, on-demand resolved CSS/token inspection, Code Component previews (`elyx.root` → `ElyxRenderRoot`), WebMCP tools (`board_elyx_render`, `board_elyx_inspect`, `board_elyx_diagnostics`), and shareable `.agents/elyx/workflows/` recipes powered by the optional local [`@elyx-design/cli`](https://elyx.design) integration (`pnpm check:elyx`).
+- Interactive `.elyx` screen rendering (`appearance` + multi-axis `@context` switching), semantic layer trees, on-demand resolved CSS/token inspection, Code Component previews (`elyx.root` → `ElyxRenderRoot`), WebMCP tools (`board_elyx_render`, `board_elyx_inspect`, `board_elyx_diagnostics`), and shareable `.agents/elyx/workflows/` recipes powered by the local [`@elyx-design/cli`](https://elyx.design) integration (`pnpm check:elyx`).

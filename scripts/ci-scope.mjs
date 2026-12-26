@@ -284,10 +284,16 @@ function classifyKnownFile(path, state) {
     matched = true;
   }
 
-  if (path === "scripts/smoke-cli.mjs") {
+  if (
+    path === "scripts/smoke-cli.mjs" ||
+    path === "scripts/parity-check.mjs" ||
+    path === "scripts/preflight-check.mjs" ||
+    path === "scripts/preflight-check.test.mjs"
+  ) {
     state.runCliSmoke = true;
     state.runBuild = true;
     state.buildCli = true;
+    state.runElyx = true;
     matched = true;
   }
 

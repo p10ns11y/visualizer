@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
 export type ElyxStatusState = "off" | "no-files" | "no-binary" | "unsupported" | "ready";
 
@@ -304,6 +304,29 @@ export function resolveElyxFile(workspaceRoot: string, file: string): string {
   return realCandidate;
 }
 
+function commandOnPath(name: string): boolean {
+  const pathEnv = process.env.PATH ?? "";
+  const extensions = process.platform === "win32" ? [".cmd", ".exe", ".bat", ""] : [""];
+  for (const dir of pathEnv.split(delimiter)) {
+    if (!dir) continue;
+    for (const extension of extensions) {
+      if (existsSync(join(dir, `${name}${extension}`))) return true;
+    }
+  }
+  return false;
+}
+
+export function resolveElyxBinary(workspaceRoot?: string): string {
+  if (commandOnPath("elyx")) return "elyx";
+  const roots = [workspaceRoot, process.cwd()].filter((root): root is string => Boolean(root));
+  const binaryName = process.platform === "win32" ? "elyx.cmd" : "elyx";
+  for (const root of roots) {
+    const candidate = join(resolve(root), "node_modules", ".bin", binaryName);
+    if (existsSync(candidate)) return candidate;
+  }
+  return "elyx";
+}
+
 export function discoverElyxFiles(workspaceRoot: string): string[] {
   const resolvedRoot = resolve(workspaceRoot);
   if (!existsSync(resolvedRoot)) return [];
@@ -419,7 +442,7 @@ export async function probeElyxStatus(options: ElyxOptions = {}): Promise<ElyxSt
     return { status: "no-files" };
   }
 
-  const binary = options.binary ?? "elyx";
+  const binary = options.binary ?? resolveElyxBinary(workspaceRoot);
   const exec = options.exec ?? defaultElyxExec;
   const maxBuffer = options.maxBufferBytes ?? ELYX_MAX_BUFFER_BYTES;
   const args = ["--version"] as const;
@@ -432,7 +455,7 @@ export async function probeElyxStatus(options: ElyxOptions = {}): Promise<ElyxSt
   });
 
   if (result.errorCode === "ENOENT") {
-    return { status: "no-binary" };
+    return { status: "no-binary", files };
   }
   if (result.exitCode !== 0) {
     return { status: "unsupported" };
@@ -474,7 +497,7 @@ export class ElyxAdapter {
   constructor(options: ElyxOptions = {}) {
     this.workspaceRoot = resolve(options.workspaceRoot ?? process.cwd());
     this.enabled = options.enabled !== false;
-    this.binary = options.binary ?? "elyx";
+    this.binary = options.binary ?? resolveElyxBinary(this.workspaceRoot);
     this.exec = options.exec ?? defaultElyxExec;
     this.now = options.now ?? (() => Date.now());
     this.maxActive = options.maxActive ?? ELYX_MAX_ACTIVE;
