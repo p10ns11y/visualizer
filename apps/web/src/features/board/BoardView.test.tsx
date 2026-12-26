@@ -204,4 +204,38 @@ describe("BoardView", () => {
 
     styleSpy.mockRestore();
   });
+
+  it("keeps the canvas box stable across rapid Questions, Agent, and Projects switches", () => {
+    const styleSpy = vi.spyOn(window, "getComputedStyle");
+    const projects = [
+      {
+        id: "proj-1",
+        title: "Kiln & Co.",
+        type: "webApp",
+        done: false,
+        updatedAt: Date.now(),
+        snapshot: { ...emptySnapshot(), type: "webApp" as const, text: "Kiln & Co." },
+      },
+    ];
+    const shell = {
+      role: "desktop" as const,
+      appearance: "light" as const,
+      openHarness: vi.fn(),
+      renderAgent: () => <section aria-label="Local agent">Agent panel</section>,
+    };
+    const { rerender } = render(<BoardView board={makeBoard({ projects, panel: "none" })} shell={shell} />);
+    const canvas = screen.getByLabelText("Canvas");
+    styleSpy.mockClear();
+
+    rerender(<BoardView board={makeBoard({ projects, panel: "questions" })} shell={shell} />);
+    rerender(<BoardView board={makeBoard({ projects, panel: "agent" })} shell={shell} />);
+    rerender(<BoardView board={makeBoard({ projects, panel: "none", railOpen: true })} shell={shell} />);
+    rerender(<BoardView board={makeBoard({ projects, panel: "questions" })} shell={shell} />);
+    rerender(<BoardView board={makeBoard({ projects, panel: "agent" })} shell={shell} />);
+
+    expect(screen.getByLabelText("Canvas")).toBe(canvas);
+    expect(canvas.className).not.toContain("transition-all");
+    expect(styleSpy).not.toHaveBeenCalled();
+    styleSpy.mockRestore();
+  });
 });

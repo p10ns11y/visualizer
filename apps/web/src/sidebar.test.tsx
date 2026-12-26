@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import * as S from "@p10ns11y/sdk";
+import { vi } from "vite-plus/test";
 import { HandoffSummary, QuestionsSidebar } from "./features/board/QuestionsSidebar";
 
 const handoff: S.Handoff = {
@@ -61,5 +62,36 @@ describe("handoff summary", () => {
     expect(pre?.className).toContain("break-words");
     expect(pre?.className).toContain("overflow-auto");
     expect(pre?.closest("section")?.className).toContain("min-w-0");
+  });
+
+  it("offers Download Mermaid when the reviewing handoff includes a system spec", () => {
+    const snap: S.Snapshot = {
+      ...S.emptySnapshot(),
+      type: "website",
+      flow: "reviewing",
+      diagramSpecs: {
+        system: {
+          version: 1,
+          id: "system-board",
+          title: "Static pages",
+          type: "architecture",
+          nodes: [{ id: "web", label: "Web", role: "frontend" }],
+          edges: [],
+        },
+      },
+    };
+    const onDownload = vi.fn();
+    render(
+      <QuestionsSidebar
+        state={snap}
+        commit={() => {}}
+        onClear={() => {}}
+        onCopy={() => {}}
+        onDownload={onDownload}
+        handoffExtras={{ system: snap.diagramSpecs?.system }}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Download Mermaid" }));
+    expect(onDownload).toHaveBeenCalledWith("system.mmd", expect.stringContaining("flowchart LR"));
   });
 });

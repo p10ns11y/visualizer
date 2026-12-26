@@ -53,7 +53,7 @@ flowchart TB
 
 - Done shows one JSON: `model`, `answers`, `words`, `decisions`, `open`, `design`, `template`, `tools`, and `sheets`.
 - `model` is `"unset"` until a model id is named. `words`, `decisions` and `sheets` are omitted when empty, so a default path stays byte-identical. `sheets` is new (RB): items in stable order, coordinates rounded to whole pixels.
-- Copy and Download come first; "Download skeleton" gives one HTML file built from the same data, byte for byte the same every time.
+- Copy and Download come first; "Download skeleton" gives one HTML file built from the same data, byte for byte the same every time. When a System spec is present, Download Mermaid writes `system.mmd`, and the handoff JSON includes `systemMermaid`.
 - Export makes no model call and no network call.
 
 ## F7 Session

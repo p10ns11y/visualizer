@@ -51,6 +51,7 @@
     "type": "architecture",
     "version": 1
   },
+  "systemMermaid": "flowchart LR\n  web[\"Web\"]\n",
   "template": "website",
   "text": "Public website notes",
   "tools": []

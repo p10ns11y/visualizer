@@ -10,10 +10,12 @@ import {
   proposeDiagramFromPrompt,
   reachabilityOf,
   routeProbe,
+  specToMermaid,
   specToSvgDataUrl,
   validateArchifyLiteSpec,
   type ArchifyLiteSpec,
 } from "./archify-lite";
+import { archifySvgTokens } from "./archify-tokens";
 import type { SheetItem } from "./types";
 
 function sampleSpec(): ArchifyLiteSpec {
@@ -267,11 +269,16 @@ describe("projection 2: projectToSvg & specToSvgDataUrl", () => {
 
     // Interactive attributes
     expect(svg).toContain('data-node-id="web"');
+    expect(svg).toContain('data-kind="frontend"');
     expect(svg).toContain('data-node-role="frontend"');
     expect(svg).toContain('data-edge-id="e5"');
+    expect(svg).toContain('data-from="stripe"');
+    expect(svg).toContain('data-to="auth"');
     expect(svg).toContain('data-edge-from="stripe"');
     expect(svg).toContain('data-edge-to="auth"');
     expect(svg).toContain('data-edge-kind="security"');
+    expect(svg).toContain("<metadata>");
+    expect(svg).toContain("<text ");
 
     // XML escaping
     expect(svg).toContain("Checkout &amp; Webhook Flow");
@@ -312,6 +319,31 @@ describe("projection 2: projectToSvg & specToSvgDataUrl", () => {
         expect(svg).toContain("archify-notebook-rules");
       }
     }
+  });
+
+  it("resolves standalone style tokens instead of CSS variable fallbacks", () => {
+    const tokens = archifySvgTokens("signal-flow", "light");
+    const svg = projectToSvg(sampleSpec(), { preset: "signal-flow", appearance: "light", standalone: true });
+    expect(svg).toContain(tokens.mask);
+    expect(svg).toContain(tokens.roles.frontend.cardFill);
+    expect(svg).toContain(tokens.arrowSecurity);
+    expect(svg).not.toContain("var(--diagram-mask");
+    expect(svg).toContain('data-archify-preset="signal-flow"');
+    expect(svg).toContain('data-kind="frontend"');
+    expect(svg).toContain("<text ");
+  });
+
+  it("exports machine-readable Mermaid for architecture and sequence specs", () => {
+    const architecture = specToMermaid(sampleSpec());
+    expect(architecture.startsWith("flowchart LR\n")).toBe(true);
+    expect(architecture).toContain('web["');
+    const sequence = specToMermaid({
+      ...sampleSpec(),
+      type: "sequence",
+      groups: [],
+    });
+    expect(sequence.startsWith("sequenceDiagram\n")).toBe(true);
+    expect(sequence).toContain("participant web as");
   });
 });
 

@@ -86,7 +86,7 @@ function HostConfirm({ entry }: { entry: ConfirmEntry<ConfirmAsk> }) {
       }}
     >
       <AlertDialogBackdrop className="fixed inset-0 z-50 bg-foreground/20" />
-      <AlertDialogContent className="overlay-confirm-content fixed top-1/2 left-1/2 z-50 grid -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10">
+      <AlertDialogContent className="overlay-confirm-content fixed inset-0 z-50 m-auto grid h-fit w-full max-w-md gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10">
         <div className="flex items-start justify-between gap-2">
           <div className="grid min-w-0 gap-1">
             <AlertDialogTitle className="type-display text-base">{ask?.title}</AlertDialogTitle>

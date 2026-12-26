@@ -563,6 +563,88 @@ for (const theme of THEMES) {
       await expectSingleViewport(page);
     });
   }
+
+  test(`board ${theme} 1280x800 rapid Questions Agent Projects switches keep canvas still`, async ({ page }) => {
+    await openRoute(page, { id: "board", path: "/" }, theme, "reduce", { width: 1280, height: 800 });
+    await page.getByRole("button", { name: "Monthbook" }).click();
+    const canvas = page.locator("[data-lcv='preview']");
+    await expect(canvas).toBeVisible();
+    const hide = page.getByRole("button", { name: /Hide projects|Esc, hide projects/ }).first();
+    if (await hide.isVisible()) await hide.click();
+    const baseBox = await canvas.boundingBox();
+    expect(baseBox).not.toBeNull();
+    if (!baseBox) return;
+
+    await page.evaluate(() => {
+      const host = window as Window & { __gcsCount?: number };
+      host.__gcsCount = 0;
+      const original = window.getComputedStyle.bind(window);
+      window.getComputedStyle = ((elt: Element, pseudo?: string | null) => {
+        host.__gcsCount = (host.__gcsCount ?? 0) + 1;
+        return original(elt, pseudo);
+      }) as typeof window.getComputedStyle;
+    });
+
+    await page.getByRole("button", { name: "Questions", exact: true }).click();
+    await page.getByRole("button", { name: "Local agent", exact: true }).click();
+    await page.getByRole("button", { name: /Show projects Workspace/ }).click();
+    await page.getByRole("button", { name: "Questions", exact: true }).click();
+    await page.getByRole("button", { name: "Local agent", exact: true }).click();
+
+    const calls = await page.evaluate(() => (window as Window & { __gcsCount?: number }).__gcsCount ?? 0);
+    expect(calls, "getComputedStyle during rapid tab switches").toBe(0);
+    const nextBox = await canvas.boundingBox();
+    expect(nextBox).not.toBeNull();
+    if (!nextBox) return;
+    expect(Math.abs(nextBox.x - baseBox.x)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(nextBox.y - baseBox.y)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(nextBox.width - baseBox.width)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(nextBox.height - baseBox.height)).toBeLessThanOrEqual(0.5);
+  });
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1024, height: 1366 },
+    { width: 390, height: 844 },
+  ] as const) {
+    test(`board ${theme} ${viewport.width}x${viewport.height} centers blocking confirm and blocks background clicks`, async ({
+      page,
+    }) => {
+      const openViewport = viewport.width < 768 ? { width: 1280, height: 800 } : viewport;
+      await openRoute(page, { id: "board", path: "/" }, theme, "reduce", openViewport);
+      await page.getByRole("button", { name: "Monthbook" }).click();
+      await page.getByRole("button", { name: "Add a freehand sheet" }).click();
+      const remove = page.getByRole("button", { name: /Remove / }).first();
+      await expect(remove).toBeVisible();
+      await remove.click();
+      if (viewport.width < 768) await page.setViewportSize(viewport);
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toBeVisible();
+      const box = await dialog.boundingBox();
+      expect(box).not.toBeNull();
+      if (!box) return;
+      const view = page.viewportSize();
+      expect(view).not.toBeNull();
+      if (!view) return;
+      const dialogCx = box.x + box.width / 2;
+      const dialogCy = box.y + box.height / 2;
+      expect(Math.abs(dialogCx - view.width / 2), "modal x center").toBeLessThanOrEqual(4);
+      expect(Math.abs(dialogCy - view.height / 2), "modal y center").toBeLessThanOrEqual(4);
+
+      await page.mouse.click(8, 8);
+      await expect(dialog).toBeVisible();
+      if (viewport.width >= 768) await expect(remove).toBeVisible();
+
+      if (process.env.UI_SCREENSHOTS && theme && viewport.width) {
+        const dir = process.env.UI_SCREENSHOTS;
+        mkdirSync(dir, { recursive: true });
+        await page.screenshot({
+          path: path.join(dir, `sweep-c-modal-${theme}-${viewport.width}.png`),
+        });
+      }
+      await page.keyboard.press("Escape");
+    });
+  }
 }
 
 async function expectSingleViewport(page: Page) {

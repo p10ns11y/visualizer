@@ -21,6 +21,12 @@ vi.mock("./CanvasPane", () => ({
   CanvasPane: () => <div data-testid="canvas" />,
 }));
 
+const downloadText = vi.fn();
+vi.mock("@/lib/media", async () => {
+  const actual = await vi.importActual<typeof import("@/lib/media")>("@/lib/media");
+  return { ...actual, downloadText: (...args: unknown[]) => downloadText(...args) };
+});
+
 const SAMPLE_SPEC: ArchifyLiteSpec = {
   version: 1,
   id: "sample-sys",
@@ -180,6 +186,27 @@ describe("ArchifyLiteCanvas", () => {
     await user.keyboard("s");
     expect(document.documentElement.dataset.preset).toBe("signal-flow");
     expect(screen.getByRole("button", { name: "Style preset: Signal Flow" })).toBeTruthy();
+  });
+
+  it("downloads a standalone styled SVG and a Mermaid file from the export menu", async () => {
+    const user = userEvent.setup();
+    downloadText.mockClear();
+    document.documentElement.dataset.preset = "signal-flow";
+    render(<ArchifyLiteCanvas spec={SAMPLE_SPEC} sheetId="system" appearance="light" />);
+    await user.click(screen.getByRole("button", { name: "Export diagram" }));
+    await user.click(screen.getByRole("button", { name: "Download SVG", hidden: true }));
+    expect(downloadText).toHaveBeenCalled();
+    const svgCall = downloadText.mock.calls.find((call) => String(call[0]).endsWith(".svg"));
+    expect(svgCall?.[1]).toContain("<svg ");
+    expect(svgCall?.[1]).toContain('data-kind="frontend"');
+    expect(svgCall?.[1]).toContain('data-from="web"');
+    expect(svgCall?.[1]).toContain("<text ");
+    expect(String(svgCall?.[1])).not.toContain("var(--diagram-mask,");
+
+    await user.click(screen.getByRole("button", { name: "Export diagram" }));
+    await user.click(screen.getByRole("button", { name: "Download Mermaid", hidden: true }));
+    const mermaidCall = downloadText.mock.calls.find((call) => String(call[0]).endsWith(".mmd"));
+    expect(mermaidCall?.[1]).toContain("flowchart LR");
   });
 
   it("filters nodes and edges with Semantic Lens role pills and toggles off cleanly", async () => {

@@ -1,5 +1,5 @@
 import * as S from "@p10ns11y/sdk";
-import { ChevronDownIcon, CopyIcon, DownloadIcon, FileCodeIcon, Trash2Icon, XIcon } from "lucide-react";
+import { ChevronDownIcon, CopyIcon, DownloadIcon, FileCodeIcon, FileTextIcon, Trash2Icon, XIcon } from "lucide-react";
 import {
   Button,
   ChoiceGroup,
@@ -154,6 +154,12 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
       "Download skeleton",
       FileCodeIcon,
       () => exported && onDownload("skeleton.html", exported.skeleton),
+    ],
+    [
+      Boolean(exported?.handoff.systemMermaid),
+      "Download Mermaid",
+      FileTextIcon,
+      () => exported?.handoff.systemMermaid && onDownload("system.mmd", exported.handoff.systemMermaid),
     ],
     [
       state.flow === "handedOff",

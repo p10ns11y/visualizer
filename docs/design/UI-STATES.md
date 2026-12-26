@@ -103,3 +103,7 @@ Stately found four sequences that broke a rule. Each is now a test in `packages/
 | 17  | Start           | Back keeps only the prompt; the board is lost                                          | Projects list on the start screen                                                       |
 | 18  | Mermaid dialog  | Excalidraw purple and italic links                                                     | Gem tokens reach Excalidraw's modal container                                           |
 | 19  | Add menu        | Opens upward past the top of the window and scrolls                                    | Opens below when there is room; unfinished sources and the duplicate type list removed  |
+| 20  | Canvas tabs     | Rapid Questions / Agent / Projects switches jiggled the canvas                         | Overlay drawers; toggles skip `getComputedStyle` and keep a 0 px canvas delta           |
+| 21  | Freehand image  | Image picker left the cursor in placement mode                                         | Skip item commits while placement is pending; `addFiles`; reset tool to selection       |
+| 22  | Confirm modal   | Blocking confirms sat below and right of center                                        | `fixed inset-0 m-auto h-fit`; backdrop blocks background clicks                         |
+| 23  | System export   | Downloaded SVG dropped the selected style and had no Mermaid                           | Resolve preset/appearance tokens; keep machine-readable groups; export `.mmd`           |

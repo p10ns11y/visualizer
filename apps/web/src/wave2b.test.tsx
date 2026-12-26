@@ -134,6 +134,10 @@ describe("Wave 2b live overlays and fail-closed Adaptate", () => {
     expect(cancel.getAttribute("data-agent-hidden")).not.toBeNull();
     expect(dismiss.textContent).toContain("Esc");
     expect(dialog.querySelector(".justify-end.gap-2")).not.toBeNull();
+    expect(dialog.className).toContain("inset-0");
+    expect(dialog.className).toContain("m-auto");
+    expect(dialog.className).not.toContain("translate-x-1/2");
+    expect(dialog.className).not.toContain("top-1/2");
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("alertdialog", { hidden: true })).toBeNull());
     expect(commit).not.toHaveBeenCalled();

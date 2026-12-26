@@ -1,6 +1,7 @@
 import {
   ARCHIFY_LITE_MAX_BYTES,
   ARCHIFY_ROLES,
+  archifySvgTokens,
   byteSizeOfSpec,
   layoutArchifyLite,
   projectToSheetItems,
@@ -8,12 +9,14 @@ import {
   proposeDiagramFromPrompt,
   reachabilityOf,
   routeProbe,
+  specToMermaid,
   validateArchifyLiteSpec,
   type AppType,
   type ArchifyEdgeKind,
   type ArchifyLiteSpec,
   type ArchifyNode,
   type ArchifyRole,
+  type ArchifySvgTokens,
   type SheetItem,
 } from "@p10ns11y/sdk";
 import {
@@ -76,6 +79,40 @@ function writeMotionMode(mode: MotionMode): void {
   } catch {
     // ignore storage failures in private browsing
   }
+}
+
+function computedCssColor(variable: string, fallback: string): string {
+  if (typeof document === "undefined") return fallback;
+  const probe = document.createElement("span");
+  probe.style.color = `var(${variable})`;
+  document.documentElement.appendChild(probe);
+  const value = getComputedStyle(probe).color.trim();
+  probe.remove();
+  return value || fallback;
+}
+
+function liveSvgTokens(preset: CanvasPreset, appearance: "light" | "dark"): ArchifySvgTokens {
+  const fallback = archifySvgTokens(preset, appearance);
+  const roles = { ...fallback.roles };
+  for (const role of ARCHIFY_ROLES) {
+    roles[role] = {
+      fill: computedCssColor(`--diagram-${role}-fill`, fallback.roles[role].fill),
+      stroke: computedCssColor(`--diagram-${role}-stroke`, fallback.roles[role].stroke),
+      cardFill: computedCssColor(`--diagram-${role}-card-fill`, fallback.roles[role].cardFill),
+    };
+  }
+  return {
+    mask: computedCssColor("--diagram-mask", fallback.mask),
+    laneFill: computedCssColor("--diagram-lane-fill", fallback.laneFill),
+    laneStroke: computedCssColor("--diagram-lane-stroke", fallback.laneStroke),
+    arrow: computedCssColor("--diagram-arrow", fallback.arrow),
+    arrowEmphasis: computedCssColor("--diagram-arrow-emphasis", fallback.arrowEmphasis),
+    arrowSecurity: computedCssColor("--diagram-arrow-security", fallback.arrowSecurity),
+    arrowDashed: computedCssColor("--diagram-arrow-dashed", fallback.arrowDashed),
+    foreground: computedCssColor("--foreground", fallback.foreground),
+    mutedForeground: computedCssColor("--muted-foreground", fallback.mutedForeground),
+    roles,
+  };
 }
 
 function supportsHtmlInCanvas(): boolean {
@@ -329,6 +366,7 @@ export type ArchifyLiteCanvasProps = {
   spec?: ArchifyLiteSpec;
   prompt?: string;
   appType?: AppType;
+  appearance?: "light" | "dark";
   sheetId: string;
   diagramActor?: Actor<typeof diagramCanvasMachine>;
   editMode?: boolean;
@@ -345,6 +383,7 @@ export function ArchifyLiteCanvas({
   spec,
   prompt = "",
   appType,
+  appearance = "light",
   sheetId,
   diagramActor,
   editMode,
@@ -538,9 +577,20 @@ export function ArchifyLiteCanvas({
   };
 
   const handleDownloadSvg = () => {
-    const svg = projectToSvg(activeSpec, { preset: activePreset });
+    const svg = projectToSvg(activeSpec, {
+      preset: activePreset,
+      appearance,
+      standalone: true,
+      tokens: liveSvgTokens(activePreset, appearance),
+    });
     downloadText(`${activeSpec.id}.svg`, svg, "image/svg+xml");
     onStatus?.(`Downloaded ${activeSpec.id}.svg.`);
+    actor.send({ type: "CLOSE_EXPORT_MENU" });
+  };
+
+  const handleDownloadMermaid = () => {
+    downloadText(`${activeSpec.id}.mmd`, specToMermaid(activeSpec), "text/plain");
+    onStatus?.(`Downloaded ${activeSpec.id}.mmd.`);
     actor.send({ type: "CLOSE_EXPORT_MENU" });
   };
 
@@ -782,6 +832,17 @@ export function ArchifyLiteCanvas({
               >
                 <DownloadIcon className="size-3.5 text-muted-foreground" />
                 <span>Download SVG</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Download Mermaid"
+                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal"
+                onClick={handleDownloadMermaid}
+              >
+                <DownloadIcon className="size-3.5 text-muted-foreground" />
+                <span>Download Mermaid</span>
               </Button>
               <Button
                 type="button"
@@ -1285,6 +1346,8 @@ export function ArchifyLiteCanvas({
                   <g
                     key={e.id}
                     data-edge-id={e.id}
+                    data-from={e.edge.from}
+                    data-to={e.edge.to}
                     data-edge-from={e.edge.from}
                     data-edge-to={e.edge.to}
                     data-route-active={onRoute ? "true" : undefined}
@@ -1375,6 +1438,7 @@ export function ArchifyLiteCanvas({
                   <g
                     key={n.id}
                     data-node-id={n.id}
+                    data-kind={n.node.role}
                     data-node-role={n.node.role}
                     data-route-active={onRoute ? "true" : undefined}
                     data-lens-dimmed={lensDimmed ? "true" : undefined}
