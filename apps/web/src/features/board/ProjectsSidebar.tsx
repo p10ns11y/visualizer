@@ -89,7 +89,7 @@ export function ProjectsSidebar({
   return (
     <aside
       aria-label="Projects"
-      className="anim-drawer-right flex h-full w-64 shrink-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-card/95 p-3 shadow-xl backdrop-blur max-md:max-h-56 max-md:w-full"
+      className="anim-drawer-right flex h-full w-full min-w-0 shrink-0 flex-col gap-4 overflow-y-auto rounded-2xl border border-border bg-card p-3 shadow-xl max-md:max-h-56"
       onKeyDown={(e) => {
         if (e.key === "Escape") {
           e.preventDefault();

@@ -4,7 +4,6 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 const TTV_BUDGET_MS = 4_000;
 const CARD = "Journey card";
 const IDEA = "A website for a neighborhood bakery";
-const SPLIT_TARGET = 0.62;
 const SESSION_PHASE = /^(ready|running|asking|ended)$/;
 
 type ConsoleBag = { errors: string[]; runnerHttp: string[] };
@@ -412,52 +411,84 @@ test("390 px walk answers, reviews, approves, and tweaks", async ({ page }) => {
   expectClean(bag);
 });
 
-for (const width of [1280, 1920] as const) {
-  test(`desktop split at ${width} keeps the sidebar at least 320 px`, async ({ page }) => {
+for (const viewport of [
+  { width: 1280, height: 900 },
+  { width: 1920, height: 1080 },
+  { width: 1024, height: 1366 },
+  { width: 960, height: 1440 },
+] as const) {
+  test(`overlay drawers at ${viewport.width}x${viewport.height} keep canvas stationary with safe insets`, async ({
+    page,
+  }) => {
     const bag = watchConsole(page);
-    await openStart(page, "light", { width, height: 900 });
+    await openStart(page, "light", viewport);
     await backToStart(page);
     await page.getByRole("button", { name: "Kiln & Co.", exact: true }).click();
-    await expect(page.locator("[data-lcv='preview']")).toBeVisible();
+    const canvas = page.locator("[data-lcv='preview']");
+    await expect(canvas).toBeVisible();
     await hideProjects(page);
     await expect(page.locator("[data-split='true']")).toHaveCount(0);
+
+    const baseCanvas = await canvas.boundingBox();
+    expect(baseCanvas).not.toBeNull();
+    if (!baseCanvas) return;
+
+    const expectStationary = async (label: string) => {
+      const next = await canvas.boundingBox();
+      expect(next, label).not.toBeNull();
+      if (!next) return;
+      expect(Math.abs(next.x - baseCanvas.x), `${label} x`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(next.y - baseCanvas.y), `${label} y`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(next.width - baseCanvas.width), `${label} width`).toBeLessThanOrEqual(0.5);
+      expect(Math.abs(next.height - baseCanvas.height), `${label} height`).toBeLessThanOrEqual(0.5);
+    };
+
+    const preview = page.getByRole("button", { name: "Preview", exact: true });
+    await expect(preview).toBeVisible();
+    const previewBox = await preview.boundingBox();
+    expect(previewBox).not.toBeNull();
+    if (!previewBox) return;
+
     await openQuestions(page);
-    await expect(page.locator("[data-split='true']")).toBeVisible();
+    await expect(page.locator("[data-split='true']")).toHaveCount(0);
     const sidebar = page.getByRole("complementary", { name: "Questions" });
     await expect(sidebar).toBeVisible();
-    const canvas = page.locator("[data-lcv='preview']");
     const sideBox = await sidebar.boundingBox();
-    const canvasBox = await canvas.boundingBox();
     expect(sideBox).not.toBeNull();
-    expect(canvasBox).not.toBeNull();
-    if (!sideBox || !canvasBox) return;
-    expect(sideBox.width).toBeGreaterThanOrEqual(320);
-    const questionsClear =
-      canvasBox.x + canvasBox.width <= sideBox.x + 1 || sideBox.x + sideBox.width <= canvasBox.x + 1;
-    expect(questionsClear).toBe(true);
-    const split = canvasBox.width / (canvasBox.width + sideBox.width);
-    process.stdout.write(
-      `split ${width}: canvas ${canvasBox.width.toFixed(0)} sidebar ${sideBox.width.toFixed(0)} ratio ${split.toFixed(2)} target ${SPLIT_TARGET}\n`,
-    );
-    expect(split).toBeGreaterThanOrEqual(0.55);
-    expect(split).toBeLessThanOrEqual(0.78);
+    if (!sideBox) return;
+    expect(sideBox.width).toBeGreaterThanOrEqual(319.5);
+    expect(sideBox.width).toBeLessThanOrEqual(460.5);
+    expect(sideBox.y + sideBox.height).toBeLessThanOrEqual(previewBox.y + 1);
+    await expectStationary("questions open");
+
     await page.getByRole("button", { name: "Local agent", exact: true }).click();
     const runner = page.locator("[data-lcv='runner']");
     await expect(runner).toBeVisible();
     const agentBox = await runner.boundingBox();
-    const canvasAfterAgent = await canvas.boundingBox();
     expect(agentBox).not.toBeNull();
-    expect(canvasAfterAgent).not.toBeNull();
-    if (!agentBox || !canvasAfterAgent) return;
-    expect(agentBox.width).toBeGreaterThanOrEqual(320);
-    const agentClear =
-      canvasAfterAgent.x + canvasAfterAgent.width <= agentBox.x + 1 ||
-      agentBox.x + agentBox.width <= canvasAfterAgent.x + 1;
-    expect(agentClear).toBe(true);
-    const preview = page.getByRole("button", { name: "Preview", exact: true });
-    await expect(preview).toBeVisible();
+    if (!agentBox) return;
+    expect(agentBox.width).toBeGreaterThanOrEqual(319.5);
+    expect(agentBox.width).toBeLessThanOrEqual(460.5);
+    expect(agentBox.y + agentBox.height).toBeLessThanOrEqual(previewBox.y + 1);
+    await expectStationary("agent open");
+
     await preview.click();
     await expect(preview).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByRole("button", { name: /Show projects Workspace/ }).click();
+    const projects = page.getByRole("complementary", { name: "Projects" });
+    await expect(projects).toBeVisible();
+    const projBox = await projects.boundingBox();
+    expect(projBox).not.toBeNull();
+    if (!projBox) return;
+    expect(projBox.width).toBeGreaterThanOrEqual(319.5);
+    expect(projBox.width).toBeLessThanOrEqual(460.5);
+    expect(projBox.y + projBox.height).toBeLessThanOrEqual(previewBox.y + 1);
+    await expectStationary("projects open");
+
+    await page.keyboard.press("Escape");
+    await expect(projects).toHaveCount(0);
+    await expectStationary("drawers closed");
     await expectNoHorizontalOverflow(page);
     expectClean(bag);
   });

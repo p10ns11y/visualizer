@@ -1,11 +1,10 @@
 import * as S from "@p10ns11y/sdk";
 import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { DraftFrame } from "@/features/runner/DraftFrame";
 import { listDrafts, setCanvasDraftOwner, subscribeDrafts } from "@/lib/draftSurfaces";
 import { downloadText, useMedia } from "@/lib/media";
-import { DESKTOP_SPLIT_MIN } from "@/lib/split";
 import { cn } from "@/lib/utils";
 import { isVoiceTriggerAvailable } from "@/lib/voice-trigger";
 import type { AppContext } from "@/shell/registry";
@@ -38,8 +37,8 @@ export function BoardView({
   const { state, setState, commit, panel, agentFull, setAgentFull, zen, zenListening } = board;
   const startFlow = useStartScreenFlow(board, shell.role);
   const narrow = useMedia("(max-width: 720px)");
-  const desktopSplit = useMedia(`(min-width: ${DESKTOP_SPLIT_MIN}px)`);
   const [mobileTab, setMobileTab] = useState<"agent" | "questions" | "notes">("agent");
+  const [[ink, paper], setCanvasPalette] = useState<[string, string]>(["", ""]);
   const askRemove = useMemo(() => UI.createConfirm(), []);
   const drafts = useSyncExternalStore(subscribeDrafts, listDrafts, listDrafts);
   const designDraft = drafts[0];
@@ -51,13 +50,19 @@ export function BoardView({
   const canvasShowsDesignDraft =
     Boolean(state.type) &&
     shell.role !== "mobile" &&
-    desktopSplit &&
     !zen &&
     !(panel === "agent" && agentFull) &&
     (panel !== "none" || (board.projects.length > 0 && board.railOpen)) &&
     state.activeSheet === "app" &&
     !designOccupied &&
     Boolean(designDraft);
+
+  useEffect(() => {
+    const cs = getComputedStyle(document.documentElement);
+    const nextInk = cs.getPropertyValue("--canvas-ink").trim();
+    const nextPaper = cs.getPropertyValue("--canvas-paper").trim();
+    setCanvasPalette((cur) => (cur[0] === nextInk && cur[1] === nextPaper ? cur : [nextInk, nextPaper]));
+  }, [shell.appearance]);
 
   useLayoutEffect(() => {
     setCanvasDraftOwner(canvasShowsDesignDraft && designDraft ? designDraft.surface.surfaceId : null);
@@ -224,9 +229,6 @@ export function BoardView({
   const agentOpen = panel === "agent";
   const full = agentOpen && agentFull;
   const projectsOpen = !zen && board.projects.length > 0 && board.railOpen && !full;
-  const splitOpen = desktopSplit && !zen && !full && (sidebarOpen || projectsOpen);
-  const cs = getComputedStyle(document.documentElement);
-  const [ink, paper] = [cs.getPropertyValue("--canvas-ink").trim(), cs.getPropertyValue("--canvas-paper").trim()];
   const readOnly = narrow && shell.role !== "tablet";
   const isSystemSheet = state.activeSheet === "system";
   const isAppSheet = state.activeSheet === "app";
@@ -251,39 +253,15 @@ export function BoardView({
     <>
       <div
         className={cn(
-          "relative flex min-h-0 flex-1 gap-2 overflow-hidden",
-          splitOpen ? "flex-row" : "flex-col",
+          "relative flex min-h-0 flex-1 flex-col overflow-hidden",
           zen && "fixed inset-0 z-50 bg-background",
         )}
         data-zen={zen ? "true" : undefined}
-        data-split={splitOpen ? "true" : undefined}
       >
-        {splitOpen && panel === "questions" ? (
-          <div className="sidebar-drawer workspace-split-sidebar flex min-h-0 shrink-0">
-            <QuestionsSidebar
-              state={state}
-              commit={commit}
-              handoffExtras={handoffExtras}
-              onClose={board.closeInspector}
-              onClear={() => {
-                board.leaveProject();
-                board.setUndo(state);
-                board.setStatus("Session cleared.");
-              }}
-              onCopy={(t) =>
-                void navigator.clipboard.writeText(t).then(
-                  () => board.setStatus("Copied."),
-                  () => board.setStatus("Copy did not finish."),
-                )
-              }
-              onDownload={downloadText}
-            />
-          </div>
-        ) : null}
         <section
           data-slot="primary-content"
           className={cn(
-            "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card transition-all duration-200 ease-(--ease-gem)",
+            "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card transition-colors duration-200 ease-(--ease-gem)",
             !zen && "rounded-2xl border border-border",
             full && !zen && "hidden",
           )}
@@ -615,59 +593,40 @@ export function BoardView({
             </div>
           ) : null}
         </section>
-        {splitOpen && agentOpen ? (
-          <div className="sidebar-drawer workspace-split-sidebar flex min-h-0 shrink-0">
-            {shell.renderAgent({ full: agentFull, onFull: setAgentFull, onClose: board.closeInspector })}
-          </div>
-        ) : null}
-        {splitOpen && projectsOpen ? (
-          <div className="workspace-split-sidebar flex min-h-0 shrink-0">
-            <ProjectsSidebar
-              projects={board.projects}
-              activeId={board.projectId}
-              gem={(t) => C.TYPE_GEM[t as S.AppType] ?? "pearl"}
-              collapsed={false}
-              onToggleCollapsed={board.toggleRail}
-              onOpen={board.openProject}
-              onNew={() => {
-                board.leaveProject();
-                requestAnimationFrame(() => {
-                  document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Describe the idea"]')?.focus();
-                });
-              }}
-              onRemove={board.forgetProject}
-            />
-          </div>
-        ) : null}
-        {!splitOpen && projectsOpen ? (
-          <div className="pointer-events-auto absolute inset-y-3 right-3 z-40 flex max-md:inset-2">
-            <ProjectsSidebar
-              projects={board.projects}
-              activeId={board.projectId}
-              gem={(t) => C.TYPE_GEM[t as S.AppType] ?? "pearl"}
-              collapsed={false}
-              onToggleCollapsed={board.toggleRail}
-              onOpen={board.openProject}
-              onNew={() => {
-                board.leaveProject();
-                requestAnimationFrame(() => {
-                  document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Describe the idea"]')?.focus();
-                });
-              }}
-              onRemove={board.forgetProject}
-            />
-          </div>
-        ) : null}
-        {!splitOpen && !zen && sidebarOpen ? (
+        {projectsOpen ? (
           <div
+            data-overlay-drawer="projects"
+            className="workspace-overlay-drawer pointer-events-auto absolute top-3 right-3 bottom-14 z-40 flex min-h-0 max-md:inset-x-2 max-md:top-2 max-md:bottom-auto"
+          >
+            <ProjectsSidebar
+              projects={board.projects}
+              activeId={board.projectId}
+              gem={(t) => C.TYPE_GEM[t as S.AppType] ?? "pearl"}
+              collapsed={false}
+              onToggleCollapsed={board.toggleRail}
+              onOpen={board.openProject}
+              onNew={() => {
+                board.leaveProject();
+                requestAnimationFrame(() => {
+                  document.querySelector<HTMLTextAreaElement>('textarea[aria-label="Describe the idea"]')?.focus();
+                });
+              }}
+              onRemove={board.forgetProject}
+            />
+          </div>
+        ) : null}
+        {!zen && sidebarOpen ? (
+          <div
+            key={panel}
+            data-overlay-drawer={full ? undefined : panel}
             className={cn(
               "sidebar-drawer pointer-events-auto z-40 flex min-h-0 shrink-0",
               agentOpen ? "anim-drawer-right" : "anim-drawer-left",
               full
                 ? "min-w-0 flex-1"
                 : agentOpen
-                  ? "workspace-split-sidebar absolute inset-y-3 right-3 max-md:inset-2"
-                  : "workspace-split-sidebar absolute inset-y-3 left-3 max-md:inset-2",
+                  ? "workspace-overlay-drawer absolute top-3 right-3 bottom-14 max-md:inset-x-2 max-md:top-2 max-md:bottom-auto"
+                  : "workspace-overlay-drawer absolute top-3 bottom-14 left-3 max-md:inset-x-2 max-md:top-2 max-md:bottom-auto",
             )}
           >
             {agentOpen ? (

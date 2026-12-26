@@ -1806,11 +1806,11 @@
   color: var(--muted-foreground);
   white-space: nowrap;
 }
-.workspace-split-sidebar {
-  width: clamp(320px, 34vw, 460px);
+.workspace-overlay-drawer {
+  width: min(clamp(320px, 34vw, 460px), calc(100% - 1.5rem));
 }
-.workspace-split-sidebar > aside,
-.workspace-split-sidebar > section {
+.workspace-overlay-drawer > aside,
+.workspace-overlay-drawer > section {
   width: 100%;
 }
 @media (max-width: 359px) {
@@ -1904,8 +1904,11 @@
   border-radius: 2px;
 }
 @media (max-width: 767px) {
+  .workspace-overlay-drawer {
+    width: auto;
+  }
   .sidebar-drawer {
-    height: 42vh;
+    height: min(42vh, calc(100% - 4rem));
   }
   .agent-full-view {
     display: none;

@@ -472,6 +472,7 @@ async function expectLocalAgentUnclipped(page: Page) {
 for (const theme of THEMES) {
   for (const viewport of [
     { width: 320, height: 568 },
+    { width: 360, height: 800 },
     { width: 390, height: 844 },
   ] as const) {
     test(`mobile ${theme} ${viewport.width}x${viewport.height} hides Full view and keeps Local agent unclipped`, async ({
@@ -480,10 +481,17 @@ for (const theme of THEMES) {
       await openAgentBoard(page, theme, viewport);
       await expect(page.getByRole("button", { name: "Full view" })).toBeHidden();
       await expectLocalAgentUnclipped(page);
+      await page.getByRole("button", { name: "Questions", exact: true }).click();
+      await expect(page.getByRole("complementary", { name: "Questions" })).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await expectSingleViewport(page);
+      await page.getByRole("button", { name: "Agent", exact: true }).click();
+      await expect(page.getByRole("region", { name: "Local agent" })).toBeVisible();
       await page.getByRole("button", { name: "Talk" }).click();
       await expect(page.getByRole("button", { name: "Allow listening" })).toBeVisible();
       await expect(page.getByRole("button", { name: "Full view" })).toBeHidden();
       await expectLocalAgentUnclipped(page);
+      await expectSingleViewport(page);
     });
   }
 
@@ -491,6 +499,81 @@ for (const theme of THEMES) {
     await openAgentBoard(page, theme, { width: 1280, height: 800 });
     await expect(page.getByRole("button", { name: "Full view" })).toBeVisible();
   });
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1024, height: 1366 },
+    { width: 960, height: 1440 },
+  ] as const) {
+    test(`board ${theme} ${viewport.width}x${viewport.height} toggles overlay drawers with zero canvas shift`, async ({
+      page,
+    }) => {
+      await openRoute(page, { id: "board", path: "/" }, theme, "reduce", viewport);
+      await page.getByRole("button", { name: "Monthbook" }).click();
+      const canvas = page.locator("[data-lcv='preview']");
+      await expect(canvas).toBeVisible();
+      const hide = page.getByRole("button", { name: /Hide projects|Esc, hide projects/ }).first();
+      if (await hide.isVisible()) await hide.click();
+
+      const baseBox = await canvas.boundingBox();
+      expect(baseBox).not.toBeNull();
+      if (!baseBox) return;
+
+      const sheetTab = page.getByRole("button", { name: "System", exact: true });
+      const sheetBox = await sheetTab.boundingBox();
+      const headerBox = await page.locator("header.shell-header").boundingBox();
+      expect(sheetBox).not.toBeNull();
+      expect(headerBox).not.toBeNull();
+      if (!sheetBox || !headerBox) return;
+
+      const assertUnshifted = async (label: string, drawer: ReturnType<Page["locator"]>) => {
+        await expect(drawer).toBeVisible();
+        const nextBox = await canvas.boundingBox();
+        const drawerBox = await drawer.boundingBox();
+        expect(nextBox, label).not.toBeNull();
+        expect(drawerBox, label).not.toBeNull();
+        if (!nextBox || !drawerBox) return;
+        expect(Math.abs(nextBox.x - baseBox.x), `${label} canvas x`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(nextBox.y - baseBox.y), `${label} canvas y`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(nextBox.width - baseBox.width), `${label} canvas width`).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(nextBox.height - baseBox.height), `${label} canvas height`).toBeLessThanOrEqual(0.5);
+        expect(drawerBox.y + drawerBox.height, `${label} clears sheet bar`).toBeLessThanOrEqual(sheetBox.y + 1);
+        expect(drawerBox.y + drawerBox.height, `${label} clears shell header`).toBeLessThanOrEqual(headerBox.y + 1);
+        await expectNoHorizontalOverflow(page);
+        await expectSingleViewport(page);
+      };
+
+      await page.getByRole("button", { name: "Questions", exact: true }).click();
+      await assertUnshifted("questions", page.getByRole("complementary", { name: "Questions" }));
+
+      await page.getByRole("button", { name: "Local agent", exact: true }).click();
+      await assertUnshifted("agent", page.getByRole("region", { name: "Local agent" }));
+
+      await page.getByRole("button", { name: /Show projects Workspace/ }).click();
+      await assertUnshifted("projects", page.getByRole("complementary", { name: "Projects" }));
+
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("complementary", { name: "Projects" })).toHaveCount(0);
+      const finalBox = await canvas.boundingBox();
+      expect(finalBox).not.toBeNull();
+      if (finalBox) {
+        expect(Math.abs(finalBox.x - baseBox.x)).toBeLessThanOrEqual(0.5);
+        expect(Math.abs(finalBox.width - baseBox.width)).toBeLessThanOrEqual(0.5);
+      }
+      await expectSingleViewport(page);
+    });
+  }
+}
+
+async function expectSingleViewport(page: Page) {
+  const measured = await page.evaluate(() => ({
+    scrollHeight: document.documentElement.scrollHeight,
+    clientHeight: document.documentElement.clientHeight,
+  }));
+  expect(
+    measured.scrollHeight,
+    `scrollHeight ${measured.scrollHeight} clientHeight ${measured.clientHeight}`,
+  ).toBeLessThanOrEqual(measured.clientHeight + 1);
 }
 
 async function expectTouchTargets(page: Page | ReturnType<Page["locator"]>) {
