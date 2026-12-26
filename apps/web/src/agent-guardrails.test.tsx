@@ -217,7 +217,7 @@ describe("ui-sdk agent guardrails (confirm, secret, hidden)", () => {
     expect(commit).toHaveBeenCalledTimes(1);
   });
 
-  it("marks ProjectsSidebar remove confirm, ArchifyLiteCanvas remove node, BoardDock destructive chips, SurfaceView Approval Allow, and RunnerPanel Stop/Clear", async () => {
+  it("marks ProjectsSidebar remove confirm, ArchifyLiteCanvas remove node, BoardDock destructive chips, SurfaceView Approval Allow, and RunnerPanel Connect", async () => {
     const user = userEvent.setup();
     const onRemove = vi.fn();
     const project = {
@@ -314,9 +314,10 @@ describe("ui-sdk agent guardrails (confirm, secret, hidden)", () => {
         },
       }),
     });
-    await waitFor(() => expect(screen.getByRole("button", { name: "Stop" })).toBeTruthy());
-    expect(screen.getByRole("button", { name: "Stop" }).getAttribute("data-agent-confirm")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "New run" }).getAttribute("data-agent-confirm")).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Connect" }).getAttribute("data-agent-confirm")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "New run" })).toBeNull();
     expect(screen.getByRole("button", { name: "Full view" }).getAttribute("data-agent-hidden")).not.toBeNull();
   });
 
@@ -397,9 +398,7 @@ describe("ui-sdk agent guardrails (confirm, secret, hidden)", () => {
         },
       }),
     });
-    expect(
-      (await screen.findByRole("button", { name: "Send the handoff" })).getAttribute("data-agent-confirm"),
-    ).toBeTruthy();
+    expect((await screen.findByRole("button", { name: "Connect" })).getAttribute("data-agent-confirm")).toBeTruthy();
   });
 
   it("redacts sensitive SurfaceView fields via data-agent-secret and keeps non-sensitive fields readable", () => {

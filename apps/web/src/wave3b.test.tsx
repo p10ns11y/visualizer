@@ -1,18 +1,17 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { emptySnapshot, validateSurface, type DataModel, type Snapshot } from "@p10ns11y/sdk";
+import { emptySnapshot, validateSurface, type Snapshot } from "@p10ns11y/sdk";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import fc from "fast-check";
-import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { createActor } from "xstate";
 import { BoardDock } from "./features/board/BoardDock";
 import { BoardView } from "./features/board/BoardView";
 import { diagramCanvasMachine } from "./features/board/diagramCanvasMachine";
 import type { BoardState } from "./features/board/index";
-import { RunnerPanel, type RunnerSession } from "./features/runner/RunnerPanel";
+import { applyRunnerFrame, RunnerPanel, type RunnerSession } from "./features/runner/RunnerPanel";
 import { SurfaceView } from "./features/runner/SurfaceView";
 import { VoiceDock } from "./features/voice/VoiceDock";
 import { voiceDockMachine } from "./features/voice/voiceDockMachine";
@@ -194,36 +193,7 @@ describe("Wave 3b live UI", () => {
     );
   });
 
-  it("keeps concurrent onDataModel updates for distinct surfaces", async () => {
-    const frames: { onmessage?: (message: { data: string }) => void }[] = [];
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: ["grok"] }) }));
-    vi.stubGlobal(
-      "EventSource",
-      class {
-        onmessage?: (message: { data: string }) => void;
-        constructor() {
-          frames.push(this);
-        }
-        close() {}
-      },
-    );
-
-    const persisted: Record<string, DataModel> = {};
-    function Harness() {
-      const [models, setModels] = useState<Record<string, DataModel>>({});
-      return (
-        <RunnerPanel
-          handoff="{}"
-          dataModels={models}
-          onDataModel={(surfaceId, next) => {
-            persisted[surfaceId] = next;
-            setModels((prev) => ({ ...prev, [surfaceId]: next }));
-          }}
-        />
-      );
-    }
-    render(<Harness />);
-    await screen.findByRole("button", { name: "Start Grok" });
+  it("keeps concurrent dataModel updates for distinct surfaces", () => {
     const session: RunnerSession = {
       mode: "supervised",
       offered: ["supervised"],
@@ -235,6 +205,7 @@ describe("Wave 3b live UI", () => {
         {
           surfaceId: "alpha",
           rootId: "root",
+          dataModel: { name: "" },
           nodes: [
             { id: "root", component: "Column", props: { id: "root", children: ["name"] } },
             {
@@ -247,6 +218,7 @@ describe("Wave 3b live UI", () => {
         {
           surfaceId: "beta",
           rootId: "root",
+          dataModel: { name: "" },
           nodes: [
             { id: "root", component: "Column", props: { id: "root", children: ["name"] } },
             {
@@ -258,32 +230,24 @@ describe("Wave 3b live UI", () => {
         },
       ] as RunnerSession["surfaces"],
     };
-    act(() => {
-      frames[0]?.onmessage?.({
-        data: JSON.stringify({
-          type: "STATE_SNAPSHOT",
-          snapshot: { agent: "grok", label: "Grok", session },
-        }),
-      });
+    const alpha = applyRunnerFrame(session, {
+      type: "CUSTOM",
+      name: "a2ui_data_model_update",
+      value: { surfaceId: "alpha", path: "/name", value: "A" },
     });
-
-    const alpha = await screen.findByRole("textbox", { name: "Alpha name" });
-    const beta = await screen.findByRole("textbox", { name: "Beta name" });
-    const setNativeValue = (el: HTMLElement, value: string) => {
-      const input = el as HTMLInputElement;
-      input.value = value;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-    };
-    act(() => {
-      setNativeValue(alpha, "A");
-      setNativeValue(beta, "B");
+    const both = applyRunnerFrame(alpha, {
+      type: "CUSTOM",
+      name: "a2ui_data_model_update",
+      value: { surfaceId: "beta", path: "/name", value: "B" },
     });
-    await waitFor(() => {
-      expect(persisted.alpha).toEqual({ name: "A" });
-      expect(persisted.beta).toEqual({ name: "B" });
-      expect((alpha as HTMLInputElement).value).toBe("A");
-      expect((beta as HTMLInputElement).value).toBe("B");
-    });
+    const models = Object.fromEntries(
+      (both?.surfaces ?? []).map((surface) => [
+        surface.surfaceId,
+        "dataModel" in surface ? surface.dataModel : undefined,
+      ]),
+    );
+    expect(models.alpha).toEqual({ name: "A" });
+    expect(models.beta).toEqual({ name: "B" });
   });
 
   it("keeps Storage full observable outside data-agent-hidden", () => {

@@ -1,4 +1,12 @@
-export { AcpAdapter, ACP_AGENTS, type AcpAdapterOptions, type AcpAgent, type McpEnvVar, type McpServer } from "./acp";
+export {
+  AcpAdapter,
+  ACP_AGENTS,
+  spawnCommand,
+  type AcpAdapterOptions,
+  type AcpAgent,
+  type McpEnvVar,
+  type McpServer,
+} from "./acp";
 export {
   createWorkspaceFolder,
   isInsideRoot,
@@ -83,6 +91,7 @@ export {
   harnessCards,
   harnessCatalog,
   harnessFactories,
+  harnessSpawn,
   isHarnessId,
   machineAlias,
   processProbe,

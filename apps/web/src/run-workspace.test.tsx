@@ -5,7 +5,7 @@ import userEvent from "@testing-library/user-event";
 import fc from "fast-check";
 import { vi } from "vite-plus/test";
 import { iframeSandboxIsScriptsOnly } from "./features/board/AppPreview";
-import { ARTIFACT_SANDBOX, PromptBox, RunWorkspace, HarnessPicker } from "./features/runner/RunWorkspace";
+import { ARTIFACT_SANDBOX, PromptBox, RunWorkspace, HarnessPicker } from "./archive/runner/RunWorkspace";
 
 function surface(raw: unknown) {
   const result = validateSurface(raw);

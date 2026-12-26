@@ -1,6 +1,5 @@
 import { createReadStream, existsSync } from "node:fs";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { resolve } from "node:path";
 import {
   admitAction,
   admitJson,
@@ -32,7 +31,6 @@ import { coordinatorMachine } from "./coordinatorMachine";
 import { ElyxAdapter, ElyxError, type ElyxOptions } from "./elyx";
 import { classify, tieBreakFromEnv, type TieBreak } from "./decision";
 import { APPROVAL_KINDS } from "./events";
-import { createWorkspaceFolder, resolveWorkspaceDir, resolveWorkspaceRoot } from "./cwd";
 import { checkRequest } from "./guard";
 import { MCP_PROPOSAL_BYTE_CAP, createRunnerToken, readBearer, tokensEqual } from "./mcp-bridge";
 import { MAX_UI_EDITS, Runner, type LogEntry } from "./runner";
@@ -241,18 +239,7 @@ export type RunnerCatalog = {
   store?: StoreOptions;
   runs?: RunsOptions;
   mcpToken?: string;
-  workspace?: {
-    cwd?: string;
-    root?: string;
-    agentsFor?: (cwd: string) => Record<string, AdapterFactory>;
-  };
 };
-
-const SelectTarget = z.object({ path: z.string().min(1) });
-const CreateTarget = z.object({
-  name: z.string().min(1),
-  parent: z.string().min(1).optional(),
-});
 
 const IDLE_MS = 10 * 60 * 1000;
 
@@ -273,11 +260,7 @@ export function createRunnerRoutes(
   let threadId = "";
   let runId = "pending";
   let threads = 0;
-  const rooted = resolveWorkspaceRoot(catalog.workspace?.root ?? catalog.workspace?.cwd ?? process.cwd());
-  const workspaceRoot = rooted.ok ? rooted.cwd : resolve(process.cwd());
-  const started = resolveWorkspaceDir(catalog.workspace?.cwd ?? workspaceRoot, workspaceRoot);
-  let workspaceCwd = started.ok ? started.cwd : workspaceRoot;
-  let activeAgents = agents;
+  const activeAgents = agents;
   let idle: ReturnType<typeof setTimeout> | undefined;
   const idleMs = catalog.idleMs ?? IDLE_MS;
   const streams = new Set<ServerResponse>();
@@ -637,6 +620,10 @@ export function createRunnerRoutes(
         send(response, verdict.status, { error: verdict.reason });
         return true;
       }
+      if (path === "/runner/workspace/target" || path === "/runner/workspace/target/create") {
+        send(response, 404, { error: "Unknown runner route" });
+        return true;
+      }
       if (isElyxPath) {
         if (path === "/integrations/elyx") {
           if (request.method !== "GET") {
@@ -758,10 +745,6 @@ export function createRunnerRoutes(
           return true;
         }
         send(response, 200, { snapshot: liveSnapshot() });
-        return true;
-      }
-      if (request.method === "GET" && path === "/runner/workspace/target") {
-        send(response, 200, { cwd: workspaceCwd, root: workspaceRoot });
         return true;
       }
       if (request.method === "GET" && path.startsWith("/runner/examples/")) {
@@ -949,46 +932,6 @@ export function createRunnerRoutes(
         body = JSON.parse(text || "{}");
       } catch (error) {
         send(response, 400, { error: parseFailure(error) });
-        return true;
-      }
-      if (path === "/runner/workspace/target" || path === "/runner/workspace/target/create") {
-        if (runner && runner.session.status === "running") {
-          send(response, 409, { error: "Stop the current run before changing the workspace folder." });
-          return true;
-        }
-        if (path === "/runner/workspace/target") {
-          const input = SelectTarget.safeParse(body);
-          if (!input.success) {
-            send(response, 400, { error: "path is required" });
-            return true;
-          }
-          const selected = resolveWorkspaceDir(input.data.path, workspaceRoot);
-          if (!selected.ok) {
-            send(response, 400, { error: selected.error });
-            return true;
-          }
-          workspaceCwd = selected.cwd;
-          if (catalog.workspace?.agentsFor) activeAgents = catalog.workspace.agentsFor(workspaceCwd);
-          send(response, 200, { cwd: workspaceCwd, root: workspaceRoot });
-          return true;
-        }
-        const createdInput = CreateTarget.safeParse(body);
-        if (!createdInput.success) {
-          send(response, 400, { error: "name is required" });
-          return true;
-        }
-        const created = createWorkspaceFolder(
-          createdInput.data.parent ?? workspaceCwd,
-          createdInput.data.name,
-          workspaceRoot,
-        );
-        if (!created.ok) {
-          send(response, 400, { error: created.error });
-          return true;
-        }
-        workspaceCwd = created.cwd;
-        if (catalog.workspace?.agentsFor) activeAgents = catalog.workspace.agentsFor(workspaceCwd);
-        send(response, 200, { cwd: workspaceCwd, root: workspaceRoot });
         return true;
       }
       if (path === "/runner/workspace/forget") {

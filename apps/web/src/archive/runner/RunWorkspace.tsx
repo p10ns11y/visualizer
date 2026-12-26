@@ -27,7 +27,7 @@ import {
   SwitchField,
   Textarea,
 } from "@/ui";
-import { SurfaceView, type SurfaceAction, type SurfaceFlags } from "./SurfaceView";
+import { SurfaceView, type SurfaceAction, type SurfaceFlags } from "@/features/runner/SurfaceView";
 
 export type RunTurn = {
   index: number;

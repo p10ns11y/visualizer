@@ -147,10 +147,10 @@ async function openRunner(page: Page) {
 async function expectLiveSession(runner: Locator) {
   await expect(runner).toHaveAttribute("data-phase", SESSION_PHASE, { timeout: 15_000 });
   const status = runner.getByRole("status");
-  await expect(status).not.toHaveText("Pick an agent to work on this handoff.");
-  await expect(status).not.toHaveText(/did not start|did not go through|No agent named|Start a session first/i);
+  await expect(status).toHaveText("Connected.");
   await expect(runner.getByRole("alert")).toHaveCount(0);
-  await expect(runner.getByRole("button", { name: "New session" })).toBeVisible();
+  await expect(runner.getByRole("button", { name: "Connect" })).toBeDisabled();
+  await expect(runner.getByRole("button", { name: "New session" })).toHaveCount(0);
 }
 
 async function startInstalledHarness(page: Page, runner: Locator, keyboard = false) {
@@ -158,7 +158,7 @@ async function startInstalledHarness(page: Page, runner: Locator, keyboard = fal
   expect(listed.status(), await listed.text()).toBeLessThan(400);
   const body = (await listed.json()) as {
     agents?: string[];
-    harnesses?: { id: string; label: string; reach: string }[];
+    harnesses?: { id: string; label: string; reach: string; spawn?: string }[];
   };
   process.stdout.write(
     `agents ${JSON.stringify(body.agents ?? [])} harnesses ${JSON.stringify(body.harnesses ?? [])}\n`,
@@ -166,18 +166,25 @@ async function startInstalledHarness(page: Page, runner: Locator, keyboard = fal
   const installed = body.harnesses?.find((card) => card.reach === "installed" || card.reach === "live");
   expect(installed, "installed or live harness").toBeTruthy();
   await expect(runner).not.toHaveAttribute("data-phase", "checking", { timeout: 10_000 });
-  if (await runner.getByRole("button", { name: "New session" }).isVisible()) return;
-  const card = runner.getByRole("button", { name: /Grok 4\.7/ });
-  await expect(card).toBeVisible({ timeout: 10_000 });
+  if (await runner.getByText("Connected.", { exact: true }).isVisible()) return;
+  await expect(runner.getByText("Starting grok agent stdio")).toBeVisible();
+  const grok = runner.getByRole("radio", { name: /Grok/ });
+  await expect(grok).toBeVisible({ timeout: 10_000 });
+  const connect = runner.getByRole("button", { name: "Connect" });
+  await expect(connect).toBeEnabled();
   const started = page.waitForResponse(
     (response) => response.url().includes("/runner/start") && response.request().method() === "POST",
   );
   if (keyboard) {
-    await card.focus();
-    await expect(card).toBeFocused();
+    await grok.focus();
+    await expect(grok).toBeFocused();
+    await page.keyboard.press("Space");
+    await connect.focus();
+    await expect(connect).toBeFocused();
     await page.keyboard.press("Enter");
   } else {
-    await card.click();
+    await grok.click();
+    await connect.click();
   }
   const startReply = await started;
   expect(startReply.status(), await startReply.text()).toBeLessThan(400);

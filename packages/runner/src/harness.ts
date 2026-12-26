@@ -11,7 +11,7 @@ import {
   type RoutePlan,
   type WorkflowStep,
 } from "@p10ns11y/sdk";
-import { checkSignIn, type AcpAgent, type SignIn } from "./acp";
+import { checkSignIn, spawnCommand, type AcpAgent, type SignIn } from "./acp";
 import type { Adapter, Capabilities, Sink } from "./adapter";
 import { captureViews, type Shoot, type ShotFile } from "./capture";
 import { LiveHarness, acpAgentFor, stepEdges } from "./live-harness";
@@ -79,7 +79,12 @@ export type HarnessProbe = {
   signIn?(agent: AcpAgent): Promise<SignIn>;
 };
 
-export type HarnessCard = HarnessTarget & { reach: Reach; reason: string };
+export type HarnessCard = HarnessTarget & { reach: Reach; reason: string; spawn: string };
+
+export function harnessSpawn(id: HarnessId): string {
+  const agent = acpAgentFor(id);
+  return agent ? spawnCommand(agent) : "";
+}
 
 export function isHarnessId(value: string): value is HarnessId {
   return (HARNESS_IDS as readonly string[]).includes(value);
@@ -135,8 +140,9 @@ export async function harnessCards(probe: HarnessProbe): Promise<HarnessCard[]> 
     HARNESS_TARGETS.map(async (target) => {
       const described = describeReach(target.id, probe);
       const agent = acpAgentFor(target.id);
-      if (described.reach === "missing" || !agent) return { ...target, ...described };
-      return { ...target, ...SIGN_IN_REACH[await signIn(agent)] };
+      const spawn = harnessSpawn(target.id);
+      if (described.reach === "missing" || !agent) return { ...target, ...described, spawn };
+      return { ...target, ...SIGN_IN_REACH[await signIn(agent)], spawn };
     }),
   );
 }
