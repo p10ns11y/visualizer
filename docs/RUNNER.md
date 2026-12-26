@@ -32,21 +32,23 @@ Open the **Agent** panel on Surface 2, pick a harness, read the spawn-command pr
 - **Gemini:** runs `npx -y @google/gemini-cli@0.74.0 --acp` when `gemini` is on `PATH` (requires local Gemini sign-in or API key).
 - **Claude Code:** enabled when `VISUALIZER_MACHINE=mac-mini` and `claude` is installed.
 
-The panel shows `Starting` plus that exact command before Connect. Production serves only the real harnesses `grok`, `gemini`, and `claude` (plus the five harness cards). Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in. The retired `/runner/workspace/target` folder-picker routes return 404.
+The panel shows `Starting` plus that exact command before Connect. The connect sidebar lists Grok, Claude Code, Claude Agent, and Gemini. Production serves only the real harnesses `grok`, `gemini`, and `claude`. Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in. The retired `/runner/workspace/target` folder-picker routes return 404.
 
 ## Permission decisions
 
-Every `session/request_permission` goes through `classify` before the panel shows it. Deterministic rules run first. An irreversible request always waits for a person. When no rule matches, an optional tie-break may vote; otherwise the request stays with a person.
+Every `session/request_permission` goes through `classify` on the runner. Deterministic rules run first. An irreversible request always waits for a person. When no rule matches, an optional tie-break may vote; otherwise the request stays with a person. The Agent panel stays on the connect sidebar.
 
 The tie-break is off unless `VISUALIZER_TIEBREAK_URL` is set to an `http:` or `https:` URL. Loopback hosts are allowed by default. Any other host also needs `VISUALIZER_TIEBREAK_ALLOW_REMOTE=1`. `VISUALIZER_TIEBREAK_TOKEN`, when set, is sent as a Bearer header and is never written to logs. `VISUALIZER_TIEBREAK_TIMEOUT_MS` defaults to `2000`. A missing URL, a non-HTTP URL, a remote host without the opt-in, a timeout, an error, a malformed vote, `needsHuman`, or confidence below `0.7` all leave the request with a person.
 
 All harnesses run inside a scratch folder under the system temp directory, never in this checkout. When verification runs, the runner captures `1280 × 800` screenshots into `.visualizer-runs/` (gitignored).
 
-![Harness picker with Claude, Grok and Gemini cards](screenshots/pr-115/picker-light-1280.png)
+![Agent connect sidebar with Grok, Claude Code, Claude Agent, Gemini, spawn-command preview, and Connect](screenshots/agent-connect-light-1280.png)
 
 ## Session Lifecycle & Follow-Ups
 
 After a turn finishes, the ACP process stays open for follow-up `session/prompt` turns (closing after 10 minutes of idle time). If the process exits and advertised `session/load`, the runner resumes that `sessionId`; otherwise the server reports `session ended, start new`. The Agent panel itself stays on the connect sidebar.
+
+Human control edits travel through `apps/web/src/lib/agent-bridge.ts` to `POST /runner/ui-changes`. The runner holds those edits and prepends them to the next prompt. The bridge queues an edit that arrives while a POST is in flight, retries a failed POST instead of dropping the batch, and keeps unsent edits across a session reconnect so they still reach the agent. Sending a local prompt waits for that flush.
 
 ## Role Routing
 

@@ -2,7 +2,7 @@
 
 The Visualizer is the layer before the build. A person, or an SI agent, sketches an idea on a canvas instead of writing walls of text — diagrams, freehand strokes, system design, and UI layouts — and hands off a deterministic spec that any coding agent can build from.
 
-![Design canvas — Kiln & Co. landing.elyx on the Elyx 2x Retina screen (Light)](docs/screenshots/design-elyx-light-1280.png)
+![Design canvas — Monthbook monthbook.elyx on the Elyx 2x Retina screen (Light)](docs/screenshots/design-elyx-light-1280.png)
 
 ![Design canvas — Kiln & Co. landing.elyx on the Elyx 2x Retina screen (Dark)](docs/screenshots/design-elyx-dark-1280.png)
 
@@ -16,6 +16,10 @@ The Visualizer is the layer before the build. A person, or an SI agent, sketches
 
 ![Start screen — prompt, Kiln & Co. and Monthbook chips, and How it works (Dark)](docs/screenshots/start-screen-dark-1280.png)
 
+![Agent connect sidebar (Light) — Grok, Claude Code, Claude Agent, and Gemini, spawn-command preview, and Connect](docs/screenshots/agent-connect-light-1280.png)
+
+![Agent connect sidebar (Dark) — harness status, spawn-command preview, and Connect](docs/screenshots/agent-connect-dark-1280.png)
+
 ## Quick Start
 
 ```bash
@@ -27,7 +31,7 @@ pnpm start        # built board + local loopback runner
 
 Install `@elyx-design/cli@1.0.3` first. `pnpm install` runs the install-stage preflight and fails with `Elyx CLI was not found` when `elyx` is missing from `PATH` and `node_modules/.bin`. `pnpm build`, `pnpm start`, and `pnpm dev` run the same preflight. The six worked-example screens in `design/screens/` plus the six HTML previews in `design/examples/` must also be present. `pnpm start` and `pnpm dev` both resolve that workspace from the repository root, even when `pnpm --filter` changes the process folder. Pass `--cwd` to `visualizer start` to override the workspace folder.
 
-`pnpm start` writes the machine store under `~/.visualizer` and admits workspace files through Adaptate `parse`. Worked examples open a live `Preview` tab and the matching Design screen. At `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a side-by-side split (closed by default); below that width they stay overlay drawers. The Agent panel is a connect sidebar: harness status, Grok / Claude Code / Claude Agent / Gemini, the exact spawn command, and **Connect**.
+`pnpm start` writes the machine store under `~/.visualizer` and admits workspace files through Adaptate `parse`. Worked examples open a live `Preview` tab and the matching Design screen. At `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a side-by-side split (closed by default); below that width they stay overlay drawers. The Agent panel is a connect sidebar: harness status, Grok / Claude Code / Claude Agent / Gemini, the exact spawn command, and **Connect**. Human canvas and control edits stay queued until a connected agent receives them, including edits that arrive during a send, a failed post, or a reconnect.
 
 Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygiene` check, which is not required. `main-release-ci` runs on `main`, tags, and published releases.
 
@@ -48,7 +52,7 @@ Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygi
 | :-------------------------------------------------------- | :--------------------------------------------------------------------------------------------- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)              | Surface capability matrix, `workspaceUiMachine` statechart, archive-first rule                 |
 | [docs/index.html](https://p10ns11y.github.io/visualizer/) | Interactive GitHub Pages hub: Architecture, Dataflow, Sequence, Statecharts, Explainer & Story |
-| [docs/RUNNER.md](docs/RUNNER.md)                          | Local harnesses (Claude, Grok, Gemini), MCP, WebMCP, role routing, AG-UI SSE                   |
+| [docs/RUNNER.md](docs/RUNNER.md)                          | Local harnesses (Claude, Grok, Gemini), Agent connect sidebar, MCP, WebMCP, AG-UI SSE          |
 | [DESIGN.md](DESIGN.md)                                    | Tokens, codified typography voices, `@/ui` swap boundary, viewport invariants                  |
 | [AGENTS.md](AGENTS.md)                                    | Contributor & coding-agent rules, statechart & PR enforcement                                  |
 | [docs/handoff/README.md](docs/handoff/README.md)          | Handoff pack: specs, mechanics, build prompts, decisions                                       |
@@ -56,7 +60,7 @@ Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygi
 
 ## Voice & Layer Routing
 
-- **Docked `VoiceDock` (`apps/web/src/features/voice/`):** Sits above both the main board composer and the Agent prompt box with 4 selectable local voice engines (`Browser` Web Speech, `Local SI` Web Worker with Moonshine STT + Kokoro-82M TTS, `Server` OpenAI-compatible audio endpoint, and `Runner` in-process Node endpoints `/runner/voice/*`).
+- **Docked `VoiceDock` (`apps/web/src/features/voice/`):** Sits on the board composer with 4 selectable local voice engines (`Browser` Web Speech, `Local SI` Web Worker with Moonshine STT + Kokoro-82M TTS, `Server` OpenAI-compatible audio endpoint, and `Runner` in-process Node endpoints `/runner/voice/*`).
 - **App-wide 3-layer routing:** Route voice or prompts directly to the **Deterministic** (`Rule`), **Decision Model** (`Decide` via `/runner/decide` with A2UI `SurfaceView` rendering), or **Local ACP LLM** (`LLM`) layers, also exposed read-only via WebMCP (`board_route_decision`) and MCP (`route_decision`).
 
 ## Elyx Design & SI Integration
