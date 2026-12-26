@@ -44,4 +44,16 @@ Follow `.github/pull_request_template.md` on every PR:
 - **Surface capability matrix (`packages/sdk/src/capabilities.ts`):** Keep presentational surfaces thin (`apps/web/src/surfaces/`) and headless flows shared (`apps/web/src/flows/`). Desktop = full-viewport canvas + floating overlays + Agent + Zen; Tablet = pen-first full-viewport canvas; Mobile = calm single latest-session companion.
 - **Codified typography:** Apply the font family, weight, italic, and monospace log rules documented in `DESIGN.md` (`.type-display`, `.type-ui-label`, `.type-strong`, `.type-emphasis`, `.type-eyebrow`, `.type-mono-num`, `.type-log`).
 - **Keep docs current:** After completing a coding session that changes flows, surfaces, or commands, update `README.md`, `DESIGN.md`, and `AGENTS.md` before merging.
-- **Commit & PR hygiene:** Use signed commits (`git commit -S`), allow `Co-authored-by` trailers carrying the owner's Gmail, keep design-system naming neutral, and never include local paths or private hostnames in PR bodies or commits.
+- **Commit & PR hygiene:** Use signed commits (`git commit -S`) on machines that hold the operator keys, allow `Co-authored-by` trailers carrying the owner's Gmail, keep design-system naming neutral, and never include local paths or private hostnames in PR bodies or commits.
+
+## Commit Provenance (`vowit` + GPG)
+
+Standing rule for every coding worker (Claude on `mac-mini`, `agy` on `laptop-1`, Grok 4.7 in cloud):
+
+- Personal GPG keys stay strictly on `laptop-1` and `mac-mini`. Cloud VMs hold zero signing secrets.
+- Existing GPG commit signing continues on those operator machines. `vowit` is advisory provenance beside GPG.
+- Workers never hold `vowit` attestation keys. No agent ever self-attests its own pull request.
+- While a pull request is open, advisory CI reports `HOLD` (`missing_note`). Hold mode never blocks or fails the pull request.
+- Only Fleet Desk runs `vowit sign --commit <sha> --attach-note` on `mac-mini` and pushes `refs/notes/vowit` after independent review passes.
+- Optional commit trailers (`Issue: #<num>`, `Worker: claude|agy|grok`) are encouraged for human traceability.
+- Public verify uses `vowit/keyring.json`. Phase 1 keeps that array empty until persistent keys exist.
