@@ -2,6 +2,8 @@
 
 > **Interactive Docs Hub (GitHub Pages):** Open [p10ns11y.github.io/visualizer](https://p10ns11y.github.io/visualizer/) (published on `gh-pages`) for the repo-evidenced [Architecture Map](https://p10ns11y.github.io/visualizer/architecture.html), [Handoff Dataflow](https://p10ns11y.github.io/visualizer/handoff-dataflow.html), [Runner Sequence](https://p10ns11y.github.io/visualizer/runner-sequence.html), [Statechart Lifecycles](https://p10ns11y.github.io/visualizer/statecharts-lifecycle.html), [One-Page Explainer](https://p10ns11y.github.io/visualizer/explainer.html), [Guided Story Player](https://p10ns11y.github.io/visualizer/visualizer-story.stage.html), and `.excalidraw` fixtures.
 
+[![Interactive Architecture Map](screenshots/architecture-map-light-1280.png)](https://p10ns11y.github.io/visualizer/architecture.html)
+
 ## EEaaS thesis parallel architecture
 
 Two renders map the 2015 EEaaS theory layer to the 2026 Visualizer parallel architecture.
@@ -55,7 +57,7 @@ stateDiagram-v2
 
 ## Monorepo Packages
 
-- `packages/sdk` — `boardMachine`, `SurfaceCapabilities`, Snapshot v1, handoff SHA-256, gap rules.
-- `apps/web` — Thin surfaces (`src/surfaces/`), headless flows (`src/flows/`), `@/ui` design-system boundary (`src/ui/`), Excalidraw canvas, and `src/archive/`. Surface 1 does not load the workspace canvas chunk; `BoardSurface` lazy-loads `BoardView` after a board opens. Calendar History stays in `src/archive/history/`.
-- `packages/runner` — ACP agent coordinator, rule router, AG-UI SSE event stream, and read-only Elyx adapter rooted at the repository workspace. Harness listing is a PATH check; Connect starts ACP. Each session keeps one permission mode from `/runner/start`. Idle SSE disconnects and finished follow-up windows stop the runner after the idle timeout.
+- `apps/web` — Thin surfaces (`desktop` / `tablet` / `mobile`, `src/surfaces/`), headless flows (`src/flows/`), `@/ui` design-system boundary (`src/ui/`), three dedicated canvases (**Design** via Elyx 2x Retina + Semantic Passport, **System** via Archify-Lite, and **Freehand** via Excalidraw), and `src/archive/`. The start screen keeps Excalidraw, Mermaid, and the workspace canvases off the first load; Surface 1 does not load the workspace canvas chunk; `BoardSurface` lazy-loads `BoardView` after a board opens. Calendar History stays in `src/archive/history/`.
+- `packages/sdk` — `boardMachine`, `archify-lite` IR, Adaptate v4 Elyx contracts, `SurfaceCapabilities`, Snapshot v1 with persisted `diagramSpecs` and live `dataModels`, gap rules, and deterministic handoff SHA-256.
+- `packages/runner` — Local ACP harness coordinator, read-only `@elyx-design/cli` loopback adapter rooted at the repository workspace, rule router, and AG-UI SSE event stream. Harness listing is a PATH check; Connect starts ACP. Each session keeps one permission mode from `/runner/start`. Idle SSE disconnects and finished follow-up windows stop the runner after the idle timeout.
 - `packages/cli` — `visualizer` CLI, loopback web/runner server, and stdio MCP server.
