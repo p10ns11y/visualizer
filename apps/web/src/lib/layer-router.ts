@@ -1,4 +1,5 @@
 import { validateSurface, type Surface } from "@p10ns11y/sdk";
+import { flushHumanEdits } from "./agent-bridge";
 import type { RouteLayer } from "./voice-engines";
 
 export type DecisionResult = {
@@ -84,6 +85,7 @@ export function decisionSurfaceOf(prompt: string, decision: DecisionResult): Sur
 
 export async function dispatchToLocalLlm(text: string): Promise<{ ok: boolean; message: string }> {
   try {
+    await flushHumanEdits();
     const first = await fetch("/runner/prompt", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -113,6 +115,7 @@ export async function dispatchToLocalLlm(text: string): Promise<{ ok: boolean; m
       const err = (await started.json().catch(() => ({}))) as { error?: string };
       return { ok: false, message: err.error ?? `Could not start ${target}.` };
     }
+    await flushHumanEdits();
     const retry = await fetch("/runner/prompt", {
       method: "POST",
       headers: { "content-type": "application/json" },

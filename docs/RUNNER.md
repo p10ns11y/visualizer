@@ -44,6 +44,8 @@ All harnesses run inside a scratch folder under the system temp directory, never
 
 After a turn finishes, the ACP process stays open for follow-up `session/prompt` turns (closing after 10 minutes of idle time). If the process exits and advertised `session/load`, the runner resumes that `sessionId`; otherwise the server reports `session ended, start new`. The Agent panel itself stays on the connect sidebar.
 
+Human control edits travel through `apps/web/src/lib/agent-bridge.ts` to `POST /runner/ui-changes`. The runner holds those edits and prepends them to the next prompt. The bridge queues an edit that arrives while a POST is in flight, retries a failed POST instead of dropping the batch, and keeps unsent edits across a session reconnect so they still reach the agent. Sending a local prompt waits for that flush.
+
 ## Role Routing
 
 Requests route through the rule-based harness router (`packages/runner`):
