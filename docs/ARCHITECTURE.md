@@ -26,6 +26,10 @@ stateDiagram-v2
   zenListening --> chrome: EXIT_ZEN / ESCAPE
 ```
 
+## VoiceDock capture privacy
+
+`VoiceDock` (`apps/web/src/features/voice/VoiceDock.tsx`) drives microphone capture from one effect keyed on open, machine state, mute, and engine. A capture-generation counter increments on every stop. If `getUserMedia` or engine warmup resolves after mute, close, consent, or a newer generation, the late handle is cancelled and tracks are stopped. `useVoiceCommands` shares the same mic-session registry, so Zen Talk, dock mute, and dock close leave zero browser microphone sessions. Entering Zen unmounts the dock and always runs that cleanup.
+
 ## Archive-First & End-to-End Rule
 
 - Every visible control must work end-to-end.

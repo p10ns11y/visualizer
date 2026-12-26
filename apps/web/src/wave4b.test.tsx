@@ -75,6 +75,7 @@ function makeBoard(overrides: Partial<BoardState> = {}): BoardState {
       listening: false,
       pending: false,
       toggle: vi.fn(),
+      stop: vi.fn(),
       send: vi.fn(),
       run: vi.fn(),
       hold: vi.fn(),

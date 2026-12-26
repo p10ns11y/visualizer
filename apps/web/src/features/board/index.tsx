@@ -276,9 +276,12 @@ export function useBoardSlice() {
     inspector === "questions" ? "questions" : inspector === "agent" || inspector === "agentExpanded" ? "agent" : "none";
   const agentFull = inspector === "agentExpanded";
   const setAgentFull = (v: boolean) => uiActor.current.send({ type: v ? "EXPAND_AGENT" : "SHRINK_AGENT" });
-  const enterZen = () => uiActor.current.send({ type: "ENTER_ZEN" });
+  const enterZen = () => {
+    voice.stop();
+    uiActor.current.send({ type: "ENTER_ZEN" });
+  };
   const exitZen = () => {
-    if (voice.listening) voice.toggle();
+    voice.stop();
     uiActor.current.send({ type: "EXIT_ZEN" });
     window.requestAnimationFrame(() => zenToggleRef.current?.focus());
   };
@@ -703,7 +706,7 @@ export function useBoardSlice() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || addOpen || e.defaultPrevented || hasOpenPopup()) return;
       e.preventDefault();
-      if (zen && voice.listening) voice.toggle();
+      if (zen) voice.stop();
       if (railOpen) {
         try {
           localStorage.setItem(COLLAPSED_KEY, "1");

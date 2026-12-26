@@ -94,4 +94,20 @@ describe("voiceDockMachine", () => {
     expect(actor.getSnapshot().context.transcript).toBe("");
     expect(actor.getSnapshot().context.consentAcked).toBe(false);
   });
+
+  it("ignores TOGGLE_MUTE while closed, loading, or awaiting consent", () => {
+    const actor = createActor(voiceDockMachine).start();
+    actor.send({ type: "TOGGLE_MUTE" });
+    expect(actor.getSnapshot().context.muted).toBe(false);
+
+    actor.send({ type: "OPEN", engine: "web-speech" });
+    expect(actor.getSnapshot().value).toBe("awaitingConsent");
+    actor.send({ type: "TOGGLE_MUTE" });
+    expect(actor.getSnapshot().context.muted).toBe(false);
+
+    actor.send({ type: "SET_ENGINE", engine: "browser-local", needsLoad: true });
+    expect(actor.getSnapshot().value).toBe("loading");
+    actor.send({ type: "TOGGLE_MUTE" });
+    expect(actor.getSnapshot().context.muted).toBe(false);
+  });
 });

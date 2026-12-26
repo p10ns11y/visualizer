@@ -288,6 +288,7 @@ describe("ArchifyLiteCanvas", () => {
           canListen: false,
           listening: false,
           toggle: () => {},
+          stop: () => {},
           pending: null,
           hold: () => {},
           confirm: () => {},
