@@ -104,6 +104,7 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
+      - run: npm install --global @elyx-design/cli@1.0.3
       - run: pnpm install --frozen-lockfile
       - name: Liturgy Guard
         env:
