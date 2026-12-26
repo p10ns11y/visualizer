@@ -1,0 +1,118 @@
+name: vowit
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: vowit-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  ENSEMBLY_REPO: https://github.com/thecuriousts/ensembly.git
+  ENSEMBLY_SHA: 5ec804b2bfd44490c7a0d254e0029f91572cf4c7
+  VOWIT_KEYRING: vowit/keyring.json
+
+jobs:
+  hold:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      - name: fetch vowit notes
+        run: git fetch origin refs/notes/vowit:refs/notes/vowit || true
+      - uses: dtolnay/rust-toolchain@d124f86f28ff42855784ff3319f48ac182c248f8 # 1.99.1
+        continue-on-error: true
+      - name: clone ensembly
+        id: clone
+        continue-on-error: true
+        run: |
+          set -eu
+          dest="$RUNNER_TEMP/ensembly"
+          rm -rf "$dest"
+          git clone --filter=blob:none "$ENSEMBLY_REPO" "$dest"
+          git -C "$dest" checkout --detach "$ENSEMBLY_SHA"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: steps.clone.outcome == 'success'
+        continue-on-error: true
+        with:
+          workspaces: ${{ runner.temp }}/ensembly
+          key: vowit-${{ env.ENSEMBLY_SHA }}
+      - name: build vowit
+        id: build
+        if: steps.clone.outcome == 'success'
+        continue-on-error: true
+        working-directory: ${{ runner.temp }}/ensembly
+        run: cargo build --locked -p vowit
+      - name: advisory verify
+        if: always()
+        env:
+          TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          CLONE_OUTCOME: ${{ steps.clone.outcome }}
+          BUILD_OUTCOME: ${{ steps.build.outcome }}
+        run: |
+          set -u
+          verdict="$RUNNER_TEMP/vowit-verdict.json"
+          hold() {
+            reason="$1"
+            detail="$2"
+            printf '{"commit_sha":"%s","reason_codes":["%s"],"receipt_id":"","sign_key_id":"","verdict":"HOLD"}\n' \
+              "$TARGET_SHA" "$reason" > "$verdict"
+            printf '%s\n' "$detail"
+          }
+
+          if [ "${CLONE_OUTCOME}" != "success" ]; then
+            hold "missing_distribution" \
+              "HOLD: thecuriousts/ensembly could not be cloned at ${ENSEMBLY_SHA}. crates/vowit has publish = false, crates.io has no vowit crate, and there is no standalone vowit release binary."
+          elif [ "${BUILD_OUTCOME}" != "success" ]; then
+            hold "missing_distribution" \
+              "HOLD: vowit did not build from thecuriousts/ensembly ${ENSEMBLY_SHA}. Cross-repo cargo build is the only install path until a standalone binary exists."
+          elif [ ! -x "$RUNNER_TEMP/ensembly/target/debug/vowit" ]; then
+            hold "missing_distribution" \
+              "HOLD: vowit binary missing after the ensembly build step."
+          elif [ ! -f "$VOWIT_KEYRING" ]; then
+            hold "missing_note" \
+              "HOLD: ${VOWIT_KEYRING} is missing, so verify cannot run."
+          else
+            set +e
+            "$RUNNER_TEMP/ensembly/target/debug/vowit" verify \
+              --commit HEAD \
+              --keyring "$VOWIT_KEYRING" \
+              --mode hold > "$verdict"
+            verify_ec=$?
+            set -e
+            if [ ! -s "$verdict" ]; then
+              hold "missing_note" \
+                "HOLD: vowit verify produced no JSON (exit ${verify_ec})."
+            elif [ "$verify_ec" -ne 0 ]; then
+              printf 'vowit verify exited %s; advisory hold workflow still succeeds\n' "$verify_ec"
+            fi
+          fi
+
+          cat "$verdict"
+          {
+            printf '## vowit HOLD\n\n'
+            printf 'Advisory hold-mode provenance. HOLD never blocks this pull request.\n\n'
+            printf '```json\n'
+            cat "$verdict"
+            printf '```\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit 0
+      - name: upload verdict
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vowit-verdict
+          path: ${{ runner.temp }}/vowit-verdict.json
+          retention-days: 14
+          if-no-files-found: ignore
