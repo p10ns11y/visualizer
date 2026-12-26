@@ -70,7 +70,9 @@ class Answer implements fc.AsyncCommand<Model, Real> {
   constructor(readonly allow: boolean) {}
   check = (model: Readonly<Model>) => model.has && model.status === "running";
   async run(model: Model, real: Real) {
-    expect(await post(real, "/runner/answer", { requestId: "perm-90", allow: this.allow })).toBe(200);
+    const requestId = pending(real.routes.runner?.session ?? ({ approvals: [] } as never))[0]?.requestId;
+    if (!requestId) throw new Error("missing approval");
+    expect(await post(real, "/runner/answer", { requestId, allow: this.allow })).toBe(200);
     await until(() => real.routes.runner?.session.status === "finished");
     model.status = "ended";
     checkRules(model, real);

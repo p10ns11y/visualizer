@@ -37,5 +37,5 @@ stateDiagram-v2
 
 - `packages/sdk` — `boardMachine`, `SurfaceCapabilities`, Snapshot v1, handoff SHA-256, gap rules.
 - `apps/web` — Thin surfaces (`src/surfaces/`), headless flows (`src/flows/`), `@/ui` design-system boundary (`src/ui/`), Excalidraw canvas, and `src/archive/`.
-- `packages/runner` — ACP agent coordinator, rule router, AG-UI SSE event stream, and read-only Elyx adapter rooted at the repository workspace.
+- `packages/runner` — ACP agent coordinator, rule router, AG-UI SSE event stream, and read-only Elyx adapter rooted at the repository workspace. Harness listing is a PATH check; Connect starts ACP. Each session keeps one permission mode from `/runner/start`. Idle SSE disconnects and finished follow-up windows stop the runner after the idle timeout.
 - `packages/cli` — `visualizer` CLI, loopback web/runner server, and stdio MCP server.

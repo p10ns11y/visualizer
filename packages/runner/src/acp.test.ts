@@ -18,7 +18,9 @@ describe("AcpAdapter over a real child process", () => {
     const turn = runner.prompt("run the tests");
     await until(() => pending(runner.session).length === 1);
     expect(runner.session.approvals[0]).toMatchObject({ kind: "command", title: "npm test" });
-    runner.answer("perm-90", false);
+    const requestId = pending(runner.session)[0]?.requestId;
+    if (!requestId) throw new Error("missing approval");
+    runner.answer(requestId, false);
     await turn;
     expect(runner.session.messages.map((m) => m.text).join("")).toBe("Running tests. Skipped.");
     expect(runner.session.status).toBe("finished");

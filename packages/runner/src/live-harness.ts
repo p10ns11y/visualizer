@@ -129,8 +129,10 @@ export class LiveHarness implements Adapter {
     this.#say("skill", `The harness router sends this run to ${this.#target.label}.`);
     this.#before = textFiles(this.scratch);
     await this.#capture();
+    if (this.#stopped) return;
     this.#graph();
     await this.#inner.prompt(withPlanInstruction(text), images);
+    if (this.#stopped) return;
     if (!this.#sawPlan && !this.#stopped) {
       this.#reply = "";
       this.#reading = true;
@@ -140,6 +142,7 @@ export class LiveHarness implements Adapter {
     }
     const finish = this.#heldFinish;
     this.#heldFinish = undefined;
+    if (this.#stopped) return;
     if (finish) await this.#finish(finish);
   }
 
@@ -154,6 +157,7 @@ export class LiveHarness implements Adapter {
   }
 
   #forward(event: unknown): void {
+    if (this.#stopped) return;
     if (isRecord(event) && event.type === "RUN_FINISHED") {
       this.#heldFinish = event;
       return;
@@ -168,6 +172,7 @@ export class LiveHarness implements Adapter {
 
   async #refresh(event: unknown): Promise<void> {
     await this.#capture();
+    if (this.#stopped) return;
     this.#graph();
     this.#emitDecisions();
     this.#sink(event);
@@ -175,6 +180,7 @@ export class LiveHarness implements Adapter {
 
   async #finish(event: Record<string, unknown>): Promise<void> {
     await this.#capture();
+    if (this.#stopped) return;
     this.#closeSteps();
     this.#graph();
     this.#say(
@@ -286,6 +292,7 @@ export class LiveHarness implements Adapter {
   }
 
   async #capture(): Promise<void> {
+    if (this.#stopped) return;
     this.#mergeDisk();
     const plan = createRuleRouter().route({ prompt: this.#prompt, step: "verification" });
     this.#rule = plan.rule;

@@ -21,15 +21,22 @@ const record = (m, sessionId) => fs.appendFileSync("requests.log", JSON.stringif
 rl.on("line", (line) => {
   const m = JSON.parse(line);
   if (m.method && m.method !== "session/new") record(m, m.params && m.params.sessionId);
-  if (m.method === "initialize") { if (mode === "mute") return; return send({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: mode === "reload", promptCapabilities: { image: mode === "images" } } } }); }
+  if (m.method === "initialize") { if (mode === "mute") return; return send({ jsonrpc: "2.0", id: m.id, result: { protocolVersion: 1, agentCapabilities: { loadSession: mode === "reload" || mode === "reload-fail" || mode === "perm0", promptCapabilities: { image: mode === "images" } } } }); }
   if (m.method === "session/new") { mcp = m.params && m.params.mcpServers; fs.writeFileSync("session-new.json", JSON.stringify({ cwd: m.params && m.params.cwd, mcpServers: mcp })); if (mode === "silent") return record(m); serial += 1; record(m, "s" + serial); return send({ jsonrpc: "2.0", id: m.id, result: { sessionId: "s" + serial } }); }
   if (m.method === "session/load") {
+    if (mode === "reload-fail") return send({ jsonrpc: "2.0", id: m.id, error: { code: -32001, message: "session not found" } });
     prompts = fs.existsSync("turns.json") ? JSON.parse(fs.readFileSync("turns.json", "utf8")) : [];
     fs.writeFileSync("loaded", "yes");
     fs.writeFileSync("session-load.json", JSON.stringify({ cwd: m.params && m.params.cwd, mcpServers: m.params && m.params.mcpServers }));
     return send({ jsonrpc: "2.0", id: m.id, result: {} });
   }
-  if (m.method === "session/prompt" && (mode === "follow" || mode === "drop" || mode === "reload")) {
+  if (m.method === "session/prompt" && mode === "perm0") {
+    promptId = m.id;
+    update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: "Need a decision." } });
+    send({ jsonrpc: "2.0", id: 0, method: "session/request_permission", params: { sessionId: "s1", toolCall: { toolCallId: "t0", title: "npm test", kind: "execute" }, options: [{ optionId: "yes", kind: "allow_once" }, { optionId: "no", kind: "reject_once" }] } });
+    return;
+  }
+  if (m.method === "session/prompt" && (mode === "follow" || mode === "drop" || mode === "reload" || mode === "reload-fail")) {
     const text = (m.params.prompt || []).map((block) => block.text || "").join("");
     const earlier = prompts.slice();
     prompts.push(text);
@@ -74,10 +81,11 @@ rl.on("line", (line) => {
     if (mode === "crash") setTimeout(() => process.exit(1), 20);
     return;
   }
-  if (m.id === 90) {
+  if (m.id === 90 || m.id === 0) {
     const allowed = m.result.outcome.optionId === "yes";
     update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: allowed ? " Passed." : " Skipped." } });
     send({ jsonrpc: "2.0", id: promptId, result: { stopReason: "end_turn" } });
+    if (mode === "perm0") setTimeout(() => process.exit(0), 40);
   }
 });
 `;
@@ -93,6 +101,8 @@ export function agent(
     | "follow"
     | "drop"
     | "reload"
+    | "reload-fail"
+    | "perm0"
     | "echo"
     | "servers"
     | "record",
