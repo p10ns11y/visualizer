@@ -2,15 +2,19 @@
 
 The Visualizer is the layer before the build. A person, or an SI agent, sketches an idea on a canvas instead of writing walls of text — diagrams, freehand strokes, system design, and UI layouts — and hands off a deterministic spec that any coding agent can build from.
 
-![Design canvas — Elyx 2x Retina screen (Light) with pixel-aligned layer hitboxes and Semantic Passport](docs/screenshots/design-elyx-light-1280.png)
+![Design canvas — Monthbook Elyx 2x Retina screen (Light) with file picker, Clean status, and Markup in Freehand](docs/screenshots/design-elyx-light-1280.png)
 
-![Design canvas — Elyx 2x Retina screen (Dark) with bottom workspace chrome](docs/screenshots/design-elyx-dark-1280.png)
+![Design canvas — Monthbook Elyx 2x Retina screen (Dark) with Design, Preview, System, and bottom workspace chrome](docs/screenshots/design-elyx-dark-1280.png)
 
-![System canvas — Notebook preset (Light) with handwritten font, graph paper, Live flow comets, and top-left legend](docs/screenshots/system-diagram-light-1280.png)
+![System canvas — Editorial preset (Light) with Monthbook graph, Live flow, and View / Edit controls](docs/screenshots/system-diagram-light-1280.png)
 
-![System canvas — Signal Flow preset (Dark) with ambient telemetry glow and Live flow comets](docs/screenshots/system-diagram-dark-1280.png)
+![System canvas — Editorial preset (Dark) with Monthbook graph, Live flow, and View / Edit controls](docs/screenshots/system-diagram-dark-1280.png)
 
-![Zen mode — full-viewport Design canvas with bottom-center Talk and Exit Zen controls](docs/screenshots/zen-mode-light-1280.png)
+![Zen mode — full-viewport Design canvas with Design, Preview, Talk, and Exit Zen controls](docs/screenshots/zen-mode-light-1280.png)
+
+![Agent connect sidebar (Light) — Grok, Claude Code, Claude Agent, and Gemini, spawn-command preview, and Connect](docs/screenshots/agent-connect-light-1280.png)
+
+![Agent connect sidebar (Dark) — harness status, spawn-command preview, and Connect](docs/screenshots/agent-connect-dark-1280.png)
 
 ## Quick Start
 
@@ -20,7 +24,7 @@ pnpm dev          # dev server on http://127.0.0.1:4317
 pnpm start        # built board + local loopback runner
 ```
 
-`pnpm start` writes the machine store under `~/.visualizer` and admits workspace files through Adaptate `parse`. Worked examples open a live `Preview` tab. At `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a side-by-side split (closed by default); below that width they stay overlay drawers. The Agent panel is a connect sidebar: harness status, Grok / Claude Code / Claude Agent / Gemini, the exact spawn command, and **Connect**.
+`pnpm start` writes the machine store under `~/.visualizer` and admits workspace files through Adaptate `parse`. Worked examples open a live `Preview` tab. At `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a side-by-side split (closed by default); below that width they stay overlay drawers. The Agent panel is a connect sidebar: harness status, Grok / Claude Code / Claude Agent / Gemini, the exact spawn command, and **Connect**. Human canvas and control edits stay queued until a connected agent receives them, including edits that arrive during a send, a failed post, or a reconnect.
 
 Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygiene` check, which is not required. `main-release-ci` runs on `main`, tags, and published releases.
 
@@ -41,7 +45,7 @@ Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygi
 | :-------------------------------------------------------- | :--------------------------------------------------------------------------------------------- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)              | Surface capability matrix, `workspaceUiMachine` statechart, archive-first rule                 |
 | [docs/index.html](https://p10ns11y.github.io/visualizer/) | Interactive GitHub Pages hub: Architecture, Dataflow, Sequence, Statecharts, Explainer & Story |
-| [docs/RUNNER.md](docs/RUNNER.md)                          | Local harnesses (Claude, Grok, Gemini), MCP, WebMCP, role routing, AG-UI SSE                   |
+| [docs/RUNNER.md](docs/RUNNER.md)                          | Local harnesses (Claude, Grok, Gemini), Agent connect sidebar, MCP, WebMCP, AG-UI SSE          |
 | [DESIGN.md](DESIGN.md)                                    | Tokens, codified typography voices, `@/ui` swap boundary, viewport invariants                  |
 | [AGENTS.md](AGENTS.md)                                    | Contributor & coding-agent rules, statechart & PR enforcement                                  |
 | [docs/handoff/README.md](docs/handoff/README.md)          | Handoff pack: specs, mechanics, build prompts, decisions                                       |
@@ -49,7 +53,7 @@ Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygi
 
 ## Voice & Layer Routing
 
-- **Docked `VoiceDock` (`apps/web/src/features/voice/`):** Sits above both the main board composer and the Agent prompt box with 4 selectable local voice engines (`Browser` Web Speech, `Local SI` Web Worker with Moonshine STT + Kokoro-82M TTS, `Server` OpenAI-compatible audio endpoint, and `Runner` in-process Node endpoints `/runner/voice/*`).
+- **Docked `VoiceDock` (`apps/web/src/features/voice/`):** Sits on the board composer with 4 selectable local voice engines (`Browser` Web Speech, `Local SI` Web Worker with Moonshine STT + Kokoro-82M TTS, `Server` OpenAI-compatible audio endpoint, and `Runner` in-process Node endpoints `/runner/voice/*`).
 - **App-wide 3-layer routing:** Route voice or prompts directly to the **Deterministic** (`Rule`), **Decision Model** (`Decide` via `/runner/decide` with A2UI `SurfaceView` rendering), or **Local ACP LLM** (`LLM`) layers, also exposed read-only via WebMCP (`board_route_decision`) and MCP (`route_decision`).
 
 ## Elyx Design & SI Integration
