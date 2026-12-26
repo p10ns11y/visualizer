@@ -188,7 +188,7 @@ export function createAcpTranslator(runId: () => string) {
       const permission = PermissionRequest.safeParse(message);
       if (permission.success) {
         const { id, params } = permission.data;
-        const requestId = `perm-${String(id)}`;
+        const requestId = `perm-${id === 0 ? "0" : String(id)}`;
         return {
           events: [
             ...endMessage(),

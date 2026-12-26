@@ -31,7 +31,7 @@ stateDiagram-v2
 
 ## Agent connect sidebar (client view of the local harness)
 
-The Agent panel stays on the connect sidebar. It lists Grok, Claude Code, Claude Agent, and Gemini, shows the spawn-command preview, and offers one Connect button. Session run, permission tabs, Run again, and agent switching live on the runner, not in this panel.
+The Agent panel stays on the connect sidebar. It lists Grok, Claude Code, Claude Agent, and Gemini with PATH status (`Ready` or `Not installed`), shows the spawn-command preview, and offers one Connect button. Session run, permission tabs, Run again, and agent switching live on the runner, not in this panel. Listing never starts ACP.
 
 ```mermaid
 stateDiagram-v2

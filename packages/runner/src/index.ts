@@ -117,14 +117,4 @@ export {
   type WorkspaceRecord,
 } from "./store";
 export { createRunnerVoiceBackend, encodeWavPcm16, type RunnerVoiceBackend } from "./voice";
-export {
-  isOpen,
-  offeredModes,
-  pending,
-  policy,
-  reduce,
-  setMode,
-  startSession,
-  type Approval,
-  type Session,
-} from "./session";
+export { isOpen, offeredModes, pending, policy, reduce, startSession, type Approval, type Session } from "./session";

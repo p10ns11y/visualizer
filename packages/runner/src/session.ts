@@ -52,10 +52,6 @@ export function startSession(capabilities: Capabilities, requested: Mode = "supe
   };
 }
 
-export function setMode(session: Session, mode: Mode): Session {
-  return session.offered.includes(mode) ? { ...session, mode } : session;
-}
-
 export function policy(mode: Mode, kind: ApprovalKind): "allow" | "ask" {
   switch (mode) {
     case "full":
@@ -169,6 +165,7 @@ export function reduce(session: Session, event: AgUiEvent): Session {
     case "ACP_DEBUG":
       return session;
     case "RUN_ERROR":
+      if (session.status === "stopped") return session;
       return { ...session, errors: [...session.errors, event.message] };
     case "A2UI_SURFACE":
       return {

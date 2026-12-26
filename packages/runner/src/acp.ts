@@ -77,6 +77,7 @@ export class AcpAdapter implements Adapter {
   #takesImages = false;
   #signInMethods = 0;
   #loadSession = false;
+  #generation = 0;
   readonly #setupTimeoutMs: number;
   readonly #mcpServers: readonly McpServer[];
   readonly #process = createActor(acpProcessMachine).start();
@@ -126,9 +127,12 @@ export class AcpAdapter implements Adapter {
   }
 
   async prompt(text: string, images: readonly PromptImage[] = []): Promise<void> {
+    if (this.#stopping) return;
     if (!(await this.#ensure())) {
+      if (this.#stopping) return;
       this.#dead = true;
       this.#emit([{ type: "RUN_ERROR", message: "session ended, start new" }]);
+      this.#emit(this.#translator.finished("exited"));
       return;
     }
     if (this.#process.getSnapshot().can({ type: "SEND_PROMPT" })) this.#process.send({ type: "SEND_PROMPT" });
@@ -207,7 +211,18 @@ export class AcpAdapter implements Adapter {
       else pending.resolve(rpc.result);
       return;
     }
-    const { events, permission } = this.#translator.fromAgent(message);
+    const translated = this.#translator.fromAgent(message);
+    const permission = translated.permission
+      ? { ...translated.permission, requestId: this.#scopedRequestId(translated.permission.requestId) }
+      : undefined;
+    const events = translated.events.map((event) =>
+      permission &&
+      typeof event === "object" &&
+      event !== null &&
+      (event as { type?: unknown }).type === "APPROVAL_REQUEST"
+        ? { ...(event as Record<string, unknown>), requestId: permission.requestId }
+        : event,
+    );
     if (permission) this.#permissions.set(permission.requestId, permission);
     else if (rpc.method !== undefined && rpc.id !== undefined) {
       this.#send({ jsonrpc: "2.0", id: rpc.id, error: { code: -32601, message: "Not supported by this client" } });
@@ -215,7 +230,12 @@ export class AcpAdapter implements Adapter {
     this.#emit(events);
   }
 
+  #scopedRequestId(requestId: string): string {
+    return `g${this.#generation}-${requestId}`;
+  }
+
   #openChild(): void {
+    this.#generation += 1;
     const child = spawn(this.#agent.command, [...this.#agent.args], {
       cwd: this.#cwd,
       stdio: ["pipe", "pipe", "pipe"],
@@ -264,6 +284,8 @@ export class AcpAdapter implements Adapter {
       );
       return true;
     } catch {
+      this.#child?.kill();
+      this.#dead = true;
       return false;
     }
   }

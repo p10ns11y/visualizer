@@ -57,7 +57,7 @@ export function cardForChoice(
     id: listed,
     label: choice.label,
     reach: "installed",
-    reason: "Installed. It does not say whether you are signed in until it runs.",
+    reason: "Installed. Connect starts the ACP handshake for this harness.",
     spawn: FALLBACK_SPAWN[key],
   };
 }

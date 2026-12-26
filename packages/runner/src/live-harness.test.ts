@@ -88,10 +88,7 @@ describe("live ACP harness", () => {
   });
 
   it("runs the Gemini card live when gemini is on this machine", async () => {
-    expect(
-      (await harnessCards({ ...gemini, signIn: async () => "signed-in" })).find((card) => card.id === "gemini-4-neon")
-        ?.reach,
-    ).toBe("live");
+    expect((await harnessCards(gemini)).find((card) => card.id === "gemini-4-neon")?.reach).toBe("installed");
     const runner = new Runner(harness("gemini-4-neon", gemini), { mode: "supervised" });
     expect(runner.label).toBe("Gemini 4 Neon · live");
     await runner.start();

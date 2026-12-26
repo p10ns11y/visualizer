@@ -11,7 +11,7 @@ import {
   type RoutePlan,
   type WorkflowStep,
 } from "@p10ns11y/sdk";
-import { checkSignIn, spawnCommand, type AcpAgent, type SignIn } from "./acp";
+import { spawnCommand, type AcpAgent } from "./acp";
 import type { Adapter, Capabilities, Sink } from "./adapter";
 import { captureViews, type Shoot, type ShotFile } from "./capture";
 import { LiveHarness, acpAgentFor, stepEdges } from "./live-harness";
@@ -76,7 +76,6 @@ export type Reach = "live" | "installed" | "signed-out" | "missing";
 export type HarnessProbe = {
   command(name: string): boolean;
   machine?: MachineAlias;
-  signIn?(agent: AcpAgent): Promise<SignIn>;
 };
 
 export type HarnessCard = HarnessTarget & { reach: Reach; reason: string; spawn: string };
@@ -114,37 +113,18 @@ function binaryPresent(id: HarnessId, probe: HarnessProbe): boolean {
   }
 }
 
-const SIGN_IN_REACH: Record<SignIn, { reach: Reach; reason: string }> = {
-  "signed-in": { reach: "live", reason: "Installed and signed in." },
-  "signed-out": { reach: "signed-out", reason: "Installed, but not signed in. Sign in to it, then reload this page." },
-  unknown: { reach: "installed", reason: "Installed. It does not say whether you are signed in until it runs." },
-};
-
 export function describeReach(id: HarnessId, probe: HarnessProbe): { reach: Reach; reason: string } {
   if (id === "claude-mac-mini" && probe.machine !== "mac-mini")
     return { reach: "missing", reason: "This machine is not mac-mini." };
-  if (!binaryPresent(id, probe)) return { reach: "missing", reason: "Not installed on this machine." };
-  return SIGN_IN_REACH.unknown;
+  if (!binaryPresent(id, probe)) return { reach: "missing", reason: "Not installed" };
+  return { reach: "installed", reason: "Installed. Connect starts the ACP handshake for this harness." };
 }
 
 export async function harnessCards(probe: HarnessProbe): Promise<HarnessCard[]> {
-  const checks = new Map<AcpAgent, Promise<SignIn>>();
-  const signIn = (agent: AcpAgent): Promise<SignIn> => {
-    const known = checks.get(agent);
-    if (known) return known;
-    const check = probe.signIn?.(agent) ?? Promise.resolve<SignIn>("unknown");
-    checks.set(agent, check);
-    return check;
-  };
-  return Promise.all(
-    HARNESS_TARGETS.map(async (target) => {
-      const described = describeReach(target.id, probe);
-      const agent = acpAgentFor(target.id);
-      const spawn = harnessSpawn(target.id);
-      if (described.reach === "missing" || !agent) return { ...target, ...described, spawn };
-      return { ...target, ...SIGN_IN_REACH[await signIn(agent)], spawn };
-    }),
-  );
+  return HARNESS_TARGETS.map((target) => {
+    const described = describeReach(target.id, probe);
+    return { ...target, ...described, spawn: harnessSpawn(target.id) };
+  });
 }
 
 export function harnessCatalog(
@@ -524,7 +504,8 @@ export class HarnessAdapter implements Adapter {
 }
 
 export function machineAlias(value: string | undefined): MachineAlias | undefined {
-  if (value === "laptop-1" || value === "laptop-2" || value === "mac-mini") return value;
+  const alias = value?.trim().toLowerCase();
+  if (alias === "laptop-1" || alias === "laptop-2" || alias === "mac-mini") return alias;
   return undefined;
 }
 
@@ -570,7 +551,6 @@ export function processProbe(env: NodeJS.ProcessEnv = process.env): HarnessProbe
     command(name: string) {
       return commandExists(name, env);
     },
-    signIn: (agent) => checkSignIn(agent),
   };
 }
 
