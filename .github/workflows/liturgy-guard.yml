@@ -45,6 +45,8 @@ jobs:
           node-version: 22
           cache: pnpm
       - if: steps.scope.outputs.liturgy_layers != ''
+        run: npm install --global @elyx-design/cli@1.0.3
+      - if: steps.scope.outputs.liturgy_layers != ''
         run: pnpm install --frozen-lockfile
       - name: Liturgy Guard
         id: guard

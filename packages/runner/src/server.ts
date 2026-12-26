@@ -107,7 +107,6 @@ export async function takeAnswer(
   if (result === "missing") return [409, { error: "No pending request with that id" }];
   return [200, { ok: true }];
 }
-const ModeBody = z.object({ mode: z.enum(MODES) });
 const UiEditItem = z.object({
   ref: z.string().min(1).max(128),
   component: z.string().min(1).max(128),
@@ -262,6 +261,7 @@ export function createRunnerRoutes(
   let threads = 0;
   const activeAgents = agents;
   let idle: ReturnType<typeof setTimeout> | undefined;
+  let clientIdle: ReturnType<typeof setTimeout> | undefined;
   const idleMs = catalog.idleMs ?? IDLE_MS;
   const streams = new Set<ServerResponse>();
   const history = new HistoryLog(catalog.history ?? {}, log);
@@ -323,9 +323,35 @@ export function createRunnerRoutes(
   }
 
   function clearIdle(): void {
-    if (!idle) return;
-    clearTimeout(idle);
-    idle = undefined;
+    if (idle) {
+      clearTimeout(idle);
+      idle = undefined;
+    }
+    if (clientIdle) {
+      clearTimeout(clientIdle);
+      clientIdle = undefined;
+    }
+  }
+
+  function armClientIdle(): void {
+    if (clientIdle) {
+      clearTimeout(clientIdle);
+      clientIdle = undefined;
+    }
+    if (streams.size > 0 || !runner) return;
+    const current = runner;
+    clientIdle = setTimeout(() => {
+      void (async () => {
+        if (streams.size > 0 || runner !== current) return;
+        if (current.session.status === "running") {
+          armClientIdle();
+          return;
+        }
+        await current.stop();
+        current.noteIdle();
+        broadcast(stateFrame());
+      })();
+    }, idleMs);
   }
 
   function armIdle(current: Runner): void {
@@ -394,16 +420,6 @@ export function createRunnerRoutes(
           coordinator.send({ type: "PROMPT_DONE" });
         return queued;
       });
-    }
-    if (path === "/runner/mode") {
-      const input = ModeBody.safeParse(body);
-      if (!input.success) return [400, { error: "mode is required" }];
-      if (runner.session.status !== "idle") return [409, { error: "Choose the mode before sending the handoff." }];
-      const ok = runner.mode(input.data.mode);
-      broadcast(stateFrame());
-      return ok
-        ? [200, snapshot()]
-        : [409, { error: "This agent cannot enforce that mode", offered: runner.session.offered }];
     }
     if (path === "/runner/ui-changes") {
       const input = UiChangesBody.safeParse(body);
@@ -492,7 +508,9 @@ export function createRunnerRoutes(
     if (current.session.status === "running")
       return [409, { error: "The agent is still working. Wait for it, or stop it." }];
     if (current.session.status !== "idle") {
-      if (current.session.status === "finished" && current.continues()) {
+      const canFollow =
+        (current.session.status === "finished" || current.session.status === "failed") && current.continues();
+      if (canFollow) {
         current.archive();
         clearIdle();
         broadcast(stateFrame());
@@ -664,7 +682,14 @@ export function createRunnerRoutes(
         });
         response.write(frameOf(stateFrame()));
         streams.add(response);
-        request.on("close", () => streams.delete(response));
+        if (clientIdle) {
+          clearTimeout(clientIdle);
+          clientIdle = undefined;
+        }
+        request.on("close", () => {
+          streams.delete(response);
+          armClientIdle();
+        });
         return true;
       }
       if (request.method === "GET" && path === "/runner/history") {

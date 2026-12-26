@@ -6,6 +6,14 @@
     {
       "id": "FailedSaveIsNotSaved",
       "require": "SAVE_FAILED leaves saving for unsaved, and the sheet bar does not say Saved"
+    },
+    {
+      "id": "DirtyBeforeSave",
+      "require": "DIRTY leaves ready for unsaved as soon as the board changes, before the project write"
+    },
+    {
+      "id": "SessionSaveDoesNotMaskProjectFailure",
+      "require": "A later session write cannot move unsaved back to Saved after a failed project write"
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { restoreSession, type Snapshot } from "@p10ns11y/sdk";
+import { shouldRefuseProjectWrite } from "@/lib/boardPersistence";
 import type { Project } from "@/lib/storage";
 
 export type WorkspacePayload = {
@@ -92,6 +93,27 @@ export async function saveWorkspaceProject(project: Project): Promise<boolean> {
   return Boolean(reply?.ok);
 }
 
+export async function saveWorkspaceProjectIfCurrent(
+  project: Project,
+  knownUpdatedAt: number,
+  forgotten: ReadonlySet<string>,
+): Promise<{ ok: boolean; adopted?: Project; skipped?: boolean }> {
+  if (forgotten.has(project.id)) return { ok: true, skipped: true };
+  const disk = await loadWorkspace();
+  const current = disk?.projects.find((row) => row.id === project.id);
+  if (
+    shouldRefuseProjectWrite({
+      id: project.id,
+      forgotten,
+      diskUpdatedAt: current?.updatedAt,
+      knownUpdatedAt,
+    })
+  ) {
+    return current ? { ok: true, adopted: current, skipped: true } : { ok: true, skipped: true };
+  }
+  return { ok: await saveWorkspaceProject(project) };
+}
+
 export async function forgetWorkspaceProject(id: string): Promise<boolean> {
   if (!allowNetwork) return false;
   const reply = await request("/runner/workspace/forget", {
@@ -108,10 +130,19 @@ export function projectNeedsDiskWrite(existing: Project | undefined, snapshot: S
 
 let inflightWrites = 0;
 let writeFailed = false;
+let minSavingMs = import.meta.env.MODE === "test" ? 0 : 300;
 
 export function resetStoreWriteQueueForTests(): void {
   inflightWrites = 0;
   writeFailed = false;
+}
+
+export function setMinSavingMsForTests(ms: number): void {
+  minSavingMs = ms;
+}
+
+export async function runSessionWrite(write: () => Promise<boolean>): Promise<boolean> {
+  return write();
 }
 
 export async function runStoreWrite(actor: StoreActorLike, write: () => Promise<boolean>): Promise<boolean> {
@@ -119,7 +150,10 @@ export async function runStoreWrite(actor: StoreActorLike, write: () => Promise<
   if (phase === "offline" || phase === "loading") return false;
   inflightWrites += 1;
   actor.send({ type: "SAVE" });
+  const started = Date.now();
   const ok = await write();
+  const remain = minSavingMs - (Date.now() - started);
+  if (remain > 0) await new Promise((resolve) => setTimeout(resolve, remain));
   if (!ok) writeFailed = true;
   inflightWrites -= 1;
   if (actor.getSnapshot().value === "offline") return ok;

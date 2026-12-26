@@ -16,6 +16,8 @@ describe("workspaceStoreMachine", () => {
     expect(actor.getSnapshot().value).toBe("loading");
     actor.send({ type: "HYDRATED" });
     expect(actor.getSnapshot().value).toBe("ready");
+    actor.send({ type: "DIRTY" });
+    expect(actor.getSnapshot().value).toBe("unsaved");
     actor.send({ type: "SAVE" });
     expect(actor.getSnapshot().value).toBe("saving");
     actor.send({ type: "SAVED" });
@@ -67,5 +69,15 @@ describe("workspaceStoreMachine", () => {
     expect(projectNeedsDiskWrite(existing, snapshot)).toBe(false);
     expect(projectNeedsDiskWrite(existing, { ...snapshot, text: "Kiln edit" })).toBe(true);
     expect(projectNeedsDiskWrite(undefined, snapshot)).toBe(true);
+  });
+
+  it("keeps Unsaved after a failed project write even if a later session write succeeds", async () => {
+    resetStoreWriteQueueForTests();
+    const actor = createActor(workspaceStoreMachine).start();
+    actor.send({ type: "HYDRATED" });
+    actor.send({ type: "DIRTY" });
+    expect(await runStoreWrite(actor, async () => false)).toBe(false);
+    expect(actor.getSnapshot().value).toBe("unsaved");
+    expect(actor.getSnapshot().value).not.toBe("ready");
   });
 });

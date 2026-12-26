@@ -344,13 +344,11 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
                 <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
                   <span className="type-ui-label">{item.label}</span>
                   <span className="text-xs text-muted-foreground">
-                    {card?.reach === "live"
-                      ? "Live"
-                      : card?.reach === "installed"
-                        ? "Ready"
-                        : card?.reach === "signed-out"
-                          ? "Not signed in"
-                          : "Unavailable"}
+                    {card?.reach === "live" || card?.reach === "installed"
+                      ? "Ready"
+                      : card?.reach === "signed-out"
+                        ? "Not signed in"
+                        : "Not installed"}
                   </span>
                 </span>
               </ChoiceItem>

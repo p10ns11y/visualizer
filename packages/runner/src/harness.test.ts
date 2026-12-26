@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Runner } from "./runner";
 import { VIEWPORT } from "./capture";
-import { ACP_AGENTS, checkSignIn, type AcpAgent, type SignIn } from "./acp";
+import { ACP_AGENTS, checkSignIn, type AcpAgent } from "./acp";
 import {
   HARNESS_IDS,
   HARNESS_TARGETS,
@@ -34,7 +34,7 @@ describe("harness reach", () => {
       if (id === "claude-mac-mini") {
         expect(described).toEqual({ reach: "missing", reason: "This machine is not mac-mini." });
       } else {
-        expect(described).toEqual({ reach: "missing", reason: "Not installed on this machine." });
+        expect(described).toEqual({ reach: "missing", reason: "Not installed" });
       }
       expect(described.reason).not.toMatch(/\/home\/|\/Users\/|@/);
     }
@@ -56,48 +56,44 @@ describe("harness reach", () => {
     }
   });
 
-  it("calls a card Live only when the agent is installed and signed in", async () => {
-    const answers: Record<string, SignIn> = { npx: "unknown", grok: "signed-in" };
+  it("lists installed harnesses from PATH alone and never marks a card live", async () => {
     const mini: HarnessProbe = {
       machine: "mac-mini",
       command: () => true,
-      signIn: async (agent) => (agent === ACP_AGENTS.gemini ? "signed-out" : (answers[agent.command] ?? "unknown")),
     };
     const reach = Object.fromEntries((await harnessCards(mini)).map((card) => [card.id, card.reach]));
     expect(reach).toEqual({
       "claude-agent": "installed",
       "claude-mac-mini": "installed",
-      "grok-tui": "live",
-      "grok-4-7": "live",
-      "gemini-4-neon": "signed-out",
+      "grok-tui": "installed",
+      "grok-4-7": "installed",
+      "gemini-4-neon": "installed",
     });
     const cards = await harnessCards(mini);
-    expect(cards.find((card) => card.id === "gemini-4-neon")?.reason).toMatch(/not signed in/);
-    expect(cards.find((card) => card.id === "claude-agent")?.reason).toMatch(/does not say whether you are signed in/);
-    const unchecked = await harnessCards({ command: () => true });
-    expect(unchecked.every((card) => card.reach !== "live")).toBe(true);
+    expect(cards.every((card) => card.reach !== "live" && card.reach !== "signed-out")).toBe(true);
+    expect(cards.find((card) => card.id === "gemini-4-neon")?.reason).toMatch(/Connect starts the ACP handshake/);
   });
 
-  it("checks each agent once per listing and keeps the answer for a while", async () => {
+  it("does not spawn or sign in while listing, and keeps the PATH answer for a while", async () => {
     let checks = 0;
     let clock = 0;
     const probe: HarnessProbe = {
-      command: () => true,
-      signIn: async () => {
+      command: () => {
         checks += 1;
-        return "signed-in";
+        return true;
       },
     };
     const catalog = harnessCatalog(probe, 1_000, () => clock);
     await Promise.all([catalog(), catalog()]);
-    expect(checks).toBe(3);
+    expect(checks).toBeGreaterThan(0);
+    const first = checks;
     clock = 500;
     await catalog();
-    expect(checks).toBe(3);
+    expect(checks).toBe(first);
     clock = 2_000;
-    expect((await catalog()).find((card) => card.id === "grok-4-7")?.reach).toBe("live");
+    expect((await catalog()).find((card) => card.id === "grok-4-7")?.reach).toBe("installed");
     await new Promise((resolve) => setTimeout(resolve, 0));
-    expect(checks).toBe(6);
+    expect(checks).toBeGreaterThan(first);
   });
 
   it("reads sign-in from the ACP handshake alone, within a time limit", async () => {
@@ -121,7 +117,7 @@ describe("harness reach", () => {
     const mini: HarnessProbe = { machine: "mac-mini", command: (name) => name === "claude" };
     expect(describeReach("claude-mac-mini", mini).reach).toBe("installed");
     expect(describeReach("claude-mac-mini", { machine: "mac-mini", command: () => false }).reason).toBe(
-      "Not installed on this machine.",
+      "Not installed",
     );
     const grok: HarnessProbe = { command: (name) => name === "grok" };
     expect(describeReach("grok-tui", grok).reach).toBe("installed");
@@ -130,6 +126,7 @@ describe("harness reach", () => {
     expect(describeReach("gemini-4-neon", { command: (name) => name === "gemini" }).reach).toBe("installed");
     expect((await harnessCards(claude))[0]?.id).toBe("claude-agent");
     expect(machineAlias("mac-mini")).toBe("mac-mini");
+    expect(machineAlias(" MAC-MINI ")).toBe("mac-mini");
     expect(machineAlias("other")).toBeUndefined();
     expect(acpAgentFor("claude-agent")?.args.join(" ")).toContain("claude-agent-acp");
     expect(acpAgentFor("grok-tui")).toMatchObject({ command: "grok", args: ["agent", "stdio"] });

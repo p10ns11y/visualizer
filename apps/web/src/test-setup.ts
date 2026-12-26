@@ -59,6 +59,7 @@ beforeEach(() => {
   try {
     localStorage.removeItem("visualizer:current:v1");
     localStorage.removeItem("visualizer:projects:v1");
+    sessionStorage.removeItem("visualizer:session-rev:v1");
   } catch {
     /* storage unavailable */
   }

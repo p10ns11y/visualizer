@@ -2,7 +2,7 @@ import { admitDataModelUpdate, admitSurface, admitSurfacePatch } from "@p10ns11y
 import type { Adapter, Mode, PromptImage } from "./adapter";
 import { admitApproval, classify, decisionInput, humanDecision, noTieBreak, type TieBreak } from "./decision";
 import { parseEvent, type AgUiEvent, type Decision } from "./events";
-import { isOpen, reduce, setMode, startSession, type Message, type Session } from "./session";
+import { isOpen, reduce, startSession, type Message, type Session } from "./session";
 
 export type RunTurn = {
   index: number;
@@ -179,9 +179,7 @@ export class Runner {
   }
 
   mode(mode: Mode): boolean {
-    const next = setMode(this.#session, mode);
-    this.#session = next;
-    return next.mode === mode;
+    return this.#session.mode === mode;
   }
 
   async stop(): Promise<void> {
@@ -272,6 +270,7 @@ export class Runner {
       this.#log({ level: "debug", msg: event.message });
       return;
     }
+    if (event.type === "RUN_ERROR" && this.#session.status === "stopped") return;
     this.#apply(event);
   }
 

@@ -26,18 +26,21 @@ import {
   removeProject,
   saveCurrentId,
   saveProjects,
+  saveSessionRev,
   titleOf,
   upsertProject,
   type Project,
 } from "@/lib/storage";
 import { useMachineActor } from "@/lib/actor";
+import { resolveAutosaveProjectId } from "@/lib/boardPersistence";
 import { fetchElyxStatus } from "@/lib/elyxClient";
 import {
   forgetWorkspaceProject,
   loadWorkspace,
   projectNeedsDiskWrite,
+  runSessionWrite,
   runStoreWrite,
-  saveWorkspaceProject,
+  saveWorkspaceProjectIfCurrent,
   saveWorkspaceSession,
 } from "@/lib/workspaceStore";
 import { useVoiceCommands, type VoiceCommands } from "@/lib/use-voice";
@@ -164,9 +167,12 @@ export function useBoardSlice() {
   const elyxFilesRef = useRef(elyxStatus.files);
   elyxFilesRef.current = elyxStatus.files;
   const [diskReady, setDiskReady] = useState(false);
+  const [storeHydrated, setStoreHydrated] = useState(false);
   const [storePhase, setStorePhase] = useState<"loading" | "ready" | "saving" | "unsaved" | "offline">("loading");
   const diskEpoch = useRef(0);
   const forgotten = useRef(new Set<string>());
+  const knownUpdatedAt = useRef(boot.updatedAt);
+  const diskWritten = useRef(new Set<string>());
   const [agentAsk, setAgentAsk] = useState<{ sentence: string; answer: (yes: boolean) => void } | null>(null);
   const [projects, setProjects] = useState<Project[]>(boot.projects);
   const projectsRef = useRef(projects);
@@ -493,10 +499,10 @@ export function useBoardSlice() {
     }
     if (!diskReady) return;
     const timer = window.setTimeout(() => {
-      void runStoreWrite(storeActor.current, () => saveWorkspaceSession(projectId ?? null, persisted));
+      void runSessionWrite(() => saveWorkspaceSession(projectId ?? null, persisted));
     }, 160);
     return () => window.clearTimeout(timer);
-  }, [persisted, projectId, storeActor, diskReady]);
+  }, [persisted, projectId, diskReady]);
 
   useEffect(() => {
     let cancelled = false;
@@ -504,12 +510,19 @@ export function useBoardSlice() {
     void loadWorkspace().then((disk) => {
       if (cancelled) return;
       setDiskReady(true);
+      const finishHydration = () => {
+        setStoreHydrated(true);
+      };
       if (!disk) {
         storeActor.current.send({ type: "OFFLINE" });
+        finishHydration();
         return;
       }
       storeActor.current.send({ type: "HYDRATED" });
-      if (epoch !== diskEpoch.current) return;
+      if (epoch !== diskEpoch.current) {
+        finishHydration();
+        return;
+      }
       if (disk.projects.length > 0) {
         const byId = new Map(projectsRef.current.map((project) => [project.id, project]));
         for (const project of disk.projects) {
@@ -522,6 +535,10 @@ export function useBoardSlice() {
         saveProjects(localStorage, merged);
       }
       if (!stateRef.current.type && disk.snapshot?.type && epoch === diskEpoch.current) {
+        if (disk.currentId && forgotten.current.has(disk.currentId)) {
+          finishHydration();
+          return;
+        }
         if (disk.currentId) {
           sessionActor.current.send({ type: "BIND_PROJECT", projectId: disk.currentId });
           setProjectId(disk.currentId);
@@ -529,29 +546,81 @@ export function useBoardSlice() {
         const restored = withExampleKey(disk.snapshot);
         setState(restored);
         setDiagramSpecs(restored.diagramSpecs ?? {});
+        const restoredProject = disk.currentId
+          ? disk.projects.find((project) => project.id === disk.currentId)
+          : undefined;
+        knownUpdatedAt.current = restoredProject?.updatedAt ?? disk.updatedAt;
+        saveSessionRev(knownUpdatedAt.current);
+        finishHydration();
         return;
       }
       if (stateRef.current.type) {
-        const id = projectIdRef.current ?? disk.currentId;
+        const id = projectIdRef.current ?? disk.currentId ?? undefined;
+        if (id && forgotten.current.has(id)) {
+          finishHydration();
+          return;
+        }
+        const diskProject = id ? disk.projects.find((project) => project.id === id) : undefined;
+        if (diskProject && diskProject.updatedAt > knownUpdatedAt.current) {
+          sessionActor.current.send({ type: "BIND_PROJECT", projectId: diskProject.id });
+          setProjectId(diskProject.id);
+          const restored = withExampleKey(diskProject.snapshot);
+          setState(restored);
+          setDiagramSpecs(restored.diagramSpecs ?? {});
+          knownUpdatedAt.current = diskProject.updatedAt;
+          saveSessionRev(diskProject.updatedAt);
+          diskWritten.current.add(diskProject.id);
+          finishHydration();
+          return;
+        }
+        if (disk.snapshot?.type && disk.updatedAt > knownUpdatedAt.current && (!id || disk.currentId === id)) {
+          if (disk.currentId) {
+            sessionActor.current.send({ type: "BIND_PROJECT", projectId: disk.currentId });
+            setProjectId(disk.currentId);
+          }
+          const restored = withExampleKey(disk.snapshot);
+          setState(restored);
+          setDiagramSpecs(restored.diagramSpecs ?? {});
+          knownUpdatedAt.current = disk.updatedAt;
+          saveSessionRev(disk.updatedAt);
+          finishHydration();
+          return;
+        }
         void runStoreWrite(storeActor.current, async () => {
           const persisted = {
             ...stateRef.current,
             diagramSpecs: stateRef.current.diagramSpecs ?? {},
             dataModels: stateRef.current.dataModels ?? {},
           };
-          const sessionOk = await saveWorkspaceSession(id, persisted);
-          if (!id) return sessionOk;
-          const projectOk = await saveWorkspaceProject({
+          await runSessionWrite(() => saveWorkspaceSession(id ?? null, persisted));
+          if (!id) return true;
+          const updatedAt = Date.now();
+          const project = {
             id,
             title: titleOf(stateRef.current, TYPE_LABEL[stateRef.current.type as keyof typeof TYPE_LABEL]),
             type: stateRef.current.type as string,
             done: stateRef.current.flow === "handedOff",
-            updatedAt: Date.now(),
+            updatedAt,
             snapshot: persisted,
-          });
-          return sessionOk && projectOk;
+          };
+          const written = await saveWorkspaceProjectIfCurrent(project, knownUpdatedAt.current, forgotten.current);
+          if (written.adopted) {
+            const restored = withExampleKey(written.adopted.snapshot);
+            setState(restored);
+            setDiagramSpecs(restored.diagramSpecs ?? {});
+            knownUpdatedAt.current = written.adopted.updatedAt;
+            saveSessionRev(written.adopted.updatedAt);
+            return true;
+          }
+          if (written.ok && !written.skipped) {
+            knownUpdatedAt.current = updatedAt;
+            saveSessionRev(updatedAt);
+            diskWritten.current.add(id);
+          }
+          return written.ok;
         });
       }
+      finishHydration();
     });
     return () => {
       cancelled = true;
@@ -559,27 +628,57 @@ export function useBoardSlice() {
   }, [sessionActor, storeActor]);
 
   useEffect(() => {
-    if (!keeps(state)) return;
-    const id = projectId ?? crypto.randomUUID();
+    if (!storeHydrated || !keeps(state)) return;
+    const id = resolveAutosaveProjectId({
+      projectId,
+      snapshot: persisted,
+      projects: projectsRef.current,
+      forgotten: forgotten.current,
+    });
+    if (!id) return;
     if (sessionActor.current.getSnapshot().matches("draft"))
       sessionActor.current.send({ type: "BIND_PROJECT", projectId: id });
-    if (!projectId) setProjectId(id);
+    if (projectId !== id) setProjectId(id);
     const existing = projectsRef.current.find((project) => project.id === id);
-    if (!projectNeedsDiskWrite(existing, persisted)) return;
-    const next = upsertProject(
-      projectsRef.current,
-      id,
-      persisted,
-      titleOf(state, TYPE_LABEL[state.type as keyof typeof TYPE_LABEL]),
-      Date.now(),
-    );
-    projectsRef.current = next;
-    setProjects(next);
-    if (!saveProjects(localStorage, next))
-      setStatus("Browser storage is full. Remove an old project or a picture so this board is kept.");
+    const needsLocalWrite = projectNeedsDiskWrite(existing, persisted);
+    if (!needsLocalWrite && (!diskReady || diskWritten.current.has(id))) return;
+    if (needsLocalWrite && storeActor.current.getSnapshot().value !== "loading") {
+      storeActor.current.send({ type: "DIRTY" });
+    }
+    const updatedAt = needsLocalWrite ? Date.now() : (existing?.updatedAt ?? Date.now());
+    const next = needsLocalWrite
+      ? upsertProject(
+          projectsRef.current,
+          id,
+          persisted,
+          titleOf(state, TYPE_LABEL[state.type as keyof typeof TYPE_LABEL]),
+          updatedAt,
+        )
+      : projectsRef.current;
+    if (needsLocalWrite) {
+      projectsRef.current = next;
+      setProjects(next);
+      saveSessionRev(updatedAt);
+      if (!saveProjects(localStorage, next))
+        setStatus("Browser storage is full. Remove an old project or a picture so this board is kept.");
+    }
     const saved = next.find((project) => project.id === id);
-    if (saved && diskReady) void runStoreWrite(storeActor.current, () => saveWorkspaceProject(saved));
-  }, [state, persisted, projectId, diskReady, sessionActor, storeActor]);
+    if (!saved || !diskReady) return;
+    diskWritten.current.add(id);
+    void runStoreWrite(storeActor.current, async () => {
+      const written = await saveWorkspaceProjectIfCurrent(saved, knownUpdatedAt.current, forgotten.current);
+      if (written.adopted) {
+        const restored = withExampleKey(written.adopted.snapshot);
+        setState(restored);
+        setDiagramSpecs(restored.diagramSpecs ?? {});
+        knownUpdatedAt.current = written.adopted.updatedAt;
+        saveSessionRev(written.adopted.updatedAt);
+        return true;
+      }
+      if (written.ok && !written.skipped) knownUpdatedAt.current = saved.updatedAt;
+      return written.ok;
+    });
+  }, [state, persisted, projectId, diskReady, storeHydrated, sessionActor, storeActor]);
 
   useEffect(() => {
     saveCurrentId(projectId);
@@ -644,7 +743,9 @@ export function useBoardSlice() {
     setElyxFile("");
     designFaceActor.current.send({ type: "RESET" });
     saveCurrentId(undefined);
-    void runStoreWrite(storeActor.current, () => saveWorkspaceSession(null, emptySnapshot()));
+    saveSessionRev(0);
+    knownUpdatedAt.current = 0;
+    void runSessionWrite(() => saveWorkspaceSession(null, emptySnapshot()));
   };
   const openProject = (p: Project) => {
     diskEpoch.current += 1;
@@ -654,6 +755,8 @@ export function useBoardSlice() {
     sessionActor.current.send({ type: "BIND_PROJECT", projectId: p.id });
     diagramActor.current.send({ type: "SELECT_SHEET", sheet: p.snapshot.activeSheet });
     setProjectId(p.id);
+    knownUpdatedAt.current = p.updatedAt;
+    saveSessionRev(p.updatedAt);
     const restored = withExampleKey(p.snapshot);
     setState(restored);
     setDiagramSpecs(restored.diagramSpecs ?? {});
@@ -661,10 +764,12 @@ export function useBoardSlice() {
   };
   const forgetProject = (p: Project) => {
     forgotten.current.add(p.id);
+    diskWritten.current.delete(p.id);
     const next = removeProject(projects, p.id);
     setProjects(next);
     saveProjects(localStorage, next);
     void runStoreWrite(storeActor.current, () => forgetWorkspaceProject(p.id));
+    if (projectIdRef.current === p.id) leaveProject();
   };
   const board: BoardState = {
     state: persisted,

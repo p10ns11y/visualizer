@@ -177,7 +177,7 @@ describe("runner routes on loopback", () => {
   it("refuses a prompt and a mode change after the run ends, then clears", async () => {
     expect(routes.runner?.session.status).toBe("finished");
     expect((await call(port, "POST", "/runner/prompt", { text: "again" })).status).toBe(409);
-    expect((await call(port, "POST", "/runner/mode", { mode: "supervised" })).status).toBe(409);
+    expect((await call(port, "POST", "/runner/mode", { mode: "supervised" })).status).toBe(404);
     const cleared = await call(port, "POST", "/runner/clear", {});
     expect(cleared.status).toBe(200);
     expect(JSON.parse(cleared.body)).toEqual({ type: "SNAPSHOT" });
@@ -187,7 +187,8 @@ describe("runner routes on loopback", () => {
   it("names the agent so the page can run it again", async () => {
     const started = await call(port, "POST", "/runner/start", { agent: "grok" });
     expect(JSON.parse(started.body)).toMatchObject({ agent: "grok", session: { status: "idle" } });
-    expect((await call(port, "POST", "/runner/mode", { mode: "supervised" })).status).toBe(200);
+    expect((await call(port, "POST", "/runner/mode", { mode: "full" })).status).toBe(404);
+    expect(routes.runner?.session.mode).toBe("supervised");
   });
 
   it("refuses a cross-site write before it reaches the runner", async () => {
@@ -205,7 +206,7 @@ describe("runner routes on loopback", () => {
     const listing = createRunnerRoutes(
       { grok: () => new ReplayAdapter([...ACP_SESSION]), gemini: () => new ReplayAdapter([...ACP_SESSION]) },
       () => {},
-      { harnesses: () => harnessCards({ command: (name) => name === "gemini", signIn: async () => "signed-out" }) },
+      { harnesses: () => harnessCards({ command: (name) => name === "gemini" }) },
     );
     const reply = response();
     await listing.handle(request("GET"), reply.res, "/runner/agents");
@@ -214,7 +215,7 @@ describe("runner routes on loopback", () => {
     expect(body).not.toHaveProperty("unfixed");
     expect(body.harnesses.map((card: { id: string; reach: string }) => [card.id, card.reach])).toContainEqual([
       "gemini-4-neon",
-      "signed-out",
+      "installed",
     ]);
     await listing.close();
   });
@@ -247,9 +248,9 @@ describe("runner routes on loopback", () => {
     );
   });
 
-  it("refuses an agent it does not know and a mode the agent cannot enforce", async () => {
+  it("refuses an agent it does not know and no longer accepts a mid-session mode change", async () => {
     expect((await call(port, "POST", "/runner/start", { agent: "ghost" })).status).toBe(404);
-    expect((await call(port, "POST", "/runner/mode", { mode: "yolo" })).status).toBe(400);
+    expect((await call(port, "POST", "/runner/mode", { mode: "yolo" })).status).toBe(404);
   });
 
   it("starts gemini through /runner/start", async () => {

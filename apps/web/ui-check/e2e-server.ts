@@ -43,10 +43,10 @@ function harnessCards(): HarnessCard[] {
       ? {
           ...target,
           reach: "installed",
-          reason: "Installed. It does not say whether you are signed in until it runs.",
+          reason: "Installed. Connect starts the ACP handshake for this harness.",
           spawn: harnessSpawn(target.id),
         }
-      : { ...target, reach: "missing", reason: "Not installed on this machine.", spawn: harnessSpawn(target.id) },
+      : { ...target, reach: "missing", reason: "Not installed", spawn: harnessSpawn(target.id) },
   );
 }
 

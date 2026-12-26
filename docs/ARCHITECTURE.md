@@ -30,12 +30,12 @@ stateDiagram-v2
 
 - Every visible control must work end-to-end.
 - Retired or incomplete UI (e.g., calendar `History`, Start Screen `Templates`/`Boilerplates`, Surface 2 top app-type strip) is moved into `apps/web/src/archive/` rather than deleted or left half-wired.
-- Canvas shapes (`rectangle`, `diamond`, `ellipse`, frames, arrows, notes) auto-save with a `SAVED` cue and persist their real shape types across refreshes.
-- Boards persist in `~/.visualizer`. Workspace writes go through Adaptate `parse`. `GET /runner/examples/<key>` serves the generated app for Preview. `Questions`, `Agent`, and `Workspace` open as transform-based overlay drawers (default closed) across desktop and tablet viewports without shifting or resizing the canvas.
+- Canvas shapes (`rectangle`, `diamond`, `ellipse`, frames, arrows, notes) auto-save and persist their real shape types across refreshes. The sheet-bar cue shows `Unsaved`, `Saving`, then `Saved` from the project write.
+- Boards persist in `~/.visualizer`. Workspace writes go through Adaptate `parse`. Removing the open project detaches the board and blocks later writes for that id. A reload compares the tab revision with disk and keeps the newer copy. Opening the same worked example reuses the existing `exampleKey` project. `GET /runner/examples/<key>` serves the generated app for Preview. `Questions`, `Agent`, and `Workspace` open as transform-based overlay drawers (default closed) across desktop and tablet viewports without shifting or resizing the canvas.
 
 ## Monorepo Packages
 
 - `packages/sdk` — `boardMachine`, `SurfaceCapabilities`, Snapshot v1, handoff SHA-256, gap rules.
 - `apps/web` — Thin surfaces (`src/surfaces/`), headless flows (`src/flows/`), `@/ui` design-system boundary (`src/ui/`), Excalidraw canvas, and `src/archive/`.
-- `packages/runner` — ACP agent coordinator, rule router, AG-UI SSE event stream.
+- `packages/runner` — ACP agent coordinator, rule router, AG-UI SSE event stream, and read-only Elyx adapter rooted at the repository workspace. Harness listing is a PATH check; Connect starts ACP. Each session keeps one permission mode from `/runner/start`. Idle SSE disconnects and finished follow-up windows stop the runner after the idle timeout.
 - `packages/cli` — `visualizer` CLI, loopback web/runner server, and stdio MCP server.
