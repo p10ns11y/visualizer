@@ -133,4 +133,75 @@ describe("BoardView", () => {
     expect(notes.className).toContain("overflow-y-auto");
     expect(screen.getAllByLabelText("Notes on this sheet")).toHaveLength(1);
   });
+
+  it("renders Questions, Agent, and Projects as overlay drawers without flipping flex direction or calling getComputedStyle on toggles", () => {
+    const styleSpy = vi.spyOn(window, "getComputedStyle");
+    const projects = [
+      {
+        id: "proj-1",
+        title: "Kiln & Co.",
+        type: "webApp",
+        done: false,
+        updatedAt: Date.now(),
+        snapshot: { ...emptySnapshot(), type: "webApp" as const, text: "Kiln & Co." },
+      },
+    ];
+    const shell = {
+      role: "desktop" as const,
+      appearance: "light" as const,
+      openHarness: vi.fn(),
+      renderAgent: () => <section aria-label="Local agent">Agent panel</section>,
+    };
+
+    const { rerender } = render(<BoardView board={makeBoard({ projects, panel: "none" })} shell={shell} />);
+    styleSpy.mockClear();
+
+    const canvas = screen.getByLabelText("Canvas");
+    const wrapper = canvas.parentElement;
+    expect(wrapper?.className).toContain("flex-col");
+    expect(wrapper?.className).not.toContain("flex-row");
+    expect(wrapper?.getAttribute("data-split")).toBeNull();
+
+    rerender(<BoardView board={makeBoard({ projects, panel: "questions" })} shell={shell} />);
+    const qDrawer = document.querySelector<HTMLElement>("[data-overlay-drawer='questions']");
+    expect(qDrawer).not.toBeNull();
+    expect(qDrawer?.className).toContain("absolute");
+    expect(qDrawer?.className).toContain("left-3");
+    expect(qDrawer?.className).toContain("bottom-14");
+    expect(qDrawer?.className).toContain("anim-drawer-left");
+    expect(wrapper?.className).toContain("flex-col");
+    expect(wrapper?.className).not.toContain("flex-row");
+    expect(wrapper?.getAttribute("data-split")).toBeNull();
+    expect(wrapper?.firstElementChild).toBe(canvas);
+
+    rerender(<BoardView board={makeBoard({ projects, panel: "agent" })} shell={shell} />);
+    const aDrawer = document.querySelector<HTMLElement>("[data-overlay-drawer='agent']");
+    expect(aDrawer).not.toBeNull();
+    expect(aDrawer?.className).toContain("absolute");
+    expect(aDrawer?.className).toContain("right-3");
+    expect(aDrawer?.className).toContain("bottom-14");
+    expect(aDrawer?.className).toContain("anim-drawer-right");
+    expect(wrapper?.className).toContain("flex-col");
+    expect(wrapper?.className).not.toContain("flex-row");
+    expect(wrapper?.firstElementChild).toBe(canvas);
+
+    rerender(<BoardView board={makeBoard({ projects, panel: "none", railOpen: true })} shell={shell} />);
+    const pDrawer = document.querySelector<HTMLElement>("[data-overlay-drawer='projects']");
+    expect(pDrawer).not.toBeNull();
+    expect(pDrawer?.className).toContain("absolute");
+    expect(pDrawer?.className).toContain("right-3");
+    expect(pDrawer?.className).toContain("bottom-14");
+    expect(wrapper?.className).toContain("flex-col");
+    expect(wrapper?.className).not.toContain("flex-row");
+    expect(wrapper?.firstElementChild).toBe(canvas);
+
+    expect(styleSpy).not.toHaveBeenCalled();
+
+    rerender(<BoardView board={makeBoard({ projects, panel: "agent", agentFull: true })} shell={shell} />);
+    expect(canvas.className).toContain("hidden");
+    expect(document.querySelector("[data-overlay-drawer='agent']")).toBeNull();
+    expect(screen.getByRole("region", { name: "Local agent" })).toBeTruthy();
+
+    styleSpy.mockRestore();
+  });
 });

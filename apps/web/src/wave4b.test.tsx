@@ -100,21 +100,6 @@ function makeBoard(overrides: Partial<BoardState> = {}): BoardState {
   } as unknown as BoardState;
 }
 
-function stubDesktopSplit() {
-  vi.stubGlobal("matchMedia", (query: string) => ({
-    matches: query.includes("min-width: 1024"),
-    media: query,
-    onchange: null,
-    addEventListener() {},
-    removeEventListener() {},
-    addListener() {},
-    removeListener() {},
-    dispatchEvent() {
-      return false;
-    },
-  }));
-}
-
 function stubRunner() {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ agents: [] }) }));
   vi.stubGlobal(
@@ -203,8 +188,7 @@ describe("draft then mount", () => {
     expect(listDrafts()).toHaveLength(0);
   });
 
-  it("keeps one Mount and one Discard per surface on desktop split", async () => {
-    stubDesktopSplit();
+  it("keeps one Mount and one Discard per surface with an overlay drawer", async () => {
     stubRunner();
     proposeDraft(draftSurface);
     render(
