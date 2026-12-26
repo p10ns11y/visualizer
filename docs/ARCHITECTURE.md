@@ -2,6 +2,12 @@
 
 > **Interactive Docs Hub (GitHub Pages):** Open [p10ns11y.github.io/visualizer](https://p10ns11y.github.io/visualizer/) (published on `gh-pages`) for the repo-evidenced [Architecture Map](https://p10ns11y.github.io/visualizer/architecture.html), [Handoff Dataflow](https://p10ns11y.github.io/visualizer/handoff-dataflow.html), [Runner Sequence](https://p10ns11y.github.io/visualizer/runner-sequence.html), [Statechart Lifecycles](https://p10ns11y.github.io/visualizer/statecharts-lifecycle.html), [One-Page Explainer](https://p10ns11y.github.io/visualizer/explainer.html), [Guided Story Player](https://p10ns11y.github.io/visualizer/visualizer-story.stage.html), and `.excalidraw` fixtures.
 
+## EEaaS thesis parallel architecture
+
+The 2015 EEaaS theory layer and the 2026 Visualizer parallel architecture are in [architecture/visualizer-thesis-parallel-architecture.svg](architecture/visualizer-thesis-parallel-architecture.svg) and [architecture/visualizer-thesis-parallel-architecture.png](architecture/visualizer-thesis-parallel-architecture.png).
+
+![EEaaS theory layer and the Visualizer parallel architecture](architecture/visualizer-thesis-parallel-architecture.png)
+
 ## Surfaces & Capability Matrix
 
 Visualizer separates headless domain state and capability profiles (`packages/sdk/src/capabilities.ts`, `apps/web/src/flows/`) from thin presentational surfaces (`apps/web/src/surfaces/`):
