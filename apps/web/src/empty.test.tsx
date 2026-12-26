@@ -378,6 +378,38 @@ describe("first paint", () => {
     vi.unstubAllGlobals();
   });
 
+  it("stops dock speech recognition when entering Zen mode", async () => {
+    const recs: Array<{ start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }> = [];
+    vi.stubGlobal(
+      "SpeechRecognition",
+      class {
+        continuous = false;
+        interimResults = false;
+        lang = "";
+        onresult = null;
+        onspeechstart = null;
+        onend = null;
+        onerror = null;
+        start = vi.fn();
+        stop = vi.fn();
+        constructor() {
+          recs.push(this);
+        }
+      },
+    );
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /Kiln & Co\./ }));
+    await user.click(screen.getByRole("button", { name: "Talk" }));
+    await user.click(screen.getByRole("button", { name: "Allow listening" }));
+    expect(recs[0]?.start).toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Zen mode" }));
+    expect(document.querySelector('[data-zen="true"]')).not.toBeNull();
+    expect(screen.queryByRole("region", { name: "Voice assistant" })).toBeNull();
+    expect(recs[0]?.stop).toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
   it("applies the chosen theme on the document", async () => {
     const user = userEvent.setup();
     render(<App />);

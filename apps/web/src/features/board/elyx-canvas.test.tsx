@@ -120,6 +120,7 @@ function makeBoard(elyxStatus: ElyxStatus, activeSheet: string = "app"): BoardSt
       pending: null,
       heard: null,
       toggle: vi.fn(),
+      stop: vi.fn(),
       confirm: vi.fn(),
       cancel: vi.fn(),
       hold: vi.fn(),

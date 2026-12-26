@@ -66,7 +66,7 @@ Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygi
 
 ## Voice & Layer Routing
 
-- **Docked `VoiceDock` (`apps/web/src/features/voice/`):** Sits on the board composer with 4 selectable local voice engines (`Browser` Web Speech, `Local SI` Web Worker with Moonshine STT + Kokoro-82M TTS, `Server` OpenAI-compatible audio endpoint, and `Runner` in-process Node endpoints `/runner/voice/*`).
+- **Docked `VoiceDock` (`apps/web/src/features/voice/`):** Sits on the board composer with 4 selectable local voice engines (`Browser` Web Speech, `Local SI` Web Worker with Moonshine STT + Kokoro-82M TTS, `Server` OpenAI-compatible audio endpoint, and `Runner` in-process Node endpoints `/runner/voice/*`). Mute, close, engine switch, consent, and Zen mode tear down every live `MediaStreamTrack` and `SpeechRecognition` session, including captures that finish after `getUserMedia` or engine warmup.
 - **App-wide 3-layer routing:** Route voice or prompts directly to the **Deterministic** (`Rule`), **Decision Model** (`Decide` via `/runner/decide` with A2UI `SurfaceView` rendering), or **Local ACP LLM** (`LLM`) layers, also exposed read-only via WebMCP (`board_route_decision`) and MCP (`route_decision`).
 
 ## Elyx Design & SI Integration

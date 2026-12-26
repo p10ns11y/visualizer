@@ -62,7 +62,7 @@ describe("VoiceDock", () => {
     render(<VoiceDock open onClose={vi.fn()} onSubmit={vi.fn()} />);
 
     expect(screen.getByText(/Browser SpeechRecognition is unavailable here/i)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Use Local AI" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Use Local SI" })).toBeTruthy();
     const mic = screen.getByRole("button", { name: "Mute microphone" });
     expect((mic as HTMLButtonElement).disabled).toBe(true);
 

@@ -43,6 +43,14 @@ stateDiagram-v2
   connecting --> choose: start fails
 ```
 
+## Voice dock capture
+
+`voiceDockMachine` owns mute, consent, loading, and close. Capture itself is a side effect of `(open, state, muted, engine)`:
+
+- `awaitingConsent`, `loading`, muted, closed, or error: no live microphone.
+- A late `getUserMedia` or warmup result is discarded when the generation changed.
+- Zen mode unmounts `BoardDock` / `VoiceDock` and stops both dock capture and `useVoiceCommands`.
+
 ## Command confirm (voice and typed)
 
 ```mermaid
