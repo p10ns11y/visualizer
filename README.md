@@ -26,6 +26,14 @@ The Visualizer is the layer before the build. A person, or an SI agent, sketches
 
 ![Agent connect sidebar (Dark) — harness status, spawn-command preview, and Connect](docs/screenshots/agent-connect-dark-1280.png)
 
+![Settings (Light, 1280 px) — Theme System / Light / Dark and Canvas preset](docs/screenshots/settings-light-1280.png)
+
+![Settings (Dark, 1280 px) — Theme System / Light / Dark and Canvas preset](docs/screenshots/settings-dark-1280.png)
+
+![Settings (Light, 320 px)](docs/screenshots/settings-light-320.png)
+
+![Settings (Dark, 320 px)](docs/screenshots/settings-dark-320.png)
+
 ## Quick Start
 
 ```bash
@@ -47,7 +55,7 @@ Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygi
 
 - **Interactive Docs Hub (GitHub Pages):** Open [p10ns11y.github.io/visualizer](https://p10ns11y.github.io/visualizer/) for all interactive views: [Architecture Map](https://p10ns11y.github.io/visualizer/architecture.html), [Handoff Dataflow](https://p10ns11y.github.io/visualizer/handoff-dataflow.html), [Runner & AG-UI Sequence](https://p10ns11y.github.io/visualizer/runner-sequence.html), [Statechart Lifecycles](https://p10ns11y.github.io/visualizer/statecharts-lifecycle.html), [One-Page Explainer](https://p10ns11y.github.io/visualizer/explainer.html), and the [Guided Story Player](https://p10ns11y.github.io/visualizer/visualizer-story.stage.html). Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the prose summary.
 - **Packages:**
-  - `apps/web` — Thin surfaces (`desktop` / `tablet` / `mobile`), headless flows, `@/ui` design boundary, three dedicated canvases (**Design** via Elyx 2x Retina + Semantic Passport, **System** via Archify-Lite, and **Freehand** via Excalidraw), and `src/archive/`.
+  - `apps/web` — Thin surfaces (`desktop` / `tablet` / `mobile`), headless flows, `@/ui` design boundary, three dedicated canvases (**Design** via Elyx 2x Retina + Semantic Passport, **System** via Archify-Lite, and **Freehand** via Excalidraw), and `src/archive/`. The start screen keeps Excalidraw, Mermaid, and the workspace canvases off the first load; those chunks arrive after a board opens.
   - `packages/sdk` — `boardMachine`, `archify-lite` IR, Adaptate v4 Elyx contracts, `SurfaceCapabilities`, Snapshot v1 with persisted `diagramSpecs` and live `dataModels`, and deterministic handoff SHA-256.
   - `packages/runner` — Local ACP harness coordinator, read-only `@elyx-design/cli` loopback adapter, rule router, and AG-UI SSE stream.
   - `packages/cli` — `visualizer` CLI, loopback server, and stdio MCP server.
@@ -66,7 +74,7 @@ Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygi
 
 ## Voice & Layer Routing
 
-- **Docked `VoiceDock` (`apps/web/src/features/voice/`):** Sits on the board composer with 4 selectable local voice engines (`Browser` Web Speech, `Local SI` Web Worker with Moonshine STT + Kokoro-82M TTS, `Server` OpenAI-compatible audio endpoint, and `Runner` in-process Node endpoints `/runner/voice/*`).
+- **Docked `VoiceDock` (`apps/web/src/features/voice/`):** Sits on the board composer with 4 selectable local voice engines (`Browser` Web Speech, `Local SI` Web Worker with Moonshine STT + Kokoro-82M TTS, `Server` OpenAI-compatible audio endpoint, and `Runner` in-process Node endpoints `/runner/voice/*`). Mute, close, engine switch, consent, and Zen mode tear down every live `MediaStreamTrack` and `SpeechRecognition` session, including captures that finish after `getUserMedia` or engine warmup.
 - **App-wide 3-layer routing:** Route voice or prompts directly to the **Deterministic** (`Rule`), **Decision Model** (`Decide` via `/runner/decide` with A2UI `SurfaceView` rendering), or **Local ACP LLM** (`LLM`) layers, also exposed read-only via WebMCP (`board_route_decision`) and MCP (`route_decision`).
 
 ## Elyx Design & SI Integration

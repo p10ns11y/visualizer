@@ -42,16 +42,16 @@ describe("first paint", () => {
     render(<App />);
     expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
     await user.click(screen.getByRole("button", { name: /Monthbook/ }));
-    await user.click(screen.getByRole("button", { name: "Back to the start" }));
+    await user.click(await screen.findByRole("button", { name: "Back to the start" }));
     expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
     const resume = screen.getByRole("button", { name: /Continue / });
     expect((screen.getByRole("textbox", { name: "Describe the idea" }) as HTMLTextAreaElement).value).toBe("");
     await user.click(resume);
-    expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Back to the start" })).toBeTruthy();
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
     expect(screen.queryByRole("complementary", { name: "Projects" })).toBeNull();
     await user.click(screen.getByRole("button", { name: /Show projects Workspace/ }));
-    const projects = screen.getByRole("complementary", { name: "Projects" });
+    const projects = await screen.findByRole("complementary", { name: "Projects" });
     const open = within(within(projects).getByRole("region", { name: "In progress" })).getAllByRole(
       "button",
     )[0] as HTMLElement;
@@ -174,7 +174,7 @@ describe("first paint", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.click(screen.getByRole("button", { name: /Monthbook/ }));
-    expect(screen.getByRole("textbox", { name: "Tell the board" })).toBeTruthy();
+    expect(await screen.findByRole("textbox", { name: "Tell the board" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Questions" }));
     expect(screen.getByText("5 of 5 answered")).toBeTruthy();
     expect(screen.getByDisplayValue("Just me, planning one month.")).toBeTruthy();
@@ -225,7 +225,7 @@ describe("first paint", () => {
     render(<App />);
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a bakery order web app{Enter}");
     await user.click(screen.getByRole("radio", { name: "Web app" }));
-    expect(screen.getByRole("button", { name: "Add" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Add" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Attach" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Back to the start" }));
@@ -238,19 +238,19 @@ describe("first paint", () => {
     const user = userEvent.setup();
     const first = render(<App />);
     await user.click(screen.getByRole("button", { name: /Kiln & Co\./ }));
-    await user.click(screen.getByRole("button", { name: "System" }));
+    await user.click(await screen.findByRole("button", { name: "System" }));
     expect(screen.getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe("true");
     first.unmount();
 
     const refreshed = render(<App />);
-    expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe("true");
+    expect(await screen.findByRole("button", { name: "Back to the start" })).toBeTruthy();
+    expect((await screen.findByRole("button", { name: "System" })).getAttribute("aria-pressed")).toBe("true");
     refreshed.unmount();
 
     sessionStorage.clear();
     const restarted = render(<App />);
-    expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe("true");
+    expect(await screen.findByRole("button", { name: "Back to the start" })).toBeTruthy();
+    expect((await screen.findByRole("button", { name: "System" })).getAttribute("aria-pressed")).toBe("true");
     await user.click(screen.getByRole("button", { name: "Back to the start" }));
     expect(screen.getByRole("heading", { name: "What are you making?" })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Continue Kiln/ })).toBeTruthy();
@@ -260,8 +260,8 @@ describe("first paint", () => {
     render(<App />);
     expect(screen.getByRole("heading", { name: "What are you making?" })).toBeTruthy();
     await user.click(screen.getByRole("button", { name: /Continue Kiln/ }));
-    expect(screen.getByRole("button", { name: "Back to the start" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "System" }).getAttribute("aria-pressed")).toBe("true");
+    expect(await screen.findByRole("button", { name: "Back to the start" })).toBeTruthy();
+    expect((await screen.findByRole("button", { name: "System" })).getAttribute("aria-pressed")).toBe("true");
   });
 
   it("opens a second worked example on its own board and preview", async () => {
@@ -269,10 +269,10 @@ describe("first paint", () => {
     render(<App />);
     await user.click(screen.getByRole("button", { name: /Kiln & Co\./ }));
     expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).text).toMatch(/Kiln & Co\./);
-    await user.click(screen.getByRole("button", { name: "Back to the start" }));
+    await user.click(await screen.findByRole("button", { name: "Back to the start" }));
     await user.click(screen.getByRole("button", { name: /Monthbook/ }));
     expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).text).toMatch(/Monthbook/);
-    await user.click(screen.getByRole("button", { name: "Preview" }));
+    await user.click(await screen.findByRole("button", { name: "Preview" }));
     expect(screen.getByTitle("Example app preview").getAttribute("src")).toBe("/runner/examples/month?theme=light");
     expect(screen.getByTitle("Example app preview").getAttribute("sandbox")).toBe("allow-scripts");
     expect(screen.getByRole("button", { name: "Preview" }).getAttribute("aria-pressed")).toBe("true");
@@ -375,6 +375,38 @@ describe("first paint", () => {
     expect(screen.getByText("Listening…")).toBeTruthy();
     await user.click(screen.getByRole("button", { name: "Exit Zen mode" }));
     expect(document.querySelector('[data-zen="true"]')).toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("stops dock speech recognition when entering Zen mode", async () => {
+    const recs: Array<{ start: ReturnType<typeof vi.fn>; stop: ReturnType<typeof vi.fn> }> = [];
+    vi.stubGlobal(
+      "SpeechRecognition",
+      class {
+        continuous = false;
+        interimResults = false;
+        lang = "";
+        onresult = null;
+        onspeechstart = null;
+        onend = null;
+        onerror = null;
+        start = vi.fn();
+        stop = vi.fn();
+        constructor() {
+          recs.push(this);
+        }
+      },
+    );
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(screen.getByRole("button", { name: /Kiln & Co\./ }));
+    await user.click(screen.getByRole("button", { name: "Talk" }));
+    await user.click(screen.getByRole("button", { name: "Allow listening" }));
+    expect(recs[0]?.start).toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "Zen mode" }));
+    expect(document.querySelector('[data-zen="true"]')).not.toBeNull();
+    expect(screen.queryByRole("region", { name: "Voice assistant" })).toBeNull();
+    expect(recs[0]?.stop).toHaveBeenCalled();
     vi.unstubAllGlobals();
   });
 

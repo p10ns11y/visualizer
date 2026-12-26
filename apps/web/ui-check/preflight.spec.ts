@@ -128,6 +128,33 @@ for (const theme of THEMES) {
   });
 }
 
+for (const theme of THEMES) {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 320, height: 568 },
+  ] as const) {
+    test(`settings ${theme} ${viewport.width}x${viewport.height} keeps Theme labels and close control readable`, async ({
+      page,
+    }) => {
+      await openRoute(page, { id: "board", path: "/" }, theme, "no-preference", viewport);
+      await page.getByRole("button", { name: "Settings" }).click();
+      const themeGroup = page.getByRole("radiogroup", { name: "Theme" });
+      await expect(themeGroup).toBeVisible();
+      await expect(themeGroup.getByRole("radio", { name: "System" })).toBeVisible();
+      await expect(themeGroup.getByRole("radio", { name: "Dark" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Close" })).toBeVisible();
+      await expectNoHorizontalOverflow(page);
+      await expectWcag(page, "board");
+      if (process.env.UI_SCREENSHOTS) {
+        const dir = process.env.UI_SCREENSHOTS;
+        mkdirSync(dir, { recursive: true });
+        const tag = viewport.width === 1280 ? `${viewport.width}x${viewport.height}` : `${viewport.width}`;
+        await page.screenshot({ path: path.join(dir, `settings-${theme}-${tag}.png`) });
+      }
+    });
+  }
+}
+
 async function openRoute(
   page: Page,
   route: RouteDef,

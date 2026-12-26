@@ -4,6 +4,7 @@
     { "id": "CloseClearsError", "require": "CLOSE from any active state returns to closed" },
     { "id": "CloseClearsTranscript", "require": "CLOSE from any active state clears transcript and interim" },
     { "id": "NoTranscribeWhileClosed", "forbid": "TRANSCRIBE_START while closed" },
-    { "id": "NoListenBeforeConsent", "require": "web-speech OPEN enters awaitingConsent until ACK_CONSENT" }
+    { "id": "NoListenBeforeConsent", "require": "web-speech OPEN enters awaitingConsent until ACK_CONSENT" },
+    { "id": "MuteOnlyWhileListening", "require": "TOGGLE_MUTE is ignored outside listening and speaking" }
   ]
 }

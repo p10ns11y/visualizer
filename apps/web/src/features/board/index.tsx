@@ -48,7 +48,7 @@ import { registerBoardTools } from "@/lib/webmcp";
 import type { FeatureDef } from "@/shell/registry";
 import { Badge, Button, Separator } from "@/ui";
 import { routeOf } from "./BoardBox";
-import { BoardView } from "./BoardView";
+import { BoardSurface } from "./BoardSurface";
 import { boardSessionMachine } from "./boardSessionMachine";
 import { designFaceMachine } from "./designFaceMachine";
 import { diagramCanvasMachine } from "./diagramCanvasMachine";
@@ -276,9 +276,12 @@ export function useBoardSlice() {
     inspector === "questions" ? "questions" : inspector === "agent" || inspector === "agentExpanded" ? "agent" : "none";
   const agentFull = inspector === "agentExpanded";
   const setAgentFull = (v: boolean) => uiActor.current.send({ type: v ? "EXPAND_AGENT" : "SHRINK_AGENT" });
-  const enterZen = () => uiActor.current.send({ type: "ENTER_ZEN" });
+  const enterZen = () => {
+    voice.stop();
+    uiActor.current.send({ type: "ENTER_ZEN" });
+  };
   const exitZen = () => {
-    if (voice.listening) voice.toggle();
+    voice.stop();
     uiActor.current.send({ type: "EXIT_ZEN" });
     window.requestAnimationFrame(() => zenToggleRef.current?.focus());
   };
@@ -703,7 +706,7 @@ export function useBoardSlice() {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape" || addOpen || e.defaultPrevented || hasOpenPopup()) return;
       e.preventDefault();
-      if (zen && voice.listening) voice.toggle();
+      if (zen) voice.stop();
       if (railOpen) {
         try {
           localStorage.setItem(COLLAPSED_KEY, "1");
@@ -947,7 +950,7 @@ export function useBoardSlice() {
         </div>
       );
     },
-    render: (ctx) => <BoardView board={board} shell={ctx} />,
+    render: (ctx) => <BoardSurface board={board} shell={ctx} />,
   };
   return { ...board, state: persisted, commit, projects, openProject, onBoard, feature };
 }

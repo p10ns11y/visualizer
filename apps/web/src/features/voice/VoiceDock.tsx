@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useMachineActor } from "@/lib/actor";
 import { LAYER_OPTIONS, decisionSurfaceOf, evaluateDecision } from "@/lib/layer-router";
+import { registerMicSession, stopAllMicSessions, stopOtherMicSessions } from "@/lib/mic-session";
 import { speechCtor, type SpeechRec } from "@/lib/use-voice";
 import { cn } from "@/lib/utils";
 import {
@@ -94,6 +95,11 @@ export function VoiceDock({
 
   const recRef = useRef<SpeechRec | null>(null);
   const micRef = useRef<MicCaptureHandle | null>(null);
+  const captureSeqRef = useRef(0);
+  const captureAbortRef = useRef<AbortController | null>(null);
+  const unregisterMicRef = useRef<(() => void) | null>(null);
+  const openRef = useRef(open);
+  openRef.current = open;
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const onSubmitRef = useRef(onSubmit);
@@ -121,22 +127,57 @@ export function VoiceDock({
     saveVoiceSettings(settings);
   }, [settings]);
 
+  const captureWanted = useCallback(() => {
+    const snapshot = actor.current.getSnapshot();
+    if (!openRef.current) return false;
+    if (snapshot.context.muted) return false;
+    if (snapshot.matches("closed") || snapshot.matches("awaitingConsent")) return false;
+    if (snapshot.matches("loading") || snapshot.matches("transcribing") || snapshot.matches("error")) return false;
+    if (snapshot.context.engine === "web-speech" && !snapshot.context.consentAcked) return false;
+    return snapshot.matches("listening") || snapshot.matches("speaking");
+  }, [actor]);
+
   const stopCapture = useCallback(() => {
-    recRef.current?.stop();
+    captureSeqRef.current += 1;
+    captureAbortRef.current?.abort();
+    captureAbortRef.current = null;
+    const rec = recRef.current;
     recRef.current = null;
+    if (rec) {
+      rec.onend = null;
+      rec.onresult = null;
+      rec.onerror = null;
+      try {
+        rec.stop();
+      } catch {
+        // Recognition may already have ended.
+      }
+    }
+    micRef.current?.setEnabled(false);
     micRef.current?.cancel();
     micRef.current = null;
+    unregisterMicRef.current?.();
+    unregisterMicRef.current = null;
   }, []);
 
   const startCaptureFor = useCallback(
     async (engineId: VoiceEngineId) => {
+      if (!captureWanted()) return;
       stopCapture();
+      const seq = captureSeqRef.current;
+      const abort = new AbortController();
+      captureAbortRef.current = abort;
+      stopOtherMicSessions();
+      unregisterMicRef.current = registerMicSession(stopCapture);
+
+      const stale = () => seq !== captureSeqRef.current || abort.signal.aborted || !captureWanted();
+
       if (engineId === "web-speech") {
         const Ctor = speechCtor();
         if (!Ctor) {
           actor.current.send({
             type: "FAIL",
-            message: "Browser SpeechRecognition is unavailable here. Switch to Local AI, Server, or Runner.",
+            message: "Browser SpeechRecognition is unavailable here. Switch to Local SI, Server, or Runner.",
           });
           return;
         }
@@ -146,6 +187,7 @@ export function VoiceDock({
         rec.interimResults = true;
         rec.lang = navigator.language || "en-US";
         rec.onresult = (event) => {
+          if (stale() || recRef.current !== rec) return;
           let interim = "";
           for (let i = event.resultIndex; i < event.results.length; i++) {
             const row = event.results[i];
@@ -168,7 +210,22 @@ export function VoiceDock({
           if (e.error === "aborted" || e.error === "no-speech") return;
           actor.current.send({ type: "FAIL", message: `Microphone error: ${e.error}` });
         };
+        rec.onend = () => {
+          if (recRef.current !== rec) return;
+          recRef.current = null;
+          if (!stale()) void startCaptureFor(engineId);
+        };
         recRef.current = rec;
+        if (stale()) {
+          rec.onend = null;
+          try {
+            rec.stop();
+          } catch {
+            // Recognition never started.
+          }
+          recRef.current = null;
+          return;
+        }
         try {
           rec.start();
         } catch (err) {
@@ -181,65 +238,108 @@ export function VoiceDock({
       }
 
       try {
-        micRef.current = await startMicCapture((bars) => setLevels(bars));
+        const handle = await startMicCapture((bars) => setLevels(bars), abort.signal);
+        if (stale()) {
+          handle.cancel();
+          return;
+        }
+        micRef.current = handle;
       } catch (err) {
+        if (stale() || (err instanceof DOMException && err.name === "AbortError")) return;
         actor.current.send({
           type: "FAIL",
           message: err instanceof Error ? err.message : "Microphone access failed.",
         });
       }
     },
-    [actor, stopCapture],
+    [actor, captureWanted, stopCapture],
   );
 
-  const activateEngine = useCallback(
-    async (engineId: VoiceEngineId) => {
-      const engine = engines[engineId];
-      if (engine.warmup) {
-        actor.current.send({ type: "SET_ENGINE", engine: engineId, needsLoad: true });
-        try {
-          await engine.warmup((progress, statusText) => {
-            actor.current.send({ type: "LOAD_PROGRESS", progress, statusText });
-          });
-          actor.current.send({ type: "LOAD_READY" });
-        } catch (err) {
-          actor.current.send({
-            type: "FAIL",
-            message: err instanceof Error ? err.message : `Could not initialize ${engineId}.`,
-          });
-          return;
-        }
-      } else {
-        actor.current.send({ type: "SET_ENGINE", engine: engineId, needsLoad: false });
-      }
-      await startCaptureFor(engineId);
-    },
-    [actor, engines, startCaptureFor],
-  );
+  const muted = snap.context.muted;
+  const activeEngineId = snap.context.engine;
+  const shouldCapture =
+    open &&
+    !muted &&
+    (snap.matches("listening") || snap.matches("speaking")) &&
+    (activeEngineId !== "web-speech" || snap.context.consentAcked);
 
   useEffect(() => {
     if (!open) {
       stopCapture();
+      stopAllMicSessions();
       engines[settingsRef.current.engine]?.stop();
       if (!actor.current.getSnapshot().matches("closed")) {
         actor.current.send({ type: "CLEAR_TRANSCRIPT" });
         actor.current.send({ type: "CLOSE" });
       }
       setDecisionSurface(undefined);
-      return;
+      return () => {
+        stopCapture();
+        stopAllMicSessions();
+      };
     }
     const id = settingsRef.current.engine;
     const needsLoad = Boolean(engines[id].warmup);
     actor.current.send({ type: "OPEN", engine: id, needsLoad });
     actor.current.send({ type: "SET_RATE", rate: settingsRef.current.rate });
     actor.current.send({ type: "SET_ROUTE_LAYER", routeLayer: settingsRef.current.routeLayer });
-    if (id === "web-speech" && isSpeechRecognitionSupported()) return;
-    void activateEngine(id);
+    if (id === "web-speech" && !isSpeechRecognitionSupported()) {
+      actor.current.send({
+        type: "FAIL",
+        message: "Browser SpeechRecognition is unavailable here. Switch to Local SI, Server, or Runner.",
+      });
+    }
     return () => {
       stopCapture();
+      stopAllMicSessions();
       engines[settingsRef.current.engine]?.stop();
     };
-  }, [open, actor, activateEngine, engines, stopCapture]);
+  }, [open, actor, engines, stopCapture]);
+
+  const loading = snap.matches("loading");
+  const loadingEngineId = snap.context.engine;
+
+  useEffect(() => {
+    if (!open || !loading) return;
+    const engine = engines[loadingEngineId];
+    if (!engine.warmup) return;
+    let cancelled = false;
+    void engine
+      .warmup((progress, statusText) => {
+        if (cancelled || !openRef.current) return;
+        actor.current.send({ type: "LOAD_PROGRESS", progress, statusText });
+      })
+      .then(() => {
+        if (cancelled || !openRef.current) return;
+        const current = actor.current.getSnapshot();
+        if (!current.matches("loading") || current.context.engine !== loadingEngineId) return;
+        actor.current.send({ type: "LOAD_READY" });
+      })
+      .catch((err: unknown) => {
+        if (cancelled || !openRef.current) return;
+        actor.current.send({
+          type: "FAIL",
+          message: err instanceof Error ? err.message : `Could not initialize ${loadingEngineId}.`,
+        });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, loading, loadingEngineId, engines, actor]);
+
+  useEffect(() => {
+    if (!shouldCapture) {
+      stopCapture();
+      if (!open || muted) stopAllMicSessions();
+      return () => {
+        stopCapture();
+      };
+    }
+    void startCaptureFor(actor.current.getSnapshot().context.engine);
+    return () => {
+      stopCapture();
+    };
+  }, [open, shouldCapture, muted, activeEngineId, startCaptureFor, stopCapture, actor]);
 
   useEffect(() => {
     if (!open) return;
@@ -272,19 +372,8 @@ export function VoiceDock({
 
   if (!open) return null;
 
-  const {
-    expanded,
-    muted,
-    ttsEnabled,
-    rate,
-    engine: activeEngineId,
-    routeLayer,
-    transcript,
-    interim,
-    statusText,
-    progress,
-    errorMessage,
-  } = snap.context;
+  const { expanded, ttsEnabled, rate, routeLayer, transcript, interim, statusText, progress, errorMessage } =
+    snap.context;
   const activeMeta = VOICE_ENGINES.find((e) => e.id === activeEngineId) ?? VOICE_ENGINES[0];
   const isListening = snap.matches("listening") && !muted;
   const isSpeaking = snap.matches("speaking");
@@ -310,8 +399,6 @@ export function VoiceDock({
         actor.current.send({ type: "TRANSCRIPT_READY", text });
         if (!text) {
           actor.current.send({ type: "FAIL", message: "No speech detected in clip. Try again." });
-        } else {
-          void startCaptureFor(activeEngineId);
         }
       } catch (err) {
         actor.current.send({
@@ -322,11 +409,6 @@ export function VoiceDock({
       return;
     }
     actor.current.send({ type: "TOGGLE_MUTE" });
-    if (muted) {
-      void startCaptureFor(activeEngineId);
-    } else {
-      stopCapture();
-    }
   }
 
   async function handleSend() {
@@ -477,13 +559,17 @@ export function VoiceDock({
                   onChange={(next) => {
                     const id = next as VoiceEngineId;
                     patchSettings({ engine: id });
-                    void activateEngine(id);
+                    actor.current.send({
+                      type: "SET_ENGINE",
+                      engine: id,
+                      needsLoad: Boolean(engines[id].warmup),
+                    });
                   }}
                   className="w-full"
                 />
                 <p className="text-xs text-muted-foreground">
                   {activeEngineId === "web-speech" && !speechSupported
-                    ? "Browser SpeechRecognition is unavailable here. Choose Local AI, Server, or Runner."
+                    ? "Browser SpeechRecognition is unavailable here. Choose Local SI, Server, or Runner."
                     : activeMeta.detail}
                 </p>
               </div>
@@ -579,7 +665,6 @@ export function VoiceDock({
             type="button"
             onClick={() => {
               actor.current.send({ type: "ACK_CONSENT" });
-              void activateEngine(activeEngineId);
             }}
           >
             Allow listening
@@ -601,10 +686,10 @@ export function VoiceDock({
               type="button"
               onClick={() => {
                 patchSettings({ engine: "browser-local" });
-                void activateEngine("browser-local");
+                actor.current.send({ type: "SET_ENGINE", engine: "browser-local", needsLoad: true });
               }}
             >
-              Use Local AI
+              Use Local SI
             </Button>
           ) : null}
         </div>
@@ -623,8 +708,6 @@ export function VoiceDock({
                     type="button"
                     onClick={() => {
                       actor.current.send({ type: "RETRY" });
-                      if (activeEngineId === "web-speech" && !actor.current.getSnapshot().context.consentAcked) return;
-                      void startCaptureFor(activeEngineId);
                     }}
                   >
                     Retry
@@ -636,10 +719,10 @@ export function VoiceDock({
                       type="button"
                       onClick={() => {
                         patchSettings({ engine: "browser-local" });
-                        void activateEngine("browser-local");
+                        actor.current.send({ type: "SET_ENGINE", engine: "browser-local", needsLoad: true });
                       }}
                     >
-                      Use Local AI
+                      Use Local SI
                     </Button>
                   ) : null}
                   {activeEngineId !== "web-speech" && speechSupported ? (
@@ -649,7 +732,11 @@ export function VoiceDock({
                       type="button"
                       onClick={() => {
                         patchSettings({ engine: "web-speech" });
-                        void activateEngine("web-speech");
+                        actor.current.send({
+                          type: "SET_ENGINE",
+                          engine: "web-speech",
+                          needsLoad: false,
+                        });
                       }}
                     >
                       Use Browser

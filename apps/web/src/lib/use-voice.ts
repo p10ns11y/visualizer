@@ -8,6 +8,7 @@ import {
   type VoiceState,
 } from "@p10ns11y/sdk";
 import { useEffect, useRef, useState } from "react";
+import { registerMicSession, stopOtherMicSessions } from "@/lib/mic-session";
 
 export type SpeechRec = {
   continuous: boolean;
@@ -54,6 +55,7 @@ export type VoiceCommands = {
   listening: boolean;
   pending: boolean;
   toggle: () => void;
+  stop: () => void;
   recognises: (text: string, base?: Snapshot) => boolean;
   run: (text: string, base?: Snapshot) => void;
   hold: (call: OpCall) => void;
@@ -66,9 +68,29 @@ export function useVoiceCommands(opts: Options): VoiceCommands {
   const [listening, setListening] = useState(false);
   const rec = useRef<SpeechRec | null>(null);
   const hearing = useRef(false);
+  const unregisterMic = useRef<(() => void) | null>(null);
   const latest = useRef({ ...opts, voice });
   latest.current = { ...opts, voice };
   const own = useRef<Snapshot>(opts.state);
+
+  function stopListening() {
+    const current = rec.current;
+    rec.current = null;
+    hearing.current = false;
+    unregisterMic.current?.();
+    unregisterMic.current = null;
+    if (current) {
+      current.onend = null;
+      current.onresult = null;
+      current.onerror = null;
+      try {
+        current.stop();
+      } catch {
+        // Recognition may already have ended.
+      }
+    }
+    setListening(false);
+  }
 
   useEffect(() => {
     if (opts.state === own.current) return;
@@ -76,7 +98,7 @@ export function useVoiceCommands(opts: Options): VoiceCommands {
     if (latest.current.voice.pending) setVoice({});
   }, [opts.state]);
 
-  useEffect(() => () => rec.current?.stop(), []);
+  useEffect(() => () => stopListening(), []);
 
   function run(text: string, _base?: Snapshot) {
     const cur = latest.current;
@@ -111,9 +133,13 @@ export function useVoiceCommands(opts: Options): VoiceCommands {
   }
 
   function toggle() {
-    if (listening) return rec.current?.stop();
+    if (listening) {
+      stopListening();
+      return;
+    }
     const Ctor = speechCtor();
     if (!Ctor) return;
+    stopOtherMicSessions();
     const next = new Ctor();
     next.continuous = true;
     next.interimResults = false;
@@ -126,12 +152,17 @@ export function useVoiceCommands(opts: Options): VoiceCommands {
       }
     };
     next.onend = () => {
+      if (rec.current !== next) return;
+      rec.current = null;
       hearing.current = false;
+      unregisterMic.current?.();
+      unregisterMic.current = null;
       setListening(false);
     };
     next.onerror = (e) =>
       latest.current.onSay(e.error === "not-allowed" ? "Microphone access was not allowed." : "Listening stopped.");
     rec.current = next;
+    unregisterMic.current = registerMicSession(stopListening);
     next.start();
     hearing.current = true;
     setListening(true);
@@ -145,6 +176,7 @@ export function useVoiceCommands(opts: Options): VoiceCommands {
     listening,
     pending: voice.pending !== undefined,
     toggle,
+    stop: stopListening,
     recognises,
     run,
     hold,

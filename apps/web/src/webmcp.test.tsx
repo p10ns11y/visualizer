@@ -253,7 +253,7 @@ describe("WebMCP in the app", () => {
     const run = (name: string, input: unknown = {}) => tool(registered, name).execute(input);
 
     await act(() => run("board_sheet_add", { text: "Totals at the top" }));
-    expect(screen.getByText("Browser agent: Note added to App: Totals at the top.")).toBeTruthy();
+    expect(await screen.findByText("Browser agent: Note added to App: Totals at the top.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
 
     await act(() => run("board_review"));

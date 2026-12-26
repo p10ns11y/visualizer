@@ -50,14 +50,40 @@ export function downsampleTo16k(input: Float32Array, sourceRate: number): Float3
 export type MicCaptureHandle = {
   stop: () => AudioClip;
   cancel: () => void;
+  setEnabled: (enabled: boolean) => void;
 };
 
-export async function startMicCapture(onLevels?: (bars: [number, number, number]) => void): Promise<MicCaptureHandle> {
+function stopTracks(stream: MediaStream): void {
+  for (const track of stream.getTracks()) {
+    track.enabled = false;
+    track.stop();
+  }
+}
+
+function abortError(): DOMException {
+  return new DOMException("The microphone request was cancelled.", "AbortError");
+}
+
+export async function startMicCapture(
+  onLevels?: (bars: [number, number, number]) => void,
+  signal?: AbortSignal,
+): Promise<MicCaptureHandle> {
   if (typeof navigator === "undefined" || !navigator.mediaDevices?.getUserMedia) {
     throw new Error("Microphone capture is not available in this browser.");
   }
+  if (signal?.aborted) throw abortError();
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-  const ctx = new AudioContext();
+  if (signal?.aborted) {
+    stopTracks(stream);
+    throw abortError();
+  }
+  let ctx: AudioContext;
+  try {
+    ctx = new AudioContext();
+  } catch (err) {
+    stopTracks(stream);
+    throw err;
+  }
   const source = ctx.createMediaStreamSource(stream);
   const analyser = ctx.createAnalyser();
   analyser.fftSize = 64;
@@ -93,12 +119,19 @@ export async function startMicCapture(onLevels?: (bars: [number, number, number]
     if (rafId) window.cancelAnimationFrame(rafId);
     processor.disconnect();
     source.disconnect();
-    for (const track of stream.getTracks()) track.stop();
+    stopTracks(stream);
     void ctx.close();
   };
 
+  const onAbort = () => {
+    cleanup();
+    chunks.length = 0;
+  };
+  signal?.addEventListener("abort", onAbort, { once: true });
+
   return {
     stop() {
+      signal?.removeEventListener("abort", onAbort);
       const sampleRate = ctx.sampleRate || 48_000;
       cleanup();
       const total = chunks.reduce((acc, c) => acc + c.length, 0);
@@ -112,8 +145,13 @@ export async function startMicCapture(onLevels?: (bars: [number, number, number]
       return { samples, sampleRate: 16_000, wav: encodeWavBlob(samples, 16_000) };
     },
     cancel() {
+      signal?.removeEventListener("abort", onAbort);
       cleanup();
       chunks.length = 0;
+    },
+    setEnabled(enabled: boolean) {
+      if (!active) return;
+      for (const track of stream.getTracks()) track.enabled = enabled;
     },
   };
 }
