@@ -2,7 +2,12 @@ import { convertToExcalidrawElements, Excalidraw } from "@excalidraw/excalidraw"
 import "@excalidraw/excalidraw/index.css";
 import type { ExcalidrawElementSkeleton } from "@excalidraw/excalidraw/data/transform";
 import type { FileId } from "@excalidraw/excalidraw/element/types";
-import type { BinaryFiles, ExcalidrawImperativeAPI, NormalizedZoomValue } from "@excalidraw/excalidraw/types";
+import type {
+  BinaryFileData,
+  BinaryFiles,
+  ExcalidrawImperativeAPI,
+  NormalizedZoomValue,
+} from "@excalidraw/excalidraw/types";
 import { validateArchifyLiteSpec, type ArchifyLiteSpec, type BoardFile, type SheetItem } from "@p10ns11y/sdk";
 import { FrameIcon, ImageIcon, PointerIcon, WorkflowIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
@@ -51,6 +56,15 @@ function toSkeleton(s: Skeleton, ink: string): ExcalidrawElementSkeleton {
     roughness: 0,
     ...(s.label ? { label: { text: s.label, fontSize: 22, fontFamily: 2 } } : {}),
   };
+}
+
+function binaryFilesOf(files: Record<string, BoardFile>): BinaryFileData[] {
+  return Object.entries(files).map(([id, file]) => ({
+    id: id as FileId,
+    mimeType: file.mimeType as BinaryFileData["mimeType"],
+    dataURL: file.dataURL as BinaryFileData["dataURL"],
+    created: Date.now(),
+  }));
 }
 
 function parseExcalidrawDrop(
@@ -148,6 +162,7 @@ export function CanvasPane({
   const canvasRev = useRef(revision);
   const applying = useRef(false);
   const localEcho = useRef(false);
+  const pendingImage = useRef<string | null>(null);
   const initialFiles: BinaryFiles = Object.fromEntries(
     Object.entries(files).map(([id, f]) => [
       id,
@@ -219,6 +234,13 @@ export function CanvasPane({
     applying.current = false;
   }, [revision, elements, items, sheet]);
 
+  useEffect(() => {
+    const canvas = api.current;
+    if (!canvas) return;
+    const next = binaryFilesOf(files);
+    if (next.length) canvas.addFiles(next);
+  }, [files]);
+
   const handleDropFiles = async (fileList: FileList) => {
     const dropped = Array.from(fileList);
     if (!dropped.length) return;
@@ -233,7 +255,9 @@ export function CanvasPane({
         const fileId = `svg-${crypto.randomUUID().slice(0, 8)}`;
         const dataURL = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(text)}`;
         known.current.add(fileId);
-        onFiles?.({ [fileId]: { mimeType: "image/svg+xml", dataURL } });
+        const svgFile = { mimeType: "image/svg+xml", dataURL };
+        onFiles?.({ [fileId]: svgFile });
+        api.current?.addFiles(binaryFilesOf({ [fileId]: svgFile }));
         const nextItems: SheetItem[] = [
           ...currentSheetItems,
           { id: `img-${fileId}`, sheet, kind: "image", file: fileId, x: 80, y: 80, w: 480, h: 320 },
@@ -269,6 +293,7 @@ export function CanvasPane({
               if (Object.keys(imported.files).length > 0) {
                 for (const id of Object.keys(imported.files)) known.current.add(id);
                 onFiles?.(imported.files);
+                api.current?.addFiles(binaryFilesOf(imported.files));
               }
               onItems([...currentSheetItems, ...imported.items]);
               onStatus?.(`Imported ${imported.items.length} elements from ${file.name}.`);
@@ -351,6 +376,8 @@ export function CanvasPane({
           }}
           excalidrawAPI={(canvas) => {
             api.current = canvas;
+            const seeded = binaryFilesOf(files);
+            if (seeded.length) canvas.addFiles(seeded);
             const fit = () => {
               const content = canvas.getSceneElements().filter((e) => !e.isDeleted);
               if (!content.length) return;
@@ -393,7 +420,19 @@ export function CanvasPane({
                 }
               }
             }
-            if (Object.keys(fresh).length) onFiles?.(fresh);
+            if (Object.keys(fresh).length) {
+              onFiles?.(fresh);
+              api.current?.addFiles(binaryFilesOf(fresh));
+            }
+            const pendingId = appState.pendingImageElementId ?? null;
+            if (pendingId) {
+              pendingImage.current = pendingId;
+              return;
+            }
+            if (pendingImage.current) {
+              pendingImage.current = null;
+              api.current?.setActiveTool({ type: "selection" });
+            }
             const ids = Object.keys(appState.selectedElementIds ?? {})
               .filter((id) => appState.selectedElementIds[id])
               .sort();

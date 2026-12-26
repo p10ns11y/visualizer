@@ -273,6 +273,7 @@ export function BoardView({
               spec={board.diagramSpecs[state.activeSheet]}
               prompt={state.text}
               appType={state.type}
+              appearance={shell.appearance}
               sheetId={state.activeSheet}
               diagramActor={board.diagramActor}
               editMode={isEditMode}

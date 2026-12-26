@@ -413,13 +413,15 @@ describe("WebMCP in the app", () => {
 
     const webmcpHandoff = ((await run("board_handoff")) as { handoff: Handoff }).handoff;
     expect(webmcpHandoff.text).toBe("a team inbox saas");
-    const { system: uiSystem, ...uiRest } = uiHandoff;
-    const { system: webmcpSystem, ...webmcpRest } = webmcpHandoff;
+    const { system: uiSystem, systemMermaid: uiMermaid, ...uiRest } = uiHandoff;
+    const { system: webmcpSystem, systemMermaid: webmcpMermaid, ...webmcpRest } = webmcpHandoff;
     expect(uiSystem).toBeTruthy();
+    expect(uiMermaid).toContain("flowchart");
     expect(webmcpSystem).toBeUndefined();
+    expect(webmcpMermaid).toBeUndefined();
     expect(await sha256Hex(canonical(webmcpRest))).toBe(await sha256Hex(canonical(uiRest)));
     expect(await sha256Hex(hashMaterial(webmcpHandoff))).toBe(
-      await sha256Hex(hashMaterial({ ...uiHandoff, system: undefined })),
+      await sha256Hex(hashMaterial({ ...uiHandoff, system: undefined, systemMermaid: undefined })),
     );
   });
 });

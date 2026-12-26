@@ -1,4 +1,4 @@
-import type { ArchifyLiteSpec } from "./archify-lite";
+import { specToMermaid, type ArchifyLiteSpec } from "./archify-lite";
 import type { Attachment, SheetItem, Snapshot } from "./types";
 
 export type HandoffSheet = {
@@ -24,6 +24,7 @@ export type Handoff = {
   text?: string;
   attachments?: HandoffAttachment[];
   system?: ArchifyLiteSpec;
+  systemMermaid?: string;
   elyx?: HandoffElyx;
 };
 
@@ -154,7 +155,10 @@ export function exportHandoff(state: Snapshot, open: string[], extras?: HandoffE
     );
   if (attachments.length > 0) handoff.attachments = attachments;
   const system = extras?.system ?? state.diagramSpecs?.system;
-  if (system) handoff.system = system;
+  if (system) {
+    handoff.system = system;
+    handoff.systemMermaid = specToMermaid(system);
+  }
   const elyxFile = extras?.elyx?.file.trim();
   if (elyxFile) {
     const ref = extras?.elyx?.ref?.trim();

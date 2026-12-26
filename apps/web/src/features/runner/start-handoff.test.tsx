@@ -27,6 +27,23 @@ describe("useRunnerSlice start extras", () => {
     expect(startHandoffExtras(emptySnapshot()).elyx).toBeUndefined();
   });
 
+  it("includes the system spec in start-flow extras so the handoff can carry Mermaid", () => {
+    const extras = startHandoffExtras({
+      ...emptySnapshot(),
+      diagramSpecs: {
+        system: {
+          version: 1,
+          id: "system-board",
+          title: "Orders",
+          type: "architecture",
+          nodes: [{ id: "web", label: "Web", role: "frontend" }],
+          edges: [],
+        },
+      },
+    });
+    expect(extras.system?.title).toBe("Orders");
+  });
+
   it("reaches useRunnerSlice with the active elyx ref when the Start harness opens", async () => {
     const ctx = {
       state: emptySnapshot(),
@@ -46,5 +63,37 @@ describe("useRunnerSlice start extras", () => {
     const handoff = await screen.findByTestId("handoff");
     expect(handoff.textContent).toContain("design/screens/landing.elyx");
     expect(handoff.textContent).toContain("hero");
+  });
+
+  it("puts system Mermaid into the Start harness handoff JSON", async () => {
+    const ctx = {
+      state: {
+        ...emptySnapshot(),
+        diagramSpecs: {
+          system: {
+            version: 1,
+            id: "system-board",
+            title: "Orders",
+            type: "architecture",
+            nodes: [{ id: "web", label: "Web", role: "frontend" }],
+            edges: [],
+          },
+        },
+      },
+      commit: vi.fn(),
+      commitDataModel: vi.fn(),
+      projects: [],
+      openProject: vi.fn(),
+      onBoard: vi.fn(),
+      role: "desktop",
+      appearance: "light",
+      openHarness: vi.fn(),
+      renderAgent: () => null,
+    } satisfies AppContext;
+
+    render(<Harness ctx={ctx} />);
+    const handoff = await screen.findByTestId("handoff");
+    expect(handoff.textContent).toContain("systemMermaid");
+    expect(handoff.textContent).toContain("flowchart LR");
   });
 });

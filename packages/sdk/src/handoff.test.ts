@@ -228,6 +228,8 @@ describe("handoff", () => {
       { name: "notes.md", type: "text/markdown", size: 12 },
     ]);
     expect(first.system?.title).toBe("Orders");
+    expect(first.systemMermaid).toContain("flowchart LR");
+    expect(first.systemMermaid).toContain('web["Web"]');
     expect(first.elyx).toEqual({ file: "design/screens/landing.elyx", ref: "hero" });
     expect(exportHandoff({ ...emptySnapshot(), text: "   " }, []).text).toBeUndefined();
   });

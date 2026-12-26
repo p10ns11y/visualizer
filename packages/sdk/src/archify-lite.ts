@@ -1,3 +1,4 @@
+import { archifySvgTokens, type ArchifyAppearance, type ArchifySvgTokens } from "./archify-tokens";
 import type { AppType } from "./catalog";
 import type { SheetItem } from "./types";
 
@@ -132,7 +133,12 @@ export type ArchifySvgOptions = {
   className?: string;
   width?: number;
   height?: number;
+  appearance?: ArchifyAppearance;
+  standalone?: boolean;
+  tokens?: Partial<ArchifySvgTokens> & { roles?: Partial<ArchifySvgTokens["roles"]> };
 };
+
+export { archifySvgTokens, type ArchifyAppearance, type ArchifySvgTokens };
 
 export type RouteProbeResult = {
   found: boolean;
@@ -911,7 +917,22 @@ const ROLE_FALLBACKS: Record<ArchifyRole, RolePalette> = {
   external: { fill: "#e4dccf", stroke: "#5e574c", cardFill: "rgba(228, 220, 207, 0.36)" },
 };
 
-function roleCssVars(role: ArchifyRole): RolePalette {
+function mergeSvgTokens(
+  preset: ArchifyPreset,
+  appearance: ArchifyAppearance,
+  tokens?: ArchifySvgOptions["tokens"],
+): ArchifySvgTokens {
+  const base = archifySvgTokens(preset, appearance);
+  if (!tokens) return base;
+  return {
+    ...base,
+    ...tokens,
+    roles: { ...base.roles, ...tokens.roles },
+  };
+}
+
+function roleCssVars(role: ArchifyRole, tokens?: ArchifySvgTokens): RolePalette {
+  if (tokens) return tokens.roles[role];
   const fb = ROLE_FALLBACKS[role];
   return {
     fill: `var(--diagram-${role}-fill, ${fb.fill})`,
@@ -920,32 +941,35 @@ function roleCssVars(role: ArchifyRole): RolePalette {
   };
 }
 
-function edgeStyle(kind: ArchifyEdgeKind): { stroke: string; dash: string; width: number; marker: string } {
+function edgeStyle(
+  kind: ArchifyEdgeKind,
+  tokens?: ArchifySvgTokens,
+): { stroke: string; dash: string; width: number; marker: string } {
   switch (kind) {
     case "emphasis":
       return {
-        stroke: "var(--diagram-arrow-emphasis, #0f5c50)",
+        stroke: tokens?.arrowEmphasis ?? "var(--diagram-arrow-emphasis, #0f5c50)",
         dash: "",
         width: 2.2,
         marker: "archify-arrow-emphasis",
       };
     case "security":
       return {
-        stroke: "var(--diagram-arrow-security, #6e3336)",
+        stroke: tokens?.arrowSecurity ?? "var(--diagram-arrow-security, #6e3336)",
         dash: "6 3",
         width: 1.9,
         marker: "archify-arrow-security",
       };
     case "dashed":
       return {
-        stroke: "var(--diagram-arrow-dashed, #7e756a)",
+        stroke: tokens?.arrowDashed ?? "var(--diagram-arrow-dashed, #7e756a)",
         dash: "5 5",
         width: 1.5,
         marker: "archify-arrow-dashed",
       };
     case "return":
       return {
-        stroke: "var(--diagram-arrow-dashed, #7e756a)",
+        stroke: tokens?.arrowDashed ?? "var(--diagram-arrow-dashed, #7e756a)",
         dash: "3 4",
         width: 1.5,
         marker: "archify-arrow-dashed",
@@ -953,7 +977,7 @@ function edgeStyle(kind: ArchifyEdgeKind): { stroke: string; dash: string; width
     case "normal":
     default:
       return {
-        stroke: "var(--diagram-arrow, #5e574c)",
+        stroke: tokens?.arrow ?? "var(--diagram-arrow, #5e574c)",
         dash: "",
         width: 1.6,
         marker: "archify-arrow-normal",
@@ -1006,23 +1030,38 @@ function presetVisuals(preset: ArchifyPreset): {
 export function projectToSvg(spec: ArchifyLiteSpec, options?: ArchifySvgOptions): string {
   const layout = layoutArchifyLite(spec);
   const preset: ArchifyPreset = options?.preset ?? spec.preset ?? "editorial";
+  const appearance: ArchifyAppearance = options?.appearance ?? "light";
+  const tokens =
+    options?.standalone || options?.tokens ? mergeSvgTokens(preset, appearance, options?.tokens) : undefined;
   const visuals = presetVisuals(preset);
   const includeTitle = options?.includeTitle !== false;
   const width = options?.width ?? layout.width;
   const height = options?.height ?? layout.height;
   const classAttr = options?.className ? ` class="${escapeXml(options.className)}"` : "";
+  const mask = tokens?.mask ?? "var(--diagram-mask, #fff9f0)";
+  const laneFill = tokens?.laneFill ?? "var(--diagram-lane-fill, #f6f0e5)";
+  const laneStroke = tokens?.laneStroke ?? "var(--diagram-lane-stroke, #e3d9c9)";
+  const foreground = tokens?.foreground ?? "var(--foreground, #1f1b16)";
+  const muted = tokens?.mutedForeground ?? "var(--muted-foreground, #5e574c)";
+  const arrow = tokens?.arrow ?? "var(--diagram-arrow, #5e574c)";
+  const arrowEmphasis = tokens?.arrowEmphasis ?? "var(--diagram-arrow-emphasis, #0f5c50)";
+  const arrowSecurity = tokens?.arrowSecurity ?? "var(--diagram-arrow-security, #6e3336)";
+  const arrowDashed = tokens?.arrowDashed ?? "var(--diagram-arrow-dashed, #7e756a)";
 
   const parts: string[] = [];
   parts.push(
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${layout.width} ${layout.height}" width="${width}" height="${height}" role="img" aria-label="${escapeXml(spec.title)}" data-archify-id="${escapeXml(spec.id)}" data-archify-type="${escapeXml(spec.type)}" data-archify-preset="${escapeXml(preset)}"${classAttr}>`,
   );
+  parts.push(
+    `<metadata>${escapeXml(JSON.stringify({ id: spec.id, title: spec.title, type: spec.type, preset, appearance }))}</metadata>`,
+  );
 
   parts.push("<defs>");
   const markerDefs: Array<{ id: string; color: string }> = [
-    { id: "archify-arrow-normal", color: "var(--diagram-arrow, #5e574c)" },
-    { id: "archify-arrow-emphasis", color: "var(--diagram-arrow-emphasis, #0f5c50)" },
-    { id: "archify-arrow-security", color: "var(--diagram-arrow-security, #6e3336)" },
-    { id: "archify-arrow-dashed", color: "var(--diagram-arrow-dashed, #7e756a)" },
+    { id: "archify-arrow-normal", color: arrow },
+    { id: "archify-arrow-emphasis", color: arrowEmphasis },
+    { id: "archify-arrow-security", color: arrowSecurity },
+    { id: "archify-arrow-dashed", color: arrowDashed },
   ];
   for (const m of markerDefs) {
     parts.push(
@@ -1031,19 +1070,16 @@ export function projectToSvg(spec: ArchifyLiteSpec, options?: ArchifySvgOptions)
   }
   if (visuals.bgPattern === "blueprint") {
     parts.push(
-      '<pattern id="archify-blueprint-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="var(--diagram-lane-stroke, #e3d9c9)" stroke-width="0.6" opacity="0.5"/></pattern>',
+      `<pattern id="archify-blueprint-grid" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 24 0 L 0 0 0 24" fill="none" stroke="${laneStroke}" stroke-width="0.6" opacity="0.5"/></pattern>`,
     );
   } else if (visuals.bgPattern === "notebook") {
     parts.push(
-      '<pattern id="archify-notebook-rules" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 0 23.5 L 24 23.5" fill="none" stroke="var(--diagram-lane-stroke, #e3d9c9)" stroke-width="0.7" opacity="0.55"/></pattern>',
+      `<pattern id="archify-notebook-rules" width="24" height="24" patternUnits="userSpaceOnUse"><path d="M 0 23.5 L 24 23.5" fill="none" stroke="${laneStroke}" stroke-width="0.7" opacity="0.55"/></pattern>`,
     );
   }
   parts.push("</defs>");
 
-  // Background mask
-  parts.push(
-    `<rect x="0" y="0" width="${layout.width}" height="${layout.height}" fill="var(--diagram-mask, #fff9f0)"/>`,
-  );
+  parts.push(`<rect x="0" y="0" width="${layout.width}" height="${layout.height}" fill="${mask}"/>`);
   if (visuals.bgPattern === "blueprint") {
     parts.push(
       `<rect x="0" y="0" width="${layout.width}" height="${layout.height}" fill="url(#archify-blueprint-grid)"/>`,
@@ -1056,11 +1092,10 @@ export function projectToSvg(spec: ArchifyLiteSpec, options?: ArchifySvgOptions)
 
   if (includeTitle) {
     parts.push(
-      `<text x="${PAD_X}" y="38" fill="var(--foreground, #1f1b16)" font-family="${visuals.titleFont}" font-size="18" font-weight="600">${escapeXml(spec.title)}</text>`,
+      `<text x="${PAD_X}" y="38" fill="${foreground}" font-family="${visuals.titleFont}" font-size="18" font-weight="600">${escapeXml(spec.title)}</text>`,
     );
   }
 
-  // Groups / lanes
   if (layout.groups.length > 0) {
     parts.push('<g class="archify-groups">');
     for (const g of layout.groups) {
@@ -1068,37 +1103,35 @@ export function projectToSvg(spec: ArchifyLiteSpec, options?: ArchifySvgOptions)
       const laneDash = preset === "blueprint" ? ' stroke-dasharray="4 4"' : "";
       parts.push(`<g data-group-id="${escapeXml(g.id)}"${roleAttr}>`);
       parts.push(
-        `<rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="${visuals.radius + 2}" fill="var(--diagram-lane-fill, #f6f0e5)" stroke="var(--diagram-lane-stroke, #e3d9c9)" stroke-width="1.2"${laneDash}/>`,
+        `<rect x="${g.x}" y="${g.y}" width="${g.w}" height="${g.h}" rx="${visuals.radius + 2}" fill="${laneFill}" stroke="${laneStroke}" stroke-width="1.2"${laneDash}/>`,
       );
       parts.push(
-        `<text x="${round1(g.x + 12)}" y="${round1(g.y + 20)}" fill="var(--muted-foreground, #5e574c)" font-family="${visuals.monoFont}" font-size="10.5" font-weight="600" letter-spacing="0.06em">${escapeXml(g.group.label.toUpperCase())}</text>`,
+        `<text x="${round1(g.x + 12)}" y="${round1(g.y + 20)}" fill="${muted}" font-family="${visuals.monoFont}" font-size="10.5" font-weight="600" letter-spacing="0.06em">${escapeXml(g.group.label.toUpperCase())}</text>`,
       );
       parts.push("</g>");
     }
     parts.push("</g>");
   }
 
-  // Sequence lifelines
   if (spec.type === "sequence" && layout.nodes.length > 0) {
     const lifelineBottom = layout.height - 28;
     parts.push('<g class="archify-lifelines">');
     for (const n of layout.nodes) {
       const startY = round1(n.y + n.h);
       parts.push(
-        `<line x1="${n.cx}" y1="${startY}" x2="${n.cx}" y2="${lifelineBottom}" stroke="var(--diagram-lane-stroke, #e3d9c9)" stroke-width="1.4" stroke-dasharray="5 5"/>`,
+        `<line x1="${n.cx}" y1="${startY}" x2="${n.cx}" y2="${lifelineBottom}" stroke="${laneStroke}" stroke-width="1.4" stroke-dasharray="5 5"/>`,
       );
     }
     parts.push("</g>");
   }
 
-  // Edges
   parts.push('<g class="archify-edges">');
   for (const e of layout.edges) {
     const kind: ArchifyEdgeKind = e.edge.kind ?? "normal";
-    const style = edgeStyle(kind);
+    const style = edgeStyle(kind, tokens);
     const dashAttr = style.dash ? ` stroke-dasharray="${style.dash}"` : "";
     parts.push(
-      `<g data-edge-id="${escapeXml(e.id)}" data-edge-from="${escapeXml(e.edge.from)}" data-edge-to="${escapeXml(e.edge.to)}" data-edge-kind="${escapeXml(kind)}">`,
+      `<g data-edge-id="${escapeXml(e.id)}" data-from="${escapeXml(e.edge.from)}" data-to="${escapeXml(e.edge.to)}" data-edge-from="${escapeXml(e.edge.from)}" data-edge-to="${escapeXml(e.edge.to)}" data-edge-kind="${escapeXml(kind)}">`,
     );
     parts.push(
       `<path d="${e.path}" fill="none" stroke="${style.stroke}" stroke-width="${style.width}" stroke-linecap="round" stroke-linejoin="round"${dashAttr} marker-end="url(#${style.marker})"/>`,
@@ -1109,42 +1142,38 @@ export function projectToSvg(spec: ArchifyLiteSpec, options?: ArchifySvgOptions)
       const pillX = round1(e.lx - pillW / 2);
       const pillY = round1(e.ly - pillH + 5);
       parts.push(
-        `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="4" fill="var(--diagram-mask, #fff9f0)" opacity="0.94"/>`,
+        `<rect x="${pillX}" y="${pillY}" width="${pillW}" height="${pillH}" rx="4" fill="${mask}" opacity="0.94"/>`,
       );
       parts.push(
-        `<text x="${e.lx}" y="${e.ly}" text-anchor="middle" fill="var(--muted-foreground, #5e574c)" font-family="${visuals.monoFont}" font-size="10.5">${escapeXml(e.edge.label)}</text>`,
+        `<text x="${e.lx}" y="${e.ly}" text-anchor="middle" fill="${muted}" font-family="${visuals.monoFont}" font-size="10.5">${escapeXml(e.edge.label)}</text>`,
       );
     }
     parts.push("</g>");
   }
   parts.push("</g>");
 
-  // Nodes
   parts.push('<g class="archify-nodes">');
   for (const n of layout.nodes) {
-    const palette = roleCssVars(n.node.role);
+    const palette = roleCssVars(n.node.role, tokens);
     const groupAttr = n.node.group ? ` data-node-group="${escapeXml(n.node.group)}"` : "";
-    parts.push(`<g data-node-id="${escapeXml(n.id)}" data-node-role="${escapeXml(n.node.role)}"${groupAttr}>`);
-    // Opaque mask rect behind translucent node card so underlying edges clip cleanly
     parts.push(
-      `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${visuals.radius}" fill="var(--diagram-mask, #fff9f0)"/>`,
+      `<g data-node-id="${escapeXml(n.id)}" data-kind="${escapeXml(n.node.role)}" data-node-role="${escapeXml(n.node.role)}"${groupAttr}>`,
     );
-    // Translucent role-tinted card
+    parts.push(`<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${visuals.radius}" fill="${mask}"/>`);
     parts.push(
       `<rect x="${n.x}" y="${n.y}" width="${n.w}" height="${n.h}" rx="${visuals.radius}" fill="${palette.cardFill}" stroke="${palette.stroke}" stroke-width="${visuals.strokeWidth}"/>`,
     );
-    // Role accent header bar
     parts.push(
       `<rect x="${round1(n.x + 1)}" y="${round1(n.y + 1)}" width="${round1(n.w - 2)}" height="6" rx="${Math.max(1, visuals.radius - 2)}" fill="${palette.fill}"/>`,
     );
 
     const labelY = n.node.sublabel ? round1(n.y + 33) : round1(n.cy + 5);
     parts.push(
-      `<text x="${n.cx}" y="${labelY}" text-anchor="middle" fill="var(--foreground, #1f1b16)" font-family="${visuals.bodyFont}" font-size="13.5" font-weight="600">${escapeXml(n.node.label)}</text>`,
+      `<text x="${n.cx}" y="${labelY}" text-anchor="middle" fill="${foreground}" font-family="${visuals.bodyFont}" font-size="13.5" font-weight="600">${escapeXml(n.node.label)}</text>`,
     );
     if (n.node.sublabel) {
       parts.push(
-        `<text x="${n.cx}" y="${round1(n.y + 53)}" text-anchor="middle" fill="var(--muted-foreground, #5e574c)" font-family="${visuals.monoFont}" font-size="10.5">${escapeXml(n.node.sublabel)}</text>`,
+        `<text x="${n.cx}" y="${round1(n.y + 53)}" text-anchor="middle" fill="${muted}" font-family="${visuals.monoFont}" font-size="10.5">${escapeXml(n.node.sublabel)}</text>`,
       );
     }
     parts.push("</g>");
@@ -1153,6 +1182,62 @@ export function projectToSvg(spec: ArchifyLiteSpec, options?: ArchifySvgOptions)
 
   parts.push("</svg>");
   return parts.join("");
+}
+
+const MERMAID_RESERVED = new Set(["note", "end", "subgraph", "click", "style", "class", "classDef"]);
+
+function mermaidId(raw: string): string {
+  const cleaned = raw.replace(/[^A-Za-z0-9_]/g, "_").replace(/^(\d)/, "n_$1");
+  const id = cleaned.length > 0 ? cleaned : "node";
+  return MERMAID_RESERVED.has(id) ? `n_${id}` : id;
+}
+
+function mermaidLabel(raw: string): string {
+  return raw.replaceAll('"', "'").replaceAll("\n", " ").trim() || "Node";
+}
+
+export function specToMermaid(spec: ArchifyLiteSpec): string {
+  const lines: string[] = [];
+  if (spec.type === "sequence") {
+    lines.push("sequenceDiagram");
+    for (const node of spec.nodes) {
+      lines.push(`  participant ${mermaidId(node.id)} as ${mermaidLabel(node.label)}`);
+    }
+    for (const edge of spec.edges) {
+      const arrow = edge.kind === "return" || edge.kind === "dashed" ? "-->>" : "->>";
+      const label = edge.label ? `: ${mermaidLabel(edge.label)}` : "";
+      lines.push(`  ${mermaidId(edge.from)}${arrow}${mermaidId(edge.to)}${label}`);
+    }
+    return `${lines.join("\n")}\n`;
+  }
+  if (spec.type === "lifecycle") {
+    lines.push("stateDiagram-v2");
+    for (const node of spec.nodes) {
+      lines.push(`  ${mermaidId(node.id)}: ${mermaidLabel(node.label)}`);
+    }
+    for (const edge of spec.edges) {
+      const label = edge.label ? `: ${mermaidLabel(edge.label)}` : "";
+      lines.push(`  ${mermaidId(edge.from)} --> ${mermaidId(edge.to)}${label}`);
+    }
+    return `${lines.join("\n")}\n`;
+  }
+  lines.push("flowchart LR");
+  for (const group of spec.groups ?? []) {
+    lines.push(`  subgraph ${mermaidId(group.id)}["${mermaidLabel(group.label)}"]`);
+    for (const node of spec.nodes.filter((n) => n.group === group.id)) {
+      lines.push(`    ${mermaidId(node.id)}["${mermaidLabel(node.label)}"]`);
+    }
+    lines.push("  end");
+  }
+  for (const node of spec.nodes.filter((n) => !n.group || !(spec.groups ?? []).some((g) => g.id === n.group))) {
+    lines.push(`  ${mermaidId(node.id)}["${mermaidLabel(node.label)}"]`);
+  }
+  for (const edge of spec.edges) {
+    const label = edge.label ? `|"${mermaidLabel(edge.label)}"|` : "";
+    const arrow = edge.kind === "dashed" || edge.kind === "return" ? "-.->" : "-->";
+    lines.push(`  ${mermaidId(edge.from)} ${arrow}${label} ${mermaidId(edge.to)}`);
+  }
+  return `${lines.join("\n")}\n`;
 }
 
 export function specToSvgDataUrl(spec: ArchifyLiteSpec, options?: ArchifySvgOptions): string {
