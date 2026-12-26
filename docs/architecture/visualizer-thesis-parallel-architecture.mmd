@@ -1,0 +1,35 @@
+flowchart LR
+  subgraph DEVICES["Participating devices"]
+    direction TB
+    D1["Device 1<br/>2026: Desktop / Tablet / Mobile"]
+    D2["Device 2<br/>2026: Claude / Grok / Gemini"]
+    D3["Device 3<br/>2026: CI, crash, email"]
+  end
+
+  ORCH["Orchestrator<br/>(with access to data processing APIs)<br/>2026: Multi-harness dispatch hub<br/>ACP / MCP bridges"]
+
+  subgraph TEMPORAL["Temporal analysis support"]
+    CTRL["Control box<br/>2026: Reactive Event-Intake System<br/>drain &gt;= inflow, priority selector,<br/>TTL aging-out and drop · #242<br/>Bitemporal Ensembly rules<br/>event_time / supersedes · ensembly#141<br/>XState flow graph and Liturgy Guard<br/>Non-disableable sandbox data boundary · #216"]
+  end
+
+  DEC["Decision enhancer<br/>2026: Visualizer trusted decision layer<br/>{card, choice, note, by, seq}<br/>human confirmation over pending by: agent proposals<br/>Laminate / Sheath harness enhancer · #225<br/>bridges temporal and spatial"]
+
+  subgraph SPATIAL["Spatial analysis support"]
+    direction TB
+    WIS["Wisdom box<br/>2026: Distilled rules and user-layer split<br/>liturgy-workflow/user/ vs shipped defaults · ensembly#144<br/>Local-first templates and manifests · #217, #225"]
+    BIG["Big data<br/>2026: Ensembly append-only record core<br/>Event, Aggregate, Transition, Commit, Reconcile, View, Sync<br/>vowit provenance · refs/notes/vowit<br/>Optional paid cloud sync · #217"]
+    KG["Knowledge graph<br/>2026: Explicit interconnected dependency and topology graph<br/>spatial blast radius, cross-node state transitions · #242"]
+    WIS <-->|events| BIG
+    BIG <-->|events| KG
+    WIS <-->|events| KG
+  end
+
+  D1 --> ORCH
+  D2 --> ORCH
+  D3 --> ORCH
+  ORCH --> CTRL
+  ORCH --> WIS
+  ORCH --> BIG
+  ORCH --> KG
+  CTRL --> DEC
+  WIS --> DEC

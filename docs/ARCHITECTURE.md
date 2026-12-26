@@ -4,7 +4,7 @@
 
 ## EEaaS thesis parallel architecture
 
-The 2015 EEaaS theory layer and the 2026 Visualizer parallel architecture are in [architecture/visualizer-thesis-parallel-architecture.svg](architecture/visualizer-thesis-parallel-architecture.svg) and [architecture/visualizer-thesis-parallel-architecture.png](architecture/visualizer-thesis-parallel-architecture.png).
+The 2015 EEaaS theory layer and the 2026 Visualizer parallel architecture are in [architecture/visualizer-thesis-parallel-architecture.svg](architecture/visualizer-thesis-parallel-architecture.svg), [architecture/visualizer-thesis-parallel-architecture.png](architecture/visualizer-thesis-parallel-architecture.png), and [architecture/visualizer-thesis-parallel-architecture.mmd](architecture/visualizer-thesis-parallel-architecture.mmd).
 
 ![EEaaS theory layer and the Visualizer parallel architecture](architecture/visualizer-thesis-parallel-architecture.png)
 
