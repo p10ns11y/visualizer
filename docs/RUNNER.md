@@ -5,11 +5,12 @@ Visualizer's local runner (`packages/runner`, served by `packages/cli`) connects
 ## Running Locally
 
 ```bash
-npm install --global @elyx-design/cli
+npm install --global @elyx-design/cli@1.0.3
+pnpm install
 pnpm start
 ```
 
-`pnpm start` and `pnpm dev` resolve the workspace from the repository root, not from the `packages/cli` folder that `pnpm --filter` uses. Preflight refuses to start when `elyx` is missing or when `design/screens/*.elyx` and `design/examples/*/index.html` are absent. `GET /integrations/elyx` then lists the six worked-example screens, and `GET /runner/examples/<key>` serves each Preview app.
+Install the Elyx CLI before `pnpm install`. The install-stage preflight fails when `elyx` is missing. `pnpm start` and `pnpm dev` resolve the workspace from the repository root, not from the `packages/cli` folder that `pnpm --filter` uses. Preflight refuses to start when `elyx` is missing or when `design/screens/*.elyx` and `design/examples/*/index.html` are absent. `GET /integrations/elyx` then lists the six worked-example screens, and `GET /runner/examples/<key>` serves each Preview app.
 
 First `pnpm dev` or `visualizer start` creates the machine folder `~/.visualizer` (override with `VISUALIZER_DATA_DIR`). That folder holds `manifest.json`, seeded worked examples under `examples/` (JSON plus `examples/<key>/index.html` apps), the live `session.json`, saved `projects/`, runner `history/`, and an empty `runs/` slot for later agent artifacts. Workspace writes go through Adaptate `parse` before any file is written. If `~/.visualizer/history` is empty, the runner copies month files from the earlier platform folder (`~/Library/Application Support/visualizer/history` on macOS, `$XDG_DATA_HOME/visualizer/history` or `~/.local/share/visualizer/history` on Linux, `%LOCALAPPDATA%/visualizer/history` on Windows). Design renders and the Agent panel are not stored there yet.
 

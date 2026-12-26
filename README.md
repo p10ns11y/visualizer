@@ -19,13 +19,13 @@ The Visualizer is the layer before the build. A person, or an SI agent, sketches
 ## Quick Start
 
 ```bash
-npm install --global @elyx-design/cli
+npm install --global @elyx-design/cli@1.0.3   # required before pnpm install
 pnpm install
 pnpm dev          # dev server on http://127.0.0.1:4317
 pnpm start        # built board + local loopback runner
 ```
 
-`pnpm install`, `pnpm build`, `pnpm start`, and `pnpm dev` run a shared preflight. The Elyx CLI must be on `PATH` (or in `node_modules/.bin`), and the six worked-example screens in `design/screens/` plus the six HTML previews in `design/examples/` must be present. `pnpm start` and `pnpm dev` both resolve that workspace from the repository root, even when `pnpm --filter` changes the process folder. Pass `--cwd` to `visualizer start` to override the workspace folder.
+Install `@elyx-design/cli@1.0.3` first. `pnpm install` runs the install-stage preflight and fails with `Elyx CLI was not found` when `elyx` is missing from `PATH` and `node_modules/.bin`. `pnpm build`, `pnpm start`, and `pnpm dev` run the same preflight. The six worked-example screens in `design/screens/` plus the six HTML previews in `design/examples/` must also be present. `pnpm start` and `pnpm dev` both resolve that workspace from the repository root, even when `pnpm --filter` changes the process folder. Pass `--cwd` to `visualizer start` to override the workspace folder.
 
 `pnpm start` writes the machine store under `~/.visualizer` and admits workspace files through Adaptate `parse`. Worked examples open a live `Preview` tab and the matching Design screen. At `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a side-by-side split (closed by default); below that width they stay overlay drawers. The Agent panel is a connect sidebar: harness status, Grok / Claude Code / Claude Agent / Gemini, the exact spawn command, and **Connect**.
 
@@ -64,7 +64,7 @@ Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygi
 Visualizer pairs with [`@elyx-design/cli`](https://elyx.design) for Git-native `.elyx` screens, Code Components, and agent workflows:
 
 ```bash
-npm install --global @elyx-design/cli   # required local CLI (Node 24+)
+npm install --global @elyx-design/cli@1.0.3   # required before pnpm install
 pnpm check:elyx                        # run whole-project `elyx diagnostics`
 pnpm test:parity                       # confirm `pnpm start` and `pnpm dev` serve the same screens and previews
 ```
