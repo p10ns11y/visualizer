@@ -54,6 +54,10 @@ Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygi
 [![Interactive Architecture Map](docs/screenshots/architecture-map-light-1280.png)](https://p10ns11y.github.io/visualizer/architecture.html)
 
 - **Interactive Docs Hub (GitHub Pages):** Open [p10ns11y.github.io/visualizer](https://p10ns11y.github.io/visualizer/) for all interactive views: [Architecture Map](https://p10ns11y.github.io/visualizer/architecture.html), [Handoff Dataflow](https://p10ns11y.github.io/visualizer/handoff-dataflow.html), [Runner & AG-UI Sequence](https://p10ns11y.github.io/visualizer/runner-sequence.html), [Statechart Lifecycles](https://p10ns11y.github.io/visualizer/statecharts-lifecycle.html), [One-Page Explainer](https://p10ns11y.github.io/visualizer/explainer.html), and the [Guided Story Player](https://p10ns11y.github.io/visualizer/visualizer-story.stage.html). Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the prose summary.
+- **EEaaS thesis parallel architecture:** [SVG](docs/architecture/visualizer-thesis-parallel-architecture.svg), [PNG](docs/architecture/visualizer-thesis-parallel-architecture.png), and [Mermaid source](docs/architecture/visualizer-thesis-parallel-architecture.mmd) map the 2015 EEaaS theory layer to the 2026 Visualizer and Ensembly layout.
+
+![EEaaS theory layer and the Visualizer parallel architecture](docs/architecture/visualizer-thesis-parallel-architecture.png)
+
 - **Packages:**
   - `apps/web` — Thin surfaces (`desktop` / `tablet` / `mobile`), headless flows, `@/ui` design boundary, three dedicated canvases (**Design** via Elyx 2x Retina + Semantic Passport, **System** via Archify-Lite, and **Freehand** via Excalidraw), and `src/archive/`. The start screen keeps Excalidraw, Mermaid, and the workspace canvases off the first load; those chunks arrive after a board opens.
   - `packages/sdk` — `boardMachine`, `archify-lite` IR, Adaptate v4 Elyx contracts, `SurfaceCapabilities`, Snapshot v1 with persisted `diagramSpecs` and live `dataModels`, and deterministic handoff SHA-256.
@@ -65,6 +69,7 @@ Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygi
 | Path                                                      | What it covers                                                                                 |
 | :-------------------------------------------------------- | :--------------------------------------------------------------------------------------------- |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)              | Surface capability matrix, `workspaceUiMachine` statechart, archive-first rule                 |
+| [docs/architecture/visualizer-thesis-parallel-architecture.svg](docs/architecture/visualizer-thesis-parallel-architecture.svg) | EEaaS thesis layer and Visualizer parallel architecture ([PNG](docs/architecture/visualizer-thesis-parallel-architecture.png), [Mermaid](docs/architecture/visualizer-thesis-parallel-architecture.mmd)) |
 | [docs/index.html](https://p10ns11y.github.io/visualizer/) | Interactive GitHub Pages hub: Architecture, Dataflow, Sequence, Statecharts, Explainer & Story |
 | [docs/RUNNER.md](docs/RUNNER.md)                          | Local harnesses (Claude, Grok, Gemini), Agent connect sidebar, MCP, WebMCP, AG-UI SSE          |
 | [DESIGN.md](DESIGN.md)                                    | Tokens, codified typography voices, `@/ui` swap boundary, viewport invariants                  |
