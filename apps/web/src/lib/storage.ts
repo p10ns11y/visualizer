@@ -1,10 +1,11 @@
 import { SESSION_KEY, emptySnapshot, restoreSession, type Snapshot } from "@p10ns11y/sdk";
 
 export type ThemeChoice = "system" | "light" | "dark";
-export const [THEME_KEY, PROJECTS_KEY, CURRENT_KEY] = [
+export const [THEME_KEY, PROJECTS_KEY, CURRENT_KEY, SESSION_REV_KEY] = [
   "visualizer:theme",
   "visualizer:projects:v1",
   "visualizer:current:v1",
+  "visualizer:session-rev:v1",
 ] as const;
 const FRAMES = new Set(
   "Header Hero Section Navigation Content SaaS Metrics Table Game Three.js Mobile Website services storage deployment".split(
@@ -78,13 +79,46 @@ export function saveCurrentId(id: string | undefined): void {
   }
 }
 
-export function loadBootState(): { state: Snapshot; projectId: string | undefined; projects: Project[] } {
+export function loadSessionRev(): number {
+  try {
+    return Number(sessionStorage.getItem(SESSION_REV_KEY)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveSessionRev(updatedAt: number): void {
+  try {
+    if (updatedAt > 0) sessionStorage.setItem(SESSION_REV_KEY, String(updatedAt));
+    else sessionStorage.removeItem(SESSION_REV_KEY);
+  } catch {
+    /* private mode */
+  }
+}
+
+export function loadBootState(): {
+  state: Snapshot;
+  projectId: string | undefined;
+  projects: Project[];
+  updatedAt: number;
+} {
   const projects = loadProjects(localStorage);
   const projectId = loadCurrentId();
   const session = loadSession();
-  if (session.type) return { state: session, projectId, projects };
   const current = projectId ? projects.find((project) => project.id === projectId) : undefined;
-  return { state: current?.snapshot ?? session, projectId: current ? projectId : undefined, projects };
+  if (session.type) {
+    const sessionRev = loadSessionRev();
+    if (current && sessionRev > 0 && current.updatedAt > sessionRev) {
+      return { state: current.snapshot, projectId, projects, updatedAt: current.updatedAt };
+    }
+    return { state: session, projectId, projects, updatedAt: sessionRev };
+  }
+  return {
+    state: current?.snapshot ?? session,
+    projectId: current ? projectId : undefined,
+    projects,
+    updatedAt: current?.updatedAt ?? 0,
+  };
 }
 
 export const keeps = (s: Snapshot) => s.type !== undefined;

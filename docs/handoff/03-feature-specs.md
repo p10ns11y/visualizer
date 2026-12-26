@@ -58,7 +58,7 @@ flowchart TB
 
 ## F7 Session
 
-- Saved under the versioned `sessionStorage` key `visualizer:state:v1`. A reload in the same tab restores everything; a corrupt, unknown or unsupported payload is removed and the board starts empty.
+- Saved under the versioned `sessionStorage` key `visualizer:state:v1`. A reload in the same tab restores everything; a corrupt, unknown or unsupported payload is removed and the board starts empty. If disk or the stored project is newer than this tab's revision, the newer copy wins and the stale tab does not write over it.
 - Clear session appears only at Done. It resets in place, moves focus to Undo, and a polite status offers Undo for nine seconds.
 
 ## F8 Agent surfaces

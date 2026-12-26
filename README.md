@@ -2,15 +2,25 @@
 
 The Visualizer is the layer before the build. A person, or an SI agent, sketches an idea on a canvas instead of writing walls of text — diagrams, freehand strokes, system design, and UI layouts — and hands off a deterministic spec that any coding agent can build from.
 
-![Design canvas — Elyx 2x Retina screen (Light) with pixel-aligned layer hitboxes and Semantic Passport](docs/screenshots/design-elyx-light-1280.png)
+![Design canvas — Kiln & Co. Elyx 2x Retina screen (Light) with Semantic Passport and the Saved cue](docs/screenshots/design-elyx-light-1280.png)
 
-![Design canvas — Elyx 2x Retina screen (Dark) with bottom workspace chrome](docs/screenshots/design-elyx-dark-1280.png)
+![Design canvas — Kiln & Co. Elyx 2x Retina screen (Dark) with Semantic Passport and the Saved cue](docs/screenshots/design-elyx-dark-1280.png)
 
-![System canvas — Notebook preset (Light) with handwritten font, graph paper, Live flow comets, and top-left legend](docs/screenshots/system-diagram-light-1280.png)
+![System canvas — Monthbook Notebook preset (Light) with graph paper, Live flow, and the Saved cue](docs/screenshots/system-diagram-light-1280.png)
 
-![System canvas — Signal Flow preset (Dark) with ambient telemetry glow and Live flow comets](docs/screenshots/system-diagram-dark-1280.png)
+![System canvas — Monthbook Signal Flow preset (Dark) with Live flow and the Saved cue](docs/screenshots/system-diagram-dark-1280.png)
 
-![Zen mode — full-viewport Design canvas with bottom-center Talk and Exit Zen controls](docs/screenshots/zen-mode-light-1280.png)
+![Zen mode — full-viewport Kiln & Co. Design canvas with bottom-center Talk and Exit Zen controls](docs/screenshots/zen-mode-light-1280.png)
+
+![Zen mode (Dark) — full-viewport Kiln & Co. Design canvas with Talk and Exit Zen](docs/screenshots/zen-mode-dark-1280.png)
+
+![Start screen (Light, 1280 px) with Kiln & Co. and Monthbook example chips](docs/screenshots/start-screen-light-1280.png)
+
+![Start screen (Dark, 1280 px) with Kiln & Co. and Monthbook example chips](docs/screenshots/start-screen-dark-1280.png)
+
+![Mobile companion start (Light, 320 px)](docs/screenshots/start-screen-light-320.png)
+
+![Mobile companion start (Dark, 320 px)](docs/screenshots/start-screen-dark-320.png)
 
 ## Quick Start
 
@@ -20,7 +30,7 @@ pnpm dev          # dev server on http://127.0.0.1:4317
 pnpm start        # built board + local loopback runner
 ```
 
-`pnpm start` writes the machine store under `~/.visualizer` and admits workspace files through Adaptate `parse`. Worked examples open a live `Preview` tab. At `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a side-by-side split (closed by default); below that width they stay overlay drawers. The Agent panel is a connect sidebar: harness status, Grok / Claude Code / Claude Agent / Gemini, the exact spawn command, and **Connect**.
+`pnpm start` writes the machine store under `~/.visualizer` and admits workspace files through Adaptate `parse`. Worked examples open a live `Preview` tab and reuse the existing project for that `exampleKey`. Removing the open project detaches the board so a later edit cannot recreate it. A stale tab reload keeps the newer disk revision. The sheet-bar cue follows the project write: `Unsaved` on edit, `Saving` during the write, and `Saved` only after that project file lands. At `>= 1024 px`, `Questions`, `Agent`, and `Workspace` open as a side-by-side split (closed by default); below that width they stay overlay drawers. The Agent panel is a connect sidebar: harness status, Grok / Claude Code / Claude Agent / Gemini, the exact spawn command, and **Connect**.
 
 Pull requests run scoped `check`, `docs`, and `liturgy-guard`, plus the `pr-hygiene` check, which is not required. `main-release-ci` runs on `main`, tags, and published releases.
 
