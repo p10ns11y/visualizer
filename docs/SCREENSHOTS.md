@@ -16,7 +16,7 @@ Captures of Visualizer at `1280 px`, plus the Local agent at every supported wid
 
 ## Local agent
 
-Before Connect (`agent-connect-*`): the harness list with reach labels, the command to run, and Connect. Connected (`agent-prompt-*`): a dock prompt, its streamed reply, the pending approval card with **Allow** and **Decline** unclipped, and the dock. `pnpm --filter @p10ns11y/web test:e2e -g "agent approval card fits"` asserts the fit; set `UI_SCREENSHOTS` to a folder to recapture.
+Before Connect (`agent-connect-*`): the harness list with reach labels, the unavailable Claude Code reason, and the command to run with Connect pinned below it. Connected (`agent-prompt-*`): a dock prompt, its streamed reply, the pending approval card with **Allow** and **Decline** unclipped and listed first, and the dock. The test also scrolls each list mid-row and asserts no text line is sliced at an edge (`INV-023`). `pnpm --filter @p10ns11y/web test:e2e -g "agent approval card fits"` asserts the fit; set `UI_SCREENSHOTS` to a folder to recapture.
 
 | Width  | Connect (Light)                                                      | Connect (Dark)                                                     | Approval (Light)                                                     | Approval (Dark)                                                    |
 | ------ | -------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------ |

@@ -296,11 +296,14 @@ describe("agent-only undo", () => {
 });
 
 describe("agent connect scroller", () => {
-  it("keeps Connect inside the agent scroller and drops retired session actions", async () => {
+  it("pins Connect under the agent scroller and drops retired session actions", async () => {
     stubRunner();
     render(<RunnerPanel handoff="{}" />);
-    const scroll = document.querySelector("[data-slot='agent-scroll']");
-    expect(scroll?.contains(await screen.findByRole("button", { name: "Connect" }))).toBe(true);
+    const connect = await screen.findByRole("button", { name: "Connect" });
+    // The list scrolls; Connect and the command stay pinned below it so they never scroll off at 320 x 568.
+    expect(document.querySelector("[data-slot='agent-scroll']")?.contains(connect)).toBe(false);
+    expect(document.querySelector("[data-slot='agent-connect-bar']")?.contains(connect)).toBe(true);
+    expect(screen.getByRole("radiogroup", { name: "Harness" }).closest("[data-slot='agent-scroll']")).not.toBeNull();
     expect(document.querySelector("[data-slot='agent-actions']")).toBeNull();
     expect(screen.queryByRole("button", { name: "Undo agent" })).toBeNull();
   });

@@ -16,7 +16,7 @@ export type RunnerLinkInput = Partial<RunnerLink> & { connected: boolean; label:
 export const RUNNER_LINK_OFF: RunnerLink = { connected: false, label: "", working: false, ended: false };
 
 /**
- * The next link value. An ended session is sticky (INV-021): a panel that mounts again starts with
+ * The next link value. An ended session is sticky (INV-022): a panel that mounts again starts with
  * no session and an unknown runner, and its first "not connected" must not turn dock text back into
  * board notes. Only a new connection clears it.
  */

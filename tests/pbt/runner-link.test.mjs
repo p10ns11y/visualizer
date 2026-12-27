@@ -13,7 +13,7 @@ function rng(seed) {
 const LABELS = ["", "Grok", "Claude Agent", "Gemini"];
 
 describe("PBT runner link", () => {
-  it("INV-021 an ended session stays ended through any panel close and reopen until a new connection", () => {
+  it("INV-022 an ended session stays ended through any panel close and reopen until a new connection", () => {
     for (let seed = 1; seed <= 400; seed += 1) {
       const next = rng(seed);
       let link = nextRunnerLink(RUNNER_LINK_OFF, { connected: true, label: "Grok" });

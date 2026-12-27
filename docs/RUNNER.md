@@ -55,13 +55,15 @@ stateDiagram-v2
 ```mermaid
 flowchart TB
   subgraph choose["Not connected"]
-    H1["Local agent + status"] --> L["Harness list + reach labels"] --> C1["Command to run + helper"] --> B1["Connect"]
+    H1["Local agent + status"] --> L["Harness list + reach labels + Claude Code reason<br/>scrolls, whole rows only"] --> C1["Command to run · Connect (pinned)"]
   end
   subgraph live["Connected"]
-    H2["Local agent + status (fixed)"] --> T["Conversation: prompt, streamed reply, approvals<br/>fills the drawer, scrolls inside"] --> C2["Running command · Disconnect"]
+    H2["Local agent + status (fixed)"] --> T["Conversation: approvals first, tool rows, then prompt + streamed reply<br/>fills the drawer, scrolls inside, whole rows only"] --> C2["Running command · Disconnect"]
   end
   choose -->|Connect| live
 ```
+
+When Claude Code is missing or pinned to another machine, its reason and “Claude Agent uses the same Claude adapter here.” show under the list whichever row is selected. Scroll edges mask any text line they would slice, so rows show whole or not at all (`INV-023`).
 
 The footer button reads **Full view**, or the back label when full, and is hidden under `768 px`.
 
@@ -80,7 +82,7 @@ flowchart LR
   ACP --> PANEL["Local agent panel<br/>prompt, streamed reply, approvals"]
 ```
 
-Rules run first: a board command, an explicit `note`, or sheet-routed text stays on the board. Other text goes to the connected session, the Agent drawer opens, and the reply streams under the prompt. Each later prompt is a follow-up on the same `sessionId`. While connected, the placeholder reads “Write to Grok…” (“To Grok…” under `390 px`) with a muted “→ Grok” chip. While the harness works, the send button becomes **Stop** and posts `POST /runner/stop`. If the agent is still working, the dock keeps the text and says so. If the session ended, the dock keeps the text in the box and asks you to connect again, however often Enter is pressed; start it with `note` to keep it on the board. Closing and reopening Local agent keeps that ended state until a new connection (`INV-021`). The dock never calls `/runner/start`, and neither does the voice dock's LLM layer: a failed prompt returns its error. Board pictures (png, jpeg, gif, webp, at most 8) go with the prompt; anything else gets “Only pictures go to the agent.” Pending permission requests show **Allow** / **Decline** in the panel; the conversation scrolls the card fully into view, and under `390 px` it takes the compact variant while the dock hides its board chips during a turn, so both buttons stay unclipped down to `320 × 568`.
+Rules run first: a board command, an explicit `note`, or sheet-routed text stays on the board. Other text goes to the connected session, the Agent drawer opens, and the reply streams under the prompt. Each later prompt is a follow-up on the same `sessionId`. While connected, the placeholder reads “Write to Grok…” (“To Grok…” under `390 px`) with a muted “→ Grok” chip. While the harness works, the send button becomes **Stop** and posts `POST /runner/stop`. If the agent is still working, the dock keeps the text and says so. If the session ended, the dock keeps the text in the box and asks you to connect again, however often Enter is pressed; start it with `note` to keep it on the board. Closing and reopening Local agent keeps that ended state until a new connection (`INV-022`). The dock never calls `/runner/start`, and neither does the voice dock's LLM layer: a failed prompt returns its error. Board pictures (png, jpeg, gif, webp, at most 8) go with the prompt; anything else gets “Only pictures go to the agent.” Pending permission requests show **Allow** / **Decline** first in the conversation under “Grok needs your answer.”, so screen readers reach them before the turns; replies stream into a polite live region labelled “Conversation with Grok”. The conversation scrolls the card fully into view, and under `390 px` it takes the compact variant while the dock hides its board chips during a turn, so both buttons stay unclipped down to `320 × 568`.
 
 ![Connected Local agent panel with a dock prompt and its streamed reply](screenshots/agent-prompt-light-1280.png)
 

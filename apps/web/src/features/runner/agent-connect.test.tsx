@@ -1,7 +1,8 @@
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
-import { RunnerPanel } from "./RunnerPanel";
+import { RunnerPanel, sessionSurface } from "./RunnerPanel";
+import { SurfaceView } from "./SurfaceView";
 import { BoardDock } from "@/features/board/BoardDock";
 import { makeBoard } from "@/features/board/test-board";
 import { forgetRunnerLink, getRunnerLink } from "@/lib/runner-link";
@@ -116,7 +117,7 @@ describe("agent connect sidebar", () => {
     expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
     expect(screen.getByText("grok agent stdio")).toBeTruthy();
     expect(screen.queryByText(/^Starting/)).toBeNull();
-    expect(screen.queryByRole("region", { name: "Conversation" })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Conversation with Grok" })).toBeNull();
     expect(screen.queryByRole("button", { name: /web/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /Workspace folder/ })).toBeNull();
     expect(screen.queryByText("Switch to path")).toBeNull();
@@ -312,7 +313,7 @@ describe("connected layout and copy", () => {
         messages: [{ id: "m1", text: "Here is a menu." }],
       }),
     );
-    const thread = await screen.findByRole("region", { name: "Conversation" });
+    const thread = await screen.findByRole("region", { name: "Conversation with Grok" });
     expect(screen.queryByRole("radiogroup", { name: "Harness" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Local agent" })).toBeTruthy();
     expect(screen.getByRole("status").textContent).toBe("Connected to Grok. Write below to talk to it.");
@@ -353,6 +354,116 @@ describe("connected layout and copy", () => {
     expect((await screen.findByRole("button", { name: "Full view" })).textContent).toContain("Full view");
     rerender(<RunnerPanel handoff="{}" full backLabel="Back to the board" />);
     expect(screen.getByRole("button", { name: "Back to the board" }).textContent).toContain("Back to the board");
+  });
+});
+
+describe("Claude Code note in the choose state", () => {
+  const ADAPTER = "Claude Agent uses the same Claude adapter here.";
+
+  it("shows the unavailable Claude Code reason and the adapter line while another harness is selected", async () => {
+    serve();
+    render(<RunnerPanel handoff="{}" />);
+    await screen.findByRole("radio", { name: /Grok/ });
+    expect(screen.getByRole("radio", { name: /Grok/ }).getAttribute("aria-checked")).toBe("true");
+    const note = document.querySelector("[data-slot='claude-code-note']");
+    expect(note?.textContent).toContain("pinned to mac-mini");
+    expect(note?.textContent).toContain(ADAPTER);
+  });
+
+  it("shows the reason once when Claude Code itself is selected", async () => {
+    serve();
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await user.click(await screen.findByRole("radio", { name: /Claude Code/ }));
+    expect(screen.getAllByText(/pinned to mac-mini/)).toHaveLength(1);
+    expect(screen.getAllByText(ADAPTER)).toHaveLength(1);
+  });
+
+  it("stays quiet when Claude Code is installed here", async () => {
+    const { fetchMock } = serve();
+    const here = cards.map((card) =>
+      card.id === "claude-mac-mini" ? { ...card, reach: "installed" as const, reason: "Installed." } : card,
+    );
+    fetchMock.mockImplementation(async (path: string) =>
+      path === "/runner/start" || path === "/runner/clear"
+        ? { ok: true, json: async () => ({}) }
+        : { ok: true, json: async () => ({ agents: ["claude", "grok"], harnesses: here }) },
+    );
+    render(<RunnerPanel handoff="{}" />);
+    await screen.findByRole("radio", { name: /Claude Code/ });
+    expect(screen.queryByText(ADAPTER)).toBeNull();
+    expect(document.querySelector("[data-slot='claude-code-note']")).toBeNull();
+  });
+});
+
+describe("conversation reading order", () => {
+  const asking = () =>
+    session({
+      status: "running",
+      prompt: "sketch the bakery menu",
+      messages: [{ id: "m1", text: "Here is a menu." }],
+      tools: [{ id: "t1", title: "Read README.md", status: "done" }],
+      approvals: [{ requestId: "perm-1", kind: "edit", title: "Edit README.md", detail: "", state: "pending" }],
+    });
+
+  it("labels the conversation with the harness and announces replies politely", async () => {
+    const { frames } = serve();
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    snapshot(frames, asking());
+    const thread = await screen.findByRole("region", { name: "Conversation with Grok" });
+    const replies = thread.querySelector("[data-slot='agent-replies']");
+    expect(replies?.getAttribute("aria-live")).toBe("polite");
+    expect(replies?.textContent).toContain("Here is a menu.");
+  });
+
+  it("puts the pending approval, with who asks, before the turns", async () => {
+    const { frames } = serve();
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    snapshot(frames, asking());
+    const thread = await screen.findByRole("region", { name: "Conversation with Grok" });
+    const ask = screen.getByText("Grok needs your answer.");
+    const allow = screen.getByRole("button", { name: "Allow: Edit README.md" });
+    const turn = thread.querySelector("[data-slot='agent-turn']") ?? document.body;
+    const tool = screen.getByText("Read README.md");
+    expect(turn).not.toBe(document.body);
+    const before = (a: Node, b: Node) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    expect(before(ask, allow)).toBe(true);
+    expect(before(allow, turn)).toBe(true);
+    // One session surface: approvals, then tool rows, then the turns.
+    expect(before(allow, tool)).toBe(true);
+    expect(before(tool, turn)).toBe(true);
+    expect(thread.querySelectorAll("[data-slot='agent-asks']")).toHaveLength(1);
+    expect(screen.getByRole("status").textContent).toBe("Connected to Grok. Write below to talk to it.");
+  });
+
+  it("says nothing about an answer when no approval is pending", async () => {
+    const { frames } = serve();
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    snapshot(frames, session({ status: "running", prompt: "hi" }));
+    await screen.findByRole("region", { name: "Conversation with Grok" });
+    expect(screen.queryByText(/needs your answer/)).toBeNull();
+  });
+});
+
+describe("tool rows on narrow screens", () => {
+  it("keeps the visible status word in the compact variant", () => {
+    const surface = sessionSurface({
+      mode: "supervised",
+      offered: ["supervised"],
+      status: "running",
+      messages: [],
+      tools: [{ id: "t1", title: "Read README.md", status: "done" }],
+      approvals: [],
+    });
+    render(<SurfaceView surface={surface} deviceRole="mobile" onAction={() => undefined} />);
+    const word = screen.getByText("done");
+    expect(word.className).not.toContain("sr-only");
   });
 });
 

@@ -68,6 +68,6 @@ beforeEach(() => {
 
 afterEach(() => {
   resetDraftsForTests();
-  // An ended session is sticky by design (INV-021), so each test starts with no runner link.
+  // An ended session is sticky by design (INV-022), so each test starts with no runner link.
   forgetRunnerLink();
 });

@@ -6,12 +6,13 @@ import {
   validateSurfacePatch,
   type Surface,
 } from "@p10ns11y/sdk";
-import { Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
+import { ChevronDownIcon, Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMachineActor } from "@/lib/actor";
 import { setRunnerSessionActive } from "@/lib/agent-bridge";
 import { useMedia } from "@/lib/media";
 import { publishRunnerLink } from "@/lib/runner-link";
+import { useWholeLines } from "@/lib/whole-lines";
 import { Button, ChoiceGroup, ChoiceItem } from "@/ui";
 import {
   COMMAND_HELPER,
@@ -234,6 +235,19 @@ type Props = {
   onDataModel?: unknown;
 };
 
+/** Shows under a scroll container while content continues past its bottom edge (data-more="below"). */
+const MoreCue = () => (
+  <div
+    className="hidden h-5 shrink-0 items-center justify-center text-muted-foreground peer-data-[more=below]:flex"
+    aria-hidden="true"
+    data-slot="more-cue"
+  >
+    <ChevronDownIcon className="size-4" />
+  </div>
+);
+
+export const CLAUDE_ADAPTER_LINE = "Claude Agent uses the same Claude adapter here.";
+
 function offlineLine(online: boolean | null): string {
   return online === null
     ? "Looking for a harness on this machine."
@@ -327,6 +341,13 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
   const turns = threadTurns(session);
   const asks = session && connected ? sessionSurface(session) : undefined;
   const thread = useRef<HTMLElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const claudeCode = cardForChoice("claude-code", harnesses, agents);
+  // Spec section 7: an unavailable Claude Code says why under the list even when another row is selected.
+  const claudeCodeNote =
+    online === true && !canConnect(claudeCode)
+      ? (claudeCode?.reason ?? "Claude Code is not installed on this machine.")
+      : "";
   const lastReply = turns.at(-1)?.reply ?? "";
 
   useEffect(() => {
@@ -340,22 +361,22 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
   }, [online, connected, label, working, ended]);
 
   // Keep the latest prompt at the top of the conversation, so its reply reads below it. A pending
-  // approval wins: scroll just far enough that the whole card, Allow and Decline included, is in view.
+  // approval comes first in the thread and wins: scroll to it, so Allow and Decline are in view.
   const pendingAsk = asks?.nodes.find((n) => n.component === "Approval")?.id ?? "";
+  const toolKey = session?.tools.map((t) => `${t.id}:${t.status}`).join() ?? "";
   useEffect(() => {
     const el = thread.current;
     if (!el || typeof el.scrollTo !== "function") return;
     const box = el.getBoundingClientRect();
     const offset = (node: Element) => node.getBoundingClientRect().top - box.top + el.scrollTop;
-    const last = el.querySelector<HTMLElement>("[data-slot='agent-turn']:last-of-type");
-    const card = pendingAsk ? el.querySelector<HTMLElement>("fieldset") : null;
-    let top = last ? offset(last) - 12 : 0;
-    if (card) {
-      const cardTop = offset(card);
-      top = Math.min(cardTop - 12, Math.max(top, cardTop + card.offsetHeight + 12 - el.clientHeight));
-    }
-    el.scrollTo({ top: Math.max(0, top) });
+    const target = pendingAsk
+      ? el.querySelector<HTMLElement>("[data-slot='agent-asks']")
+      : el.querySelector<HTMLElement>("[data-slot='agent-turn']:last-of-type");
+    el.scrollTo({ top: Math.max(0, target ? offset(target) - 12 : 0) });
   }, [turns.length, lastReply, connected, pendingAsk, compact]);
+  // Rows at a scroll edge show whole or not at all (INV-023).
+  useWholeLines(thread, [connected, turns.length, lastReply, pendingAsk, toolKey, answerNote, compact]);
+  useWholeLines(list, [connected, online, choice, harnesses, agents, conn.value]);
 
   async function connectHarness() {
     if (!selected || !canConnect(selected)) return;
@@ -403,10 +424,9 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
   const command = (
     <div className="grid min-w-0 gap-1" data-slot="spawn-preview">
       <p className="type-eyebrow text-muted-foreground">{COMMAND_LABEL[stage]}</p>
-      <code className={`type-log text-foreground ${stage === "running" ? "truncate" : "break-words"}`} title={spawn}>
+      <code className={`type-log text-foreground ${stage === "running" ? "truncate" : "break-all"}`} title={spawn}>
         {spawn}
       </code>
-      {stage === "before" ? <p className="text-xs text-muted-foreground">{COMMAND_HELPER}</p> : null}
     </div>
   );
 
@@ -452,41 +472,44 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
           <section
             ref={thread}
             className="relative grid min-h-0 min-w-0 flex-1 content-start gap-3 overflow-x-hidden overflow-y-auto border-t border-border/60 px-4 py-3"
-            aria-label="Conversation"
+            aria-label={`Conversation with ${label}`}
             data-slot="agent-thread"
             tabIndex={0}
           >
+            {asks ? (
+              <div className="grid min-w-0 gap-2" data-slot="agent-asks">
+                {pendingAsk ? <p className="type-strong text-sm text-foreground">{label} needs your answer.</p> : null}
+                <SurfaceView
+                  surface={asks}
+                  deviceRole={compact ? "mobile" : undefined}
+                  onAction={(next) => {
+                    if (next.name === "approve") void answer(next.context.requestId, next.context.allow);
+                  }}
+                />
+              </div>
+            ) : null}
             {turns.length ? null : (
               <p className="text-sm text-muted-foreground">
                 Nothing sent yet. Write in the box below and the reply streams here.
               </p>
             )}
-            {turns.map((turn) => (
-              <article key={turn.key} className="grid min-w-0 gap-1" data-slot="agent-turn">
-                {turn.prompt ? (
-                  <p className="type-strong ms-6 justify-self-end rounded-xl bg-muted px-3 py-2 break-words text-sm text-foreground">
-                    {turn.prompt}
-                  </p>
-                ) : null}
-                {turn.reply ? (
-                  <p className="text-sm break-words whitespace-pre-wrap text-foreground">{turn.reply}</p>
-                ) : null}
-                {turn.working && !turn.reply ? (
-                  <p className="text-sm text-muted-foreground" aria-live="polite">
-                    {label} is working.
-                  </p>
-                ) : null}
-              </article>
-            ))}
-            {asks ? (
-              <SurfaceView
-                surface={asks}
-                deviceRole={compact ? "mobile" : undefined}
-                onAction={(next) => {
-                  if (next.name === "approve") void answer(next.context.requestId, next.context.allow);
-                }}
-              />
-            ) : null}
+            <div className="grid min-w-0 gap-3 empty:hidden" data-slot="agent-replies" aria-live="polite">
+              {turns.map((turn) => (
+                <article key={turn.key} className="grid min-w-0 gap-1" data-slot="agent-turn">
+                  {turn.prompt ? (
+                    <p className="type-strong ms-6 justify-self-end rounded-xl bg-muted px-3 py-2 break-words text-sm text-foreground">
+                      {turn.prompt}
+                    </p>
+                  ) : null}
+                  {turn.reply ? (
+                    <p className="text-sm break-words whitespace-pre-wrap text-foreground">{turn.reply}</p>
+                  ) : null}
+                  {turn.working && !turn.reply ? (
+                    <p className="text-sm text-muted-foreground">{label} is working.</p>
+                  ) : null}
+                </article>
+              ))}
+            </div>
             {answerNote ? <p className="text-sm text-muted-foreground">{answerNote}</p> : null}
           </section>
           <div
@@ -498,41 +521,57 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
           </div>
         </>
       ) : (
-        <div
-          className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-4 pb-4"
-          data-slot="agent-scroll"
-        >
-          <ChoiceGroup
-            aria-label="Harness"
-            value={choice}
-            onChoose={(next) => {
-              if (!busy) setChoice(next as ConnectKey);
-            }}
-            className="grid min-w-0 gap-2"
+        <>
+          <div
+            ref={list}
+            className="peer flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-4 pb-3"
+            data-slot="agent-scroll"
           >
-            {CONNECT_CHOICES.map((item) => {
-              const card = cardForChoice(item.key, harnesses, agents);
-              return (
-                <ChoiceItem
-                  key={item.key}
-                  value={item.key}
-                  className="min-h-11 aria-disabled:cursor-not-allowed"
-                  aria-disabled={busy ? true : undefined}
-                >
-                  <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                    <span className="type-ui-label">{item.label}</span>
-                    <span className="text-xs text-muted-foreground">{reachLabel(card)}</span>
-                  </span>
-                </ChoiceItem>
-              );
-            })}
-          </ChoiceGroup>
-          {selected && !canConnect(selected) ? (
-            <p className="text-sm text-muted-foreground">{selected.reason}</p>
-          ) : null}
-          {command}
-          {action}
-        </div>
+            <ChoiceGroup
+              aria-label="Harness"
+              value={choice}
+              onChoose={(next) => {
+                if (!busy) setChoice(next as ConnectKey);
+              }}
+              className="grid min-w-0 gap-2"
+            >
+              {CONNECT_CHOICES.map((item) => {
+                const card = cardForChoice(item.key, harnesses, agents);
+                return (
+                  <ChoiceItem
+                    key={item.key}
+                    value={item.key}
+                    className="min-h-11 aria-disabled:cursor-not-allowed"
+                    aria-disabled={busy ? true : undefined}
+                  >
+                    <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                      <span className="type-ui-label">{item.label}</span>
+                      <span className="text-xs text-muted-foreground">{reachLabel(card)}</span>
+                    </span>
+                  </ChoiceItem>
+                );
+              })}
+            </ChoiceGroup>
+            {selected && !canConnect(selected) && choice !== "claude-code" ? (
+              <p className="text-sm text-muted-foreground">{selected.reason}</p>
+            ) : null}
+            {claudeCodeNote ? (
+              <div className="grid gap-1 text-sm text-muted-foreground" data-slot="claude-code-note">
+                <p>{claudeCodeNote}</p>
+                <p>{CLAUDE_ADAPTER_LINE}</p>
+              </div>
+            ) : null}
+            {stage === "before" ? <p className="text-xs text-muted-foreground">{COMMAND_HELPER}</p> : null}
+          </div>
+          <MoreCue />
+          <div
+            className="cols-main-auto grid shrink-0 items-center gap-3 border-t border-border/60 px-4 py-2"
+            data-slot="agent-connect-bar"
+          >
+            {command}
+            {action}
+          </div>
+        </>
       )}
       <div
         className="agent-full-view flex shrink-0 justify-center border-t border-border/60 bg-card px-4 py-1.5"

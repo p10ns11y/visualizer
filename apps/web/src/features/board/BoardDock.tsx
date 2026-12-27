@@ -529,8 +529,10 @@ export function BoardDock({
               <MicIcon />
             </Button>
           ) : null}
+          {/* Send and Stop share one 44 px target at every width, so the switch never moves the dock. */}
           <Button
             size="icon"
+            className="size-11"
             type="button"
             aria-label={studio ? "Continue" : stoppable ? `Stop ${runnerLink.label}` : "Send"}
             data-dock-action={stoppable ? "stop" : "send"}

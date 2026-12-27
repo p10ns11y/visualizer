@@ -566,6 +566,60 @@ async function expectUnclipped(page: Page, target: Locator, label: string) {
   expect(hit, `${label} is not clipped or covered`).toEqual([]);
 }
 
+/**
+ * No text line is sliced by an edge: every line box that shows inside the container's visible band
+ * (its box, narrowed by the whole-line mask it reports in data-cut-top / data-cut-bottom) sits fully
+ * inside that band. Text inside `skip` is checked by its own call.
+ */
+async function expectNoSlicedText(container: Locator, label: string, skip?: string) {
+  const sliced = await container.evaluate((root, skipSel) => {
+    const box = root.getBoundingClientRect();
+    const cutTop = Number(root.getAttribute("data-cut-top") ?? 0);
+    const cutBottom = Number(root.getAttribute("data-cut-bottom") ?? box.height);
+    const band = { top: box.top + cutTop, bottom: Math.min(box.top + cutBottom, window.innerHeight) };
+    const out: string[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const host = node.parentElement;
+      if (!host || !node.textContent?.trim()) continue;
+      if (skipSel && host.closest(skipSel) && host.closest(skipSel) !== root) continue;
+      const style = getComputedStyle(host);
+      if (style.visibility === "hidden" || host.closest(".sr-only")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const r of Array.from(range.getClientRects())) {
+        if (r.height < 1 || r.width < 1) continue;
+        const overlaps = r.bottom > band.top + 0.5 && r.top < band.bottom - 0.5;
+        const inside = r.top >= band.top - 0.5 && r.bottom <= band.bottom + 0.5;
+        if (overlaps && !inside)
+          out.push(`"${node.textContent.trim().slice(0, 40)}" ${Math.round(r.top)}..${Math.round(r.bottom)}`);
+      }
+    }
+    return { out, band: `${Math.round(band.top)}..${Math.round(band.bottom)}` };
+  }, skip);
+  expect(sliced.out, `${label}: text sliced by the edge of ${sliced.band}`).toEqual([]);
+}
+
+/** Same check at scroll offsets that land mid-row, then back to where the panel put it. */
+async function expectNoSlicedTextWhileScrolling(container: Locator, label: string) {
+  await expectNoSlicedText(container, label);
+  const start = await container.evaluate((el) => el.scrollTop);
+  const room = await container.evaluate((el) => el.scrollHeight - el.clientHeight);
+  for (const offset of [7, 23, 37].filter((n) => n < room)) {
+    await container.evaluate((el, n) => el.scrollTo({ top: n }), offset);
+    await expect(async () => expectNoSlicedText(container, `${label} scrolled ${offset}px`)).toPass({
+      timeout: 2_000,
+    });
+  }
+  await container.evaluate((el, n) => el.scrollTo({ top: n }), start);
+}
+
+async function expectTouchHeight(target: Locator, label: string) {
+  const box = await target.boundingBox();
+  expect(box, `${label} box`).not.toBeNull();
+  expect(box?.height ?? 0, `${label} height`).toBeGreaterThanOrEqual(44);
+}
+
 /** One viewport, no page scroll in either axis. */
 async function expectSingleViewport(page: Page, label: string) {
   const fit = await page.evaluate(() => {
@@ -603,6 +657,13 @@ for (const theme of ["light", "dark"] as const) {
       await expect(connect).toBeVisible({ timeout: 10_000 });
       await expect(runner.getByText("Command to run")).toBeVisible();
       await expectSingleViewport(page, "before connect");
+      await expectUnclipped(page, connect, "Connect");
+      await expectNoSlicedTextWhileScrolling(runner.locator("[data-slot='agent-scroll']"), "harness list");
+      await expectNoSlicedText(runner, "before connect panel", "[data-slot='agent-scroll']");
+      // Claude Code is not installed in this harness, so its reason and the shared-adapter line show unselected.
+      const helper = runner.getByText("Claude Agent uses the same Claude adapter here.", { exact: true });
+      await expect(helper).toHaveCount(1);
+      await expect(runner.locator("[data-slot='claude-code-note']")).toContainText("Not installed");
       await shot(page, "agent-connect");
       await connect.click();
       await expectLiveSession(runner);
@@ -619,6 +680,11 @@ for (const theme of ["light", "dark"] as const) {
       await expectUnclipped(page, allow, "Allow");
       await expectUnclipped(page, decline, "Decline");
       await expect(dock).toBeVisible();
+      const stop = page.getByRole("button", { name: "Stop Grok", exact: true });
+      if (await stop.isVisible()) await expectTouchHeight(stop, "Stop");
+      await expectNoSlicedTextWhileScrolling(live.locator("[data-slot='agent-thread']"), "conversation");
+      await expectNoSlicedText(live, "connected panel", "[data-slot='agent-thread']");
+      await expect(live.getByText("Grok needs your answer.", { exact: true })).toBeVisible();
       await expectSingleViewport(page, "connected with approval");
       await shot(page, "agent-prompt");
       await request.post("/runner/clear", { data: {} });
