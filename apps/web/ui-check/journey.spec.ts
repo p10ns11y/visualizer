@@ -618,6 +618,29 @@ async function expectTouchHeight(target: Locator, label: string) {
   const box = await target.boundingBox();
   expect(box, `${label} box`).not.toBeNull();
   expect(box?.height ?? 0, `${label} height`).toBeGreaterThanOrEqual(44);
+  return box?.height ?? 0;
+}
+
+/** Visible and wholly inside the viewport, with no scrolling first. */
+async function expectInViewport(page: Page, target: Locator, label: string) {
+  await expect(target, label).toBeVisible();
+  const box = await target.boundingBox();
+  const size = page.viewportSize();
+  expect(box, `${label} box`).not.toBeNull();
+  if (!box || !size) return;
+  expect(box.x, `${label} left`).toBeGreaterThanOrEqual(0);
+  expect(box.y, `${label} top`).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, `${label} right`).toBeLessThanOrEqual(size.width + 0.5);
+  expect(box.y + box.height, `${label} bottom`).toBeLessThanOrEqual(size.height + 0.5);
+  // Not hidden behind a scroll container's edge either: the middle of the line is the top element.
+  const shown = await target.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const top = document.elementFromPoint(r.left + Math.min(8, r.width / 2), r.top + r.height / 2);
+    if (top && (el === top || el.contains(top))) return "shown";
+    const slot = top?.closest("[data-slot]")?.getAttribute("data-slot");
+    return `${top?.tagName ?? "nothing"}${slot ? ` in ${slot}` : ""} at y ${Math.round(r.top)}`;
+  });
+  expect(shown, `${label} not covered or scrolled away`).toBe("shown");
 }
 
 /** One viewport, no page scroll in either axis. */
@@ -663,7 +686,10 @@ for (const theme of ["light", "dark"] as const) {
       // Claude Code is not installed in this harness, so its reason and the shared-adapter line show unselected.
       const helper = runner.getByText("Claude Agent uses the same Claude adapter here.", { exact: true });
       await expect(helper).toHaveCount(1);
-      await expect(runner.locator("[data-slot='claude-code-note']")).toContainText("Not installed");
+      const note = runner.locator("[data-slot='claude-code-note']");
+      await expect(note).toContainText("Not installed");
+      await expectInViewport(page, note.locator("p").first(), "Claude Code reason");
+      await expectInViewport(page, helper, "Claude adapter line");
       await shot(page, "agent-connect");
       await connect.click();
       await expectLiveSession(runner);
@@ -681,7 +707,10 @@ for (const theme of ["light", "dark"] as const) {
       await expectUnclipped(page, decline, "Decline");
       await expect(dock).toBeVisible();
       const stop = page.getByRole("button", { name: "Stop Grok", exact: true });
-      if (await stop.isVisible()) await expectTouchHeight(stop, "Stop");
+      // A pending approval means Grok is still working, so the dock shows Stop in place of Send.
+      await expectUnclipped(page, stop, "Stop");
+      const stopHeight = await expectTouchHeight(stop, "Stop");
+      process.stdout.write(`stop-height ${theme} ${viewport.width}x${viewport.height} ${stopHeight}\n`);
       await expectNoSlicedTextWhileScrolling(live.locator("[data-slot='agent-thread']"), "conversation");
       await expectNoSlicedText(live, "connected panel", "[data-slot='agent-thread']");
       await expect(live.getByText("Grok needs your answer.", { exact: true })).toBeVisible();

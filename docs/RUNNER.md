@@ -55,7 +55,7 @@ stateDiagram-v2
 ```mermaid
 flowchart TB
   subgraph choose["Not connected"]
-    H1["Local agent + status"] --> L["Harness list + reach labels + Claude Code reason<br/>scrolls, whole rows only"] --> C1["Command to run · Connect (pinned)"]
+    H1["Local agent + status"] --> L["Harness list + reach labels<br/>scrolls, whole rows only"] --> N1["Claude Code reason + adapter line (pinned)"] --> C1["Command to run · Connect (pinned)"]
   end
   subgraph live["Connected"]
     H2["Local agent + status (fixed)"] --> T["Conversation: approvals first, tool rows, then prompt + streamed reply<br/>fills the drawer, scrolls inside, whole rows only"] --> C2["Running command · Disconnect"]
@@ -63,7 +63,7 @@ flowchart TB
   choose -->|Connect| live
 ```
 
-When Claude Code is missing or pinned to another machine, its reason and “Claude Agent uses the same Claude adapter here.” show under the list whichever row is selected. Scroll edges mask any text line they would slice, so rows show whole or not at all (`INV-023`).
+When Claude Code is missing or pinned to another machine, its reason and “Claude Agent uses the same Claude adapter here.” stay pinned above Command to run and Connect, outside the scrolling list, whichever row is selected, so they show without scrolling at 320 × 568. Scroll edges mask any text line they would slice, so rows show whole or not at all (`INV-023`).
 
 The footer button reads **Full view**, or the back label when full, and is hidden under `768 px`.
 

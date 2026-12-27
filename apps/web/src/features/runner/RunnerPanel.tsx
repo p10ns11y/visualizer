@@ -343,7 +343,8 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
   const thread = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const claudeCode = cardForChoice("claude-code", harnesses, agents);
-  // Spec section 7: an unavailable Claude Code says why under the list even when another row is selected.
+  // Spec section 7: an unavailable Claude Code says why even when another row is selected. The note is
+  // pinned above Connect, outside the scroll list, so it stays in view at 320x568.
   const claudeCodeNote =
     online === true && !canConnect(claudeCode)
       ? (claudeCode?.reason ?? "Claude Code is not installed on this machine.")
@@ -555,15 +556,21 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
             {selected && !canConnect(selected) && choice !== "claude-code" ? (
               <p className="text-sm text-muted-foreground">{selected.reason}</p>
             ) : null}
-            {claudeCodeNote ? (
-              <div className="grid gap-1 text-sm text-muted-foreground" data-slot="claude-code-note">
-                <p>{claudeCodeNote}</p>
-                <p>{CLAUDE_ADAPTER_LINE}</p>
-              </div>
-            ) : null}
             {stage === "before" ? <p className="text-xs text-muted-foreground">{COMMAND_HELPER}</p> : null}
           </div>
           <MoreCue />
+          {claudeCodeNote ? (
+            <div
+              className="grid shrink-0 gap-0.5 border-t border-border/60 px-4 py-1.5 text-xs text-muted-foreground"
+              data-slot="claude-code-note"
+            >
+              <p>
+                <span className="type-strong text-foreground">Claude Code: </span>
+                {claudeCodeNote}
+              </p>
+              <p>{CLAUDE_ADAPTER_LINE}</p>
+            </div>
+          ) : null}
           <div
             className="cols-main-auto grid shrink-0 items-center gap-3 border-t border-border/60 px-4 py-2"
             data-slot="agent-connect-bar"
