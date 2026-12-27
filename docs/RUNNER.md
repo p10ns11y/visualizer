@@ -86,6 +86,44 @@ Rules run first: a board command, an explicit `note`, or sheet-routed text stays
 
 ![Connected Local agent panel with a dock prompt and its streamed reply](screenshots/agent-prompt-light-1280.png)
 
+## Two-flow handoff
+
+A handoff bundle (`packages/sdk/src/handoff-bundle.ts`) holds everything a session produced: `handoff.json` (the IR, byte-for-byte `handoffOf(...).json`, so the fixture SHA is unchanged), `questions.json`, `system.svg`, `system.mmd`, one `sheets/<id>.json` per drawn sheet, `prompt.md`, `skeleton.html`, and, in the export, board pictures under `images/`. Paths are sorted and sealed with a digest (`INV-031`).
+
+```mermaid
+flowchart LR
+  Q["Questions: Handed off"] -->|Export handoff| F["handoff-bundle.json<br/>manifest + every file"]
+  Q -->|Start in agent| SLOT["Staged slot<br/>workspaceStore + handoffStageMachine"]
+  SLOT --> CARD["Local agent: Handoff attached<br/>artifact list, Send on connect, Clear"]
+  CARD -->|Connect| SEND["POST /runner/prompt<br/>full bundle, once"]
+  SEND --> UPD["Update handoff<br/>change record only"]
+  SEND -.->|folder open| DISK[".visualizer/handoff.json<br/>+ handoff-changes.json (gitignored)"]
+  UPD -.->|folder open| DISK
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> empty
+  empty --> staged: STAGE
+  staged --> detached: DETACH
+  detached --> staged: ATTACH
+  staged --> delivering: DELIVER
+  delivering --> delivered: DELIVERED
+  delivering --> staged: FAILED
+  delivered --> updating: UPDATE
+  updating --> delivered: UPDATED / NO_CHANGE / FAILED
+  delivered --> staged: SESSION_ENDED
+  updating --> staged: SESSION_ENDED
+  staged --> empty: CLEAR
+  detached --> empty: CLEAR
+  delivered --> empty: CLEAR
+```
+
+- **Manual export:** **Export handoff** downloads one JSON file with the manifest and every file. **Copy JSON**, **Download JSON**, **Download skeleton**, and **Download Mermaid** stay in the footer.
+- **In-app start:** **Start in agent** stages the bundle (without pictures, which go beside the prompt) and opens the Local agent. Before Connect, the drawer shows **Handoff attached** with the artifact list, a **Send to … on connect** switch, and **Clear**. Once the session is connected, the bundle goes as one prompt, once per session (`INV-033`). A failed delivery stays staged with its reason until **Send handoff**.
+- **Update / change record:** After delivery, **Update handoff** rebuilds the bundle from the board, diffs it against the delivered one, and sends only the revision (`add` / `change` with changed JSON keys / `remove`). Nothing changed reads “Nothing changed since revision N.” Pressing **Start in agent** again while a session holds the handoff waits as the next Update. When the session ends, the next session gets the full bundle again.
+- **Open folder copy:** With a folder open, both steps also `POST /runner/folder/handoff`, which writes `.visualizer/handoff.json`, `.visualizer/handoff-changes.json`, and a `.visualizer/.gitignore` that ignores both, through `createSandboxBoundary` with symlinks rejected and `O_NOFOLLOW` (`INV-021`, `INV-028`, `INV-032`). The slot survives a reload in `localStorage` (`visualizer.stagedHandoff.v1`) and is admitted only when every digest matches.
+
 ## Permission decisions
 
 Every `session/request_permission` goes through `classify` on the runner. Deterministic rules run first. An irreversible request always waits for a person. When no rule matches, an optional tie-break may vote; otherwise the request stays with a person. The Agent panel stays on the connect sidebar. A session keeps the permission mode chosen at `/runner/start` (`supervised` when omitted). `/runner/mode` is gone, so a turn cannot change policy after send. Permission request ids are scoped to the current ACP process generation, including id `0`, so a restart can ask again.
@@ -129,15 +167,16 @@ sequenceDiagram
   R-->>W: loopback URL for Preview
 ```
 
-| Route                               | Does                                                                                     |
-| :---------------------------------- | :--------------------------------------------------------------------------------------- |
-| `GET /runner/folder`                | The folder the runner holds now, Preview state, and whether a native dialog exists       |
-| `POST /runner/folder/pick`          | Native folder dialog; `501 { fallback: "manual" }` when none should open                 |
-| `POST /runner/folder/open`          | `{ path }`: absolute, existing directory, not a drive root; then sandboxed inspection    |
-| `POST /runner/folder/rescan`        | Inspect the held folder again (new `.elyx` files, new scripts)                           |
-| `POST /runner/folder/close`         | Stop Preview, forget the folder, and re-root Elyx back at the workspace                  |
-| `POST /runner/folder/preview/start` | `{ script: "dev" \| "start" }`, only the script `package.json` offers; waits for its URL |
-| `POST /runner/folder/preview/stop`  | Stop the dev server                                                                      |
+| Route                               | Does                                                                                                    |
+| :---------------------------------- | :------------------------------------------------------------------------------------------------------ |
+| `GET /runner/folder`                | The folder the runner holds now, Preview state, and whether a native dialog exists                      |
+| `POST /runner/folder/pick`          | Native folder dialog; `501 { fallback: "manual" }` when none should open                                |
+| `POST /runner/folder/open`          | `{ path }`: absolute, existing directory, not a drive root; then sandboxed inspection                   |
+| `POST /runner/folder/rescan`        | Inspect the held folder again (new `.elyx` files, new scripts)                                          |
+| `POST /runner/folder/close`         | Stop Preview, forget the folder, and re-root Elyx back at the workspace                                 |
+| `POST /runner/folder/preview/start` | `{ script: "dev" \| "start" }`, only the script `package.json` offers; waits for its URL                |
+| `POST /runner/folder/preview/stop`  | Stop the dev server                                                                                     |
+| `POST /runner/folder/handoff`       | `{ bundle, change? }`: copy the handoff into `.visualizer/` (see [Two-flow handoff](#two-flow-handoff)) |
 
 Inspection reads `package.json`, lockfiles, `.visualizer/project.json`, top-level folders, and `.elyx` files through `createSandboxBoundary` with symlinks rejected, and returns only the folder name and relative paths (`INV-028`). Opening never spawns anything; only an explicit Preview click starts `pnpm|yarn|bun|npm run dev|start`, and only a loopback URL is framed (`INV-029`). Opening re-roots the Elyx adapter at the folder so its `.elyx` screens render in Design.
 

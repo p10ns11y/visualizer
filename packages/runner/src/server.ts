@@ -633,6 +633,7 @@ export function createRunnerRoutes(
     if (path === "/runner/folder/close") return folder.close();
     if (path === "/runner/folder/preview/start") return folder.startPreview(body);
     if (path === "/runner/folder/preview/stop") return folder.stopPreview();
+    if (path === "/runner/folder/handoff") return folder.writeHandoff(body);
     return [404, { error: "Unknown folder route" }];
   }
 

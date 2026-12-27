@@ -1287,6 +1287,16 @@
   & :is(button, [role="radio"]):not(.canvas-host *) {
     min-width: 44px;
   }
+  /* A switch keeps its track shape; an invisible halo gives it the 44px finger target instead. */
+  & button[role="switch"]:not(.canvas-host *) {
+    min-height: 28px;
+    min-width: 48px;
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -8px -2px;
+    }
+  }
   & [data-slot="segmented-control"] {
     min-height: 48px;
   }

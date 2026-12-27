@@ -1,0 +1,23 @@
+{
+  "id": "handoffStage",
+  "rules": [
+    { "id": "StartsEmpty", "require": "the initial state is empty with no digest and revision 0" },
+    {
+      "id": "FullHandoffOnce",
+      "require": "delivering is reachable only through DELIVER from staged; once delivered, only UPDATE sends more (INV-033)"
+    },
+    {
+      "id": "RevisionGrows",
+      "require": "DELIVERED sets revision 1 and each UPDATED raises it by exactly one; NO_CHANGE and FAILED keep it"
+    },
+    { "id": "DetachedNeverDelivers", "require": "detached has no DELIVER transition; ATTACH returns to staged" },
+    {
+      "id": "SessionEndRestages",
+      "require": "SESSION_ENDED from delivered or updating returns to staged with revision 0, so the next session gets the full bundle"
+    },
+    {
+      "id": "ClearEmpties",
+      "require": "CLEAR from staged, detached, or delivered returns to empty with a blank context"
+    }
+  ]
+}

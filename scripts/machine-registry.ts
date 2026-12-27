@@ -13,6 +13,7 @@ import { workspaceStoreMachine } from "../apps/web/src/features/board/workspaceS
 import { designFaceMachine } from "../apps/web/src/features/board/designFaceMachine.ts";
 import { openFolderMachine } from "../apps/web/src/flows/openFolderMachine.ts";
 import { folderPreviewMachine } from "../apps/web/src/features/folder/folderPreviewMachine.ts";
+import { handoffStageMachine } from "../apps/web/src/features/runner/handoffStageMachine.ts";
 
 export type MachineRegistration = {
   id: string;
@@ -111,5 +112,11 @@ export const machineRegistry: MachineRegistration[] = [
     config: folderPreviewMachine,
     rulesPath: "apps/web/src/features/folder/folderPreviewMachine.rules.json",
     testPath: "apps/web/src/features/folder/folderPreviewMachine.test.ts",
+  },
+  {
+    id: "handoffStage",
+    config: handoffStageMachine,
+    rulesPath: "apps/web/src/features/runner/handoffStageMachine.rules.json",
+    testPath: "apps/web/src/features/runner/handoffStageMachine.test.ts",
   },
 ];

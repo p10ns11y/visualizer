@@ -9,6 +9,7 @@ import {
   type FolderInspection,
   type PreviewScript,
 } from "@p10ns11y/sdk";
+import { writeFolderHandoff } from "./folderHandoff";
 import { createSandboxBoundary, type SandboxBoundary } from "./sandboxBoundary";
 
 // Open folder (#203, VIS-17). Every read below goes through the folder's sandbox boundary (INV-021, INV-028).
@@ -435,6 +436,11 @@ export class FolderSession {
       settled.status === "running" ? 200 : 502,
       { preview: settled, ...(settled.status === "failed" ? { error: settled.error } : {}) },
     ];
+  }
+
+  /** VIS-10: copies a handoff bundle (and an Update's change record) into the folder's gitignored `.visualizer/`. */
+  writeHandoff(body: unknown): FolderReply {
+    return writeFolderHandoff(this.#root, body);
   }
 
   stopPreview(): FolderReply {

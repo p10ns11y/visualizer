@@ -4,7 +4,7 @@ The Visualizer is the layer before the build. A person, or an SI agent, sketches
 
 ![Design canvas — Kiln & Co. landing.elyx on the Elyx 2x Retina screen (Light) with Semantic Passport and the Saved cue](docs/screenshots/design-elyx-light-1280.png)
 
-Desktop gallery: [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md). Already have a project? **Open folder** on the start screen connects a local folder: its `.elyx` designs, an opt-in dev-server Preview, and an inferred System Design ([docs/RUNNER.md](docs/RUNNER.md#open-folder)).
+Desktop gallery: [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md). Already have a project? **Open folder** on the start screen connects a local folder: its `.elyx` designs, an opt-in dev-server Preview, and an inferred System Design ([docs/RUNNER.md](docs/RUNNER.md#open-folder)). Once handed off, **Export handoff** downloads one bundle for any harness, and **Start in agent** sends it to the Local agent with no copy-paste, then **Update handoff** sends only what changed ([two-flow handoff](docs/RUNNER.md#two-flow-handoff)).
 
 ## Quick Start
 

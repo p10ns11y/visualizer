@@ -1,4 +1,11 @@
-import { restoreSession, type Snapshot } from "@p10ns11y/sdk";
+import {
+  admitHandoffBundle,
+  admitHandoffChange,
+  restoreSession,
+  type HandoffBundle,
+  type HandoffChangeRecord,
+  type Snapshot,
+} from "@p10ns11y/sdk";
 import { shouldRefuseProjectWrite } from "@/lib/boardPersistence";
 import type { Project } from "@/lib/storage";
 
@@ -162,4 +169,73 @@ export async function runStoreWrite(actor: StoreActorLike, write: () => Promise<
     writeFailed = false;
   }
   return ok;
+}
+
+// VIS-10: the staged-handoff slot. "Start in agent" writes the bundle here; the Local agent panel reads it,
+// delivers it in full once, then sends change records. It survives a reload so the drawer finds it again.
+
+export const STAGED_HANDOFF_KEY = "visualizer.stagedHandoff.v1";
+const STAGED_CHANGE_LIMIT = 20;
+
+export type StagedHandoff = {
+  phase: "staged" | "detached" | "delivered";
+  bundle: HandoffBundle;
+  delivered?: HandoffBundle;
+  revision: number;
+  changes: HandoffChangeRecord[];
+};
+
+/** Admits a stored slot only when every bundle and change record in it is intact. */
+export function admitStagedHandoff(raw: unknown): StagedHandoff | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Partial<Record<keyof StagedHandoff, unknown>>;
+  const bundle = admitHandoffBundle(row.bundle);
+  const delivered = row.delivered === undefined ? undefined : admitHandoffBundle(row.delivered);
+  const phase = row.phase;
+  if (!bundle || (phase !== "staged" && phase !== "detached" && phase !== "delivered")) return null;
+  if (phase === "delivered" && !delivered) return null;
+  const revision = Number(row.revision);
+  const changes = Array.isArray(row.changes) ? row.changes.flatMap((c) => admitHandoffChange(c) ?? []) : [];
+  return {
+    phase,
+    bundle,
+    ...(delivered ? { delivered } : {}),
+    revision: Number.isInteger(revision) && revision >= 0 ? revision : 0,
+    changes: changes.slice(-STAGED_CHANGE_LIMIT),
+  };
+}
+
+let staged: StagedHandoff | null | undefined;
+const stagedListeners = new Set<() => void>();
+
+export function readStagedHandoff(): StagedHandoff | null {
+  if (staged !== undefined) return staged;
+  try {
+    const text = globalThis.localStorage?.getItem(STAGED_HANDOFF_KEY);
+    staged = text ? admitStagedHandoff(JSON.parse(text) as unknown) : null;
+  } catch {
+    staged = null;
+  }
+  return staged;
+}
+
+export function writeStagedHandoff(next: StagedHandoff | null): void {
+  staged = next ? { ...next, changes: next.changes.slice(-STAGED_CHANGE_LIMIT) } : null;
+  try {
+    if (staged) globalThis.localStorage?.setItem(STAGED_HANDOFF_KEY, JSON.stringify(staged));
+    else globalThis.localStorage?.removeItem(STAGED_HANDOFF_KEY);
+  } catch {
+    // A full or blocked storage keeps the slot in memory for this tab.
+  }
+  for (const listener of stagedListeners) listener();
+}
+
+export function subscribeStagedHandoff(listener: () => void): () => void {
+  stagedListeners.add(listener);
+  return () => stagedListeners.delete(listener);
+}
+
+export function forgetStagedHandoffForTests(): void {
+  staged = undefined;
+  stagedListeners.clear();
 }
