@@ -1,6 +1,12 @@
-import { TYPE_LABEL } from "@p10ns11y/sdk";
+import {
+  SOURCE_LOCALITY_LABEL,
+  TYPE_LABEL,
+  defaultSourceManifests,
+  groupSourceManifests,
+  type SourceManifest,
+} from "@p10ns11y/sdk";
 import { PanelRightOpenIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ago, type Project } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { Button } from "@/ui";
@@ -23,6 +29,7 @@ export function ProjectsSidebar({
   onOpen,
   onNew,
   onRemove,
+  sources,
 }: {
   projects: Project[];
   activeId?: string;
@@ -32,10 +39,12 @@ export function ProjectsSidebar({
   onOpen: (project: Project) => void;
   onNew: () => void;
   onRemove: (project: Project) => void;
+  sources?: readonly SourceManifest[];
 }) {
   const [confirming, setConfirming] = useState<string | undefined>();
   const [localCollapsed, setLocalCollapsed] = useState(readCollapsed);
   const collapsed = controlledCollapsed ?? localCollapsed;
+  const sourceGroups = useMemo(() => groupSourceManifests(sources ?? defaultSourceManifests()), [sources]);
   const toggle = () => {
     if (onToggleCollapsed) return onToggleCollapsed();
     setLocalCollapsed((was) => {
@@ -185,6 +194,43 @@ export function ProjectsSidebar({
           </ul>
         </section>
       ))}
+      <section aria-label="Sources" data-slot="workspace-sources" className="grid gap-2 border-t border-border/80 pt-3">
+        <div className="grid gap-0.5 px-2">
+          <h2 className="type-eyebrow">Sources</h2>
+          <p className="text-xs text-muted-foreground">Detection only. All sources stay off by default.</p>
+        </div>
+        <ul aria-label="Source groups" className="grid gap-2.5">
+          {sourceGroups.map((bucket) => (
+            <li key={bucket.group} className="grid gap-1">
+              <h3 className="px-2 text-xs font-medium text-muted-foreground">{bucket.group}</h3>
+              <ul aria-label={bucket.group} className="grid gap-1">
+                {bucket.items.map((manifest) => (
+                  <li
+                    key={manifest.id}
+                    data-source-id={manifest.id}
+                    data-source-enabled={String(manifest.enabled)}
+                    data-source-locality={manifest.locality}
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border/70 bg-background/60 px-2.5 py-2"
+                  >
+                    <span className="grid min-w-0 gap-0.5">
+                      <span className="truncate text-sm font-medium text-foreground">{manifest.name}</span>
+                      <span className="truncate text-xs text-muted-foreground">
+                        {SOURCE_LOCALITY_LABEL[manifest.locality]}
+                      </span>
+                    </span>
+                    <span
+                      data-slot="source-status"
+                      className="shrink-0 rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground"
+                    >
+                      {manifest.status}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </li>
+          ))}
+        </ul>
+      </section>
     </aside>
   );
 }

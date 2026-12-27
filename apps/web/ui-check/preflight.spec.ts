@@ -672,6 +672,107 @@ for (const theme of THEMES) {
       await page.keyboard.press("Escape");
     });
   }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1024, height: 768 },
+    { width: 390, height: 844 },
+    { width: 360, height: 780 },
+    { width: 320, height: 568 },
+  ] as const) {
+    test(`preview chrome ${theme} ${viewport.width}x${viewport.height} fits cleanly with WCAG AA and touch targets`, async ({
+      page,
+    }) => {
+      const openViewport = viewport.width < 768 ? { width: 1280, height: 800 } : viewport;
+      await openRoute(page, { id: "board", path: "/" }, theme, "reduce", openViewport);
+      await page.getByRole("button", { name: "Kiln & Co." }).click();
+      await page.getByRole("button", { name: "Preview", exact: true }).click();
+      if (viewport.width < 768) {
+        await page.setViewportSize(viewport);
+        await page.waitForFunction(() => document.documentElement.dataset.role === "mobile");
+      }
+
+      const preview = page.getByRole("region", { name: "Preview" });
+      await expect(preview).toBeVisible();
+      const address = preview.locator("output[aria-label='Preview address']");
+      await expect(address).toHaveText("/runner/examples/kiln");
+      const tierChip = preview.locator("[data-slot='preview-tier-chip']");
+      await expect(tierChip).toBeVisible();
+      await expect(tierChip).toHaveText("Example");
+      const picker = preview.getByRole("button", { name: "Preview source" });
+      await expect(picker).toBeVisible();
+      await expect(picker).toHaveAttribute("aria-haspopup", "menu");
+
+      const frame = preview.locator("iframe[data-slot='app-preview']");
+      await expect(frame).toHaveAttribute("sandbox", "allow-scripts");
+      await expect(frame).toHaveAttribute("title", "Preview: Example, /runner/examples/kiln");
+
+      const chipBox = await tierChip.boundingBox();
+      const pickerBox = await picker.boundingBox();
+      expect(chipBox).not.toBeNull();
+      expect(pickerBox).not.toBeNull();
+      if (chipBox && pickerBox) {
+        expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(viewport.width + 1);
+        expect(pickerBox.x + pickerBox.width).toBeLessThanOrEqual(viewport.width + 1);
+      }
+
+      await expectNoHorizontalOverflow(page);
+      await expectSingleViewport(page);
+      if (viewport.width <= 599) {
+        await expectTouchTargets(preview);
+      }
+      await expectWcag(page, "board");
+
+      if (process.env.PR198_SCREENSHOTS) {
+        const dir = process.env.PR198_SCREENSHOTS;
+        mkdirSync(dir, { recursive: true });
+        await page.screenshot({
+          path: path.join(dir, `preview-chrome-${theme}-${viewport.width}.png`),
+        });
+      }
+
+      await picker.click();
+      const radios = page.getByRole("menuitemradio");
+      await expect(radios.first()).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(picker).toBeFocused();
+    });
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1024, height: 768 },
+  ] as const) {
+    test(`workspace sources ${theme} ${viewport.width}x${viewport.height} lists all four disabled groups with WCAG AA`, async ({
+      page,
+    }) => {
+      await openRoute(page, { id: "board", path: "/" }, theme, "reduce", viewport);
+      await page.getByRole("button", { name: "Kiln & Co." }).click();
+      await page.getByRole("button", { name: "Preview", exact: true }).click();
+      await page.getByRole("button", { name: /Show projects Workspace/ }).click();
+
+      const sources = page.getByRole("region", { name: "Sources" });
+      await expect(sources).toBeVisible();
+      for (const group of ["Design tools", "Review skills", "Codebase", "Preview"]) {
+        await expect(sources.getByRole("list", { name: group })).toBeVisible();
+      }
+      await expect(sources.getByText("On this machine").first()).toBeVisible();
+      await expect(sources.getByText("Cloud").first()).toBeVisible();
+      await expect(sources.getByText("Disabled").first()).toBeVisible();
+
+      await expectNoHorizontalOverflow(page);
+      await expectSingleViewport(page);
+      await expectWcag(page, "board");
+
+      if (process.env.PR198_SCREENSHOTS) {
+        const dir = process.env.PR198_SCREENSHOTS;
+        mkdirSync(dir, { recursive: true });
+        await page.screenshot({
+          path: path.join(dir, `workspace-sources-${theme}-${viewport.width}.png`),
+        });
+      }
+    });
+  }
 }
 
 async function expectSingleViewport(page: Page) {

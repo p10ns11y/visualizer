@@ -38,7 +38,18 @@ export function BoardView({
   const { state, setState, commit, panel, agentFull, setAgentFull, zen, zenListening } = board;
   const startFlow = useStartScreenFlow(board, shell.role);
   const narrow = useMedia("(max-width: 720px)");
-  const [mobileTab, setMobileTab] = useState<"agent" | "questions" | "notes">("agent");
+  const [mobileTab, setMobileTab] = useState<"agent" | "questions" | "preview" | "notes">(() =>
+    board.designFace === "preview" && Boolean(board.previewPath) ? "preview" : "agent",
+  );
+  const [pickedPreview, setPickedPreview] = useState<S.PreviewSource | undefined>(undefined);
+  useEffect(() => {
+    setPickedPreview(undefined);
+  }, [board.previewPath]);
+  useEffect(() => {
+    if (board.designFace === "preview" && board.previewPath) {
+      setMobileTab("preview");
+    }
+  }, [board.designFace, board.previewPath]);
   useEffect(() => onAgentReveal(() => setMobileTab("agent")), []);
   const [[ink, paper], setCanvasPalette] = useState<[string, string]>(["", ""]);
   const askRemove = useMemo(() => UI.createConfirm(), []);
@@ -66,6 +77,31 @@ export function BoardView({
     setCanvasPalette((cur) => (cur[0] === nextInk && cur[1] === nextPaper ? cur : [nextInk, nextPaper]));
   }, [shell.appearance]);
 
+  const previewPath = board.previewPath;
+  const previewSources = useMemo<readonly S.PreviewSource[]>(() => {
+    const all: S.PreviewSource[] = C.WORKED_EXAMPLES.map((example) => ({
+      tier: "example",
+      path: `/runner/examples/${example.key}`,
+      label: example.name,
+    }));
+    if (!previewPath) return all;
+    const matched = all.find((item) => item.tier === "example" && item.path === previewPath);
+    if (matched) return [matched, ...all.filter((item) => item !== matched)];
+    return [{ tier: "example", path: previewPath }, ...all];
+  }, [previewPath]);
+  const defaultPreviewSource = useMemo(() => {
+    const selected = S.selectPreviewSource({
+      examplePath: previewPath,
+      remoteOptIn: false,
+      nodePresent: true,
+      offline: false,
+    });
+    if (!selected) return undefined;
+    const matched = previewSources.find((item) => S.previewSourceKey(item) === S.previewSourceKey(selected));
+    return matched ?? selected;
+  }, [previewPath, previewSources]);
+  const activePreviewSource = pickedPreview ?? defaultPreviewSource;
+
   useLayoutEffect(() => {
     setCanvasDraftOwner(canvasShowsDesignDraft && designDraft ? designDraft.surface.surfaceId : null);
     return () => setCanvasDraftOwner(null);
@@ -92,6 +128,7 @@ export function BoardView({
   );
 
   if (isMobileCompanion) {
+    const hasMobilePreview = Boolean(activePreviewSource);
     return (
       <>
         <div
@@ -99,21 +136,27 @@ export function BoardView({
           data-surface-profile="mobile-companion"
           data-slot="primary-content"
         >
-          <nav aria-label="Companion views" className="grid shrink-0 grid-cols-3 gap-1.5 rounded-2xl bg-muted/70 p-1">
+          <nav
+            aria-label="Companion views"
+            className={cn(
+              "grid shrink-0 gap-1 rounded-2xl bg-muted/70 p-1",
+              hasMobilePreview ? "grid-cols-4" : "grid-cols-3",
+            )}
+          >
             <UI.Button
               variant="ghost"
               size="sm"
               data-gem="amethyst"
               aria-pressed={mobileTab === "agent"}
               className={cn(
-                "min-h-11 rounded-xl text-xs transition-all duration-200 ease-(--ease-gem) [&_svg]:text-gem",
+                "min-h-11 rounded-xl px-1.5 text-xs transition-all duration-200 ease-(--ease-gem) [&_svg]:text-gem",
                 mobileTab === "agent"
                   ? "border border-gem/45 bg-card font-medium text-foreground shadow-xs"
                   : "text-muted-foreground",
               )}
               onClick={() => setMobileTab("agent")}
             >
-              <TerminalIcon className="size-4" />
+              <TerminalIcon className={cn("size-4", hasMobilePreview && "hidden sm:inline")} />
               <span>Agent</span>
             </UI.Button>
             <UI.Button
@@ -122,36 +165,68 @@ export function BoardView({
               data-gem="sapphire"
               aria-pressed={mobileTab === "questions"}
               className={cn(
-                "min-h-11 rounded-xl text-xs transition-all duration-200 ease-(--ease-gem) [&_svg]:text-gem",
+                "min-h-11 rounded-xl px-1.5 text-xs transition-all duration-200 ease-(--ease-gem) [&_svg]:text-gem",
                 mobileTab === "questions"
                   ? "border border-gem/45 bg-card font-medium text-foreground shadow-xs"
                   : "text-muted-foreground",
               )}
               onClick={() => setMobileTab("questions")}
             >
-              <PanelRightIcon className="size-4" />
+              <PanelRightIcon className={cn("size-4", hasMobilePreview && "hidden sm:inline")} />
               <span>Questions</span>
             </UI.Button>
+            {hasMobilePreview ? (
+              <UI.Button
+                variant="ghost"
+                size="sm"
+                data-gem="emerald"
+                aria-pressed={mobileTab === "preview"}
+                className={cn(
+                  "min-h-11 rounded-xl px-1.5 text-xs transition-all duration-200 ease-(--ease-gem) [&_svg]:text-gem",
+                  mobileTab === "preview"
+                    ? "border border-gem/45 bg-card font-medium text-foreground shadow-xs"
+                    : "text-muted-foreground",
+                )}
+                onClick={() => {
+                  board.setDesignFace("preview");
+                  setMobileTab("preview");
+                }}
+              >
+                <span className="hidden sm:inline">
+                  <C.SheetIcon sheet="preview" />
+                </span>
+                <span>Preview</span>
+              </UI.Button>
+            ) : null}
             <UI.Button
               variant="ghost"
               size="sm"
               data-gem="aquamarine"
               aria-pressed={mobileTab === "notes"}
               className={cn(
-                "min-h-11 rounded-xl text-xs transition-all duration-200 ease-(--ease-gem) [&_svg]:text-gem",
+                "min-h-11 rounded-xl px-1.5 text-xs transition-all duration-200 ease-(--ease-gem) [&_svg]:text-gem",
                 mobileTab === "notes"
                   ? "border border-gem/45 bg-card font-medium text-foreground shadow-xs"
                   : "text-muted-foreground",
               )}
               onClick={() => setMobileTab("notes")}
             >
-              <FileTextIcon className="size-4" />
+              <FileTextIcon className={cn("size-4", hasMobilePreview && "hidden sm:inline")} />
               <span>Notes</span>
             </UI.Button>
           </nav>
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {mobileTab === "agent" ? (
               shell.renderAgent({ full: true, onFull: () => setMobileTab("notes") })
+            ) : mobileTab === "preview" && activePreviewSource ? (
+              <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card">
+                <AppPreview
+                  source={activePreviewSource}
+                  sources={previewSources}
+                  onSelectSource={setPickedPreview}
+                  appearance={shell.appearance}
+                />
+              </div>
             ) : mobileTab === "questions" ? (
               <QuestionsSidebar
                 state={state}
@@ -237,8 +312,7 @@ export function BoardView({
   const elyxReady = board.elyxStatus?.status === "ready";
   const elyxFiles = board.elyxStatus?.files ?? [];
   const activeElyxFile = board.elyxFile;
-  const previewPath = board.previewPath;
-  const showPreview = Boolean(previewPath) && board.designFace === "preview";
+  const showPreview = Boolean(activePreviewSource) && board.designFace === "preview";
   const isEditMode = isSystemSheet && !readOnly && board.canvasMode === "edit";
   const canvasProps = {
     sheet: state.activeSheet,
@@ -288,8 +362,13 @@ export function BoardView({
             />
           ) : isAppSheet ? (
             <div className="relative flex min-h-0 flex-1 flex-col">
-              {showPreview && previewPath ? (
-                <AppPreview src={previewPath} title="Example app preview" appearance={shell.appearance} />
+              {showPreview && activePreviewSource ? (
+                <AppPreview
+                  source={activePreviewSource}
+                  sources={previewSources}
+                  onSelectSource={setPickedPreview}
+                  appearance={shell.appearance}
+                />
               ) : elyxReady && activeElyxFile.length > 0 ? (
                 <ElyxCanvas
                   files={elyxFiles}

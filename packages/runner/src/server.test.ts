@@ -1,12 +1,15 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import fc from "fast-check";
 import { ACP_SESSION } from "./acp-session.fixture";
 import { rawRequest, request, response } from "./fake-agent.fixture";
 import { checkRequest } from "./guard";
 import { HARNESS_IDS, harnessCards, isHarnessId } from "./harness";
 import { ReplayAdapter } from "./replay";
-import { createRunnerRoutes, listedAgents, takeAnswer, type RunnerRoutes } from "./server";
+import { artifactHeaders, createRunnerRoutes, listedAgents, takeAnswer, type RunnerRoutes } from "./server";
 
 describe("checkRequest", () => {
   const port = 4317;
@@ -500,5 +503,40 @@ describe("answer admit", () => {
         return answers === 1 && rejects === 0 && status === 200;
       }),
     );
+  });
+});
+
+describe("example preview hardening (IC-01)", () => {
+  it("serves GET /runner/examples/<key> with sandbox allow-scripts CSP and nosniff matching artifactHeaders", async () => {
+    const dataDir = mkdtempSync(join(tmpdir(), "runner-examples-csp-"));
+    mkdirSync(join(dataDir, "examples", "kiln"), { recursive: true });
+    writeFileSync(join(dataDir, "examples", "kiln", "index.html"), "<!doctype html><html><body>Kiln</body></html>");
+
+    const routes = createRunnerRoutes({}, () => {}, { store: { dataDir } });
+    const server = createServer(async (req, res) => {
+      const url = new URL(req.url ?? "/", "http://127.0.0.1");
+      if (!(await routes.handle(req, res, url.pathname))) res.writeHead(404).end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+
+    try {
+      const reply = await fetch(`http://127.0.0.1:${port}/runner/examples/kiln`);
+      const expected = artifactHeaders("text/html; charset=utf-8");
+      expect(reply.status).toBe(200);
+      expect(reply.headers.get("content-security-policy")).toBe(expected["content-security-policy"]);
+      expect(reply.headers.get("content-security-policy")).toBe("sandbox allow-scripts");
+      expect(reply.headers.get("x-content-type-options")).toBe(expected["x-content-type-options"]);
+      expect(reply.headers.get("x-content-type-options")).toBe("nosniff");
+      expect(reply.headers.get("cache-control")).toBe(expected["cache-control"]);
+      expect(reply.headers.get("content-type")).toBe(expected["content-type"]);
+
+      const missing = await fetch(`http://127.0.0.1:${port}/runner/examples/unknown`);
+      expect(missing.status).toBe(404);
+    } finally {
+      await routes.close();
+      await new Promise((resolve) => server.close(resolve));
+      rmSync(dataDir, { recursive: true, force: true });
+    }
   });
 });

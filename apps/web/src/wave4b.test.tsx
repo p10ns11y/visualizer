@@ -255,7 +255,8 @@ describe("preview bridge", () => {
           admitted.kind === "surface" ||
           admitted.kind === "patch" ||
           admitted.kind === "data" ||
-          admitted.kind === "action"
+          admitted.kind === "action" ||
+          admitted.kind === "route"
         );
       }),
       { numRuns: 20 },
