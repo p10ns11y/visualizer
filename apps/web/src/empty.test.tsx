@@ -273,13 +273,17 @@ describe("first paint", () => {
     await user.click(screen.getByRole("button", { name: /Monthbook/ }));
     expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).text).toMatch(/Monthbook/);
     await user.click(await screen.findByRole("button", { name: "Preview" }));
-    expect(screen.getByTitle("Example app preview").getAttribute("src")).toBe("/runner/examples/month?theme=light");
-    expect(screen.getByTitle("Example app preview").getAttribute("sandbox")).toBe("allow-scripts");
+    expect(screen.getByTitle("Preview: Example, /runner/examples/month").getAttribute("src")).toBe(
+      "/runner/examples/month?theme=light",
+    );
+    expect(screen.getByTitle("Preview: Example, /runner/examples/month").getAttribute("sandbox")).toBe("allow-scripts");
     expect(screen.getByRole("button", { name: "Preview" }).getAttribute("aria-pressed")).toBe("true");
     await user.click(screen.getByRole("button", { name: "Design" }));
-    expect(screen.queryByTitle("Example app preview")).toBeNull();
+    expect(screen.queryByTitle("Preview: Example, /runner/examples/month")).toBeNull();
     await user.click(screen.getByRole("button", { name: "Preview" }));
-    expect(screen.getByTitle("Example app preview").getAttribute("src")).toBe("/runner/examples/month?theme=light");
+    expect(screen.getByTitle("Preview: Example, /runner/examples/month").getAttribute("src")).toBe(
+      "/runner/examples/month?theme=light",
+    );
   });
 
   it("leaves Preview and shows the Elyx canvas when renderElyx runs on a worked example", async () => {
@@ -322,7 +326,7 @@ describe("first paint", () => {
       render(<App />);
       await user.click(screen.getByRole("button", { name: /Kiln & Co\./ }));
       await user.click(screen.getByRole("button", { name: "Preview" }));
-      expect(screen.getByTitle("Example app preview")).toBeTruthy();
+      expect(screen.getByTitle("Preview: Example, /runner/examples/kiln")).toBeTruthy();
       expect(screen.getByRole("button", { name: "Preview" }).getAttribute("aria-pressed")).toBe("true");
       await waitFor(() => expect(registered.some((tool) => tool.name === "board_elyx_render")).toBe(true));
       const renderTool = registered.find((tool) => tool.name === "board_elyx_render");
@@ -331,7 +335,7 @@ describe("first paint", () => {
         await renderTool.execute({ file: "design/screens/landing.elyx" });
       });
       await waitFor(() => {
-        expect(screen.queryByTitle("Example app preview")).toBeNull();
+        expect(screen.queryByTitle("Preview: Example, /runner/examples/kiln")).toBeNull();
         expect(screen.getByRole("button", { name: "Design" }).getAttribute("aria-pressed")).toBe("true");
       });
       expect(await screen.findByRole("img", { name: /Elyx render of landing\.elyx/i })).toBeTruthy();
