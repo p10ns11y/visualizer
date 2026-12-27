@@ -24,7 +24,7 @@ Install, preflight, and runtime notes: [docs/GETTING-STARTED.md](docs/GETTING-ST
 | [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)             | Install, preflight, machine store, drawers, and Agent connect                 |
 | [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md)                     | Desktop gallery at 1280 px, Local agent at 1280 / 1024 / 390 / 360 / 320 px   |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                   | Packages, surfaces, statecharts, and thesis diagrams                          |
-| [docs/RUNNER.md](docs/RUNNER.md)                               | Local harnesses, Agent connect and prompting, MCP, WebMCP, AG-UI SSE          |
+| [docs/RUNNER.md](docs/RUNNER.md)                               | Harnesses, sandbox boundary, Agent connect and prompting, MCP, WebMCP, AG-UI  |
 | [docs/VOICE-AND-ROUTING.md](docs/VOICE-AND-ROUTING.md)         | VoiceDock engines and Deterministic / Decide / LLM routing                    |
 | [docs/ELYX.md](docs/ELYX.md)                                   | Elyx Design canvas, Code Components, and SI workflows                         |
 | [docs/VERIFICATION.md](docs/VERIFICATION.md)                   | Check, build, preflight, Elyx, UI, and Mermaid commands                       |

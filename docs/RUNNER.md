@@ -94,6 +94,16 @@ The tie-break is off unless `VISUALIZER_TIEBREAK_URL` is set to an `http:` or `h
 
 All harnesses run inside a scratch folder under the system temp directory, never in this checkout. When verification runs, the runner captures `1280 × 800` screenshots into `.visualizer-runs/` (gitignored).
 
+## Sandbox boundary
+
+`packages/runner/src/sandboxBoundary.ts` enforces a single, non-disableable sandbox mode (`SANDBOX_MODE = "enforced"`):
+
+- **Boundary enforcement:** `createSandboxBoundary(root)` scopes path checks to the canonicalized workspace or store root, rejecting `..` traversal, NUL bytes, Windows drive/UNC escapes, prefix twins, escaping symlinks, and dangling symlinks.
+- **No disable flag:** Disable attempts passed via environment variables (such as `VISUALIZER_DISABLE_SANDBOX` or `VISUALIZER_SANDBOX=0`), URL query parameters, or option flags are ignored and logged as `sandbox_disable_refused`.
+- **Explicit labeled crossings:** Any outside crossing requested through `requestCrossing` fails closed unless explicitly approved and must carry an explicit `"outside"` or `"injected"` label and non-empty purpose. Approving a crossing never weakens normal `checkPath` enforcement.
+- **Ordered, privacy-safe trace:** Every check and crossing emits a frozen `SandboxTraceEntry` with a strictly monotonic `sequence`, sanitized `origin`, `label` (`"inside"`, `"outside"`, or `"injected"`), `decision` (`"allowed"` or `"blocked"`), `reason`, and placeholder `target` (never raw host paths, usernames, or private addresses).
+- **Current wiring & follow-up (`#216`):** Wired into `packages/runner/src/cwd.ts`, `packages/runner/src/store.ts`, `packages/runner/src/runs.ts`, and `packages/runner/src/elyx.ts`. Wiring into ACP harness spawn, runner HTTP routes (`server.ts`), and the web runner UI stays tracked as follow-up under `#216`.
+
 ![Agent connect sidebar with Grok, Claude Code, Claude Agent, Gemini, the command to run, and Connect](screenshots/agent-connect-light-1280.png)
 
 ## Session Lifecycle & Follow-Ups
