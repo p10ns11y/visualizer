@@ -166,3 +166,7 @@ Before opening a UI change, inspect fresh light and dark screenshots at `1280` a
 - [ ] Zero clipped text, zero two-line `Previous`/`Next` pairs, and zero horizontal scrollbars.
 - [ ] Empty, loading, partial, offline, and error states use `Alert` / `Card` / `Empty` with a clear recovery action.
 - [ ] Reduced motion swaps instantly; Tab order is logical; no non-input element shows a focus ring on initial load.
+
+## Future Ideas (Study First — Not Scoped Yet)
+
+- **Interactive Calculus-of-Interfaces geometry overlay mode (do not implement yet):** Explore an optional Visualizer mockup view that renders the app with live interval-math overlays highlighting the exact pixel breakpoints where layout jumps or bends, powered by the `geometry-kernel.ts` interval-bisection engine. Hold implementation until further study of the Calculus of Interfaces site is complete.
