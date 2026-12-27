@@ -273,8 +273,7 @@ function memoryVerdict(report) {
   if (report.detachedDom.delta > 10) fail("Detached DOM delta " + report.detachedDom.delta + " > 10");
   else if (report.detachedDom.delta > 0) warn("Detached DOM delta " + report.detachedDom.delta + " > 0");
 
-  const heapFail =
-    report.heap.monotonic && report.heap.deltaBytes > 5 * 1024 * 1024 && report.heap.deltaPercent > 15;
+  const heapFail = report.heap.monotonic && report.heap.deltaBytes > 5 * 1024 * 1024 && report.heap.deltaPercent > 15;
   if (heapFail) {
     fail(
       "Post-GC heap grew monotonically by " +
@@ -330,9 +329,7 @@ async function memoryAudit(cdp, url, outDir, cycles) {
   const last = samples[samples.length - 1];
   const heapSeries = samples.map((s) => s.JSHeapUsedSize);
   const deltaBytes = last.JSHeapUsedSize - baselineMetrics.JSHeapUsedSize;
-  const deltaPercent = baselineMetrics.JSHeapUsedSize
-    ? (deltaBytes / baselineMetrics.JSHeapUsedSize) * 100
-    : 0;
+  const deltaPercent = baselineMetrics.JSHeapUsedSize ? (deltaBytes / baselineMetrics.JSHeapUsedSize) * 100 : 0;
 
   const report = {
     check: "CDP Memory Leak Finder / Audit",
@@ -404,9 +401,7 @@ function auditNumeric(lhr, id) {
 async function runLighthouse(url, port, outDir, formFactor) {
   const lighthouse = (await import("lighthouse")).default;
   const config =
-    formFactor === "desktop"
-      ? (await import("lighthouse/core/config/desktop-config.js")).default
-      : undefined;
+    formFactor === "desktop" ? (await import("lighthouse/core/config/desktop-config.js")).default : undefined;
   const result = await lighthouse(
     url,
     {
@@ -592,7 +587,9 @@ function budgetFailures(lighthouseReports) {
   const failures = [];
   for (const report of lighthouseReports) {
     if (!report || report.error) {
-      failures.push("Lighthouse " + (report && report.formFactor ? report.formFactor : "unknown") + " did not complete");
+      failures.push(
+        "Lighthouse " + (report && report.formFactor ? report.formFactor : "unknown") + " did not complete",
+      );
       continue;
     }
     for (const key of ["performance", "accessibility"]) {
@@ -662,7 +659,9 @@ function summaryMarkdown(input) {
         memory.detachedDom.delta +
         " |",
     );
-    lines.push("| DOM nodes | " + memory.nodes.baseline + " | " + memory.nodes.post + " | " + memory.nodes.delta + " |");
+    lines.push(
+      "| DOM nodes | " + memory.nodes.baseline + " | " + memory.nodes.post + " | " + memory.nodes.delta + " |",
+    );
     lines.push(
       "| JS event listeners | " +
         memory.listeners.baseline +
@@ -782,7 +781,9 @@ function summaryMarkdown(input) {
     lines.push("| CPU profile nodes | " + perf.cpu.nodes + " |");
     lines.push("| CPU profile samples | " + perf.cpu.samples + " |");
     lines.push("| Unused JS | " + perf.coverage.js.unusedPercent + "% of " + perf.coverage.js.totalBytes + " bytes |");
-    lines.push("| Unused CSS | " + perf.coverage.css.unusedPercent + "% of " + perf.coverage.css.totalBytes + " bytes |");
+    lines.push(
+      "| Unused CSS | " + perf.coverage.css.unusedPercent + "% of " + perf.coverage.css.totalBytes + " bytes |",
+    );
   }
   lines.push("");
   lines.push("## Artifacts");
@@ -805,7 +806,6 @@ function summaryMarkdown(input) {
   lines.push("");
   return lines.join("\n");
 }
-
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
