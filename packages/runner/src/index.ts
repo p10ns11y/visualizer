@@ -103,6 +103,33 @@ export {
   type Reach,
 } from "./harness";
 export { Runner, type LogEntry } from "./runner";
+export {
+  CROSSING_LABELS,
+  SANDBOX_MODE,
+  createSandboxBoundary,
+  detectDisableAttempts,
+  isCrossingLabel,
+  isPathWithinBoundary,
+  sanitizeTraceOrigin,
+  sanitizeTraceTarget,
+  type BoundaryDecision,
+  type BoundaryLabel,
+  type BoundaryReason,
+  type CheckPathOptions,
+  type CrossingLabel,
+  type ExplicitCrossingRequest,
+  type SandboxBoundary,
+  type SandboxBoundaryOptions,
+  type SandboxCheckBlocked,
+  type SandboxCheckOk,
+  type SandboxCheckResult,
+  type SandboxCrossingBlocked,
+  type SandboxCrossingOk,
+  type SandboxCrossingResult,
+  type SandboxDisableProbe,
+  type SandboxMode,
+  type SandboxTraceEntry,
+} from "./sandboxBoundary";
 export { createRunnerRoutes, type AdapterFactory, type RunnerCatalog, type RunnerRoutes } from "./server";
 export {
   ensureStore,

@@ -9,10 +9,11 @@ import {
   renameSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { ADMIT_BYTE_CAP } from "@p10ns11y/sdk";
 import { redactForRecord } from "./acp-record";
 import { resolveDataDir } from "./history";
+import { createSandboxBoundary, type SandboxBoundary } from "./sandboxBoundary";
 
 export const RUN_ARTIFACT_CAP = ADMIT_BYTE_CAP;
 
@@ -53,45 +54,13 @@ export function runsRoot(options: RunsOptions = {}): string {
   return join(data, "runs");
 }
 
-function prefixOf(root: string): string {
-  return root.endsWith(sep) ? root : `${root}${sep}`;
-}
-
-function contained(rootDir: string, ...parts: string[]): string | undefined {
+function containedInBoundary(boundary: SandboxBoundary, ...parts: string[]): string | undefined {
   if (parts.some((part) => !part || hasBadChars(part))) return undefined;
-  const root = resolve(rootDir);
-  const file = resolve(rootDir, ...parts);
-  const prefix = prefixOf(root);
-  if (file !== root && !file.startsWith(prefix)) return undefined;
-  try {
-    const realRoot = existsSync(root) ? realpathSync(root) : root;
-    const realPrefix = prefixOf(realRoot);
-    if (existsSync(file)) {
-      const listed = lstatSync(file);
-      if (listed.isSymbolicLink()) {
-        const realFile = realpathSync(file);
-        if (realFile !== realRoot && !realFile.startsWith(realPrefix)) return undefined;
-        return undefined;
-      }
-      const realFile = realpathSync(file);
-      if (realFile !== realRoot && !realFile.startsWith(realPrefix)) return undefined;
-    } else {
-      let parent = dirname(file);
-      while (parent !== root && parent.startsWith(prefixOf(root))) {
-        if (existsSync(parent)) {
-          const listed = lstatSync(parent);
-          if (listed.isSymbolicLink()) return undefined;
-          const realParent = realpathSync(parent);
-          if (realParent !== realRoot && !realParent.startsWith(realPrefix)) return undefined;
-          break;
-        }
-        parent = dirname(parent);
-      }
-    }
-  } catch {
-    return undefined;
-  }
-  return file;
+  const checked = boundary.checkPath(parts.join("/"), {
+    origin: "runs.artifact",
+    rejectSymlinks: true,
+  });
+  return checked.ok ? checked.resolvedPath : undefined;
 }
 
 function ensureRoot(options: RunsOptions): string {
@@ -148,12 +117,13 @@ export function writeRunArtifact(
   const raw = typeof body === "string" ? Buffer.from(body) : Buffer.from(body);
   if (raw.byteLength > RUN_ARTIFACT_CAP) return { ok: false, error: "run artifact is over the size cap" };
   const root = ensureRoot(options);
-  const dir = contained(root, runId);
+  const boundary = createSandboxBoundary(root, { origin: "runs.writeRunArtifact" });
+  const dir = containedInBoundary(boundary, runId);
   if (!dir) return { ok: false, error: "run artifact path is invalid" };
   mkdirSync(dir, { recursive: true });
-  const after = contained(root, runId);
+  const after = containedInBoundary(boundary, runId);
   if (!after) return { ok: false, error: "run artifact path is invalid" };
-  const file = contained(root, runId, name);
+  const file = containedInBoundary(boundary, runId, name);
   if (!file) return { ok: false, error: "run artifact path is invalid" };
   const redacted = redactBody(name, raw);
   if (redacted.byteLength > RUN_ARTIFACT_CAP) return { ok: false, error: "run artifact is over the size cap" };
@@ -172,17 +142,20 @@ export function listRuns(options: RunsOptions = {}): RunRecord[] {
     }
   })();
   if (!realRoot) return [];
+  const boundary = createSandboxBoundary(root, { origin: "runs.listRuns" });
   const records: RunRecord[] = [];
   for (const name of readdirSync(root)) {
     if (!isRunId(name)) continue;
-    const dir = contained(root, name);
+    const dir = containedInBoundary(boundary, name);
     if (!dir) continue;
     try {
       if (!lstatSync(dir).isDirectory()) continue;
     } catch {
       continue;
     }
-    const artifacts = readdirSync(dir).filter((entry) => isArtifactName(entry) && contained(root, name, entry));
+    const artifacts = readdirSync(dir).filter(
+      (entry) => isArtifactName(entry) && containedInBoundary(boundary, name, entry),
+    );
     records.push({ id: name, artifacts: artifacts.sort() });
   }
   return records.sort((a, b) => a.id.localeCompare(b.id));
@@ -196,7 +169,8 @@ export function readRun(runId: string, options: RunsOptions = {}): RunRecord | u
 export function readRunArtifact(runId: string, name: string, options: RunsOptions = {}): ArtifactRead | undefined {
   if (!isRunId(runId) || !isArtifactName(name)) return undefined;
   const root = runsRoot(options);
-  const file = contained(root, runId, name);
+  const boundary = createSandboxBoundary(root, { origin: "runs.readRunArtifact" });
+  const file = containedInBoundary(boundary, runId, name);
   if (!file || !existsSync(file)) return undefined;
   try {
     const listed = lstatSync(file);
