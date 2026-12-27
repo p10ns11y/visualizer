@@ -10,6 +10,7 @@ pnpm preflight             # Elyx CLI, worked-example screens, and preview asset
 pnpm test:parity           # `pnpm start` and `pnpm dev` serve the same six examples
 pnpm check:elyx            # whole-project Elyx diagnostics
 pnpm check:ui              # Playwright geometry, bounding-box containment, overflow, focus, WCAG AA, and geometry-kernel 1px parity
+pnpm audit:web           # CDP memory leak audit, Lighthouse desktop and mobile, perf trace, CPU profile, coverage
 pnpm docs:mermaid          # parse every Mermaid diagram in README.md and docs/
 ```
 

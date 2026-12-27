@@ -14,3 +14,4 @@ repos/*
 !repos/.gitkeep
 .vitest/
 .archify/
+audit-artifacts/

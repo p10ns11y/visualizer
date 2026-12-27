@@ -13,6 +13,7 @@
     "test:cli-smoke": "pnpm build && node scripts/smoke-cli.mjs",
     "test:parity": "node scripts/preflight-check.mjs --stage start && node scripts/parity-check.mjs",
     "check:budget": "node scripts/check-bundle-budget.mjs",
+    "audit:web": "node scripts/web-audit.mjs",
     "typecheck": "pnpm -r --if-present typecheck",
     "start": "node scripts/preflight-check.mjs --stage start && pnpm --filter @p10ns11y/visualizer start",
     "docs:mermaid": "vpx scripts/verify-mermaid.ts",
@@ -40,6 +41,7 @@
   "devDependencies": {
     "@types/node": "^22.17.2",
     "jsdom": "31.0.1",
+    "lighthouse": "^13.9.1",
     "mermaid": "12.4.0",
     "typescript": "^5.9.2",
     "vite-plus": "catalog:"

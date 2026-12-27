@@ -35,6 +35,18 @@ Install, preflight, and runtime notes: [docs/GETTING-STARTED.md](docs/GETTING-ST
 | [docs/CREDITS.md](docs/CREDITS.md)                             | Archify and Elyx attribution                                                                                              |
 | [Interactive Docs Hub](https://p10ns11y.github.io/visualizer/) | Architecture, dataflow, sequence, statecharts, explainer, and story                                                       |
 
+## Web audit
+
+`pnpm audit:web` runs a full web audit of the production `apps/web` build, or of a live URL passed with `--url`. Artifacts land in `audit-artifacts/`.
+
+The headline check is the CDP Memory Leak Audit. It warms up the app, forces garbage collection twice, records baseline heap metrics, and captures a V8 heap snapshot. It then repeats interaction cycles (Settings theme changes and the Open folder panel, returning to the start screen each time), forces garbage collection after every cycle, and captures a second heap snapshot. The report compares detached DOM nodes, post-GC JS heap size, DOM nodes, and event listeners, and lists the constructors that grew the most.
+
+Verdicts: FAIL if the detached DOM delta is greater than 10, or the post-GC heap grows monotonically by more than 5 MB and more than 15%, or the event listener delta is greater than 25. WARN marks smaller positive trends. PASS means none of those trends appeared.
+
+The same run also records Lighthouse desktop and mobile scores (Performance, Accessibility, Best Practices, SEO, LCP, CLS, TBT), a CDP performance trace (long tasks over 50 ms, layout shifts), a V8 CPU profile, and CSS/JS coverage. `--strict` exits non-zero when the memory verdict is FAIL or when Performance or Accessibility is below 90 or CLS is above 0.05.
+
+`.github/workflows/web-audit.yml` runs this audit on manual dispatch and every Monday at 06:00 UTC. Dispatch accepts an optional `url` and a `strict` flag (default true). The job summary gets `audit-summary.md`, and `audit-artifacts/` is uploaded for 30 days.
+
 ## Credits
 
 Attribution: [docs/CREDITS.md](docs/CREDITS.md).
