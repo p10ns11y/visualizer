@@ -63,4 +63,4 @@ Standing rule for every coding worker (Claude on `mac-mini`, `agy` on `laptop-1`
 - While a pull request is open, advisory CI reports `HOLD` (`missing_note`). Hold mode never blocks or fails the pull request.
 - Only Fleet Desk runs `vowit sign --commit <sha> --attach-note` on `mac-mini` and pushes `refs/notes/vowit` after independent review passes.
 - Optional commit trailers (`Issue: #<num>`, `Worker: claude|agy|grok`) are encouraged for human traceability.
-- Public verify uses `vowit/keyring.json`. Phase 1 keeps that array empty until persistent keys exist.
+- Public verify uses `vowit/keyring.json`. It enrolls the `mac-mini` reviewer key (`sign_key_id` `d62e94d3f6349f7c`) and the `laptop-1` reviewer key (`sign_key_id` `0489337110956503`); see `vowit/README.md`.
