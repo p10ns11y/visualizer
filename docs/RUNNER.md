@@ -10,7 +10,7 @@ pnpm install
 pnpm start
 ```
 
-Install the Elyx CLI before `pnpm install`. The install-stage preflight fails when `elyx` is missing. `pnpm start` and `pnpm dev` resolve the workspace from the repository root, not from the `packages/cli` folder that `pnpm --filter` uses. Preflight refuses to start when `elyx` is missing or when `design/screens/*.elyx` and `design/examples/*/index.html` are absent. `GET /integrations/elyx` then lists the six worked-example screens, and `GET /runner/examples/<key>` serves each Preview app.
+Install the Elyx CLI before `pnpm install`. The install-stage preflight fails when `elyx` is missing. `pnpm start` and `pnpm dev` resolve the workspace from the repository root, not from the `packages/cli` folder that `pnpm --filter` uses. Preflight refuses to start when `elyx` is missing or when `design/screens/*.elyx` and `design/examples/*/index.html` are absent. `GET /integrations/elyx` then lists the six worked-example screens, and `GET /runner/examples/<key>` serves each Preview app with `content-security-policy: sandbox allow-scripts`, `x-content-type-options: nosniff`, and `cache-control: no-store` matching `artifactHeaders` (`INV-024`).
 
 First `pnpm dev` or `visualizer start` creates the machine folder `~/.visualizer` (override with `VISUALIZER_DATA_DIR`). That folder holds `manifest.json`, seeded worked examples under `examples/` (JSON plus `examples/<key>/index.html` apps), the live `session.json`, saved `projects/`, runner `history/`, and an empty `runs/` slot for later agent artifacts. Workspace writes go through Adaptate `parse` before any file is written. The board refuses a project write when that id was removed, and a reload keeps a newer disk revision instead of saving a stale tab. If `~/.visualizer/history` is empty, the runner copies month files from the earlier platform folder (`~/Library/Application Support/visualizer/history` on macOS, `$XDG_DATA_HOME/visualizer/history` or `~/.local/share/visualizer/history` on Linux, `%LOCALAPPDATA%/visualizer/history` on Windows). Design renders and the Agent panel are not stored there yet.
 
@@ -139,13 +139,13 @@ sequenceDiagram
 | `POST /runner/folder/preview/start` | `{ script: "dev" \| "start" }`, only the script `package.json` offers; waits for its URL |
 | `POST /runner/folder/preview/stop`  | Stop the dev server                                                                      |
 
-Inspection reads `package.json`, lockfiles, `.visualizer/project.json`, top-level folders, and `.elyx` files through `createSandboxBoundary` with symlinks rejected, and returns only the folder name and relative paths (`INV-024`). Opening never spawns anything; only an explicit Preview click starts `pnpm|yarn|bun|npm run dev|start`, and only a loopback URL is framed (`INV-025`). Opening re-roots the Elyx adapter at the folder so its `.elyx` screens render in Design.
+Inspection reads `package.json`, lockfiles, `.visualizer/project.json`, top-level folders, and `.elyx` files through `createSandboxBoundary` with symlinks rejected, and returns only the folder name and relative paths (`INV-028`). Opening never spawns anything; only an explicit Preview click starts `pnpm|yarn|bun|npm run dev|start`, and only a loopback URL is framed (`INV-029`). Opening re-roots the Elyx adapter at the folder so its `.elyx` screens render in Design.
 
 | Folder holds                | Design                                        | Questions      | System                            |
 | :-------------------------- | :-------------------------------------------- | :------------- | :-------------------------------- |
 | `.elyx` files               | Elyx canvas on the folder's screens           | from the board | inferred or saved                 |
 | `.visualizer/project.json`  | the saved board                               | saved answers  | saved System spec                 |
-| a codebase, no design files | choice: library, Figma link, `.elyx`, or None | empty          | inferred Archify-Lite (`INV-026`) |
+| a codebase, no design files | choice: library, Figma link, `.elyx`, or None | empty          | inferred Archify-Lite (`INV-030`) |
 | nothing previewable         | as above, plus a next-step hint for Preview   | empty          | inferred                          |
 
 ![Agent connect sidebar with Grok, Claude Code, Claude Agent, Gemini, the command to run, and Connect](screenshots/agent-connect-light-1280.png)

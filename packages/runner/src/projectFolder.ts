@@ -11,7 +11,7 @@ import {
 } from "@p10ns11y/sdk";
 import { createSandboxBoundary, type SandboxBoundary } from "./sandboxBoundary";
 
-// Open folder (#203, VIS-17). Every read below goes through the folder's sandbox boundary (INV-021, INV-024).
+// Open folder (#203, VIS-17). Every read below goes through the folder's sandbox boundary (INV-021, INV-028).
 // Folder and path handling lives only here and in the Open folder routes, never in the Local agent (VIS-21).
 
 export const PACKAGE_JSON_CAP = 256 * 1024;
@@ -141,7 +141,7 @@ function stringKeys(value: unknown): string[] {
   return isRecord(value) ? Object.keys(value).filter((key) => key.length > 0 && key.length <= 214) : [];
 }
 
-/** Inspect an admitted folder. Returns only a basename and boundary-relative facts (INV-024). */
+/** Inspect an admitted folder. Returns only a basename and boundary-relative facts (INV-028). */
 export function inspectProjectFolder(root: string): Result<FolderInspection> {
   let boundary: SandboxBoundary;
   try {
@@ -310,7 +310,7 @@ export type FolderReply = [number, unknown];
 
 /**
  * The one opened folder. Opening never spawns anything; only `startPreview` does, on an explicit request
- * naming the script package.json offers (INV-025).
+ * naming the script package.json offers (INV-029).
  */
 export class FolderSession {
   #root: string | undefined;

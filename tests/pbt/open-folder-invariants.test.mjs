@@ -60,7 +60,7 @@ const DEPS = [
 const DIRS = ["src", "app", "server", "api", "packages", "docs", "public", "functions", "scripts", "web"];
 
 describe("PBT Open folder invariants", () => {
-  it("INV-024 folder inspection stays inside the sandbox boundary: only a basename and relative paths, never escaped symlinks", () => {
+  it("INV-028 folder inspection stays inside the sandbox boundary: only a basename and relative paths, never escaped symlinks", () => {
     const next = rng(203);
     for (let round = 0; round < 25; round += 1) {
       const root = scratch("pbt-of-root-");
@@ -93,7 +93,7 @@ describe("PBT Open folder invariants", () => {
     }
   });
 
-  it("INV-025 Preview never auto-starts: open, rescan, and inspection spawn nothing; only an explicit dev or start request does", async () => {
+  it("INV-029 Preview never auto-starts: open, rescan, and inspection spawn nothing; only an explicit dev or start request does", async () => {
     const next = rng(2025);
     for (let round = 0; round < 30; round += 1) {
       const root = scratch("pbt-of-prev-");
@@ -135,7 +135,7 @@ describe("PBT Open folder invariants", () => {
     }
   });
 
-  it("INV-026 inferred System Design always validates as Archify-Lite within the byte cap for any dependency and folder mix", () => {
+  it("INV-030 inferred System Design always validates as Archify-Lite within the byte cap for any dependency and folder mix", () => {
     const next = rng(26);
     for (let round = 0; round < 300; round += 1) {
       const dependencies = round === 0 ? [...DEPS] : DEPS.filter(() => next() < 0.35);

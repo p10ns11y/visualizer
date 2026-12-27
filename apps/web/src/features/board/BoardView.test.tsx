@@ -117,7 +117,9 @@ describe("BoardView", () => {
     expect(face.className).not.toContain("bottom-3");
     expect(face.className).not.toContain("left-3");
     expect(pill?.className).toContain("left-1/2");
-    expect(screen.getByTitle("Example app preview").getAttribute("src")).toBe("/runner/examples/kiln?theme=light");
+    expect(screen.getByTitle("Preview: Example, /runner/examples/kiln").getAttribute("src")).toBe(
+      "/runner/examples/kiln?theme=light",
+    );
   });
 
   it("makes the mobile Notes scroller keyboard reachable", async () => {

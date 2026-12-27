@@ -245,6 +245,15 @@ export type RunnerCatalog = {
 
 const IDLE_MS = 10 * 60 * 1000;
 
+export function artifactHeaders(contentType: string): Record<string, string> {
+  return {
+    "content-type": contentType,
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+    "content-security-policy": "sandbox allow-scripts",
+  };
+}
+
 export function listedAgents(names: readonly string[]): string[] {
   const listed = names.filter((name) => !isHarnessId(name));
   const grokAt = listed.indexOf("grok");
@@ -636,15 +645,6 @@ export function createRunnerRoutes(
     return readWorkspace(store).snapshot ?? emptySnapshot();
   }
 
-  function artifactHeaders(contentType: string): Record<string, string> {
-    return {
-      "content-type": contentType,
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff",
-      "content-security-policy": "sandbox allow-scripts",
-    };
-  }
-
   return {
     get runner() {
       return runner;
@@ -816,10 +816,7 @@ export function createRunnerRoutes(
           send(response, 404, { error: "No example app" });
           return true;
         }
-        response.writeHead(200, {
-          "content-type": "text/html; charset=utf-8",
-          "cache-control": "no-store",
-        });
+        response.writeHead(200, artifactHeaders("text/html; charset=utf-8"));
         createReadStream(file).pipe(response);
         return true;
       }

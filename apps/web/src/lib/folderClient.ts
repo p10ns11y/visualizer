@@ -71,7 +71,7 @@ export async function currentFolder(): Promise<FolderInspection | undefined> {
   }
 }
 
-/** Start the folder's dev server. Only ever called from an explicit person click (INV-025). */
+/** Start the folder's dev server. Only ever called from an explicit person click (INV-029). */
 export async function startFolderPreview(script: PreviewScript): Promise<PreviewReply> {
   try {
     const { status, json } = await call("/runner/folder/preview/start", { script });
