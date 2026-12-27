@@ -4,12 +4,13 @@ import {
   archifySvgTokens,
   byteSizeOfSpec,
   layoutArchifyLite,
+  projectToMermaid,
   projectToSheetItems,
   projectToSvg,
   proposeDiagramFromPrompt,
   reachabilityOf,
+  resolveCssColorToHex,
   routeProbe,
-  specToMermaid,
   validateArchifyLiteSpec,
   type AppType,
   type ArchifyEdgeKind,
@@ -81,36 +82,49 @@ function writeMotionMode(mode: MotionMode): void {
   }
 }
 
-function computedCssColor(variable: string, fallback: string): string {
-  if (typeof document === "undefined") return fallback;
+function computedCssColor(
+  variable: string,
+  backdropHex: string,
+  fallbackHex: string,
+  host: HTMLElement | null,
+): string {
+  if (typeof document === "undefined") return fallbackHex;
+  const target = host ?? document.documentElement;
+  const declared = getComputedStyle(target).getPropertyValue(variable).trim();
+  if (!declared) return fallbackHex;
+  const direct = resolveCssColorToHex(declared, backdropHex, "");
+  if (/^#[0-9a-f]{6}$/i.test(direct)) return direct;
   const probe = document.createElement("span");
   probe.style.color = `var(${variable})`;
-  document.documentElement.appendChild(probe);
-  const value = getComputedStyle(probe).color.trim();
+  target.appendChild(probe);
+  const computed = getComputedStyle(probe).color.trim();
   probe.remove();
-  return value || fallback;
+  return resolveCssColorToHex(computed, backdropHex, fallbackHex);
 }
 
-function liveSvgTokens(preset: CanvasPreset, appearance: "light" | "dark"): ArchifySvgTokens {
+function liveSvgTokens(preset: CanvasPreset, appearance: "light" | "dark", host: HTMLElement | null): ArchifySvgTokens {
   const fallback = archifySvgTokens(preset, appearance);
+  const bg = computedCssColor("--diagram-bg", fallback.bg, fallback.bg, host);
+  const mask = computedCssColor("--diagram-mask", bg, fallback.mask, host);
   const roles = { ...fallback.roles };
   for (const role of ARCHIFY_ROLES) {
     roles[role] = {
-      fill: computedCssColor(`--diagram-${role}-fill`, fallback.roles[role].fill),
-      stroke: computedCssColor(`--diagram-${role}-stroke`, fallback.roles[role].stroke),
-      cardFill: computedCssColor(`--diagram-${role}-card-fill`, fallback.roles[role].cardFill),
+      fill: computedCssColor(`--diagram-${role}-fill`, mask, fallback.roles[role].fill, host),
+      stroke: computedCssColor(`--diagram-${role}-stroke`, mask, fallback.roles[role].stroke, host),
+      cardFill: computedCssColor(`--diagram-${role}-card-fill`, mask, fallback.roles[role].cardFill, host),
     };
   }
   return {
-    mask: computedCssColor("--diagram-mask", fallback.mask),
-    laneFill: computedCssColor("--diagram-lane-fill", fallback.laneFill),
-    laneStroke: computedCssColor("--diagram-lane-stroke", fallback.laneStroke),
-    arrow: computedCssColor("--diagram-arrow", fallback.arrow),
-    arrowEmphasis: computedCssColor("--diagram-arrow-emphasis", fallback.arrowEmphasis),
-    arrowSecurity: computedCssColor("--diagram-arrow-security", fallback.arrowSecurity),
-    arrowDashed: computedCssColor("--diagram-arrow-dashed", fallback.arrowDashed),
-    foreground: computedCssColor("--foreground", fallback.foreground),
-    mutedForeground: computedCssColor("--muted-foreground", fallback.mutedForeground),
+    bg,
+    mask,
+    laneFill: computedCssColor("--diagram-lane-fill", bg, fallback.laneFill, host),
+    laneStroke: computedCssColor("--diagram-lane-stroke", bg, fallback.laneStroke, host),
+    arrow: computedCssColor("--diagram-arrow", bg, fallback.arrow, host),
+    arrowEmphasis: computedCssColor("--diagram-arrow-emphasis", bg, fallback.arrowEmphasis, host),
+    arrowSecurity: computedCssColor("--diagram-arrow-security", bg, fallback.arrowSecurity, host),
+    arrowDashed: computedCssColor("--diagram-arrow-dashed", bg, fallback.arrowDashed, host),
+    foreground: computedCssColor("--diagram-text", mask, fallback.foreground, host),
+    mutedForeground: computedCssColor("--diagram-text-muted", mask, fallback.mutedForeground, host),
     roles,
   };
 }
@@ -440,7 +454,9 @@ export function ArchifyLiteCanvas({
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
   const [copiedIr, setCopiedIr] = useState(false);
+  const [copiedMermaid, setCopiedMermaid] = useState(false);
   const [htmlBlob, setHtmlBlob] = useState<DiagramBlobRecord | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
   const prevSpecId = useRef(activeSpec.id);
 
@@ -581,7 +597,7 @@ export function ArchifyLiteCanvas({
       preset: activePreset,
       appearance,
       standalone: true,
-      tokens: liveSvgTokens(activePreset, appearance),
+      tokens: liveSvgTokens(activePreset, appearance, canvasRef.current),
     });
     downloadText(`${activeSpec.id}.svg`, svg, "image/svg+xml");
     onStatus?.(`Downloaded ${activeSpec.id}.svg.`);
@@ -589,8 +605,21 @@ export function ArchifyLiteCanvas({
   };
 
   const handleDownloadMermaid = () => {
-    downloadText(`${activeSpec.id}.mmd`, specToMermaid(activeSpec), "text/plain");
+    downloadText(`${activeSpec.id}.mmd`, projectToMermaid(activeSpec), "text/plain");
     onStatus?.(`Downloaded ${activeSpec.id}.mmd.`);
+    actor.send({ type: "CLOSE_EXPORT_MENU" });
+  };
+
+  const handleCopyMermaid = () => {
+    const mermaidText = projectToMermaid(activeSpec);
+    void navigator.clipboard?.writeText(mermaidText).then(
+      () => {
+        setCopiedMermaid(true);
+        onStatus?.("Copied Mermaid (.mmd).");
+        window.setTimeout(() => setCopiedMermaid(false), 1500);
+      },
+      () => onStatus?.("Copy did not finish."),
+    );
     actor.send({ type: "CLOSE_EXPORT_MENU" });
   };
 
@@ -694,6 +723,7 @@ export function ArchifyLiteCanvas({
 
   return (
     <div
+      ref={canvasRef}
       data-archify-canvas="true"
       data-preset={activePreset}
       data-motion={motion}
@@ -705,13 +735,13 @@ export function ArchifyLiteCanvas({
       style={{ backgroundColor: "var(--diagram-bg)" }}
     >
       {/* Top floating HUD: Semantic Lens legend (left) | zoom + Export popover (right) */}
-      <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2">
+      <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2 max-sm:top-2 max-sm:right-2 max-sm:left-2">
         {presentRoles.length > 1 && !htmlBlob ? (
           <div
             role="group"
             aria-label="Semantic role filter"
             data-role-lens="true"
-            className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-soft backdrop-blur"
+            className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1 rounded-xl border p-1 shadow-soft backdrop-blur max-sm:hidden"
             style={{
               backgroundColor: "var(--diagram-toolbar-bg)",
               borderColor: "var(--diagram-toolbar-border)",
@@ -769,10 +799,24 @@ export function ArchifyLiteCanvas({
               <span>Add node</span>
             </Button>
           ) : null}
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Zoom out" onClick={() => adjustZoom(-0.2)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Zoom out"
+            className="max-sm:min-h-11 max-sm:min-w-11"
+            onClick={() => adjustZoom(-0.2)}
+          >
             <MinusIcon className="size-3.5" />
           </Button>
-          <Button type="button" variant="ghost" size="icon-sm" aria-label="Zoom in" onClick={() => adjustZoom(0.2)}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Zoom in"
+            className="max-sm:min-h-11 max-sm:min-w-11"
+            onClick={() => adjustZoom(0.2)}
+          >
             <PlusIcon className="size-3.5" />
           </Button>
           <Button
@@ -781,7 +825,7 @@ export function ArchifyLiteCanvas({
             size="sm"
             aria-label="Fit view"
             title="Fit view (0)"
-            className="h-7 gap-1 px-2 text-xs"
+            className="h-7 gap-1 px-2 text-xs max-sm:min-h-11 max-sm:min-w-11"
             onClick={resetView}
           >
             <RotateCcwIcon className="size-3.5" />
@@ -795,7 +839,7 @@ export function ArchifyLiteCanvas({
             <PopoverTrigger
               type="button"
               aria-label="Export diagram"
-              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
+              className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted max-sm:min-h-11 max-sm:min-w-11 max-sm:px-3"
             >
               <DownloadIcon className="size-3.5" aria-hidden="true" />
               <span>Export</span>
@@ -805,8 +849,9 @@ export function ArchifyLiteCanvas({
               side="bottom"
               align="end"
               sideOffset={6}
+              collisionPadding={8}
               aria-label="Export options"
-              className="z-50 flex w-52 max-w-[calc(100vw-2rem)] flex-col gap-1 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
+              className="z-50 flex w-60 max-w-full flex-col gap-1 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
             >
               <div className="flex items-center justify-between px-2 py-0.5">
                 <span className="text-xs font-semibold text-foreground">Export</span>
@@ -814,8 +859,8 @@ export function ArchifyLiteCanvas({
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-6 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground"
-                  aria-label="Close export menu"
+                  className="h-6 gap-1 rounded-md px-1.5 text-xs text-muted-foreground hover:text-foreground max-sm:min-h-11 max-sm:min-w-11"
+                  aria-label="Esc, close export menu"
                   onClick={() => actor.send({ type: "CLOSE_EXPORT_MENU" })}
                 >
                   <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono">Esc</kbd>
@@ -827,35 +872,50 @@ export function ArchifyLiteCanvas({
                 variant="ghost"
                 size="sm"
                 aria-label="Download SVG"
-                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal"
+                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal max-sm:min-h-11"
                 onClick={handleDownloadSvg}
               >
-                <DownloadIcon className="size-3.5 text-muted-foreground" />
-                <span>Download SVG</span>
+                <DownloadIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span>Download SVG (.svg)</span>
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 aria-label="Download Mermaid"
-                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal"
+                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal max-sm:min-h-11"
                 onClick={handleDownloadMermaid}
               >
-                <DownloadIcon className="size-3.5 text-muted-foreground" />
-                <span>Download Mermaid</span>
+                <DownloadIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                <span>Download Mermaid (.mmd)</span>
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                aria-label="Copy Mermaid"
+                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal max-sm:min-h-11"
+                onClick={handleCopyMermaid}
+              >
+                {copiedMermaid ? (
+                  <CheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
+                ) : (
+                  <CopyIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                )}
+                <span>{copiedMermaid ? "Copied Mermaid" : "Copy Mermaid"}</span>
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="sm"
                 aria-label="Copy IR JSON"
-                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal"
+                className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal max-sm:min-h-11"
                 onClick={handleCopyIr}
               >
                 {copiedIr ? (
-                  <CheckIcon className="size-3.5 text-primary" />
+                  <CheckIcon className="size-3.5 shrink-0 text-primary" aria-hidden="true" />
                 ) : (
-                  <CopyIcon className="size-3.5 text-muted-foreground" />
+                  <CopyIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                 )}
                 <span>{copiedIr ? "Copied IR JSON" : "Copy IR JSON"}</span>
               </Button>
@@ -865,10 +925,10 @@ export function ArchifyLiteCanvas({
                   variant="ghost"
                   size="sm"
                   aria-label="Project to Excalidraw"
-                  className="h-8 w-full justify-start gap-2 border-t border-border/60 pt-1 text-xs font-normal"
+                  className="h-8 w-full justify-start gap-2 border-t border-border/60 pt-1 text-xs font-normal max-sm:min-h-11"
                   onClick={handleProjectSketch}
                 >
-                  <LayersIcon className="size-3.5 text-muted-foreground" />
+                  <LayersIcon className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                   <span>Edit in Sketch</span>
                 </Button>
               ) : null}
@@ -879,19 +939,19 @@ export function ArchifyLiteCanvas({
 
       {/* Bottom floating HUD: depth + zoom% + Still|Live + Visual Identity + budget (left) | View|Edit separate container (right) */}
       {!htmlBlob ? (
-        <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2">
+        <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2 max-sm:right-2 max-sm:bottom-2 max-sm:left-2">
           <div
-            className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border px-2 py-1 shadow-soft backdrop-blur"
+            className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border px-2 py-1 shadow-soft backdrop-blur max-sm:p-1"
             style={{
               backgroundColor: "var(--diagram-toolbar-bg)",
               borderColor: "var(--diagram-toolbar-border)",
               color: "var(--diagram-toolbar-text)",
             }}
           >
-            <Badge variant="secondary" className="font-mono text-xs uppercase">
+            <Badge variant="secondary" className="font-mono text-xs uppercase max-sm:hidden">
               {depth}
             </Badge>
-            <MonoLabel as="span" className="tabular-nums opacity-75">
+            <MonoLabel as="span" className="tabular-nums opacity-75 max-sm:hidden">
               {Math.round(zoom * 100)}%
             </MonoLabel>
 
@@ -899,7 +959,7 @@ export function ArchifyLiteCanvas({
             <div
               role="group"
               aria-label="Motion mode"
-              className="flex items-center gap-0.5 rounded-lg border border-border/70 bg-muted/60 p-0.5"
+              className="flex items-center gap-0.5 rounded-lg border border-border/70 bg-muted/60 p-0.5 max-sm:hidden"
             >
               <Button
                 type="button"
@@ -923,7 +983,10 @@ export function ArchifyLiteCanvas({
               >
                 <span
                   aria-hidden="true"
-                  className={cn("size-1.5 rounded-full", motion === "live" ? "anim-breathe" : "opacity-40")}
+                  className={cn(
+                    "size-1.5 rounded-full motion-reduce:animate-none",
+                    motion === "live" ? "anim-breathe" : "opacity-40",
+                  )}
                   style={{ backgroundColor: "var(--diagram-arrow-emphasis)" }}
                 />
                 <span>Live</span>
@@ -940,7 +1003,7 @@ export function ArchifyLiteCanvas({
                 aria-label={`Style preset: ${presetOption.label}`}
                 title="Visual identity (S)"
                 data-preset-cycler="true"
-                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border/80 bg-background/70 px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted/80"
+                className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-2 text-xs font-medium text-foreground transition-colors hover:bg-muted max-sm:min-h-11 max-sm:min-w-11 max-sm:px-3"
               >
                 <PresetSwatch preset={activePreset} size="sm" />
                 <span>{presetOption.label}</span>
@@ -950,8 +1013,9 @@ export function ArchifyLiteCanvas({
                 side="top"
                 align="start"
                 sideOffset={6}
+                collisionPadding={8}
                 aria-label="Visual identity"
-                className="z-50 flex max-h-[min(72vh,30rem)] w-72 max-w-[calc(100vw-2rem)] flex-col gap-2 overflow-y-auto rounded-xl border border-border bg-popover p-2.5 text-popover-foreground shadow-lg"
+                className="z-50 flex max-h-96 w-72 max-w-full flex-col gap-2 overflow-y-auto rounded-xl border border-border bg-popover p-2.5 text-popover-foreground shadow-lg"
               >
                 <div className="flex items-center justify-between px-1.5 pt-0.5">
                   <div className="flex items-center gap-1.5">
@@ -1037,7 +1101,11 @@ export function ArchifyLiteCanvas({
               </PopoverContent>
             </Popover>
 
-            <span data-ir-budget="true" title={`${specBytes} / ${ARCHIFY_LITE_MAX_BYTES} bytes`}>
+            <span
+              data-ir-budget="true"
+              className="max-sm:hidden"
+              title={`${specBytes} / ${ARCHIFY_LITE_MAX_BYTES} bytes`}
+            >
               <MonoLabel as="span" className="tabular-nums opacity-75">
                 {specKbLabel}
               </MonoLabel>

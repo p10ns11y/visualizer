@@ -1,5 +1,6 @@
 import {
   ARCHIFY_LITE_MAX_BYTES,
+  archifySvgTokens,
   byteSizeOfSpec,
   emptySnapshot,
   type ArchifyLiteSpec,
@@ -188,11 +189,18 @@ describe("ArchifyLiteCanvas", () => {
     expect(screen.getByRole("button", { name: "Style preset: Signal Flow" })).toBeTruthy();
   });
 
-  it("downloads a standalone styled SVG and a Mermaid file from the export menu", async () => {
+  it("downloads a standalone hex-inlined SVG, downloads Mermaid (.mmd), and copies Mermaid from the export menu", async () => {
     const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: { writeText },
+    });
     downloadText.mockClear();
+    localStorage.setItem("visualizer.preset.v1", "signal-flow");
     document.documentElement.dataset.preset = "signal-flow";
-    render(<ArchifyLiteCanvas spec={SAMPLE_SPEC} sheetId="system" appearance="light" />);
+    const status = vi.fn();
+    render(<ArchifyLiteCanvas spec={SAMPLE_SPEC} sheetId="system" appearance="dark" onStatus={status} />);
     await user.click(screen.getByRole("button", { name: "Export diagram" }));
     await user.click(screen.getByRole("button", { name: "Download SVG", hidden: true }));
     expect(downloadText).toHaveBeenCalled();
@@ -201,12 +209,19 @@ describe("ArchifyLiteCanvas", () => {
     expect(svgCall?.[1]).toContain('data-kind="frontend"');
     expect(svgCall?.[1]).toContain('data-from="web"');
     expect(svgCall?.[1]).toContain("<text ");
-    expect(String(svgCall?.[1])).not.toContain("var(--diagram-mask,");
+    expect(String(svgCall?.[1])).not.toContain("var(--");
+    expect(String(svgCall?.[1])).toContain(archifySvgTokens("signal-flow", "dark").bg);
 
     await user.click(screen.getByRole("button", { name: "Export diagram" }));
     await user.click(screen.getByRole("button", { name: "Download Mermaid", hidden: true }));
     const mermaidCall = downloadText.mock.calls.find((call) => String(call[0]).endsWith(".mmd"));
     expect(mermaidCall?.[1]).toContain("flowchart LR");
+    expect(mermaidCall?.[1]).toContain('web["Web Client"]');
+
+    await user.click(screen.getByRole("button", { name: "Export diagram" }));
+    await user.click(screen.getByRole("button", { name: "Copy Mermaid", hidden: true }));
+    expect(writeText).toHaveBeenCalledWith(expect.stringContaining("flowchart LR"));
+    expect(status).toHaveBeenCalledWith("Copied Mermaid (.mmd).");
   });
 
   it("filters nodes and edges with Semantic Lens role pills and toggles off cleanly", async () => {

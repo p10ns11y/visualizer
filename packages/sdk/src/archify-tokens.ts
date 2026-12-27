@@ -13,6 +13,7 @@ type TokenPreset =
 type TokenRole = "frontend" | "backend" | "database" | "cloud" | "security" | "messagebus" | "external";
 
 export type ArchifySvgTokens = {
+  bg: string;
   mask: string;
   laneFill: string;
   laneStroke: string;
@@ -25,9 +26,112 @@ export type ArchifySvgTokens = {
   roles: Record<TokenRole, { fill: string; stroke: string; cardFill: string }>;
 };
 
-const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>> = {
+const HEX6_RE = /^#([0-9a-f]{6})$/i;
+const HEX3_RE = /^#([0-9a-f]{3})$/i;
+const HEX8_RE = /^#([0-9a-f]{8})$/i;
+const RGB_RE = /^rgba?\(\s*([\d.]+%?)\s*[,\s]\s*([\d.]+%?)\s*[,\s]\s*([\d.]+%?)(?:\s*[,/]\s*([\d.]+%?))?\s*\)$/i;
+const SRGB_RE = /^color\(\s*srgb\s+([-\d.]+)\s+([-\d.]+)\s+([-\d.]+)(?:\s*\/\s*([\d.]+%?))?\s*\)$/i;
+
+function clampByte(n: number): number {
+  return Math.max(0, Math.min(255, Math.round(n)));
+}
+
+function toHex2(n: number): string {
+  return clampByte(n).toString(16).padStart(2, "0");
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  return `#${toHex2(r)}${toHex2(g)}${toHex2(b)}`;
+}
+
+function parseHexRgb(hex: string): [number, number, number] {
+  const m6 = HEX6_RE.exec(hex.trim());
+  if (m6?.[1]) {
+    const n = Number.parseInt(m6[1], 16);
+    return [(n >> 16) & 0xff, (n >> 8) & 0xff, n & 0xff];
+  }
+  const m3 = HEX3_RE.exec(hex.trim());
+  if (m3?.[1]) {
+    const [a, b, c] = m3[1];
+    return [Number.parseInt(`${a}${a}`, 16), Number.parseInt(`${b}${b}`, 16), Number.parseInt(`${c}${c}`, 16)];
+  }
+  return [255, 255, 255];
+}
+
+function parseChannel(token: string): number {
+  if (token.endsWith("%")) {
+    return (Number.parseFloat(token.slice(0, -1)) / 100) * 255;
+  }
+  return Number.parseFloat(token);
+}
+
+function parseAlpha(token: string | undefined): number {
+  if (!token) return 1;
+  const raw = token.endsWith("%") ? Number.parseFloat(token.slice(0, -1)) / 100 : Number.parseFloat(token);
+  if (!Number.isFinite(raw)) return 1;
+  return Math.max(0, Math.min(1, raw));
+}
+
+function compositeOver(r: number, g: number, b: number, alpha: number, backdropHex: string): string {
+  if (alpha >= 0.999) return rgbToHex(r, g, b);
+  const [br, bg, bb] = parseHexRgb(backdropHex);
+  return rgbToHex(r * alpha + br * (1 - alpha), g * alpha + bg * (1 - alpha), b * alpha + bb * (1 - alpha));
+}
+
+export function resolveCssColorToHex(raw: string, backdropHex: string, fallbackHex: string): string {
+  const safeFallback = HEX6_RE.test(fallbackHex.trim())
+    ? fallbackHex.trim().toLowerCase()
+    : rgbToHex(...parseHexRgb(fallbackHex));
+  const value = raw.trim();
+  if (!value) {
+    return safeFallback;
+  }
+  if (value.toLowerCase() === "transparent") {
+    return rgbToHex(...parseHexRgb(backdropHex));
+  }
+  const m6 = HEX6_RE.exec(value);
+  if (m6?.[1]) return `#${m6[1].toLowerCase()}`;
+  const m3 = HEX3_RE.exec(value);
+  if (m3?.[1]) {
+    const [a, b, c] = m3[1].toLowerCase();
+    return `#${a}${a}${b}${b}${c}${c}`;
+  }
+  const m8 = HEX8_RE.exec(value);
+  if (m8?.[1]) {
+    const hex = m8[1];
+    const r = Number.parseInt(hex.slice(0, 2), 16);
+    const g = Number.parseInt(hex.slice(2, 4), 16);
+    const b = Number.parseInt(hex.slice(4, 6), 16);
+    const a = Number.parseInt(hex.slice(6, 8), 16) / 255;
+    return compositeOver(r, g, b, a, backdropHex);
+  }
+  const mRgb = RGB_RE.exec(value);
+  if (mRgb?.[1] && mRgb[2] && mRgb[3]) {
+    const r = parseChannel(mRgb[1]);
+    const g = parseChannel(mRgb[2]);
+    const b = parseChannel(mRgb[3]);
+    const a = parseAlpha(mRgb[4]);
+    if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+      return compositeOver(r, g, b, a, backdropHex);
+    }
+  }
+  const mSrgb = SRGB_RE.exec(value);
+  if (mSrgb?.[1] && mSrgb[2] && mSrgb[3]) {
+    const r = Number.parseFloat(mSrgb[1]) * 255;
+    const g = Number.parseFloat(mSrgb[2]) * 255;
+    const b = Number.parseFloat(mSrgb[3]) * 255;
+    const a = parseAlpha(mSrgb[4]);
+    if (Number.isFinite(r) && Number.isFinite(g) && Number.isFinite(b)) {
+      return compositeOver(r, g, b, a, backdropHex);
+    }
+  }
+  return safeFallback;
+}
+
+const RAW_PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>> = {
   editorial: {
     light: {
+      bg: "#f2eee5",
       mask: "#fbf8f1",
       laneFill: "rgba(229, 221, 207, 0.42)",
       laneStroke: "#b8aa94",
@@ -76,6 +180,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
       },
     },
     dark: {
+      bg: "#181611",
       mask: "#231f18",
       laneFill: "rgba(52, 46, 35, 0.46)",
       laneStroke: "#726957",
@@ -126,6 +231,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
   },
   classic: {
     light: {
+      bg: "#f4f5f7",
       mask: "#ffffff",
       laneFill: "rgba(248, 250, 252, 0.65)",
       laneStroke: "#cbd5e1",
@@ -174,6 +280,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
       },
     },
     dark: {
+      bg: "#020617",
       mask: "#0f172a",
       laneFill: "rgba(15, 23, 42, 0.22)",
       laneStroke: "#334155",
@@ -224,6 +331,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
   },
   "signal-flow": {
     light: {
+      bg: "#f4f9fc",
       mask: "#ffffff",
       laneFill: "rgba(232, 243, 248, 0.62)",
       laneStroke: "#a9c5d5",
@@ -272,6 +380,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
       },
     },
     dark: {
+      bg: "#030711",
       mask: "#07101e",
       laneFill: "rgba(9, 22, 40, 0.5)",
       laneStroke: "#2c4564",
@@ -322,6 +431,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
   },
   blueprint: {
     light: {
+      bg: "#edf7fa",
       mask: "#f9fdff",
       laneFill: "rgba(210, 232, 240, 0.42)",
       laneStroke: "#83b2c4",
@@ -370,6 +480,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
       },
     },
     dark: {
+      bg: "#06131f",
       mask: "#0a2031",
       laneFill: "rgba(10, 43, 66, 0.36)",
       laneStroke: "#34799a",
@@ -420,6 +531,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
   },
   sketch: {
     light: {
+      bg: "#ffffff",
       mask: "#ffffff",
       laneFill: "rgba(248, 249, 250, 0.78)",
       laneStroke: "#adb5bd",
@@ -468,6 +580,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
       },
     },
     dark: {
+      bg: "#162922",
       mask: "#162922",
       laneFill: "rgba(255, 255, 255, 0.035)",
       laneStroke: "#4c6b5f",
@@ -518,6 +631,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
   },
   pastel: {
     light: {
+      bg: "#f7f8fb",
       mask: "#ffffff",
       laneFill: "rgba(255, 255, 255, 0.72)",
       laneStroke: "#cbd5e1",
@@ -566,6 +680,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
       },
     },
     dark: {
+      bg: "#171920",
       mask: "#1b1e27",
       laneFill: "rgba(255, 255, 255, 0.03)",
       laneStroke: "#464e63",
@@ -616,6 +731,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
   },
   playbook: {
     light: {
+      bg: "#fcfcfd",
       mask: "#ffffff",
       laneFill: "rgba(243, 244, 246, 0.72)",
       laneStroke: "#cbd5e1",
@@ -664,6 +780,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
       },
     },
     dark: {
+      bg: "#13161d",
       mask: "#161a23",
       laneFill: "rgba(255, 255, 255, 0.03)",
       laneStroke: "#485269",
@@ -714,6 +831,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
   },
   notebook: {
     light: {
+      bg: "#faf6ee",
       mask: "#faf6ee",
       laneFill: "rgba(236, 228, 211, 0.45)",
       laneStroke: "#b9ac94",
@@ -762,6 +880,7 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
       },
     },
     dark: {
+      bg: "#151c27",
       mask: "#151c27",
       laneFill: "rgba(255, 255, 255, 0.03)",
       laneStroke: "#4f6078",
@@ -811,6 +930,44 @@ const PALETTES: Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>
     },
   },
 };
+
+function normalizePalette(raw: ArchifySvgTokens, fallback: ArchifySvgTokens): ArchifySvgTokens {
+  const bg = resolveCssColorToHex(raw.bg, fallback.bg, fallback.bg);
+  const mask = resolveCssColorToHex(raw.mask, bg, fallback.mask);
+  const roles = {} as ArchifySvgTokens["roles"];
+  for (const role of Object.keys(fallback.roles) as TokenRole[]) {
+    const src = raw.roles[role] ?? fallback.roles[role];
+    const fb = fallback.roles[role];
+    roles[role] = {
+      fill: resolveCssColorToHex(src.fill, mask, fb.fill),
+      stroke: resolveCssColorToHex(src.stroke, mask, fb.stroke),
+      cardFill: resolveCssColorToHex(src.cardFill, mask, fb.cardFill),
+    };
+  }
+  return {
+    bg,
+    mask,
+    laneFill: resolveCssColorToHex(raw.laneFill, bg, fallback.laneFill),
+    laneStroke: resolveCssColorToHex(raw.laneStroke, bg, fallback.laneStroke),
+    arrow: resolveCssColorToHex(raw.arrow, bg, fallback.arrow),
+    arrowEmphasis: resolveCssColorToHex(raw.arrowEmphasis, bg, fallback.arrowEmphasis),
+    arrowSecurity: resolveCssColorToHex(raw.arrowSecurity, bg, fallback.arrowSecurity),
+    arrowDashed: resolveCssColorToHex(raw.arrowDashed, bg, fallback.arrowDashed),
+    foreground: resolveCssColorToHex(raw.foreground, mask, fallback.foreground),
+    mutedForeground: resolveCssColorToHex(raw.mutedForeground, mask, fallback.mutedForeground),
+    roles,
+  };
+}
+
+const PALETTES = Object.fromEntries(
+  (Object.keys(RAW_PALETTES) as TokenPreset[]).map((preset) => [
+    preset,
+    {
+      light: normalizePalette(RAW_PALETTES[preset].light, RAW_PALETTES[preset].light),
+      dark: normalizePalette(RAW_PALETTES[preset].dark, RAW_PALETTES[preset].dark),
+    },
+  ]),
+) as Record<TokenPreset, Record<ArchifyAppearance, ArchifySvgTokens>>;
 
 export function archifySvgTokens(preset: TokenPreset, appearance: ArchifyAppearance = "light"): ArchifySvgTokens {
   return PALETTES[preset][appearance];
