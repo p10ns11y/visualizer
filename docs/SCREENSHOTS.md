@@ -10,6 +10,18 @@ Captures of Visualizer at `1280 px`, plus the Local agent at every supported wid
 
 ![System canvas — Kiln & Co. system diagram (Light) with the Saved cue](screenshots/system-diagram-light-1280.png)
 
+### System export menu (SVG hex inlining & Mermaid `.mmd`)
+
+Responsive captures of the System canvas Export popover (**Download SVG (.svg)**, **Download Mermaid (.mmd)**, **Copy Mermaid**, **Copy IR JSON**) across all five widths in light and dark themes (`INV-035`, `INV-036`). Recapture with `UI_PORT=4322 PR202_SCREENSHOTS=docs/screenshots/pr202 pnpm --filter @p10ns11y/web exec playwright test -g "system export menu"`.
+
+| Width  | Export menu (Light)                                                          | Export menu (Dark)                                                         |
+| ------ | ---------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| `1280` | ![Export menu, light, 1280 px](screenshots/pr202/export-menu-light-1280.png) | ![Export menu, dark, 1280 px](screenshots/pr202/export-menu-dark-1280.png) |
+| `1024` | ![Export menu, light, 1024 px](screenshots/pr202/export-menu-light-1024.png) | ![Export menu, dark, 1024 px](screenshots/pr202/export-menu-dark-1024.png) |
+| `390`  | ![Export menu, light, 390 px](screenshots/pr202/export-menu-light-390.png)   | ![Export menu, dark, 390 px](screenshots/pr202/export-menu-dark-390.png)   |
+| `360`  | ![Export menu, light, 360 px](screenshots/pr202/export-menu-light-360.png)   | ![Export menu, dark, 360 px](screenshots/pr202/export-menu-dark-360.png)   |
+| `320`  | ![Export menu, light, 320 px](screenshots/pr202/export-menu-light-320.png)   | ![Export menu, dark, 320 px](screenshots/pr202/export-menu-dark-320.png)   |
+
 ## Start screen
 
 ![Start screen — prompt, Kiln & Co. and Monthbook chips, and How it works (Light)](screenshots/start-screen-light-1280.png)

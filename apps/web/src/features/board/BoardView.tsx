@@ -277,7 +277,7 @@ export function BoardView({
                       key={sheet}
                       variant="ghost"
                       size="sm"
-                      className="shrink-0 text-muted-foreground aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
+                      className="min-h-11 shrink-0 text-muted-foreground aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
                       aria-pressed={state.activeSheet === sheet}
                       onClick={() => commit(S.applySheet(state, sheet))}
                     >
@@ -286,34 +286,47 @@ export function BoardView({
                     </UI.Button>
                   ))}
                 </div>
-                <div
-                  className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5"
-                  tabIndex={0}
-                  aria-label="Notes on this sheet"
-                >
-                  <p className="text-xs text-muted-foreground">{caption}</p>
-                  {notes.length ? (
-                    <ul className="grid gap-2 text-sm">
-                      {notes.map((i) => (
-                        <li
-                          key={i.id}
-                          className="rounded-xl border border-border/80 bg-background/70 px-3.5 py-2.5 text-foreground"
-                        >
-                          {i.text}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : (
-                    <UI.Empty className="rounded-xl border border-dashed border-border bg-background/40 py-6">
-                      <UI.EmptyHeader>
-                        <UI.EmptyTitle className="type-display text-base">No notes on this sheet</UI.EmptyTitle>
-                        <UI.EmptyDescription>
-                          Send a quick note or voice tweak below to add it here.
-                        </UI.EmptyDescription>
-                      </UI.EmptyHeader>
-                    </UI.Empty>
-                  )}
-                </div>
+                {state.activeSheet === "system" ? (
+                  <ArchifyLiteCanvas
+                    spec={board.diagramSpecs.system}
+                    prompt={state.text}
+                    appType={state.type}
+                    appearance={shell.appearance}
+                    sheetId="system"
+                    diagramActor={board.diagramActor}
+                    onStatus={board.setStatus}
+                    readOnly
+                  />
+                ) : (
+                  <div
+                    className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3.5"
+                    tabIndex={0}
+                    aria-label="Notes on this sheet"
+                  >
+                    <p className="text-xs text-muted-foreground">{caption}</p>
+                    {notes.length ? (
+                      <ul className="grid gap-2 text-sm">
+                        {notes.map((i) => (
+                          <li
+                            key={i.id}
+                            className="rounded-xl border border-border/80 bg-background/70 px-3.5 py-2.5 text-foreground"
+                          >
+                            {i.text}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <UI.Empty className="rounded-xl border border-dashed border-border bg-background/40 py-6">
+                        <UI.EmptyHeader>
+                          <UI.EmptyTitle className="type-display text-base">No notes on this sheet</UI.EmptyTitle>
+                          <UI.EmptyDescription>
+                            Send a quick note or voice tweak below to add it here.
+                          </UI.EmptyDescription>
+                        </UI.EmptyHeader>
+                      </UI.Empty>
+                    )}
+                  </div>
+                )}
               </section>
             )}
           </div>

@@ -1,4 +1,9 @@
-import { archifySvgTokens, type ArchifyAppearance, type ArchifySvgTokens } from "./archify-tokens";
+import {
+  archifySvgTokens,
+  resolveCssColorToHex,
+  type ArchifyAppearance,
+  type ArchifySvgTokens,
+} from "./archify-tokens";
 import type { AppType } from "./catalog";
 import type { SheetItem } from "./types";
 
@@ -138,7 +143,14 @@ export type ArchifySvgOptions = {
   tokens?: Partial<ArchifySvgTokens> & { roles?: Partial<ArchifySvgTokens["roles"]> };
 };
 
-export { archifySvgTokens, type ArchifyAppearance, type ArchifySvgTokens };
+export type ArchifyMermaidDirection = "LR" | "TD";
+
+export type ArchifyMermaidOptions = {
+  direction?: ArchifyMermaidDirection;
+  mode?: "auto" | "flowchart";
+};
+
+export { archifySvgTokens, resolveCssColorToHex, type ArchifyAppearance, type ArchifySvgTokens };
 
 export type RouteProbeResult = {
   found: boolean;
@@ -924,10 +936,49 @@ function mergeSvgTokens(
 ): ArchifySvgTokens {
   const base = archifySvgTokens(preset, appearance);
   if (!tokens) return base;
+  const bg = tokens.bg !== undefined ? resolveCssColorToHex(tokens.bg, base.bg, base.bg) : base.bg;
+  const mask = tokens.mask !== undefined ? resolveCssColorToHex(tokens.mask, bg, base.mask) : base.mask;
+  const roles = { ...base.roles };
+  if (tokens.roles) {
+    for (const role of ARCHIFY_ROLES) {
+      const override = tokens.roles[role];
+      if (!override) continue;
+      const fb = base.roles[role];
+      roles[role] = {
+        fill: resolveCssColorToHex(override.fill, mask, fb.fill),
+        stroke: resolveCssColorToHex(override.stroke, mask, fb.stroke),
+        cardFill: resolveCssColorToHex(override.cardFill, mask, fb.cardFill),
+      };
+    }
+  }
   return {
-    ...base,
-    ...tokens,
-    roles: { ...base.roles, ...tokens.roles },
+    bg,
+    mask,
+    laneFill: tokens.laneFill !== undefined ? resolveCssColorToHex(tokens.laneFill, bg, base.laneFill) : base.laneFill,
+    laneStroke:
+      tokens.laneStroke !== undefined ? resolveCssColorToHex(tokens.laneStroke, bg, base.laneStroke) : base.laneStroke,
+    arrow: tokens.arrow !== undefined ? resolveCssColorToHex(tokens.arrow, bg, base.arrow) : base.arrow,
+    arrowEmphasis:
+      tokens.arrowEmphasis !== undefined
+        ? resolveCssColorToHex(tokens.arrowEmphasis, bg, base.arrowEmphasis)
+        : base.arrowEmphasis,
+    arrowSecurity:
+      tokens.arrowSecurity !== undefined
+        ? resolveCssColorToHex(tokens.arrowSecurity, bg, base.arrowSecurity)
+        : base.arrowSecurity,
+    arrowDashed:
+      tokens.arrowDashed !== undefined
+        ? resolveCssColorToHex(tokens.arrowDashed, bg, base.arrowDashed)
+        : base.arrowDashed,
+    foreground:
+      tokens.foreground !== undefined
+        ? resolveCssColorToHex(tokens.foreground, mask, base.foreground)
+        : base.foreground,
+    mutedForeground:
+      tokens.mutedForeground !== undefined
+        ? resolveCssColorToHex(tokens.mutedForeground, mask, base.mutedForeground)
+        : base.mutedForeground,
+    roles,
   };
 }
 
@@ -1031,13 +1082,14 @@ export function projectToSvg(spec: ArchifyLiteSpec, options?: ArchifySvgOptions)
   const layout = layoutArchifyLite(spec);
   const preset: ArchifyPreset = options?.preset ?? spec.preset ?? "editorial";
   const appearance: ArchifyAppearance = options?.appearance ?? "light";
-  const tokens =
-    options?.standalone || options?.tokens ? mergeSvgTokens(preset, appearance, options?.tokens) : undefined;
+  const resolveStandalone = Boolean(options?.standalone || options?.tokens || options?.appearance !== undefined);
+  const tokens = resolveStandalone ? mergeSvgTokens(preset, appearance, options?.tokens) : undefined;
   const visuals = presetVisuals(preset);
   const includeTitle = options?.includeTitle !== false;
   const width = options?.width ?? layout.width;
   const height = options?.height ?? layout.height;
   const classAttr = options?.className ? ` class="${escapeXml(options.className)}"` : "";
+  const bg = tokens?.bg ?? "var(--diagram-mask, #fff9f0)";
   const mask = tokens?.mask ?? "var(--diagram-mask, #fff9f0)";
   const laneFill = tokens?.laneFill ?? "var(--diagram-lane-fill, #f6f0e5)";
   const laneStroke = tokens?.laneStroke ?? "var(--diagram-lane-stroke, #e3d9c9)";
@@ -1079,7 +1131,7 @@ export function projectToSvg(spec: ArchifyLiteSpec, options?: ArchifySvgOptions)
   }
   parts.push("</defs>");
 
-  parts.push(`<rect x="0" y="0" width="${layout.width}" height="${layout.height}" fill="${mask}"/>`);
+  parts.push(`<rect x="0" y="0" width="${layout.width}" height="${layout.height}" fill="${bg}"/>`);
   if (visuals.bgPattern === "blueprint") {
     parts.push(
       `<rect x="0" y="0" width="${layout.width}" height="${layout.height}" fill="url(#archify-blueprint-grid)"/>`,
@@ -1184,60 +1236,182 @@ export function projectToSvg(spec: ArchifyLiteSpec, options?: ArchifySvgOptions)
   return parts.join("");
 }
 
-const MERMAID_RESERVED = new Set(["note", "end", "subgraph", "click", "style", "class", "classDef"]);
+const MERMAID_RESERVED = new Set([
+  "note",
+  "end",
+  "subgraph",
+  "click",
+  "style",
+  "class",
+  "classdef",
+  "graph",
+  "flowchart",
+  "direction",
+  "linkstyle",
+  "call",
+  "href",
+  "default",
+  "state",
+  "participant",
+  "actor",
+  "loop",
+  "alt",
+  "else",
+  "opt",
+  "par",
+  "and",
+  "critical",
+  "option",
+  "break",
+  "rect",
+  "activate",
+  "deactivate",
+  "autonumber",
+  "box",
+  "title",
+  "concurrency",
+  "o",
+  "x",
+]);
 
-function mermaidId(raw: string): string {
+function sanitizeMermaidId(raw: string, fallbackPrefix = "node"): string {
   const cleaned = raw.replace(/[^A-Za-z0-9_]/g, "_").replace(/^(\d)/, "n_$1");
-  const id = cleaned.length > 0 ? cleaned : "node";
-  return MERMAID_RESERVED.has(id) ? `n_${id}` : id;
+  const base = cleaned.replace(/^_+$/, "").length > 0 ? cleaned : fallbackPrefix;
+  return MERMAID_RESERVED.has(base.toLowerCase()) ? `n_${base}` : base;
 }
 
-function mermaidLabel(raw: string): string {
-  return raw.replaceAll('"', "'").replaceAll("\n", " ").trim() || "Node";
+function allocateMermaidId(raw: string, used: Set<string>, prefix = "node", preferPrefixOnCollision?: string): string {
+  const base = sanitizeMermaidId(raw, prefix);
+  let candidate = base;
+  if (used.has(candidate) && preferPrefixOnCollision) {
+    const prefixed = `${preferPrefixOnCollision}${base}`;
+    if (!used.has(prefixed)) {
+      used.add(prefixed);
+      return prefixed;
+    }
+  }
+  let suffix = 2;
+  while (used.has(candidate)) {
+    candidate = `${base}_${suffix}`;
+    suffix += 1;
+  }
+  used.add(candidate);
+  return candidate;
 }
 
-export function specToMermaid(spec: ArchifyLiteSpec): string {
+function escapeMermaidFlowchartLabel(raw: string, escapePipe = false): string {
+  let out = raw
+    .replace(/\r?\n|\t/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!out) return "Node";
+  out = out.replaceAll("%%", "#37;#37;").replaceAll('"', "#quot;");
+  if (escapePipe) {
+    out = out.replaceAll("|", "#124;");
+  }
+  return out;
+}
+
+function escapeMermaidSequenceLabel(raw: string): string {
+  const out = raw
+    .replace(/\r?\n|\t/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!out) return "Node";
+  return out.replace(/%%|[#;]/g, (token) => (token === "%%" ? "#37;#37;" : token === "#" ? "#35;" : "#59;"));
+}
+
+function escapeMermaidStateLabel(raw: string): string {
+  const out = raw
+    .replace(/\r?\n|\t/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!out) return "State";
+  return out.replaceAll("%%", "#37;#37;");
+}
+
+export function projectToMermaid(spec: ArchifyLiteSpec, options?: ArchifyMermaidOptions): string {
+  const direction: ArchifyMermaidDirection = options?.direction === "TD" ? "TD" : "LR";
+  const mode = options?.mode ?? "auto";
+  const usedIds = new Set<string>();
+  const nodeIdMap = new Map<string, string>();
+  for (const node of spec.nodes) {
+    nodeIdMap.set(node.id, allocateMermaidId(node.id, usedIds, "node"));
+  }
+
   const lines: string[] = [];
-  if (spec.type === "sequence") {
+  if (mode === "auto" && spec.type === "sequence") {
     lines.push("sequenceDiagram");
     for (const node of spec.nodes) {
-      lines.push(`  participant ${mermaidId(node.id)} as ${mermaidLabel(node.label)}`);
+      const nid = nodeIdMap.get(node.id);
+      if (!nid) continue;
+      lines.push(`  participant ${nid} as ${escapeMermaidSequenceLabel(node.label)}`);
     }
     for (const edge of spec.edges) {
+      const from = nodeIdMap.get(edge.from);
+      const to = nodeIdMap.get(edge.to);
+      if (!from || !to) continue;
       const arrow = edge.kind === "return" || edge.kind === "dashed" ? "-->>" : "->>";
-      const label = edge.label ? `: ${mermaidLabel(edge.label)}` : "";
-      lines.push(`  ${mermaidId(edge.from)}${arrow}${mermaidId(edge.to)}${label}`);
+      const label = edge.label ? escapeMermaidSequenceLabel(edge.label) : "message";
+      lines.push(`  ${from}${arrow}${to}: ${label}`);
     }
     return `${lines.join("\n")}\n`;
   }
-  if (spec.type === "lifecycle") {
+
+  if (mode === "auto" && spec.type === "lifecycle") {
     lines.push("stateDiagram-v2");
     for (const node of spec.nodes) {
-      lines.push(`  ${mermaidId(node.id)}: ${mermaidLabel(node.label)}`);
+      const nid = nodeIdMap.get(node.id);
+      if (!nid) continue;
+      lines.push(`  ${nid}: ${escapeMermaidStateLabel(node.label)}`);
     }
     for (const edge of spec.edges) {
-      const label = edge.label ? `: ${mermaidLabel(edge.label)}` : "";
-      lines.push(`  ${mermaidId(edge.from)} --> ${mermaidId(edge.to)}${label}`);
+      const from = nodeIdMap.get(edge.from);
+      const to = nodeIdMap.get(edge.to);
+      if (!from || !to) continue;
+      const label = edge.label ? `: ${escapeMermaidStateLabel(edge.label)}` : "";
+      lines.push(`  ${from} --> ${to}${label}`);
     }
     return `${lines.join("\n")}\n`;
   }
-  lines.push("flowchart LR");
+
+  lines.push(`flowchart ${direction}`);
+  const emittedGroupIds = new Set<string>();
   for (const group of spec.groups ?? []) {
-    lines.push(`  subgraph ${mermaidId(group.id)}["${mermaidLabel(group.label)}"]`);
-    for (const node of spec.nodes.filter((n) => n.group === group.id)) {
-      lines.push(`    ${mermaidId(node.id)}["${mermaidLabel(node.label)}"]`);
+    const members = spec.nodes.filter((n) => n.group === group.id);
+    if (members.length === 0) continue;
+    emittedGroupIds.add(group.id);
+    const gid = allocateMermaidId(group.id, usedIds, "group", "g_");
+    lines.push(`  subgraph ${gid}["${escapeMermaidFlowchartLabel(group.label)}"]`);
+    for (const node of members) {
+      const nid = nodeIdMap.get(node.id);
+      if (!nid) continue;
+      lines.push(`    ${nid}["${escapeMermaidFlowchartLabel(node.label)}"]`);
     }
     lines.push("  end");
   }
-  for (const node of spec.nodes.filter((n) => !n.group || !(spec.groups ?? []).some((g) => g.id === n.group))) {
-    lines.push(`  ${mermaidId(node.id)}["${mermaidLabel(node.label)}"]`);
+
+  for (const node of spec.nodes) {
+    if (node.group && emittedGroupIds.has(node.group)) continue;
+    const nid = nodeIdMap.get(node.id);
+    if (!nid) continue;
+    lines.push(`  ${nid}["${escapeMermaidFlowchartLabel(node.label)}"]`);
   }
+
   for (const edge of spec.edges) {
-    const label = edge.label ? `|"${mermaidLabel(edge.label)}"|` : "";
-    const arrow = edge.kind === "dashed" || edge.kind === "return" ? "-.->" : "-->";
-    lines.push(`  ${mermaidId(edge.from)} ${arrow}${label} ${mermaidId(edge.to)}`);
+    const from = nodeIdMap.get(edge.from);
+    const to = nodeIdMap.get(edge.to);
+    if (!from || !to) continue;
+    const label = edge.label ? `|"${escapeMermaidFlowchartLabel(edge.label, true)}"|` : "";
+    const arrow = edge.kind === "dashed" || edge.kind === "return" ? "-.->" : edge.kind === "emphasis" ? "==>" : "-->";
+    lines.push(`  ${from} ${arrow}${label} ${to}`);
   }
+
   return `${lines.join("\n")}\n`;
+}
+
+export function specToMermaid(spec: ArchifyLiteSpec): string {
+  return projectToMermaid(spec);
 }
 
 export function specToSvgDataUrl(spec: ArchifyLiteSpec, options?: ArchifySvgOptions): string {
