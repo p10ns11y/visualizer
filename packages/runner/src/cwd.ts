@@ -1,5 +1,6 @@
 import { lstatSync, mkdirSync, realpathSync, statSync } from "node:fs";
-import { isAbsolute, resolve, sep } from "node:path";
+import { isAbsolute, resolve } from "node:path";
+import { createSandboxBoundary, isPathWithinBoundary, type SandboxBoundary } from "./sandboxBoundary";
 
 export type CwdOk = { ok: true; cwd: string };
 export type CwdErr = { ok: false; error: string };
@@ -24,9 +25,7 @@ function hasTraversal(value: string): boolean {
 }
 
 export function isInsideRoot(root: string, target: string): boolean {
-  if (target === root) return true;
-  const prefix = root.endsWith(sep) ? root : root + sep;
-  return target.startsWith(prefix);
+  return isPathWithinBoundary(root, target);
 }
 
 function readRealDir(resolved: string): CwdResult {
@@ -56,7 +55,16 @@ export function resolveWorkspaceDir(input: unknown, root?: string): CwdResult {
   }
   const found = readRealDir(resolved);
   if (!found.ok) return found;
-  if (root !== undefined && !isInsideRoot(root, found.cwd)) return fail("cwd is outside the workspace root");
+  if (root !== undefined) {
+    let boundary: SandboxBoundary;
+    try {
+      boundary = createSandboxBoundary(root, { origin: "cwd.resolveWorkspaceDir" });
+    } catch {
+      return fail("cwd is outside the workspace root");
+    }
+    const checked = boundary.checkPath(resolved, { origin: "cwd.resolveWorkspaceDir" });
+    if (!checked.ok) return fail("cwd is outside the workspace root");
+  }
   return found;
 }
 
@@ -78,6 +86,12 @@ function confinedRelative(path: string): boolean {
 
 export function createWorkspaceFolder(parentInput: unknown, nameInput: unknown, root: string): CwdResult {
   if (typeof nameInput !== "string" || nameInput.length === 0) return fail("folder name is required");
+  let boundary: SandboxBoundary;
+  try {
+    boundary = createSandboxBoundary(root, { origin: "cwd.createWorkspaceFolder" });
+  } catch {
+    return fail("cwd is outside the workspace root");
+  }
   const parent = resolveWorkspaceDir(parentInput, root);
   if (!parent.ok) return parent;
   const relative = nameInput.includes("/") || nameInput.includes("\\");
@@ -87,7 +101,11 @@ export function createWorkspaceFolder(parentInput: unknown, nameInput: unknown, 
   let current = parent.cwd;
   for (const part of parts) {
     const next = resolve(current, part);
-    if (!isInsideRoot(root, next) || !isInsideRoot(parent.cwd, next) || !isInsideRoot(current, next)) {
+    const checked = boundary.checkPath(next, {
+      origin: "cwd.createWorkspaceFolder",
+      rejectSymlinks: true,
+    });
+    if (!checked.ok || !isInsideRoot(parent.cwd, next) || !isInsideRoot(current, next)) {
       return fail("folder name is invalid");
     }
     try {
@@ -101,9 +119,13 @@ export function createWorkspaceFolder(parentInput: unknown, nameInput: unknown, 
         return fail("folder could not be created");
       }
     }
-    const descended = resolveWorkspaceDir(next, root);
+    const descended = readRealDir(next);
     if (!descended.ok) return descended;
-    if (!isInsideRoot(root, descended.cwd) || !isInsideRoot(current, descended.cwd)) {
+    const verified = boundary.checkPath(descended.cwd, {
+      origin: "cwd.createWorkspaceFolder",
+      rejectSymlinks: true,
+    });
+    if (!verified.ok || !isInsideRoot(current, descended.cwd)) {
       return fail("cwd is outside the workspace root");
     }
     current = descended.cwd;

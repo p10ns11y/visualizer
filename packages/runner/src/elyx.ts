@@ -1,6 +1,7 @@
 import { execFile } from "node:child_process";
-import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
-import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { delimiter, dirname, join, relative, resolve, sep } from "node:path";
+import { createSandboxBoundary, type SandboxBoundary } from "./sandboxBoundary";
 
 export type ElyxStatusState = "off" | "no-files" | "no-binary" | "unsupported" | "ready";
 
@@ -259,22 +260,6 @@ export function discoverElyxContexts(workspaceRoot: string): Record<string, stri
   return sorted;
 }
 
-function resolveRealPathSafe(target: string): string {
-  if (existsSync(target)) {
-    return realpathSync(target);
-  }
-  const missing: string[] = [];
-  let cursor = target;
-  while (!existsSync(cursor)) {
-    const parent = dirname(cursor);
-    if (parent === cursor) break;
-    missing.unshift(cursor.slice(parent.length).replace(/^[/\\]+/, ""));
-    cursor = parent;
-  }
-  const base = existsSync(cursor) ? realpathSync(cursor) : cursor;
-  return missing.length > 0 ? join(base, ...missing) : base;
-}
-
 export function resolveElyxFile(workspaceRoot: string, file: string): string {
   if (!file || typeof file !== "string" || file.includes("\0")) {
     throw new ElyxError(400, "Invalid .elyx file path");
@@ -283,25 +268,21 @@ export function resolveElyxFile(workspaceRoot: string, file: string): string {
     throw new ElyxError(400, "File must end with .elyx");
   }
 
-  const resolvedRoot = resolve(workspaceRoot);
-  const realRoot = existsSync(resolvedRoot) ? realpathSync(resolvedRoot) : resolvedRoot;
-
-  const candidate = resolve(resolvedRoot, file);
-  const relFromResolved = relative(resolvedRoot, candidate);
-  if (relFromResolved === "" || relFromResolved.startsWith("..") || isAbsolute(relFromResolved)) {
+  let boundary: SandboxBoundary;
+  try {
+    boundary = createSandboxBoundary(workspaceRoot, { origin: "elyx.resolveElyxFile" });
+  } catch {
     throw new ElyxError(400, "File path must stay within workspace root");
   }
-
-  const realCandidate = resolveRealPathSafe(candidate);
-  const relFromReal = relative(realRoot, realCandidate);
-  if (relFromReal === "" || relFromReal.startsWith("..") || isAbsolute(relFromReal)) {
+  const checked = boundary.checkPath(file, { origin: "elyx.resolveElyxFile" });
+  if (!checked.ok || checked.realPath === boundary.realRoot()) {
     throw new ElyxError(400, "File path must stay within workspace root");
   }
-  if (!realCandidate.endsWith(".elyx")) {
+  if (!checked.realPath.endsWith(".elyx")) {
     throw new ElyxError(400, "Resolved file must end with .elyx");
   }
 
-  return realCandidate;
+  return checked.realPath;
 }
 
 function commandOnPath(name: string): boolean {

@@ -5,17 +5,17 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
-  realpathSync,
   renameSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve, sep } from "node:path";
+import { dirname, join } from "node:path";
 import { parse } from "@adaptate/core/result";
 import { restoreSession, type Snapshot } from "@p10ns11y/sdk";
 import { z } from "zod";
 import { legacyDataDir, resolveDataDir } from "./history";
+import { createSandboxBoundary, type SandboxBoundary } from "./sandboxBoundary";
 
 export const STORE_VERSION = 1;
 const PROJECT_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
@@ -121,28 +121,24 @@ function storeRoot(options: StoreOptions = {}): string {
   );
 }
 
+function containedIn(boundary: SandboxBoundary, ...parts: string[]): string | undefined {
+  if (
+    parts.some(
+      (part) => !part || part.includes("\0") || part.includes("..") || part.includes("/") || part.includes("\\"),
+    )
+  ) {
+    return undefined;
+  }
+  const checked = boundary.checkPath(parts.join("/"), { origin: "store.path" });
+  return checked.ok ? checked.resolvedPath : undefined;
+}
+
 function containedPath(rootDir: string, ...parts: string[]): string | undefined {
-  const root = resolve(rootDir);
-  const file = resolve(rootDir, ...parts);
-  const prefix = root.endsWith(sep) ? root : `${root}${sep}`;
-  if (file !== root && !file.startsWith(prefix)) return undefined;
   try {
-    const realRoot = existsSync(root) ? realpathSync(root) : root;
-    const realPrefix = realRoot.endsWith(sep) ? realRoot : `${realRoot}${sep}`;
-    if (existsSync(file)) {
-      const realFile = realpathSync(file);
-      if (realFile !== realRoot && !realFile.startsWith(realPrefix)) return undefined;
-    } else {
-      const parent = dirname(file);
-      if (existsSync(parent)) {
-        const realParent = realpathSync(parent);
-        if (realParent !== realRoot && !realParent.startsWith(realPrefix)) return undefined;
-      }
-    }
+    return containedIn(createSandboxBoundary(rootDir, { origin: "store.path" }), ...parts);
   } catch {
     return undefined;
   }
-  return file;
 }
 
 function examplesDir(options: StoreOptions = {}): string {
@@ -202,12 +198,13 @@ export function isExampleKey(value: unknown): value is string {
 
 function seedExampleApps(root: string, examples: StoreExample[], appsPath: string | undefined): void {
   if (!appsPath) return;
-  const destRoot = join(root, "examples");
+  const sourceBoundary = createSandboxBoundary(appsPath, { origin: "store.seedExampleApps" });
+  const destBoundary = createSandboxBoundary(join(root, "examples"), { origin: "store.seedExampleApps" });
   for (const example of examples) {
     if (!isExampleKey(example.key)) continue;
-    const source = containedPath(appsPath, example.key, "index.html");
+    const source = containedIn(sourceBoundary, example.key, "index.html");
     if (!source || !existsSync(source)) continue;
-    const dest = containedPath(destRoot, example.key, "index.html");
+    const dest = containedIn(destBoundary, example.key, "index.html");
     if (!dest) continue;
     const html = readFileSync(source, "utf8");
     atomicWrite(dest, html.endsWith("\n") ? html : `${html}\n`);
@@ -215,7 +212,9 @@ function seedExampleApps(root: string, examples: StoreExample[], appsPath: strin
 }
 
 function seedExamples(root: string, examplesPath: string | undefined, appsPath: string | undefined): StoreExample[] {
-  const catalogFile = join(root, "examples", "catalog.json");
+  const destRoot = join(root, "examples");
+  const catalogFile = containedPath(destRoot, "catalog.json");
+  if (!catalogFile) return [];
   if (examplesPath && existsSync(examplesPath)) {
     const catalog = readFileSync(examplesPath, "utf8");
     atomicWrite(catalogFile, catalog.endsWith("\n") ? catalog : `${catalog}\n`);
@@ -227,7 +226,6 @@ function seedExamples(root: string, examplesPath: string | undefined, appsPath: 
     }
     const examples = examplesFromCatalog(parsed);
     const worked = isRecord(parsed) && Array.isArray(parsed.worked) ? parsed.worked : [];
-    const destRoot = join(root, "examples");
     for (const example of examples) {
       const raw = worked.find((row) => isRecord(row) && row.key === example.key);
       const dest = containedPath(destRoot, `${example.key}.json`);
@@ -303,16 +301,16 @@ export function ensureStore(options: StoreOptions = {}): WorkspaceRecord {
   mkdirSync(join(root, "runs"), { recursive: true });
   mkdirSync(join(root, "history"), { recursive: true });
   migrateLegacyHistory(root, options);
-  const manifestFile = join(root, "manifest.json");
+  const manifestFile = containedPath(root, "manifest.json");
   const examples = seedExamples(root, options.examplesPath, options.appsPath);
-  const previous = readManifest(manifestFile);
+  const previous = manifestFile ? readManifest(manifestFile) : undefined;
   const manifest: ManifestFile = {
     version: STORE_VERSION,
     initializedAt: previous?.initializedAt ?? new Date().toISOString(),
     ...(previous?.examplesSeededAt ? { examplesSeededAt: previous.examplesSeededAt } : {}),
   };
   if (examples.length > 0) manifest.examplesSeededAt = manifest.examplesSeededAt ?? new Date().toISOString();
-  atomicWrite(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+  if (manifestFile) atomicWrite(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
   return readWorkspace(options);
 }
 
@@ -337,11 +335,11 @@ function readProjectFile(file: string): StoreProject | undefined {
 
 export function readWorkspace(options: StoreOptions = {}): WorkspaceRecord {
   const root = storeRoot(options);
-  const sessionFile = join(root, "session.json");
+  const sessionFile = containedPath(root, "session.json");
   let currentId: string | null = null;
   let snapshot: Snapshot | null = null;
   let updatedAt = 0;
-  if (existsSync(sessionFile)) {
+  if (sessionFile && existsSync(sessionFile)) {
     try {
       const raw = readJson(sessionFile) as SessionFile;
       currentId = typeof raw.currentId === "string" && isProjectId(raw.currentId) ? raw.currentId : null;
@@ -353,18 +351,20 @@ export function readWorkspace(options: StoreOptions = {}): WorkspaceRecord {
     }
   }
   const dir = projectsDir(options);
-  const projects = existsSync(dir)
-    ? readdirSync(dir)
-        .filter((name) => name.endsWith(".json"))
-        .flatMap((name) => {
-          const file = containedPath(dir, name);
-          if (!file) return [];
-          const project = readProjectFile(file);
-          return project ? [project] : [];
-        })
-        .sort((a, b) => b.updatedAt - a.updatedAt)
-        .slice(0, 40)
-    : [];
+  const projectsBoundary = existsSync(dir) ? createSandboxBoundary(dir, { origin: "store.readWorkspace" }) : undefined;
+  const projects =
+    projectsBoundary && existsSync(dir)
+      ? readdirSync(dir)
+          .filter((name) => name.endsWith(".json"))
+          .flatMap((name) => {
+            const file = containedIn(projectsBoundary, name);
+            if (!file) return [];
+            const project = readProjectFile(file);
+            return project ? [project] : [];
+          })
+          .sort((a, b) => b.updatedAt - a.updatedAt)
+          .slice(0, 40)
+      : [];
   let examples: StoreExample[] = [];
   const indexFile = containedPath(examplesDir(options), "index.json");
   if (indexFile && existsSync(indexFile)) {
@@ -402,7 +402,9 @@ export function writeSession(
     snapshot: snapshot?.type ? snapshot : null,
     updatedAt: input.updatedAt ?? Date.now(),
   };
-  atomicWrite(join(root, "session.json"), `${JSON.stringify(record)}\n`);
+  const sessionFile = containedPath(root, "session.json");
+  if (!sessionFile) throw new Error("session path was rejected");
+  atomicWrite(sessionFile, `${JSON.stringify(record)}\n`);
   return record;
 }
 
