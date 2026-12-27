@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { SpikeApp } from "./spike/SpikeApp";
 import "./index.css";
 import "./lib/agent";
 import { applyStoredPreset } from "./shell/preset";
@@ -22,6 +23,7 @@ async function loadWebMcpPolyfill(): Promise<void> {
 
 const root = document.getElementById("root");
 if (root) {
+<<<<<<< HEAD
   void loadWebMcpPolyfill().then(() => {
     createRoot(root).render(
       <StrictMode>
@@ -29,4 +31,11 @@ if (root) {
       </StrictMode>,
     );
   });
+=======
+  createRoot(root).render(
+    <StrictMode>
+      {new URLSearchParams(window.location.search).has("classic") ? <App /> : <SpikeApp />}
+    </StrictMode>,
+  );
+>>>>>>> 7bafb8b (feat(web): [SPIKE] 25-issue UI prototype sweep in one product shell)
 }
