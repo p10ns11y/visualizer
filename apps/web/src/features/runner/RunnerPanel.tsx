@@ -769,7 +769,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, 
         </>
       )}
       <div
-        className="agent-full-view flex shrink-0 justify-center border-t border-border/60 bg-card px-4 py-1.5"
+        className="agent-full-view hidden shrink-0 justify-center border-t border-border/60 bg-card px-4 py-1.5 md:flex"
         data-slot="agent-full-view"
       >
         <Button

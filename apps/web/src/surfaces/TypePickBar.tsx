@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import * as UI from "@/ui";
 
 const RADIO_CLS =
-  "group/type flex h-auto min-h-11 w-auto shrink-0 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left text-sm text-foreground outline-none transition-colors duration-200 ease-(--ease-gem) hover:border-gem focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:border-gem data-checked:bg-gem-wash [&_svg]:text-gem";
+  "group/type flex h-auto min-h-11 shrink-0 items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-left text-sm text-foreground outline-none transition-colors duration-200 ease-(--ease-gem) hover:border-gem focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:border-gem data-checked:bg-gem-wash [&_svg]:text-gem";
 
 export function TypePickBar({ board, flow }: { board: BoardState; flow: StartScreenFlow }) {
   const ranked = S.orderedTypes(board.state.text);
@@ -21,7 +21,7 @@ export function TypePickBar({ board, flow }: { board: BoardState; flow: StartScr
         Pick a type
       </UI.MonoLabel>
       <UI.ChoiceGroup
-        className="type-pick-rail mx-auto grid w-full max-w-3xl grid-cols-3 gap-2"
+        className="type-pick-rail gap-2 sm:mx-auto sm:grid sm:w-full sm:max-w-3xl sm:grid-cols-3"
         value={board.state.type ?? null}
         aria-label="What are you making?"
         onChoose={(value, by) => {

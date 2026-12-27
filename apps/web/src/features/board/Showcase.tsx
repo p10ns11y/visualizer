@@ -10,7 +10,7 @@ export const ProductFlow = () => (
     <MonoLabel as="h2" className="text-center">
       How it works
     </MonoLabel>
-    <ol className="product-flow-grid grid grid-cols-5 gap-2">
+    <ol className="product-flow-grid grid grid-cols-5 gap-1 sm:gap-2">
       {(data.steps as [string, string, string][]).map(([title, line, gem], i) => (
         <li
           key={title}
@@ -23,7 +23,7 @@ export const ProductFlow = () => (
             </span>
             <span className="truncate">{title}</span>
           </p>
-          <p className="product-flow-line text-micro leading-snug text-muted-foreground">{line}</p>
+          <p className="product-flow-line text-micro hidden leading-snug text-muted-foreground sm:block">{line}</p>
         </li>
       ))}
     </ol>

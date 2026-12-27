@@ -102,6 +102,8 @@ jobs:
       - if: steps.scope.outputs.run_check == 'true'
         run: node --test scripts/liturgy-guard.test.mjs scripts/preflight-check.test.mjs
       - if: steps.scope.outputs.run_vp_check == 'true'
+        run: pnpm check:ui-architecture
+      - if: steps.scope.outputs.run_vp_check == 'true'
         run: pnpm exec vp check
       - name: Scoped tests
         if: steps.scope.outputs.test_packages != ''

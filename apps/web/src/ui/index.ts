@@ -1,6 +1,17 @@
 export { definePrimitive } from "@ui-sdk/core";
 export { createAgent, registerTools, type ObservedChange } from "@ui-sdk/react/agent";
+export { createCollapsibleController } from "@ui-sdk/react/collapsible";
+export { createDialogController } from "@ui-sdk/react/dialog";
 export { createHistory, type HistoryEntry, type HistoryOptions } from "@ui-sdk/react/history";
+export {
+  createOverlays,
+  overlays,
+  type OverlayEntry,
+  type OverlayHostProps,
+  type Overlays,
+} from "@ui-sdk/react/overlays";
+export { createPopoverController } from "@ui-sdk/react/popover";
+export { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
 export {
   AlertDialog,
   AlertDialogBackdrop,
@@ -16,61 +27,7 @@ export {
   type AlertDialogProps,
   type ConfirmEntry,
   type ConfirmOptions,
-} from "@ui-sdk/react/alert-dialog";
-export { createCollapsibleController } from "@ui-sdk/react/collapsible";
-export { createDialogController } from "@ui-sdk/react/dialog";
-export {
-  createOverlays,
-  overlays,
-  type OverlayEntry,
-  type OverlayHostProps,
-  type Overlays,
-} from "@ui-sdk/react/overlays";
-export { OverlayHost, createConfirm, type ConfirmAsk } from "./overlays";
-export { createPopoverController } from "@ui-sdk/react/popover";
-export {
-  Toast,
-  ToastAction,
-  ToastClose,
-  ToastDescription,
-  ToastProgress,
-  ToastRegion,
-  ToastTitle,
-  createToaster,
-  toast,
-  type ToastData,
-  type ToastItem,
-  type ToastOptions,
-  type ToastRegionProps,
-  type ToastType,
-  type Toaster,
-} from "@ui-sdk/react/toast";
-export {
-  TokenInput,
-  TokenInputEditor,
-  TokenInputToken,
-  TokenInputTokenRemove,
-  createTokenInputController,
-  type Token,
-  type TokenInputController,
-  type TokenInputValue,
-} from "@ui-sdk/react/token-input";
-export {
-  TriggerMenu,
-  TriggerMenuContent,
-  TriggerMenuEmpty,
-  TriggerMenuGroup,
-  TriggerMenuGroupLabel,
-  TriggerMenuHint,
-  TriggerMenuInput,
-  TriggerMenuItem,
-  TriggerMenuItemIcon,
-  TriggerMenuList,
-  TriggerMenuSeparator,
-  TriggerMenuStatus,
-  createTriggerMenuController,
-} from "@ui-sdk/react/trigger-menu";
-export { Alert, AlertAction, AlertDescription, AlertTitle } from "@/components/ui/alert";
+} from "@/components/ui/alert-dialog";
 export { Badge, badgeVariants } from "@/components/ui/badge";
 export { Button, buttonVariants } from "@/components/ui/button";
 export { ButtonGroup, ButtonGroupSeparator, ButtonGroupText, buttonGroupVariants } from "@/components/ui/button-group";
@@ -123,7 +80,9 @@ export {
   PopoverTitle,
   PopoverTrigger,
 } from "@/components/ui/popover";
+export { Radio, RadioGroup, RadioGroupItem, RadioIndicator } from "@/components/ui/radio-group";
 export { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
+export { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } from "@/components/ui/segmented";
 export {
   Select,
   SelectContent,
@@ -146,11 +105,54 @@ export {
   SheetTrigger,
 } from "@/components/ui/sheet";
 export { Skeleton } from "@/components/ui/skeleton";
+export { Switch, SwitchThumb } from "@/components/ui/switch";
 export { Tabs, TabsContent, TabsList, TabsTrigger, tabsListVariants } from "@/components/ui/tabs";
 export { Textarea } from "@/components/ui/textarea";
+export {
+  Toast,
+  ToastAction,
+  ToastClose,
+  ToastDescription,
+  ToastProgress,
+  ToastRegion,
+  ToastTitle,
+  createToaster,
+  toast,
+  type ToastData,
+  type ToastItem,
+  type ToastOptions,
+  type ToastRegionProps,
+  type ToastType,
+  type Toaster,
+} from "@/components/ui/toast";
 export { Toggle, toggleVariants } from "@/components/ui/toggle";
 export { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+export {
+  TokenInput,
+  TokenInputEditor,
+  TokenInputToken,
+  TokenInputTokenRemove,
+  createTokenInputController,
+  type Token,
+  type TokenInputController,
+  type TokenInputValue,
+} from "@/components/ui/token-input";
 export { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+export {
+  TriggerMenu,
+  TriggerMenuContent,
+  TriggerMenuEmpty,
+  TriggerMenuGroup,
+  TriggerMenuGroupLabel,
+  TriggerMenuHint,
+  TriggerMenuInput,
+  TriggerMenuItem,
+  TriggerMenuItemIcon,
+  TriggerMenuList,
+  TriggerMenuSeparator,
+  TriggerMenuStatus,
+  createTriggerMenuController,
+} from "@/components/ui/trigger-menu";
 export { ElyxRenderRoot, type ElyxRenderRootProps } from "./ElyxRenderRoot";
 export {
   FilterBar,
@@ -164,4 +166,5 @@ export {
   type SpaceToken,
 } from "./layout";
 export { ErrorFallbackCard, MetricReadout, MonoLabel, StatusPill, SurfaceCard } from "./observatory";
-export { ChoiceGroup, ChoiceItem, FileInput, Radio, Segmented, SwitchField, type By } from "./primitives";
+export { OverlayHost, createConfirm, type ConfirmAsk } from "./overlays";
+export { ChoiceGroup, ChoiceItem, FileInput, Segmented, SwitchField, type By } from "./primitives";

@@ -24,17 +24,17 @@ export function DesktopStartScreen({ board, flow }: { board: BoardState; flow: S
     >
       <main className="studio-start @container relative -mx-3 flex min-h-0 flex-1 flex-col items-center overflow-x-hidden overflow-y-auto px-3">
         <GemDust />
-        <div className="studio-center relative z-10 flex w-full max-w-3xl flex-col items-center gap-5">
-          <div className="studio-hero flex w-full max-w-2xl flex-col items-center gap-4">
+        <div className="studio-center relative z-10 flex w-full max-w-3xl flex-col items-center gap-2.5 sm:gap-5">
+          <div className="studio-hero flex w-full max-w-2xl flex-col items-center gap-2 sm:gap-4">
             <div className="grid gap-1.5 text-center">
-              <h1 className="type-display text-3xl text-balance sm:text-4xl">What are you making?</h1>
-              <p className="studio-lead text-sm text-muted-foreground">
+              <h1 className="type-display text-2xl text-balance sm:text-4xl">What are you making?</h1>
+              <p className="studio-lead hidden text-sm text-muted-foreground sm:block">
                 Describe it in a sentence, or start from an example.
               </p>
             </div>
-            <div data-slot="primary-content" className="flex w-full flex-col items-center gap-3">
+            <div data-slot="primary-content" className="flex w-full flex-col items-center gap-2 sm:gap-3">
               <BoardDock board={board} studio onAdvance={flow.advanceIdea} />
-              <div className="studio-examples flex flex-wrap justify-center gap-2">
+              <div className="studio-examples grid w-full grid-cols-3 gap-1.5 sm:flex sm:w-auto sm:flex-wrap sm:justify-center sm:gap-2">
                 {FEATURED_EXAMPLES.map((ex) => (
                   <UI.Button
                     key={ex.type}

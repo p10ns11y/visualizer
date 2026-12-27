@@ -455,7 +455,7 @@ export function BoardDock({
       />
       <div
         className={cn(
-          "dock-surface flex items-center gap-2 rounded-xl border border-border/90 bg-card p-2 shadow-xs focus-within:border-ring",
+          "dock-surface flex items-center rounded-xl border border-border/90 bg-card shadow-xs focus-within:border-ring",
           compact && "gap-1 p-1.5",
           studio && "rounded-2xl p-2.5",
         )}

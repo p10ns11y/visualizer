@@ -24,7 +24,7 @@ export function MobileStartScreen({ board, flow }: { board: BoardState; flow: St
     >
       <main className="studio-start @container relative -mx-3 flex min-h-0 flex-1 flex-col items-center overflow-x-hidden overflow-y-auto px-3">
         <GemDust />
-        <div className="studio-center relative z-10 flex w-full max-w-md flex-col items-center gap-4">
+        <div className="studio-center relative z-10 flex w-full max-w-md flex-col items-center gap-2.5 sm:gap-4">
           <div className="grid gap-1 text-center">
             <h1 className="type-display text-2xl text-balance">
               {flow.awaitingPick ? "What are you making?" : "Current session"}
