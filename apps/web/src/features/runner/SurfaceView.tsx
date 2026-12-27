@@ -583,7 +583,7 @@ function Node({
             ).map(([t, allow, variant]) => (
               <Button
                 key={t}
-                className="min-h-11"
+                className="h-11 min-h-11"
                 variant={variant}
                 aria-label={`${t}: ${title}`}
                 data-agent-confirm={
@@ -612,7 +612,7 @@ function Node({
               {node.props.title}
             </span>
           )}
-          <span className={compact ? "sr-only" : "text-xs text-muted-foreground"}>{node.props.status}</span>
+          <span className="shrink-0 text-xs text-muted-foreground">{node.props.status}</span>
         </p>
       );
     }

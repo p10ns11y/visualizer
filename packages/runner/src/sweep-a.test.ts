@@ -9,7 +9,7 @@ import { createRunnerRoutes } from "./server";
 import { pending } from "./session";
 
 const fake = fileURLToPath(new URL("./fake-acp.mjs", import.meta.url));
-const claude: HarnessProbe = { machine: "laptop-1", command: (name) => name === "claude" };
+const claude: HarnessProbe = { machine: "laptop-1", command: (name) => name === "claude" || name === "npx" };
 
 async function post(
   routes: ReturnType<typeof createRunnerRoutes>,

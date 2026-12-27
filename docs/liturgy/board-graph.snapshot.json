@@ -498,6 +498,14 @@
     {
       "id": "INV-021",
       "statement": "`createSandboxBoundary` operates exclusively in non-disableable `\"enforced\"` mode, rejects traversal, NUL, drive/UNC, and symlink escapes, requires explicit `\"outside\"` or `\"injected\"` labels and approval for crossings, and emits strictly monotonic privacy-safe traces with placeholder targets only."
+    },
+    {
+      "id": "INV-022",
+      "statement": "Once a connected session ended, closing and reopening Local agent keeps the runner link `ended` until a new connection, so free dock text is held and never stored as a board note."
+    },
+    {
+      "id": "INV-023",
+      "statement": "A Local agent scroll container shows each text line whole or not at all: `wholeLineBand` masks any line its top or bottom edge would slice, and the command plus Connect stay pinned below the harness list."
     }
   ]
 }

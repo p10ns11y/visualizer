@@ -11,7 +11,7 @@ import {
   type RoutePlan,
   type WorkflowStep,
 } from "@p10ns11y/sdk";
-import { spawnCommand, type AcpAgent } from "./acp";
+import { ACP_AGENTS, spawnCommand, type AcpAgent } from "./acp";
 import type { Adapter, Capabilities, Sink } from "./adapter";
 import { captureViews, type Shoot, type ShotFile } from "./capture";
 import { LiveHarness, acpAgentFor, stepEdges } from "./live-harness";
@@ -71,7 +71,7 @@ export const HARNESS_TARGETS: readonly HarnessTarget[] = [
   },
 ];
 
-export type Reach = "live" | "installed" | "signed-out" | "missing";
+export type Reach = "live" | "installed" | "signed-out" | "missing" | "elsewhere";
 
 export type HarnessProbe = {
   command(name: string): boolean;
@@ -95,29 +95,45 @@ export function targetOf(id: HarnessId): HarnessTarget {
   return target;
 }
 
-function binaryPresent(id: HarnessId, probe: HarnessProbe): boolean {
-  switch (id) {
-    case "claude-mac-mini":
-      return probe.machine === "mac-mini" && probe.command("claude");
-    case "grok-tui":
-    case "grok-4-7":
-      return probe.command("grok");
-    case "gemini-4-neon":
-      return probe.command("gemini");
-    case "claude-agent":
-      return probe.command("claude");
-    default: {
-      const exhaustive: never = id;
-      return exhaustive;
-    }
-  }
+/**
+ * Executables each harness needs on PATH: the program its spawn command runs, then the CLI whose
+ * sign-in that program reuses. Harnesses that share a spawn command share this list, so one install
+ * can never read Ready for one harness and Not installed for another.
+ */
+export function harnessNeeds(id: HarnessId): readonly string[] {
+  const agent = acpAgentFor(id);
+  const runs = agent?.command;
+  const signIn = agent === ACP_AGENTS.claude ? "claude" : agent === ACP_AGENTS.gemini ? "gemini" : undefined;
+  return [runs, signIn].filter((name, i, all): name is string => Boolean(name) && all.indexOf(name) === i);
+}
+
+function readyReason(id: HarnessId): string {
+  const agent = acpAgentFor(id);
+  if (agent === ACP_AGENTS.claude)
+    return "Claude Code is installed. Connect starts the ACP handshake through the claude-agent-acp adapter (npx).";
+  if (agent === ACP_AGENTS.gemini) return "Gemini CLI is installed. Connect starts the ACP handshake with npx.";
+  return "Installed. Connect starts the ACP handshake for this harness.";
+}
+
+function missingReason(id: HarnessId, name: string): string {
+  const agent = acpAgentFor(id);
+  if (name === "npx")
+    return agent === ACP_AGENTS.claude
+      ? "Not installed: npx is not on PATH. Claude Code needs the claude-agent-acp adapter, which runs through npx."
+      : "Not installed: npx is not on PATH.";
+  if (name === "claude") return "Not installed: the claude command (Claude Code) is not on PATH.";
+  return `Not installed: the ${name} command is not on PATH.`;
 }
 
 export function describeReach(id: HarnessId, probe: HarnessProbe): { reach: Reach; reason: string } {
+  const absent = harnessNeeds(id).find((name) => !probe.command(name));
+  if (absent) return { reach: "missing", reason: missingReason(id, absent) };
   if (id === "claude-mac-mini" && probe.machine !== "mac-mini")
-    return { reach: "missing", reason: "This machine is not mac-mini." };
-  if (!binaryPresent(id, probe)) return { reach: "missing", reason: "Not installed" };
-  return { reach: "installed", reason: "Installed. Connect starts the ACP handshake for this harness." };
+    return {
+      reach: "elsewhere",
+      reason: "Claude Code is pinned to mac-mini. Start with VISUALIZER_MACHINE=mac-mini there, or use Claude Agent.",
+    };
+  return { reach: "installed", reason: readyReason(id) };
 }
 
 export async function harnessCards(probe: HarnessProbe): Promise<HarnessCard[]> {
@@ -585,7 +601,8 @@ class UnavailableHarness implements Adapter {
 export function createHarness(id: HarnessId, probe: HarnessProbe, options: HarnessOptions = {}): Adapter {
   const described = describeReach(id, probe);
   const target = targetOf(id);
-  if (described.reach === "missing") return new UnavailableHarness(target, described.reason);
+  if (described.reach === "missing" || described.reach === "elsewhere")
+    return new UnavailableHarness(target, described.reason);
   const agent = options.agent ?? acpAgentFor(id);
   if (!agent) return new UnavailableHarness(target, described.reason);
   return new LiveHarness(target, agent, options);

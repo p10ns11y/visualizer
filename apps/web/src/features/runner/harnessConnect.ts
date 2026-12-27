@@ -1,4 +1,6 @@
-export type HarnessReach = "live" | "installed" | "signed-out" | "missing";
+import type { ConnectionState } from "./harnessConnectionMachine";
+
+export type HarnessReach = "live" | "installed" | "signed-out" | "missing" | "elsewhere";
 
 export type ConnectCard = {
   id: string;
@@ -28,12 +30,61 @@ const REACH_RANK: Record<HarnessReach, number> = {
   live: 0,
   installed: 1,
   "signed-out": 2,
-  missing: 3,
+  elsewhere: 3,
+  missing: 4,
 };
 
-export function spawnPreview(command: string): string {
-  return `Starting ${command}`;
+/** Short label beside each harness. It names the real blocker instead of folding it into Not installed. */
+export function reachLabel(card: ConnectCard | undefined): string {
+  switch (card?.reach) {
+    case "live":
+    case "installed":
+      return "Installed";
+    case "signed-out":
+      return "Not signed in";
+    case "elsewhere":
+      return "Only on mac-mini";
+    default:
+      return "Not installed";
+  }
 }
+
+export type ConnectCopy = {
+  status: string;
+  button: "Connect" | "Connecting…" | "Disconnect" | "Try again";
+  action: "connect" | "disconnect" | "none";
+};
+
+/** Status line and primary button for each connection state. Both come from this one table. */
+export function connectCopy(state: ConnectionState, label: string, error = "", ended = false): ConnectCopy {
+  switch (state) {
+    case "starting":
+      return { status: `Connecting to ${label}.`, button: "Connecting…", action: "none" };
+    case "connected":
+      return {
+        status: `Connected to ${label}. Write below to talk to it.`,
+        button: "Disconnect",
+        action: "disconnect",
+      };
+    case "failed":
+      return { status: error || `${label} did not connect.`, button: "Try again", action: "connect" };
+    default:
+      return ended
+        ? { status: `The ${label} session ended. Connect again to keep going.`, button: "Connect", action: "connect" }
+        : { status: "Not connected.", button: "Connect", action: "connect" };
+  }
+}
+
+export type CommandStage = "before" | "running" | "ended";
+
+/** The eyebrow over the command line: what it is now, never a generic "spawn" label. */
+export const COMMAND_LABEL: Record<CommandStage, string> = {
+  before: "Command to run",
+  running: "Running command",
+  ended: "Last command",
+};
+
+export const COMMAND_HELPER = "Runs on this machine when you press Connect.";
 
 export function choiceForAgent(agent: string | undefined): ConnectKey | undefined {
   if (!agent) return undefined;
@@ -62,6 +113,7 @@ export function cardForChoice(
   };
 }
 
+/** The exact executable and flags Connect runs. Never a sentence, never a status line. */
 export function spawnForChoice(key: ConnectKey, card: ConnectCard | undefined): string {
   return card?.spawn?.trim() || FALLBACK_SPAWN[key];
 }

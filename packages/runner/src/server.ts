@@ -384,7 +384,7 @@ export function createRunnerRoutes(
           threadId,
           agent,
           label: runner.label,
-          session: { ...runner.session, turns: runner.turns, thread: runner.follow() },
+          session: { ...runner.session, prompt: runner.currentPrompt, turns: runner.turns, thread: runner.follow() },
           rejected: runner.rejected,
         }
       : {};

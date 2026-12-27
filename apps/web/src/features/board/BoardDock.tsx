@@ -1,5 +1,5 @@
 import { applyAttach, applyPrompt, type Snapshot, type Surface } from "@p10ns11y/sdk";
-import { ArrowUpIcon, MicIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, MicIcon, PlusIcon, SquareIcon, UploadIcon, XIcon } from "lucide-react";
 import {
   useEffect,
   useMemo,
@@ -11,8 +11,18 @@ import {
 import { createPortal } from "react-dom";
 import { SurfaceView } from "@/features/runner/SurfaceView";
 import { VoiceDock } from "@/features/voice/VoiceDock";
-import { decisionSurfaceOf, dispatchToLocalLlm, evaluateDecision } from "@/lib/layer-router";
+import {
+  ONLY_PICTURES,
+  agentPictures,
+  decisionSurfaceOf,
+  dispatchToLocalLlm,
+  dockRoute,
+  evaluateDecision,
+  promptConnectedAgent,
+  stopConnectedAgent,
+} from "@/lib/layer-router";
 import { useMedia, useNarrow } from "@/lib/media";
+import { publishRunnerLink, revealAgent, useRunnerLink } from "@/lib/runner-link";
 import { cn } from "@/lib/utils";
 import { isVoiceTriggerAvailable } from "@/lib/voice-trigger";
 import type { RouteLayer } from "@/lib/voice-engines";
@@ -29,6 +39,9 @@ import {
 } from "@/ui";
 import { BoardBox, boxText, commandToken, routeOf, sheetLabel, type BoardCommand } from "./BoardBox";
 import type { BoardState } from "./index";
+
+/** What to do with held text after the connected session ended. */
+export const ENDED_NEXT = 'Connect again in the Local agent panel, or start with "note" to keep it on the board.';
 
 const accepted = (f: File) => /\.(md|json|pdf)$/i.test(f.name) || /^(text|image|audio)\//.test(f.type);
 
@@ -120,6 +133,7 @@ export function BoardDock({
   } = board;
   const narrow = useNarrow();
   const compact = useMedia("(max-width: 389px)");
+  const runnerLink = useRunnerLink();
   const [draft, setDraft] = useState("");
   const [voiceOpen, setVoiceOpen] = useState(false);
   const [decisionSurface, setDecisionSurface] = useState<Surface | undefined>(seedDecision?.surface);
@@ -193,9 +207,66 @@ export function BoardDock({
     }
   }
 
+  const routeFor = (t: string) =>
+    dockRoute(t, {
+      connected: runnerLink.connected,
+      ended: runnerLink.ended,
+      command: voice.recognises(t),
+      routed: Boolean(routeOf(t)),
+    });
+  const agentName = runnerLink.label || "the agent";
+  /** Puts the text back. The box clears itself right after a send, so restore after that runs. */
+  const keepDraft = (t: string) => {
+    queueMicrotask(() => {
+      box.setValue([t]);
+      setDraft(t);
+    });
+  };
+  /**
+   * The session ended: keep the text in the box and say so. Free text never falls back to a board
+   * note here, however often Enter is pressed; Connect again, or start it with "note" to keep it.
+   */
+  const holdForReconnect = (t: string, name: string) => {
+    keepDraft(t);
+    publishRunnerLink({ connected: false, label: runnerLink.label, ended: true });
+    setStatus(`The ${name} session ended. ${ENDED_NEXT}`);
+  };
+  const askAgent = async (t: string) => {
+    const name = agentName;
+    const { images, skipped } = agentPictures(state);
+    const extra = skipped ? ` ${ONLY_PICTURES}` : "";
+    setStatus(`Sending to ${name}.`);
+    if (board.panel !== "agent") board.openAgent();
+    revealAgent();
+    const res = await promptConnectedAgent(t, images);
+    if (res.kind === "sent") {
+      const pics = images.length ? ` with ${images.length === 1 ? "1 picture" : `${images.length} pictures`}` : "";
+      setStatus(`Sent to ${name}${pics}. The reply streams in the Local agent panel.${extra}`);
+      return;
+    }
+    if (res.kind === "busy") {
+      setStatus(res.message);
+      keepDraft(t);
+      return;
+    }
+    holdForReconnect(t, name);
+  };
+  const stopAgent = async () => {
+    const name = agentName;
+    setStatus(`Stopping ${name}.`);
+    const err = await stopConnectedAgent();
+    setStatus(err || `Stopped ${name}.`);
+  };
+  /** Rules first: commands and notes stay on the board; free text goes to the connected harness. */
+  const sendText = (t: string) => {
+    const route = routeFor(t);
+    if (route === "agent") void askAgent(t.trim());
+    else if (route === "ended") holdForReconnect(t, agentName);
+    else voice.send(t);
+  };
   const sendDraft = (t: string) => {
-    voice.send(t);
     setDraft("");
+    sendText(t);
   };
   const routeThroughLayer = async (text: string, layer: RouteLayer) => {
     const clean = text.trim();
@@ -212,16 +283,17 @@ export function BoardDock({
     setPendingDecisionText("");
     setAllowHint("");
     if (layer === "llm") {
-      setStatus("Sending to local ACP agent…");
-      const res = await dispatchToLocalLlm(clean);
-      setStatus(res.message);
+      setStatus("Sending to the connected agent…");
+      const { images, skipped } = agentPictures(state);
+      const res = await dispatchToLocalLlm(clean, images);
+      setStatus(res.ok && skipped ? `${res.message} ${ONLY_PICTURES}` : res.message);
       return;
     }
     if (studio) {
       onAdvance(clean);
       return;
     }
-    voice.send(clean);
+    sendText(clean);
   };
   const submitDraft = () => {
     const t = boxText(box.getValue());
@@ -258,6 +330,8 @@ export function BoardDock({
   const typed = draft.trim().toLowerCase();
   const trimmed = draft.trim();
   const routed = routeOf(trimmed);
+  const linked = !studio && runnerLink.connected;
+  const stoppable = linked && runnerLink.working;
 
   return (
     <form
@@ -270,7 +344,8 @@ export function BoardDock({
         addFiles(e.dataTransfer.files);
       }}
     >
-      {!studio && !voice.pending ? (
+      {/* Below 390 px, while the harness works (Stop shows), the board chips give their row to the conversation. */}
+      {!studio && !voice.pending && !(compact && stoppable) ? (
         <fieldset
           className="flex min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 empty:hidden lg:flex-wrap lg:overflow-visible lg:pb-0"
           aria-label="Suggestions"
@@ -399,6 +474,16 @@ export function BoardDock({
         >
           {addOpen ? <XIcon /> : <PlusIcon />}
         </Button>
+        {linked ? (
+          <span
+            className="inline-flex max-w-24 shrink-0 items-center gap-1 truncate rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
+            data-name="dock-target"
+          >
+            <span aria-hidden="true">→</span>
+            <span className="sr-only">Writing to</span>
+            <span className="truncate">{runnerLink.label}</span>
+          </span>
+        ) : null}
         {studio ? (
           <Textarea
             className="field-sizing-content max-h-40 min-h-8 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-base leading-5 shadow-none outline-none focus-visible:ring-0 md:text-base dark:bg-transparent"
@@ -414,11 +499,15 @@ export function BoardDock({
             controller={box}
             commands={commands}
             placeholder={
-              compact
-                ? "Note or /command"
-                : narrow
-                  ? "Write a note or /command"
-                  : "Write a note, or type / for commands"
+              linked
+                ? compact
+                  ? `To ${runnerLink.label}…`
+                  : `Write to ${runnerLink.label}…`
+                : compact
+                  ? "Note or /command"
+                  : narrow
+                    ? "Write a note or /command"
+                    : "Write a note, or type / for commands"
             }
             onText={setDraft}
             onSend={sendDraft}
@@ -440,23 +529,30 @@ export function BoardDock({
               <MicIcon />
             </Button>
           ) : null}
+          {/* Send and Stop share one 44 px target at every width, so the switch never moves the dock. */}
           <Button
             size="icon"
+            className="size-11"
             type="button"
-            aria-label={studio ? "Continue" : "Send"}
-            onClick={studio ? () => onAdvance(state.text) : submitDraft}
+            aria-label={studio ? "Continue" : stoppable ? `Stop ${runnerLink.label}` : "Send"}
+            data-dock-action={stoppable ? "stop" : "send"}
+            onClick={studio ? () => onAdvance(state.text) : stoppable ? () => void stopAgent() : submitDraft}
           >
-            <ArrowUpIcon />
+            {stoppable ? <SquareIcon className="fill-current" /> : <ArrowUpIcon />}
           </Button>
         </div>
       </div>
       {!studio && trimmed ? (
         <p className="px-1 text-xs text-muted-foreground" data-name="dock-hint">
-          {/^note to (app|system|connections)\b/i.test(trimmed)
-            ? `Enter adds this as a note on ${sheetLabel(trimmed.split(/\s+/)[2]?.toLowerCase() ?? "app")}.`
-            : voice.recognises(trimmed)
-              ? "Enter runs this."
-              : `Enter adds this as a note on ${routed ? sheetLabel(routed.sheet) : sheetName(state)}.`}
+          {routeFor(trimmed) === "agent"
+            ? `Enter sends this to ${runnerLink.label || "the connected agent"}.`
+            : routeFor(trimmed) === "ended"
+              ? `The ${agentName} session ended. Connect again to send this.`
+              : /^note to (app|system|connections)\b/i.test(trimmed)
+                ? `Enter adds this as a note on ${sheetLabel(trimmed.split(/\s+/)[2]?.toLowerCase() ?? "app")}.`
+                : voice.recognises(trimmed)
+                  ? "Enter runs this."
+                  : `Enter adds this as a note on ${routed ? sheetLabel(routed.sheet) : sheetName(state)}.`}
         </p>
       ) : null}
       <p

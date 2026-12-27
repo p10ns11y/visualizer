@@ -1,6 +1,6 @@
 # Screenshots
 
-Desktop captures of Visualizer at `1280 px`. The README keeps one hero shot; this file holds the representative set.
+Captures of Visualizer at `1280 px`, plus the Local agent at every supported width. The README keeps one hero shot; this file holds the representative set.
 
 ## Design canvas
 
@@ -14,9 +14,17 @@ Desktop captures of Visualizer at `1280 px`. The README keeps one hero shot; thi
 
 ![Start screen — prompt, Kiln & Co. and Monthbook chips, and How it works (Light)](screenshots/start-screen-light-1280.png)
 
-## Agent connect sidebar
+## Local agent
 
-![Agent connect sidebar (Light) — Grok, Claude Code, Claude Agent, and Gemini, spawn-command preview, and Connect](screenshots/agent-connect-light-1280.png)
+Before Connect (`agent-connect-*`): the harness list with reach labels, the unavailable Claude Code reason and adapter line pinned above the command to run, and Connect pinned below it. At 320 × 568 the test asserts the reason and adapter line are inside the viewport without scrolling, and measures the dock Stop at 44 px while the approval is pending. Connected (`agent-prompt-*`): a dock prompt, its streamed reply, the pending approval card with **Allow** and **Decline** unclipped and listed first, and the dock. The test also scrolls each list mid-row and asserts no text line is sliced at an edge (`INV-023`). `pnpm --filter @p10ns11y/web test:e2e -g "agent approval card fits"` asserts the fit; set `UI_SCREENSHOTS` to a folder to recapture.
+
+| Width  | Connect (Light)                                                      | Connect (Dark)                                                     | Approval (Light)                                                     | Approval (Dark)                                                    |
+| ------ | -------------------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| `1280` | ![Connect, light, 1280 px](screenshots/agent-connect-light-1280.png) | ![Connect, dark, 1280 px](screenshots/agent-connect-dark-1280.png) | ![Approval, light, 1280 px](screenshots/agent-prompt-light-1280.png) | ![Approval, dark, 1280 px](screenshots/agent-prompt-dark-1280.png) |
+| `1024` | ![Connect, light, 1024 px](screenshots/agent-connect-light-1024.png) | ![Connect, dark, 1024 px](screenshots/agent-connect-dark-1024.png) | ![Approval, light, 1024 px](screenshots/agent-prompt-light-1024.png) | ![Approval, dark, 1024 px](screenshots/agent-prompt-dark-1024.png) |
+| `390`  | ![Connect, light, 390 px](screenshots/agent-connect-light-390.png)   | ![Connect, dark, 390 px](screenshots/agent-connect-dark-390.png)   | ![Approval, light, 390 px](screenshots/agent-prompt-light-390.png)   | ![Approval, dark, 390 px](screenshots/agent-prompt-dark-390.png)   |
+| `360`  | ![Connect, light, 360 px](screenshots/agent-connect-light-360.png)   | ![Connect, dark, 360 px](screenshots/agent-connect-dark-360.png)   | ![Approval, light, 360 px](screenshots/agent-prompt-light-360.png)   | ![Approval, dark, 360 px](screenshots/agent-prompt-dark-360.png)   |
+| `320`  | ![Connect, light, 320 px](screenshots/agent-connect-light-320.png)   | ![Connect, dark, 320 px](screenshots/agent-connect-dark-320.png)   | ![Approval, light, 320 px](screenshots/agent-prompt-light-320.png)   | ![Approval, dark, 320 px](screenshots/agent-prompt-dark-320.png)   |
 
 ## Zen mode
 

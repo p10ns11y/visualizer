@@ -1,5 +1,25 @@
 import AxeBuilder from "@axe-core/playwright";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
 import { expect, test, type Locator, type Page } from "@playwright/test";
+
+/** Opt-in doc screenshots: set UI_SCREENSHOTS to a folder. */
+async function shot(page: Page, name: string) {
+  const dir = process.env.UI_SCREENSHOTS;
+  if (!dir) return;
+  mkdirSync(dir, { recursive: true });
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished.catch(() => undefined)),
+    ),
+  );
+  const size = page.viewportSize();
+  const scheme = await page.evaluate(() => (document.documentElement.classList.contains("dark") ? "dark" : "light"));
+  await page.screenshot({ path: path.join(dir, `${name}-${scheme}-${size?.width ?? 0}.png`) });
+}
 
 const TTV_BUDGET_MS = 4_000;
 const CARD = "Journey card";
@@ -146,9 +166,11 @@ async function openRunner(page: Page) {
 async function expectLiveSession(runner: Locator) {
   await expect(runner).toHaveAttribute("data-phase", SESSION_PHASE, { timeout: 15_000 });
   const status = runner.getByRole("status");
-  await expect(status).toHaveText("Connected.");
+  await expect(status).toHaveText(/^Connected to Grok\./);
   await expect(runner.getByRole("alert")).toHaveCount(0);
-  await expect(runner.getByRole("button", { name: "Connect" })).toBeDisabled();
+  await expect(runner.getByRole("button", { name: "Connect", exact: true })).toHaveCount(0);
+  await expect(runner.getByRole("button", { name: "Disconnect" })).toBeEnabled();
+  await expect(runner.getByText(/^Starting/)).toHaveCount(0);
   await expect(runner.getByRole("button", { name: "New session" })).toHaveCount(0);
 }
 
@@ -165,12 +187,13 @@ async function startInstalledHarness(page: Page, runner: Locator, keyboard = fal
   const installed = body.harnesses?.find((card) => card.reach === "installed" || card.reach === "live");
   expect(installed, "installed or live harness").toBeTruthy();
   await expect(runner).not.toHaveAttribute("data-phase", "checking", { timeout: 10_000 });
-  if (await runner.getByText("Connected.", { exact: true }).isVisible()) return;
-  await expect(runner.getByText("Starting grok agent stdio")).toBeVisible();
+  if (await runner.getByText(/^Connected to /).isVisible()) return;
+  await expect(runner.getByText("grok agent stdio", { exact: true })).toBeVisible();
   const grok = runner.getByRole("radio", { name: /Grok/ });
   await expect(grok).toBeVisible({ timeout: 10_000 });
   const connect = runner.getByRole("button", { name: "Connect" });
   await expect(connect).toBeEnabled();
+  await shot(page, "agent-connect");
   const started = page.waitForResponse(
     (response) => response.url().includes("/runner/start") && response.request().method() === "POST",
   );
@@ -190,18 +213,30 @@ async function startInstalledHarness(page: Page, runner: Locator, keyboard = fal
 }
 
 async function promptAgent(page: Page, runner: Locator) {
-  const prompt = runner.getByRole("textbox", { name: "Prompt" });
-  if (!(await prompt.isVisible())) return;
-  await prompt.fill("Read the bakery handoff");
-  const prompted = page.waitForResponse(
-    (response) => response.url().includes("/runner/prompt") && response.request().method() === "POST",
-  );
-  await runner.getByRole("button", { name: "Run", exact: true }).click();
-  const promptReply = await prompted;
-  expect(promptReply.status(), await promptReply.text()).toBeLessThan(400);
+  const dock = page.getByRole("textbox", { name: "Tell the board" });
+  if (!(await dock.isVisible())) return;
+  const allow = runner.getByRole("button", { name: /^Allow/ }).first();
+  if (await allow.isVisible()) await allow.click();
+  await dock.click();
+  await page.keyboard.type("Read the bakery handoff");
+  // A busy agent answers 409 and the dock keeps the text, so Enter again retries the same prompt.
+  let status = 0;
+  for (let attempt = 0; attempt < 20 && !(status > 0 && status < 400); attempt += 1) {
+    if (attempt > 0) await page.waitForTimeout(250);
+    const prompted = page.waitForResponse(
+      (response) => response.url().includes("/runner/prompt") && response.request().method() === "POST",
+    );
+    await dock.click();
+    await page.keyboard.press("End");
+    await page.keyboard.press("Enter");
+    status = (await prompted).status();
+  }
+  expect(status, "prompt accepted by the connected session").toBeLessThan(400);
+  await expect(runner.getByText("Read the bakery handoff", { exact: true })).toBeVisible();
   await expect(
     runner.getByText(/I'll read the README|The agent is waiting for you|Read README.md|Done\./).first(),
   ).toBeVisible({ timeout: 15_000 });
+  await shot(page, "agent-prompt");
 }
 
 async function runAgent(page: Page, keyboard = false) {
@@ -492,4 +527,196 @@ for (const viewport of [
     await expectNoHorizontalOverflow(page);
     expectClean(bag);
   });
+}
+
+/** Proves an element sits fully inside the viewport and is the top hit at its centre, so no ancestor clips or covers it. */
+async function expectUnclipped(page: Page, target: Locator, label: string) {
+  await expect(target, label).toBeVisible();
+  const box = await target.boundingBox();
+  const size = page.viewportSize();
+  expect(box, `${label} box`).not.toBeNull();
+  if (!box || !size) return;
+  expect(box.x, `${label} left`).toBeGreaterThanOrEqual(0);
+  expect(box.y, `${label} top`).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, `${label} right`).toBeLessThanOrEqual(size.width + 0.5);
+  expect(box.y + box.height, `${label} bottom`).toBeLessThanOrEqual(size.height + 0.5);
+  expect(box.width, `${label} touch width`).toBeGreaterThanOrEqual(44);
+  expect(box.height, `${label} touch height`).toBeGreaterThanOrEqual(44);
+  const hit = await target.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+    // Edge midpoints, not corners: hit testing follows the rounded border.
+    const points = [
+      [cx, cy],
+      [cx, r.top + 3],
+      [cx, r.bottom - 3],
+      [r.left + 3, cy],
+      [r.right - 3, cy],
+    ];
+    return points
+      .filter(([x, y]) => {
+        const top = document.elementFromPoint(x, y);
+        return !(top && (top === el || el.contains(top)));
+      })
+      .map(
+        ([x, y]) =>
+          `${Math.round(x)},${Math.round(y)} hits ${document.elementFromPoint(x, y)?.outerHTML.slice(0, 120)}`,
+      );
+  });
+  expect(hit, `${label} is not clipped or covered`).toEqual([]);
+}
+
+/**
+ * No text line is sliced by an edge: every line box that shows inside the container's visible band
+ * (its box, narrowed by the whole-line mask it reports in data-cut-top / data-cut-bottom) sits fully
+ * inside that band. Text inside `skip` is checked by its own call.
+ */
+async function expectNoSlicedText(container: Locator, label: string, skip?: string) {
+  const sliced = await container.evaluate((root, skipSel) => {
+    const box = root.getBoundingClientRect();
+    const cutTop = Number(root.getAttribute("data-cut-top") ?? 0);
+    const cutBottom = Number(root.getAttribute("data-cut-bottom") ?? box.height);
+    const band = { top: box.top + cutTop, bottom: Math.min(box.top + cutBottom, window.innerHeight) };
+    const out: string[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const host = node.parentElement;
+      if (!host || !node.textContent?.trim()) continue;
+      if (skipSel && host.closest(skipSel) && host.closest(skipSel) !== root) continue;
+      const style = getComputedStyle(host);
+      if (style.visibility === "hidden" || host.closest(".sr-only")) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      for (const r of Array.from(range.getClientRects())) {
+        if (r.height < 1 || r.width < 1) continue;
+        const overlaps = r.bottom > band.top + 0.5 && r.top < band.bottom - 0.5;
+        const inside = r.top >= band.top - 0.5 && r.bottom <= band.bottom + 0.5;
+        if (overlaps && !inside)
+          out.push(`"${node.textContent.trim().slice(0, 40)}" ${Math.round(r.top)}..${Math.round(r.bottom)}`);
+      }
+    }
+    return { out, band: `${Math.round(band.top)}..${Math.round(band.bottom)}` };
+  }, skip);
+  expect(sliced.out, `${label}: text sliced by the edge of ${sliced.band}`).toEqual([]);
+}
+
+/** Same check at scroll offsets that land mid-row, then back to where the panel put it. */
+async function expectNoSlicedTextWhileScrolling(container: Locator, label: string) {
+  await expectNoSlicedText(container, label);
+  const start = await container.evaluate((el) => el.scrollTop);
+  const room = await container.evaluate((el) => el.scrollHeight - el.clientHeight);
+  for (const offset of [7, 23, 37].filter((n) => n < room)) {
+    await container.evaluate((el, n) => el.scrollTo({ top: n }), offset);
+    await expect(async () => expectNoSlicedText(container, `${label} scrolled ${offset}px`)).toPass({
+      timeout: 2_000,
+    });
+  }
+  await container.evaluate((el, n) => el.scrollTo({ top: n }), start);
+}
+
+async function expectTouchHeight(target: Locator, label: string) {
+  const box = await target.boundingBox();
+  expect(box, `${label} box`).not.toBeNull();
+  expect(box?.height ?? 0, `${label} height`).toBeGreaterThanOrEqual(44);
+  return box?.height ?? 0;
+}
+
+/** Visible and wholly inside the viewport, with no scrolling first. */
+async function expectInViewport(page: Page, target: Locator, label: string) {
+  await expect(target, label).toBeVisible();
+  const box = await target.boundingBox();
+  const size = page.viewportSize();
+  expect(box, `${label} box`).not.toBeNull();
+  if (!box || !size) return;
+  expect(box.x, `${label} left`).toBeGreaterThanOrEqual(0);
+  expect(box.y, `${label} top`).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, `${label} right`).toBeLessThanOrEqual(size.width + 0.5);
+  expect(box.y + box.height, `${label} bottom`).toBeLessThanOrEqual(size.height + 0.5);
+  // Not hidden behind a scroll container's edge either: the middle of the line is the top element.
+  const shown = await target.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const top = document.elementFromPoint(r.left + Math.min(8, r.width / 2), r.top + r.height / 2);
+    if (top && (el === top || el.contains(top))) return "shown";
+    const slot = top?.closest("[data-slot]")?.getAttribute("data-slot");
+    return `${top?.tagName ?? "nothing"}${slot ? ` in ${slot}` : ""} at y ${Math.round(r.top)}`;
+  });
+  expect(shown, `${label} not covered or scrolled away`).toBe("shown");
+}
+
+/** One viewport, no page scroll in either axis. */
+async function expectSingleViewport(page: Page, label: string) {
+  const fit = await page.evaluate(() => {
+    const root = document.scrollingElement ?? document.documentElement;
+    return {
+      x: root.scrollWidth - window.innerWidth,
+      y: root.scrollHeight - window.innerHeight,
+    };
+  });
+  expect(fit.x, `${label} horizontal scroll`).toBeLessThanOrEqual(0);
+  expect(fit.y, `${label} page scroll`).toBeLessThanOrEqual(0);
+}
+
+// The Local agent panel at every supported width and theme: Connect before, then connected with a
+// dock prompt, a pending approval card, and the dock. Allow and Decline stay unclipped and tappable.
+// Set UI_SCREENSHOTS to a folder to also write the agent-connect-* and agent-prompt-* doc pictures.
+for (const theme of ["light", "dark"] as const) {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1024, height: 1366 },
+    { width: 390, height: 844 },
+    { width: 360, height: 780 },
+    { width: 320, height: 568 },
+  ]) {
+    test(`agent approval card fits ${theme} ${viewport.width}x${viewport.height}`, async ({ page, request }) => {
+      await request.post("/runner/clear", { data: {} });
+      await page.addInitScript((next) => localStorage.setItem("visualizer:theme", next), theme);
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await openHome(page);
+      await resumeOrPick(page);
+      await page.setViewportSize(viewport);
+      const runner = await openRunner(page);
+      const connect = runner.getByRole("button", { name: "Connect", exact: true });
+      await expect(connect).toBeVisible({ timeout: 10_000 });
+      await expect(runner.getByText("Command to run")).toBeVisible();
+      await expectSingleViewport(page, "before connect");
+      await expectUnclipped(page, connect, "Connect");
+      await expectNoSlicedTextWhileScrolling(runner.locator("[data-slot='agent-scroll']"), "harness list");
+      await expectNoSlicedText(runner, "before connect panel", "[data-slot='agent-scroll']");
+      // Claude Code is not installed in this harness, so its reason and the shared-adapter line show unselected.
+      const helper = runner.getByText("Claude Agent uses the same Claude adapter here.", { exact: true });
+      await expect(helper).toHaveCount(1);
+      const note = runner.locator("[data-slot='claude-code-note']");
+      await expect(note).toContainText("Not installed");
+      await expectInViewport(page, note.locator("p").first(), "Claude Code reason");
+      await expectInViewport(page, helper, "Claude adapter line");
+      await shot(page, "agent-connect");
+      await connect.click();
+      await expectLiveSession(runner);
+      const dock = page.getByRole("textbox", { name: "Tell the board" });
+      await expect(dock).toBeVisible();
+      await dock.click();
+      await page.keyboard.type("Read the bakery handoff");
+      await page.keyboard.press("Enter");
+      const live = await openRunner(page);
+      await expect(live.getByText("Read the bakery handoff", { exact: true })).toBeVisible();
+      const allow = live.getByRole("button", { name: /^Allow: / }).first();
+      const decline = live.getByRole("button", { name: /^Decline: / }).first();
+      await expect(allow).toBeVisible({ timeout: 15_000 });
+      await expectUnclipped(page, allow, "Allow");
+      await expectUnclipped(page, decline, "Decline");
+      await expect(dock).toBeVisible();
+      const stop = page.getByRole("button", { name: "Stop Grok", exact: true });
+      // A pending approval means Grok is still working, so the dock shows Stop in place of Send.
+      await expectUnclipped(page, stop, "Stop");
+      const stopHeight = await expectTouchHeight(stop, "Stop");
+      process.stdout.write(`stop-height ${theme} ${viewport.width}x${viewport.height} ${stopHeight}\n`);
+      await expectNoSlicedTextWhileScrolling(live.locator("[data-slot='agent-thread']"), "conversation");
+      await expectNoSlicedText(live, "connected panel", "[data-slot='agent-thread']");
+      await expect(live.getByText("Grok needs your answer.", { exact: true })).toBeVisible();
+      await expectSingleViewport(page, "connected with approval");
+      await shot(page, "agent-prompt");
+      await request.post("/runner/clear", { data: {} });
+    });
+  }
 }

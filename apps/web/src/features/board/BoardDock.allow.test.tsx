@@ -1,73 +1,9 @@
-import { emptySnapshot, type Snapshot } from "@p10ns11y/sdk";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { decisionSurfaceOf } from "@/lib/layer-router";
 import { BoardDock, allowRouteText } from "./BoardDock";
-import type { BoardState } from "./index";
-
-function makeBoard(overrides: Partial<BoardState> = {}): BoardState {
-  const base: Snapshot = { ...emptySnapshot(), text: "team wiki", type: "webApp" };
-  return {
-    state: base,
-    setState: vi.fn(),
-    commit: vi.fn(),
-    projectId: "proj-1",
-    projects: [],
-    openProject: vi.fn(),
-    leaveProject: vi.fn(),
-    forgetProject: vi.fn(),
-    railOpen: false,
-    toggleRail: vi.fn(),
-    panel: "none",
-    agentFull: false,
-    setAgentFull: vi.fn(),
-    zen: false,
-    zenListening: false,
-    enterZen: vi.fn(),
-    exitZen: vi.fn(),
-    toggleZenVoice: vi.fn(),
-    closeInspector: vi.fn(),
-    status: "",
-    setStatus: vi.fn(),
-    undo: null,
-    setUndo: vi.fn(),
-    quietUndo: { current: false },
-    agentAsk: null,
-    selection: [],
-    setSelection: vi.fn(),
-    addOpen: false,
-    setAddOpen: vi.fn(),
-    voice: {
-      canListen: false,
-      listening: false,
-      pending: false,
-      toggle: vi.fn(),
-      stop: vi.fn(),
-      send: vi.fn(),
-      run: vi.fn(),
-      hold: vi.fn(),
-      answer: vi.fn(),
-      recognises: () => false,
-    },
-    diagramSpecs: {},
-    setDiagramSpec: vi.fn(),
-    canvasMode: "view",
-    setCanvasMode: vi.fn(),
-    selectSheet: vi.fn(),
-    diagramActor: {} as BoardState["diagramActor"],
-    htmlBlobs: {},
-    setHtmlBlob: vi.fn(),
-    elyxStatus: { status: "off" },
-    elyxFile: "",
-    setElyxFile: vi.fn(),
-    designFace: "design" as const,
-    setDesignFace: vi.fn(),
-    previewPath: undefined,
-    storePhase: "ready",
-    ...overrides,
-  } as unknown as BoardState;
-}
+import { makeBoard } from "./test-board";
 
 afterEach(() => {
   cleanup();

@@ -1,5 +1,6 @@
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
+import fc from "fast-check";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Runner } from "./runner";
@@ -13,6 +14,7 @@ import {
   describeReach,
   harnessCards,
   harnessCatalog,
+  harnessNeeds,
   harnessSpawn,
   machineAlias,
   processProbe,
@@ -31,13 +33,44 @@ describe("harness reach", () => {
   it("says when a program is missing", () => {
     for (const id of HARNESS_IDS) {
       const described = describeReach(id, absent);
-      if (id === "claude-mac-mini") {
-        expect(described).toEqual({ reach: "missing", reason: "This machine is not mac-mini." });
-      } else {
-        expect(described).toEqual({ reach: "missing", reason: "Not installed" });
-      }
+      expect(described.reach).toBe("missing");
+      expect(described.reason).toMatch(/^Not installed: /);
       expect(described.reason).not.toMatch(/\/home\/|\/Users\/|@/);
     }
+    expect(describeReach("claude-agent", absent).reason).toMatch(/claude-agent-acp adapter/);
+  });
+
+  it("checks the program each spawn command runs, plus the CLI it signs in with", () => {
+    for (const id of HARNESS_IDS) expect(harnessNeeds(id)[0]).toBe(harnessSpawn(id).split(" ")[0]);
+    expect(harnessNeeds("grok-4-7")).toEqual(["grok"]);
+    expect(harnessNeeds("claude-agent")).toEqual(["npx", "claude"]);
+    expect(harnessNeeds("claude-mac-mini")).toEqual(["npx", "claude"]);
+    expect(harnessNeeds("gemini-4-neon")).toEqual(["npx", "gemini"]);
+  });
+
+  // Bug (26 Dec 2026): Claude Code read Not installed right above Claude Agent reading Ready on one install.
+  it("property: harnesses sharing a spawn command never disagree on whether it is installed", () => {
+    const programs = ["grok", "npx", "claude", "gemini"] as const;
+    fc.assert(
+      fc.property(
+        fc.subarray([...programs]),
+        fc.constantFrom<HarnessProbe["machine"]>(undefined, "laptop-1", "laptop-2", "mac-mini"),
+        (present, machine) => {
+          const probe: HarnessProbe = { machine, command: (name) => present.includes(name as never) };
+          for (const a of HARNESS_IDS) {
+            for (const b of HARNESS_IDS) {
+              if (harnessSpawn(a) !== harnessSpawn(b)) continue;
+              const [ra, rb] = [describeReach(a, probe).reach, describeReach(b, probe).reach];
+              expect(ra === "missing").toBe(rb === "missing");
+            }
+            const described = describeReach(a, probe);
+            const installed = harnessNeeds(a).every((name) => probe.command(name));
+            expect(described.reach === "missing").toBe(!installed);
+            if (described.reach === "elsewhere") expect(a).toBe("claude-mac-mini");
+          }
+        },
+      ),
+    );
   });
 
   it("gives every card its own plain line, and keeps it on cards that cannot run", async () => {
@@ -111,19 +144,22 @@ describe("harness reach", () => {
   });
 
   it("runs Claude first, then Grok, when the program is on this machine", async () => {
-    const claude: HarnessProbe = { machine: "laptop-1", command: (name) => name === "claude" };
+    const claude: HarnessProbe = { machine: "laptop-1", command: (name) => name === "claude" || name === "npx" };
     expect(describeReach("claude-agent", claude).reach).toBe("installed");
-    expect(describeReach("claude-mac-mini", claude).reason).toBe("This machine is not mac-mini.");
-    const mini: HarnessProbe = { machine: "mac-mini", command: (name) => name === "claude" };
+    expect(describeReach("claude-mac-mini", claude)).toMatchObject({ reach: "elsewhere" });
+    expect(describeReach("claude-mac-mini", claude).reason).toMatch(/pinned to mac-mini/);
+    const mini: HarnessProbe = { machine: "mac-mini", command: (name) => name === "claude" || name === "npx" };
     expect(describeReach("claude-mac-mini", mini).reach).toBe("installed");
-    expect(describeReach("claude-mac-mini", { machine: "mac-mini", command: () => false }).reason).toBe(
-      "Not installed",
-    );
+    expect(describeReach("claude-mac-mini", { machine: "mac-mini", command: () => false }).reach).toBe("missing");
+    expect(describeReach("claude-agent", { command: (name) => name === "claude" }).reason).toMatch(/npx/);
     const grok: HarnessProbe = { command: (name) => name === "grok" };
     expect(describeReach("grok-tui", grok).reach).toBe("installed");
     expect(describeReach("grok-4-7", grok).reach).toBe("installed");
     expect(describeReach("gemini-4-neon", grok).reach).toBe("missing");
-    expect(describeReach("gemini-4-neon", { command: (name) => name === "gemini" }).reach).toBe("installed");
+    expect(describeReach("gemini-4-neon", { command: (name) => name === "gemini" }).reach).toBe("missing");
+    expect(describeReach("gemini-4-neon", { command: (name) => name === "gemini" || name === "npx" }).reach).toBe(
+      "installed",
+    );
     expect((await harnessCards(claude))[0]?.id).toBe("claude-agent");
     expect(machineAlias("mac-mini")).toBe("mac-mini");
     expect(machineAlias(" MAC-MINI ")).toBe("mac-mini");

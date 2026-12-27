@@ -25,14 +25,66 @@ First `pnpm dev` or `visualizer start` creates the machine folder `~/.visualizer
 
 ## Supported Harnesses
 
-Open the **Agent** panel on Surface 2, pick a harness, read the spawn-command preview, then press **Connect**:
+Open the **Agent** panel on Surface 2, pick a harness, read the command to run, then press **Connect**:
 
-- **Grok:** runs `grok agent stdio` when `grok` is on `PATH`.
-- **Claude Agent:** runs `npx -y @agentclientprotocol/claude-agent-acp@0.114.0` when `claude` is on `PATH`.
-- **Gemini:** runs `npx -y @google/gemini-cli@0.74.0 --acp` when `gemini` is on `PATH` (requires local Gemini sign-in or API key).
-- **Claude Code:** enabled when `VISUALIZER_MACHINE=mac-mini` and `claude` is installed.
+| Harness      | Spawn command                                          | Needs on `PATH` | Notes                                                               |
+| :----------- | :----------------------------------------------------- | :-------------- | :------------------------------------------------------------------ |
+| Grok         | `grok agent stdio`                                     | `grok`          | Local `grok` sign-in or `XAI_API_KEY`.                              |
+| Claude Agent | `npx -y @agentclientprotocol/claude-agent-acp@0.114.0` | `npx`, `claude` | Claude Code speaks ACP only through the `claude-agent-acp` adapter. |
+| Claude Code  | same as Claude Agent                                   | `npx`, `claude` | Same install and adapter. Pinned to `VISUALIZER_MACHINE=mac-mini`.  |
+| Gemini       | `npx -y @google/gemini-cli@0.74.0 --acp`               | `npx`, `gemini` | Local Gemini sign-in or API key.                                    |
 
-The panel shows `Starting` plus that exact command before Connect. The connect sidebar lists Grok, Claude Code, Claude Agent, and Gemini. `GET /runner/agents` is a PATH check only: a missing binary is `Not installed`, and listing never starts an ACP process or a sign-in probe. Connect starts the ACP handshake for the chosen harness. Claude Code stays gated on `VISUALIZER_MACHINE=mac-mini` (the alias is trimmed and lowercased). Production serves only the real harnesses `grok`, `gemini`, and `claude`. Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in. The retired `/runner/workspace/target` folder-picker routes return 404, including after Connect, so a client cannot switch the shown folder away from the folder bound when the runner started.
+`GET /runner/agents` is a PATH check only and never starts an ACP process or a sign-in probe. Each harness checks the program its spawn command runs, then the CLI whose sign-in it reuses, so harnesses that share a spawn command always agree. Labels: `Installed` (installed or live), `Not installed` (the reason names the missing command), and `Only on mac-mini` for Claude Code on another machine (the alias is trimmed and lowercased); a blocked harness keeps its reason line. The command line shows the exact executable and flags, nothing else. Its label follows the stage: **Command to run** with the helper “Runs on this machine when you press Connect.”, **Running command** while connected, **Last command** once the session ended.
+
+```mermaid
+stateDiagram-v2
+  [*] --> idle
+  idle --> starting: Connect
+  starting --> connected: POST /runner/start ok
+  starting --> failed: start error
+  connected --> idle: Disconnect (POST /runner/clear)
+  connected --> idle: session ended on purpose
+  connected --> failed: agent quit or failed
+  failed --> starting: Try again
+  idle --> connected: live session snapshot
+  failed --> connected: live session snapshot
+```
+
+`harnessConnectionMachine` owns this one state. The status line and the single button come from one table: `Not connected.` + **Connect**, `Connecting to Grok.` + **Connecting…**, `Connected to Grok. Write below to talk to it.` + **Disconnect**, `The Grok session ended. Connect again to keep going.` + **Connect**, or the start error + **Try again**. A session counts as connected while it is idle, working, or its thread is still open for follow-ups. Harness rows and the button use `aria-disabled` (full opacity, still focusable) and ignore activation while it is set.
+
+```mermaid
+flowchart TB
+  subgraph choose["Not connected"]
+    H1["Local agent + status"] --> L["Harness list + reach labels<br/>scrolls, whole rows only"] --> N1["Claude Code reason + adapter line (pinned)"] --> C1["Command to run · Connect (pinned)"]
+  end
+  subgraph live["Connected"]
+    H2["Local agent + status (fixed)"] --> T["Conversation: approvals first, tool rows, then prompt + streamed reply<br/>fills the drawer, scrolls inside, whole rows only"] --> C2["Running command · Disconnect"]
+  end
+  choose -->|Connect| live
+```
+
+When Claude Code is missing or pinned to another machine, its reason and “Claude Agent uses the same Claude adapter here.” stay pinned above Command to run and Connect, outside the scrolling list, whichever row is selected, so they show without scrolling at 320 × 568. Scroll edges mask any text line they would slice, so rows show whole or not at all (`INV-023`).
+
+The footer button reads **Full view**, or the back label when full, and is hidden under `768 px`.
+
+Production serves only the real harnesses `grok`, `gemini`, and `claude`. Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in. The retired `/runner/workspace/target` folder-picker routes return 404, including after Connect, so a client cannot switch the shown folder away from the folder bound when the runner started.
+
+## Prompting the connected harness
+
+```mermaid
+flowchart LR
+  DOCK["Prompt dock<br/>typed or spoken (Auto)"] --> RULES{"Board rule?<br/>command, note, sheet route"}
+  RULES -->|yes| BOARD["Runs on the board"]
+  RULES -->|"no, and connected"| PROMPT["POST /runner/prompt"]
+  RULES -->|"no, not connected"| BOARD
+  RULES -->|"no, session ended"| HOLD["Kept in the dock<br/>connect again"]
+  PROMPT --> ACP["Same ACP session<br/>session/prompt"]
+  ACP --> PANEL["Local agent panel<br/>prompt, streamed reply, approvals"]
+```
+
+Rules run first: a board command, an explicit `note`, or sheet-routed text stays on the board. Other text goes to the connected session, the Agent drawer opens, and the reply streams under the prompt. Each later prompt is a follow-up on the same `sessionId`. While connected, the placeholder reads “Write to Grok…” (“To Grok…” under `390 px`) with a muted “→ Grok” chip. While the harness works, the send button becomes **Stop** and posts `POST /runner/stop`. If the agent is still working, the dock keeps the text and says so. If the session ended, the dock keeps the text in the box and asks you to connect again, however often Enter is pressed; start it with `note` to keep it on the board. Closing and reopening Local agent keeps that ended state until a new connection (`INV-022`). The dock never calls `/runner/start`, and neither does the voice dock's LLM layer: a failed prompt returns its error. Board pictures (png, jpeg, gif, webp, at most 8) go with the prompt; anything else gets “Only pictures go to the agent.” Pending permission requests show **Allow** / **Decline** first in the conversation under “Grok needs your answer.”, so screen readers reach them before the turns; replies stream into a polite live region labelled “Conversation with Grok”. The conversation scrolls the card fully into view, and under `390 px` it takes the compact variant while the dock hides its board chips during a turn, so both buttons stay unclipped down to `320 × 568`.
+
+![Connected Local agent panel with a dock prompt and its streamed reply](screenshots/agent-prompt-light-1280.png)
 
 ## Permission decisions
 
@@ -52,11 +104,11 @@ All harnesses run inside a scratch folder under the system temp directory, never
 - **Ordered, privacy-safe trace:** Every check and crossing emits a frozen `SandboxTraceEntry` with a strictly monotonic `sequence`, sanitized `origin`, `label` (`"inside"`, `"outside"`, or `"injected"`), `decision` (`"allowed"` or `"blocked"`), `reason`, and placeholder `target` (never raw host paths, usernames, or private addresses).
 - **Current wiring & follow-up (`#216`):** Wired into `packages/runner/src/cwd.ts`, `packages/runner/src/store.ts`, `packages/runner/src/runs.ts`, and `packages/runner/src/elyx.ts`. Wiring into ACP harness spawn, runner HTTP routes (`server.ts`), and the web runner UI stays tracked as follow-up under `#216`.
 
-![Agent connect sidebar with Grok, Claude Code, Claude Agent, Gemini, spawn-command preview, and Connect](screenshots/agent-connect-light-1280.png)
+![Agent connect sidebar with Grok, Claude Code, Claude Agent, Gemini, the command to run, and Connect](screenshots/agent-connect-light-1280.png)
 
 ## Session Lifecycle & Follow-Ups
 
-After a turn finishes, the ACP process stays open for follow-up `session/prompt` turns (closing after 10 minutes of idle time). A failed screenshot leaves the thread open, and the server accepts that follow-up. If the process exits and advertised `session/load`, the runner resumes that `sessionId`; a refused reload emits `session ended, start new` and a terminal finish. When the last `GET /runner/events` client disconnects, the same idle window stops the runner if no turn is running. Stop drops later in-flight errors, including `session ended, start new`. The Agent panel itself stays on the connect sidebar.
+After a turn finishes, the ACP process stays open for follow-up `session/prompt` turns (closing after 10 minutes of idle time). A failed screenshot leaves the thread open, and the server accepts that follow-up. The state snapshot carries the current turn's `prompt` beside its messages and the archived `turns`. If the process exits and advertised `session/load`, the runner resumes that `sessionId`; a refused reload emits `session ended, start new` and a terminal finish. When the last `GET /runner/events` client disconnects, the same idle window stops the runner if no turn is running. Stop drops later in-flight errors, including `session ended, start new`.
 
 Human control edits travel through `apps/web/src/lib/agent-bridge.ts` to `POST /runner/ui-changes`. The runner holds those edits and prepends them to the next prompt. The bridge queues an edit that arrives while a POST is in flight, retries a failed POST instead of dropping the batch, and keeps unsent edits across a session reconnect so they still reach the agent. Sending a local prompt waits for that flush.
 
