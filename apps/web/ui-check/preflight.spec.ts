@@ -854,10 +854,10 @@ for (const theme of THEMES) {
 
       const popover = page.locator("[aria-label='Export options']");
       await expect(popover).toBeVisible();
-      await expect(popover.getByRole("button", { name: "Download SVG" })).toBeVisible();
-      await expect(popover.getByRole("button", { name: "Download Mermaid" })).toBeVisible();
-      await expect(popover.getByRole("button", { name: "Copy Mermaid" })).toBeVisible();
-      await expect(popover.getByRole("button", { name: "Copy IR JSON" })).toBeVisible();
+      await expect(popover.getByRole("button", { name: "Download SVG (.svg)", exact: true })).toBeVisible();
+      await expect(popover.getByRole("button", { name: "Download Mermaid (.mmd)", exact: true })).toBeVisible();
+      await expect(popover.getByRole("button", { name: "Copy Mermaid", exact: true })).toBeVisible();
+      await expect(popover.getByRole("button", { name: "Copy IR JSON", exact: true })).toBeVisible();
 
       const popBox = await popover.boundingBox();
       expect(popBox).not.toBeNull();
@@ -866,6 +866,33 @@ for (const theme of THEMES) {
         expect(popBox.y).toBeGreaterThanOrEqual(-0.5);
         expect(popBox.x + popBox.width).toBeLessThanOrEqual(viewport.width + 1);
         expect(popBox.y + popBox.height).toBeLessThanOrEqual(viewport.height + 1);
+
+        const boxesOverlap = (
+          a: { x: number; y: number; width: number; height: number },
+          b: { x: number; y: number; width: number; height: number },
+        ) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+
+        const composer = page.locator(".dock-surface").first();
+        await expect(composer).toBeVisible();
+        const composerBox = await composer.boundingBox();
+        expect(composerBox, "composer bounding box").not.toBeNull();
+        if (composerBox) {
+          expect(boxesOverlap(popBox, composerBox), "export popover must not intersect composer").toBe(false);
+          if (viewport.width === 320 && viewport.height === 568) {
+            expect(
+              popBox.y + popBox.height,
+              `export popover bottom (${popBox.y + popBox.height}) must sit >= 8px above composer top (${composerBox.y})`,
+            ).toBeLessThanOrEqual(composerBox.y - 8);
+          }
+        }
+
+        const sendButton = page.locator("[data-dock-action='send']").first();
+        await expect(sendButton).toBeVisible();
+        const sendBox = await sendButton.boundingBox();
+        expect(sendBox, "Send button bounding box").not.toBeNull();
+        if (sendBox) {
+          expect(boxesOverlap(popBox, sendBox), "export popover must not intersect Send button").toBe(false);
+        }
       }
 
       await expectNoHorizontalOverflow(page);
@@ -887,7 +914,7 @@ for (const theme of THEMES) {
       if (viewport.width === 1280) {
         const [svgDownload] = await Promise.all([
           page.waitForEvent("download"),
-          popover.getByRole("button", { name: "Download SVG" }).click(),
+          popover.getByRole("button", { name: "Download SVG (.svg)", exact: true }).click(),
         ]);
         const svgPath = await svgDownload.path();
         expect(svgPath).toBeTruthy();
@@ -904,7 +931,7 @@ for (const theme of THEMES) {
         await expect(popover).toBeVisible();
         const [mmdDownload] = await Promise.all([
           page.waitForEvent("download"),
-          popover.getByRole("button", { name: "Download Mermaid" }).click(),
+          popover.getByRole("button", { name: "Download Mermaid (.mmd)", exact: true }).click(),
         ]);
         const mmdPath = await mmdDownload.path();
         expect(mmdPath).toBeTruthy();

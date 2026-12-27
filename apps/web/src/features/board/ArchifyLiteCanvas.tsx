@@ -62,6 +62,39 @@ import { getDiagramBlob, hasScripts, sanitizeHtmlCard, type DiagramBlobRecord } 
 import { diagramCanvasMachine, type MotionMode } from "./diagramCanvasMachine";
 
 const MOTION_KEY = "visualizer.motion.v1";
+const EXPORT_SIDE_OFFSET = 6;
+const EXPORT_COMPOSER_CLEARANCE = 12;
+const EXPORT_VIEWPORT_PADDING = 8;
+const EXPORT_POPOVER_FALLBACK_HEIGHT = 256;
+
+export type ExportAnchorRect = {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+export function exportPopoverAnchorRect(
+  triggerRect: ExportAnchorRect,
+  popoverHeight: number,
+  composerTop: number | null,
+  sideOffset = EXPORT_SIDE_OFFSET,
+  clearance = EXPORT_COMPOSER_CLEARANCE,
+  viewportPadding = EXPORT_VIEWPORT_PADDING,
+): ExportAnchorRect {
+  if (composerTop === null) return triggerRect;
+  const maxBottom = composerTop - clearance;
+  const defaultBottom = triggerRect.y + triggerRect.height + sideOffset + popoverHeight;
+  if (defaultBottom <= maxBottom) return triggerRect;
+  const desiredTop = Math.max(viewportPadding, maxBottom - popoverHeight);
+  const anchorY = Math.max(0, desiredTop - sideOffset);
+  return {
+    x: triggerRect.x,
+    y: anchorY,
+    width: triggerRect.width,
+    height: 0,
+  };
+}
 
 const ENGINEERING_PRESETS = CANVAS_PRESETS.filter((p) => p.group === "engineering");
 const ILLUSTRATED_PRESETS = CANVAS_PRESETS.filter((p) => p.group === "illustrated");
@@ -457,8 +490,37 @@ export function ArchifyLiteCanvas({
   const [copiedMermaid, setCopiedMermaid] = useState(false);
   const [htmlBlob, setHtmlBlob] = useState<DiagramBlobRecord | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
+  const exportTriggerRef = useRef<HTMLButtonElement>(null);
+  const exportPopoverRef = useRef<HTMLDivElement>(null);
   const dragging = useRef<{ startX: number; startY: number; originX: number; originY: number } | null>(null);
   const prevSpecId = useRef(activeSpec.id);
+
+  // Keep the export popover at least 8 px above the bottom composer on short viewports.
+  const exportAnchor = useMemo(
+    () => ({
+      getBoundingClientRect: () => {
+        const trigger = exportTriggerRef.current;
+        if (!trigger) return { x: 0, y: 0, width: 0, height: 0 };
+        const triggerRect = trigger.getBoundingClientRect();
+        const measuredHeight = exportPopoverRef.current?.getBoundingClientRect().height ?? 0;
+        const popoverHeight = measuredHeight > 0 ? measuredHeight : EXPORT_POPOVER_FALLBACK_HEIGHT;
+        const composer = document.querySelector<HTMLElement>(".dock-surface");
+        const composerRect = composer?.getBoundingClientRect();
+        const composerTop = composerRect && composerRect.width > 0 && composerRect.height > 0 ? composerRect.top : null;
+        return exportPopoverAnchorRect(
+          {
+            x: triggerRect.x,
+            y: triggerRect.y,
+            width: triggerRect.width,
+            height: triggerRect.height,
+          },
+          popoverHeight,
+          composerTop,
+        );
+      },
+    }),
+    [],
+  );
 
   const presetOption = useMemo(
     () => CANVAS_PRESETS.find((p) => p.value === activePreset) ?? { value: "editorial" as const, label: "Editorial" },
@@ -837,6 +899,7 @@ export function ArchifyLiteCanvas({
             onOpenChange={(open) => actor.send({ type: open ? "OPEN_EXPORT_MENU" : "CLOSE_EXPORT_MENU" })}
           >
             <PopoverTrigger
+              ref={exportTriggerRef}
               type="button"
               aria-label="Export diagram"
               className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-muted max-sm:min-h-11 max-sm:min-w-11 max-sm:px-3"
@@ -846,10 +909,12 @@ export function ArchifyLiteCanvas({
               <ChevronDownIcon className="size-3.5 opacity-70" aria-hidden="true" />
             </PopoverTrigger>
             <PopoverContent
+              ref={exportPopoverRef}
+              anchor={exportAnchor}
               side="bottom"
               align="end"
-              sideOffset={6}
-              collisionPadding={8}
+              sideOffset={EXPORT_SIDE_OFFSET}
+              collisionPadding={EXPORT_VIEWPORT_PADDING}
               aria-label="Export options"
               className="z-50 flex w-60 max-w-full flex-col gap-1 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-lg"
             >
@@ -871,7 +936,6 @@ export function ArchifyLiteCanvas({
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-label="Download SVG"
                 className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal max-sm:min-h-11"
                 onClick={handleDownloadSvg}
               >
@@ -882,7 +946,6 @@ export function ArchifyLiteCanvas({
                 type="button"
                 variant="ghost"
                 size="sm"
-                aria-label="Download Mermaid"
                 className="h-8 w-full justify-start gap-2 px-2 text-xs font-normal max-sm:min-h-11"
                 onClick={handleDownloadMermaid}
               >

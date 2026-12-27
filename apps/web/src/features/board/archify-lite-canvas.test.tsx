@@ -11,7 +11,7 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useEffect, useState } from "react";
 import { useMachineActor } from "@/lib/actor";
-import { ArchifyLiteCanvas } from "./ArchifyLiteCanvas";
+import { ArchifyLiteCanvas, exportPopoverAnchorRect } from "./ArchifyLiteCanvas";
 import { BoardView } from "./BoardView";
 import { templateFor } from "./catalog";
 import { deleteDiagramBlob, getDiagramBlob, hasScripts, putDiagramBlob, sanitizeHtmlCard } from "./diagramBlobStore";
@@ -202,7 +202,9 @@ describe("ArchifyLiteCanvas", () => {
     const status = vi.fn();
     render(<ArchifyLiteCanvas spec={SAMPLE_SPEC} sheetId="system" appearance="dark" onStatus={status} />);
     await user.click(screen.getByRole("button", { name: "Export diagram" }));
-    await user.click(screen.getByRole("button", { name: "Download SVG", hidden: true }));
+    const svgBtn = screen.getByRole("button", { name: "Download SVG (.svg)", hidden: true });
+    expect(svgBtn.getAttribute("aria-label")).toBeNull();
+    await user.click(svgBtn);
     expect(downloadText).toHaveBeenCalled();
     const svgCall = downloadText.mock.calls.find((call) => String(call[0]).endsWith(".svg"));
     expect(svgCall?.[1]).toContain("<svg ");
@@ -213,7 +215,9 @@ describe("ArchifyLiteCanvas", () => {
     expect(String(svgCall?.[1])).toContain(archifySvgTokens("signal-flow", "dark").bg);
 
     await user.click(screen.getByRole("button", { name: "Export diagram" }));
-    await user.click(screen.getByRole("button", { name: "Download Mermaid", hidden: true }));
+    const mermaidBtn = screen.getByRole("button", { name: "Download Mermaid (.mmd)", hidden: true });
+    expect(mermaidBtn.getAttribute("aria-label")).toBeNull();
+    await user.click(mermaidBtn);
     const mermaidCall = downloadText.mock.calls.find((call) => String(call[0]).endsWith(".mmd"));
     expect(mermaidCall?.[1]).toContain("flowchart LR");
     expect(mermaidCall?.[1]).toContain('web["Web Client"]');
@@ -419,6 +423,30 @@ describe("ArchifyLiteCanvas", () => {
   it("suppresses hardcoded system template boxes once system has any projected or drawn items", () => {
     expect(templateFor("system", "saas", []).length).toBeGreaterThan(0);
     expect(templateFor("system", "saas", [{ id: "al-sample-n-web", sheet: "system" }])).toEqual([]);
+  });
+
+  it("keeps the export popover anchor unchanged when room above the composer is sufficient, and lifts it when tight", () => {
+    const trigger = { x: 180, y: 150, width: 100, height: 44 };
+    expect(exportPopoverAnchorRect(trigger, 250, null)).toEqual(trigger);
+    expect(exportPopoverAnchorRect(trigger, 250, 720)).toEqual(trigger);
+    expect(exportPopoverAnchorRect(trigger, 250, 462)).toEqual(trigger);
+
+    const lifted = exportPopoverAnchorRect(trigger, 250, 442);
+    expect(lifted.x).toBe(trigger.x);
+    expect(lifted.width).toBe(trigger.width);
+    expect(lifted.height).toBe(0);
+    const popoverTop = lifted.y + 6;
+    const popoverBottom = popoverTop + 250;
+    expect(popoverTop).toBeGreaterThanOrEqual(8);
+    expect(popoverBottom).toBeLessThanOrEqual(442 - 8);
+    expect(popoverBottom).toBe(430);
+
+    const clamped = exportPopoverAnchorRect(trigger, 300, 260);
+    expect(clamped.y).toBe(2);
+    expect(clamped.y + 6).toBe(8);
+
+    const zeroClamped = exportPopoverAnchorRect(trigger, 300, 260, 12, 12, 8);
+    expect(zeroClamped.y).toBe(0);
   });
 });
 
