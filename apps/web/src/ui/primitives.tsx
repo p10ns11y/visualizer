@@ -87,10 +87,12 @@ export const SwitchField = (p: {
   label: string;
   checked: boolean;
   disabled?: boolean;
+  /** Extra classes for the visible label, e.g. `sr-only` where a compact row has no room for it. */
+  labelClassName?: string;
   onCheckedChange: (checked: boolean) => void;
 }) => (
   <div className="flex min-h-11 items-center gap-3 text-sm font-medium">
-    <span>{p.label}</span>
+    <span className={p.labelClassName}>{p.label}</span>
     <Switch
       aria-label={p.label}
       checked={p.checked}

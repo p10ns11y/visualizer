@@ -26,6 +26,18 @@ Responsive captures of the System canvas Export popover (**Download SVG (.svg)**
 
 ![Start screen — prompt, Kiln & Co. and Monthbook chips, and How it works (Light)](screenshots/start-screen-light-1280.png)
 
+## Two-flow handoff
+
+A handed-off board's Questions drawer at first paint, with **Handed off** whole (`handoff-questions-*`), then the Local agent after **Start in agent** with the staged bundle attached (`handoff-agent-*`): one 44 px row with **Handoff attached** whole, the **Send to … on connect** switch, and **Clear**, plus artifact chips where the drawer is wide enough. The run asserts both buttons are at least 44 px, Connect is in view, and nothing overflows horizontally. Recapture with `UI_SHOTS=handoff UI_PORT=4321 pnpm --filter @p10ns11y/web check:ui`.
+
+| Width | Questions (Light)                                       | Questions (Dark)                                       | Agent (Light)                                       | Agent (Dark)                                       |
+| ----- | ------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------- | -------------------------------------------------- |
+| 1280  | ![](screenshots/pr196/handoff-questions-light-1280.png) | ![](screenshots/pr196/handoff-questions-dark-1280.png) | ![](screenshots/pr196/handoff-agent-light-1280.png) | ![](screenshots/pr196/handoff-agent-dark-1280.png) |
+| 1024  | ![](screenshots/pr196/handoff-questions-light-1024.png) | ![](screenshots/pr196/handoff-questions-dark-1024.png) | ![](screenshots/pr196/handoff-agent-light-1024.png) | ![](screenshots/pr196/handoff-agent-dark-1024.png) |
+| 390   | ![](screenshots/pr196/handoff-questions-light-390.png)  | ![](screenshots/pr196/handoff-questions-dark-390.png)  | ![](screenshots/pr196/handoff-agent-light-390.png)  | ![](screenshots/pr196/handoff-agent-dark-390.png)  |
+| 360   | ![](screenshots/pr196/handoff-questions-light-360.png)  | ![](screenshots/pr196/handoff-questions-dark-360.png)  | ![](screenshots/pr196/handoff-agent-light-360.png)  | ![](screenshots/pr196/handoff-agent-dark-360.png)  |
+| 320   | ![](screenshots/pr196/handoff-questions-light-320.png)  | ![](screenshots/pr196/handoff-questions-dark-320.png)  | ![](screenshots/pr196/handoff-agent-light-320.png)  | ![](screenshots/pr196/handoff-agent-dark-320.png)  |
+
 ## Open folder
 
 Start screen with **Open folder** beside the examples (`open-folder-empty-*`), then a non-Visualizer codebase opened through the manual path field (`open-folder-choice-*`): the folder bar with the opt-in **Start dev server**, and the Design choice screen. Under `600 px` the device role is the mobile companion, so the choice shots there show the companion after the folder opened. Below `768 px` the run also asserts the Local agent drawer after the folder opened: the selected harness row is whole inside its list's unmasked band, and the command and Connect are unclipped (`INV-023`). Recapture with `UI_SHOTS=1 UI_PORT=4328 pnpm --filter @p10ns11y/web check:ui`.

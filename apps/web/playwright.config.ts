@@ -11,7 +11,13 @@ const port = privatePort ?? 4318;
 export default defineConfig({
   testDir: "./ui-check",
   // UI_SHOTS=1 captures the Open folder screenshots in docs/screenshots/pr203 instead of the preflight.
-  testMatch: process.env.UI_SHOTS ? /open-folder-shots\.spec\.ts/ : /preflight\.spec\.ts/,
+  // UI_SHOTS=handoff captures the two-flow handoff screenshots in docs/screenshots/pr196.
+  testMatch:
+    process.env.UI_SHOTS === "handoff"
+      ? /handoff-shots\.spec\.ts/
+      : process.env.UI_SHOTS
+        ? /open-folder-shots\.spec\.ts/
+        : /preflight\.spec\.ts/,
   fullyParallel: true,
   workers: 1,
   forbidOnly: !!process.env.CI,

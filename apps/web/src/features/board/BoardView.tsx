@@ -9,7 +9,8 @@ import { OpenFolderButton } from "@/features/folder/OpenFolder";
 import { DraftFrame } from "@/features/runner/DraftFrame";
 import { listDrafts, setCanvasDraftOwner, subscribeDrafts } from "@/lib/draftSurfaces";
 import { downloadText, useMedia } from "@/lib/media";
-import { onAgentReveal } from "@/lib/runner-link";
+import { onAgentReveal, revealAgent } from "@/lib/runner-link";
+import { stageHandoff } from "@/features/runner/stagedHandoff";
 import { cn } from "@/lib/utils";
 import { isVoiceTriggerAvailable } from "@/lib/voice-trigger";
 import type { AppContext } from "@/shell/registry";
@@ -128,6 +129,13 @@ export function BoardView({
     system: board.diagramSpecs.system,
     elyx: board.elyxFile ? { file: board.elyxFile, ...(board.elyxRef ? { ref: board.elyxRef } : {}) } : undefined,
   };
+  // Flow 2 (VIS-10): stage the bundle, then show the Local agent, which delivers it on connect.
+  const startInAgent = (bundle: S.HandoffBundle) => {
+    stageHandoff(bundle);
+    board.openAgent();
+    revealAgent();
+    board.setStatus("Handoff staged for the Local agent.");
+  };
   const storageError = board.status.toLowerCase().includes("storage") || board.status.toLowerCase().includes("too big");
   const sheets = ["app", "system", ...state.freehand.map((s) => s.id)];
   const caption = C.captionFor(state.activeSheet, state.items);
@@ -244,6 +252,7 @@ export function BoardView({
                 state={state}
                 commit={commit}
                 handoffExtras={handoffExtras}
+                onStartInAgent={startInAgent}
                 onClear={() => {
                   board.leaveProject();
                   board.setUndo(state);
@@ -766,6 +775,7 @@ export function BoardView({
                 state={state}
                 commit={commit}
                 handoffExtras={handoffExtras}
+                onStartInAgent={startInAgent}
                 onClose={board.closeInspector}
                 onClear={() => {
                   board.leaveProject();

@@ -1,5 +1,17 @@
 import * as S from "@p10ns11y/sdk";
-import { ChevronDownIcon, CopyIcon, DownloadIcon, FileCodeIcon, FileTextIcon, Trash2Icon, XIcon } from "lucide-react";
+import {
+  BotIcon,
+  ChevronDownIcon,
+  CopyIcon,
+  DownloadIcon,
+  FileCodeIcon,
+  FileTextIcon,
+  PackageIcon,
+  Trash2Icon,
+  XIcon,
+} from "lucide-react";
+import { useRef } from "react";
+import { useWholeLines } from "@/lib/whole-lines";
 import {
   Button,
   ChoiceGroup,
@@ -117,12 +129,25 @@ type Props = {
   commit: (next: { state: S.Snapshot; error?: string }) => void;
   onClear: () => void;
   onCopy: (text: string) => void;
-  onDownload: (filename: string, text: string) => void;
+  onDownload: (filename: string, text: string, mimeType?: string) => void;
   onClose?: () => void;
   handoffExtras?: S.HandoffExtras;
+  /** Flow 2 (VIS-10): stage the bundle for the Local agent and open it. Hidden when no agent is hosted. */
+  onStartInAgent?: (bundle: S.HandoffBundle) => void;
 };
 
-export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, onClose, handoffExtras }: Props) {
+export const BUNDLE_FILENAME = "handoff-bundle.json";
+
+export function QuestionsSidebar({
+  state,
+  commit,
+  onClear,
+  onCopy,
+  onDownload,
+  onClose,
+  handoffExtras,
+  onStartInAgent,
+}: Props) {
   const count = S.progress(state);
   const open = S.openIds(state);
   const qId = state.flow === "composing" ? S.nextQuestion(state) : undefined;
@@ -139,10 +164,13 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
     const w = S.applyWords(state, id, t);
     commit(!w.state.answers[id] && t.trim() ? S.applyAnswer(w.state, id, "words", "human") : w);
   };
+  // A line cut by the scroll edge or the icon footer shows whole or not at all (INV-023).
+  const scroller = useRef<HTMLDivElement>(null);
+  useWholeLines(scroller, [state.flow, qId, card, open.length, exported?.json]);
   const iconBtns: [boolean, string, typeof XIcon, () => void, Record<string, string>?][] = [
     [Boolean(pending && card), "Dismiss", XIcon, () => card && commit(S.applyDismiss(state, card))],
     [
-      Boolean(exported && state.flow !== "handedOff"),
+      Boolean(exported),
       "Copy JSON",
       CopyIcon,
       () => exported && onCopy(exported.json),
@@ -175,7 +203,11 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
       className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl"
       aria-label="Questions"
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+      <div
+        ref={scroller}
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4"
+        data-slot="questions-scroll"
+      >
         <div className="flex items-center justify-between gap-2">
           <p className="type-mono-num text-xs text-muted-foreground" data-lcv="must-show">
             {count.answered} of {count.total} answered
@@ -311,6 +343,35 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
           <section className="grid min-w-0 gap-4" aria-label="Handoff">
             <h2 className="type-display text-2xl">Handed off</h2>
             <HandoffSummary handoff={exported.handoff} />
+            <div className="grid min-w-0 gap-2" data-slot="handoff-actions">
+              {onStartInAgent ? (
+                <Button
+                  className="min-h-11 w-full gap-2"
+                  data-agent-confirm="Stages the handoff bundle and opens the Local agent"
+                  onClick={() => onStartInAgent(S.buildHandoffBundle(state, handoffExtras))}
+                >
+                  <BotIcon aria-hidden="true" />
+                  Start in agent
+                </Button>
+              ) : null}
+              <Button
+                variant="outline"
+                className="min-h-11 w-full gap-2"
+                onClick={() =>
+                  onDownload(
+                    BUNDLE_FILENAME,
+                    S.bundleArchive(S.buildHandoffBundle(state, handoffExtras, { images: true })),
+                    "application/json",
+                  )
+                }
+              >
+                <PackageIcon aria-hidden="true" />
+                Export handoff
+              </Button>
+              <p className="text-xs text-muted-foreground">
+                One file with the IR JSON, questions and answers, system SVG and Mermaid, sheets, pictures, and prompt.
+              </p>
+            </div>
             <Collapsible className="min-w-0 text-sm">
               <CollapsibleTrigger className="flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg py-1.5 text-left font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
                 <span>View JSON</span>
@@ -391,9 +452,6 @@ export function QuestionsSidebar({ state, commit, onClear, onCopy, onDownload, o
           >
             Hand off
           </Button>
-        ) : null}
-        {state.flow === "handedOff" && exported ? (
-          <Button onClick={() => onCopy(exported.json)}>Copy JSON</Button>
         ) : null}
       </div>
     </aside>

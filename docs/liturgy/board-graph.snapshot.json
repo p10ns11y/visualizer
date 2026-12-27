@@ -536,6 +536,18 @@
       "statement": "For any dependency and folder mix, inferred System Design from Open folder validates as Archify-Lite within `ARCHIFY_LITE_MAX_BYTES`, has 1 to 8 nodes, and is independent of input order."
     },
     {
+      "id": "INV-031",
+      "statement": "`buildHandoffBundle` is deterministic, carries `handoffOf(...).json` byte-for-byte as `handoff.json`, and for any two bundles `applyHandoffChange(prev, diffHandoffBundles(prev, next, r))` equals `next`; a record made against another bundle is refused."
+    },
+    {
+      "id": "INV-032",
+      "statement": "A folder handoff write (`POST /runner/folder/handoff`) goes through `createSandboxBoundary` with symlinks rejected and `O_NOFOLLOW`, writes only `.visualizer/handoff.json`, `.visualizer/handoff-changes.json`, and `.visualizer/.gitignore` (which ignores both), and spawns nothing."
+    },
+    {
+      "id": "INV-033",
+      "statement": "`handoffStageMachine` delivers a staged bundle in full at most once per session: `delivering` is entered only by `DELIVER` from `staged`; after `DELIVERED` only `UPDATE` change records flow until `SESSION_ENDED` or `CLEAR`."
+    },
+    {
       "id": "INV-035",
       "statement": "Standalone `projectToSvg` (when `standalone`, `appearance`, or `tokens` is set) emits zero `var(--` references and normalizes every color token to concrete `#rrggbb` hex matching the selected preset and appearance across all 8 presets in both light and dark themes."
     },

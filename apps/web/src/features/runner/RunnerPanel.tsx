@@ -4,16 +4,18 @@ import {
   validateDataModelUpdate,
   validateSurface,
   validateSurfacePatch,
+  type HandoffBundle,
   type Surface,
 } from "@p10ns11y/sdk";
-import { ChevronDownIcon, Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
+import { ChevronDownIcon, Maximize2Icon, Minimize2Icon, PackageIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMachineActor } from "@/lib/actor";
 import { setRunnerSessionActive } from "@/lib/agent-bridge";
 import { useMedia } from "@/lib/media";
+import { promptConnectedAgent } from "@/lib/layer-router";
 import { publishRunnerLink } from "@/lib/runner-link";
 import { useWholeLines } from "@/lib/whole-lines";
-import { Button, ChoiceGroup, ChoiceItem } from "@/ui";
+import { Button, ChoiceGroup, ChoiceItem, SwitchField } from "@/ui";
 import {
   COMMAND_HELPER,
   COMMAND_LABEL,
@@ -30,6 +32,15 @@ import {
 } from "./harnessConnect";
 import { harnessConnectionMachine, type ConnectionState } from "./harnessConnectionMachine";
 import { runnerPanelMachine } from "./runnerPanelMachine";
+import {
+  clearStagedHandoff,
+  deliverHandoff,
+  handoffSessionEnded,
+  setHandoffAttached,
+  updateHandoff,
+  useStagedHandoff,
+  type HandoffIo,
+} from "./stagedHandoff";
 import { SurfaceView } from "./SurfaceView";
 
 type Mode = "supervised" | "autoEdits" | "full";
@@ -225,6 +236,10 @@ type Props = {
   handoff?: string;
   images?: { mimeType: string; data: string }[];
   prompt?: string;
+  /** Builds a fresh bundle from the board, for Update handoff (VIS-10). */
+  buildBundle?: () => HandoffBundle;
+  /** A folder is open through Open folder, so the handoff is also written to its `.visualizer/`. */
+  folderOpen?: boolean;
   full?: boolean;
   backLabel?: string;
   deviceRole?: string;
@@ -253,13 +268,85 @@ const MoreCue = ({ peer }: { peer: keyof typeof MORE_CUE_PEER }) => (
 
 export const CLAUDE_ADAPTER_LINE = "Claude Agent uses the same Claude adapter here.";
 
+/** The one line beside the connected session's handoff action. */
+export function handoffLine(stage: string, revision: number, note: string): string {
+  if (stage === "delivering") return "Sending the handoff.";
+  if (stage === "updating") return `Sending revision ${revision + 1}.`;
+  if (stage === "detached") return "Handoff held back.";
+  if (stage === "staged") return note || "Handoff waits for the session.";
+  return note || `Handoff revision ${revision} delivered.`;
+}
+
 function offlineLine(online: boolean | null): string {
   return online === null
     ? "Looking for a harness on this machine."
     : "Start the app with visualizer start to run an agent here.";
 }
 
-export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props) {
+const UPDATE_NOTE = {
+  sent: (r: number) => `Sent revision ${r}.`,
+  same: (r: number) => `Nothing changed since revision ${r}.`,
+  failed: () => "",
+  idle: () => "",
+} as const;
+
+/**
+ * The staged bundle before Connect (VIS-10): one 44 px row (what, whether it goes, Clear) that sits above the
+ * harness list, so at 320 x 568 the selected harness row still shows whole below it. The state word never
+ * truncates: the file count wraps onto a clipped second line and drops out whole when the row is narrow. The
+ * artifact chips show from the container's sm width and stay readable to screen readers.
+ */
+function StagedHandoffCard(p: { label: string; paths: string[]; attached: boolean; error: string }) {
+  return (
+    <section
+      className="mx-4 grid min-w-0 shrink-0 gap-1 rounded-xl border border-border bg-muted/40 px-3 text-sm"
+      aria-label="Staged handoff"
+      data-slot="staged-handoff"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <PackageIcon className="hidden size-4 shrink-0 text-foreground @xs:block" aria-hidden="true" />
+        <p
+          className="type-strong flex h-5 min-w-0 flex-1 flex-wrap gap-x-1 overflow-hidden leading-5 text-foreground"
+          title={p.paths.join(", ")}
+        >
+          <span className="whitespace-nowrap" data-slot="staged-state">
+            {p.attached ? "Handoff attached" : "Handoff held back"}
+          </span>
+          <span className="whitespace-nowrap font-normal text-muted-foreground">· {p.paths.length} files</span>
+        </p>
+        <SwitchField
+          label={`Send to ${p.label} on connect`}
+          labelClassName="sr-only"
+          checked={p.attached}
+          onCheckedChange={setHandoffAttached}
+        />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-11 shrink-0 text-muted-foreground hover:text-foreground"
+          aria-label="Clear the staged handoff"
+          title="Clear the staged handoff"
+          onClick={clearStagedHandoff}
+        >
+          <XIcon className="size-4" aria-hidden="true" />
+        </Button>
+      </div>
+      <ul
+        className="sr-only @sm:not-sr-only @sm:flex @sm:min-w-0 @sm:flex-wrap @sm:gap-1 @sm:pb-2"
+        aria-label="Attached artifacts"
+      >
+        {p.paths.map((path) => (
+          <li key={path} className="type-log rounded-md bg-card px-1.5 py-0.5 text-xs text-foreground">
+            {path}
+          </li>
+        ))}
+      </ul>
+      {p.error ? <p className="pb-2 text-xs text-destructive">{p.error}</p> : null}
+    </section>
+  );
+}
+
+export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, buildBundle, folderOpen }: Props) {
   const [online, setOnline] = useState<boolean | null>(null);
   const [agents, setAgents] = useState<string[]>([]);
   const [harnesses, setHarnesses] = useState<ConnectCard[]>([]);
@@ -270,6 +357,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
   const heading = useRef<HTMLHeadingElement>(null);
   // Below 390 px the approval card takes the catalog's compact (mobile) variant, so it fits beside the dock.
   const compact = useMedia("(max-width: 389px)");
+  const short = useMedia("(max-height: 600px)");
   const panel = useMachineActor(runnerPanelMachine);
   const link = useMachineActor(harnessConnectionMachine);
   const sendConn = (event: Parameters<typeof link.current.send>[0]) => {
@@ -305,6 +393,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
         const frame = JSON.parse(m.data as string) as RunnerFrame;
         if (frame.type === "STATE_SNAPSHOT" && frame.snapshot) {
           setSession(frame.snapshot.session ?? null);
+          setSnapshotSeen(true);
           const nextChoice = choiceForAgent(frame.snapshot.agent);
           if (nextChoice) setChoice(nextChoice);
           return;
@@ -356,6 +445,36 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
       ? (claudeCode?.reason ?? "Claude Code is not installed on this machine.")
       : "";
   const lastReply = turns.at(-1)?.reply ?? "";
+  const staged = useStagedHandoff();
+  // With a staged card above it, the list keeps one whole row (4 px + 44 px + 4 px) so Connect stays in view at 320 x 568.
+  const showStaged = Boolean(staged.slot) && (staged.stage === "staged" || staged.stage === "detached");
+  const [snapshotSeen, setSnapshotSeen] = useState(false);
+  const [handoffNote, setHandoffNote] = useState("");
+  const handoffIo: HandoffIo = {
+    send: async (text) => {
+      const res = await promptConnectedAgent(text, images ?? []);
+      return res.kind === "sent" ? "" : res.message;
+    },
+    writeFolder: folderOpen ? (body) => post("/runner/folder/handoff", body) : undefined,
+  };
+
+  // Zero-step start: an attached bundle goes to the session as soon as it is connected (INV-033). A failed
+  // delivery waits for Send handoff instead of retrying on its own.
+  useEffect(() => {
+    if (connected && staged.stage === "staged" && !staged.context.error) void deliverHandoff(handoffIo);
+  }, [connected, staged.stage, staged.context.error]);
+
+  // A session that is gone holds no handoff: the next one gets the full bundle again.
+  useEffect(() => {
+    if (snapshotSeen && !connected && conn.value !== "starting" && !sessionLive(session)) handoffSessionEnded();
+  }, [snapshotSeen, connected, conn.value, session]);
+
+  async function sendUpdate() {
+    if (!buildBundle) return;
+    setHandoffNote("");
+    const outcome = await updateHandoff(buildBundle(), handoffIo);
+    setHandoffNote(UPDATE_NOTE[outcome](outcome === "sent" ? staged.context.revision + 1 : staged.context.revision));
+  }
 
   useEffect(() => {
     if (sessionLive(session)) sendConn({ type: "SESSION_LIVE" });
@@ -383,7 +502,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
   }, [turns.length, lastReply, connected, pendingAsk, compact]);
   // Rows at a scroll edge show whole or not at all (INV-023).
   useWholeLines(thread, [connected, turns.length, lastReply, pendingAsk, toolKey, answerNote, compact]);
-  useWholeLines(list, [connected, online, choice, harnesses, agents, conn.value]);
+  useWholeLines(list, [connected, online, choice, harnesses, agents, conn.value, staged.stage]);
   useWholeLines(note, [connected, claudeCodeNote]);
 
   async function connectHarness() {
@@ -471,7 +590,11 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
         ) : (
           <span />
         )}
-        <p className="col-span-2 text-sm text-muted-foreground" role="status">
+        {/* On a short screen with a staged card, the card and Connect say the state; the line stays for screen readers. */}
+        <p
+          className={`col-span-2 text-sm text-muted-foreground ${!connected && showStaged && short ? "sr-only" : ""}`}
+          role="status"
+        >
           {online ? copy.status : offlineLine(online)}
         </p>
       </header>
@@ -520,6 +643,46 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
             </div>
             {answerNote ? <p className="text-sm text-muted-foreground">{answerNote}</p> : null}
           </section>
+          {staged.stage !== "empty" ? (
+            <div
+              className="cols-main-auto grid shrink-0 items-center gap-x-3 border-t border-border/60 px-4 py-1"
+              data-slot="handoff-bar"
+              aria-label="Handoff"
+              role="group"
+            >
+              <p className="min-w-0 text-xs text-muted-foreground" aria-live="polite">
+                {handoffLine(staged.stage, staged.context.revision, staged.context.error || handoffNote)}
+              </p>
+              {staged.stage === "delivered" || staged.stage === "updating" ? (
+                buildBundle ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="min-h-11"
+                    aria-disabled={staged.stage === "updating" ? true : undefined}
+                    onClick={() => staged.stage === "delivered" && void sendUpdate()}
+                  >
+                    Update handoff
+                  </Button>
+                ) : (
+                  <span />
+                )
+              ) : staged.stage === "detached" || (staged.stage === "staged" && staged.context.error) ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-11"
+                  onClick={() =>
+                    staged.stage === "detached" ? setHandoffAttached(true) : void deliverHandoff(handoffIo)
+                  }
+                >
+                  Send handoff
+                </Button>
+              ) : (
+                <span />
+              )}
+            </div>
+          ) : null}
           <div
             className="cols-main-auto grid shrink-0 items-center gap-3 border-t border-border/60 px-4 py-2"
             data-slot="agent-session"
@@ -530,9 +693,17 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
         </>
       ) : (
         <>
+          {showStaged && staged.slot ? (
+            <StagedHandoffCard
+              label={label}
+              paths={staged.slot.bundle.files.map((f) => f.path)}
+              attached={staged.stage === "staged"}
+              error={staged.context.error}
+            />
+          ) : null}
           <div
             ref={list}
-            className="peer/list flex min-h-14 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-4 pb-3"
+            className={`peer/list flex flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-4 ${showStaged ? "min-h-13 pt-1 pb-1" : "min-h-14 pb-3"}`}
             data-slot="agent-scroll"
           >
             <ChoiceGroup
@@ -568,7 +739,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
           <MoreCue peer="list" />
           {claudeCodeNote ? (
             <>
-              {/* The list keeps one whole row (min-h-14) and Connect stays pinned, so at short heights this
+              {/* The list keeps one whole row (min-h-14, or min-h-13 under a staged card) and Connect stays pinned, so at short heights this
                   note gives up height first and scrolls, masked to whole lines (INV-023). */}
               <div
                 ref={note}
@@ -584,7 +755,8 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
                 </p>
                 <p>{CLAUDE_ADAPTER_LINE}</p>
               </div>
-              <MoreCue peer="note" />
+              {/* With a staged card on a short screen, the note's cue gives its 20 px to the harness row. */}
+              {showStaged && short ? null : <MoreCue peer="note" />}
             </>
           ) : null}
           <div

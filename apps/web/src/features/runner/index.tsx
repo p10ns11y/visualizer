@@ -1,13 +1,19 @@
-import { handoffOf, type DataModel, type HandoffExtras, type OpCall, type Snapshot } from "@p10ns11y/sdk";
+import {
+  buildHandoffBundle,
+  handoffOf,
+  type DataModel,
+  type HandoffExtras,
+  type OpCall,
+  type Snapshot,
+} from "@p10ns11y/sdk";
 import { useState } from "react";
+import { agentPictures } from "@/lib/layer-router";
 import type { Role } from "@/lib/media";
 import type { FeatureDef } from "@/shell/registry";
 import { RunnerPanel } from "./RunnerPanel";
 
-const boardImages = (s: Snapshot) =>
-  Object.values(s.files)
-    .filter((f) => f.mimeType !== "image/svg+xml")
-    .map((f) => ({ mimeType: f.mimeType, data: f.dataURL.slice(f.dataURL.indexOf(",") + 1) }));
+// Board pictures the runner accepts beside a prompt (png, jpeg, gif, webp, at most eight).
+const boardImages = (s: Snapshot) => agentPictures(s).images;
 
 export type RunnerPersist = {
   dataModels: Record<string, DataModel>;
@@ -31,6 +37,8 @@ const panelFor = (
     handoff={handoffOf(s, extras).json}
     images={boardImages(s)}
     prompt={s.text}
+    buildBundle={() => buildHandoffBundle(s, extras)}
+    folderOpen={Boolean(s.folder)}
     deviceRole={role}
     onBoard={onBoard}
     dataModels={persist?.dataModels ?? s.dataModels ?? {}}

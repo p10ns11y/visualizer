@@ -30,9 +30,17 @@ export function wholeLineBand(lines: readonly Line[], height: number): Line {
   return { top, bottom };
 }
 
+/** Controls whose border box counts as one line, so a row's border never peeks without its text. */
+const WHOLE_BOXES = 'button, [role="radio"], [data-whole-box]';
+
 function measureLines(el: HTMLElement): Line[] {
   const box = el.getBoundingClientRect();
   const lines: Line[] = [];
+  for (const node of Array.from(el.querySelectorAll(WHOLE_BOXES))) {
+    if (node.closest(".sr-only")) continue;
+    const r = node.getBoundingClientRect();
+    if (r.height >= 1 && r.width >= 1) lines.push({ top: r.top - box.top, bottom: r.bottom - box.top });
+  }
   const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   const range = document.createRange();
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -46,7 +54,7 @@ function measureLines(el: HTMLElement): Line[] {
 }
 
 /**
- * Masks any text line that a scroll container's top or bottom edge would slice, so rows show whole
+ * Masks any text line or control box that a scroll container's top or bottom edge would slice, so rows show whole
  * or not at all, and reports the band in data-cut-top / data-cut-bottom plus data-more="below"
  * while content continues past the bottom edge. jsdom has no layout, so this is a no-op there.
  */
