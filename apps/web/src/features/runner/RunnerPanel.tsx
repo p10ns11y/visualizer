@@ -291,21 +291,28 @@ const UPDATE_NOTE = {
 } as const;
 
 /**
- * The staged bundle before Connect (VIS-10): one 44 px row (what, whether it goes, Clear) so it fits the
- * 320 x 568 drawer; the artifact chips show from the container's sm width and stay readable to screen readers.
+ * The staged bundle before Connect (VIS-10): one 44 px row (what, whether it goes, Clear) that sits above the
+ * harness list, so at 320 x 568 the selected harness row still shows whole below it. The state word never
+ * truncates: the file count wraps onto a clipped second line and drops out whole when the row is narrow. The
+ * artifact chips show from the container's sm width and stay readable to screen readers.
  */
 function StagedHandoffCard(p: { label: string; paths: string[]; attached: boolean; error: string }) {
   return (
     <section
-      className="grid min-w-0 shrink-0 gap-1 rounded-xl border border-border bg-muted/40 px-3 py-0.5 text-sm"
+      className="mx-4 grid min-w-0 shrink-0 gap-1 rounded-xl border border-border bg-muted/40 px-3 text-sm"
       aria-label="Staged handoff"
       data-slot="staged-handoff"
     >
       <div className="flex min-w-0 items-center gap-2">
-        <PackageIcon className="size-4 shrink-0 text-foreground" aria-hidden="true" />
-        <p className="type-strong min-w-0 flex-1 truncate text-foreground" title={p.paths.join(", ")}>
-          {p.attached ? "Handoff attached" : "Handoff held back"}
-          <span className="font-normal text-muted-foreground"> · {p.paths.length} files</span>
+        <PackageIcon className="hidden size-4 shrink-0 text-foreground @xs:block" aria-hidden="true" />
+        <p
+          className="type-strong flex h-5 min-w-0 flex-1 flex-wrap gap-x-1 overflow-hidden leading-5 text-foreground"
+          title={p.paths.join(", ")}
+        >
+          <span className="whitespace-nowrap" data-slot="staged-state">
+            {p.attached ? "Handoff attached" : "Handoff held back"}
+          </span>
+          <span className="whitespace-nowrap font-normal text-muted-foreground">· {p.paths.length} files</span>
         </p>
         <SwitchField
           label={`Send to ${p.label} on connect`}
@@ -350,6 +357,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, 
   const heading = useRef<HTMLHeadingElement>(null);
   // Below 390 px the approval card takes the catalog's compact (mobile) variant, so it fits beside the dock.
   const compact = useMedia("(max-width: 389px)");
+  const short = useMedia("(max-height: 600px)");
   const panel = useMachineActor(runnerPanelMachine);
   const link = useMachineActor(harnessConnectionMachine);
   const sendConn = (event: Parameters<typeof link.current.send>[0]) => {
@@ -438,6 +446,8 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, 
       : "";
   const lastReply = turns.at(-1)?.reply ?? "";
   const staged = useStagedHandoff();
+  // With a staged card above it, the list keeps one whole row (4 px + 44 px + 4 px) so Connect stays in view at 320 x 568.
+  const showStaged = Boolean(staged.slot) && (staged.stage === "staged" || staged.stage === "detached");
   const [snapshotSeen, setSnapshotSeen] = useState(false);
   const [handoffNote, setHandoffNote] = useState("");
   const handoffIo: HandoffIo = {
@@ -492,7 +502,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, 
   }, [turns.length, lastReply, connected, pendingAsk, compact]);
   // Rows at a scroll edge show whole or not at all (INV-023).
   useWholeLines(thread, [connected, turns.length, lastReply, pendingAsk, toolKey, answerNote, compact]);
-  useWholeLines(list, [connected, online, choice, harnesses, agents, conn.value]);
+  useWholeLines(list, [connected, online, choice, harnesses, agents, conn.value, staged.stage]);
   useWholeLines(note, [connected, claudeCodeNote]);
 
   async function connectHarness() {
@@ -580,7 +590,11 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, 
         ) : (
           <span />
         )}
-        <p className="col-span-2 text-sm text-muted-foreground" role="status">
+        {/* On a short screen with a staged card, the card and Connect say the state; the line stays for screen readers. */}
+        <p
+          className={`col-span-2 text-sm text-muted-foreground ${!connected && showStaged && short ? "sr-only" : ""}`}
+          role="status"
+        >
           {online ? copy.status : offlineLine(online)}
         </p>
       </header>
@@ -679,19 +693,19 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, 
         </>
       ) : (
         <>
+          {showStaged && staged.slot ? (
+            <StagedHandoffCard
+              label={label}
+              paths={staged.slot.bundle.files.map((f) => f.path)}
+              attached={staged.stage === "staged"}
+              error={staged.context.error}
+            />
+          ) : null}
           <div
             ref={list}
-            className="peer/list flex min-h-14 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-4 pb-3"
+            className={`peer/list flex flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-4 ${showStaged ? "min-h-13 pt-1 pb-1" : "min-h-14 pb-3"}`}
             data-slot="agent-scroll"
           >
-            {staged.slot && (staged.stage === "staged" || staged.stage === "detached") ? (
-              <StagedHandoffCard
-                label={label}
-                paths={staged.slot.bundle.files.map((f) => f.path)}
-                attached={staged.stage === "staged"}
-                error={staged.context.error}
-              />
-            ) : null}
             <ChoiceGroup
               aria-label="Harness"
               value={choice}
@@ -725,7 +739,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, 
           <MoreCue peer="list" />
           {claudeCodeNote ? (
             <>
-              {/* The list keeps one whole row (min-h-14) and Connect stays pinned, so at short heights this
+              {/* The list keeps one whole row (min-h-14, or min-h-13 under a staged card) and Connect stays pinned, so at short heights this
                   note gives up height first and scrolls, masked to whole lines (INV-023). */}
               <div
                 ref={note}
@@ -741,7 +755,8 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, 
                 </p>
                 <p>{CLAUDE_ADAPTER_LINE}</p>
               </div>
-              <MoreCue peer="note" />
+              {/* With a staged card on a short screen, the note's cue gives its 20 px to the harness row. */}
+              {showStaged && short ? null : <MoreCue peer="note" />}
             </>
           ) : null}
           <div

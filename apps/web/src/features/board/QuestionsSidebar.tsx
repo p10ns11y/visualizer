@@ -10,6 +10,8 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
+import { useRef } from "react";
+import { useWholeLines } from "@/lib/whole-lines";
 import {
   Button,
   ChoiceGroup,
@@ -162,6 +164,9 @@ export function QuestionsSidebar({
     const w = S.applyWords(state, id, t);
     commit(!w.state.answers[id] && t.trim() ? S.applyAnswer(w.state, id, "words", "human") : w);
   };
+  // A line cut by the scroll edge or the icon footer shows whole or not at all (INV-023).
+  const scroller = useRef<HTMLDivElement>(null);
+  useWholeLines(scroller, [state.flow, qId, card, open.length, exported?.json]);
   const iconBtns: [boolean, string, typeof XIcon, () => void, Record<string, string>?][] = [
     [Boolean(pending && card), "Dismiss", XIcon, () => card && commit(S.applyDismiss(state, card))],
     [
@@ -198,7 +203,11 @@ export function QuestionsSidebar({
       className="flex h-full w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-xl"
       aria-label="Questions"
     >
-      <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4">
+      <div
+        ref={scroller}
+        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-4"
+        data-slot="questions-scroll"
+      >
         <div className="flex items-center justify-between gap-2">
           <p className="type-mono-num text-xs text-muted-foreground" data-lcv="must-show">
             {count.answered} of {count.total} answered

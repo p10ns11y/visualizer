@@ -16,7 +16,7 @@ Captures of Visualizer at `1280 px`, plus the Local agent at every supported wid
 
 ## Two-flow handoff
 
-A handed-off board's Questions drawer with **Start in agent** and **Export handoff** (`handoff-questions-*`), then the Local agent after **Start in agent** with the staged bundle attached (`handoff-agent-*`): one 44 px row with the file count, the **Send to … on connect** switch, and **Clear**, plus artifact chips where the drawer is wide enough. The run asserts both buttons are at least 44 px, Connect is in view, and nothing overflows horizontally. Recapture with `UI_SHOTS=handoff UI_PORT=4321 pnpm --filter @p10ns11y/web check:ui`.
+A handed-off board's Questions drawer at first paint, with **Handed off** whole (`handoff-questions-*`), then the Local agent after **Start in agent** with the staged bundle attached (`handoff-agent-*`): one 44 px row with **Handoff attached** whole, the **Send to … on connect** switch, and **Clear**, plus artifact chips where the drawer is wide enough. The run asserts both buttons are at least 44 px, Connect is in view, and nothing overflows horizontally. Recapture with `UI_SHOTS=handoff UI_PORT=4321 pnpm --filter @p10ns11y/web check:ui`.
 
 | Width | Questions (Light)                                       | Questions (Dark)                                       | Agent (Light)                                       | Agent (Dark)                                       |
 | ----- | ------------------------------------------------------- | ------------------------------------------------------ | --------------------------------------------------- | -------------------------------------------------- |
