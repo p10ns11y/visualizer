@@ -528,3 +528,49 @@ for (const viewport of [
     expectClean(bag);
   });
 }
+
+// Opt-in doc screenshots of the Local agent panel: choose, then connected with a dock prompt and its reply.
+for (const theme of ["light", "dark"] as const) {
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1024, height: 768 },
+    { width: 390, height: 844 },
+    { width: 360, height: 740 },
+    { width: 320, height: 640 },
+  ]) {
+    test(`agent panel screenshots ${theme} ${viewport.width}`, async ({ page, request }) => {
+      test.skip(!process.env.UI_SCREENSHOTS, "set UI_SCREENSHOTS to a folder to capture");
+      await request.post("/runner/clear", { data: {} });
+      await page.addInitScript((next) => localStorage.setItem("visualizer:theme", next), theme);
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await openHome(page);
+      await resumeOrPick(page);
+      await page.setViewportSize(viewport);
+      const runner = await openRunner(page);
+      const connect = runner.getByRole("button", { name: "Connect", exact: true });
+      await expect(connect).toBeVisible({ timeout: 10_000 });
+      await expect(runner.getByText("Command to run")).toBeVisible();
+      await shot(page, "agent-choose");
+      await connect.click();
+      await expectLiveSession(runner);
+      const dock = page.getByRole("textbox", { name: "Tell the board" });
+      if (!(await dock.isVisible())) {
+        const close = runner.getByRole("button", { name: "Esc, close local agent" });
+        if (await close.isVisible()) await close.click();
+      }
+      await dock.click();
+      await page.keyboard.type("Read the bakery handoff");
+      await page.keyboard.press("Enter");
+      const live = await openRunner(page);
+      await expect(live.getByRole("region", { name: "Conversation" })).toBeVisible();
+      await expect(live.getByText("Read the bakery handoff", { exact: true })).toBeVisible();
+      await expect(
+        live.getByText(/I'll read the README|The agent is waiting for you|Read README.md|Done\./).first(),
+      ).toBeVisible({ timeout: 15_000 });
+      await expect(live.getByRole("heading", { name: "Local agent" })).toBeInViewport();
+      await shot(page, "agent-connected");
+      await request.post("/runner/clear", { data: {} });
+    });
+  }
+}

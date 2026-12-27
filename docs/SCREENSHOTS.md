@@ -16,9 +16,13 @@ Desktop captures of Visualizer at `1280 px`. The README keeps one hero shot; thi
 
 ## Agent connect sidebar
 
-![Agent connect sidebar (Light) — Grok, Claude Code, Claude Agent, and Gemini, the spawn command, and Connect](screenshots/agent-connect-light-1280.png)
+![Agent connect sidebar (Light) — Grok, Claude Code, Claude Agent, and Gemini with reach labels, the command to run, and Connect](screenshots/agent-connect-light-1280.png)
 
-![Local agent connected (Light) — a dock prompt with its streamed reply and Disconnect](screenshots/agent-prompt-light-1280.png)
+![Agent connect sidebar (Dark)](screenshots/agent-connect-dark-1280.png)
+
+![Local agent connected (Light) — heading and status on top, the dock prompt with its streamed reply filling the drawer, Running command and Disconnect](screenshots/agent-prompt-light-1280.png)
+
+![Local agent connected (Dark)](screenshots/agent-prompt-dark-1280.png)
 
 ## Zen mode
 

@@ -13,6 +13,8 @@ import { setRunnerSessionActive } from "@/lib/agent-bridge";
 import { publishRunnerLink } from "@/lib/runner-link";
 import { Button, ChoiceGroup, ChoiceItem } from "@/ui";
 import {
+  COMMAND_HELPER,
+  COMMAND_LABEL,
   CONNECT_CHOICES,
   canConnect,
   cardForChoice,
@@ -20,6 +22,7 @@ import {
   connectCopy,
   reachLabel,
   spawnForChoice,
+  type CommandStage,
   type ConnectCard,
   type ConnectKey,
 } from "./harnessConnect";
@@ -311,12 +314,17 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
   const spawn = spawnForChoice(choice, selected);
   const label = CONNECT_CHOICES.find((item) => item.key === choice)?.label ?? "the harness";
   const connected = conn.value === "connected";
-  const busy = connected || conn.value === "starting";
-  const copy = connectCopy(conn.value, label, conn.error);
+  const busy = conn.value === "starting";
+  const ended = Boolean(online && !connected && session && !sessionLive(session));
+  const working = connected && session?.status === "running";
+  const copy = connectCopy(conn.value, label, conn.error, ended);
   const actionReady =
     online === true && (copy.action === "disconnect" || (copy.action === "connect" && canConnect(selected)));
+  const stage: CommandStage = connected ? "running" : ended ? "ended" : "before";
   const turns = threadTurns(session);
   const asks = session && connected ? sessionSurface(session) : undefined;
+  const thread = useRef<HTMLElement>(null);
+  const lastReply = turns.at(-1)?.reply ?? "";
 
   useEffect(() => {
     if (sessionLive(session)) sendConn({ type: "SESSION_LIVE" });
@@ -325,15 +333,23 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
 
   useEffect(() => {
     setRunnerSessionActive(Boolean(online && connected));
-    publishRunnerLink({ connected: Boolean(online && connected), label });
-  }, [online, connected, label]);
+    publishRunnerLink({ connected: Boolean(online && connected), label, working, ended });
+  }, [online, connected, label, working, ended]);
+
+  // Keep the latest prompt at the top of the conversation, so its reply reads below it even when
+  // approvals or tool steps follow.
+  useEffect(() => {
+    const el = thread.current;
+    const last = el?.querySelector<HTMLElement>("[data-slot='agent-turn']:last-of-type");
+    if (el && last && typeof el.scrollTo === "function") el.scrollTo({ top: Math.max(0, last.offsetTop - 12) });
+  }, [turns.length, lastReply, connected]);
 
   async function connectHarness() {
     if (!selected || !canConnect(selected)) return;
     sendConn({ type: "CONNECT" });
     const err = await post("/runner/start", { agent: selected.id });
     sendConn(err ? { type: "START_FAILED", error: err } : { type: "START_OK" });
-    if (!err) heading.current?.focus();
+    if (!err) heading.current?.focus({ preventScroll: true });
   }
 
   async function disconnectHarness() {
@@ -346,6 +362,12 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
     sendConn({ type: "DISCONNECT" });
   }
 
+  /** The primary action stays focusable and at full opacity; aria-disabled ignores activation here. */
+  function runAction() {
+    if (!actionReady) return;
+    void (copy.action === "disconnect" ? disconnectHarness() : connectHarness());
+  }
+
   async function answer(requestId: unknown, allow: unknown) {
     if (typeof requestId !== "string" || typeof allow !== "boolean") return;
     setAnswerNote(await post("/runner/answer", { requestId, allow }));
@@ -353,6 +375,27 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
 
   const gem =
     online === null ? "topaz" : !online ? "onyx" : connected ? "emerald" : conn.value === "failed" ? "ruby" : "pearl";
+
+  const action = (
+    <Button
+      className="min-h-11 transition-colors aria-disabled:cursor-not-allowed"
+      variant={copy.action === "disconnect" ? "outline" : "default"}
+      aria-disabled={actionReady ? undefined : true}
+      data-agent-confirm={copy.action === "connect" ? `Runs ${spawn}` : undefined}
+      onClick={runAction}
+    >
+      {copy.button}
+    </Button>
+  );
+  const command = (
+    <div className="grid min-w-0 gap-1" data-slot="spawn-preview">
+      <p className="type-eyebrow text-muted-foreground">{COMMAND_LABEL[stage]}</p>
+      <code className={`type-log text-foreground ${stage === "running" ? "truncate" : "break-words"}`} title={spawn}>
+        {spawn}
+      </code>
+      {stage === "before" ? <p className="text-xs text-muted-foreground">{COMMAND_HELPER}</p> : null}
+    </div>
+  );
 
   return (
     <section
@@ -363,80 +406,57 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
       data-connection={online ? conn.value : "idle"}
       data-gem={gem}
     >
-      <div
-        className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto p-4"
-        data-slot="agent-scroll"
-      >
-        <header className="cols-main-auto grid gap-x-2 gap-y-1">
-          <h2 ref={heading} tabIndex={-1} className="type-display flex items-center gap-2 text-2xl outline-none">
-            <span
-              className={`size-2.5 shrink-0 rounded-full bg-gem ${conn.value === "starting" ? "anim-breathe" : ""}`}
-              aria-hidden="true"
-            />
-            <span className="truncate">Local agent</span>
-          </h2>
-          {onClose ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="h-8 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
-              aria-label="Esc, close local agent"
-              onClick={onClose}
-            >
-              <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono text-foreground">
-                Esc
-              </kbd>
-              <XIcon className="size-3.5" aria-hidden="true" />
-            </Button>
-          ) : (
-            <span />
-          )}
-          <p className="col-span-2 text-sm text-muted-foreground" role="status">
-            {online ? copy.status : offlineLine(online)}
-          </p>
-        </header>
-        <ChoiceGroup
-          aria-label="Harness"
-          value={choice}
-          onChoose={(next) => setChoice(next as ConnectKey)}
-          className="grid min-w-0 gap-2"
-        >
-          {CONNECT_CHOICES.map((item) => {
-            const card = cardForChoice(item.key, harnesses, agents);
-            return (
-              <ChoiceItem key={item.key} value={item.key} className="min-h-11" disabled={busy}>
-                <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
-                  <span className="type-ui-label">{item.label}</span>
-                  <span className="text-xs text-muted-foreground">{reachLabel(card)}</span>
-                </span>
-              </ChoiceItem>
-            );
-          })}
-        </ChoiceGroup>
-        {selected && !canConnect(selected) ? <p className="text-sm text-muted-foreground">{selected.reason}</p> : null}
-        <div className="grid gap-1" data-slot="spawn-preview">
-          <p className="type-eyebrow text-muted-foreground">Spawn command</p>
-          <code className="type-log break-words text-foreground">{spawn}</code>
-        </div>
-        <Button
-          className="min-h-11 transition-colors"
-          variant={copy.action === "disconnect" ? "outline" : "default"}
-          disabled={!actionReady}
-          data-agent-confirm={copy.action === "connect" ? `Runs ${spawn}` : undefined}
-          onClick={() => void (copy.action === "disconnect" ? disconnectHarness() : connectHarness())}
-        >
-          {copy.button}
-        </Button>
-        {connected ? (
-          <section className="grid min-w-0 gap-3" aria-label="Conversation" data-slot="agent-thread">
+      <header className="cols-main-auto grid shrink-0 gap-x-2 gap-y-1 p-4 pb-3" data-slot="agent-head">
+        <h2 ref={heading} tabIndex={-1} className="type-display flex items-center gap-2 text-2xl outline-none">
+          <span
+            className={`size-2.5 shrink-0 rounded-full bg-gem ${conn.value === "starting" ? "anim-breathe" : ""}`}
+            aria-hidden="true"
+          />
+          <span className="truncate">Local agent</span>
+        </h2>
+        {onClose ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1.5 rounded-lg px-2 text-xs text-muted-foreground hover:text-foreground"
+            aria-label="Esc, close local agent"
+            onClick={onClose}
+          >
+            <kbd className="text-micro rounded border border-border bg-muted px-1 py-0.5 font-mono text-foreground">
+              Esc
+            </kbd>
+            <XIcon className="size-3.5" aria-hidden="true" />
+          </Button>
+        ) : (
+          <span />
+        )}
+        <p className="col-span-2 text-sm text-muted-foreground" role="status">
+          {online ? copy.status : offlineLine(online)}
+        </p>
+      </header>
+      {connected ? (
+        <>
+          <section
+            ref={thread}
+            className="relative grid min-h-0 min-w-0 flex-1 content-start gap-3 overflow-x-hidden overflow-y-auto border-t border-border/60 px-4 py-3"
+            aria-label="Conversation"
+            data-slot="agent-thread"
+            tabIndex={0}
+          >
             {turns.length ? null : (
-              <p className="text-sm text-muted-foreground">No prompts yet. The reply appears here.</p>
+              <p className="text-sm text-muted-foreground">
+                Nothing sent yet. Write in the box below and the reply streams here.
+              </p>
             )}
             {turns.map((turn) => (
-              <article key={turn.key} className="grid min-w-0 gap-1">
-                {turn.prompt ? <p className="type-strong break-words text-sm text-foreground">{turn.prompt}</p> : null}
+              <article key={turn.key} className="grid min-w-0 gap-1" data-slot="agent-turn">
+                {turn.prompt ? (
+                  <p className="type-strong ms-6 justify-self-end rounded-xl bg-muted px-3 py-2 break-words text-sm text-foreground">
+                    {turn.prompt}
+                  </p>
+                ) : null}
                 {turn.reply ? (
-                  <p className="text-sm break-words whitespace-pre-wrap text-muted-foreground">{turn.reply}</p>
+                  <p className="text-sm break-words whitespace-pre-wrap text-foreground">{turn.reply}</p>
                 ) : null}
                 {turn.working && !turn.reply ? (
                   <p className="text-sm text-muted-foreground" aria-live="polite">
@@ -448,29 +468,76 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
             {asks ? (
               <SurfaceView
                 surface={asks}
-                onAction={(action) => {
-                  if (action.name === "approve") void answer(action.context.requestId, action.context.allow);
+                onAction={(next) => {
+                  if (next.name === "approve") void answer(next.context.requestId, next.context.allow);
                 }}
               />
             ) : null}
             {answerNote ? <p className="text-sm text-muted-foreground">{answerNote}</p> : null}
           </section>
-        ) : null}
-      </div>
+          <div
+            className="cols-main-auto grid shrink-0 items-center gap-3 border-t border-border/60 px-4 py-2"
+            data-slot="agent-session"
+          >
+            {command}
+            {action}
+          </div>
+        </>
+      ) : (
+        <div
+          className="flex min-h-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto px-4 pb-4"
+          data-slot="agent-scroll"
+        >
+          <ChoiceGroup
+            aria-label="Harness"
+            value={choice}
+            onChoose={(next) => {
+              if (!busy) setChoice(next as ConnectKey);
+            }}
+            className="grid min-w-0 gap-2"
+          >
+            {CONNECT_CHOICES.map((item) => {
+              const card = cardForChoice(item.key, harnesses, agents);
+              return (
+                <ChoiceItem
+                  key={item.key}
+                  value={item.key}
+                  className="min-h-11 aria-disabled:cursor-not-allowed"
+                  aria-disabled={busy ? true : undefined}
+                >
+                  <span className="flex min-w-0 flex-1 items-center justify-between gap-2">
+                    <span className="type-ui-label">{item.label}</span>
+                    <span className="text-xs text-muted-foreground">{reachLabel(card)}</span>
+                  </span>
+                </ChoiceItem>
+              );
+            })}
+          </ChoiceGroup>
+          {selected && !canConnect(selected) ? (
+            <p className="text-sm text-muted-foreground">{selected.reason}</p>
+          ) : null}
+          {command}
+          {action}
+        </div>
+      )}
       <div
         className="agent-full-view flex shrink-0 justify-center border-t border-border/60 bg-card px-4 py-1.5"
         data-slot="agent-full-view"
       >
         <Button
           variant="ghost"
-          size="icon"
-          className="size-11"
-          aria-label={full ? (backLabel ?? "Back to the side") : "Full view"}
+          size="sm"
+          className="min-h-11 gap-2 px-3 text-sm"
           aria-pressed={full}
           data-agent-hidden=""
           onClick={() => onFull?.(!full)}
         >
-          {full ? <Minimize2Icon className="size-5" /> : <Maximize2Icon className="size-5" />}
+          {full ? (
+            <Minimize2Icon className="size-4" aria-hidden="true" />
+          ) : (
+            <Maximize2Icon className="size-4" aria-hidden="true" />
+          )}
+          <span>{full ? (backLabel ?? "Back to the side") : "Full view"}</span>
         </Button>
       </div>
     </section>

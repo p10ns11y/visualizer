@@ -164,11 +164,14 @@ describe("agent connect sidebar", () => {
     render(<RunnerPanel handoff="{}" />);
     const code = await screen.findByRole("radio", { name: /Claude Code/ });
     expect(code.textContent).toContain("Only on mac-mini");
-    expect(screen.getByRole("radio", { name: /Claude Agent/ }).textContent).toContain("Ready");
+    expect(screen.getByRole("radio", { name: /Claude Agent/ }).textContent).toContain("Installed");
+    expect(screen.queryByText("Ready")).toBeNull();
     expect(screen.queryByText("Not installed")).toBeNull();
     await user.click(code);
     expect(screen.getByText(/pinned to mac-mini/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Connect" })).toHaveProperty("disabled", true);
+    const connect = screen.getByRole("button", { name: "Connect" });
+    expect(connect).toHaveProperty("disabled", false);
+    expect(connect.getAttribute("aria-disabled")).toBe("true");
   });
 
   it("shows one truthful state: Connected with Disconnect, never Connect or Starting", async () => {
@@ -177,12 +180,14 @@ describe("agent connect sidebar", () => {
     render(<RunnerPanel handoff="{}" />);
     await user.click(await screen.findByRole("button", { name: "Connect" }));
     snapshot(frames, session());
-    expect(await screen.findByText("Connected to Grok. Write in the prompt box to talk to it.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Disconnect" })).toHaveProperty("disabled", false);
+    expect(await screen.findByText("Connected to Grok. Write below to talk to it.")).toBeTruthy();
+    const disconnect = screen.getByRole("button", { name: "Disconnect" });
+    expect(disconnect).toHaveProperty("disabled", false);
+    expect(disconnect.getAttribute("aria-disabled")).toBeNull();
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
     expect(screen.queryByText(/^Starting/)).toBeNull();
     expect(screen.getByText("grok agent stdio")).toBeTruthy();
-    expect(getRunnerLink()).toEqual({ connected: true, label: "Grok" });
+    expect(getRunnerLink()).toEqual({ connected: true, label: "Grok", working: false, ended: false });
   });
 
   it("shows the start error with Try again when the harness does not start", async () => {
@@ -274,12 +279,87 @@ describe("agent connect sidebar", () => {
   });
 });
 
+describe("connected layout and copy", () => {
+  it("labels the command for each stage and explains it before Connect", async () => {
+    const { frames } = serve();
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await screen.findByRole("button", { name: "Connect" });
+    expect(screen.getByText("Command to run")).toBeTruthy();
+    expect(screen.getByText("Runs on this machine when you press Connect.")).toBeTruthy();
+    expect(screen.queryByText(/spawn command/i)).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Connect" }));
+    snapshot(frames, session());
+    expect(await screen.findByText("Running command")).toBeTruthy();
+    expect(screen.queryByText("Runs on this machine when you press Connect.")).toBeNull();
+    snapshot(frames, session({ status: "stopped", thread: "closed" }));
+    expect(await screen.findByText("Last command")).toBeTruthy();
+    expect(getRunnerLink()).toMatchObject({ connected: false, ended: true, label: "Grok" });
+  });
+
+  it("keeps the heading and status above a conversation that replaces the harness list", async () => {
+    const { frames } = serve();
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    snapshot(
+      frames,
+      session({
+        status: "running",
+        prompt: "sketch the bakery menu",
+        messages: [{ id: "m1", text: "Here is a menu." }],
+      }),
+    );
+    const thread = await screen.findByRole("region", { name: "Conversation" });
+    expect(screen.queryByRole("radiogroup", { name: "Harness" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Local agent" })).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe("Connected to Grok. Write below to talk to it.");
+    expect(thread.className).toContain("flex-1");
+    expect(thread.className).toContain("overflow-y-auto");
+    const head = document.querySelector("[data-slot='agent-head']");
+    expect(head?.contains(thread)).toBe(false);
+    expect(thread.textContent).toContain("sketch the bakery menu");
+    expect(thread.textContent).toContain("Here is a menu.");
+    expect(getRunnerLink()).toMatchObject({ connected: true, working: true });
+  });
+
+  it("ignores harness choices while connecting, with aria-disabled instead of disabled", async () => {
+    serve();
+    const fetchMock = vi.fn(async (path: string) =>
+      path === "/runner/start"
+        ? new Promise(() => undefined)
+        : { ok: true, json: async () => ({ agents: ["claude", "grok", "gemini"], harnesses: cards }) },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(<RunnerPanel handoff="{}" />);
+    await user.click(await screen.findByRole("button", { name: "Connect" }));
+    const gemini = await screen.findByRole("radio", { name: /Gemini/ });
+    expect(gemini.getAttribute("aria-disabled")).toBe("true");
+    expect(gemini).toHaveProperty("disabled", false);
+    await user.click(gemini);
+    expect(screen.getByText("grok agent stdio")).toBeTruthy();
+    const busy = screen.getByRole("button", { name: "Connecting…" });
+    expect(busy.getAttribute("aria-disabled")).toBe("true");
+    await user.click(busy);
+    expect(fetchMock.mock.calls.filter(([path]) => path === "/runner/start")).toHaveLength(1);
+  });
+
+  it("names the footer control in text: Full view, or the back label when full", async () => {
+    serve();
+    const { rerender } = render(<RunnerPanel handoff="{}" />);
+    expect((await screen.findByRole("button", { name: "Full view" })).textContent).toContain("Full view");
+    rerender(<RunnerPanel handoff="{}" full backLabel="Back to the board" />);
+    expect(screen.getByRole("button", { name: "Back to the board" }).textContent).toContain("Back to the board");
+  });
+});
+
 describe("harness labels", () => {
   it("names the real blocker for every reach", () => {
     expect(CONNECT_CHOICES.map((choice) => choice.label)).toEqual(["Grok", "Claude Code", "Claude Agent", "Gemini"]);
     const card = (reach: ConnectCard["reach"]): ConnectCard => ({ id: "grok-4-7", label: "Grok", reason: "", reach });
-    expect(reachLabel(card("installed"))).toBe("Ready");
-    expect(reachLabel(card("live"))).toBe("Ready");
+    expect(reachLabel(card("installed"))).toBe("Installed");
+    expect(reachLabel(card("live"))).toBe("Installed");
     expect(reachLabel(card("signed-out"))).toBe("Not signed in");
     expect(reachLabel(card("elsewhere"))).toBe("Only on mac-mini");
     expect(reachLabel(card("missing"))).toBe("Not installed");

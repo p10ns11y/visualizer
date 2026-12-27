@@ -25,7 +25,7 @@ First `pnpm dev` or `visualizer start` creates the machine folder `~/.visualizer
 
 ## Supported Harnesses
 
-Open the **Agent** panel on Surface 2, pick a harness, read the spawn command, then press **Connect**:
+Open the **Agent** panel on Surface 2, pick a harness, read the command to run, then press **Connect**:
 
 | Harness      | Spawn command                                          | Needs on `PATH` | Notes                                                               |
 | :----------- | :----------------------------------------------------- | :-------------- | :------------------------------------------------------------------ |
@@ -34,7 +34,7 @@ Open the **Agent** panel on Surface 2, pick a harness, read the spawn command, t
 | Claude Code  | same as Claude Agent                                   | `npx`, `claude` | Same install and adapter. Pinned to `VISUALIZER_MACHINE=mac-mini`.  |
 | Gemini       | `npx -y @google/gemini-cli@0.74.0 --acp`               | `npx`, `gemini` | Local Gemini sign-in or API key.                                    |
 
-`GET /runner/agents` is a PATH check only and never starts an ACP process or a sign-in probe. Each harness checks the program its spawn command runs, then the CLI whose sign-in it reuses, so harnesses that share a spawn command always agree. Labels: `Ready`, `Not installed` (the reason names the missing command), and `Only on mac-mini` for Claude Code on another machine (the alias is trimmed and lowercased). The **Spawn command** line shows the exact executable and flags, nothing else.
+`GET /runner/agents` is a PATH check only and never starts an ACP process or a sign-in probe. Each harness checks the program its spawn command runs, then the CLI whose sign-in it reuses, so harnesses that share a spawn command always agree. Labels: `Installed` (installed or live), `Not installed` (the reason names the missing command), and `Only on mac-mini` for Claude Code on another machine (the alias is trimmed and lowercased); a blocked harness keeps its reason line. The command line shows the exact executable and flags, nothing else. Its label follows the stage: **Command to run** with the helper “Runs on this machine when you press Connect.”, **Running command** while connected, **Last command** once the session ended.
 
 ```mermaid
 stateDiagram-v2
@@ -50,7 +50,20 @@ stateDiagram-v2
   failed --> connected: live session snapshot
 ```
 
-`harnessConnectionMachine` owns this one state. The status line and the single button come from one table: `Not connected.` + **Connect**, `Connecting to Grok.` + **Connecting…**, `Connected to Grok.` + **Disconnect**, or the start error + **Try again**. A session counts as connected while it is idle, working, or its thread is still open for follow-ups.
+`harnessConnectionMachine` owns this one state. The status line and the single button come from one table: `Not connected.` + **Connect**, `Connecting to Grok.` + **Connecting…**, `Connected to Grok. Write below to talk to it.` + **Disconnect**, `The Grok session ended. Connect again to keep going.` + **Connect**, or the start error + **Try again**. A session counts as connected while it is idle, working, or its thread is still open for follow-ups. Harness rows and the button use `aria-disabled` (full opacity, still focusable) and ignore activation while it is set.
+
+```mermaid
+flowchart TB
+  subgraph choose["Not connected"]
+    H1["Local agent + status"] --> L["Harness list + reach labels"] --> C1["Command to run + helper"] --> B1["Connect"]
+  end
+  subgraph live["Connected"]
+    H2["Local agent + status (fixed)"] --> T["Conversation: prompt, streamed reply, approvals<br/>fills the drawer, scrolls inside"] --> C2["Running command · Disconnect"]
+  end
+  choose -->|Connect| live
+```
+
+The footer button reads **Full view**, or the back label when full, and is hidden under `768 px`.
 
 Production serves only the real harnesses `grok`, `gemini`, and `claude`. Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in. The retired `/runner/workspace/target` folder-picker routes return 404, including after Connect, so a client cannot switch the shown folder away from the folder bound when the runner started.
 
@@ -62,11 +75,12 @@ flowchart LR
   RULES -->|yes| BOARD["Runs on the board"]
   RULES -->|"no, and connected"| PROMPT["POST /runner/prompt"]
   RULES -->|"no, not connected"| BOARD
+  RULES -->|"no, session ended"| HOLD["Kept in the dock<br/>connect again"]
   PROMPT --> ACP["Same ACP session<br/>session/prompt"]
   ACP --> PANEL["Local agent panel<br/>prompt, streamed reply, approvals"]
 ```
 
-Rules run first: a board command, an explicit `note`, or sheet-routed text stays on the board. Other text goes to the connected session, the Agent drawer opens, and the reply streams under the prompt. Each later prompt is a follow-up on the same `sessionId`. If the agent is still working, the dock keeps the text and says so. If the session ended, the text becomes a note and the dock says why. Pending permission requests show **Allow** / **Decline** in the panel. Board pictures are not attached to dock prompts yet.
+Rules run first: a board command, an explicit `note`, or sheet-routed text stays on the board. Other text goes to the connected session, the Agent drawer opens, and the reply streams under the prompt. Each later prompt is a follow-up on the same `sessionId`. While connected, the placeholder reads “Write to Grok…” (“To Grok…” under `390 px`) with a muted “→ Grok” chip. While the harness works, the send button becomes **Stop** and posts `POST /runner/stop`. If the agent is still working, the dock keeps the text and says so. If the session ended, the dock keeps the text in the box and asks you to connect again; only a second Enter adds it as a note. The dock never calls `/runner/start`, and neither does the voice dock's LLM layer: a failed prompt returns its error. Board pictures (png, jpeg, gif, webp, at most 8) go with the prompt; anything else gets “Only pictures go to the agent.” Pending permission requests show **Allow** / **Decline** in the panel.
 
 ![Connected Local agent panel with a dock prompt and its streamed reply](screenshots/agent-prompt-light-1280.png)
 
@@ -78,7 +92,7 @@ The tie-break is off unless `VISUALIZER_TIEBREAK_URL` is set to an `http:` or `h
 
 All harnesses run inside a scratch folder under the system temp directory, never in this checkout. When verification runs, the runner captures `1280 × 800` screenshots into `.visualizer-runs/` (gitignored).
 
-![Agent connect sidebar with Grok, Claude Code, Claude Agent, Gemini, the spawn command, and Connect](screenshots/agent-connect-light-1280.png)
+![Agent connect sidebar with Grok, Claude Code, Claude Agent, Gemini, the command to run, and Connect](screenshots/agent-connect-light-1280.png)
 
 ## Session Lifecycle & Follow-Ups
 

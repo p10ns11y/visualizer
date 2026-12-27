@@ -1,5 +1,5 @@
 import { applyAttach, applyPrompt, type Snapshot, type Surface } from "@p10ns11y/sdk";
-import { ArrowUpIcon, MicIcon, PlusIcon, UploadIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, MicIcon, PlusIcon, SquareIcon, UploadIcon, XIcon } from "lucide-react";
 import {
   useEffect,
   useMemo,
@@ -12,11 +12,14 @@ import { createPortal } from "react-dom";
 import { SurfaceView } from "@/features/runner/SurfaceView";
 import { VoiceDock } from "@/features/voice/VoiceDock";
 import {
+  ONLY_PICTURES,
+  agentPictures,
   decisionSurfaceOf,
   dispatchToLocalLlm,
   dockRoute,
   evaluateDecision,
   promptConnectedAgent,
+  stopConnectedAgent,
 } from "@/lib/layer-router";
 import { useMedia, useNarrow } from "@/lib/media";
 import { publishRunnerLink, revealAgent, useRunnerLink } from "@/lib/runner-link";
@@ -202,35 +205,62 @@ export function BoardDock({
   }
 
   const routeFor = (t: string) =>
-    dockRoute(t, { connected: runnerLink.connected, command: voice.recognises(t), routed: Boolean(routeOf(t)) });
+    dockRoute(t, {
+      connected: runnerLink.connected,
+      ended: runnerLink.ended,
+      command: voice.recognises(t),
+      routed: Boolean(routeOf(t)),
+    });
+  const agentName = runnerLink.label || "the agent";
+  /** Puts the text back. The box clears itself right after a send, so restore after that runs. */
+  const keepDraft = (t: string) => {
+    queueMicrotask(() => {
+      box.setValue([t]);
+      setDraft(t);
+    });
+  };
+  /** The session ended: keep the text in the box, say so, and let the next Enter add it as a note. */
+  const holdForReconnect = (t: string, name: string) => {
+    keepDraft(t);
+    publishRunnerLink({ connected: false, label: "" });
+    setStatus(`The ${name} session ended. Connect again in the Local agent panel, or press Enter to add it as a note.`);
+  };
   const askAgent = async (t: string) => {
-    const name = runnerLink.label || "the agent";
+    const name = agentName;
+    const { images, skipped } = agentPictures(state);
+    const extra = skipped ? ` ${ONLY_PICTURES}` : "";
     setStatus(`Sending to ${name}.`);
     if (board.panel !== "agent") board.openAgent();
     revealAgent();
-    const res = await promptConnectedAgent(t);
+    const res = await promptConnectedAgent(t, images);
     if (res.kind === "sent") {
-      setStatus(`Sent to ${name}. The reply streams in the Local agent panel.`);
+      const pics = images.length ? ` with ${images.length === 1 ? "1 picture" : `${images.length} pictures`}` : "";
+      setStatus(`Sent to ${name}${pics}. The reply streams in the Local agent panel.${extra}`);
       return;
     }
     if (res.kind === "busy") {
       setStatus(res.message);
-      box.setValue([t]);
-      setDraft(t);
+      keepDraft(t);
       return;
     }
-    publishRunnerLink({ connected: false, label: "" });
-    voice.send(t);
-    setStatus(`${res.message} Added it as a note instead.`);
+    holdForReconnect(t, name);
+  };
+  const stopAgent = async () => {
+    const name = agentName;
+    setStatus(`Stopping ${name}.`);
+    const err = await stopConnectedAgent();
+    setStatus(err || `Stopped ${name}.`);
   };
   /** Rules first: commands and notes stay on the board; free text goes to the connected harness. */
   const sendText = (t: string) => {
-    if (routeFor(t) === "agent") void askAgent(t.trim());
+    const route = routeFor(t);
+    if (route === "agent") void askAgent(t.trim());
+    else if (route === "ended") holdForReconnect(t, agentName);
     else voice.send(t);
   };
   const sendDraft = (t: string) => {
-    sendText(t);
     setDraft("");
+    sendText(t);
   };
   const routeThroughLayer = async (text: string, layer: RouteLayer) => {
     const clean = text.trim();
@@ -247,9 +277,10 @@ export function BoardDock({
     setPendingDecisionText("");
     setAllowHint("");
     if (layer === "llm") {
-      setStatus("Sending to local ACP agent…");
-      const res = await dispatchToLocalLlm(clean);
-      setStatus(res.message);
+      setStatus("Sending to the connected agent…");
+      const { images, skipped } = agentPictures(state);
+      const res = await dispatchToLocalLlm(clean, images);
+      setStatus(res.ok && skipped ? `${res.message} ${ONLY_PICTURES}` : res.message);
       return;
     }
     if (studio) {
@@ -293,6 +324,8 @@ export function BoardDock({
   const typed = draft.trim().toLowerCase();
   const trimmed = draft.trim();
   const routed = routeOf(trimmed);
+  const linked = !studio && runnerLink.connected;
+  const stoppable = linked && runnerLink.working;
 
   return (
     <form
@@ -434,6 +467,16 @@ export function BoardDock({
         >
           {addOpen ? <XIcon /> : <PlusIcon />}
         </Button>
+        {linked ? (
+          <span
+            className="inline-flex max-w-24 shrink-0 items-center gap-1 truncate rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
+            data-name="dock-target"
+          >
+            <span aria-hidden="true">→</span>
+            <span className="sr-only">Writing to</span>
+            <span className="truncate">{runnerLink.label}</span>
+          </span>
+        ) : null}
         {studio ? (
           <Textarea
             className="field-sizing-content max-h-40 min-h-8 flex-1 resize-none border-0 bg-transparent px-1 py-1.5 text-base leading-5 shadow-none outline-none focus-visible:ring-0 md:text-base dark:bg-transparent"
@@ -449,11 +492,15 @@ export function BoardDock({
             controller={box}
             commands={commands}
             placeholder={
-              compact
-                ? "Note or /command"
-                : narrow
-                  ? "Write a note or /command"
-                  : "Write a note, or type / for commands"
+              linked
+                ? compact
+                  ? `To ${runnerLink.label}…`
+                  : `Write to ${runnerLink.label}…`
+                : compact
+                  ? "Note or /command"
+                  : narrow
+                    ? "Write a note or /command"
+                    : "Write a note, or type / for commands"
             }
             onText={setDraft}
             onSend={sendDraft}
@@ -478,10 +525,11 @@ export function BoardDock({
           <Button
             size="icon"
             type="button"
-            aria-label={studio ? "Continue" : "Send"}
-            onClick={studio ? () => onAdvance(state.text) : submitDraft}
+            aria-label={studio ? "Continue" : stoppable ? `Stop ${runnerLink.label}` : "Send"}
+            data-dock-action={stoppable ? "stop" : "send"}
+            onClick={studio ? () => onAdvance(state.text) : stoppable ? () => void stopAgent() : submitDraft}
           >
-            <ArrowUpIcon />
+            {stoppable ? <SquareIcon className="fill-current" /> : <ArrowUpIcon />}
           </Button>
         </div>
       </div>
@@ -489,11 +537,13 @@ export function BoardDock({
         <p className="px-1 text-xs text-muted-foreground" data-name="dock-hint">
           {routeFor(trimmed) === "agent"
             ? `Enter sends this to ${runnerLink.label || "the connected agent"}.`
-            : /^note to (app|system|connections)\b/i.test(trimmed)
-              ? `Enter adds this as a note on ${sheetLabel(trimmed.split(/\s+/)[2]?.toLowerCase() ?? "app")}.`
-              : voice.recognises(trimmed)
-                ? "Enter runs this."
-                : `Enter adds this as a note on ${routed ? sheetLabel(routed.sheet) : sheetName(state)}.`}
+            : routeFor(trimmed) === "ended"
+              ? `The ${agentName} session ended. Connect again to send this.`
+              : /^note to (app|system|connections)\b/i.test(trimmed)
+                ? `Enter adds this as a note on ${sheetLabel(trimmed.split(/\s+/)[2]?.toLowerCase() ?? "app")}.`
+                : voice.recognises(trimmed)
+                  ? "Enter runs this."
+                  : `Enter adds this as a note on ${routed ? sheetLabel(routed.sheet) : sheetName(state)}.`}
         </p>
       ) : null}
       <p

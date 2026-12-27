@@ -345,7 +345,7 @@ describe("runner panel", () => {
       data: JSON.stringify(state({ agent: "grok", label: "Grok", session: { ...ran("finished"), thread: "open" } })),
     });
     frames[0]?.onmessage?.({ data: JSON.stringify({ type: "RUN_FINISHED", threadId: "grok-1", runId: "r" }) });
-    expect(await screen.findByText("Connected to Grok. Write in the prompt box to talk to it.")).toBeTruthy();
+    expect(await screen.findByText("Connected to Grok. Write below to talk to it.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Connect" })).toBeNull();
     act(() => {
       frames[0]?.onmessage?.({
@@ -354,7 +354,8 @@ describe("runner panel", () => {
         ),
       });
     });
-    expect(await screen.findByText("Not connected.")).toBeTruthy();
+    expect(await screen.findByText("The Grok session ended. Connect again to keep going.")).toBeTruthy();
+    expect(screen.getByText("Last command")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Run again" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Send the handoff" })).toBeNull();

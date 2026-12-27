@@ -39,7 +39,7 @@ export function reachLabel(card: ConnectCard | undefined): string {
   switch (card?.reach) {
     case "live":
     case "installed":
-      return "Ready";
+      return "Installed";
     case "signed-out":
       return "Not signed in";
     case "elsewhere":
@@ -56,22 +56,35 @@ export type ConnectCopy = {
 };
 
 /** Status line and primary button for each connection state. Both come from this one table. */
-export function connectCopy(state: ConnectionState, label: string, error = ""): ConnectCopy {
+export function connectCopy(state: ConnectionState, label: string, error = "", ended = false): ConnectCopy {
   switch (state) {
     case "starting":
       return { status: `Connecting to ${label}.`, button: "Connecting…", action: "none" };
     case "connected":
       return {
-        status: `Connected to ${label}. Write in the prompt box to talk to it.`,
+        status: `Connected to ${label}. Write below to talk to it.`,
         button: "Disconnect",
         action: "disconnect",
       };
     case "failed":
       return { status: error || `${label} did not connect.`, button: "Try again", action: "connect" };
     default:
-      return { status: "Not connected.", button: "Connect", action: "connect" };
+      return ended
+        ? { status: `The ${label} session ended. Connect again to keep going.`, button: "Connect", action: "connect" }
+        : { status: "Not connected.", button: "Connect", action: "connect" };
   }
 }
+
+export type CommandStage = "before" | "running" | "ended";
+
+/** The eyebrow over the command line: what it is now, never a generic "spawn" label. */
+export const COMMAND_LABEL: Record<CommandStage, string> = {
+  before: "Command to run",
+  running: "Running command",
+  ended: "Last command",
+};
+
+export const COMMAND_HELPER = "Runs on this machine when you press Connect.";
 
 export function choiceForAgent(agent: string | undefined): ConnectKey | undefined {
   if (!agent) return undefined;
