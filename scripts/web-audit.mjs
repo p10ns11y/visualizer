@@ -419,8 +419,8 @@ async function runLighthouse(url, port, outDir, formFactor) {
   );
   if (!result || !result.lhr) throw new Error("Lighthouse returned no report for " + formFactor);
   const reports = Array.isArray(result.report) ? result.report : [result.report, JSON.stringify(result.lhr)];
-  writeFileSync(path.join(outDir, "lighthouse-" + formFactor + ".html"), reports[0]);
-  writeFileSync(path.join(outDir, "lighthouse-" + formFactor + ".json"), reports[1]);
+  writeFileSync(path.join(outDir, "lighthouse." + formFactor + ".html"), reports[0]);
+  writeFileSync(path.join(outDir, "lighthouse." + formFactor + ".json"), reports[1]);
   const lhr = result.lhr;
   return {
     formFactor,
@@ -792,10 +792,10 @@ function summaryMarkdown(input) {
     "memory-leak-report.json",
     "baseline.heapsnapshot",
     "post-cycles.heapsnapshot",
-    "lighthouse-desktop.html",
-    "lighthouse-desktop.json",
-    "lighthouse-mobile.html",
-    "lighthouse-mobile.json",
+    "lighthouse.desktop.html",
+    "lighthouse.desktop.json",
+    "lighthouse.mobile.html",
+    "lighthouse.mobile.json",
     "trace.json",
     "profile.cpuprofile",
     "coverage.json",
