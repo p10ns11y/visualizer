@@ -2,7 +2,9 @@ import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { RunnerPanel } from "./RunnerPanel";
-import { getRunnerLink, publishRunnerLink } from "@/lib/runner-link";
+import { BoardDock } from "@/features/board/BoardDock";
+import { makeBoard } from "@/features/board/test-board";
+import { forgetRunnerLink, getRunnerLink } from "@/lib/runner-link";
 import { CONNECT_CHOICES, reachLabel, type ConnectCard } from "./harnessConnect";
 
 const cards = [
@@ -74,7 +76,7 @@ function serve(start: { ok: boolean; error?: string } = { ok: true }) {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  publishRunnerLink({ connected: false, label: "" });
+  forgetRunnerLink();
 });
 
 const session = (extra: Record<string, unknown> = {}) => ({
@@ -365,4 +367,51 @@ describe("harness labels", () => {
     expect(reachLabel(card("missing"))).toBe("Not installed");
     expect(reachLabel(undefined)).toBe("Not installed");
   });
+});
+
+describe("closing and reopening Local agent after the session ended", () => {
+  // Regression: a remounted panel first published "not connected" (online unknown, no session yet),
+  // which wiped the ended flag, so the dock stored the next free text as a board note.
+  for (const reopened of ["before the snapshot", "with the ended session", "with no session"] as const) {
+    it(`keeps holding dock text ${reopened}`, async () => {
+      const { frames, fetchMock } = serve();
+      const user = userEvent.setup();
+      const board = makeBoard();
+      const view = (open: boolean) => (
+        <>
+          <BoardDock board={board} studio={false} onAdvance={vi.fn()} />
+          {open ? <RunnerPanel handoff="{}" /> : null}
+        </>
+      );
+      const { rerender } = render(view(true));
+      await user.click(await screen.findByRole("button", { name: "Connect" }));
+      snapshot(frames, session());
+      await screen.findByRole("button", { name: "Disconnect" });
+      snapshot(frames, session({ status: "stopped", thread: "closed" }));
+      await screen.findByText("Last command");
+      expect(getRunnerLink()).toMatchObject({ connected: false, ended: true, label: "Grok" });
+
+      rerender(view(false));
+      rerender(view(true));
+      if (reopened !== "before the snapshot") {
+        await screen.findByRole("button", { name: "Connect" });
+        snapshot(
+          frames,
+          reopened === "with the ended session" ? session({ status: "stopped", thread: "closed" }) : undefined,
+        );
+      }
+      expect(getRunnerLink()).toMatchObject({ connected: false, ended: true });
+
+      const box = screen.getByRole("textbox", { name: "Tell the board" });
+      await user.click(box);
+      await user.keyboard("one more change{Enter}");
+      await waitFor(() => expect(box.textContent).toContain("one more change"));
+      // A second Enter still holds it: only Connect, or an explicit "note …", leaves the dock.
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(box.textContent).toContain("one more change"));
+      expect(board.voice.send).not.toHaveBeenCalled();
+      expect(fetchMock.mock.calls.some(([path]) => path === "/runner/prompt")).toBe(false);
+      expect(getRunnerLink().ended).toBe(true);
+    });
+  }
 });

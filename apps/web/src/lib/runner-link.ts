@@ -1,30 +1,18 @@
 import { useSyncExternalStore } from "react";
+import { RUNNER_LINK_OFF, nextRunnerLink, type RunnerLink, type RunnerLinkInput } from "./runner-link-state";
+
+export type { RunnerLink } from "./runner-link-state";
 
 /**
- * Whether a local ACP harness is connected, shared between the Local agent panel (which owns the
- * connection) and the prompt dock (which routes free text to it). The panel can unmount while the
- * runner keeps the session, so the last published value stays until the panel or a failed prompt
- * replaces it.
+ * The link is shared between the Local agent panel (which owns the connection) and the prompt dock
+ * (which routes free text to it). The panel can unmount while the runner keeps the session, so the
+ * last published value stays until the panel or a failed prompt replaces it.
  */
-export type RunnerLink = {
-  connected: boolean;
-  label: string;
-  /** The connected harness is working on a prompt, so the dock offers Stop. */
-  working: boolean;
-  /** A connected session ended without Disconnect. The dock keeps free text and asks to connect again. */
-  ended: boolean;
-};
-
-const OFF: RunnerLink = { connected: false, label: "", working: false, ended: false };
-let current: RunnerLink = OFF;
+let current: RunnerLink = RUNNER_LINK_OFF;
 const listeners = new Set<() => void>();
 
-export function publishRunnerLink(input: Partial<RunnerLink> & { connected: boolean; label: string }): void {
-  const next: RunnerLink = input.connected
-    ? { connected: true, label: input.label, working: Boolean(input.working), ended: false }
-    : input.ended
-      ? { connected: false, label: input.label, working: false, ended: true }
-      : OFF;
+export function publishRunnerLink(input: RunnerLinkInput): void {
+  const next = nextRunnerLink(current, input);
   if (
     next.connected === current.connected &&
     next.label === current.label &&
@@ -59,4 +47,11 @@ export function revealAgent(): void {
 export function onAgentReveal(listener: () => void): () => void {
   revealListeners.add(listener);
   return () => revealListeners.delete(listener);
+}
+
+/** Drops every link value, including an ended session. Tests reset with it between cases. */
+export function forgetRunnerLink(): void {
+  if (current === RUNNER_LINK_OFF) return;
+  current = RUNNER_LINK_OFF;
+  for (const listener of listeners) listener();
 }

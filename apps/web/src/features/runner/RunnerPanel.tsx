@@ -10,6 +10,7 @@ import { Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useMachineActor } from "@/lib/actor";
 import { setRunnerSessionActive } from "@/lib/agent-bridge";
+import { useMedia } from "@/lib/media";
 import { publishRunnerLink } from "@/lib/runner-link";
 import { Button, ChoiceGroup, ChoiceItem } from "@/ui";
 import {
@@ -248,6 +249,8 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
   const [answerNote, setAnswerNote] = useState("");
   const [conn, setConn] = useState<{ value: ConnectionState; error: string }>({ value: "idle", error: "" });
   const heading = useRef<HTMLHeadingElement>(null);
+  // Below 390 px the approval card takes the catalog's compact (mobile) variant, so it fits beside the dock.
+  const compact = useMedia("(max-width: 389px)");
   const panel = useMachineActor(runnerPanelMachine);
   const link = useMachineActor(harnessConnectionMachine);
   const sendConn = (event: Parameters<typeof link.current.send>[0]) => {
@@ -336,13 +339,23 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
     publishRunnerLink({ connected: Boolean(online && connected), label, working, ended });
   }, [online, connected, label, working, ended]);
 
-  // Keep the latest prompt at the top of the conversation, so its reply reads below it even when
-  // approvals or tool steps follow.
+  // Keep the latest prompt at the top of the conversation, so its reply reads below it. A pending
+  // approval wins: scroll just far enough that the whole card, Allow and Decline included, is in view.
+  const pendingAsk = asks?.nodes.find((n) => n.component === "Approval")?.id ?? "";
   useEffect(() => {
     const el = thread.current;
-    const last = el?.querySelector<HTMLElement>("[data-slot='agent-turn']:last-of-type");
-    if (el && last && typeof el.scrollTo === "function") el.scrollTo({ top: Math.max(0, last.offsetTop - 12) });
-  }, [turns.length, lastReply, connected]);
+    if (!el || typeof el.scrollTo !== "function") return;
+    const box = el.getBoundingClientRect();
+    const offset = (node: Element) => node.getBoundingClientRect().top - box.top + el.scrollTop;
+    const last = el.querySelector<HTMLElement>("[data-slot='agent-turn']:last-of-type");
+    const card = pendingAsk ? el.querySelector<HTMLElement>("fieldset") : null;
+    let top = last ? offset(last) - 12 : 0;
+    if (card) {
+      const cardTop = offset(card);
+      top = Math.min(cardTop - 12, Math.max(top, cardTop + card.offsetHeight + 12 - el.clientHeight));
+    }
+    el.scrollTo({ top: Math.max(0, top) });
+  }, [turns.length, lastReply, connected, pendingAsk, compact]);
 
   async function connectHarness() {
     if (!selected || !canConnect(selected)) return;
@@ -468,6 +481,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
             {asks ? (
               <SurfaceView
                 surface={asks}
+                deviceRole={compact ? "mobile" : undefined}
                 onAction={(next) => {
                   if (next.name === "approve") void answer(next.context.requestId, next.context.allow);
                 }}

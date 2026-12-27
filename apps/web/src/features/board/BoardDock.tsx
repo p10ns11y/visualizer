@@ -40,6 +40,9 @@ import {
 import { BoardBox, boxText, commandToken, routeOf, sheetLabel, type BoardCommand } from "./BoardBox";
 import type { BoardState } from "./index";
 
+/** What to do with held text after the connected session ended. */
+export const ENDED_NEXT = 'Connect again in the Local agent panel, or start with "note" to keep it on the board.';
+
 const accepted = (f: File) => /\.(md|json|pdf)$/i.test(f.name) || /^(text|image|audio)\//.test(f.type);
 
 export function promptFromDecisionSurface(surface: Surface): string {
@@ -219,11 +222,14 @@ export function BoardDock({
       setDraft(t);
     });
   };
-  /** The session ended: keep the text in the box, say so, and let the next Enter add it as a note. */
+  /**
+   * The session ended: keep the text in the box and say so. Free text never falls back to a board
+   * note here, however often Enter is pressed; Connect again, or start it with "note" to keep it.
+   */
   const holdForReconnect = (t: string, name: string) => {
     keepDraft(t);
-    publishRunnerLink({ connected: false, label: "" });
-    setStatus(`The ${name} session ended. Connect again in the Local agent panel, or press Enter to add it as a note.`);
+    publishRunnerLink({ connected: false, label: runnerLink.label, ended: true });
+    setStatus(`The ${name} session ended. ${ENDED_NEXT}`);
   };
   const askAgent = async (t: string) => {
     const name = agentName;
@@ -338,7 +344,8 @@ export function BoardDock({
         addFiles(e.dataTransfer.files);
       }}
     >
-      {!studio && !voice.pending ? (
+      {/* Below 390 px, while the harness works (Stop shows), the board chips give their row to the conversation. */}
+      {!studio && !voice.pending && !(compact && stoppable) ? (
         <fieldset
           className="flex min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 empty:hidden lg:flex-wrap lg:overflow-visible lg:pb-0"
           aria-label="Suggestions"

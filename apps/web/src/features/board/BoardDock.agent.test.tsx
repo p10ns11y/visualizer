@@ -3,8 +3,8 @@ import userEvent from "@testing-library/user-event";
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { agentPictures, dispatchToLocalLlm, dockRoute } from "@/lib/layer-router";
-import { onAgentReveal, publishRunnerLink } from "@/lib/runner-link";
-import { BoardDock } from "./BoardDock";
+import { forgetRunnerLink, onAgentReveal, publishRunnerLink } from "@/lib/runner-link";
+import { BoardDock, ENDED_NEXT } from "./BoardDock";
 import { makeBoard } from "./test-board";
 
 type Call = [string, RequestInit | undefined];
@@ -44,7 +44,7 @@ const dockBox = () => screen.getByRole("textbox", { name: "Tell the board" });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
-  publishRunnerLink({ connected: false, label: "" });
+  forgetRunnerLink();
   localStorage.clear();
 });
 
@@ -118,18 +118,16 @@ describe("prompt dock to the connected ACP session", () => {
     await waitFor(() => expect(dockBox().textContent).toContain("first idea"));
 
     await userEvent.setup().keyboard("{Enter}");
-    await waitFor(() =>
-      expect(board.setStatus).toHaveBeenCalledWith(
-        "The Grok session ended. Connect again in the Local agent panel, or press Enter to add it as a note.",
-      ),
-    );
+    await waitFor(() => expect(board.setStatus).toHaveBeenCalledWith(`The Grok session ended. ${ENDED_NEXT}`));
     await waitFor(() => expect(dockBox().textContent).toContain("first idea"));
     expect(board.voice.send).not.toHaveBeenCalled();
     expect(started(fetchMock)).toBe(false);
 
-    // Only a second, explicit Enter turns the held text into a note.
+    // A second Enter still holds it: free text never falls back to a board note once the session ended.
     await userEvent.setup().keyboard("{Enter}");
-    await waitFor(() => expect(board.voice.send).toHaveBeenCalledWith("first idea"));
+    await waitFor(() => expect(dockBox().textContent).toContain("first idea"));
+    expect(board.voice.send).not.toHaveBeenCalled();
+    expect(prompts(fetchMock)).toEqual(["first idea", "first idea"]);
     expect(started(fetchMock)).toBe(false);
   });
 
@@ -139,11 +137,7 @@ describe("prompt dock to the connected ACP session", () => {
     const board = makeBoard();
     render(<BoardDock board={board} studio={false} onAdvance={vi.fn()} />);
     await typeAndSend("one more change");
-    await waitFor(() =>
-      expect(board.setStatus).toHaveBeenCalledWith(
-        "The Grok session ended. Connect again in the Local agent panel, or press Enter to add it as a note.",
-      ),
-    );
+    await waitFor(() => expect(board.setStatus).toHaveBeenCalledWith(`The Grok session ended. ${ENDED_NEXT}`));
     await waitFor(() => expect(dockBox().textContent).toContain("one more change"));
     expect(board.voice.send).not.toHaveBeenCalled();
     expect(fetchMock).not.toHaveBeenCalled();
@@ -211,7 +205,7 @@ describe("prompt dock to the connected ACP session", () => {
       await waitFor(() => expect(prompts(fetchMock)).toEqual(["do the thing"]));
       expect(started(fetchMock)).toBe(false);
       cleanup();
-      publishRunnerLink({ connected: false, label: "" });
+      forgetRunnerLink();
     }
   });
 });

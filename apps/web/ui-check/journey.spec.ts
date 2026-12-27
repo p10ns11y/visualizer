@@ -529,17 +529,68 @@ for (const viewport of [
   });
 }
 
-// Opt-in doc screenshots of the Local agent panel: choose, then connected with a dock prompt and its reply.
+/** Proves an element sits fully inside the viewport and is the top hit at its centre, so no ancestor clips or covers it. */
+async function expectUnclipped(page: Page, target: Locator, label: string) {
+  await expect(target, label).toBeVisible();
+  const box = await target.boundingBox();
+  const size = page.viewportSize();
+  expect(box, `${label} box`).not.toBeNull();
+  if (!box || !size) return;
+  expect(box.x, `${label} left`).toBeGreaterThanOrEqual(0);
+  expect(box.y, `${label} top`).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width, `${label} right`).toBeLessThanOrEqual(size.width + 0.5);
+  expect(box.y + box.height, `${label} bottom`).toBeLessThanOrEqual(size.height + 0.5);
+  expect(box.width, `${label} touch width`).toBeGreaterThanOrEqual(44);
+  expect(box.height, `${label} touch height`).toBeGreaterThanOrEqual(44);
+  const hit = await target.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const [cx, cy] = [r.left + r.width / 2, r.top + r.height / 2];
+    // Edge midpoints, not corners: hit testing follows the rounded border.
+    const points = [
+      [cx, cy],
+      [cx, r.top + 3],
+      [cx, r.bottom - 3],
+      [r.left + 3, cy],
+      [r.right - 3, cy],
+    ];
+    return points
+      .filter(([x, y]) => {
+        const top = document.elementFromPoint(x, y);
+        return !(top && (top === el || el.contains(top)));
+      })
+      .map(
+        ([x, y]) =>
+          `${Math.round(x)},${Math.round(y)} hits ${document.elementFromPoint(x, y)?.outerHTML.slice(0, 120)}`,
+      );
+  });
+  expect(hit, `${label} is not clipped or covered`).toEqual([]);
+}
+
+/** One viewport, no page scroll in either axis. */
+async function expectSingleViewport(page: Page, label: string) {
+  const fit = await page.evaluate(() => {
+    const root = document.scrollingElement ?? document.documentElement;
+    return {
+      x: root.scrollWidth - window.innerWidth,
+      y: root.scrollHeight - window.innerHeight,
+    };
+  });
+  expect(fit.x, `${label} horizontal scroll`).toBeLessThanOrEqual(0);
+  expect(fit.y, `${label} page scroll`).toBeLessThanOrEqual(0);
+}
+
+// The Local agent panel at every supported width and theme: Connect before, then connected with a
+// dock prompt, a pending approval card, and the dock. Allow and Decline stay unclipped and tappable.
+// Set UI_SCREENSHOTS to a folder to also write the agent-connect-* and agent-prompt-* doc pictures.
 for (const theme of ["light", "dark"] as const) {
   for (const viewport of [
     { width: 1280, height: 800 },
-    { width: 1024, height: 768 },
+    { width: 1024, height: 1366 },
     { width: 390, height: 844 },
-    { width: 360, height: 740 },
-    { width: 320, height: 640 },
+    { width: 360, height: 780 },
+    { width: 320, height: 568 },
   ]) {
-    test(`agent panel screenshots ${theme} ${viewport.width}`, async ({ page, request }) => {
-      test.skip(!process.env.UI_SCREENSHOTS, "set UI_SCREENSHOTS to a folder to capture");
+    test(`agent approval card fits ${theme} ${viewport.width}x${viewport.height}`, async ({ page, request }) => {
       await request.post("/runner/clear", { data: {} });
       await page.addInitScript((next) => localStorage.setItem("visualizer:theme", next), theme);
       await page.emulateMedia({ colorScheme: theme, reducedMotion: "reduce" });
@@ -551,25 +602,25 @@ for (const theme of ["light", "dark"] as const) {
       const connect = runner.getByRole("button", { name: "Connect", exact: true });
       await expect(connect).toBeVisible({ timeout: 10_000 });
       await expect(runner.getByText("Command to run")).toBeVisible();
-      await shot(page, "agent-choose");
+      await expectSingleViewport(page, "before connect");
+      await shot(page, "agent-connect");
       await connect.click();
       await expectLiveSession(runner);
       const dock = page.getByRole("textbox", { name: "Tell the board" });
-      if (!(await dock.isVisible())) {
-        const close = runner.getByRole("button", { name: "Esc, close local agent" });
-        if (await close.isVisible()) await close.click();
-      }
+      await expect(dock).toBeVisible();
       await dock.click();
       await page.keyboard.type("Read the bakery handoff");
       await page.keyboard.press("Enter");
       const live = await openRunner(page);
-      await expect(live.getByRole("region", { name: "Conversation" })).toBeVisible();
       await expect(live.getByText("Read the bakery handoff", { exact: true })).toBeVisible();
-      await expect(
-        live.getByText(/I'll read the README|The agent is waiting for you|Read README.md|Done\./).first(),
-      ).toBeVisible({ timeout: 15_000 });
-      await expect(live.getByRole("heading", { name: "Local agent" })).toBeInViewport();
-      await shot(page, "agent-connected");
+      const allow = live.getByRole("button", { name: /^Allow: / }).first();
+      const decline = live.getByRole("button", { name: /^Decline: / }).first();
+      await expect(allow).toBeVisible({ timeout: 15_000 });
+      await expectUnclipped(page, allow, "Allow");
+      await expectUnclipped(page, decline, "Decline");
+      await expect(dock).toBeVisible();
+      await expectSingleViewport(page, "connected with approval");
+      await shot(page, "agent-prompt");
       await request.post("/runner/clear", { data: {} });
     });
   }

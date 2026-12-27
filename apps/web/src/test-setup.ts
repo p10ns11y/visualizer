@@ -1,5 +1,6 @@
 import { afterEach } from "vite-plus/test";
 import { resetDraftsForTests } from "./lib/draftSurfaces";
+import { forgetRunnerLink } from "./lib/runner-link";
 
 // jsdom has no layout. ui-sdk's caret-anchored menus measure text ranges, so give ranges an empty box.
 if (typeof Range !== "undefined" && !Range.prototype.getBoundingClientRect) {
@@ -67,4 +68,6 @@ beforeEach(() => {
 
 afterEach(() => {
   resetDraftsForTests();
+  // An ended session is sticky by design (INV-021), so each test starts with no runner link.
+  forgetRunnerLink();
 });
