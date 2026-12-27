@@ -8,10 +8,10 @@ Repo anchor for advisory `vowit verify --keyring vowit/keyring.json`.
 
 Two reviewer signing bundles are enrolled:
 
-| Machine alias | `sign_key_id` | Private key stays on |
-| --- | --- | --- |
-| `mac-mini` | `d62e94d3f6349f7c` | `mac-mini`, in `~/.config/vowit/mac-mini-reviewer-1/` (`0600`) |
-| `laptop-1` | `0489337110956503` | `laptop-1`, in `~/.config/vowit/laptop-1-reviewer-1/` (`0600`) |
+| Machine alias | `sign_key_id`      | Private key stays on                                           |
+| ------------- | ------------------ | -------------------------------------------------------------- |
+| `mac-mini`    | `d62e94d3f6349f7c` | `mac-mini`, in `~/.config/vowit/mac-mini-reviewer-1/` (`0600`) |
+| `laptop-1`    | `0489337110956503` | `laptop-1`, in `~/.config/vowit/laptop-1-reviewer-1/` (`0600`) |
 
 `vowit` derives `sign_key_id` from the public bundle (the first 16 hex characters of its SHA-256), and a keyring entry cannot carry a label, so this table maps each id to its machine alias. The private signing key and the KEM private key never leave the machine that generated them.
 
