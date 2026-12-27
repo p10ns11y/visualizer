@@ -2,6 +2,7 @@ import * as S from "@p10ns11y/sdk";
 import { ArrowRightIcon } from "lucide-react";
 import type { BoardState } from "@/features/board";
 import { BoardDock } from "@/features/board/BoardDock";
+import { OpenFolderButton } from "@/features/folder/OpenFolder";
 import * as C from "@/features/board/catalog";
 import { GemDust, ProductFlow } from "@/features/board/Showcase";
 import type { StartScreenFlow } from "@/flows/useStartScreenFlow";
@@ -48,6 +49,10 @@ export function DesktopStartScreen({ board, flow }: { board: BoardState; flow: S
                     <span className="truncate text-sm font-medium text-foreground">{ex.name}</span>
                   </UI.Button>
                 ))}
+                <OpenFolderButton
+                  onOpened={board.openFolderProject}
+                  className="rounded-full border-border/90 bg-card/95 px-3 text-sm font-medium text-foreground transition-all duration-200 ease-(--ease-gem) hover:-translate-y-0.5 hover:border-ring/55 hover:shadow-xs [&_svg]:text-muted-foreground"
+                />
               </div>
               {latest ? (
                 <UI.Button

@@ -284,6 +284,36 @@ export {
   type ElyxTreeResponse,
 } from "./elyx-contract";
 export {
+  DESIGN_CHOICES,
+  FOLDER_KINDS,
+  FolderInspectionSchema,
+  FolderSourceSchema,
+  PREVIEW_SCRIPTS,
+  admitFolderInspection,
+  isFolderName,
+  isFolderRelativePath,
+  type DesignChoice,
+  type FolderInspection,
+  type FolderKind,
+  type FolderPreview,
+  type FolderSource,
+  type PreviewScript,
+} from "./folder-source";
+export {
+  DESIGN_LIBRARIES,
+  addLibrary,
+  detectLibraries,
+  folderHints,
+  folderSourceOf,
+  inferAppType,
+  inferArchitecture,
+  isFigmaUrl,
+  isLoopbackPreviewUrl,
+  pickPreviewScript,
+  snapshotFromFolder,
+  type DesignLibrary,
+} from "./project-folder";
+export {
   PREVIEW_TIERS,
   PREVIEW_TIER_LABEL,
   PreviewSourceSchema,

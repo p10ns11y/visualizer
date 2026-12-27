@@ -11,6 +11,8 @@ import { harnessConnectionMachine } from "../apps/web/src/features/runner/harnes
 import { voiceDockMachine } from "../apps/web/src/features/voice/voiceDockMachine.ts";
 import { workspaceStoreMachine } from "../apps/web/src/features/board/workspaceStoreMachine.ts";
 import { designFaceMachine } from "../apps/web/src/features/board/designFaceMachine.ts";
+import { openFolderMachine } from "../apps/web/src/flows/openFolderMachine.ts";
+import { folderPreviewMachine } from "../apps/web/src/features/folder/folderPreviewMachine.ts";
 
 export type MachineRegistration = {
   id: string;
@@ -97,5 +99,17 @@ export const machineRegistry: MachineRegistration[] = [
     config: designFaceMachine,
     rulesPath: "apps/web/src/features/board/designFaceMachine.rules.json",
     testPath: "apps/web/src/features/board/designFaceMachine.test.ts",
+  },
+  {
+    id: "openFolder",
+    config: openFolderMachine,
+    rulesPath: "apps/web/src/flows/openFolderMachine.rules.json",
+    testPath: "apps/web/src/flows/openFolderMachine.test.ts",
+  },
+  {
+    id: "folderPreview",
+    config: folderPreviewMachine,
+    rulesPath: "apps/web/src/features/folder/folderPreviewMachine.rules.json",
+    testPath: "apps/web/src/features/folder/folderPreviewMachine.test.ts",
   },
 ];

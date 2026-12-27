@@ -2,6 +2,7 @@ import * as S from "@p10ns11y/sdk";
 import { ArrowRightIcon } from "lucide-react";
 import type { BoardState } from "@/features/board";
 import { BoardDock } from "@/features/board/BoardDock";
+import { OpenFolderButton } from "@/features/folder/OpenFolder";
 import * as C from "@/features/board/catalog";
 import { GemDust } from "@/features/board/Showcase";
 import type { StartScreenFlow } from "@/flows/useStartScreenFlow";
@@ -62,9 +63,12 @@ export function MobileStartScreen({ board, flow }: { board: BoardState; flow: St
                 <UI.EmptyHeader>
                   <UI.EmptyTitle className="type-display text-lg">No active session yet</UI.EmptyTitle>
                   <UI.EmptyDescription>
-                    Describe an idea below, or start a session on desktop and resume it here.
+                    Describe an idea below, open a project folder, or resume a desktop session here.
                   </UI.EmptyDescription>
                 </UI.EmptyHeader>
+                <UI.EmptyContent>
+                  <OpenFolderButton onOpened={board.openFolderProject} className="min-h-11 rounded-xl px-4" />
+                </UI.EmptyContent>
               </UI.Empty>
             )}
             <BoardDock board={board} studio onAdvance={flow.advanceIdea} />

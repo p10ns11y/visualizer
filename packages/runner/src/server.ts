@@ -28,11 +28,12 @@ import {
 } from "./history";
 import { createActor } from "xstate";
 import { coordinatorMachine } from "./coordinatorMachine";
-import { ElyxAdapter, ElyxError, type ElyxOptions } from "./elyx";
+import { ElyxAdapter, ElyxError, resolveElyxBinary, type ElyxOptions } from "./elyx";
 import { classify, tieBreakFromEnv, type TieBreak } from "./decision";
 import { APPROVAL_KINDS } from "./events";
 import { checkRequest } from "./guard";
 import { MCP_PROPOSAL_BYTE_CAP, createRunnerToken, readBearer, tokensEqual } from "./mcp-bridge";
+import { FolderSession, type FolderSessionOptions } from "./projectFolder";
 import { MAX_UI_EDITS, Runner, type LogEntry } from "./runner";
 import {
   isArtifactName,
@@ -238,6 +239,8 @@ export type RunnerCatalog = {
   store?: StoreOptions;
   runs?: RunsOptions;
   mcpToken?: string;
+  folder?: FolderSessionOptions;
+  elyxFor?: (root: string) => ElyxAdapter;
 };
 
 const IDLE_MS = 10 * 60 * 1000;
@@ -274,7 +277,23 @@ export function createRunnerRoutes(
   const idleMs = catalog.idleMs ?? IDLE_MS;
   const streams = new Set<ServerResponse>();
   const history = new HistoryLog(catalog.history ?? {}, log);
-  const elyx = catalog.elyx ?? new ElyxAdapter(catalog.elyxOptions ?? { workspaceRoot: process.cwd() });
+  const homeElyx = catalog.elyx ?? new ElyxAdapter(catalog.elyxOptions ?? { workspaceRoot: process.cwd() });
+  let elyx = homeElyx;
+  const elyxFor =
+    catalog.elyxFor ??
+    ((root: string) => {
+      const own = resolveElyxBinary(root);
+      const binary = own === "elyx" ? (catalog.elyxOptions?.binary ?? own) : own;
+      return new ElyxAdapter({ ...catalog.elyxOptions, workspaceRoot: root, binary });
+    });
+  // Open folder (#203): the opened folder re-roots Elyx so its .elyx files render in Design; close restores it.
+  const folder = new FolderSession({
+    ...catalog.folder,
+    onRoot: (root) => {
+      elyx = root ? elyxFor(root) : homeElyx;
+      catalog.folder?.onRoot?.(root);
+    },
+  });
   const voice = catalog.voice ?? createRunnerVoiceBackend();
   const tieBreak = catalog.tieBreak ?? tieBreakFromEnv();
   const store = catalog.store ?? {};
@@ -604,6 +623,19 @@ export function createRunnerRoutes(
     }
   }
 
+  async function postFolder(path: string, body: unknown): Promise<[number, unknown]> {
+    if (path === "/runner/folder/pick") return folder.pick();
+    if (path === "/runner/folder/open") {
+      const input = typeof body === "object" && body !== null ? (body as { path?: unknown }).path : undefined;
+      return folder.open(input);
+    }
+    if (path === "/runner/folder/rescan") return folder.rescan();
+    if (path === "/runner/folder/close") return folder.close();
+    if (path === "/runner/folder/preview/start") return folder.startPreview(body);
+    if (path === "/runner/folder/preview/stop") return folder.stopPreview();
+    return [404, { error: "Unknown folder route" }];
+  }
+
   function tokenOk(request: IncomingMessage): boolean {
     const given = readBearer(headerValue(request.headers.authorization));
     return typeof given === "string" && tokensEqual(given, mcpToken);
@@ -719,6 +751,11 @@ export function createRunnerRoutes(
         const cursor = url.searchParams.get("cursor") ?? undefined;
         await history.flush();
         send(response, 200, readThread(id, cursor, historyPaths()));
+        return true;
+      }
+      if (request.method === "GET" && path === "/runner/folder") {
+        const [status, payload] = folder.view();
+        send(response, status, payload);
         return true;
       }
       if (request.method === "GET" && path === "/runner/workspace") {
@@ -956,6 +993,11 @@ export function createRunnerRoutes(
         send(response, 400, { error: parseFailure(error) });
         return true;
       }
+      if (path.startsWith("/runner/folder/")) {
+        const [status, payload] = await postFolder(path, body);
+        send(response, status, payload);
+        return true;
+      }
       if (path === "/runner/workspace/forget") {
         const forgotten = admitForget(body);
         if (!forgotten) {
@@ -1026,6 +1068,7 @@ export function createRunnerRoutes(
       return history.flush();
     },
     async close() {
+      folder.dispose();
       if (coordinator.getSnapshot().can({ type: "CLOSE" })) coordinator.send({ type: "CLOSE" });
       clearIdle();
       await runner?.stop();

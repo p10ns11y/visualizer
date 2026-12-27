@@ -6,11 +6,11 @@ import {
   type SourceManifest,
 } from "@p10ns11y/sdk";
 import { ChevronDownIcon, PanelRightOpenIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ago, type Project } from "@/lib/storage";
 import { cn } from "@/lib/utils";
 import { useWholeLines } from "@/lib/whole-lines";
-import { Button } from "@/ui";
+import { Button, Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/ui";
 
 export function hasOverflowBelow({
   scrollHeight,
@@ -43,6 +43,7 @@ export function ProjectsSidebar({
   onOpen,
   onNew,
   onRemove,
+  openFolder,
   sources,
 }: {
   projects: Project[];
@@ -53,6 +54,8 @@ export function ProjectsSidebar({
   onOpen: (project: Project) => void;
   onNew: () => void;
   onRemove: (project: Project) => void;
+  /** Open folder (VIS-17) entry point, rendered as given so the sidebar owns no folder logic. */
+  openFolder?: ReactNode;
   sources?: readonly SourceManifest[];
 }) {
   const [confirming, setConfirming] = useState<string | undefined>();
@@ -157,13 +160,14 @@ export function ProjectsSidebar({
       <div className="flex shrink-0 items-center gap-1">
         <Button
           variant="outline"
-          className="h-8 flex-1 justify-start gap-2"
+          className="h-8 min-w-0 flex-1 justify-start gap-2"
           data-agent-confirm="Leaves the current board and starts a new app"
           onClick={onNew}
         >
           <PlusIcon />
           New app
         </Button>
+        {groups.length > 0 && openFolder ? <div className="flex shrink-0">{openFolder}</div> : null}
         <Button
           variant="ghost"
           size="sm"
@@ -186,6 +190,19 @@ export function ProjectsSidebar({
         tabIndex={0}
         className="flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
+        {groups.length === 0 ? (
+          <Empty className="rounded-xl border border-dashed border-border p-4" data-slot="projects-empty">
+            <EmptyHeader>
+              <EmptyTitle className="type-display text-base">No projects yet</EmptyTitle>
+              <EmptyDescription>Start a new app, or open a project folder you already have.</EmptyDescription>
+            </EmptyHeader>
+            {openFolder ? (
+              <EmptyContent>
+                <div className="grid w-full">{openFolder}</div>
+              </EmptyContent>
+            ) : null}
+          </Empty>
+        ) : null}
         {groups.map((g) => (
           <section key={g.name} className="grid gap-0.5" aria-label={g.name}>
             <h2 className="type-eyebrow px-1.5">{g.name}</h2>

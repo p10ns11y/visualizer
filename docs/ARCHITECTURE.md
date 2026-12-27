@@ -44,6 +44,36 @@ stateDiagram-v2
   zenListening --> chrome: EXIT_ZEN / ESCAPE
 ```
 
+## Open folder statecharts (`openFolderMachine`, `folderPreviewMachine`)
+
+Open folder (`VIS-17`) keeps its picker and Preview flows in two registered machines. Preview starts only on a person's `START` (`INV-029`).
+
+```mermaid
+stateDiagram-v2
+  [*] --> idle
+  idle --> picking: START
+  idle --> manual: TYPE_PATH
+  picking --> idle: OPENED / CANCELLED
+  picking --> manual: NO_DIALOG / FAILED
+  manual --> opening: SUBMIT
+  manual --> idle: CLOSE
+  opening --> idle: OPENED
+  opening --> manual: FAILED
+```
+
+```mermaid
+stateDiagram-v2
+  [*] --> stopped
+  stopped --> starting: START
+  starting --> running: READY
+  starting --> failed: FAIL
+  starting --> stopping: STOP
+  running --> stopping: STOP
+  running --> failed: FAIL
+  stopping --> stopped: STOPPED
+  failed --> starting: START
+```
+
 ## VoiceDock capture privacy
 
 `VoiceDock` (`apps/web/src/features/voice/VoiceDock.tsx`) drives microphone capture from one effect keyed on open, machine state, mute, and engine. A capture-generation counter increments on every stop. If `getUserMedia` or engine warmup resolves after mute, close, consent, or a newer generation, the late handle is cancelled and tracks are stopped. `useVoiceCommands` shares the same mic-session registry, so Zen Talk, dock mute, and dock close leave zero browser microphone sessions. Entering Zen unmounts the dock and always runs that cleanup.
@@ -58,6 +88,6 @@ stateDiagram-v2
 ## Monorepo Packages
 
 - `apps/web` — Thin surfaces (`desktop` / `tablet` / `mobile`, `src/surfaces/`), headless flows (`src/flows/`), `@/ui` design-system boundary (`src/ui/`), three dedicated canvases (**Design** via Elyx 2x Retina + Semantic Passport, **System** via Archify-Lite, and **Freehand** via Excalidraw), and `src/archive/`. The start screen keeps Excalidraw, Mermaid, and the workspace canvases off the first load; Surface 1 does not load the workspace canvas chunk; `BoardSurface` lazy-loads `BoardView` after a board opens. Calendar History stays in `src/archive/history/`.
-- `packages/sdk` — `boardMachine`, `archify-lite` IR, Adaptate v4 Elyx contracts, `PreviewSource` / `selectPreviewSource` tier selection (`INV-025`), detection-only `SourceManifest` schema (`INV-026`), `SurfaceCapabilities`, Snapshot v1 with persisted `diagramSpecs` and live `dataModels`, gap rules, and deterministic handoff SHA-256.
-- `packages/runner` — Local ACP harness coordinator, read-only `@elyx-design/cli` loopback adapter rooted at the repository workspace, rule router, and AG-UI SSE event stream. Harness listing is a PATH check; Connect starts ACP. Each session keeps one permission mode from `/runner/start`. Idle SSE disconnects and finished follow-up windows stop the runner after the idle timeout.
+- `packages/sdk` — `boardMachine`, `archify-lite` IR, Adaptate v4 Elyx contracts, `PreviewSource` / `selectPreviewSource` tier selection (`INV-025`), detection-only `SourceManifest` schema (`INV-026`), `SurfaceCapabilities`, Snapshot v1 with persisted `diagramSpecs`, live `dataModels`, and an optional path-free `folder` source, Open folder inference (`project-folder.ts`), gap rules, and deterministic handoff SHA-256.
+- `packages/runner` — Local ACP harness coordinator, read-only `@elyx-design/cli` loopback adapter rooted at the repository workspace (or at a folder opened through Open folder until it closes), sandboxed Open folder inspection and opt-in Preview dev server (`projectFolder.ts`), hardened example artifacts (`artifactHeaders`, `INV-024`), rule router, and AG-UI SSE event stream. Harness listing is a PATH check; Connect starts ACP. Each session keeps one permission mode from `/runner/start`. Idle SSE disconnects and finished follow-up windows stop the runner after the idle timeout.
 - `packages/cli` — `visualizer` CLI, loopback web/runner server, and stdio MCP server.

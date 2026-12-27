@@ -63,11 +63,11 @@ flowchart TB
   choose -->|Connect| live
 ```
 
-When Claude Code is missing or pinned to another machine, its reason and “Claude Agent uses the same Claude adapter here.” stay pinned above Command to run and Connect, outside the scrolling list, whichever row is selected, so they show without scrolling at 320 × 568. Scroll edges mask any text line they would slice, so rows show whole or not at all (`INV-023`).
+When Claude Code is missing or pinned to another machine, its reason and “Claude Agent uses the same Claude adapter here.” stay pinned above Command to run and Connect, outside the scrolling list, whichever row is selected, so they show without scrolling at 320 × 568. When the drawer is shorter, as after a folder opens and its status line takes room, the harness list keeps one whole row and Command to run and Connect stay pinned; the reason note gives up height first and scrolls, with a chevron while more is below. Scroll edges mask any text line they would slice, so rows show whole or not at all (`INV-023`).
 
 The footer button reads **Full view**, or the back label when full, and is hidden under `768 px`.
 
-Production serves only the real harnesses `grok`, `gemini`, and `claude`. Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in. The retired `/runner/workspace/target` folder-picker routes return 404, including after Connect, so a client cannot switch the shown folder away from the folder bound when the runner started.
+Production serves only the real harnesses `grok`, `gemini`, and `claude`. Replay was removed from the product runtime, the Vite dev server, and the Agent panel. Headless checks in `apps/web/ui-check/` use a CI-only ACP stub because cloud CI has no local CLI sign-in. The retired `/runner/workspace/target` folder-picker routes return 404 (opening a project folder is the separate [Open folder](#open-folder) flow, never the Agent panel), including after Connect, so a client cannot switch the shown folder away from the folder bound when the runner started.
 
 ## Prompting the connected harness
 
@@ -102,7 +102,51 @@ All harnesses run inside a scratch folder under the system temp directory, never
 - **No disable flag:** Disable attempts passed via environment variables (such as `VISUALIZER_DISABLE_SANDBOX` or `VISUALIZER_SANDBOX=0`), URL query parameters, or option flags are ignored and logged as `sandbox_disable_refused`.
 - **Explicit labeled crossings:** Any outside crossing requested through `requestCrossing` fails closed unless explicitly approved and must carry an explicit `"outside"` or `"injected"` label and non-empty purpose. Approving a crossing never weakens normal `checkPath` enforcement.
 - **Ordered, privacy-safe trace:** Every check and crossing emits a frozen `SandboxTraceEntry` with a strictly monotonic `sequence`, sanitized `origin`, `label` (`"inside"`, `"outside"`, or `"injected"`), `decision` (`"allowed"` or `"blocked"`), `reason`, and placeholder `target` (never raw host paths, usernames, or private addresses).
-- **Current wiring & follow-up (`#216`):** Wired into `packages/runner/src/cwd.ts`, `packages/runner/src/store.ts`, `packages/runner/src/runs.ts`, and `packages/runner/src/elyx.ts`. Wiring into ACP harness spawn, runner HTTP routes (`server.ts`), and the web runner UI stays tracked as follow-up under `#216`.
+- **Current wiring & follow-up (`#216`):** Wired into `packages/runner/src/cwd.ts`, `packages/runner/src/store.ts`, `packages/runner/src/runs.ts`, `packages/runner/src/elyx.ts`, and `packages/runner/src/projectFolder.ts` (the `/runner/folder/*` routes, see [Open folder](#open-folder)). Wiring into ACP harness spawn and the remaining runner HTTP routes stays tracked as follow-up under `#216`.
+
+## Open folder
+
+An empty workspace can open an existing local project (`VIS-17`, `#203`). Folder and path handling lives only in this flow (`apps/web/src/features/folder/`, `/runner/folder/*`), never in the Local agent (`VIS-21`).
+
+```mermaid
+sequenceDiagram
+  participant P as Person
+  participant W as Web (openFolderMachine)
+  participant R as Runner (FolderSession)
+  P->>W: Open folder (start screen or Projects)
+  W->>R: POST /runner/folder/pick
+  alt native dialog (osascript or zenity)
+    R-->>W: inspection
+  else no dialog (CI, headless, VISUALIZER_FOLDER_PICKER=manual)
+    R-->>W: 501 fallback manual
+    P->>W: types the folder path
+    W->>R: POST /runner/folder/open
+    R-->>W: inspection
+  end
+  W->>W: snapshotFromFolder (Design, Questions, System)
+  P->>W: Start dev server (explicit, optional)
+  W->>R: POST /runner/folder/preview/start
+  R-->>W: loopback URL for Preview
+```
+
+| Route                               | Does                                                                                     |
+| :---------------------------------- | :--------------------------------------------------------------------------------------- |
+| `GET /runner/folder`                | The folder the runner holds now, Preview state, and whether a native dialog exists       |
+| `POST /runner/folder/pick`          | Native folder dialog; `501 { fallback: "manual" }` when none should open                 |
+| `POST /runner/folder/open`          | `{ path }`: absolute, existing directory, not a drive root; then sandboxed inspection    |
+| `POST /runner/folder/rescan`        | Inspect the held folder again (new `.elyx` files, new scripts)                           |
+| `POST /runner/folder/close`         | Stop Preview, forget the folder, and re-root Elyx back at the workspace                  |
+| `POST /runner/folder/preview/start` | `{ script: "dev" \| "start" }`, only the script `package.json` offers; waits for its URL |
+| `POST /runner/folder/preview/stop`  | Stop the dev server                                                                      |
+
+Inspection reads `package.json`, lockfiles, `.visualizer/project.json`, top-level folders, and `.elyx` files through `createSandboxBoundary` with symlinks rejected, and returns only the folder name and relative paths (`INV-028`). Opening never spawns anything; only an explicit Preview click starts `pnpm|yarn|bun|npm run dev|start`, and only a loopback URL is framed (`INV-029`). Opening re-roots the Elyx adapter at the folder so its `.elyx` screens render in Design.
+
+| Folder holds                | Design                                        | Questions      | System                            |
+| :-------------------------- | :-------------------------------------------- | :------------- | :-------------------------------- |
+| `.elyx` files               | Elyx canvas on the folder's screens           | from the board | inferred or saved                 |
+| `.visualizer/project.json`  | the saved board                               | saved answers  | saved System spec                 |
+| a codebase, no design files | choice: library, Figma link, `.elyx`, or None | empty          | inferred Archify-Lite (`INV-030`) |
+| nothing previewable         | as above, plus a next-step hint for Preview   | empty          | inferred                          |
 
 ![Agent connect sidebar with Grok, Claude Code, Claude Agent, Gemini, the command to run, and Connect](screenshots/agent-connect-light-1280.png)
 

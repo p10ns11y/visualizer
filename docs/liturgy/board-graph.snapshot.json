@@ -522,6 +522,18 @@
     {
       "id": "INV-027",
       "statement": "`previewBridge` admits client-side preview route messages only when `event.source === frame && event.origin === \"null\"` and drops real-origin, mismatched-frame, scheme-unsafe, or bare static `\"index\"` route payloads (`IC-03`)."
+    },
+    {
+      "id": "INV-028",
+      "statement": "Open folder inspection stays inside the folder's sandbox boundary: every read goes through `createSandboxBoundary` with symlinks rejected, and the reply carries only the folder basename and boundary-relative paths, never an absolute host path or an escaped symlink target."
+    },
+    {
+      "id": "INV-029",
+      "statement": "Open folder never auto-starts anything: opening, rescanning, or inspecting a folder spawns no process; only an explicit Preview request naming the `dev` or `start` script that `package.json` offers starts its dev server, and only a loopback URL is framed."
+    },
+    {
+      "id": "INV-030",
+      "statement": "For any dependency and folder mix, inferred System Design from Open folder validates as Archify-Lite within `ARCHIFY_LITE_MAX_BYTES`, has 1 to 8 nodes, and is independent of input order."
     }
   ]
 }

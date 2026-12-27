@@ -2,6 +2,10 @@ import * as S from "@p10ns11y/sdk";
 import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
+import { DesignChoice, FigmaLinked } from "@/features/folder/DesignChoice";
+import { FolderBar, useFolderRescan } from "@/features/folder/FolderBar";
+import { FolderPreview } from "@/features/folder/FolderPreview";
+import { OpenFolderButton } from "@/features/folder/OpenFolder";
 import { DraftFrame } from "@/features/runner/DraftFrame";
 import { listDrafts, setCanvasDraftOwner, subscribeDrafts } from "@/lib/draftSurfaces";
 import { downloadText, useMedia } from "@/lib/media";
@@ -78,20 +82,23 @@ export function BoardView({
   }, [shell.appearance]);
 
   const previewPath = board.previewPath;
+  // An opened folder's own dev server frames in FolderPreview on its loopback origin, never as an example tier.
+  const folderPreviewUrl = previewPath && S.isLoopbackPreviewUrl(previewPath) ? previewPath : undefined;
+  const examplePath = folderPreviewUrl ? undefined : previewPath;
   const previewSources = useMemo<readonly S.PreviewSource[]>(() => {
     const all: S.PreviewSource[] = C.WORKED_EXAMPLES.map((example) => ({
       tier: "example",
       path: `/runner/examples/${example.key}`,
       label: example.name,
     }));
-    if (!previewPath) return all;
-    const matched = all.find((item) => item.tier === "example" && item.path === previewPath);
+    if (!examplePath) return all;
+    const matched = all.find((item) => item.tier === "example" && item.path === examplePath);
     if (matched) return [matched, ...all.filter((item) => item !== matched)];
-    return [{ tier: "example", path: previewPath }, ...all];
-  }, [previewPath]);
+    return [{ tier: "example", path: examplePath }, ...all];
+  }, [examplePath]);
   const defaultPreviewSource = useMemo(() => {
     const selected = S.selectPreviewSource({
-      examplePath: previewPath,
+      examplePath: examplePath,
       remoteOptIn: false,
       nodePresent: true,
       offline: false,
@@ -99,13 +106,14 @@ export function BoardView({
     if (!selected) return undefined;
     const matched = previewSources.find((item) => S.previewSourceKey(item) === S.previewSourceKey(selected));
     return matched ?? selected;
-  }, [previewPath, previewSources]);
+  }, [examplePath, previewSources]);
   const activePreviewSource = pickedPreview ?? defaultPreviewSource;
 
   useLayoutEffect(() => {
     setCanvasDraftOwner(canvasShowsDesignDraft && designDraft ? designDraft.surface.surfaceId : null);
     return () => setCanvasDraftOwner(null);
   }, [canvasShowsDesignDraft, designDraft]);
+  const folderRescan = useFolderRescan(board.refreshFolder, board.setStatus);
 
   if (!state.type) {
     return startFlow.capabilities.profile === "mobile" ? (
@@ -128,7 +136,7 @@ export function BoardView({
   );
 
   if (isMobileCompanion) {
-    const hasMobilePreview = Boolean(activePreviewSource);
+    const hasMobilePreview = Boolean(folderPreviewUrl) || Boolean(activePreviewSource);
     return (
       <>
         <div
@@ -218,14 +226,18 @@ export function BoardView({
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {mobileTab === "agent" ? (
               shell.renderAgent({ full: true, onFull: () => setMobileTab("notes") })
-            ) : mobileTab === "preview" && activePreviewSource ? (
+            ) : mobileTab === "preview" && (folderPreviewUrl || activePreviewSource) ? (
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card">
-                <AppPreview
-                  source={activePreviewSource}
-                  sources={previewSources}
-                  onSelectSource={setPickedPreview}
-                  appearance={shell.appearance}
-                />
+                {folderPreviewUrl ? (
+                  <FolderPreview src={folderPreviewUrl} title={`${state.folder?.name ?? "Folder"} preview`} />
+                ) : activePreviewSource ? (
+                  <AppPreview
+                    source={activePreviewSource}
+                    sources={previewSources}
+                    onSelectSource={setPickedPreview}
+                    appearance={shell.appearance}
+                  />
+                ) : null}
               </div>
             ) : mobileTab === "questions" ? (
               <QuestionsSidebar
@@ -309,10 +321,11 @@ export function BoardView({
   const readOnly = narrow && shell.role !== "tablet";
   const isSystemSheet = state.activeSheet === "system";
   const isAppSheet = state.activeSheet === "app";
-  const elyxReady = board.elyxStatus?.status === "ready";
+  const folder = state.folder;
+  const elyxReady = board.elyxStatus?.status === "ready" && (!folder || board.folderLive);
   const elyxFiles = board.elyxStatus?.files ?? [];
   const activeElyxFile = board.elyxFile;
-  const showPreview = Boolean(activePreviewSource) && board.designFace === "preview";
+  const showPreview = (Boolean(folderPreviewUrl) || Boolean(activePreviewSource)) && board.designFace === "preview";
   const isEditMode = isSystemSheet && !readOnly && board.canvasMode === "edit";
   const canvasProps = {
     sheet: state.activeSheet,
@@ -362,7 +375,19 @@ export function BoardView({
             />
           ) : isAppSheet ? (
             <div className="relative flex min-h-0 flex-1 flex-col">
-              {showPreview && activePreviewSource ? (
+              {folder && !zen ? (
+                <FolderBar
+                  folder={folder}
+                  live={board.folderLive}
+                  preview={board.folderPreview}
+                  rescan={folderRescan}
+                  onReconnected={board.refreshFolder}
+                  onDesignSource={() => board.setFolderDesign({ design: "pending" })}
+                />
+              ) : null}
+              {showPreview && folderPreviewUrl ? (
+                <FolderPreview src={folderPreviewUrl} title={`${folder?.name ?? "Folder"} preview`} />
+              ) : showPreview && activePreviewSource ? (
                 <AppPreview
                   source={activePreviewSource}
                   sources={previewSources}
@@ -413,6 +438,15 @@ export function BoardView({
                     if (createdSheet) board.selectSheet(createdSheet);
                   }}
                 />
+              ) : folder?.design === "pending" ? (
+                <DesignChoice
+                  folder={folder}
+                  onChoose={board.setFolderDesign}
+                  onRescan={folderRescan.run}
+                  rescanning={folderRescan.busy}
+                />
+              ) : folder?.design === "figma" && folder.figmaUrl ? (
+                <FigmaLinked folder={folder} onChange={() => board.setFolderDesign({ design: "pending" })} />
               ) : designDraft ? (
                 <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4" data-slot="design-draft">
                   <DraftFrame
@@ -694,6 +728,7 @@ export function BoardView({
                 });
               }}
               onRemove={board.forgetProject}
+              openFolder={<OpenFolderButton onOpened={board.openFolderProject} className="h-8 justify-start" />}
             />
           </div>
         ) : null}

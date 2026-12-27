@@ -62,6 +62,11 @@ export function makeBoard(overrides: Partial<BoardState> = {}): BoardState {
     designFace: "design" as const,
     setDesignFace: vi.fn(),
     previewPath: undefined,
+    openFolderProject: vi.fn(),
+    refreshFolder: vi.fn(),
+    setFolderDesign: vi.fn(),
+    folderLive: false,
+    folderPreview: { status: "stopped", url: "", error: "", start: vi.fn(), stop: vi.fn() },
     storePhase: "ready",
     ...overrides,
   } as unknown as BoardState;

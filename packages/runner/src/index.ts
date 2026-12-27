@@ -145,3 +145,16 @@ export {
 } from "./store";
 export { createRunnerVoiceBackend, encodeWavPcm16, type RunnerVoiceBackend } from "./voice";
 export { isOpen, offeredModes, pending, policy, reduce, startSession, type Approval, type Session } from "./session";
+export {
+  FolderSession,
+  findElyxFiles,
+  findPreviewUrl,
+  inspectProjectFolder,
+  nativeFolderPicker,
+  resolveOpenFolder,
+  type FolderPicker,
+  type FolderSessionOptions,
+  type PickOutcome,
+  type PreviewSpawn,
+  type PreviewState,
+} from "./projectFolder";

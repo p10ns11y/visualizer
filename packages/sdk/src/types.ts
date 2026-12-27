@@ -1,5 +1,6 @@
 import type { ArchifyLiteSpec } from "./archify-lite";
 import type { AppType, QuestionId } from "./catalog";
+import type { FolderSource } from "./folder-source";
 
 export type Actor = "human" | "agent";
 
@@ -76,6 +77,8 @@ export type Snapshot = {
   files: Record<string, BoardFile>;
   diagramSpecs?: Record<string, ArchifyLiteSpec>;
   dataModels?: Record<string, Record<string, unknown>>;
+  // Set when the board came from Open folder (#203). Basename and relative facts only, never a host path.
+  folder?: FolderSource;
 };
 
 export type BoardFile = { mimeType: string; dataURL: string };
