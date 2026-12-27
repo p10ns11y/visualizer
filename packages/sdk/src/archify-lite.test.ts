@@ -5,6 +5,7 @@ import {
   byteSizeOfSpec,
   cleanSheetToArchifyLite,
   layoutArchifyLite,
+  projectToMermaid,
   projectToSheetItems,
   projectToSvg,
   proposeDiagramFromPrompt,
@@ -321,23 +322,31 @@ describe("projection 2: projectToSvg & specToSvgDataUrl", () => {
     }
   });
 
-  it("resolves standalone style tokens instead of CSS variable fallbacks", () => {
-    const tokens = archifySvgTokens("signal-flow", "light");
-    const svg = projectToSvg(sampleSpec(), { preset: "signal-flow", appearance: "light", standalone: true });
+  it("resolves standalone style tokens to concrete hex values with zero CSS variable fallbacks", () => {
+    const tokens = archifySvgTokens("signal-flow", "dark");
+    const svg = projectToSvg(sampleSpec(), { preset: "signal-flow", appearance: "dark", standalone: true });
+    expect(svg).toContain(tokens.bg);
     expect(svg).toContain(tokens.mask);
     expect(svg).toContain(tokens.roles.frontend.cardFill);
     expect(svg).toContain(tokens.arrowSecurity);
-    expect(svg).not.toContain("var(--diagram-mask");
+    expect(svg).not.toContain("var(--");
+    expect(svg).not.toContain("rgba(");
     expect(svg).toContain('data-archify-preset="signal-flow"');
     expect(svg).toContain('data-kind="frontend"');
     expect(svg).toContain("<text ");
   });
 
-  it("exports machine-readable Mermaid for architecture and sequence specs", () => {
-    const architecture = specToMermaid(sampleSpec());
-    expect(architecture.startsWith("flowchart LR\n")).toBe(true);
-    expect(architecture).toContain('web["');
-    const sequence = specToMermaid({
+  it("exports machine-readable Mermaid via projectToMermaid and specToMermaid for LR, TD, sequence, and lifecycle", () => {
+    const lr = projectToMermaid(sampleSpec());
+    expect(lr.startsWith("flowchart LR\n")).toBe(true);
+    expect(lr).toContain('web["Web App"]');
+    expect(specToMermaid(sampleSpec())).toBe(lr);
+
+    const td = projectToMermaid(sampleSpec(), { direction: "TD" });
+    expect(td.startsWith("flowchart TD\n")).toBe(true);
+    expect(td).toContain('subgraph client["Client"]');
+
+    const sequence = projectToMermaid({
       ...sampleSpec(),
       type: "sequence",
       groups: [],

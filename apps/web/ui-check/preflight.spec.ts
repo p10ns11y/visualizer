@@ -1,4 +1,4 @@
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
@@ -822,6 +822,127 @@ for (const theme of THEMES) {
         if (focusedScroll) break;
       }
       expect(focusedScroll, "Tab reaches keyboard-focusable workspace scroll region").toBe(true);
+    });
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 1024, height: 768 },
+    { width: 390, height: 844 },
+    { width: 360, height: 780 },
+    { width: 320, height: 568 },
+  ] as const) {
+    test(`system export menu ${theme} ${viewport.width}x${viewport.height} fits cleanly with WCAG AA, touch targets, and hex SVG + Mermaid`, async ({
+      page,
+    }) => {
+      const openViewport = viewport.width < 768 ? { width: 1280, height: 800 } : viewport;
+      await openRoute(page, { id: "board", path: "/" }, theme, "reduce", openViewport);
+      await page.getByRole("button", { name: "Kiln & Co." }).click();
+      await page.getByRole("button", { name: "System", exact: true }).click();
+      if (viewport.width < 768) {
+        await page.setViewportSize(viewport);
+        await page.waitForFunction(() => document.documentElement.dataset.role === "mobile");
+        await page.getByRole("button", { name: "Notes", exact: true }).click();
+      }
+
+      const canvas = page.locator("[data-archify-canvas='true']");
+      await expect(canvas).toBeVisible();
+
+      const trigger = canvas.getByRole("button", { name: "Export diagram" });
+      await expect(trigger).toBeVisible();
+      await trigger.click();
+
+      const popover = page.locator("[aria-label='Export options']");
+      await expect(popover).toBeVisible();
+      await expect(popover.getByRole("button", { name: "Download SVG (.svg)", exact: true })).toBeVisible();
+      await expect(popover.getByRole("button", { name: "Download Mermaid (.mmd)", exact: true })).toBeVisible();
+      await expect(popover.getByRole("button", { name: "Copy Mermaid", exact: true })).toBeVisible();
+      await expect(popover.getByRole("button", { name: "Copy IR JSON", exact: true })).toBeVisible();
+
+      const popBox = await popover.boundingBox();
+      expect(popBox).not.toBeNull();
+      if (popBox) {
+        expect(popBox.x).toBeGreaterThanOrEqual(-0.5);
+        expect(popBox.y).toBeGreaterThanOrEqual(-0.5);
+        expect(popBox.x + popBox.width).toBeLessThanOrEqual(viewport.width + 1);
+        expect(popBox.y + popBox.height).toBeLessThanOrEqual(viewport.height + 1);
+
+        const boxesOverlap = (
+          a: { x: number; y: number; width: number; height: number },
+          b: { x: number; y: number; width: number; height: number },
+        ) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+
+        const composer = page.locator(".dock-surface").first();
+        await expect(composer).toBeVisible();
+        const composerBox = await composer.boundingBox();
+        expect(composerBox, "composer bounding box").not.toBeNull();
+        if (composerBox) {
+          expect(boxesOverlap(popBox, composerBox), "export popover must not intersect composer").toBe(false);
+          if (viewport.width === 320 && viewport.height === 568) {
+            expect(
+              popBox.y + popBox.height,
+              `export popover bottom (${popBox.y + popBox.height}) must sit >= 8px above composer top (${composerBox.y})`,
+            ).toBeLessThanOrEqual(composerBox.y - 8);
+          }
+        }
+
+        const sendButton = page.locator("[data-dock-action='send']").first();
+        await expect(sendButton).toBeVisible();
+        const sendBox = await sendButton.boundingBox();
+        expect(sendBox, "Send button bounding box").not.toBeNull();
+        if (sendBox) {
+          expect(boxesOverlap(popBox, sendBox), "export popover must not intersect Send button").toBe(false);
+        }
+      }
+
+      await expectNoHorizontalOverflow(page);
+      await expectSingleViewport(page);
+      if (viewport.width <= 599) {
+        await expectTouchTargets(canvas);
+        await expectTouchTargets(popover);
+      }
+      await expectWcag(page, "board");
+
+      if (process.env.PR202_SCREENSHOTS) {
+        const dir = process.env.PR202_SCREENSHOTS;
+        mkdirSync(dir, { recursive: true });
+        await page.screenshot({
+          path: path.join(dir, `export-menu-${theme}-${viewport.width}.png`),
+        });
+      }
+
+      if (viewport.width === 1280) {
+        const [svgDownload] = await Promise.all([
+          page.waitForEvent("download"),
+          popover.getByRole("button", { name: "Download SVG (.svg)", exact: true }).click(),
+        ]);
+        const svgPath = await svgDownload.path();
+        expect(svgPath).toBeTruthy();
+        if (svgPath) {
+          const svgText = readFileSync(svgPath, "utf8");
+          expect(svgText.startsWith("<svg ")).toBe(true);
+          expect(svgText.includes("var(--")).toBe(false);
+          expect(svgText.includes("rgba(")).toBe(false);
+          expect(svgText.includes("color(srgb")).toBe(false);
+          expect(svgText).toContain(theme === "dark" ? "#181611" : "#f2eee5");
+        }
+
+        await trigger.click();
+        await expect(popover).toBeVisible();
+        const [mmdDownload] = await Promise.all([
+          page.waitForEvent("download"),
+          popover.getByRole("button", { name: "Download Mermaid (.mmd)", exact: true }).click(),
+        ]);
+        const mmdPath = await mmdDownload.path();
+        expect(mmdPath).toBeTruthy();
+        if (mmdPath) {
+          const mmdText = readFileSync(mmdPath, "utf8");
+          expect(mmdText.startsWith("flowchart LR\n")).toBe(true);
+        }
+      } else {
+        await page.keyboard.press("Escape");
+        await expect(popover).toBeHidden();
+      }
     });
   }
 }
