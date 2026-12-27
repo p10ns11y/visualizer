@@ -35,6 +35,7 @@ Run from the monorepo root:
 Read `DESIGN.md` before adding or editing any screen in `apps/web`.
 Reuse `@/ui` first; install missing standard primitives from `ui-sdk-nova` (`pnpm dlx shadcn@latest add <name>` in `apps/web`) and re-export them from `apps/web/src/ui/index.ts`. Never hand-roll raw `<button>`, `<input>`, `<select>`, `<dialog>`, or `<textarea>` controls or pull non-`ui-sdk` Radix copies.
 Keep the `AppShell` frame and header, follow the one-viewport and zero-overflow rules across `1280 / 390 / 360 / 320 px`, and use semantic tokens from `apps/web/src/index.css` with zero raw hex literals.
+Prove AppShell geometry with `apps/web/src/shell/geometry-kernel.ts` RoleContract locks (`INV-048`–`INV-050`) across `280–3840px`.
 Run `pnpm check:ui` and inspect fresh light/dark screenshots at `1280` and `320 px` against the checklist in `DESIGN.md` before opening a PR.
 
 ## Workflow, Statecharts & PR Enforcement
