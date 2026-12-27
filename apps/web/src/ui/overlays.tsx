@@ -1,3 +1,6 @@
+import { overlays, type OverlayEntry, type Overlays } from "@ui-sdk/react/overlays";
+import { XIcon } from "lucide-react";
+import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -8,12 +11,9 @@ import {
   createConfirm as createSdkConfirm,
   type ConfirmEntry,
   type ConfirmOptions,
-} from "@ui-sdk/react/alert-dialog";
-import { overlays, type OverlayEntry, type Overlays } from "@ui-sdk/react/overlays";
-import { Toast, ToastClose, ToastDescription, ToastRegion, ToastTitle, type Toaster } from "@ui-sdk/react/toast";
-import { XIcon } from "lucide-react";
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Toast, ToastClose, ToastDescription, ToastRegion, ToastTitle, type Toaster } from "@/components/ui/toast";
 
 export type ConfirmAsk = ConfirmOptions & {
   confirmVariant?: "default" | "destructive" | "outline" | "ghost";
@@ -49,13 +49,13 @@ function HostToast({ toaster }: { toaster: Toaster<ReactNode> }) {
       toaster={toaster}
       side="top"
       align="center"
-      className="overlay-toast-viewport fixed top-4 left-1/2 z-50 -translate-x-1/2"
+      className="overlay-toast-viewport fixed top-32 left-1/2 z-50 -translate-x-1/2 lg:top-4"
     >
       {() => (
-        <Toast className="grid w-full grid-cols-[1fr_auto] items-start gap-2 rounded-xl border border-border bg-card p-3 text-card-foreground shadow-soft">
+        <Toast>
           <div className="grid min-w-0 gap-1">
-            <ToastTitle className="type-ui-label text-sm" />
-            <ToastDescription className="text-sm text-muted-foreground" />
+            <ToastTitle />
+            <ToastDescription />
           </div>
           <ToastClose
             render={<Button type="button" variant="ghost" size="icon-sm" aria-label="Dismiss notification" />}
@@ -85,16 +85,12 @@ function HostConfirm({ entry }: { entry: ConfirmEntry<ConfirmAsk> }) {
         }
       }}
     >
-      <AlertDialogBackdrop className="fixed inset-0 z-50 bg-foreground/20" />
-      <AlertDialogContent className="overlay-confirm-content fixed inset-0 z-50 m-auto grid h-fit w-full max-w-md gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10">
+      <AlertDialogBackdrop />
+      <AlertDialogContent className="overlay-confirm-content">
         <div className="flex items-start justify-between gap-2">
           <div className="grid min-w-0 gap-1">
             <AlertDialogTitle className="type-display text-base">{ask?.title}</AlertDialogTitle>
-            {ask?.description ? (
-              <AlertDialogDescription className="text-sm text-muted-foreground">
-                {ask.description}
-              </AlertDialogDescription>
-            ) : null}
+            {ask?.description ? <AlertDialogDescription>{ask.description}</AlertDialogDescription> : null}
           </div>
           <AlertDialogClose
             aria-label="Esc, close confirm"
@@ -116,7 +112,7 @@ function HostConfirm({ entry }: { entry: ConfirmEntry<ConfirmAsk> }) {
         <div className="flex justify-end gap-2">
           <AlertDialogClose
             data-agent-hidden=""
-            render={<Button type="button" variant="outline" className="overlay-confirm-action min-h-10" />}
+            render={<Button type="button" variant="outline" className="overlay-confirm-action min-h-11 sm:min-h-10" />}
           >
             {ask?.cancelLabel ?? "Cancel"}
           </AlertDialogClose>
@@ -127,7 +123,7 @@ function HostConfirm({ entry }: { entry: ConfirmEntry<ConfirmAsk> }) {
               <Button
                 type="button"
                 variant={ask?.confirmVariant ?? "default"}
-                className="overlay-confirm-action min-h-10"
+                className="overlay-confirm-action min-h-11 sm:min-h-10"
               />
             }
           >

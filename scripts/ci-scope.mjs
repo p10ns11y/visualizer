@@ -269,6 +269,13 @@ function classifyKnownFile(path, state) {
     matched = true;
   }
 
+  if (path === "scripts/check-css-and-primitives.mjs") {
+    state.runVpCheck = true;
+    addPackages(state.testPackages, ["@p10ns11y/web"]);
+    addLayers(state.layers, ["bdd", "tdd", "pbt"]);
+    matched = true;
+  }
+
   if (path === "scripts/check-elyx.sh") {
     state.runElyx = true;
     matched = true;

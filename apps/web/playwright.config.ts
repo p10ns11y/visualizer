@@ -17,7 +17,7 @@ export default defineConfig({
       ? /handoff-shots\.spec\.ts/
       : process.env.UI_SHOTS
         ? /open-folder-shots\.spec\.ts/
-        : /preflight\.spec\.ts/,
+        : /(?:preflight|geometry-containment)\.spec\.ts/,
   fullyParallel: true,
   workers: 1,
   forbidOnly: !!process.env.CI,

@@ -172,7 +172,18 @@ for (const theme of THEMES) {
       const card = panel.getByRole("region", { name: "Staged handoff" });
       await expect(card).toBeVisible();
       await expect(card.getByRole("list", { name: "Attached artifacts" })).toContainText("system.mmd");
-      await expect(card.getByRole("switch")).toBeVisible();
+      const sw = card.getByRole("switch");
+      await expect(sw).toBeVisible();
+      const trackBox = await sw.boundingBox();
+      const thumbBox = await sw.locator('[data-slot="switch-thumb"]').boundingBox();
+      expect(trackBox, "switch track box").not.toBeNull();
+      expect(thumbBox, "switch thumb box").not.toBeNull();
+      if (trackBox && thumbBox) {
+        expect(thumbBox.x).toBeGreaterThanOrEqual(trackBox.x - 0.25);
+        expect(thumbBox.x + thumbBox.width).toBeLessThanOrEqual(trackBox.x + trackBox.width + 0.25);
+        expect(thumbBox.y).toBeGreaterThanOrEqual(trackBox.y - 0.25);
+        expect(thumbBox.y + thumbBox.height).toBeLessThanOrEqual(trackBox.y + trackBox.height + 0.25);
+      }
       // The state word shows whole at every width; the file count gives way first.
       const state = card.locator('[data-slot="staged-state"]');
       await expect(state).toHaveText("Handoff attached");

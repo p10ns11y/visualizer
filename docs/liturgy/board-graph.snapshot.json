@@ -554,6 +554,18 @@
     {
       "id": "INV-036",
       "statement": "`projectToMermaid` deterministically serializes any valid `ArchifyLiteSpec` (including empty graphs, groups, colliding or reserved-keyword IDs, and special characters in labels and edges) into valid Mermaid syntax (`flowchart LR` / `TD`, `sequenceDiagram`, or `stateDiagram-v2`) that passes `mermaid.parse()`."
+    },
+    {
+      "id": "INV-045",
+      "statement": "`apps/web/src/index.css` imports `@ui-sdk/core/layer.css`, never imports `@ui-sdk/core/web.css`, and places every style rule inside explicit CSS cascade layers (`@layer base` or `@layer components`) with zero unlayered style rules."
+    },
+    {
+      "id": "INV-046",
+      "statement": "All styled visual `@ui-sdk/react/*` primitives live exclusively in `apps/web/src/components/ui/` and are re-exported through `apps/web/src/ui/index.ts`; feature, surface, shell, and flow code imports UI only from `@/ui` with zero raw HTML form/dialog controls and zero raw hex color literals."
+    },
+    {
+      "id": "INV-047",
+      "statement": "`Switch` thumb geometry (`[data-slot=\"switch-thumb\"]`) stays strictly contained inside its `[role=\"switch\"]` track bounds in both checked and unchecked states across desktop and mobile viewports, with high-contrast semantic tokens in both light and dark themes."
     }
   ]
 }

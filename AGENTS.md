@@ -5,9 +5,10 @@
 Before using ui-sdk, follow the ui-sdk skill if installed, and read
 `apps/web/node_modules/@ui-sdk/react/docs/llms.txt`.
 
-In `apps/web`, ui-sdk parts own behavior and `ui-sdk-nova` classes style them.
-All `@ui-sdk/react` exports and layout primitives live behind `apps/web/src/ui/index.ts` (`@/ui`).
-Feature code (`src/features/**`, `src/shell/**`, `src/App.tsx`, `src/main.tsx`) MUST import from `@/ui` and never from `@ui-sdk/*` or `@radix-ui/*` directly.
+In `apps/web`, ui-sdk parts own behavior and `ui-sdk-nova` classes in `apps/web/src/components/ui/` style them.
+All `@ui-sdk/react` visual wrappers live strictly in `apps/web/src/components/ui/` (`switch`, `radio-group`, `segmented`, `alert-dialog`, `toast`, `token-input`, `trigger-menu`, `button`, `dialog`, etc.) and are re-exported behind `apps/web/src/ui/index.ts` (`@/ui`).
+`apps/web/src/index.css` imports `@ui-sdk/core/layer.css` (never `@ui-sdk/core/web.css`) and places every style rule inside explicit `@layer base`, `@layer components`, or `@layer utilities` blocks so Tailwind v4 utilities always win (`INV-045`, `INV-046`).
+Feature code (`src/features/**`, `src/shell/**`, `src/surfaces/**`, `src/flows/**`, `src/App.tsx`, `src/main.tsx`) MUST import from `@/ui` and never from `@ui-sdk/*`, `@radix-ui/*`, or `@/components/ui/*` directly.
 
 Excalidraw renders its dialogs outside `.canvas-host`, so theme them through
 `.excalidraw.excalidraw-modal-container` as well. jsdom has no layout: the
@@ -18,6 +19,7 @@ their popups are queried with `{ hidden: true }`.
 
 Run from the monorepo root:
 
+- `pnpm check:ui-architecture` (blind-copy-safe CSS cascade layering, zero `@ui-sdk/core/web.css`, shadcn primitive boundary, zero raw controls/hex)
 - `pnpm exec vp check` (Oxfmt, Oxlint type-aware lint + UI rules, typecheck)
 - `pnpm exec vp test` (Vitest across all 4 workspace packages)
 - `pnpm exec vp run build` (web + CLI builds)
@@ -26,7 +28,7 @@ Run from the monorepo root:
 - `pnpm preflight` (Elyx CLI, six worked-example screens, and preview assets)
 - `pnpm test:parity` (`pnpm start` and `pnpm dev` serve the same Design screens and example previews)
 - `pnpm check:elyx` (whole-project `elyx diagnostics`; fails if `@elyx-design/cli` is missing)
-- `pnpm check:ui` (Playwright geometry, overflow, CTA, focus, and axe preflight)
+- `pnpm check:ui` (Playwright geometry, bounding-box containment, overflow, CTA, focus, and axe preflight)
 
 ## Design & UI
 
