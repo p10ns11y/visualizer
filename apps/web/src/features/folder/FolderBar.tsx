@@ -127,7 +127,7 @@ export function FolderBar({
             onClick={rescan.run}
             disabled={rescan.busy}
           >
-            <RefreshCwIcon className={cn(rescan.busy && "animate-spin")} />
+            <RefreshCwIcon className={cn(rescan.busy && "animate-spin motion-reduce:animate-none")} />
           </UI.Button>
         </span>
       )}

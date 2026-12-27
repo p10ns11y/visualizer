@@ -158,7 +158,10 @@ export function DesignChoice({
               onClick={onRescan}
               disabled={rescanning}
             >
-              <RefreshCwIcon aria-hidden="true" className={cn(rescanning && "animate-spin")} />
+              <RefreshCwIcon
+                aria-hidden="true"
+                className={cn(rescanning && "animate-spin motion-reduce:animate-none")}
+              />
               {rescanning ? "Rescanning…" : "Rescan for .elyx"}
             </UI.Button>
           </section>

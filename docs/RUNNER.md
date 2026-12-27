@@ -63,7 +63,7 @@ flowchart TB
   choose -->|Connect| live
 ```
 
-When Claude Code is missing or pinned to another machine, its reason and “Claude Agent uses the same Claude adapter here.” stay pinned above Command to run and Connect, outside the scrolling list, whichever row is selected, so they show without scrolling at 320 × 568. Scroll edges mask any text line they would slice, so rows show whole or not at all (`INV-023`).
+When Claude Code is missing or pinned to another machine, its reason and “Claude Agent uses the same Claude adapter here.” stay pinned above Command to run and Connect, outside the scrolling list, whichever row is selected, so they show without scrolling at 320 × 568. When the drawer is shorter, as after a folder opens and its status line takes room, the harness list keeps one whole row and Command to run and Connect stay pinned; the reason note gives up height first and scrolls, with a chevron while more is below. Scroll edges mask any text line they would slice, so rows show whole or not at all (`INV-023`).
 
 The footer button reads **Full view**, or the back label when full, and is hidden under `768 px`.
 

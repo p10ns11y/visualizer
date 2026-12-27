@@ -53,6 +53,72 @@ async function noHorizontalOverflow(page: Page) {
   expect(scroll, `scrollWidth ${scroll} innerWidth ${inner}`).toBeLessThanOrEqual(inner);
 }
 
+/**
+ * After a folder opens, the Local agent drawer still shows whole rows at short heights (INV-023):
+ * the selected harness row sits inside its list's unmasked band, and the command plus Connect are
+ * inside the viewport and unclipped by every ancestor.
+ */
+async function agentDrawerWhole(page: Page) {
+  const panel = page.locator('section[aria-label="Local agent"]');
+  await expect(panel).toBeVisible();
+  await expect(panel.locator('[data-slot="agent-connect-bar"] code')).toHaveText("grok agent stdio");
+  // Let useWholeLines settle after the resize.
+  await page.waitForTimeout(150);
+  const report = await panel.evaluate((root) => {
+    const clipped = (el: Element) => {
+      const r = el.getBoundingClientRect();
+      let top = 0;
+      let bottom = window.innerHeight;
+      let left = 0;
+      let right = window.innerWidth;
+      for (let a = el.parentElement; a; a = a.parentElement) {
+        const cs = getComputedStyle(a);
+        if (cs.overflowX === "visible" && cs.overflowY === "visible") continue;
+        const b = a.getBoundingClientRect();
+        top = Math.max(top, b.top);
+        bottom = Math.min(bottom, b.bottom);
+        left = Math.max(left, b.left);
+        right = Math.min(right, b.right);
+      }
+      const whole = r.top >= top - 0.5 && r.bottom <= bottom + 0.5 && r.left >= left - 0.5 && r.right <= right + 0.5;
+      return {
+        whole,
+        rect: [r.top, r.bottom, r.left, r.right].map(Math.round),
+        clip: [top, bottom, left, right].map(Math.round),
+      };
+    };
+    const list = root.querySelector<HTMLElement>('[data-slot="agent-scroll"]');
+    const row = list?.querySelector<HTMLElement>("[data-checked]");
+    const bar = root.querySelector<HTMLElement>('[data-slot="agent-connect-bar"]');
+    const code = bar?.querySelector("code");
+    const connect = bar?.querySelector("button");
+    if (!list || !row || !code || !connect) return { missing: true } as const;
+    const lb = list.getBoundingClientRect();
+    const rb = row.getBoundingClientRect();
+    const bandTop = Number(list.dataset.cutTop ?? 0);
+    const bandBottom = Number(list.dataset.cutBottom ?? list.clientHeight);
+    const rowTop = rb.top - lb.top;
+    const rowBottom = rb.bottom - lb.top;
+    return {
+      missing: false,
+      row: {
+        text: row.textContent ?? "",
+        whole: rowTop >= bandTop - 0.5 && rowBottom <= bandBottom + 0.5,
+        rowTop: Math.round(rowTop),
+        rowBottom: Math.round(rowBottom),
+        band: [bandTop, bandBottom],
+      },
+      code: clipped(code),
+      connect: clipped(connect),
+    };
+  });
+  expect(report.missing, "Local agent list, selected row, command, and Connect render").toBe(false);
+  if (report.missing) return;
+  expect(report.row.whole, `selected harness row whole in its list band ${JSON.stringify(report.row)}`).toBe(true);
+  expect(report.code.whole, `command unclipped ${JSON.stringify(report.code)}`).toBe(true);
+  expect(report.connect.whole, `Connect unclipped ${JSON.stringify(report.connect)}`).toBe(true);
+}
+
 for (const theme of THEMES) {
   for (const viewport of VIEWPORTS) {
     test(`empty ${theme} ${viewport.width}`, async ({ page }) => {
@@ -85,6 +151,7 @@ for (const theme of THEMES) {
       await page.setViewportSize(viewport);
       await page.waitForTimeout(250);
       await noHorizontalOverflow(page);
+      if (viewport.width < 768) await agentDrawerWhole(page);
       await page.screenshot({ path: path.join(OUT, `open-folder-choice-${theme}-${viewport.width}.png`) });
     });
   }

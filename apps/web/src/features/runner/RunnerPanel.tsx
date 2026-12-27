@@ -235,10 +235,15 @@ type Props = {
   onDataModel?: unknown;
 };
 
+const MORE_CUE_PEER = {
+  list: "peer-data-[more=below]/list:flex",
+  note: "peer-data-[more=below]/note:flex",
+} as const;
+
 /** Shows under a scroll container while content continues past its bottom edge (data-more="below"). */
-const MoreCue = () => (
+const MoreCue = ({ peer }: { peer: keyof typeof MORE_CUE_PEER }) => (
   <div
-    className="hidden h-5 shrink-0 items-center justify-center text-muted-foreground peer-data-[more=below]:flex"
+    className={`hidden h-5 shrink-0 items-center justify-center text-muted-foreground ${MORE_CUE_PEER[peer]}`}
     aria-hidden="true"
     data-slot="more-cue"
   >
@@ -342,6 +347,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
   const asks = session && connected ? sessionSurface(session) : undefined;
   const thread = useRef<HTMLElement>(null);
   const list = useRef<HTMLDivElement>(null);
+  const note = useRef<HTMLDivElement>(null);
   const claudeCode = cardForChoice("claude-code", harnesses, agents);
   // Spec section 7: an unavailable Claude Code says why even when another row is selected. The note is
   // pinned above Connect, outside the scroll list, so it stays in view at 320x568.
@@ -378,6 +384,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
   // Rows at a scroll edge show whole or not at all (INV-023).
   useWholeLines(thread, [connected, turns.length, lastReply, pendingAsk, toolKey, answerNote, compact]);
   useWholeLines(list, [connected, online, choice, harnesses, agents, conn.value]);
+  useWholeLines(note, [connected, claudeCodeNote]);
 
   async function connectHarness() {
     if (!selected || !canConnect(selected)) return;
@@ -525,7 +532,7 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
         <>
           <div
             ref={list}
-            className="peer flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-4 pb-3"
+            className="peer/list flex min-h-14 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-4 pb-3"
             data-slot="agent-scroll"
           >
             <ChoiceGroup
@@ -558,18 +565,27 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose }: Props)
             ) : null}
             {stage === "before" ? <p className="text-xs text-muted-foreground">{COMMAND_HELPER}</p> : null}
           </div>
-          <MoreCue />
+          <MoreCue peer="list" />
           {claudeCodeNote ? (
-            <div
-              className="grid shrink-0 gap-0.5 border-t border-border/60 px-4 py-1.5 text-xs text-muted-foreground"
-              data-slot="claude-code-note"
-            >
-              <p>
-                <span className="type-strong text-foreground">Claude Code: </span>
-                {claudeCodeNote}
-              </p>
-              <p>{CLAUDE_ADAPTER_LINE}</p>
-            </div>
+            <>
+              {/* The list keeps one whole row (min-h-14) and Connect stays pinned, so at short heights this
+                  note gives up height first and scrolls, masked to whole lines (INV-023). */}
+              <div
+                ref={note}
+                role="region"
+                aria-label="Claude Code note"
+                tabIndex={0}
+                className="peer/note grid min-h-7 shrink content-start gap-0.5 overflow-x-hidden overflow-y-auto border-t border-border/60 px-4 py-1.5 text-xs text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                data-slot="claude-code-note"
+              >
+                <p>
+                  <span className="type-strong text-foreground">Claude Code: </span>
+                  {claudeCodeNote}
+                </p>
+                <p>{CLAUDE_ADAPTER_LINE}</p>
+              </div>
+              <MoreCue peer="note" />
+            </>
           ) : null}
           <div
             className="cols-main-auto grid shrink-0 items-center gap-3 border-t border-border/60 px-4 py-2"
