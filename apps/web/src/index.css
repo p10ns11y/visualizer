@@ -1757,6 +1757,7 @@
     font-family: var(--font-heading);
     font-weight: 500;
     letter-spacing: -0.02em;
+    --tw-leading: 1.1;
     line-height: 1.1;
   }
   .type-eyebrow {
@@ -1789,6 +1790,7 @@
     font-family: var(--font-mono);
     font-size: 0.78rem;
     font-weight: 300;
+    --tw-leading: 1.5;
     line-height: 1.5;
     font-variant-numeric: tabular-nums;
   }
@@ -1814,16 +1816,6 @@
   .workspace-overlay-drawer > aside,
   .workspace-overlay-drawer > section {
     width: 100%;
-  }
-  @media (max-width: 359px) {
-    .dock-surface {
-      gap: 4px;
-      padding: 6px;
-    }
-    .board-editor {
-      padding-inline: 2px 6px;
-      font-size: 0.75rem;
-    }
   }
   .segmented-indicator {
     transition:
@@ -1900,6 +1892,16 @@
     box-shadow:
       0 0 0 3px color-mix(in oklch, var(--ring) 28%, transparent),
       0 10px 28px -14px var(--phase-glow);
+  }
+  @media (max-width: 359px) {
+    .dock-surface {
+      gap: 4px;
+      padding: 6px;
+    }
+    .board-editor {
+      padding-inline: 2px 6px;
+      font-size: 0.75rem;
+    }
   }
   .photo-card {
     border-radius: 3px;
