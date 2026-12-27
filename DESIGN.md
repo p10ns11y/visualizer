@@ -82,6 +82,30 @@ All UI controls, layout primitives, and `@ui-sdk/react` bindings sit behind a si
   - **Freehand (`+`):** Dedicated Excalidraw canvases keyed by sheet ID, each with a `×` button. Removal asks through `createConfirm()` on the app `OverlayHost` (`Remove {sheet}?` / `Delete sheet` with destructive confirm, `Esc ×` dismiss, and `data-agent-confirm` on Delete sheet), then `toast()` reports the result. The toast viewport sits at the top center (`top-4 left-1/2 -translate-x-1/2 z-50`) so it clears desktop header controls and the mobile Home / Picked / Settings bar.
 - **`children`:** The active feature view. Never invent a second top-level application header bar inside a feature view.
 
+### Geometry kernel & RoleContract locks
+
+`apps/web/src/shell/geometry-kernel.ts` is the Layer 2 math prover for AppShell geometry. It provides an original six-op branchless circuit (`input`, `const`, `affine`, `mul`, `relu`, `step`) with exact, forward-mode AD, interval arithmetic, and 1D Taylor evaluators, plus Breakpoints isolation, interval-bisection Prove, piecewise-linear Differentiate (`f + JΔ`), and Direction (`∂f/∂p`).
+
+```mermaid
+flowchart LR
+  inputs["viewportW / viewportH / header slots / dynamicReveal"] --> circuit["buildShellGeometryCircuit"]
+  circuit --> prove["proveShellRoleContracts"]
+  circuit --> jac["verifyZeroStaticShift"]
+  circuit --> parity["Playwright 1px DOM parity"]
+```
+
+`ROLE_CONTRACTS` budgets:
+
+| Role      | `viewportW` | `viewportH` | `headerCenterW` | `headerEndW` | `dynamicReveal` |
+| :-------- | :---------- | :---------- | :-------------- | :----------- | :-------------- |
+| `mobile`  | `280–767`   | `560–932`   | `0–0`           | `36–80`      | `0–1`           |
+| `tablet`  | `768–1023`  | `768–1366`  | `0–120`         | `36–120`     | `0–1`           |
+| `desktop` | `1024–3840` | `720–2160`  | `0–120`         | `36–120`     | `0–1`           |
+
+Shell constants follow `AppShell` and `index.css`: `p-3` = 12 px padding, `gap-3` = 12 px vertical gap, `min-h-9` = 36 px header, `gap-2` = 8 px header gap, the `@media (max-width: 359px)` grid switch at `360px`, and the mobile-role 44 px touch header at widths `<=599`. Violation outputs `viol.headerContainment`, `viol.headerOverflow`, `viol.stageMinWidth`, `viol.stageMinHeight`, `viol.touchTargetMin`, and `viol.staticShift` stay `<= 0` when the lock holds. `reveal.opacity` and `reveal.offset` follow `dynamicReveal`; static must-show header and shell geometry do not.
+
+Invariants: `INV-048` interval-proves every RoleContract with zero `"violated"` or `"unknown"` boxes; `INV-049` locks `|∂(staticControl)/∂(dynamicReveal)| === 0`; `INV-050` checks Playwright 1 px parity between DOM bounding boxes and the kernel.
+
 ### Device Surface Profiles & Workspace Layers
 
 `packages/sdk/src/capabilities.ts` resolves every viewport into one of three profiles:
@@ -151,7 +175,7 @@ The monorepo uses **Vite+** (`vite-plus`) configured in root `vite.config.ts`:
 - **`pnpm docs:mermaid`** — parses every Mermaid diagram in `README.md` and `docs/`.
 - **`pnpm preflight`** — checks the Elyx CLI, the six worked-example `.elyx` screens, and the six HTML previews before install, build, `dev`, or `start`.
 - **`pnpm test:parity`** — starts the built app and the Vite dev server and checks that both expose the same Design screens and example previews.
-- **`pnpm check:ui`** — runs `apps/web/ui-check/preflight.spec.ts` and `apps/web/ui-check/geometry-containment.spec.ts` (static raw-hex scan, bounding-box containment for `Switch` thumbs / `Radio` indicators / interactive cards, geometry, overflow, first-viewport fit, CTA count, initial focus ring, touch targets, and WCAG AA axe checks). Set `UI_SCREENSHOTS=<dir>` or `UI_CASCADE_SHOTS=<dir>` to emit fresh light/dark screenshots.
+- **`pnpm check:ui`** — runs `apps/web/ui-check/preflight.spec.ts`, `apps/web/ui-check/geometry-containment.spec.ts`, and `apps/web/ui-check/geometry-kernel-parity.spec.ts` (static raw-hex scan, bounding-box containment for `Switch` thumbs / `Radio` indicators / interactive cards, geometry, overflow, first-viewport fit, CTA count, initial focus ring, touch targets, WCAG AA axe checks, and 1 px kernel parity). Set `UI_SCREENSHOTS=<dir>` or `UI_CASCADE_SHOTS=<dir>` to emit fresh light/dark screenshots.
 
 All preflight fixtures and screenshots use synthetic data only.
 

@@ -566,6 +566,18 @@
     {
       "id": "INV-047",
       "statement": "`Switch` thumb geometry (`[data-slot=\"switch-thumb\"]`) stays strictly contained inside its `[role=\"switch\"]` track bounds in both checked and unchecked states across desktop and mobile viewports, with high-contrast semantic tokens in both light and dark themes."
+    },
+    {
+      "id": "INV-048",
+      "statement": "Interval-proved shell `RoleContract` geometry keeps every `viol.*` output `<= 0` across mobile `280–767px`, tablet `768–1023px`, and desktop `1024–3840px`, with zero `\"violated\"` or `\"unknown\"` boxes."
+    },
+    {
+      "id": "INV-049",
+      "statement": "Static must-show header and shell controls have Jacobian abs(∂(staticControl)/∂(dynamicReveal)) === 0 at both `tau = 0` and `tau = 0.25` across sampled points in all three roles."
+    },
+    {
+      "id": "INV-050",
+      "statement": "Playwright compares real DOM bounding boxes of the `AppShell` container and `.shell-header` with `buildShellGeometryCircuit()` exact outputs within `1px` at `320`, `359`, `360`, `390`, `768`, `1024`, and `1280` in light and dark themes, and static header controls shift by at most `0.5px` when a dynamic reveal opens."
     }
   ]
 }

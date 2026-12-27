@@ -1143,6 +1143,23 @@
     margin: 0;
     overflow: hidden;
   }
+  :where(a, button, input, select, textarea, label, summary, [data-slot]) {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  :where(a, summary):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+  :where(
+    [data-slot="dialog-content"],
+    [data-slot="popover-content"],
+    [data-slot="dropdown-menu-content"],
+    [data-slot="select-content"],
+    [data-slot="sheet-content"]
+  ) {
+    overscroll-behavior: contain;
+  }
 }
 
 @layer components {
