@@ -751,6 +751,12 @@ for (const theme of THEMES) {
       await page.getByRole("button", { name: "Preview", exact: true }).click();
       await page.getByRole("button", { name: /Show projects Workspace/ }).click();
 
+      const drawer = page.getByRole("complementary", { name: "Projects" });
+      await expect(drawer).toBeVisible();
+      const scrollRegion = drawer.getByRole("region", { name: "Workspace drawer" });
+      await expect(scrollRegion).toBeVisible();
+      await expect(scrollRegion).toHaveAttribute("tabindex", "0");
+
       const sources = page.getByRole("region", { name: "Sources" });
       await expect(sources).toBeVisible();
       for (const group of ["Design tools", "Review skills", "Codebase", "Preview"]) {
@@ -759,6 +765,40 @@ for (const theme of THEMES) {
       await expect(sources.getByText("On this machine").first()).toBeVisible();
       await expect(sources.getByText("Cloud").first()).toBeVisible();
       await expect(sources.getByText("Disabled").first()).toBeVisible();
+
+      const drawerBox = await drawer.boundingBox();
+      const scrollBox = await scrollRegion.boundingBox();
+      expect(drawerBox).not.toBeNull();
+      expect(scrollBox).not.toBeNull();
+      if (drawerBox && scrollBox) {
+        expect(drawerBox.y + drawerBox.height).toBeLessThanOrEqual(viewport.height + 0.5);
+        for (const label of [
+          "Elyx CLI",
+          "Figma MCP",
+          "Workspace review skills",
+          "Local repository",
+          "Worked example preview",
+          "Remote sandbox preview",
+        ]) {
+          const item = sources.locator("li[data-source-id]").filter({ hasText: label }).first();
+          await expect(item, `source row ${label}`).toBeVisible();
+          const box = await item.boundingBox();
+          expect(box, `bounding box for ${label}`).not.toBeNull();
+          if (box) {
+            expect(box.height, `${label} unclipped row height`).toBeGreaterThanOrEqual(20);
+            expect(box.y, `${label} inside viewport top`).toBeGreaterThanOrEqual(0);
+            expect(box.y + box.height, `${label} inside viewport bottom`).toBeLessThanOrEqual(viewport.height + 0.5);
+            expect(box.y, `${label} inside drawer top`).toBeGreaterThanOrEqual(drawerBox.y - 0.5);
+            expect(box.y + box.height, `${label} inside drawer bottom`).toBeLessThanOrEqual(
+              drawerBox.y + drawerBox.height + 0.5,
+            );
+            expect(box.y, `${label} inside scroll container top`).toBeGreaterThanOrEqual(scrollBox.y - 0.5);
+            expect(box.y + box.height, `${label} inside scroll container bottom`).toBeLessThanOrEqual(
+              scrollBox.y + scrollBox.height + 0.5,
+            );
+          }
+        }
+      }
 
       await expectNoHorizontalOverflow(page);
       await expectSingleViewport(page);
@@ -771,6 +811,17 @@ for (const theme of THEMES) {
           path: path.join(dir, `workspace-sources-${theme}-${viewport.width}.png`),
         });
       }
+
+      // Keyboard focus reaches the scrollable container via Tab (IC-17).
+      const newAppBtn = drawer.getByRole("button", { name: "New app" });
+      await newAppBtn.focus();
+      let focusedScroll = false;
+      for (let step = 0; step < 5; step += 1) {
+        await page.keyboard.press("Tab");
+        focusedScroll = await scrollRegion.evaluate((el) => document.activeElement === el);
+        if (focusedScroll) break;
+      }
+      expect(focusedScroll, "Tab reaches keyboard-focusable workspace scroll region").toBe(true);
     });
   }
 }

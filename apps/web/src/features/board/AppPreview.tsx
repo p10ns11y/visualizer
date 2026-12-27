@@ -33,6 +33,18 @@ export function iframeSandboxIsScriptsOnly(sandbox: string | null): boolean {
   return tokens.length === 1 && tokens[0] === "allow-scripts";
 }
 
+export function splitMiddleAddress(address: string): { head: string; tail: string } {
+  const slash = address.lastIndexOf("/");
+  if (slash <= 0 || address[slash - 1] === "/") {
+    return { head: "", tail: address };
+  }
+  const tail = address.slice(slash);
+  if (tail.length > 18) {
+    return { head: "", tail: address };
+  }
+  return { head: address.slice(0, slash), tail };
+}
+
 type HostedPreview = { surface: Surface | null; dataModel: DataModel | undefined };
 
 const emptyHosted = (): HostedPreview => ({ surface: null, dataModel: undefined });
@@ -181,6 +193,7 @@ export function AppPreview({ src, title, appearance, source, sources, onSelectSo
   const tierLabel = PREVIEW_TIER_LABEL[activeSource.tier];
   const tabLabel = routeTitle ?? defaultTabLabel(activeSource, address);
   const resolvedTitle = title ?? previewFrameTitle(activeSource, address);
+  const addressParts = splitMiddleAddress(address);
 
   const handleReload = () => {
     setHosted(emptyHosted());
@@ -252,9 +265,20 @@ export function AppPreview({ src, title, appearance, source, sources, onSelectSo
             aria-live="off"
             data-slot="preview-address"
             title={address}
-            className="min-w-0 flex-1 truncate rounded-md border border-border bg-background px-2.5 py-1 font-mono text-xs text-foreground"
+            className="flex min-w-0 flex-1 items-center overflow-hidden rounded-md border border-border bg-background px-2.5 py-1 font-mono text-xs text-foreground"
           >
-            {address}
+            {addressParts.head ? (
+              <>
+                <span className="min-w-0 truncate" data-slot="preview-address-head">
+                  {addressParts.head}
+                </span>
+                <span className="shrink-0 whitespace-nowrap" data-slot="preview-address-tail">
+                  {addressParts.tail}
+                </span>
+              </>
+            ) : (
+              <span className="min-w-0 truncate">{addressParts.tail}</span>
+            )}
           </output>
           <UI.DropdownMenu>
             <UI.DropdownMenuTrigger

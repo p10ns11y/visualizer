@@ -3,7 +3,7 @@ import { cleanup, render, screen, waitFor, within } from "@testing-library/react
 import userEvent from "@testing-library/user-event";
 import fc from "fast-check";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { AppPreview, iframeSandboxIsScriptsOnly } from "./AppPreview";
+import { AppPreview, iframeSandboxIsScriptsOnly, splitMiddleAddress } from "./AppPreview";
 
 afterEach(() => {
   cleanup();
@@ -168,5 +168,30 @@ describe("AppPreview", () => {
     rerender(<AppPreview src="/runner/examples/kiln" title="Example app preview" appearance="dark" />);
     await waitFor(() => expect(screen.queryByText("Hello preview")).toBeNull());
     expect(screen.getByTitle("Example app preview").getAttribute("src")).toBe("/runner/examples/kiln?theme=dark");
+  });
+
+  it("splits preview addresses for middle-truncation while preserving the exact full text", () => {
+    expect(splitMiddleAddress("/runner/examples/kiln")).toEqual({ head: "/runner/examples", tail: "/kiln" });
+    expect(splitMiddleAddress("/runner/examples/kiln#shop")).toEqual({ head: "/runner/examples", tail: "/kiln#shop" });
+    expect(splitMiddleAddress("https://example.com")).toEqual({ head: "", tail: "https://example.com" });
+    expect(splitMiddleAddress("/kiln")).toEqual({ head: "", tail: "/kiln" });
+    expect(splitMiddleAddress("plain")).toEqual({ head: "", tail: "plain" });
+    // Exact boundary on tail length (<= 18 splits, > 18 keeps whole).
+    const tail18 = `/${"a".repeat(17)}`;
+    const tail19 = `/${"a".repeat(18)}`;
+    expect(splitMiddleAddress(`/runner${tail18}`)).toEqual({ head: "/runner", tail: tail18 });
+    expect(splitMiddleAddress(`/runner${tail19}`)).toEqual({ head: "", tail: `/runner${tail19}` });
+
+    fc.assert(
+      fc.property(fc.string(), (value) => {
+        const { head, tail } = splitMiddleAddress(value);
+        return head + tail === value;
+      }),
+    );
+
+    render(<AppPreview src="/runner/examples/kiln" title="Example app preview" appearance="dark" />);
+    const address = screen.getByLabelText("Preview address");
+    expect(address.textContent).toBe("/runner/examples/kiln");
+    expect(address.querySelector("[data-slot='preview-address-tail']")?.textContent).toBe("/kiln");
   });
 });
