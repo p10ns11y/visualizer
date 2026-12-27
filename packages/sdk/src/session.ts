@@ -2,6 +2,7 @@ import { parse } from "@adaptate/core/result";
 import { z } from "zod";
 import { validateArchifyLiteSpec, type ArchifyLiteSpec } from "./archify-lite";
 import { APP_TYPES } from "./catalog";
+import { FolderSourceSchema } from "./folder-source";
 import { commitBoard, viewPersisted } from "./machine";
 import { emptySnapshot, type Snapshot } from "./types";
 
@@ -68,6 +69,7 @@ export const SnapshotSchema = z.object({
     .optional(),
   diagramSpecs: z.record(z.string(), z.unknown()).optional(),
   dataModels: z.unknown().optional(),
+  folder: FolderSourceSchema.optional().catch(undefined),
 });
 
 export function diagramSpecsOf(raw: unknown): Record<string, ArchifyLiteSpec> {

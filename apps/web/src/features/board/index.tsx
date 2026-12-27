@@ -8,8 +8,12 @@ import {
   needsConfirm,
   parseOp,
   saidOf,
+  folderSourceOf,
+  snapshotFromFolder,
   startPhase,
   type ArchifyLiteSpec,
+  type FolderInspection,
+  type FolderSource,
   type DataModel,
   type ElyxStatus,
   type Flow,
@@ -34,6 +38,8 @@ import {
 import { useMachineActor } from "@/lib/actor";
 import { resolveAutosaveProjectId } from "@/lib/boardPersistence";
 import { fetchElyxStatus } from "@/lib/elyxClient";
+import { closeFolder, currentFolder, startFolderPreview, stopFolderPreview } from "@/lib/folderClient";
+import { folderPreviewMachine } from "@/features/folder/folderPreviewMachine";
 import {
   forgetWorkspaceProject,
   loadWorkspace,
@@ -119,7 +125,20 @@ export type BoardState = {
   designFace: "design" | "preview";
   setDesignFace: (face: "design" | "preview") => void;
   previewPath: string | undefined;
+  openFolderProject: (inspection: FolderInspection) => void;
+  refreshFolder: (inspection: FolderInspection) => void;
+  setFolderDesign: (patch: Partial<FolderSource>) => void;
+  folderLive: boolean;
+  folderPreview: FolderPreviewView;
   storePhase: "loading" | "ready" | "saving" | "unsaved" | "offline";
+};
+
+export type FolderPreviewView = {
+  status: "stopped" | "starting" | "running" | "stopping" | "failed";
+  url: string;
+  error: string;
+  start: () => void;
+  stop: () => void;
 };
 
 const STAGE: Record<Phase | Flow, string> = {
@@ -194,6 +213,10 @@ export function useBoardSlice() {
   const uiActor = useMachineActor(workspaceUiMachine);
   const diagramActor = useMachineActor(diagramCanvasMachine);
   const designFaceActor = useMachineActor(designFaceMachine);
+  const previewActor = useMachineActor(folderPreviewMachine);
+  const [folderLive, setFolderLive] = useState(false);
+  const folderLiveRef = useRef(folderLive);
+  folderLiveRef.current = folderLive;
   const [, setUiTick] = useState(0);
   useEffect(() => {
     const actor = storeActor.current;
@@ -222,6 +245,10 @@ export function useBoardSlice() {
     const sub = designFaceActor.current.subscribe(() => setUiTick((n) => n + 1));
     return () => sub.unsubscribe();
   }, [designFaceActor]);
+  useEffect(() => {
+    const sub = previewActor.current.subscribe(() => setUiTick((n) => n + 1));
+    return () => sub.unsubscribe();
+  }, [previewActor]);
   useEffect(() => {
     if (diagramActor.current.getSnapshot().context.sheet !== state.activeSheet) {
       diagramActor.current.send({ type: "SELECT_SHEET", sheet: state.activeSheet });
@@ -399,7 +426,7 @@ export function useBoardSlice() {
     return () => controller.abort();
   }, [state.type]);
 
-  const elyxBind = `${projectId ?? ""}:${state.exampleKey ?? ""}:${state.type ?? ""}`;
+  const elyxBind = `${projectId ?? ""}:${state.exampleKey ?? ""}:${state.type ?? ""}:${state.folder?.name ?? ""}:${folderLive}`;
   const elyxReady = elyxStatus.status === "ready";
   const elyxFilesKey = (elyxStatus.files ?? []).join("\0");
   useEffect(() => {
@@ -412,6 +439,12 @@ export function useBoardSlice() {
       return;
     }
     const files = elyxFilesRef.current ?? [];
+    if (stateRef.current.folder) {
+      // Open folder: Design shows the opened folder's own .elyx files, and only while the runner holds it.
+      const live = folderLiveRef.current && elyxReady;
+      setElyxFile((cur) => (!live ? "" : files.includes(cur) ? cur : (files[0] ?? "")));
+      return;
+    }
     if (!elyxReady || files.length === 0) return;
     setElyxFile((cur) =>
       elyxChosenRef.current
@@ -729,7 +762,35 @@ export function useBoardSlice() {
     return () => window.removeEventListener("keydown", onKey, true);
   }, [panel, railOpen, zen, addOpen, uiActor]);
 
-  const leaveProject = () => {
+  const folderName = state.folder?.name;
+  useEffect(() => {
+    if (!folderName) {
+      setFolderLive(false);
+      return;
+    }
+    let off = false;
+    void currentFolder().then((held) => {
+      if (!off) setFolderLive(held?.name === folderName);
+    });
+    return () => {
+      off = true;
+    };
+  }, [folderName, projectId]);
+
+  const refreshElyxStatus = () => {
+    void fetchElyxStatus().then((next) => {
+      elyxProbedRef.current = true;
+      elyxChosenRef.current = false;
+      setElyxStatus(next);
+    });
+  };
+  const releaseFolder = () => {
+    if (!stateRef.current.folder) return;
+    previewActor.current.send({ type: "RESET" });
+    setFolderLive(false);
+    void closeFolder().then(refreshElyxStatus);
+  };
+  const resetBoard = () => {
     diskEpoch.current += 1;
     setAddOpen(false);
     setUndo(null);
@@ -748,9 +809,58 @@ export function useBoardSlice() {
     saveCurrentId(undefined);
     saveSessionRev(0);
     knownUpdatedAt.current = 0;
+  };
+  const leaveProject = () => {
+    releaseFolder();
+    resetBoard();
     void runSessionWrite(() => saveWorkspaceSession(null, emptySnapshot()));
   };
+  const openFolderProject = (inspection: FolderInspection) => {
+    previewActor.current.send({ type: "RESET" });
+    resetBoard();
+    const next = snapshotFromFolder(inspection);
+    stateRef.current = next;
+    setState(next);
+    setDiagramSpecs(next.diagramSpecs ?? {});
+    setFolderLive(true);
+    setStatus(`Opened ${inspection.name}.`);
+    refreshElyxStatus();
+  };
+  const refreshFolder = (inspection: FolderInspection) => {
+    setState((cur) => ({ ...cur, folder: folderSourceOf(inspection, cur.folder) }));
+    setFolderLive(true);
+    setStatus(`Rescanned ${inspection.name}.`);
+    refreshElyxStatus();
+  };
+  const setFolderDesign = (patch: Partial<FolderSource>) => {
+    setState((cur) => (cur.folder ? { ...cur, folder: { ...cur.folder, ...patch } } : cur));
+  };
+  const previewSnap = previewActor.current.getSnapshot();
+  const folderPreview: FolderPreviewView = {
+    status: previewSnap.value as FolderPreviewView["status"],
+    url: previewSnap.context.url,
+    error: previewSnap.context.error,
+    start: () => {
+      const script = stateRef.current.folder?.preview?.script;
+      if (!script) return;
+      previewActor.current.send({ type: "START" });
+      void startFolderPreview(script).then((reply) => {
+        if (reply.kind === "running") {
+          previewActor.current.send({ type: "READY", url: reply.url });
+          designFaceActor.current.send({ type: "SHOW_PREVIEW" });
+        } else if (reply.kind === "failed") {
+          previewActor.current.send({ type: "FAIL", error: reply.error });
+        }
+      });
+    },
+    stop: () => {
+      previewActor.current.send({ type: "STOP" });
+      designFaceActor.current.send({ type: "SHOW_DESIGN" });
+      void stopFolderPreview().then(() => previewActor.current.send({ type: "STOPPED" }));
+    },
+  };
   const openProject = (p: Project) => {
+    if (p.id !== projectIdRef.current) releaseFolder();
     diskEpoch.current += 1;
     setUndo(null);
     setStatus("");
@@ -829,7 +939,12 @@ export function useBoardSlice() {
     setDesignFace: (face) => {
       designFaceActor.current.send({ type: face === "preview" ? "SHOW_PREVIEW" : "SHOW_DESIGN" });
     },
-    previewPath: examplePreviewPath(state),
+    previewPath: (folderPreview.status === "running" && folderPreview.url) || examplePreviewPath(state),
+    openFolderProject,
+    refreshFolder,
+    setFolderDesign,
+    folderLive,
+    folderPreview,
     storePhase,
   };
 

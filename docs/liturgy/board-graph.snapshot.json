@@ -506,6 +506,18 @@
     {
       "id": "INV-023",
       "statement": "A Local agent scroll container shows each text line whole or not at all: `wholeLineBand` masks any line its top or bottom edge would slice, and the command plus Connect stay pinned below the harness list."
+    },
+    {
+      "id": "INV-024",
+      "statement": "Open folder inspection stays inside the folder's sandbox boundary: every read goes through `createSandboxBoundary` with symlinks rejected, and the reply carries only the folder basename and boundary-relative paths, never an absolute host path or an escaped symlink target."
+    },
+    {
+      "id": "INV-025",
+      "statement": "Open folder never auto-starts anything: opening, rescanning, or inspecting a folder spawns no process; only an explicit Preview request naming the `dev` or `start` script that `package.json` offers starts its dev server, and only a loopback URL is framed."
+    },
+    {
+      "id": "INV-026",
+      "statement": "For any dependency and folder mix, inferred System Design from Open folder validates as Archify-Lite within `ARCHIFY_LITE_MAX_BYTES`, has 1 to 8 nodes, and is independent of input order."
     }
   ]
 }

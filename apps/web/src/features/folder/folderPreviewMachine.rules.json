@@ -1,0 +1,12 @@
+{
+  "id": "folderPreview",
+  "rules": [
+    {
+      "id": "NeverAutoStart",
+      "require": "the initial state is stopped and starting is reachable only through START (INV-025)"
+    },
+    { "id": "UrlOnlyWhileRunning", "require": "context.url is non-empty only in running" },
+    { "id": "FailureIsReadable", "require": "failed always carries a non-empty error and can START again" },
+    { "id": "ResetStops", "require": "RESET from any state returns to stopped with an empty url and error" }
+  ]
+}

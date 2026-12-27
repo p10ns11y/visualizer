@@ -1,9 +1,9 @@
 import { TYPE_LABEL } from "@p10ns11y/sdk";
 import { PanelRightOpenIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { ago, type Project } from "@/lib/storage";
 import { cn } from "@/lib/utils";
-import { Button } from "@/ui";
+import { Button, Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/ui";
 
 const COLLAPSED_KEY = "visualizer:projects-collapsed:v1";
 const readCollapsed = () => {
@@ -23,6 +23,7 @@ export function ProjectsSidebar({
   onOpen,
   onNew,
   onRemove,
+  openFolder,
 }: {
   projects: Project[];
   activeId?: string;
@@ -32,6 +33,8 @@ export function ProjectsSidebar({
   onOpen: (project: Project) => void;
   onNew: () => void;
   onRemove: (project: Project) => void;
+  /** Open folder (VIS-17) entry point, rendered as given so the sidebar owns no folder logic. */
+  openFolder?: ReactNode;
 }) {
   const [confirming, setConfirming] = useState<string | undefined>();
   const [localCollapsed, setLocalCollapsed] = useState(readCollapsed);
@@ -122,6 +125,17 @@ export function ProjectsSidebar({
           <XIcon className="size-3.5" aria-hidden="true" />
         </Button>
       </div>
+      {groups.length === 0 ? (
+        <Empty className="rounded-xl border border-dashed border-border p-4" data-slot="projects-empty">
+          <EmptyHeader>
+            <EmptyTitle className="type-display text-base">No projects yet</EmptyTitle>
+            <EmptyDescription>Start a new app, or open a project folder you already have.</EmptyDescription>
+          </EmptyHeader>
+          {openFolder ? <EmptyContent>{openFolder}</EmptyContent> : null}
+        </Empty>
+      ) : openFolder ? (
+        <div className="grid">{openFolder}</div>
+      ) : null}
       {groups.map((g) => (
         <section key={g.name} className="grid gap-1" aria-label={g.name}>
           <h2 className="type-eyebrow px-2">{g.name}</h2>

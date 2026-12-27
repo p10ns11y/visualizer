@@ -1,0 +1,16 @@
+{
+  "id": "openFolder",
+  "rules": [
+    {
+      "id": "DialogFirst",
+      "require": "START from idle enters picking; the manual path field opens only after NO_DIALOG, FAILED, or an explicit TYPE_PATH"
+    },
+    {
+      "id": "NoSilentFailure",
+      "require": "FAILED from picking or opening lands in manual with a non-empty error the person can read"
+    },
+    { "id": "CancelIsQuiet", "require": "CANCELLED from picking returns to idle with no error" },
+    { "id": "OpeningNeedsSubmit", "require": "opening is reachable only from manual through SUBMIT" },
+    { "id": "AlwaysClosable", "require": "every non-idle state reaches idle through OPENED, CANCELLED, or CLOSE" }
+  ]
+}

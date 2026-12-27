@@ -2,6 +2,10 @@ import * as S from "@p10ns11y/sdk";
 import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
+import { DesignChoice, FigmaLinked } from "@/features/folder/DesignChoice";
+import { FolderBar, useFolderRescan } from "@/features/folder/FolderBar";
+import { FolderPreview } from "@/features/folder/FolderPreview";
+import { OpenFolderButton } from "@/features/folder/OpenFolder";
 import { DraftFrame } from "@/features/runner/DraftFrame";
 import { listDrafts, setCanvasDraftOwner, subscribeDrafts } from "@/lib/draftSurfaces";
 import { downloadText, useMedia } from "@/lib/media";
@@ -70,6 +74,7 @@ export function BoardView({
     setCanvasDraftOwner(canvasShowsDesignDraft && designDraft ? designDraft.surface.surfaceId : null);
     return () => setCanvasDraftOwner(null);
   }, [canvasShowsDesignDraft, designDraft]);
+  const folderRescan = useFolderRescan(board.refreshFolder, board.setStatus);
 
   if (!state.type) {
     return startFlow.capabilities.profile === "mobile" ? (
@@ -234,7 +239,8 @@ export function BoardView({
   const readOnly = narrow && shell.role !== "tablet";
   const isSystemSheet = state.activeSheet === "system";
   const isAppSheet = state.activeSheet === "app";
-  const elyxReady = board.elyxStatus?.status === "ready";
+  const folder = state.folder;
+  const elyxReady = board.elyxStatus?.status === "ready" && (!folder || board.folderLive);
   const elyxFiles = board.elyxStatus?.files ?? [];
   const activeElyxFile = board.elyxFile;
   const previewPath = board.previewPath;
@@ -288,8 +294,22 @@ export function BoardView({
             />
           ) : isAppSheet ? (
             <div className="relative flex min-h-0 flex-1 flex-col">
+              {folder && !zen ? (
+                <FolderBar
+                  folder={folder}
+                  live={board.folderLive}
+                  preview={board.folderPreview}
+                  rescan={folderRescan}
+                  onReconnected={board.refreshFolder}
+                  onDesignSource={() => board.setFolderDesign({ design: "pending" })}
+                />
+              ) : null}
               {showPreview && previewPath ? (
-                <AppPreview src={previewPath} title="Example app preview" appearance={shell.appearance} />
+                S.isLoopbackPreviewUrl(previewPath) ? (
+                  <FolderPreview src={previewPath} title={`${folder?.name ?? "Folder"} preview`} />
+                ) : (
+                  <AppPreview src={previewPath} title="Example app preview" appearance={shell.appearance} />
+                )
               ) : elyxReady && activeElyxFile.length > 0 ? (
                 <ElyxCanvas
                   files={elyxFiles}
@@ -334,6 +354,15 @@ export function BoardView({
                     if (createdSheet) board.selectSheet(createdSheet);
                   }}
                 />
+              ) : folder?.design === "pending" ? (
+                <DesignChoice
+                  folder={folder}
+                  onChoose={board.setFolderDesign}
+                  onRescan={folderRescan.run}
+                  rescanning={folderRescan.busy}
+                />
+              ) : folder?.design === "figma" && folder.figmaUrl ? (
+                <FigmaLinked folder={folder} onChange={() => board.setFolderDesign({ design: "pending" })} />
               ) : designDraft ? (
                 <div className="flex min-h-0 flex-1 flex-col overflow-auto p-4" data-slot="design-draft">
                   <DraftFrame
@@ -615,6 +644,7 @@ export function BoardView({
                 });
               }}
               onRemove={board.forgetProject}
+              openFolder={<OpenFolderButton onOpened={board.openFolderProject} className="w-full justify-start" />}
             />
           </div>
         ) : null}
