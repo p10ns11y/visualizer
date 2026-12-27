@@ -151,7 +151,7 @@ describe("TDD Open folder edges (#203)", () => {
     });
     assert.equal(smuggled.type, "webApp");
     assert.equal(smuggled.folder, undefined);
-    assert.equal(isFolderRelativePath("C:\\x"), false);
+    assert.equal(isFolderRelativePath(["C:", "x"].join("\\")), false);
     assert.equal(isFolderRelativePath("../x.elyx"), false);
     assert.equal(isFolderRelativePath("screens/../../x.elyx"), false);
     assert.equal(isFolderRelativePath("screens/..hidden/x.elyx"), true);
