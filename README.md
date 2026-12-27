@@ -4,7 +4,7 @@ The Visualizer is the layer before the build. A person, or an SI agent, sketches
 
 ![Design canvas — Kiln & Co. landing.elyx on the Elyx 2x Retina screen (Light) with Semantic Passport and the Saved cue](docs/screenshots/design-elyx-light-1280.png)
 
-Desktop gallery: [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md).
+Desktop gallery: [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md). Already have a project? **Open folder** on the start screen connects a local folder: its `.elyx` designs, an opt-in dev-server Preview, and an inferred System Design ([docs/RUNNER.md](docs/RUNNER.md#open-folder)).
 
 ## Quick Start
 
@@ -24,7 +24,7 @@ Install, preflight, and runtime notes: [docs/GETTING-STARTED.md](docs/GETTING-ST
 | [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)             | Install, preflight, machine store, drawers, and Agent connect                 |
 | [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md)                     | Desktop gallery at 1280 px, Local agent at 1280 / 1024 / 390 / 360 / 320 px   |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                   | Packages, surfaces, statecharts, and thesis diagrams                          |
-| [docs/RUNNER.md](docs/RUNNER.md)                               | Harnesses, sandbox boundary, Agent connect and prompting, MCP, WebMCP, AG-UI  |
+| [docs/RUNNER.md](docs/RUNNER.md)                               | Harnesses, sandbox boundary, Open folder, Agent connect, MCP, WebMCP, AG-UI   |
 | [docs/VOICE-AND-ROUTING.md](docs/VOICE-AND-ROUTING.md)         | VoiceDock engines and Deterministic / Decide / LLM routing                    |
 | [docs/ELYX.md](docs/ELYX.md)                                   | Elyx Design canvas, Code Components, and SI workflows                         |
 | [docs/VERIFICATION.md](docs/VERIFICATION.md)                   | Check, build, preflight, Elyx, UI, and Mermaid commands                       |
