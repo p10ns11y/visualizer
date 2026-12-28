@@ -25,9 +25,6 @@ Browser agents can use the board through WebMCP. On startup the app loads `@w3c/
 
 | Path                                                           | What it covers                                                                                                            |
 | :------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
-| [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md)         | Durable decision rules: Base Principle, native-first order, `@/ui` primitives, calm interface                             |
-| [docs/PROJECT-GOALS.md](docs/PROJECT-GOALS.md)                 | How success is measured for the product and each subsystem, and what checks it today                                      |
-| [docs/EMPIRICAL-RESEARCH.md](docs/EMPIRICAL-RESEARCH.md)       | How to check a new ask against the principles and goals with live evidence                                                |
 | [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)             | Install, preflight, machine store, drawers, and Agent connect                                                             |
 | [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md)                     | Desktop gallery at 1280 px, System export menu, Open folder, and Local agent at 5 widths                                  |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                   | Packages, surfaces, Preview chrome & Sources, statecharts, and thesis diagrams                                            |
