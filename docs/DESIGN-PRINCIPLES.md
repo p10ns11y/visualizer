@@ -2,7 +2,7 @@
 
 Shared memory for the owner and Fleet Desk. These rules are specific to the Visualizer.
 Each rule names the check that enforces it, or says the driver judges it.
-The agent skill is `.agents/skills/design-principles`.
+CI enforces the checked rules.
 
 - Base Principle: the codebase enforces design consistency, so a harness that copies existing patterns still builds correct UI. Check: `pnpm check:ui-architecture`.
 - Native-first: use native HTML, then modern CSS, then ui-sdk, then JavaScript only when it is the best UI solution. Check: `pnpm check:ui-architecture` fails on raw controls outside `apps/web/src/components/ui/`.
