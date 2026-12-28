@@ -1,5 +1,15 @@
 # Agents
 
+## Decisions
+
+Decisions follow three docs, in this order:
+
+1. [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md): the durable rules used to make decisions.
+2. [docs/PROJECT-GOALS.md](docs/PROJECT-GOALS.md): how success is measured for the product and each subsystem, and which check covers each goal today.
+3. [docs/EMPIRICAL-RESEARCH.md](docs/EMPIRICAL-RESEARCH.md): how to check a new ask against the principles and goals with live evidence before building it.
+
+These docs and CI are the source of truth. The repo-local skills `.agents/skills/design-principles`, `.agents/skills/project-goals`, and `.agents/skills/empirical-research` are optional shortcuts that point back to them.
+
 ## ui-sdk & `@/ui`
 
 Before using ui-sdk, follow the ui-sdk skill if installed, and read
