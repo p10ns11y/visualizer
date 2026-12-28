@@ -6,6 +6,7 @@ description: "Apply when you plan, scope, or judge whether Visualizer work is do
 # Project goals
 
 Run `pnpm check`; CI enforces the checked rules.
+For UI work, follow `DESIGN.md`.
 
 - A real app: the agent writes in the opened project folder and Preview shows its dev server. No test yet.
 - A real ACP session with Grok and Claude. No test yet.

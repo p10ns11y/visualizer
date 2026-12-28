@@ -6,7 +6,8 @@ The checks are the source of truth. Run `pnpm check`; CI enforces the checked ru
 
 The repo skill is `.agents/skills/project-goals`. It names the goals that no test covers yet.
 
-Visualizer UI and package-boundary rules live in [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md).
+[DESIGN.md](DESIGN.md) is the UI source. Tokens, typography, motion, and layout live there.
+Package-boundary and runner rules live in [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md).
 How this repository writes skills and checks: [docs/AGENT-SKILLS.md](docs/AGENT-SKILLS.md).
 
 ## ui-sdk & `@/ui`

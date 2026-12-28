@@ -26,7 +26,7 @@ Browser agents can use the board through WebMCP. On startup the app loads `@w3c/
 | Path                                                           | What it covers                                                                                                            |
 | :------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
 | [docs/AGENT-SKILLS.md](docs/AGENT-SKILLS.md)                   | How agent skills and checks are written. Skills hold only rules that no check covers                                      |
-| [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md)         | Shared memory: Visualizer UI and open-source rules, each with its check                                                   |
+| [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md)         | Shared memory: rules that `DESIGN.md` does not state, each with its check                                                 |
 | [docs/PROJECT-GOALS.md](docs/PROJECT-GOALS.md)                 | Shared memory: each Visualizer goal and the check that proves it. Uncovered goals live in `.agents/skills/project-goals`  |
 | [docs/EMPIRICAL-RESEARCH.md](docs/EMPIRICAL-RESEARCH.md)       | Shared memory: findings from running the Visualizer, with dates                                                           |
 | [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)             | Install, preflight, machine store, drawers, and Agent connect                                                             |

@@ -2,6 +2,7 @@
 
 This doc records how this repository writes instructions for coding agents.
 
+UI source: [DESIGN.md](../DESIGN.md).
 Shared memory: [design principles](DESIGN-PRINCIPLES.md), [project goals](PROJECT-GOALS.md), and [empirical findings](EMPIRICAL-RESEARCH.md).
 
 1. Avoid bloated docs for agents.
@@ -11,6 +12,7 @@ Shared memory: [design principles](DESIGN-PRINCIPLES.md), [project goals](PROJEC
 2. Keep in repo skills only what a harness cannot infer from the code.
    The core repo skill is `project-goals`.
    It names the goals that no test covers yet, and the live-check recipe.
+   It points UI work to `DESIGN.md`. It does not restate UI rules.
    Checked rules stay in CI. Do not copy them into a skill.
    Why: general engineering advice already comes from other skills.
 3. Keep goal status in the project trackers.
