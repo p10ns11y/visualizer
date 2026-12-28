@@ -4,16 +4,17 @@
  */
 import type { CommentNote, Lane, PlanStep, Span, StatusDotState } from "@/ui";
 
-export type ViewId = "start" | "canvas" | "preview" | "flow" | "trace" | "sandbox" | "handoff";
+export type ViewId = "start" | "canvas" | "preview" | "flow" | "trace" | "sandbox" | "handoff" | "ops";
 
 export const VIEWS: readonly { id: ViewId; label: string; hint: string; issues: readonly number[] }[] = [
-  { id: "start", label: "Start", hint: "One prompt, then one next step", issues: [79, 119, 220] },
-  { id: "canvas", label: "Canvas", hint: "Text spec, HTML mock, comments", issues: [120, 123, 226, 257, 219] },
+  { id: "start", label: "Start", hint: "One prompt, then one next step", issues: [79, 119, 220, 192, 122] },
+  { id: "canvas", label: "Canvas", hint: "Text spec, HTML mock, comments", issues: [120, 123, 226, 257, 219, 121] },
   { id: "preview", label: "Preview", hint: "The running app in a device", issues: [198, 258, 96] },
   { id: "flow", label: "Flow", hint: "SDLC loop and who decides", issues: [109, 242, 118] },
   { id: "trace", label: "Trace & memory", hint: "Every span, every fact", issues: [118, 243] },
   { id: "sandbox", label: "Sandbox", hint: "What may cross the boundary", issues: [216] },
   { id: "handoff", label: "Handoff & import", hint: "Folder in, pack out", issues: [222, 223] },
+  { id: "ops", label: "Runtime & Guardrails", hint: "Roadmap, security, provenance, install", issues: [146, 218, 174, 112, 224, 208, 217, 225] },
 ];
 
 export type SessionFlow = "cloud" | "remote" | "local";

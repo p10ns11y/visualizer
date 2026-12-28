@@ -10,6 +10,8 @@ export type Surface = "desktop" | "tablet" | "mobile";
 export type Connection = "idle" | "connecting" | "connected" | "failed";
 export type HandoffStage = "none" | "staged" | "sent" | "accepted";
 export type Voice = "idle" | "listening" | "call";
+export type OpsSection = "roadmap" | "security" | "provenance" | "install" | "product" | "enhancer";
+export type AgentTab = "chat" | "lanes" | "terminal" | "wait";
 
 export type ChatItem =
   | { id: string; kind: "you"; text: string }
@@ -57,6 +59,8 @@ function useSpikeStore() {
   const [voice, setVoice] = useState<Voice>("idle");
   const [previewRunning, setPreviewRunning] = useState(false);
   const [draft, setDraft] = useState("");
+  const [opsSection, setOpsSection] = useState<OpsSection>("roadmap");
+  const [agentTab, setAgentTab] = useState<AgentTab>("chat");
   const toastId = useRef(0);
   /** Tablet is pen and voice first: the canvas gets the screen, the agent becomes a drawer you open. */
   const setSurface = useCallback((next: Surface) => {
@@ -238,6 +242,10 @@ function useSpikeStore() {
     setPreviewRunning,
     draft,
     setDraft,
+    opsSection,
+    setOpsSection,
+    agentTab,
+    setAgentTab,
     later,
   };
 }

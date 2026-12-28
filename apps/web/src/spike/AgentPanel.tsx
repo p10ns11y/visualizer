@@ -4,7 +4,6 @@
  * tool calls, permission requests and an A2UI surface bound to a data model (#164).
  * Lanes (#118, #195) and Terminal (#163) are sibling tabs.
  */
-import { useState } from "react";
 import {
   AgentHandoff,
   AgentLanes,
@@ -23,10 +22,10 @@ import {
   ThinkingState,
   ToolCallCard,
 } from "@/ui";
+import { ActivityLayer } from "./ActivityLayer";
 import { BOUNDARIES_163, CROSSINGS, HARNESSES, LANES, PLAN } from "./fixtures";
 import { useSpike, type ChatItem } from "./state";
 
-type Tab = "chat" | "lanes" | "terminal";
 
 const PICKUP = [
   { id: "today-am", label: "Today, morning slots first", hint: "Most orders are same-day" },
@@ -113,7 +112,8 @@ function ChatRow({ item }: { item: ChatItem }) {
 
 export function AgentPanel({ onAudit }: { onAudit: () => void }) {
   const s = useSpike();
-  const [tab, setTab] = useState<Tab>("chat");
+  const tab = s.agentTab;
+  const setTab = s.setAgentTab;
   const h = HARNESSES.find((x) => x.id === s.harness)!;
   const status =
     s.connection === "connected"
@@ -155,6 +155,7 @@ export function AgentPanel({ onAudit }: { onAudit: () => void }) {
             { value: "chat", label: "Session" },
             { value: "lanes", label: "Lanes" },
             { value: "terminal", label: "Terminal" },
+            { value: "wait", label: "Wait" },
           ]}
           onChange={setTab}
         />
@@ -243,6 +244,8 @@ export function AgentPanel({ onAudit }: { onAudit: () => void }) {
             </Button>
           </div>
         ) : null}
+
+        {tab === "wait" ? <ActivityLayer /> : null}
 
         {tab === "terminal" ? (
           <div className="grid gap-3">
