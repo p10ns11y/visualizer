@@ -7,6 +7,7 @@ description: "Apply when you change or review Visualizer UI, the app runtime, th
 
 These rules are specific to the Visualizer. Each line names the check that proves it.
 The checks enforce the rules, with or without any skill installed.
+Shared memory with the reasons: `docs/DESIGN-PRINCIPLES.md`.
 
 - Import UI in feature code from `@/ui` only. Keep every rule in `index.css` inside `@layer`. Check: `pnpm check:ui-architecture`.
 - Use native HTML before CSS, ui-sdk, or JavaScript. Check: `pnpm check:ui-architecture` fails on raw controls outside `components/ui/`.

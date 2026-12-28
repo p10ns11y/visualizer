@@ -5,8 +5,8 @@ description: "Apply when you plan, scope, or judge whether Visualizer work is do
 
 # Project goals
 
-Each line is one Visualizer goal and the check that proves it.
 Status is tracked in GitHub issues or Linear (KSP ids), not in this repo.
+Shared memory: `docs/PROJECT-GOALS.md`. Findings from live runs: `docs/EMPIRICAL-RESEARCH.md`.
 
 - Build a real app: the agent writes in the opened project folder, and Preview shows that folder's dev server. No automated test yet. Judged by the driver.
 - Finish the ACP handshake and stream a reply with Grok and Claude. No CI test; CI uses an ACP stub. Judged by the driver.

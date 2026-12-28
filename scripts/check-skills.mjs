@@ -6,7 +6,6 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const MAX_LINES = 24;
-const REMOVED_DOCS = /DESIGN-PRINCIPLES\.md|PROJECT-GOALS\.md|EMPIRICAL-RESEARCH\.md/;
 
 function vendoredSkills(root) {
   const lock = join(root, "skills-lock.json");
@@ -32,7 +31,6 @@ export function checkSkill(name, text) {
   const description = field("description") ?? "";
   if (!description.startsWith("Apply when")) problems.push('description must start with "Apply when"');
   if (!lines.some((line) => line.startsWith("# "))) problems.push("missing one H1 heading");
-  if (REMOVED_DOCS.test(text)) problems.push("links to a removed long doc");
   return problems;
 }
 

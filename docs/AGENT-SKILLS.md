@@ -2,6 +2,8 @@
 
 This doc records how this repository writes instructions for coding agents.
 
+Shared memory: [design principles](DESIGN-PRINCIPLES.md), [project goals](PROJECT-GOALS.md), and [empirical findings](EMPIRICAL-RESEARCH.md).
+
 1. Avoid bloated docs for agents.
    Encode each rule as a check, a test, or a script first.
    Write a skill only when no check can enforce the rule.

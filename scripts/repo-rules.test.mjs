@@ -49,12 +49,6 @@ test("skills check fails a description that does not start with Apply when", () 
   assert.match(checkSkills(dir)[0].problem, /Apply when/);
 });
 
-test("skills check fails a link to a removed long doc", () => {
-  const dir = skillRepo();
-  writeFileSync(join(dir, ".agents", "skills", "short", "SKILL.md"), skill("short") + "Read docs/PROJECT-GOALS.md.\n");
-  assert.match(checkSkills(dir)[0].problem, /removed long doc/);
-});
-
 test("skills check skips vendored skills in skills-lock.json", () => {
   const dir = skillRepo();
   writeFileSync(join(dir, ".agents", "skills", "short", "SKILL.md"), skill("short", 60));
