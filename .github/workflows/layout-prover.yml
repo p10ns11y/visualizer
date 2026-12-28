@@ -1,0 +1,74 @@
+name: layout-prover
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: layout-prover-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  layout-prover:
+    name: layout-prover verify and pnpm verify:layout
+    # Maintainer-only: the private @p10ns11y/layout-prover package is installed
+    # only for this repository's own branches. Pull requests from forks skip
+    # this job, and external contributors never need GitHub Packages access.
+    if: github.repository == 'p10ns11y/visualizer' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == 'p10ns11y/visualizer')
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.33.4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: npm install --global @elyx-design/cli@1.0.3
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @p10ns11y/web build
+      - id: playwright-version
+        run: echo "version=$(node scripts/playwright-lock-version.mjs)" >> ${GITHUB_OUTPUT}
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.playwright-version.outputs.version }}
+      - if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @p10ns11y/web exec playwright install-deps chromium
+      - if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @p10ns11y/web exec playwright install --with-deps chromium
+      - name: Install private layout-prover CLI into a temporary directory
+        env:
+          GH_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/layout-prover"
+          mkdir -p "$dir"
+          printf '@p10ns11y:registry=https://npm.pkg.github.com\n//npm.pkg.github.com/:_authToken=%s\n' "$GH_PACKAGES_TOKEN" > "$dir/.npmrc"
+          printf '{ "name": "layout-prover-ci-install", "private": true }\n' > "$dir/package.json"
+          cd "$dir"
+          if ! npm install --no-audit --no-fund --loglevel=error @p10ns11y/layout-prover@0.1.0; then
+            echo "::error title=layout-prover install failed::Could not install @p10ns11y/layout-prover@0.1.0 from GitHub Packages. If the error is 401 or 403, open the @p10ns11y/layout-prover and @p10ns11y/layout-prover-core package settings on GitHub, go to Manage Actions access, and add p10ns11y/visualizer with the Read role."
+            exit 1
+          fi
+          rm -f "$dir/.npmrc"
+          echo "$dir/node_modules/.bin" >> ${GITHUB_PATH}
+      - name: layout-prover verify on layout-specs
+        run: |
+          shopt -s nullglob
+          status=0
+          for spec in layout-specs/*.json; do
+            layout-prover verify --spec "$spec" || status=1
+          done
+          exit "$status"
+      - name: pnpm verify:layout (public DOM checks, report-only, plus continuous proof)
+        run: pnpm verify:layout

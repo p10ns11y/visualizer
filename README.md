@@ -47,6 +47,14 @@ The same run also records Lighthouse desktop and mobile scores (Performance, Acc
 
 `.github/workflows/web-audit.yml` runs this audit on manual dispatch and every Monday at 06:00 UTC. Dispatch accepts an optional `url` and a `strict` flag (default true). The job summary gets `audit-summary.md`, and `audit-artifacts/` is uploaded for 30 days.
 
+## Layout checks
+
+`pnpm verify:layout` serves the built `apps/web/dist` and measures real Chromium bounding boxes at 320, 360, 390, 768, 1024, and 1280 px wide, at 844x390 landscape, and at 1280x800 with 200% zoom. It reports horizontal overflow, clipped text, controls clipped by a container or the viewport, and mobile touch targets under 44 px. Build first with `pnpm --filter @p10ns11y/web build`. By default it reports findings and exits 0, because the current UI has known findings on short and zoomed viewports; `pnpm verify:layout --strict` exits 1 when it finds any.
+
+When the private `layout-prover` CLI is on `PATH`, or `LAYOUT_PROVER_BIN` points at it, the same command also runs `layout-prover verify --spec` on every file in `layout-specs/`, a continuous interval proof of the shell across 280..3840 px. External contributors do not need that CLI or any GitHub Packages access: without it, the command prints a skip note and finishes with the public DOM checks. No private package is listed in `package.json`, and the repository has no `.npmrc` that asks for a token.
+
+The maintainer-only `.github/workflows/layout-prover.yml` workflow installs `@p10ns11y/layout-prover@0.1.0` into a temporary directory on the runner and runs both checks. It runs only for branches of `p10ns11y/visualizer`; pull requests from forks skip it.
+
 ## Credits
 
 Attribution: [docs/CREDITS.md](docs/CREDITS.md).
