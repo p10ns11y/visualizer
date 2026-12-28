@@ -20,6 +20,7 @@
     "check:elyx": "bash scripts/check-elyx.sh",
     "check:ui": "pnpm --filter @p10ns11y/web check:ui",
     "check:ui-architecture": "node scripts/check-css-and-primitives.mjs",
+    "review:ref": "node scripts/review-ref.mjs",
     "test:mbt": "pnpm --filter @p10ns11y/sdk exec vp test run --config vitest.mbt.config.ts",
     "verify:formal": "vpx scripts/verify-formal.ts",
     "verify:layout": "node scripts/verify-layout.mjs",

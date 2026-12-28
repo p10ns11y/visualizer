@@ -7,11 +7,26 @@ import { applyStoredPreset } from "./shell/preset";
 
 applyStoredPreset();
 
+// Browsers without native WebMCP get document.modelContext from the W3C polyfill, in secure contexts only.
+// A native document.modelContext or navigator.modelContext is left untouched, and the polyfill itself
+// also does nothing when document.modelContext already exists.
+async function loadWebMcpPolyfill(): Promise<void> {
+  if (typeof window === "undefined" || !window.isSecureContext) return;
+  if ("modelContext" in document || "modelContext" in navigator) return;
+  try {
+    await import("@w3c/webmcp-polyfill/auto");
+  } catch {
+    // The board still works for people when the polyfill fails to load; only browser agents lose the tools.
+  }
+}
+
 const root = document.getElementById("root");
 if (root) {
-  createRoot(root).render(
-    <StrictMode>
-      <App />
-    </StrictMode>,
-  );
+  void loadWebMcpPolyfill().then(() => {
+    createRoot(root).render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+  });
 }
