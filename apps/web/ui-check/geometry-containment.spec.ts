@@ -133,6 +133,34 @@ async function maybeShot(page: Page, name: string) {
   await page.screenshot({ path: path.join(dir, name) });
 }
 
+/**
+ * Seed the handed-off board on disk and reload into it.
+ * The Start page saves its session 160 ms after a change, and that save can land after the seed
+ * and put the empty Start session back on disk, so the reload would open Start and never show System.
+ * Leaving for about:blank first unmounts Start and cancels that pending save. Clearing the tab's
+ * session copy keeps the reload reading the seeded disk session.
+ */
+async function seedHandedOffAndReload(page: Page, board: Snapshot) {
+  await page.evaluate(() => {
+    try {
+      sessionStorage.clear();
+    } catch {
+      /* storage unavailable */
+    }
+  });
+  await page.goto("about:blank");
+  const seeded = await page.request.put("/runner/workspace/session", {
+    data: { currentId: null, snapshot: board, updatedAt: Date.now() },
+  });
+  expect(seeded.ok(), await seeded.text()).toBe(true);
+  await page.goto("/");
+  await page.evaluate(() => document.fonts.ready);
+  // The board, not Start, must be showing before the test looks for System.
+  // Wide boards show the System button; below 768 px it sits inside the Notes sheet.
+  const width = page.viewportSize()?.width ?? 0;
+  await expect(page.getByRole("button", { name: width >= 768 ? "System" : "Notes", exact: true })).toBeVisible();
+}
+
 test.describe.configure({ mode: "serial" });
 
 for (const theme of THEMES) {
@@ -167,11 +195,7 @@ for (const theme of THEMES) {
       await expect(settingsDialog).toBeHidden();
 
       // Seed handed-off board and open Questions -> Start in agent -> Local Agent modal
-      await page.request.put("/runner/workspace/session", {
-        data: { currentId: null, snapshot: handedOffBoard, updatedAt: Date.now() },
-      });
-      await page.goto("/");
-      await page.evaluate(() => document.fonts.ready);
+      await seedHandedOffAndReload(page, handedOffBoard);
       await assertNoHorizontalOverflow(page);
       await maybeShot(page, `board-${theme}-${viewport.width}.png`);
 
