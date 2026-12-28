@@ -53,3 +53,21 @@ export function preferFresherSnapshot(input: { session: Snapshot; sessionRev: nu
   }
   return { snapshot: input.session, updatedAt: input.sessionRev };
 }
+
+/**
+ * True when a disk copy offered back by a save (`written.adopted`) is older than the board on screen.
+ * `snapshot.revision` does not rise on every edit (answers keep it), so the edit counts decide too:
+ * `seqAtSave` is this tab's local edit count when the save began, `liveSeq` is the count now, and
+ * `adoptedSeq` is the edit count of the write this tab made at the disk copy's `updatedAt`, if any.
+ */
+export function adoptedDiskCopyIsStale(input: {
+  adoptedRevision: number;
+  liveRevision: number;
+  seqAtSave: number;
+  liveSeq: number;
+  adoptedSeq: number | undefined;
+}): boolean {
+  if (input.adoptedRevision < input.liveRevision) return true;
+  if (input.liveSeq !== input.seqAtSave) return true;
+  return input.adoptedSeq !== undefined && input.adoptedSeq < input.liveSeq;
+}

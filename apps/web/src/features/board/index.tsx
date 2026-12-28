@@ -36,7 +36,7 @@ import {
   type Project,
 } from "@/lib/storage";
 import { useMachineActor } from "@/lib/actor";
-import { resolveAutosaveProjectId } from "@/lib/boardPersistence";
+import { adoptedDiskCopyIsStale, resolveAutosaveProjectId } from "@/lib/boardPersistence";
 import { fetchElyxStatus } from "@/lib/elyxClient";
 import { closeFolder, currentFolder, startFolderPreview, stopFolderPreview } from "@/lib/folderClient";
 import { folderPreviewMachine } from "@/features/folder/folderPreviewMachine";
@@ -205,6 +205,42 @@ export function useBoardSlice() {
   const zenToggleRef = useRef<HTMLButtonElement>(null);
   const quietUndo = useRef(false);
   const stateRef = useRef(state);
+  // Counts local edits in this tab. Answers do not always raise snapshot.revision, so this is the
+  // reliable way to tell that the board changed while a disk save was in flight.
+  const localEditSeq = useRef(0);
+  // For each updatedAt this tab wrote, the edit count of the snapshot it wrote.
+  const savedSeqByUpdatedAt = useRef(new Map<number, number>());
+  const [saveRetry, setSaveRetry] = useState(0);
+  const noteLocalEdit = () => {
+    localEditSeq.current += 1;
+  };
+  const editState: Dispatch<SetStateAction<Snapshot>> = (action) => {
+    noteLocalEdit();
+    setState(action);
+  };
+  const rememberSavedSeq = (updatedAt: number, seq: number) => {
+    const prev = savedSeqByUpdatedAt.current.get(updatedAt);
+    savedSeqByUpdatedAt.current.set(updatedAt, prev === undefined ? seq : Math.min(prev, seq));
+  };
+  // A save that started before a newer local edit can find this tab's own earlier write on disk and
+  // report it as newer. Taking it would undo the newer edit (an answer or Hand off jumps back).
+  // Keep the board when the disk copy has a lower revision, when the board changed after this save
+  // began, or when the disk copy is an earlier write from this tab. Then note the disk time so the
+  // next save is accepted, and let the caller save the newer board.
+  const keepLiveBoard = (restored: Snapshot, adoptedUpdatedAt: number, seqAtSave: number) => {
+    const adoptedSeq = savedSeqByUpdatedAt.current.get(adoptedUpdatedAt);
+    const stale = adoptedDiskCopyIsStale({
+      adoptedRevision: restored.revision ?? 0,
+      liveRevision: stateRef.current.revision ?? 0,
+      seqAtSave,
+      liveSeq: localEditSeq.current,
+      adoptedSeq,
+    });
+    if (!stale) return false;
+    knownUpdatedAt.current = Math.max(knownUpdatedAt.current, adoptedUpdatedAt);
+    saveSessionRev(knownUpdatedAt.current);
+    return true;
+  };
   const elyxFileRef = useRef("");
   const elyxRefRef = useRef<string | undefined>(undefined);
   const sessionActor = useMachineActor(boardSessionMachine);
@@ -266,6 +302,7 @@ export function useBoardSlice() {
     onSay: setStatus,
     route: routeOf,
     onState: (next, prev) => {
+      noteLocalEdit();
       quietUndo.current = true;
       setUndo(prev);
       setState({
@@ -277,6 +314,7 @@ export function useBoardSlice() {
     },
     onUndo: () => {
       if (!undo) return;
+      noteLocalEdit();
       setState(undo);
       setDiagramSpecs(undo.diagramSpecs ?? {});
       setUndo(null);
@@ -330,6 +368,7 @@ export function useBoardSlice() {
     uiActor.current.send({ type: "OPEN_AGENT" });
   };
   const commit = (next: { state: Snapshot; error?: string }) => {
+    noteLocalEdit();
     sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
     setState({
       ...next.state,
@@ -339,6 +378,7 @@ export function useBoardSlice() {
     setStatus(next.error ?? "");
   };
   const commitDataModel = (surfaceId: string, nextModel: DataModel) => {
+    noteLocalEdit();
     sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
     setState((prev) => {
       const dataModels = { ...prev.dataModels, [surfaceId]: nextModel };
@@ -359,6 +399,7 @@ export function useBoardSlice() {
     const res = applyOp(before, parsed.call, "human");
     if (res.error) return (setStatus(res.error), res.error);
     if (res.state !== before) {
+      noteLocalEdit();
       quietUndo.current = true;
       setUndo(before);
       const kept = {
@@ -375,6 +416,7 @@ export function useBoardSlice() {
   }
 
   const setDiagramSpec = (sheet: string, spec: ArchifyLiteSpec) => {
+    noteLocalEdit();
     setDiagramSpecs((cur) => ({ ...cur, [sheet]: spec }));
     setState((snap) => ({ ...snap, diagramSpecs: { ...snap.diagramSpecs, [sheet]: spec } }));
   };
@@ -464,6 +506,7 @@ export function useBoardSlice() {
             : undefined,
         }),
         apply: (next, prev, said) => {
+          noteLocalEdit();
           const kept = {
             ...next,
             diagramSpecs: next.diagramSpecs ?? prev.diagramSpecs ?? {},
@@ -515,6 +558,7 @@ export function useBoardSlice() {
           });
           const before = stateRef.current;
           if (before.activeSheet !== "app") {
+            noteLocalEdit();
             const switched = applySheet(before, "app");
             stateRef.current = switched.state;
             setState(switched.state);
@@ -628,9 +672,11 @@ export function useBoardSlice() {
             diagramSpecs: stateRef.current.diagramSpecs ?? {},
             dataModels: stateRef.current.dataModels ?? {},
           };
+          const seqAtSave = localEditSeq.current;
           await runSessionWrite(() => saveWorkspaceSession(id ?? null, persisted));
           if (!id) return true;
           const updatedAt = Date.now();
+          rememberSavedSeq(updatedAt, seqAtSave);
           const project = {
             id,
             title: titleOf(stateRef.current, TYPE_LABEL[stateRef.current.type as keyof typeof TYPE_LABEL]),
@@ -642,6 +688,11 @@ export function useBoardSlice() {
           const written = await saveWorkspaceProjectIfCurrent(project, knownUpdatedAt.current, forgotten.current);
           if (written.adopted) {
             const restored = withExampleKey(written.adopted.snapshot);
+            if (keepLiveBoard(restored, written.adopted.updatedAt, seqAtSave)) {
+              diskWritten.current.delete(id);
+              setSaveRetry((n) => n + 1);
+              return true;
+            }
             setState(restored);
             setDiagramSpecs(restored.diagramSpecs ?? {});
             knownUpdatedAt.current = written.adopted.updatedAt;
@@ -701,10 +752,17 @@ export function useBoardSlice() {
     const saved = next.find((project) => project.id === id);
     if (!saved || !diskReady) return;
     diskWritten.current.add(id);
+    const seqAtSave = localEditSeq.current;
+    rememberSavedSeq(saved.updatedAt, seqAtSave);
     void runStoreWrite(storeActor.current, async () => {
       const written = await saveWorkspaceProjectIfCurrent(saved, knownUpdatedAt.current, forgotten.current);
       if (written.adopted) {
         const restored = withExampleKey(written.adopted.snapshot);
+        if (keepLiveBoard(restored, written.adopted.updatedAt, seqAtSave)) {
+          diskWritten.current.delete(id);
+          setSaveRetry((n) => n + 1);
+          return true;
+        }
         setState(restored);
         setDiagramSpecs(restored.diagramSpecs ?? {});
         knownUpdatedAt.current = written.adopted.updatedAt;
@@ -714,7 +772,7 @@ export function useBoardSlice() {
       if (written.ok && !written.skipped) knownUpdatedAt.current = saved.updatedAt;
       return written.ok;
     });
-  }, [state, persisted, projectId, diskReady, storeHydrated, sessionActor, storeActor]);
+  }, [state, persisted, projectId, diskReady, storeHydrated, sessionActor, storeActor, saveRetry]);
 
   useEffect(() => {
     saveCurrentId(projectId);
@@ -791,6 +849,7 @@ export function useBoardSlice() {
     void closeFolder().then(refreshElyxStatus);
   };
   const resetBoard = () => {
+    noteLocalEdit();
     diskEpoch.current += 1;
     setAddOpen(false);
     setUndo(null);
@@ -819,6 +878,7 @@ export function useBoardSlice() {
     previewActor.current.send({ type: "RESET" });
     resetBoard();
     const next = snapshotFromFolder(inspection);
+    noteLocalEdit();
     stateRef.current = next;
     setState(next);
     setDiagramSpecs(next.diagramSpecs ?? {});
@@ -827,12 +887,14 @@ export function useBoardSlice() {
     refreshElyxStatus();
   };
   const refreshFolder = (inspection: FolderInspection) => {
+    noteLocalEdit();
     setState((cur) => ({ ...cur, folder: folderSourceOf(inspection, cur.folder) }));
     setFolderLive(true);
     setStatus(`Rescanned ${inspection.name}.`);
     refreshElyxStatus();
   };
   const setFolderDesign = (patch: Partial<FolderSource>) => {
+    noteLocalEdit();
     setState((cur) => (cur.folder ? { ...cur, folder: { ...cur.folder, ...patch } } : cur));
   };
   const previewSnap = previewActor.current.getSnapshot();
@@ -860,6 +922,7 @@ export function useBoardSlice() {
     },
   };
   const openProject = (p: Project) => {
+    noteLocalEdit();
     if (p.id !== projectIdRef.current) releaseFolder();
     diskEpoch.current += 1;
     setUndo(null);
@@ -886,7 +949,7 @@ export function useBoardSlice() {
   };
   const board: BoardState = {
     state: persisted,
-    setState,
+    setState: editState,
     commit,
     commitDataModel,
     projectId,
