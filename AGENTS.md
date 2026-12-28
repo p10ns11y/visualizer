@@ -9,6 +9,8 @@ Decisions follow the repo skills, in this order. Each skill names the check that
 
 The checks are the source of truth.
 
+How this repository writes skills and checks: [docs/AGENT-SKILLS.md](docs/AGENT-SKILLS.md).
+
 ## ui-sdk & `@/ui`
 
 Before using ui-sdk, follow the ui-sdk skill if installed, and read
