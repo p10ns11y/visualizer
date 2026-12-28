@@ -2,13 +2,15 @@
 
 ## Decisions
 
-Decisions follow the repo skills, in this order. Each skill names the check that proves each rule.
+The checks are the source of truth. Run `pnpm check`; CI enforces the checked rules.
 
-1. `.agents/skills/design-principles`: the Visualizer rules for UI, the runtime, the Liturgy records, and the public package boundary.
-2. `.agents/skills/project-goals`: how success is measured, and which check covers each goal.
+Repo skills:
 
-The checks are the source of truth.
+1. `.agents/skills/design-principles`: product taste for the Visualizer.
+2. `.agents/skills/project-goals`: goals that no test covers yet.
 
+[DESIGN.md](DESIGN.md) is the UI source. Tokens, typography, motion, and layout live there.
+Package-boundary and runner rules live in [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md).
 How this repository writes skills and checks: [docs/AGENT-SKILLS.md](docs/AGENT-SKILLS.md).
 
 ## ui-sdk & `@/ui`

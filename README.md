@@ -23,25 +23,26 @@ Browser agents can use the board through WebMCP. On startup the app loads `@w3c/
 
 ## Documentation
 
-| Path                                                           | What it covers                                                                                                            |
-| :------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
-| [docs/AGENT-SKILLS.md](docs/AGENT-SKILLS.md)                   | How agent skills and checks are written, and where goal status lives                                                      |
-| [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md)         | Shared memory: Visualizer UI and open-source rules, each with its check                                                   |
-| [docs/PROJECT-GOALS.md](docs/PROJECT-GOALS.md)                 | Shared memory: each Visualizer goal and the check that proves it                                                          |
-| [docs/EMPIRICAL-RESEARCH.md](docs/EMPIRICAL-RESEARCH.md)       | Shared memory: findings from running the Visualizer, with dates                                                           |
-| [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)             | Install, preflight, machine store, drawers, and Agent connect                                                             |
-| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md)                     | Desktop gallery at 1280 px, System export menu, Open folder, and Local agent at 5 widths                                  |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                   | Packages, surfaces, Preview chrome & Sources, statecharts, and thesis diagrams                                            |
-| [docs/RUNNER.md](docs/RUNNER.md)                               | Harnesses, sandbox & preview hardening, Open folder, Agent connect, MCP, WebMCP, AG-UI                                    |
-| [docs/VOICE-AND-ROUTING.md](docs/VOICE-AND-ROUTING.md)         | VoiceDock engines and Deterministic / Decide / LLM routing                                                                |
-| [docs/ELYX.md](docs/ELYX.md)                                   | Elyx Design canvas, Code Components, and SI workflows                                                                     |
-| [docs/VERIFICATION.md](docs/VERIFICATION.md)                   | UI architecture guard, check, build, preflight, Elyx, UI, WebMCP end-to-end, and Mermaid commands                         |
-| [DESIGN.md](DESIGN.md)                                         | Layered CSS cascade, tokens, typography voices, `@/ui` swap boundary, viewport checks, geometry-kernel RoleContract locks |
-| [AGENTS.md](AGENTS.md)                                         | Contributor and coding-agent rules, statechart and PR enforcement                                                         |
-| [docs/handoff/README.md](docs/handoff/README.md)               | Handoff pack: specs, mechanics, build prompts, decisions                                                                  |
-| [docs/GAPS.md](docs/GAPS.md)                                   | Open defaults and tracked product gaps                                                                                    |
-| [docs/CREDITS.md](docs/CREDITS.md)                             | Archify and Elyx attribution                                                                                              |
-| [Interactive Docs Hub](https://p10ns11y.github.io/visualizer/) | Architecture, dataflow, sequence, statecharts, explainer, and story                                                       |
+| Path                                                                          | What it covers                                                                                                            |
+| :---------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------ |
+| [docs/AGENT-SKILLS.md](docs/AGENT-SKILLS.md)                                  | How agent skills and checks are written. Skills hold only rules that no check covers                                      |
+| [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md)                        | Shared memory: rules that `DESIGN.md` does not state. Taste lives in `.agents/skills/design-principles`                   |
+| [docs/PROJECT-GOALS.md](docs/PROJECT-GOALS.md)                                | Shared memory: each Visualizer goal and the check that proves it. Uncovered goals live in `.agents/skills/project-goals`  |
+| [.agents/skills/design-principles](.agents/skills/design-principles/SKILL.md) | Product taste for the Visualizer. Points to pstack and to `DESIGN.md`                                                     |
+| [docs/EMPIRICAL-RESEARCH.md](docs/EMPIRICAL-RESEARCH.md)                      | Shared memory: findings from running the Visualizer, with dates                                                           |
+| [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md)                            | Install, preflight, machine store, drawers, and Agent connect                                                             |
+| [docs/SCREENSHOTS.md](docs/SCREENSHOTS.md)                                    | Desktop gallery at 1280 px, System export menu, Open folder, and Local agent at 5 widths                                  |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)                                  | Packages, surfaces, Preview chrome & Sources, statecharts, and thesis diagrams                                            |
+| [docs/RUNNER.md](docs/RUNNER.md)                                              | Harnesses, sandbox & preview hardening, Open folder, Agent connect, MCP, WebMCP, AG-UI                                    |
+| [docs/VOICE-AND-ROUTING.md](docs/VOICE-AND-ROUTING.md)                        | VoiceDock engines and Deterministic / Decide / LLM routing                                                                |
+| [docs/ELYX.md](docs/ELYX.md)                                                  | Elyx Design canvas, Code Components, and SI workflows                                                                     |
+| [docs/VERIFICATION.md](docs/VERIFICATION.md)                                  | UI architecture guard, check, build, preflight, Elyx, UI, WebMCP end-to-end, and Mermaid commands                         |
+| [DESIGN.md](DESIGN.md)                                                        | Layered CSS cascade, tokens, typography voices, `@/ui` swap boundary, viewport checks, geometry-kernel RoleContract locks |
+| [AGENTS.md](AGENTS.md)                                                        | Contributor and coding-agent rules, statechart and PR enforcement                                                         |
+| [docs/handoff/README.md](docs/handoff/README.md)                              | Handoff pack: specs, mechanics, build prompts, decisions                                                                  |
+| [docs/GAPS.md](docs/GAPS.md)                                                  | Open defaults and tracked product gaps                                                                                    |
+| [docs/CREDITS.md](docs/CREDITS.md)                                            | Archify and Elyx attribution                                                                                              |
+| [Interactive Docs Hub](https://p10ns11y.github.io/visualizer/)                | Architecture, dataflow, sequence, statecharts, explainer, and story                                                       |
 
 ## Web audit
 
