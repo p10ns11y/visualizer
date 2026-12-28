@@ -356,8 +356,9 @@ function isAllowedHiddenFileInput(file, source, matchIndex) {
 
 /**
  * Rule (d): No raw <button>, <input>, <select>, <textarea>, <dialog> in
- * features/**, surfaces/**, shell/**, flows/**, ui/**, or App.tsx
- * (except the explicitly justified hidden <input type="file"> inside ui/primitives.tsx).
+ * any folder under apps/web/src/, including new folders,
+ * except apps/web/src/components/ui/ and apps/web/src/archive/
+ * and except the explicitly justified hidden <input type="file"> inside ui/primitives.tsx).
  */
 export function checkRawHtmlControls(relPath, source) {
   const file = normalizeRel(relPath);
@@ -365,14 +366,11 @@ export function checkRawHtmlControls(relPath, source) {
   if (file.includes(".test.") || file.includes(".spec.")) return violations;
   if (!file.endsWith(".tsx") && !file.endsWith(".jsx")) return violations;
 
-  const inScope =
-    file === "apps/web/src/App.tsx" ||
-    file.startsWith("apps/web/src/features/") ||
-    file.startsWith("apps/web/src/surfaces/") ||
-    file.startsWith("apps/web/src/shell/") ||
-    file.startsWith("apps/web/src/flows/") ||
-    file.startsWith("apps/web/src/ui/");
-  if (!inScope) return violations;
+  // Every source folder under apps/web/src is checked, including new folders such as a prototype folder.
+  // apps/web/src/components/ui/ is exempt because the "@/ui" primitives wrap native controls there,
+  // and apps/web/src/archive/ is exempt because retired UI is parked there and never rendered.
+  if (!file.startsWith("apps/web/src/")) return violations;
+  if (file.startsWith("apps/web/src/components/ui/") || file.startsWith("apps/web/src/archive/")) return violations;
 
   const cleaned = stripJsCommentsPreserveLines(source);
   RAW_HTML_CONTROL_RE.lastIndex = 0;
@@ -445,6 +443,88 @@ function walkSourceFiles(dir, out = []) {
   return out;
 }
 
+/**
+ * Rule (f): the live app keeps its agent surface mounted.
+ * main.tsx renders <App /> and loads the ui-sdk agent wiring (apps/web/src/lib/agent.ts:
+ * createAgent + registerTools from "@/ui"); App.tsx mounts the real board through useBoardSlice;
+ * the board registers the WebMCP tools through registerBoardTools (apps/web/src/lib/webmcp.ts),
+ * which reads navigator.modelContext or document.modelContext.
+ */
+export function checkAgentSurface(files) {
+  const violations = [];
+  const read = (file) => {
+    const source = files[file];
+    return typeof source === "string" ? stripJsCommentsPreserveLines(source) : undefined;
+  };
+  const fail = (file, message) => violations.push({ rule: "agent-surface-mounted", file, line: 1, message });
+
+  const mainFile = "apps/web/src/main.tsx";
+  const main = read(mainFile);
+  if (main === undefined) fail(mainFile, "Missing apps/web/src/main.tsx, the app entrypoint.");
+  else {
+    if (!/\bimport\s*\{\s*App\s*\}\s*from\s*["']\.\/App["']/.test(main) || !/<App\s*\/>/.test(main)) {
+      fail(
+        mainFile,
+        'main.tsx must import { App } from "./App" and render <App />. Do not mount a separate prototype shell instead of the real App runtime.',
+      );
+    }
+    const otherRoots = [...main.matchAll(/<([A-Z][A-Za-z0-9]*)/g)]
+      .map((m) => m[1])
+      .filter((tag) => tag !== "StrictMode" && tag !== "App");
+    if (otherRoots.length > 0) {
+      fail(
+        mainFile,
+        `main.tsx renders <${otherRoots[0]} /> beside or instead of <App />. The entrypoint must always mount the real App runtime; prototypes belong inside App.tsx.`,
+      );
+    }
+    if (!/\bimport\s*["']\.\/lib\/agent["']/.test(main)) {
+      fail(
+        mainFile,
+        'main.tsx must keep import "./lib/agent" so the ui-sdk agent (createAgent, registerTools) is wired on load.',
+      );
+    }
+  }
+
+  const agentFile = "apps/web/src/lib/agent.ts";
+  const agent = read(agentFile);
+  if (agent === undefined) fail(agentFile, "Missing apps/web/src/lib/agent.ts, the ui-sdk agent wiring.");
+  else {
+    if (!/\bcreateAgent\s*\(/.test(agent) || !/\bregisterTools\s*\(/.test(agent)) {
+      fail(agentFile, 'lib/agent.ts must keep createAgent() and registerTools() from "@/ui".');
+    }
+  }
+
+  const appFile = "apps/web/src/App.tsx";
+  const app = read(appFile);
+  if (app === undefined) fail(appFile, "Missing apps/web/src/App.tsx.");
+  else if (!/\buseBoardSlice\s*\(/.test(app)) {
+    fail(appFile, "App.tsx must keep the real board runtime (useBoardSlice).");
+  }
+
+  const boardFile = "apps/web/src/features/board/index.tsx";
+  const board = read(boardFile);
+  if (board === undefined) fail(boardFile, "Missing apps/web/src/features/board/index.tsx.");
+  else if (!/\bregisterBoardTools\s*\(/.test(board) || !/from\s*["']@\/lib\/webmcp["']/.test(board)) {
+    fail(boardFile, 'The board must keep registering the WebMCP tools with registerBoardTools from "@/lib/webmcp".');
+  }
+
+  const webmcpFile = "apps/web/src/lib/webmcp.ts";
+  const webmcp = read(webmcpFile);
+  if (webmcp === undefined) fail(webmcpFile, "Missing apps/web/src/lib/webmcp.ts, the WebMCP bridge.");
+  else if (
+    !/export function registerBoardTools\b/.test(webmcp) ||
+    !/\bmodelContext\b/.test(webmcp) ||
+    !/\bregisterTool\s*\(/.test(webmcp)
+  ) {
+    fail(
+      webmcpFile,
+      "lib/webmcp.ts must keep registerBoardTools registering tools on navigator.modelContext or document.modelContext.",
+    );
+  }
+
+  return violations;
+}
+
 export function checkRepo(rootDir) {
   const violations = [];
   const indexCssPath = path.join(rootDir, "apps/web/src/index.css");
@@ -470,6 +550,19 @@ export function checkRepo(rootDir) {
     violations.push(...checkHexColors(rel, source));
   }
 
+  const surfaceFiles = {};
+  for (const rel of [
+    "apps/web/src/main.tsx",
+    "apps/web/src/App.tsx",
+    "apps/web/src/lib/agent.ts",
+    "apps/web/src/features/board/index.tsx",
+    "apps/web/src/lib/webmcp.ts",
+  ]) {
+    const full = path.join(rootDir, rel);
+    if (existsSync(full)) surfaceFiles[rel] = readFileSync(full, "utf8");
+  }
+  violations.push(...checkAgentSurface(surfaceFiles));
+
   return violations;
 }
 
@@ -485,6 +578,6 @@ if (invokedDirectly) {
     process.exit(1);
   }
   console.log(
-    "UI architecture guard passed (0 violations): CSS cascade layered, shadcn primitives isolated, zero raw controls/hex.",
+    "UI architecture guard passed (0 violations): CSS cascade layered, shadcn primitives isolated, zero raw controls/hex, agent surface (ui-sdk agent and WebMCP) mounted.",
   );
 }

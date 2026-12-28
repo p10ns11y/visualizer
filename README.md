@@ -17,6 +17,10 @@ pnpm start
 
 Install, preflight, and runtime notes: [docs/GETTING-STARTED.md](docs/GETTING-STARTED.md).
 
+To review one branch or commit without disturbing a running `pnpm dev`, run `pnpm review:ref <ref>` (for example `pnpm review:ref origin/main`). It serves that ref from a temporary detached worktree; with no ref, or with `--current`, it serves the current checkout. It builds the app and serves it with the real runner routes on `127.0.0.1` and a free port that is never 4317, 4318, or 4319, with a fresh temporary `VISUALIZER_DATA_DIR`, so `~/.visualizer` is not touched. At startup it prints the served branch, commit, port, URL, and temporary data dir. `--dev` uses the Vite dev server instead, `--port <n>` picks a port, and `--dry-run` prints the plan without starting anything. Ctrl+C stops the server and removes the temporary data dir and worktree.
+
+Browser agents can use the board through WebMCP. On startup the app loads `@w3c/webmcp-polyfill` only when the browser has no native `document.modelContext` or `navigator.modelContext` and the page is a secure context (`localhost` or `https`), so browsers with native WebMCP keep it and other browsers still get `document.modelContext`.
+
 ## Documentation
 
 | Path                                                           | What it covers                                                                                                            |
@@ -27,7 +31,7 @@ Install, preflight, and runtime notes: [docs/GETTING-STARTED.md](docs/GETTING-ST
 | [docs/RUNNER.md](docs/RUNNER.md)                               | Harnesses, sandbox & preview hardening, Open folder, Agent connect, MCP, WebMCP, AG-UI                                    |
 | [docs/VOICE-AND-ROUTING.md](docs/VOICE-AND-ROUTING.md)         | VoiceDock engines and Deterministic / Decide / LLM routing                                                                |
 | [docs/ELYX.md](docs/ELYX.md)                                   | Elyx Design canvas, Code Components, and SI workflows                                                                     |
-| [docs/VERIFICATION.md](docs/VERIFICATION.md)                   | UI architecture guard, check, build, preflight, Elyx, UI, and Mermaid commands                                            |
+| [docs/VERIFICATION.md](docs/VERIFICATION.md)                   | UI architecture guard, check, build, preflight, Elyx, UI, WebMCP end-to-end, and Mermaid commands                         |
 | [DESIGN.md](DESIGN.md)                                         | Layered CSS cascade, tokens, typography voices, `@/ui` swap boundary, viewport checks, geometry-kernel RoleContract locks |
 | [AGENTS.md](AGENTS.md)                                         | Contributor and coding-agent rules, statechart and PR enforcement                                                         |
 | [docs/handoff/README.md](docs/handoff/README.md)               | Handoff pack: specs, mechanics, build prompts, decisions                                                                  |

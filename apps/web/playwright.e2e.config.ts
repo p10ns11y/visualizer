@@ -12,7 +12,7 @@ const port = 4319;
 
 export default defineConfig({
   testDir: "./ui-check",
-  testMatch: /journey\.spec\.ts/,
+  testMatch: /(?:journey|webmcp)\.spec\.ts/,
   fullyParallel: false,
   workers: 1,
   forbidOnly: !!process.env.CI,
