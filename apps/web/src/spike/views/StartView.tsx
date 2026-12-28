@@ -19,6 +19,7 @@ import {
   ThinkingState,
 } from "@/ui";
 import { EXAMPLES, GHOST_SUGGESTIONS } from "../fixtures";
+import { GlossaryHint } from "../GlossaryHint";
 import { useSpike } from "../state";
 
 const ALTERNATIVES = [
@@ -40,6 +41,7 @@ export function StartView() {
   const [thinking, setThinking] = useState(false);
   const [alt, setAlt] = useState<string | null>(null);
   const [askOther, setAskOther] = useState(false);
+  const [info, setInfo] = useState<null | "security" | "sync" | "install">(null);
 
   const start = () => {
     s.setStarted(true);
@@ -99,10 +101,50 @@ export function StartView() {
             </Button>
           </div>
         </div>
+
+        <p className="text-center text-sm text-muted-foreground">
+          Visualizer reads screen files from a <GlossaryHint term="folder" /> on disk. This browser is only a window onto that folder. Nothing is installed globally, and there are no hidden paths.
+        </p>
+        <p className="text-center text-xs text-muted-foreground">
+          Words on this screen, such as <GlossaryHint term="harness" />, <GlossaryHint term="board" /> and <GlossaryHint term="template" />, show a plain-English hint on focus or tap. Escape closes it.
+        </p>
         <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
           <StatusDot state="finished" label={false} pulse={false} /> Build parity: <code className="font-mono">pnpm start</code> and{" "}
           <code className="font-mono">pnpm dev</code> serve the same screens
         </p>
+
+        <div className="flex items-center justify-end gap-1 pt-2">
+          {(
+            [
+              ["security", "Security"],
+              ["sync", "Syncing"],
+              ["install", "Install"],
+            ] as const
+          ).map(([id, label]) => (
+            <Button key={id} variant="ghost" size="icon-sm" aria-label={label + " info"} aria-expanded={info === id} onClick={() => setInfo(info === id ? null : id)}>
+              i
+            </Button>
+          ))}
+          <Button variant="outline" size="sm" onClick={() => s.notify("Settings stays at the bottom-right of the start page.")}>
+            Settings
+          </Button>
+        </div>
+        {info ? (
+          <div role="dialog" aria-label={info + " note"} className="rounded-xl border border-border bg-card p-3 text-sm shadow-sm">
+            <div className="flex items-start justify-between gap-2">
+              <p>
+                {info === "security"
+                  ? "Screen files stay in the folder you chose. The browser window does not copy them anywhere else."
+                  : info === "sync"
+                    ? "Syncing is optional. The folder on disk is the source, and the window follows it."
+                    : "There is no global install. Open the folder, and this window shows the screens inside it."}
+              </p>
+              <Button variant="ghost" size="sm" onClick={() => setInfo(null)}>
+                Close
+              </Button>
+            </div>
+          </div>
+        ) : null}
       </div>
     );
   }

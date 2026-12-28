@@ -1,5 +1,5 @@
 /**
- * [SPIKE] One product shell that sweeps the 25 open UI and workflow issues.
+ * [SPIKE] One product shell that sweeps all 37 open issues.
  * Layout: header (flow, surface, save, ⌘K) · left nav · view · right Agent panel · centered voice dock.
  * Everything is mocked in ./fixtures and ./state; nothing reaches a runner.
  */
@@ -32,9 +32,12 @@ import { HandoffView } from "./views/HandoffView";
 import { PreviewView } from "./views/PreviewView";
 import { SandboxView } from "./views/SandboxView";
 import { StartView } from "./views/StartView";
+import { OpsView } from "./views/OpsView";
 import { TraceView } from "./views/TraceView";
 
-export const ISSUES: readonly { n: number; title: string; where: string; view: ViewId | "agent" | "voice" | "header" }[] = [
+type IssueTarget = ViewId | "agent" | "voice" | "header" | "wait";
+
+export const ISSUES: readonly { n: number; title: string; where: string; view: IssueTarget; group?: string; note?: string; ops?: "roadmap" | "security" | "provenance" | "install" | "product" | "enhancer" }[] = [
   { n: 79, title: "Starting screen: progressive disclosure", where: "Start: ghost prompt, magnet chips, More options autofill", view: "start" },
   { n: 96, title: "Tablet voice first, desktop deep work, mobile continuation", where: "Header surface switch, voice call overlay, mobile companion", view: "header" },
   { n: 109, title: "SDLC: SI, deterministic and decision layers", where: "Flow: layered loop graph", view: "flow" },
@@ -60,7 +63,48 @@ export const ISSUES: readonly { n: number; title: string; where: string; view: V
   { n: 243, title: "Memory and data layer", where: "Trace & memory: context window, facts, conflicts", view: "trace" },
   { n: 257, title: "Commenting mode and extension bridge", where: "Canvas: Comment mode (C), extension notes", view: "canvas" },
   { n: 258, title: "Layout prover in CI, Send to Visualizer", where: "Preview: layout prover + Send to Visualizer", view: "preview" },
+  { n: 112, title: "Distribution and installation plan", where: "Runtime & Guardrails → Install: platforms, loopback default", view: "ops", group: "Runtime and product", ops: "install", note: "Collides with #216: paired tablet access is an outside crossing." },
+  { n: 121, title: "Reusable HTML component library", where: "Canvas: Component library inventory", view: "canvas", group: "Canvas and review", note: "Depends on #120: the library is the shared parts of text specs and HTML mocks." },
+  { n: 122, title: "Glossary with plain-English hints", where: "Start: dotted terms, hint on focus or tap", view: "start", group: "Start and journey", note: "Collides with #79: hints must stay quiet and not crowd the one-question start." },
+  { n: 146, title: "Triaged roadmap, Waves 0–4", where: "Runtime & Guardrails → Roadmap", view: "ops", group: "Runtime and product", ops: "roadmap" },
+  { n: 174, title: "Split public/private commit provenance", where: "Runtime & Guardrails → Provenance: public receipt vs private verdict", view: "ops", group: "Runtime and product", ops: "provenance", note: "Collides with #118: public receipts show role class only; the model stays private." },
+  { n: 192, title: "Start page folder-on-disk explanation", where: "Start: plain-language folder note, info icons, Settings bottom-right", view: "start", group: "Start and journey", note: "Collides with #79 and #220: extra copy must still fit one viewport." },
+  { n: 208, title: "Commercialization: open-source core, crafted paid tier", where: "Runtime & Guardrails → Product", view: "ops", group: "Runtime and product", ops: "product", note: "Grouped under #224 with #217." },
+  { n: 217, title: "Open-core commercialization and three-mode parity", where: "Runtime & Guardrails → Product: inside, outside, standalone hub", view: "ops", group: "Runtime and product", ops: "product", note: "SI-optional bridge is shared with #225." },
+  { n: 218, title: "Security and privacy baseline", where: "Runtime & Guardrails → Security: microphone, sandbox, labeled outside, forensic trace", view: "ops", group: "Runtime and product", ops: "security", note: "Collides with #193 and #96: mute and a closed voice dock must match capture. Sandbox child is #216." },
+  { n: 224, title: "Milestone Group 7: product and commercialization", where: "Runtime & Guardrails → Product", view: "ops", group: "Runtime and product", ops: "product" },
+  { n: 225, title: "Laminate / Sheath harness enhancer", where: "Runtime & Guardrails → Enhancer: loadable packages", view: "ops", group: "Runtime and product", ops: "enhancer", note: "Companion to #217 and #195. Name is undecided." },
+  { n: 227, title: "Agent activity gaming layer", where: "Agent panel → Wait: empty, 2D game, or landscape, milestones on top", view: "wait", group: "Agent and runtime", note: "Collides with #193 and #195: the game must not hide the dock or harness milestones." },
 ];
+
+
+const GROUP_OF: Record<number, string> = {
+  79: "Start and journey",
+  119: "Start and journey",
+  220: "Start and journey",
+  120: "Canvas and review",
+  123: "Canvas and review",
+  226: "Canvas and review",
+  257: "Canvas and review",
+  219: "Canvas and review",
+  198: "Preview",
+  258: "Preview",
+  109: "Flow",
+  118: "Flow",
+  242: "Flow",
+  110: "Agent and runtime",
+  163: "Agent and runtime",
+  164: "Agent and runtime",
+  195: "Agent and runtime",
+  221: "Agent and runtime",
+  243: "Memory, sandbox and handoff",
+  216: "Memory, sandbox and handoff",
+  222: "Memory, sandbox and handoff",
+  223: "Memory, sandbox and handoff",
+  96: "Shell",
+  131: "Shell",
+  193: "Shell",
+};
 
 function ViewBody({ id }: { id: ViewId }) {
   switch (id) {
@@ -78,6 +122,8 @@ function ViewBody({ id }: { id: ViewId }) {
       return <SandboxView />;
     case "handoff":
       return <HandoffView />;
+    case "ops":
+      return <OpsView />;
   }
 }
 
@@ -121,16 +167,22 @@ function Shell() {
     { id: "a-connect", label: s.connection === "connected" ? "Disconnect harness" : "Connect harness", group: "Agent", run: () => s.connect() },
     { id: "a-voice", label: "Start hands-off voice", group: "Agent", run: () => s.setVoice("call") },
     { id: "t-audit", label: "Consistency audit", group: "Checks", run: () => setAudit(true) },
-    { id: "t-issues", label: "Issue map (all 25)", group: "Checks", run: () => setIssues(true) },
+    { id: "t-issues", label: "Issue map (all 37)", group: "Checks", run: () => setIssues(true) },
     { id: "t-theme", label: s.dark ? "Light theme" : "Dark theme", group: "Appearance", run: () => s.setDark(!s.dark) },
   ];
 
-  const goIssue = (v: (typeof ISSUES)[number]["view"]) => {
+  const goIssue = (i: (typeof ISSUES)[number]) => {
     setIssues(false);
-    if (v === "agent") s.setAgentOpen(true);
-    else if (v === "voice") s.setVoice("listening");
+    const v = i.view;
+    if (v === "agent" || v === "wait") {
+      s.setAgentOpen(true);
+      if (v === "wait") s.setAgentTab("wait");
+    } else if (v === "voice") s.setVoice("listening");
     else if (v === "header") setMenu(true);
-    else s.setView(v);
+    else {
+      if (i.ops) s.setOpsSection(i.ops);
+      s.setView(v);
+    }
   };
 
   const current = VIEWS.find((v) => v.id === s.view);
@@ -209,7 +261,7 @@ function Shell() {
                     {s.connection === "connected" ? `${s.harness} · ${s.flow} session` : "No harness connected"}
                   </LiveActivity>
                   <Button variant="outline" size="sm" onClick={() => setIssues(true)}>
-                    Issue map · 25
+                    Issue map · 37
                   </Button>
                 </>
               ) : (
@@ -263,21 +315,33 @@ function Shell() {
         <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>Issue map</DialogTitle>
-            <DialogDescription>Where each of the 25 issues lives in this shell. Pick one to go there.</DialogDescription>
+            <DialogDescription>Where each of the 37 open issues lives in this shell. Pick one to go there. Notes mark collisions and dependencies.</DialogDescription>
           </DialogHeader>
-          <ul className="grid gap-1">
-            {ISSUES.map((i) => (
+          <div className="grid gap-4">
+            {(["Start and journey", "Canvas and review", "Preview", "Flow", "Agent and runtime", "Memory, sandbox and handoff", "Shell", "Runtime and product"] as const).map((group) => {
+              const rows = ISSUES.filter((i) => (i.group ?? GROUP_OF[i.n] ?? "Shell") === group);
+              if (rows.length === 0) return null;
+              return (
+                <section key={group} className="grid gap-1">
+                  <h3 className="type-eyebrow px-2">{group}</h3>
+                  <ul className="grid gap-1">
+                    {rows.map((i) => (
               <li key={i.n}>
-                <Button variant="ghost" className="h-auto w-full justify-start py-2 text-left whitespace-normal" onClick={() => goIssue(i.view)}>
+                <Button variant="ghost" className="h-auto w-full justify-start py-2 text-left whitespace-normal" onClick={() => goIssue(i)}>
                   <span className="type-mono-num w-10 flex-none text-muted-foreground">#{i.n}</span>
                   <span className="grid">
                     <span>{i.title}</span>
                     <span className="text-xs font-normal text-muted-foreground">{i.where}</span>
+                    {i.note ? <span className="text-xs font-normal text-muted-foreground">{i.note}</span> : null}
                   </span>
                 </Button>
               </li>
-            ))}
-          </ul>
+                    ))}
+                  </ul>
+                </section>
+              );
+            })}
+          </div>
         </DialogContent>
       </Dialog>
 

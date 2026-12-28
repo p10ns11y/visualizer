@@ -48,6 +48,7 @@ export function CanvasView() {
   const [drawing, setDrawing] = useState(false);
   const [cursor, setCursor] = useState(0);
   const [bridge, setBridge] = useState<"off" | "connected">("connected");
+  const [library, setLibrary] = useState(false);
   const layer = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -114,6 +115,9 @@ export function CanvasView() {
           </>
         ) : null}
         <NativeSelect label="Review eyes" value={s.reviewRole} options={["All", ...REVIEW_ROLES]} onChange={(v) => s.setReviewRole(v as ReviewRole | "All")} />
+        <Button variant={library ? "secondary" : "outline"} size="sm" aria-pressed={library} onClick={() => setLibrary((v) => !v)}>
+          Component library
+        </Button>
         <Button variant="outline" size="sm" className="ml-auto" onClick={() => {
           setMode("mock");
           setDrawing(true);
@@ -121,6 +125,33 @@ export function CanvasView() {
           {drawing ? "SI is drawing…" : "Let the SI draw over the mock"}
         </Button>
       </div>
+
+
+      {library ? (
+        <section className="grid gap-2 rounded-xl border border-border bg-card p-3" aria-label="Reusable HTML component library">
+          <header className="flex items-center gap-2">
+            <h3 className="text-sm font-medium">Reusable HTML parts (#121)</h3>
+            <span className="text-xs text-muted-foreground">One semantic part for the mock and the product. Tokens only, light and dark.</span>
+          </header>
+          <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              ["Input dock", "Start prompt and the centered bottom input", "form"],
+              ["Pills", "Example chips and status pills", "button"],
+              ["Type cards", "Choice cards on the start flow", "article"],
+              ["Sheet tabs", "Canvas Spec / HTML mock / Assets", "tablist"],
+              ["Status lines", "Save state and connection", "status"],
+              ["Buttons", "Primary next step and secondary actions", "button"],
+            ].map(([name, where, tag]) => (
+              <li key={name} className="grid gap-1 rounded-lg border border-border p-2">
+                <span className="text-sm font-medium">{name}</span>
+                <span className="text-xs text-muted-foreground">{where}</span>
+                <code className="font-mono text-[11px]">{"<" + tag + ">"} · 44 px touch · visible focus</code>
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-muted-foreground">Reduced motion: parts do not animate transform or layout. Contrast 4.5:1 for text and 3:1 for control edges.</p>
+        </section>
+      ) : null}
 
       <div className="grid gap-3 xl:grid-cols-[1fr_17rem]">
         {mode === "spec" ? (
