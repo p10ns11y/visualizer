@@ -1,6 +1,7 @@
 # Design principles
 
 UI and UX rules live in `DESIGN.md`.
+The agent skill is `.agents/skills/design-principles`.
 
 Shared memory for the owner and Fleet Desk. These rules are specific to the Visualizer.
 Each rule names the check that enforces it, or says the driver judges it.

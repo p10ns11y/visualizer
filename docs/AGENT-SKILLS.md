@@ -10,8 +10,9 @@ Shared memory: [design principles](DESIGN-PRINCIPLES.md), [project goals](PROJEC
    Write a skill only when no check can enforce the rule.
    Why: a check fails on its own, but a doc only helps when an agent reads it.
 2. Keep in repo skills only what a harness cannot infer from the code.
-   The core repo skill is `project-goals`.
-   It names the goals that no test covers yet, and the live-check recipe.
+   The core repo skills are `design-principles` and `project-goals`.
+   `design-principles` holds product taste. It points to pstack through flowingstack, and to `DESIGN.md`.
+   `project-goals` names the goals that no test covers yet, and the live-check recipe.
    It points UI work to `DESIGN.md`. It does not restate UI rules.
    Checked rules stay in CI. Do not copy them into a skill.
    Why: general engineering advice already comes from other skills.
