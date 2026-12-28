@@ -153,8 +153,25 @@ async function reviewAndHandoff(page: Page) {
   await expect(questions.getByRole("heading", { name: "Handed off" })).toBeVisible();
 }
 
+/**
+ * After a viewport resize, React applies the new device role one render later. At 599 px and below the
+ * desktop "Local agent" header button is replaced by the mobile "Agent" tab, so a click started on the
+ * old button finds it detached and retries until the test times out. Wait until <html data-role> matches
+ * the current width before choosing which control to click.
+ */
+async function waitForDeviceRole(page: Page) {
+  await page.waitForFunction(() => {
+    const role = document.documentElement.dataset.role;
+    const width = window.innerWidth;
+    if (width <= 599) return role === "mobile";
+    if (width >= 1024) return role === "desktop";
+    return role === "desktop" || role === "tablet";
+  });
+}
+
 async function openRunner(page: Page) {
   const runner = page.locator("[data-lcv='runner']");
+  await waitForDeviceRole(page);
   if (await runner.isVisible()) return runner;
   const local = page.getByRole("button", { name: "Local agent", exact: true });
   if (await local.isVisible()) await local.click();
