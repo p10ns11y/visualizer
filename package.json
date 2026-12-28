@@ -26,7 +26,7 @@
     "verify:layout": "node scripts/verify-layout.mjs",
     "fmt": "vp fmt",
     "lint": "vp lint",
-    "check": "pnpm check:ui-architecture && vp check && vp test && pnpm test:mbt && pnpm verify:formal",
+    "check": "pnpm check:skills && pnpm check:oss-boundary && pnpm check:ui-architecture && vp check && vp test && pnpm test:mbt && pnpm verify:formal",
     "liturgy": "bash scripts/liturgy-guard-liturgy.sh",
     "liturgy:snapshot": "bash scripts/liturgy-snapshot.sh",
     "liturgy:bdd": "bash scripts/liturgy-guard-bdd.sh",
@@ -38,7 +38,9 @@
     "liturgy:crap": "bash scripts/liturgy-guard-crap.sh",
     "liturgy:formal": "bash scripts/liturgy-guard-formal.sh",
     "liturgy:rc": "bash scripts/liturgy-guard-rc.sh",
-    "liturgy:guard": "bash scripts/liturgy-guard.sh"
+    "liturgy:guard": "bash scripts/liturgy-guard.sh",
+    "check:skills": "node scripts/check-skills.mjs",
+    "check:oss-boundary": "node scripts/check-oss-boundary.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.17.2",

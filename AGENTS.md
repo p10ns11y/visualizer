@@ -2,13 +2,14 @@
 
 ## Decisions
 
-Decisions follow three docs, in this order:
+Decisions follow the repo skills, in this order. Each skill names the check that proves each rule.
 
-1. [docs/DESIGN-PRINCIPLES.md](docs/DESIGN-PRINCIPLES.md): the durable rules used to make decisions.
-2. [docs/PROJECT-GOALS.md](docs/PROJECT-GOALS.md): how success is measured for the product and each subsystem, and which check covers each goal today.
-3. [docs/EMPIRICAL-RESEARCH.md](docs/EMPIRICAL-RESEARCH.md): how to check a new ask against the principles and goals with live evidence before building it.
+1. `.agents/skills/design-principles`: the Visualizer rules for UI, the runtime, the Liturgy records, and the public package boundary.
+2. `.agents/skills/project-goals`: how success is measured, and which check covers each goal.
 
-These docs and CI are the source of truth. The repo-local skills `.agents/skills/design-principles`, `.agents/skills/project-goals`, and `.agents/skills/empirical-research` are optional shortcuts that point back to them.
+The checks are the source of truth.
+
+How this repository writes skills and checks: [docs/AGENT-SKILLS.md](docs/AGENT-SKILLS.md).
 
 ## ui-sdk & `@/ui`
 
