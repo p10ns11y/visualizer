@@ -22,6 +22,7 @@
     "check:ui-architecture": "node scripts/check-css-and-primitives.mjs",
     "test:mbt": "pnpm --filter @p10ns11y/sdk exec vp test run --config vitest.mbt.config.ts",
     "verify:formal": "vpx scripts/verify-formal.ts",
+    "verify:layout": "node scripts/verify-layout.mjs",
     "fmt": "vp fmt",
     "lint": "vp lint",
     "check": "pnpm check:ui-architecture && vp check && vp test && pnpm test:mbt && pnpm verify:formal",

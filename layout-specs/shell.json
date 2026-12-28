@@ -1,0 +1,281 @@
+{
+  "name": "Visualizer core shell",
+  "description": "Continuous interval proof of the Visualizer shell across 280..3840px: padded header, canvas stage, and the overlay sidebar / inspector / agent drawers, with zero horizontal overflow and zero shift of static shell controls when a drawer opens.",
+  "range": {
+    "min": 280,
+    "max": 3840
+  },
+  "dynamicInput": "drawerOpen",
+  "parameters": {
+    "shellPad": 12,
+    "shellGapY": 12,
+    "headerHeight": 36,
+    "headerTouchHeight": 44,
+    "drawerMin": 320,
+    "drawerMax": 460,
+    "drawerInsetMobile": 8,
+    "stageMinWidth": 256
+  },
+  "nodes": [
+    {
+      "id": "touchThresh",
+      "op": "offset",
+      "arg": "width",
+      "delta": -599
+    },
+    {
+      "id": "touchThreshNeg",
+      "op": "scale",
+      "arg": "touchThresh",
+      "factor": -1
+    },
+    {
+      "id": "isTouchHeader",
+      "op": "step",
+      "arg": "touchThreshNeg",
+      "label": "Touch header (<= 599px)"
+    },
+    {
+      "id": "mobileThresh",
+      "op": "offset",
+      "arg": "width",
+      "delta": -767
+    },
+    {
+      "id": "mobileThreshNeg",
+      "op": "scale",
+      "arg": "mobileThresh",
+      "factor": -1
+    },
+    {
+      "id": "isMobileDrawer",
+      "op": "step",
+      "arg": "mobileThreshNeg",
+      "label": "Mobile overlay drawer (<= 767px)"
+    },
+    {
+      "id": "twoPad",
+      "op": "scale",
+      "arg": "shellPad",
+      "factor": 2
+    },
+    {
+      "id": "contentWidth",
+      "op": "sub",
+      "left": "width",
+      "right": "twoPad",
+      "label": "contentWidth"
+    },
+    {
+      "id": "headerWidth",
+      "op": "sub",
+      "left": "width",
+      "right": "twoPad",
+      "label": "headerWidth"
+    },
+    {
+      "id": "stageWidth",
+      "op": "sub",
+      "left": "width",
+      "right": "twoPad",
+      "label": "stageWidth"
+    },
+    {
+      "id": "headerH",
+      "op": "mix",
+      "indicator": "isTouchHeader",
+      "whenTrue": "headerTouchHeight",
+      "whenFalse": "headerHeight",
+      "label": "headerHeight"
+    },
+    {
+      "id": "headerY",
+      "op": "linear",
+      "bias": 0,
+      "terms": [
+        {
+          "ref": "shellPad",
+          "weight": 1
+        }
+      ],
+      "label": "headerY"
+    },
+    {
+      "id": "stageY",
+      "op": "linear",
+      "bias": 0,
+      "terms": [
+        {
+          "ref": "shellPad",
+          "weight": 1
+        },
+        {
+          "ref": "headerH",
+          "weight": 1
+        },
+        {
+          "ref": "shellGapY",
+          "weight": 1
+        }
+      ],
+      "label": "stageY"
+    },
+    {
+      "id": "drawerViewportShare",
+      "op": "scale",
+      "arg": "width",
+      "factor": 0.34,
+      "label": "34vw"
+    },
+    {
+      "id": "drawerAtLeastMin",
+      "op": "max",
+      "left": "drawerMin",
+      "right": "drawerViewportShare"
+    },
+    {
+      "id": "drawerClamped",
+      "op": "min",
+      "left": "drawerAtLeastMin",
+      "right": "drawerMax",
+      "label": "clamp(320px, 34vw, 460px)"
+    },
+    {
+      "id": "drawerDesktop",
+      "op": "min",
+      "left": "drawerClamped",
+      "right": "contentWidth",
+      "label": "desktopDrawerWidth"
+    },
+    {
+      "id": "twoInset",
+      "op": "scale",
+      "arg": "drawerInsetMobile",
+      "factor": 2
+    },
+    {
+      "id": "drawerMobile",
+      "op": "sub",
+      "left": "width",
+      "right": "twoInset",
+      "label": "mobileDrawerWidth"
+    },
+    {
+      "id": "drawerWidth",
+      "op": "mix",
+      "indicator": "isMobileDrawer",
+      "whenTrue": "drawerMobile",
+      "whenFalse": "drawerDesktop",
+      "label": "drawerWidth"
+    },
+    {
+      "id": "usedHeaderWidth",
+      "op": "add",
+      "left": "headerWidth",
+      "right": "twoPad"
+    },
+    {
+      "id": "cHeaderOverflow",
+      "op": "sub",
+      "left": "usedHeaderWidth",
+      "right": "width",
+      "label": "headerWidth + 2*pad - width"
+    },
+    {
+      "id": "usedStageWidth",
+      "op": "add",
+      "left": "stageWidth",
+      "right": "twoPad"
+    },
+    {
+      "id": "cStageOverflow",
+      "op": "sub",
+      "left": "usedStageWidth",
+      "right": "width",
+      "label": "stageWidth + 2*pad - width"
+    },
+    {
+      "id": "cDrawerOverflow",
+      "op": "sub",
+      "left": "drawerWidth",
+      "right": "width",
+      "label": "drawerWidth - width"
+    },
+    {
+      "id": "cStageFloor",
+      "op": "sub",
+      "left": "stageMinWidth",
+      "right": "stageWidth",
+      "label": "256 - stageWidth"
+    },
+    {
+      "id": "cHeaderCap",
+      "op": "offset",
+      "arg": "headerH",
+      "delta": -44,
+      "label": "headerHeight - 44"
+    },
+    {
+      "id": "staticHeaderX",
+      "op": "linear",
+      "bias": 0,
+      "terms": [
+        {
+          "ref": "shellPad",
+          "weight": 1
+        }
+      ],
+      "label": "staticHeaderX"
+    }
+  ],
+  "constraints": [
+    {
+      "id": "header-zero-horizontal-overflow",
+      "label": "Header width plus shell padding <= viewport width",
+      "node": "cHeaderOverflow"
+    },
+    {
+      "id": "stage-zero-horizontal-overflow",
+      "label": "Canvas stage width plus shell padding <= viewport width",
+      "node": "cStageOverflow"
+    },
+    {
+      "id": "drawer-zero-horizontal-overflow",
+      "label": "Sidebar, inspector, and agent drawer width <= viewport width",
+      "node": "cDrawerOverflow"
+    },
+    {
+      "id": "stage-min-width",
+      "label": "Canvas stage width >= 256px",
+      "node": "cStageFloor"
+    },
+    {
+      "id": "header-height-budget",
+      "label": "Header height <= 44px",
+      "node": "cHeaderCap"
+    }
+  ],
+  "staticControls": [
+    {
+      "name": "Header left X",
+      "node": "staticHeaderX"
+    },
+    {
+      "name": "Header top Y",
+      "node": "headerY"
+    },
+    {
+      "name": "Canvas stage top Y",
+      "node": "stageY"
+    },
+    {
+      "name": "Canvas stage width",
+      "node": "stageWidth"
+    },
+    {
+      "name": "Header width",
+      "node": "headerWidth"
+    }
+  ],
+  "primaryOutput": "stageWidth"
+}
