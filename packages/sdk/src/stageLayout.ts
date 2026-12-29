@@ -1,4 +1,4 @@
-import tableJson from "./stage-layout-table.json";
+import tableJson from "./stage-layout-table.json" with { type: "json" };
 
 export const COMMITTED_STAGE_LAYOUT = tableJson as StageLayoutTable;
 
