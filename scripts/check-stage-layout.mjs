@@ -26,8 +26,11 @@ const host = readFileSync(join(repoRoot, "scripts/minizinc-wasm.mjs"), "utf8");
 if (!host.includes('SOLVER = "gecode"')) {
   fail("WASM host does not pin solver gecode");
 }
-if (!host.includes('"--solver", SOLVER') && !host.includes('"--solver", "gecode"')) {
+if (!/"--solver"\s*,\s*(SOLVER|"gecode")/.test(host)) {
   fail("every MiniZinc solve must pass --solver gecode explicitly");
+}
+if (!host.includes('"--time-limit"')) {
+  fail("every MiniZinc solve must pass --time-limit");
 }
 
 const gen = readFileSync(join(repoRoot, "scripts/gen-stage-layout.mjs"), "utf8");

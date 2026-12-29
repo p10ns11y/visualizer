@@ -26,7 +26,9 @@ The MiniZinc model stays inside a subset that Pumpkin, the TU Delft Rust solver,
 - globals limited to `cumulative` and `disjunctive`
 - 2D non-overlap written as linear integer inequalities, not `diffn`
 
-`node scripts/scan-stage-layout-mzn.mjs` fails when `scripts/stage-layout.mzn` leaves that subset.
+`node scripts/scan-stage-layout-mzn.mjs` fails when `scripts/stage-layout.mzn` leaves that subset. The scan is an allowlist: `include` and any call outside `forall`, `exists`, `sum`, `bool2int`, `cumulative`, and `disjunctive` fail.
+
+Each solve passes MiniZinc `--time-limit` and the host kills the solver process on a wall-clock timeout. The generator writes `stage-layout.json` through a temp file and renames it only after every viewport succeeds.
 
 ## Invariants
 
@@ -38,3 +40,5 @@ The MiniZinc model stays inside a subset that Pumpkin, the TU Delft Rust solver,
 | Static slot stability | Model constraints on static slots; property test `static components keep the same slot across stages` |
 | Solver pin            | `scripts/minizinc-wasm.mjs` and `pnpm check:stage-layout`                                             |
 | Pumpkin subset        | `scripts/scan-stage-layout-mzn.mjs`                                                                   |
+| Solve timeout         | `--time-limit` plus a wall-clock kill in `scripts/minizinc-wasm.mjs`                                  |
+| Manifest ids          | `validateManifest` in `scripts/gen-stage-layout.mjs`                                                  |
