@@ -3,7 +3,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   COMMITTED_STAGE_LAYOUT,
+  STAGE_CATALOG_TOOL,
   STAGE_LAYOUT_TOOL,
+  STAGE_RENDER_TOOL,
   applyOp,
   canonical,
   diffStageLayoutRows,
@@ -50,7 +52,7 @@ const ROUTE_DECISION_TOOL = {
 const IRREVERSIBLE_RE = /\b(?:delete|remove|rm|reset|force push|drop|wipe|destroy)\b/i;
 
 export function mcpTools() {
-  return [HANDOFF_TOOL, ROUTE_DECISION_TOOL, STAGE_LAYOUT_TOOL, ...opSchemas()];
+  return [HANDOFF_TOOL, ROUTE_DECISION_TOOL, STAGE_LAYOUT_TOOL, STAGE_CATALOG_TOOL, STAGE_RENDER_TOOL, ...opSchemas()];
 }
 
 function repoRootFrom(start: string): string {
@@ -169,6 +171,20 @@ function call(state: Snapshot, id: Id, params: Request["params"]): McpTurn {
     const { handoff, open } = handoffOf(state);
     return { state, reply: text(id, { handoff, open }) };
   }
+  if (name === STAGE_CATALOG_TOOL.name || name === STAGE_RENDER_TOOL.name) {
+    return {
+      state,
+      reply: text(
+        id,
+        {
+          ok: false,
+          error: "RUNNER_UNAVAILABLE",
+          detail: "stage tools need a running board (pnpm dev or pnpm start).",
+        },
+        true,
+      ),
+    };
+  }
   if (name === STAGE_LAYOUT_TOOL.name) {
     const parsed = parseStageLayoutQuery(params?.arguments ?? {});
     if (!parsed.ok) return { state, reply: fail(id, INVALID_PARAMS, parsed.error) };
@@ -270,6 +286,17 @@ async function liveCall(bridge: RunnerBridge, state: Snapshot, id: Id, params: R
   }
   if (name === ROUTE_DECISION_TOOL.name) return call(state, id, params);
   if (name === STAGE_LAYOUT_TOOL.name) return callStageLayout(state, id, params);
+  if (name === STAGE_CATALOG_TOOL.name || name === STAGE_RENDER_TOOL.name) {
+    // The runner owns the catalog and the admit-then-render step; MCP only carries the call there.
+    const reply =
+      name === STAGE_CATALOG_TOOL.name
+        ? await runnerFetch(bridge, "/runner/stage/catalog", { method: "GET" })
+        : await runnerFetch(bridge, "/runner/stage/spec", {
+            method: "POST",
+            body: JSON.stringify(params?.arguments ?? {}),
+          });
+    return { state, reply: text(id, reply.json, reply.status !== 200) };
+  }
   const parsed = parseOp(name, params?.arguments ?? {});
   if (!parsed.ok) return { state, reply: fail(id, INVALID_PARAMS, parsed.error) };
   const body = JSON.stringify({ name: parsed.call.name, arguments: parsed.call.input });

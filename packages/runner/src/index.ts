@@ -158,3 +158,4 @@ export {
   type PreviewSpawn,
   type PreviewState,
 } from "./projectFolder";
+export { createStageRoutes, type StageRoutes } from "./stage/routes";

@@ -58,6 +58,8 @@ describe("board tools for WebMCP", () => {
     expect(names).toEqual([
       "board_handoff",
       "board_stage_layout",
+      "board_stage_catalog",
+      "board_stage_render",
       "board_route_decision",
       "board_diagram_render",
       "board_elyx_render",
