@@ -17,7 +17,7 @@ The WASM build bundled with `minizinc@4.6.1` reports MiniZinc 2.11.1 and these s
 
 `pnpm check:stage-layout` regenerates the table, fails on `git diff --exit-code`, and fails when the solver is not `gecode`.
 
-`visualizer start mcp` exposes the read-only `stage_layout` tool. `{ stage, viewport }` returns the committed row. `resolve: true` re-solves in memory and returns a diff. The tool never writes files.
+`visualizer start mcp` exposes the read-only `stage_layout` tool. `{ stage, viewport }` returns the committed row. `resolve: true` re-solves in memory and returns a diff. Extra input keys are rejected. The tool never writes files. WebMCP `board_stage_layout` refuses `resolve`; re-solving stays on `visualizer start mcp`.
 
 ## Pumpkin-compatible subset
 

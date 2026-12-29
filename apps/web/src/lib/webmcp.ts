@@ -108,7 +108,8 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
     },
     {
       name: "board_stage_layout",
-      description: STAGE_LAYOUT_TOOL.description,
+      description:
+        "Read the committed stage layout row for one stage and viewport. WebMCP refuses resolve; re-solving stays on visualizer start mcp. Changes nothing.",
       inputSchema: STAGE_LAYOUT_TOOL.inputSchema,
       annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: false },
       execute: async (input) => {

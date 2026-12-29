@@ -87,6 +87,18 @@ describe("board tools for WebMCP", () => {
     expect(result.row?.viewport).toBe(390);
   });
 
+  it("refuses resolve on board_stage_layout", async () => {
+    const layoutTool = tool(boardTools(bridge(picked()).b), "board_stage_layout");
+    expect(layoutTool.description).toMatch(/refuses resolve/);
+    const result = (await layoutTool.execute({
+      stage: "composing",
+      viewport: 1280,
+      resolve: true,
+    })) as { ok?: boolean; error?: string };
+    expect(result.ok).toBe(false);
+    expect(result.error).toMatch(/resolve runs on visualizer start mcp/);
+  });
+
   it("validates and switches App Sketch to Elyx via board_elyx_render and rejects invalid paths", async () => {
     const rendered: Array<{ file: string; ref?: string; theme?: "light" | "dark" }> = [];
     const { b } = bridge(picked());

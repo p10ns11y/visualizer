@@ -31,4 +31,11 @@ describe("stage layout query", () => {
       error: "viewport must be 1280, 1024, 390, 360, or 320",
     });
   });
+
+  it("rejects extra input keys", () => {
+    expect(parseStageLayoutQuery({ stage: "composing", viewport: 1280, extra: true })).toEqual({
+      ok: false,
+      error: 'unknown input key "extra"',
+    });
+  });
 });
