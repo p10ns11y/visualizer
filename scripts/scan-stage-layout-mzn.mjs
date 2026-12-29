@@ -4,57 +4,51 @@ import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ALLOWED_GLOBALS = new Set(["cumulative", "disjunctive"]);
+const ALLOWED_CALLS = new Set(["bool2int", "cumulative", "disjunctive", "exists", "forall", "sum"]);
 
-const KNOWN_GLOBALS = [
-  "all_different",
-  "alldifferent",
-  "all_equal",
-  "among",
-  "at_least",
-  "at_most",
-  "bin_packing",
-  "circuit",
-  "count",
-  "cumulative",
-  "cumulatives",
-  "decreasing",
-  "diffn",
-  "disjunctive",
-  "distribute",
-  "element",
-  "gcc",
-  "global_cardinality",
-  "increasing",
-  "inverse",
-  "lex_less",
-  "maximum",
-  "member",
-  "minimum",
-  "network_flow",
-  "nvalue",
-  "regular",
-  "sliding_sum",
-  "sort",
-  "subcircuit",
-  "table",
-  "value_precede",
-];
+const ALLOWED_KEYWORDS = new Set([
+  "ann",
+  "array",
+  "bool",
+  "constraint",
+  "else",
+  "elseif",
+  "endif",
+  "false",
+  "if",
+  "in",
+  "int",
+  "maximize",
+  "minimize",
+  "of",
+  "satisfy",
+  "solve",
+  "then",
+  "true",
+  "var",
+  "where",
+]);
 
 export function scanMiniZincSubset(source) {
   const findings = [];
   const text = source.replace(/%.*$/gm, "");
-  if (/\bset\s+of\b/.test(text) || /\bvar\s+set\b/.test(text)) {
+  if (/\binclude\b/.test(text)) {
+    findings.push("include is outside the Pumpkin subset");
+  }
+  if (/\bset\s+of\b/.test(text) || /\bvar\s+set\b/.test(text) || /\bset\b/.test(text)) {
     findings.push("set variables are outside the Pumpkin subset");
   }
   if (/\bfloat\b/.test(text)) {
     findings.push("float variables are outside the Pumpkin subset");
   }
-  for (const name of KNOWN_GLOBALS) {
-    const re = new RegExp(`\\b${name}\\b`);
-    if (re.test(text) && !ALLOWED_GLOBALS.has(name)) {
-      findings.push(`global ${name} is outside the allowed list`);
+  const call = /\b([A-Za-z_][A-Za-z0-9_]*)\s*\(/g;
+  let match = call.exec(text);
+  while (match) {
+    const name = match[1];
+    if (!ALLOWED_CALLS.has(name) && !ALLOWED_KEYWORDS.has(name)) {
+      findings.push(`call ${name} is outside the allowed list`);
     }
+    match = call.exec(text);
   }
   return findings;
 }
