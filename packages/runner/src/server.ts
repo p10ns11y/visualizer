@@ -57,6 +57,7 @@ import {
   writeSession,
   type StoreOptions,
 } from "./store";
+import { createStageRoutes } from "./stage/routes";
 import { createRunnerVoiceBackend, SpeakBody, TranscribeBody, type RunnerVoiceBackend } from "./voice";
 
 export type AdapterFactory = () => Adapter;
@@ -276,6 +277,7 @@ export function createRunnerRoutes(
   let clientIdle: ReturnType<typeof setTimeout> | undefined;
   const idleMs = catalog.idleMs ?? IDLE_MS;
   const streams = new Set<ServerResponse>();
+  const stage = createStageRoutes(() => liveSnapshot());
   const history = new HistoryLog(catalog.history ?? {}, log);
   const homeElyx = catalog.elyx ?? new ElyxAdapter(catalog.elyxOptions ?? { workspaceRoot: process.cwd() });
   let elyx = homeElyx;
@@ -707,6 +709,7 @@ export function createRunnerRoutes(
         send(response, status, payload);
         return true;
       }
+      if (await stage.handle(request, response, path)) return true;
       if (request.method === "GET" && path === "/runner/events") {
         response.writeHead(200, {
           "content-type": "text/event-stream",
@@ -1077,6 +1080,7 @@ export function createRunnerRoutes(
       coordinator.stop();
       await history.flush();
       for (const stream of streams) stream.end();
+      stage.close();
       streams.clear();
     },
   };
