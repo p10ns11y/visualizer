@@ -369,3 +369,14 @@ export {
   type HandoffChange,
   type HandoffChangeRecord,
 } from "./handoff-bundle";
+export {
+  COMMITTED_STAGE_LAYOUT,
+  STAGE_LAYOUT_TOOL,
+  diffStageLayoutRows,
+  findStageLayoutRow,
+  parseStageLayoutQuery,
+  type StageLayoutComponent,
+  type StageLayoutQuery,
+  type StageLayoutRow,
+  type StageLayoutTable,
+} from "./stageLayout";

@@ -23,6 +23,7 @@ declare global {
 
 const EXPECTED_TOOLS = [
   "board_handoff",
+  "board_stage_layout",
   "board_route_decision",
   "board_diagram_render",
   "board_elyx_render",

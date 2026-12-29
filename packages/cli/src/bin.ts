@@ -18,7 +18,7 @@ import {
   type AdapterFactory,
   type McpServer,
 } from "@p10ns11y/runner";
-import { freshState, mcpLine, mcpLineLive, readRunnerBridge } from "./mcp";
+import { freshState, mcpLineAsync, mcpLineLive, readRunnerBridge } from "./mcp";
 
 function readFlag(argv: string[], name: string): string | undefined {
   const index = argv.indexOf(name);
@@ -204,7 +204,7 @@ function serveMcp() {
   const lines = createInterface({ input: process.stdin });
   lines.on("line", (line) => {
     chain = chain.then(async () => {
-      const turn = bridge ? await mcpLineLive(bridge, state, line) : mcpLine(state, line);
+      const turn = bridge ? await mcpLineLive(bridge, state, line) : await mcpLineAsync(state, line);
       state = turn.state;
       if (turn.reply) process.stdout.write(`${JSON.stringify(turn.reply)}\n`);
     });

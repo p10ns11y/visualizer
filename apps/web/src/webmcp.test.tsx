@@ -57,6 +57,7 @@ describe("board tools for WebMCP", () => {
     const names = boardTools(bridge(picked()).b).map((t) => t.name);
     expect(names).toEqual([
       "board_handoff",
+      "board_stage_layout",
       "board_route_decision",
       "board_diagram_render",
       "board_elyx_render",
@@ -68,11 +69,22 @@ describe("board tools for WebMCP", () => {
     expect(handOff.annotations.consequentialHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_confirm").annotations.consequentialHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_handoff").annotations.readOnlyHint).toBe(true);
+    expect(tool(boardTools(bridge(picked()).b), "board_stage_layout").annotations.readOnlyHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_route_decision").annotations.readOnlyHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_diagram_render").annotations.readOnlyHint).toBe(false);
     expect(tool(boardTools(bridge(picked()).b), "board_elyx_render").annotations.readOnlyHint).toBe(false);
     expect(tool(boardTools(bridge(picked()).b), "board_elyx_inspect").annotations.readOnlyHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_elyx_diagnostics").annotations.readOnlyHint).toBe(true);
+  });
+
+  it("returns the committed stage layout row from board_stage_layout", async () => {
+    const result = (await tool(boardTools(bridge(picked()).b), "board_stage_layout").execute({
+      stage: "handedOff",
+      viewport: 390,
+    })) as { solver?: string; row?: { stage?: string; viewport?: number } };
+    expect(result.solver).toBe("gecode");
+    expect(result.row?.stage).toBe("handedOff");
+    expect(result.row?.viewport).toBe(390);
   });
 
   it("validates and switches App Sketch to Elyx via board_elyx_render and rejects invalid paths", async () => {

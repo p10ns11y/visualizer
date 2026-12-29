@@ -181,6 +181,21 @@ export default table;
   writeFileSync(join(repoRoot, "stage-layout.d.ts"), text);
 }
 
+export async function solveViewportRows(viewportWidth) {
+  const viewport = manifest.viewports.find((item) => item.width === viewportWidth);
+  if (!viewport) throw new Error(`unknown viewport ${viewportWidth}`);
+  const result = await solveWithGecode({ model, data: buildDzn(viewport), timeoutMs: 45000 });
+  if (result.solver !== SOLVER) {
+    throw new Error(`generator used solver ${result.solver}, expected ${SOLVER}`);
+  }
+  if (result.status !== "OPTIMAL_SOLUTION" && result.status !== "SATISFIED") {
+    throw new Error(`viewport ${viewport.width} status ${result.status}`);
+  }
+  if (!result.solution) throw new Error(`viewport ${viewport.width} returned no solution`);
+  const score = Number(result.solution.score ?? result.solution._objective ?? 0);
+  return decodeSolution(viewport, result.solution, score);
+}
+
 async function main() {
   const subset = scanMiniZincSubset(model);
   if (subset.length) {
@@ -215,7 +230,9 @@ async function main() {
     minizinc: String(solverMeta.version).split("\n")[0],
     rows,
   };
-  writeFileSync(join(repoRoot, "stage-layout.json"), `${JSON.stringify(table, null, 2)}\n`);
+  const encoded = `${JSON.stringify(table, null, 2)}\n`;
+  writeFileSync(join(repoRoot, "stage-layout.json"), encoded);
+  writeFileSync(join(repoRoot, "packages/sdk/src/stage-layout-table.json"), encoded);
   writeTypes();
   const total = Date.now() - started;
   console.log(
