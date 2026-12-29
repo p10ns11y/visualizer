@@ -40,7 +40,7 @@ The default mode is report-only: findings are printed and the command exits 0. `
 
 External contributors need no GitHub Packages access. `@p10ns11y/layout-prover` and `@p10ns11y/layout-prover-core` are not dependencies in any `package.json`, and no `.npmrc` is committed. `pnpm install --frozen-lockfile`, `pnpm build`, and `pnpm test` work with no token.
 
-The `.github/workflows/layout-prover.yml` workflow runs on pull requests, pushes to `main`, and manual dispatch, only when the repository is `p10ns11y/visualizer` and the pull request branch is not from a fork. It installs `@p10ns11y/layout-prover@0.1.0` into `$RUNNER_TEMP/layout-prover` with a temporary `.npmrc` written from the workflow token, runs `layout-prover verify` on `layout-specs/`, then runs `pnpm verify:layout`. If the install fails with 401 or 403, the package settings for `@p10ns11y/layout-prover` and `@p10ns11y/layout-prover-core` need `p10ns11y/visualizer` added under Manage Actions access with the Read role.
+The `.github/workflows/layout-prover.yml` workflow runs on pull requests, pushes to `main`, and manual dispatch, only when the repository is `p10ns11y/visualizer` and the pull request branch is not from a fork. It installs `@p10ns11y/layout-prover@0.1.0` into `$RUNNER_TEMP/layout-prover` with a temporary `.npmrc` written from the workflow token, runs `layout-prover verify` on `layout-specs/`, proves every `stage-layout.json` row fits with no overlap, then runs `pnpm verify:layout`. If the install fails with 401 or 403, the package settings for `@p10ns11y/layout-prover` and `@p10ns11y/layout-prover-core` need `p10ns11y/visualizer` added under Manage Actions access with the Read role.
 
 ## Reviewing one ref (`pnpm review:ref`)
 

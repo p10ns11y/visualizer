@@ -70,5 +70,7 @@ jobs:
             layout-prover verify --spec "$spec" || status=1
           done
           exit "$status"
+      - name: Prove every stage-layout.json row fits with no overlap
+        run: node scripts/prove-stage-layout.mjs
       - name: pnpm verify:layout (public DOM checks, report-only, plus continuous proof)
         run: pnpm verify:layout

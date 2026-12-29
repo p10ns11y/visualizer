@@ -65,7 +65,7 @@ The same run also records Lighthouse desktop and mobile scores (Performance, Acc
 
 When the private `layout-prover` CLI is on `PATH`, or `LAYOUT_PROVER_BIN` points at it, the same command also runs `layout-prover verify --spec` on every file in `layout-specs/`, a continuous interval proof of the shell across 280..3840 px. External contributors do not need that CLI or any GitHub Packages access: without it, the command prints a skip note and finishes with the public DOM checks. No private package is listed in `package.json`, and the repository has no `.npmrc` that asks for a token.
 
-The maintainer-only `.github/workflows/layout-prover.yml` workflow installs `@p10ns11y/layout-prover@0.1.0` into a temporary directory on the runner and runs both checks. It runs only for branches of `p10ns11y/visualizer`; pull requests from forks skip it.
+The maintainer-only `.github/workflows/layout-prover.yml` workflow installs `@p10ns11y/layout-prover@0.1.0` into a temporary directory on the runner and runs both checks. It also proves every `stage-layout.json` row fits with no overlap. It runs only for branches of `p10ns11y/visualizer`; pull requests from forks skip it.
 
 ## Credits
 

@@ -40,3 +40,4 @@ The MiniZinc model stays inside a subset that Pumpkin, the TU Delft Rust solver,
 | Static slot stability | Model constraints on static slots; property test `static components keep the same slot across stages` |
 | Solver pin            | `scripts/minizinc-wasm.mjs` and `pnpm check:stage-layout`                                             |
 | Pumpkin subset        | `scripts/scan-stage-layout-mzn.mjs`                                                                   |
+| Table proof           | `scripts/prove-stage-layout.mjs` in `pnpm check:stage-layout` and maintainer `layout-prover.yml`      |
