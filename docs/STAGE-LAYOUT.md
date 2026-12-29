@@ -6,7 +6,7 @@ Each component has a mount flag and a slot. Hard constraints keep every required
 
 ## Solver
 
-The generator runs the `minizinc` npm package WebAssembly build and passes `--solver gecode` on every solve. It does not use the default solver. CI runs that WASM build and does not compile Gecode.
+The generator runs the MiniZinc 2.11.1 WebAssembly CLI in Node. It loads `minizinc.wasm` and `minizinc.data` from the `minizinc` npm package and passes `--solver gecode` on every solve. It does not use the default solver. CI runs that WASM build in Node and does not compile Gecode.
 
 The WASM build bundled with `minizinc@4.6.1` reports MiniZinc 2.11.1 and these solvers:
 

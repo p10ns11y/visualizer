@@ -23,11 +23,11 @@ const table = JSON.parse(readFileSync(join(repoRoot, "stage-layout.json"), "utf8
 if (table.solver !== SOLVER) fail(`committed solver is ${table.solver}, expected ${SOLVER}`);
 
 const host = readFileSync(join(repoRoot, "scripts/minizinc-wasm.mjs"), "utf8");
-if (!host.includes("solver: ${JSON.stringify(SOLVER)}") && !host.includes('SOLVER = "gecode"')) {
+if (!host.includes('SOLVER = "gecode"')) {
   fail("WASM host does not pin solver gecode");
 }
-if (!/solver:\s*\$\{JSON\.stringify\(SOLVER\)\}/.test(host) && !host.includes('solver: "gecode"')) {
-  fail("every MiniZinc solve must pass solver gecode explicitly");
+if (!host.includes('"--solver", SOLVER') && !host.includes('"--solver", "gecode"')) {
+  fail("every MiniZinc solve must pass --solver gecode explicitly");
 }
 
 const gen = readFileSync(join(repoRoot, "scripts/gen-stage-layout.mjs"), "utf8");
