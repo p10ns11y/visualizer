@@ -44,4 +44,4 @@ Each solve passes MiniZinc `--time-limit` and the host kills the solver process 
 | Pumpkin subset        | `scripts/scan-stage-layout-mzn.mjs`                                                                   |
 | Solve timeout         | `--time-limit` plus a wall-clock kill in `scripts/minizinc-wasm.mjs`                                  |
 | Manifest ids          | `validateManifest` in `scripts/gen-stage-layout.mjs`                                                  |
-| Table proof           | `scripts/prove-stage-layout.mjs` in `pnpm check:stage-layout` and maintainer `layout-prover.yml`      |
+| Table proof           | `scripts/prove-stage-layout.mjs` requires exactly the stage × viewport rows from the manifest         |
