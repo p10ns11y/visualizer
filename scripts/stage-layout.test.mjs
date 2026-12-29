@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { scanMiniZincSubset } from "./scan-stage-layout-mzn.mjs";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const table = JSON.parse(readFileSync(join(root, "stage-layout.json"), "utf8"));
+const manifest = JSON.parse(readFileSync(join(root, "scripts/stage-layout-manifest.json"), "utf8"));
+const model = readFileSync(join(root, "scripts/stage-layout.mzn"), "utf8");
+
+function overlaps(a, b) {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+test("committed solver is gecode", () => {
+  assert.equal(table.solver, "gecode");
+  assert.equal(table.solverVersion, "6.6.2");
+});
+
+test("MiniZinc model stays in the Pumpkin integer subset", () => {
+  assert.deepEqual(scanMiniZincSubset(model), []);
+  assert.ok(scanMiniZincSubset("var set of 1..3: s;").length > 0);
+  assert.ok(scanMiniZincSubset("var float: x;").length > 0);
+  assert.ok(scanMiniZincSubset("constraint diffn(x, y, w, h);").length > 0);
+  assert.deepEqual(scanMiniZincSubset("constraint disjunctive(s, d); constraint cumulative(s, d, r, b);"), []);
+});
+
+test("every row fits the viewport", () => {
+  for (const row of table.rows) {
+    for (const component of row.components) {
+      assert.ok(component.x >= 0, `${row.stage} ${component.id} x`);
+      assert.ok(component.y >= 0, `${row.stage} ${component.id} y`);
+      assert.ok(component.x + component.w <= row.viewport, `${row.stage} ${component.id} width`);
+      assert.ok(component.y + component.h <= row.height, `${row.stage} ${component.id} height`);
+    }
+  }
+});
+
+test("mounted components do not overlap", () => {
+  for (const row of table.rows) {
+    for (let i = 0; i < row.components.length; i++) {
+      for (let j = i + 1; j < row.components.length; j++) {
+        assert.equal(
+          overlaps(row.components[i], row.components[j]),
+          false,
+          `${row.stage}@${row.viewport}: ${row.components[i].id} overlaps ${row.components[j].id}`,
+        );
+      }
+    }
+  }
+});
+
+test("dynamic cap holds and required components mount", () => {
+  for (const row of table.rows) {
+    const stage = manifest.stages.find((s) => s.id === row.stage);
+    const mounted = new Set(row.components.map((c) => c.id));
+    for (const id of stage.required) assert.ok(mounted.has(id), `${row.stage} missing ${id}`);
+    const dynamic = row.components.filter((c) => c.kind === "dynamic");
+    const profile = row.viewport < 768 ? "mobile" : row.viewport < 1024 ? "tablet" : "desktop";
+    assert.ok(dynamic.length <= manifest.dynamicCap[profile], `${row.stage}@${row.viewport} cap`);
+  }
+});
+
+test("static components keep the same slot across stages", () => {
+  const viewports = [...new Set(table.rows.map((r) => r.viewport))];
+  for (const viewport of viewports) {
+    const rows = table.rows.filter((r) => r.viewport === viewport);
+    const first = rows[0];
+    for (const component of first.components.filter((c) => c.kind === "static")) {
+      for (const row of rows.slice(1)) {
+        const other = row.components.find((c) => c.id === component.id);
+        if (!other) continue;
+        assert.equal(other.slot, component.slot, `${component.id} slot changed at ${viewport}`);
+      }
+    }
+  }
+});

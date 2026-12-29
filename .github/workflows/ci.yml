@@ -101,6 +101,9 @@ jobs:
         run: pnpm install --frozen-lockfile
       - if: steps.scope.outputs.run_check == 'true'
         run: node --test scripts/liturgy-guard.test.mjs scripts/preflight-check.test.mjs scripts/review-ref.test.mjs
+      - name: Stage layout drift and Gecode solver pin
+        if: steps.scope.outputs.run_check == 'true'
+        run: pnpm check:stage-layout
       - if: steps.scope.outputs.run_vp_check == 'true'
         run: pnpm check:ui-architecture
       - if: steps.scope.outputs.run_vp_check == 'true'

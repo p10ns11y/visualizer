@@ -1,0 +1,40 @@
+# Stage layout
+
+`pnpm gen:stage-layout` writes `stage-layout.json` and `stage-layout.d.ts`. The generator reads the `@/ui` catalog manifest in `scripts/stage-layout-manifest.json`, the `boardMachine` stages `composing`, `reviewing`, and `handedOff`, and the viewports 1280, 1024, 390, 360, and 320.
+
+Each component has a mount flag and a slot. Hard constraints keep every required component mounted, keep every mounted rectangle inside the viewport, keep mounted rectangles from overlapping, keep visible dynamic elements under the calm-surface cap, and keep each static element in the same slot across stages. The objective maximises priority and subtracts a layout-shift penalty.
+
+## Solver
+
+The generator runs the `minizinc` npm package WebAssembly build and passes `--solver gecode` on every solve. It does not use the default solver. CI runs that WASM build and does not compile Gecode.
+
+The WASM build bundled with `minizinc@4.6.1` reports MiniZinc 2.11.1 and these solvers:
+
+- Gecode 6.6.2 (`org.minizinc.gecode_presolver`)
+- Chuffed 0.14.0
+- HiGHS 1.16.1
+- COIN-BC 2.10.13
+
+`pnpm check:stage-layout` regenerates the table, fails on `git diff --exit-code`, and fails when the solver is not `gecode`.
+
+## Pumpkin-compatible subset
+
+The MiniZinc model stays inside a subset that Pumpkin, the TU Delft Rust solver, can run later:
+
+- integer and boolean variables only
+- no `set of` variables and no `float` variables
+- globals limited to `cumulative` and `disjunctive`
+- 2D non-overlap written as linear integer inequalities, not `diffn`
+
+`node scripts/scan-stage-layout-mzn.mjs` fails when `scripts/stage-layout.mzn` leaves that subset.
+
+## Invariants
+
+| Invariant             | Where it is enforced                                                                                  |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| Fit                   | MiniZinc constraints in `scripts/stage-layout.mzn`; property test `every row fits the viewport`       |
+| No overlap            | Linear integer constraints in the model; property test `mounted components do not overlap`            |
+| Dynamic cap           | Model constraint `dyn_cap`; property test `dynamic cap holds and required components mount`           |
+| Static slot stability | Model constraints on static slots; property test `static components keep the same slot across stages` |
+| Solver pin            | `scripts/minizinc-wasm.mjs` and `pnpm check:stage-layout`                                             |
+| Pumpkin subset        | `scripts/scan-stage-layout-mzn.mjs`                                                                   |

@@ -41,7 +41,8 @@ Browser agents can use the board through WebMCP. On startup the app loads `@w3c/
 | [AGENTS.md](AGENTS.md)                                                        | Contributor and coding-agent rules, statechart and PR enforcement                                                         |
 | [docs/handoff/README.md](docs/handoff/README.md)                              | Handoff pack: specs, mechanics, build prompts, decisions                                                                  |
 | [docs/GAPS.md](docs/GAPS.md)                                                  | Open defaults and tracked product gaps                                                                                    |
-| [docs/CREDITS.md](docs/CREDITS.md)                                            | Archify and Elyx attribution                                                                                              |
+| [docs/CREDITS.md](docs/CREDITS.md)                                            | Archify, Elyx, MiniZinc, and Gecode attribution                                                                           |
+| [docs/STAGE-LAYOUT.md](docs/STAGE-LAYOUT.md)                                  | Constraint-solved stage layout table, Gecode pin, and Pumpkin-compatible MiniZinc subset                                  |
 | [Interactive Docs Hub](https://p10ns11y.github.io/visualizer/)                | Architecture, dataflow, sequence, statecharts, explainer, and story                                                       |
 
 ## Web audit
@@ -57,6 +58,8 @@ The same run also records Lighthouse desktop and mobile scores (Performance, Acc
 `.github/workflows/web-audit.yml` runs this audit on manual dispatch and every Monday at 06:00 UTC. Dispatch accepts an optional `url` and a `strict` flag (default true). The job summary gets `audit-summary.md`, and `audit-artifacts/` is uploaded for 30 days.
 
 ## Layout checks
+
+`pnpm gen:stage-layout` regenerates the committed `stage-layout.json` table with MiniZinc and Gecode. `pnpm check:stage-layout` fails when that table drifts, when the solver is not Gecode, or when the MiniZinc model leaves the Pumpkin-compatible subset. See [docs/STAGE-LAYOUT.md](docs/STAGE-LAYOUT.md).
 
 `pnpm verify:layout` serves the built `apps/web/dist` and measures real Chromium bounding boxes at 320, 360, 390, 768, 1024, and 1280 px wide, at 844x390 landscape, and at 1280x800 with 200% zoom. It reports horizontal overflow, clipped text, controls clipped by a container or the viewport, and mobile touch targets under 44 px. Build first with `pnpm --filter @p10ns11y/web build`. By default it reports findings and exits 0, because the current UI has known findings on short and zoomed viewports; `pnpm verify:layout --strict` exits 1 when it finds any.
 

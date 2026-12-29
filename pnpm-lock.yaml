@@ -37,6 +37,9 @@ importers:
       mermaid:
         specifier: 12.4.0
         version: 12.4.0
+      minizinc:
+        specifier: 4.6.1
+        version: 4.6.1
       typescript:
         specifier: ^5.9.2
         version: 5.9.3
@@ -3817,6 +3820,9 @@ packages:
   minipass@7.1.3:
     resolution: {integrity: sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==}
     engines: {node: '>=16 || 14 >=14.17'}
+
+  minizinc@4.6.1:
+    resolution: {integrity: sha512-82WUMkQ168gjOkKphpknbhVmApK0eBjZbKy8qAbJe8xAHEZQGb9+x79CjK61NtikQzLMv7pchm/DRJUaVULNDQ==}
 
   minizlib@3.1.0:
     resolution: {integrity: sha512-KZxYo1BUkWD2TVFLr0MQoM8vUUigWD3LlD83a/75BqC+4qE0Hb1Vo5v1FgcfaNXvfXzr+5EhQ6ing/CaBijTlw==}
@@ -7832,7 +7838,7 @@ snapshots:
       buffer-image-size: 0.6.4
       entities: 7.0.1
       whatwg-mimetype: 3.0.0
-      ws: 8.23.0
+      ws: 8.23.4
     transitivePeerDependencies:
       - bufferutil
       - utf-8-validate
@@ -8295,6 +8301,8 @@ snapshots:
   minimist@1.2.8: {}
 
   minipass@7.1.3: {}
+
+  minizinc@4.6.1: {}
 
   minizlib@3.1.0:
     dependencies:

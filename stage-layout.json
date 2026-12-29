@@ -1,0 +1,728 @@
+{
+  "solver": "gecode",
+  "solverId": "org.minizinc.gecode_presolver",
+  "solverVersion": "6.6.2",
+  "minizinc": "MiniZinc to FlatZinc converter, version 2.11.1, build 49448929352",
+  "rows": [
+    {
+      "stage": "composing",
+      "viewport": 1280,
+      "height": 800,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 1256,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 344,
+          "y": 60,
+          "w": 592,
+          "h": 660
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 732,
+          "w": 1256,
+          "h": 56
+        },
+        {
+          "id": "review",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 60,
+          "w": 320,
+          "h": 660
+        }
+      ]
+    },
+    {
+      "stage": "reviewing",
+      "viewport": 1280,
+      "height": 800,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 1256,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 344,
+          "y": 60,
+          "w": 592,
+          "h": 660
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 732,
+          "w": 1256,
+          "h": 56
+        },
+        {
+          "id": "review",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 60,
+          "w": 320,
+          "h": 660
+        }
+      ]
+    },
+    {
+      "stage": "handedOff",
+      "viewport": 1280,
+      "height": 800,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 1256,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 344,
+          "y": 60,
+          "w": 592,
+          "h": 660
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 732,
+          "w": 1256,
+          "h": 56
+        },
+        {
+          "id": "handoff",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 60,
+          "w": 320,
+          "h": 660
+        }
+      ]
+    },
+    {
+      "stage": "composing",
+      "viewport": 1024,
+      "height": 768,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 1000,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 344,
+          "y": 60,
+          "w": 336,
+          "h": 628
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 700,
+          "w": 1000,
+          "h": 56
+        },
+        {
+          "id": "review",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 60,
+          "w": 320,
+          "h": 628
+        }
+      ]
+    },
+    {
+      "stage": "reviewing",
+      "viewport": 1024,
+      "height": 768,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 1000,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 344,
+          "y": 60,
+          "w": 336,
+          "h": 628
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 700,
+          "w": 1000,
+          "h": 56
+        },
+        {
+          "id": "review",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 60,
+          "w": 320,
+          "h": 628
+        }
+      ]
+    },
+    {
+      "stage": "handedOff",
+      "viewport": 1024,
+      "height": 768,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 1000,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 344,
+          "y": 60,
+          "w": 336,
+          "h": 628
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 700,
+          "w": 1000,
+          "h": 56
+        },
+        {
+          "id": "handoff",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 60,
+          "w": 320,
+          "h": 628
+        }
+      ]
+    },
+    {
+      "stage": "composing",
+      "viewport": 390,
+      "height": 844,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 366,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 12,
+          "y": 60,
+          "w": 366,
+          "h": 432
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 776,
+          "w": 366,
+          "h": 56
+        },
+        {
+          "id": "review",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 504,
+          "w": 366,
+          "h": 260
+        }
+      ]
+    },
+    {
+      "stage": "reviewing",
+      "viewport": 390,
+      "height": 844,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 366,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 12,
+          "y": 60,
+          "w": 366,
+          "h": 432
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 776,
+          "w": 366,
+          "h": 56
+        },
+        {
+          "id": "review",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 504,
+          "w": 366,
+          "h": 260
+        }
+      ]
+    },
+    {
+      "stage": "handedOff",
+      "viewport": 390,
+      "height": 844,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 366,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 12,
+          "y": 60,
+          "w": 366,
+          "h": 432
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 776,
+          "w": 366,
+          "h": 56
+        },
+        {
+          "id": "handoff",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 504,
+          "w": 366,
+          "h": 260
+        }
+      ]
+    },
+    {
+      "stage": "composing",
+      "viewport": 360,
+      "height": 800,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 336,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 12,
+          "y": 60,
+          "w": 336,
+          "h": 388
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 732,
+          "w": 336,
+          "h": 56
+        },
+        {
+          "id": "review",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 460,
+          "w": 336,
+          "h": 260
+        }
+      ]
+    },
+    {
+      "stage": "reviewing",
+      "viewport": 360,
+      "height": 800,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 336,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 12,
+          "y": 60,
+          "w": 336,
+          "h": 388
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 732,
+          "w": 336,
+          "h": 56
+        },
+        {
+          "id": "review",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 460,
+          "w": 336,
+          "h": 260
+        }
+      ]
+    },
+    {
+      "stage": "handedOff",
+      "viewport": 360,
+      "height": 800,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 336,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 12,
+          "y": 60,
+          "w": 336,
+          "h": 388
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 732,
+          "w": 336,
+          "h": 56
+        },
+        {
+          "id": "handoff",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 460,
+          "w": 336,
+          "h": 260
+        }
+      ]
+    },
+    {
+      "stage": "composing",
+      "viewport": 320,
+      "height": 568,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 296,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 12,
+          "y": 60,
+          "w": 296,
+          "h": 176
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 500,
+          "w": 296,
+          "h": 56
+        },
+        {
+          "id": "review",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 248,
+          "w": 296,
+          "h": 240
+        }
+      ]
+    },
+    {
+      "stage": "reviewing",
+      "viewport": 320,
+      "height": 568,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 296,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 12,
+          "y": 60,
+          "w": 296,
+          "h": 176
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 500,
+          "w": 296,
+          "h": 56
+        },
+        {
+          "id": "review",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 248,
+          "w": 296,
+          "h": 240
+        }
+      ]
+    },
+    {
+      "stage": "handedOff",
+      "viewport": 320,
+      "height": 568,
+      "score": 1004,
+      "components": [
+        {
+          "id": "header",
+          "slot": "header",
+          "sizeClass": "bar",
+          "kind": "static",
+          "x": 12,
+          "y": 12,
+          "w": 296,
+          "h": 36
+        },
+        {
+          "id": "canvas",
+          "slot": "canvas",
+          "sizeClass": "canvas",
+          "kind": "static",
+          "x": 12,
+          "y": 60,
+          "w": 296,
+          "h": 176
+        },
+        {
+          "id": "prompt",
+          "slot": "bottom",
+          "sizeClass": "dock",
+          "kind": "static",
+          "x": 12,
+          "y": 500,
+          "w": 296,
+          "h": 56
+        },
+        {
+          "id": "handoff",
+          "slot": "left",
+          "sizeClass": "panel",
+          "kind": "dynamic",
+          "x": 12,
+          "y": 248,
+          "w": 296,
+          "h": 240
+        }
+      ]
+    }
+  ]
+}
