@@ -17,7 +17,7 @@ The WASM build bundled with `minizinc@4.6.1` reports MiniZinc 2.11.1 and these s
 
 `pnpm check:stage-layout` regenerates the table, fails on `git diff --exit-code`, and fails when the solver is not `gecode`.
 
-`visualizer start mcp` exposes the read-only `stage_layout` tool. `{ stage, viewport }` returns the committed row. `resolve: true` re-solves in memory and returns a diff. The tool never writes files.
+`visualizer start mcp` exposes the read-only `stage_layout` tool. `{ stage, viewport }` returns the committed row. `resolve: true` re-solves in memory and returns a diff. Extra input keys are rejected. The tool never writes files. WebMCP `board_stage_layout` refuses `resolve`; re-solving stays on `visualizer start mcp`.
 
 ## Pumpkin-compatible subset
 
@@ -28,7 +28,9 @@ The MiniZinc model stays inside a subset that Pumpkin, the TU Delft Rust solver,
 - globals limited to `cumulative` and `disjunctive`
 - 2D non-overlap written as linear integer inequalities, not `diffn`
 
-`node scripts/scan-stage-layout-mzn.mjs` fails when `scripts/stage-layout.mzn` leaves that subset.
+`node scripts/scan-stage-layout-mzn.mjs` fails when `scripts/stage-layout.mzn` leaves that subset. The scan is an allowlist: `include` and any call outside `forall`, `exists`, `sum`, `bool2int`, `cumulative`, and `disjunctive` fail.
+
+Each solve passes MiniZinc `--time-limit` and the host kills the solver process on a wall-clock timeout. The generator writes `stage-layout.json` through a temp file and renames it only after every viewport succeeds.
 
 ## Invariants
 
@@ -40,4 +42,6 @@ The MiniZinc model stays inside a subset that Pumpkin, the TU Delft Rust solver,
 | Static slot stability | Model constraints on static slots; property test `static components keep the same slot across stages` |
 | Solver pin            | `scripts/minizinc-wasm.mjs` and `pnpm check:stage-layout`                                             |
 | Pumpkin subset        | `scripts/scan-stage-layout-mzn.mjs`                                                                   |
+| Solve timeout         | `--time-limit` plus a wall-clock kill in `scripts/minizinc-wasm.mjs`                                  |
+| Manifest ids          | `validateManifest` in `scripts/gen-stage-layout.mjs`                                                  |
 | Table proof           | `scripts/prove-stage-layout.mjs` in `pnpm check:stage-layout` and maintainer `layout-prover.yml`      |

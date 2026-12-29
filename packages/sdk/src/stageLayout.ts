@@ -69,6 +69,11 @@ export function parseStageLayoutQuery(
   if (rec.resolve !== undefined && typeof rec.resolve !== "boolean") {
     return { ok: false, error: "resolve must be a boolean" };
   }
+  for (const key of Object.keys(rec)) {
+    if (key !== "stage" && key !== "viewport" && key !== "resolve") {
+      return { ok: false, error: `unknown input key "${key}"` };
+    }
+  }
   return { ok: true, query: { stage, viewport, resolve: rec.resolve === true } };
 }
 

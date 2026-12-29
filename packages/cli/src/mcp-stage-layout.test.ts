@@ -50,3 +50,17 @@ test("stage_layout resolve re-solves in memory and does not change the committed
   assert.ok(body.resolved);
   assert.ok(body.diff);
 });
+
+test("stage_layout rejects extra input keys", async () => {
+  const turn = await mcpLineAsync(
+    emptySnapshot(),
+    JSON.stringify({
+      jsonrpc: "2.0",
+      id: 4,
+      method: "tools/call",
+      params: { name: "stage_layout", arguments: { stage: "composing", viewport: 1280, extra: true } },
+    }),
+  );
+  assert.equal(turn.reply?.error?.code, -32602);
+  assert.equal(turn.reply?.error?.message, 'unknown input key "extra"');
+});

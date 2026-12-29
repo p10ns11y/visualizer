@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
+import { validateManifest } from "./gen-stage-layout.mjs";
+import { solveWithGecode } from "./minizinc-wasm.mjs";
 import { scanMiniZincSubset } from "./scan-stage-layout-mzn.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -24,7 +28,75 @@ test("MiniZinc model stays in the Pumpkin integer subset", () => {
   assert.ok(scanMiniZincSubset("var set of 1..3: s;").length > 0);
   assert.ok(scanMiniZincSubset("var float: x;").length > 0);
   assert.ok(scanMiniZincSubset("constraint diffn(x, y, w, h);").length > 0);
+  assert.ok(scanMiniZincSubset('include "globals.mzn";').length > 0);
+  assert.ok(scanMiniZincSubset("constraint unknown_global(x);").length > 0);
   assert.deepEqual(scanMiniZincSubset("constraint disjunctive(s, d); constraint cumulative(s, d, r, b);"), []);
+});
+
+test("unknown required ids, duplicate ids, and unknown stages are located errors", () => {
+  const file = "scripts/stage-layout-manifest.json";
+  assert.deepEqual(
+    validateManifest(
+      {
+        components: [{ id: "header" }],
+        stages: [{ id: "composing", required: ["missing"] }],
+      },
+      file,
+    ),
+    [`${file}: stage composing: unknown required component "missing"`],
+  );
+  assert.deepEqual(
+    validateManifest(
+      {
+        components: [{ id: "header" }, { id: "header" }],
+        stages: [{ id: "composing", required: ["header"] }],
+      },
+      file,
+    ),
+    [`${file}: duplicate component id "header"`],
+  );
+  assert.deepEqual(
+    validateManifest(
+      {
+        components: [{ id: "header" }],
+        stages: [{ id: "drafting", required: ["header"] }],
+      },
+      file,
+    ),
+    [`${file}: unknown stage "drafting"`],
+  );
+});
+
+test("the generator exits non-zero on an unknown required component", () => {
+  const dir = mkdtempSync(join(tmpdir(), "stage-layout-"));
+  const manifestPath = join(dir, "manifest.json");
+  const bad = structuredClone(manifest);
+  bad.stages[0].required.push("missing-part");
+  writeFileSync(manifestPath, `${JSON.stringify(bad, null, 2)}\n`);
+  const generated = spawnSync(process.execPath, [join(root, "scripts/gen-stage-layout.mjs")], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, STAGE_LAYOUT_MANIFEST: manifestPath },
+  });
+  assert.notEqual(generated.status, 0);
+  assert.match(generated.stderr, /stage composing: unknown required component "missing-part"/);
+});
+
+test("a timed-out solve exits non-zero and writes no partial table", async () => {
+  const before = readFileSync(join(root, "stage-layout.json"), "utf8");
+  const beforeSdk = readFileSync(join(root, "packages/sdk/src/stage-layout-table.json"), "utf8");
+  await assert.rejects(() => solveWithGecode({ model: "var 1..1: x; solve satisfy;", timeoutMs: 1 }), /timed out/);
+  const dir = mkdtempSync(join(tmpdir(), "stage-layout-"));
+  const manifestPath = join(dir, "manifest.json");
+  writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`);
+  const generated = spawnSync(process.execPath, [join(root, "scripts/gen-stage-layout.mjs")], {
+    cwd: root,
+    encoding: "utf8",
+    env: { ...process.env, STAGE_LAYOUT_TIMEOUT_MS: "1", STAGE_LAYOUT_MANIFEST: manifestPath },
+  });
+  assert.notEqual(generated.status, 0);
+  assert.equal(readFileSync(join(root, "stage-layout.json"), "utf8"), before);
+  assert.equal(readFileSync(join(root, "packages/sdk/src/stage-layout-table.json"), "utf8"), beforeSdk);
 });
 
 test("every row fits the viewport", () => {
