@@ -7,18 +7,9 @@ Branch: `spike/canary-agy-nonblocking-30` (replayed from PR #259 onto `origin/ca
 
 Make the Visualizer flow feel non-blocking from prompt through questions, canvas, and handoff on the real runtime (`useBoardSlice`, `useRunnerSlice`, `AppShell`, XState machines, and all 19 WebMCP tools), while calibrating `stage-layout.json` to real frame heights, enforcing native CSS fit fallbacks, preserving human consent on every consequential operation (`consequentialHint`), and eliminating layout shift and overlapping controls across `1280`, `1024`, `390`, `360`, and `320 px`.
 
-```mermaid
-flowchart LR
-  P["Person prompt or WebMCP op"] --> L1["SDK predictBoardAnswers (0 ms sync)"]
-  P --> L2["Runner POST /runner/predict (async)"]
-  L2 --> DM["Decision model + tieBreak + ACP state"]
-  L1 --> QS["QuestionsSidebar (real unknowns first, 1-click accept/override)"]
-  DM --> QS
-  SL["stage-layout.json (Gecode solved)"] --> SM["SDK stageMount + reserveBox"]
-  SM --> BV["BoardView drawers + native CSS clamp fallback"]
-  BV --> BD["BoardDock (fixed 110 px zero-CLS strip)"]
-  WM["19 WebMCP tools"] --> AC["HostConfirm (blocking backdrop, human-only consent)"]
-```
+Generated from [nonblocking-architecture.archify-lite.json](nonblocking-architecture.archify-lite.json) (`archify-lite` v1 IR, `<= 6 KB`) via `packages/sdk/src/archify-lite.ts`:
+
+![Non-Blocking Prediction and Calibrated Layout Architecture](img/nonblocking-architecture.svg)
 
 ## Head Plan & Tail Plan
 

@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "id": "visualizer-journey-architecture",
+  "title": "Visualizer Five-Stage Real-SI Journey Architecture",
+  "type": "architecture",
+  "preset": "editorial",
+  "groups": [
+    {
+      "id": "surfaces",
+      "label": "Human & Agent Surfaces",
+      "role": "frontend"
+    },
+    {
+      "id": "orchestration",
+      "label": "Runner & Real ACP SI",
+      "role": "backend"
+    },
+    {
+      "id": "outputs",
+      "label": "Sandbox & Archify-Lite Outputs",
+      "role": "security"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "journey_ui",
+      "label": "JourneySurface UI",
+      "sublabel": "5 stages + Explore",
+      "role": "frontend",
+      "group": "surfaces",
+      "summary": "One continuous surface across Start, Understanding, Shaping, Building, and Running.",
+      "cite": {
+        "path": "apps/web/src/features/board/JourneyViews.tsx",
+        "lines": "61-420"
+      },
+      "rank": 0
+    },
+    {
+      "id": "agent_tools",
+      "label": "MCP & WebMCP Tools",
+      "sublabel": "start / state / act",
+      "role": "external",
+      "group": "surfaces",
+      "summary": "Symmetric browser and CLI tools exposing journey stage, path, and next actions.",
+      "cite": {
+        "path": "apps/web/src/lib/webmcp.ts",
+        "lines": "482-560"
+      },
+      "rank": 0
+    },
+    {
+      "id": "journey_mgr",
+      "label": "JourneyManager",
+      "sublabel": "Runner HTTP + SSE",
+      "role": "backend",
+      "group": "orchestration",
+      "summary": "Coordinates multi-turn stages, A2UI surfaces, rewind checkpoints, and human export approval.",
+      "cite": {
+        "path": "packages/runner/src/journey.ts",
+        "lines": "518-680"
+      },
+      "rank": 1
+    },
+    {
+      "id": "acp_client",
+      "label": "Local ACP SI Client",
+      "sublabel": "StdioJourneyAcpClient",
+      "role": "messagebus",
+      "group": "orchestration",
+      "summary": "Runs real ACP turns for plan, archify-lite IR, candidate designs, app files, and live edits.",
+      "cite": {
+        "path": "packages/runner/src/journey.ts",
+        "lines": "104-280"
+      },
+      "rank": 1
+    },
+    {
+      "id": "sandbox_app",
+      "label": "Sandboxed App Runtime",
+      "sublabel": "createSandboxBoundary",
+      "role": "security",
+      "group": "outputs",
+      "summary": "Confines generated files, artifacts, and loopback HTTP server inside an isolated app directory.",
+      "cite": {
+        "path": "packages/runner/src/sandboxBoundary.ts",
+        "lines": "429-520"
+      },
+      "rank": 2
+    },
+    {
+      "id": "archify_sdk",
+      "label": "Archify-Lite Renderer",
+      "sublabel": "IR <= 6 KB -> Canvas/SVG",
+      "role": "cloud",
+      "group": "outputs",
+      "summary": "Validates SI-emitted Archify-Lite v1 specs and renders live canvas, standalone SVG, and Mermaid.",
+      "cite": {
+        "path": "packages/sdk/src/archify-lite.ts",
+        "lines": "208-1190"
+      },
+      "rank": 2
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "journey_ui",
+      "to": "journey_mgr",
+      "label": "prompt / steer",
+      "kind": "emphasis",
+      "cite": {
+        "path": "packages/runner/src/server.ts",
+        "lines": "855-910"
+      }
+    },
+    {
+      "id": "e2",
+      "from": "agent_tools",
+      "to": "journey_mgr",
+      "label": "journey_act",
+      "kind": "normal",
+      "cite": {
+        "path": "packages/cli/src/mcp.ts",
+        "lines": "52-95"
+      }
+    },
+    {
+      "id": "e3",
+      "from": "journey_mgr",
+      "to": "acp_client",
+      "label": "real ACP turns",
+      "kind": "emphasis",
+      "cite": {
+        "path": "packages/runner/src/journey.ts",
+        "lines": "997-1220"
+      }
+    },
+    {
+      "id": "e4",
+      "from": "journey_mgr",
+      "to": "sandbox_app",
+      "label": "write & boot",
+      "kind": "security",
+      "cite": {
+        "path": "packages/runner/src/journey.ts",
+        "lines": "566-660"
+      }
+    },
+    {
+      "id": "e5",
+      "from": "acp_client",
+      "to": "archify_sdk",
+      "label": "archify-lite IR",
+      "kind": "emphasis",
+      "cite": {
+        "path": "packages/sdk/src/dimensions.ts",
+        "lines": "533-695"
+      }
+    },
+    {
+      "id": "e6",
+      "from": "archify_sdk",
+      "to": "sandbox_app",
+      "label": "SVG + spec",
+      "kind": "dashed",
+      "cite": {
+        "path": "apps/web/src/features/board/ArchifyLiteCanvas.tsx",
+        "lines": "430-520"
+      }
+    }
+  ],
+  "citations": [
+    {
+      "id": "c1",
+      "path": "apps/web/src/features/board/JourneyViews.tsx",
+      "lines": "61-1329"
+    },
+    {
+      "id": "c2",
+      "path": "packages/runner/src/journey.ts",
+      "lines": "104-1774"
+    },
+    {
+      "id": "c3",
+      "path": "packages/sdk/src/archify-lite.ts",
+      "lines": "208-1190"
+    },
+    {
+      "id": "c4",
+      "path": "packages/sdk/src/dimensions.ts",
+      "lines": "533-704"
+    },
+    {
+      "id": "c5",
+      "path": "packages/runner/src/sandboxBoundary.ts",
+      "lines": "429-520"
+    }
+  ]
+}
