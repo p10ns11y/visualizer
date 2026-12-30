@@ -36,6 +36,7 @@ export {
   handoffOf,
   runPrompt,
 } from "./apply";
+export { applyPredictions, predictBoard, type Prediction } from "./predict";
 export {
   canonical,
   exportHandoff,

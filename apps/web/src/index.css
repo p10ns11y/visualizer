@@ -1847,6 +1847,25 @@
   }
   .shell-header {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    min-height: var(--stage-header-h, 2.25rem);
+  }
+  [data-name="board-dock"] {
+    flex-shrink: 0;
+    min-height: var(--stage-dock-h, 6.125rem);
+  }
+  [data-slot="primary-content"] {
+    min-height: min(var(--stage-canvas-min-h, 7.5rem), 100%);
+  }
+  .studio-start [data-slot="primary-content"] {
+    min-height: auto;
+  }
+  :root[data-confirm-open] [data-app-shell] {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .overlay-confirm-backdrop,
+  .overlay-confirm-layer {
+    z-index: 70;
   }
   @media (max-width: 359px) {
     .shell-header {

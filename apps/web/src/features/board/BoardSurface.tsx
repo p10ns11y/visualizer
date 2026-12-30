@@ -1,4 +1,4 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import type { AppContext } from "@/shell/registry";
 import { DesktopStartScreen, MobileStartScreen } from "@/surfaces";
@@ -12,6 +12,18 @@ export function BoardSurface(p: {
   shell: Pick<AppContext, "role" | "appearance" | "openHarness" | "renderAgent">;
 }) {
   const startFlow = useStartScreenFlow(p.board, p.shell.role);
+  useEffect(() => {
+    if (p.board.state.type) return undefined;
+    const warm = () => {
+      void import("./BoardView");
+    };
+    const idle = window.requestIdleCallback?.(warm, { timeout: 1200 });
+    const fallback = idle === undefined ? window.setTimeout(warm, 200) : undefined;
+    return () => {
+      if (idle !== undefined) window.cancelIdleCallback?.(idle);
+      if (fallback !== undefined) window.clearTimeout(fallback);
+    };
+  }, [p.board.state.type]);
   if (!p.board.state.type) {
     return startFlow.capabilities.profile === "mobile" ? (
       <MobileStartScreen board={p.board} flow={startFlow} />
