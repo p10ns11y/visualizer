@@ -13,6 +13,7 @@ import { useMachineActor } from "@/lib/actor";
 import { setRunnerSessionActive } from "@/lib/agent-bridge";
 import { useMedia } from "@/lib/media";
 import { promptConnectedAgent } from "@/lib/layer-router";
+import { measureLogBlockHeight } from "@/lib/pretextLayout";
 import { publishRunnerLink } from "@/lib/runner-link";
 import { useWholeLines } from "@/lib/whole-lines";
 import { Button, ChoiceGroup, ChoiceItem, SwitchField } from "@/ui";
@@ -633,7 +634,20 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, 
                     </p>
                   ) : null}
                   {turn.reply ? (
-                    <p className="text-sm break-words whitespace-pre-wrap text-foreground">{turn.reply}</p>
+                    <p
+                      className="text-sm break-words whitespace-pre-wrap text-foreground"
+                      style={{
+                        minHeight: measureLogBlockHeight(
+                          turn.reply,
+                          compact ? 260 : 340,
+                          '400 14px "Inter Variable", sans-serif',
+                          20,
+                          0,
+                        ).height,
+                      }}
+                    >
+                      {turn.reply}
+                    </p>
                   ) : null}
                   {turn.working && !turn.reply ? (
                     <p className="text-sm text-muted-foreground">{label} is working.</p>
