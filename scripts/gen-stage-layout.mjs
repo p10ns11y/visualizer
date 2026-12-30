@@ -216,6 +216,22 @@ export default table;
   writeAtomic(join(repoRoot, "stage-layout.d.ts"), text);
 }
 
+export async function solveViewportRows(viewportWidth) {
+  const viewport = manifest.viewports.find((item) => item.width === viewportWidth);
+  if (!viewport) throw new Error(`unknown viewport ${viewportWidth}`);
+  const timeoutMs = Number(process.env.STAGE_LAYOUT_TIMEOUT_MS ?? 45000);
+  const result = await solveWithGecode({ model, data: buildDzn(viewport), timeoutMs });
+  if (result.solver !== SOLVER) {
+    throw new Error(`generator used solver ${result.solver}, expected ${SOLVER}`);
+  }
+  if (result.status !== "OPTIMAL_SOLUTION" && result.status !== "SATISFIED") {
+    throw new Error(`viewport ${viewport.width} status ${result.status}`);
+  }
+  if (!result.solution) throw new Error(`viewport ${viewport.width} returned no solution`);
+  const score = Number(result.solution.score ?? result.solution._objective ?? 0);
+  return decodeSolution(viewport, result.solution, score);
+}
+
 async function main() {
   const subset = scanMiniZincSubset(model);
   if (subset.length) {
@@ -234,8 +250,9 @@ async function main() {
   let solverMeta = null;
   const solveTimes = [];
   const jsonPath = join(repoRoot, "stage-layout.json");
+  const sdkPath = join(repoRoot, "packages/sdk/src/stage-layout-table.json");
   const typesPath = join(repoRoot, "stage-layout.d.ts");
-  const temps = [`${jsonPath}.tmp`, `${typesPath}.tmp`];
+  const temps = [`${jsonPath}.tmp`, `${sdkPath}.tmp`, `${typesPath}.tmp`];
   let table;
   try {
     for (const viewport of manifest.viewports) {
@@ -262,7 +279,9 @@ async function main() {
       minizinc: String(solverMeta.version).split("\n")[0],
       rows,
     };
-    writeAtomic(jsonPath, `${JSON.stringify(table, null, 2)}\n`);
+    const encoded = `${JSON.stringify(table, null, 2)}\n`;
+    writeAtomic(jsonPath, encoded);
+    writeAtomic(sdkPath, encoded);
     writeTypes();
   } catch (err) {
     for (const tmp of temps) {

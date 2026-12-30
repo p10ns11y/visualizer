@@ -1,12 +1,21 @@
+import { existsSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import {
+  COMMITTED_STAGE_LAYOUT,
+  STAGE_LAYOUT_TOOL,
   applyOp,
   canonical,
+  diffStageLayoutRows,
   emptySnapshot,
+  findStageLayoutRow,
   needsConfirm,
   handoffOf,
   opSchemas,
   parseOp,
+  parseStageLayoutQuery,
   type Snapshot,
+  type StageLayoutTable,
 } from "@p10ns11y/sdk";
 import { MCP_PROPOSAL_BYTE_CAP, parseLoopbackRunnerUrl } from "@p10ns11y/runner";
 
@@ -41,7 +50,54 @@ const ROUTE_DECISION_TOOL = {
 const IRREVERSIBLE_RE = /\b(?:delete|remove|rm|reset|force push|drop|wipe|destroy)\b/i;
 
 export function mcpTools() {
-  return [HANDOFF_TOOL, ROUTE_DECISION_TOOL, ...opSchemas()];
+  return [HANDOFF_TOOL, ROUTE_DECISION_TOOL, STAGE_LAYOUT_TOOL, ...opSchemas()];
+}
+
+function repoRootFrom(start: string): string {
+  let dir = start;
+  for (let i = 0; i < 8; i++) {
+    if (existsSync(join(dir, "stage-layout.json"))) return dir;
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  throw new Error("stage-layout.json is missing");
+}
+
+function readCommittedTable(): StageLayoutTable {
+  return COMMITTED_STAGE_LAYOUT;
+}
+
+async function resolveStageLayout(stage: string, viewport: number) {
+  const root = repoRootFrom(resolve(fileURLToPath(new URL(".", import.meta.url))));
+  const generator = await import(pathToFileURL(join(root, "scripts/gen-stage-layout.mjs")).href);
+  const rows = (await generator.solveViewportRows(viewport)) as StageLayoutTable["rows"];
+  const resolved = rows.find((row) => row.stage === stage && row.viewport === viewport);
+  if (!resolved) throw new Error("resolved stage layout row is missing");
+  return resolved;
+}
+
+async function stageLayoutPayload(args: unknown) {
+  const parsed = parseStageLayoutQuery(args ?? {});
+  if (!parsed.ok) return { error: parsed.error };
+  const table = readCommittedTable();
+  const committed = findStageLayoutRow(table, parsed.query.stage, parsed.query.viewport);
+  if (!committed) return { error: "committed stage layout row is missing" };
+  if (!parsed.query.resolve) {
+    return {
+      solver: table.solver,
+      solverVersion: table.solverVersion,
+      row: committed,
+    };
+  }
+  const resolved = await resolveStageLayout(parsed.query.stage, parsed.query.viewport);
+  return {
+    solver: table.solver,
+    solverVersion: table.solverVersion,
+    committed,
+    resolved,
+    diff: diffStageLayoutRows(committed, resolved),
+  };
 }
 
 function ok(id: Id, result: unknown): Reply {
@@ -112,6 +168,23 @@ function call(state: Snapshot, id: Id, params: Request["params"]): McpTurn {
   if (name === HANDOFF_TOOL.name) {
     const { handoff, open } = handoffOf(state);
     return { state, reply: text(id, { handoff, open }) };
+  }
+  if (name === STAGE_LAYOUT_TOOL.name) {
+    const parsed = parseStageLayoutQuery(params?.arguments ?? {});
+    if (!parsed.ok) return { state, reply: fail(id, INVALID_PARAMS, parsed.error) };
+    if (parsed.query.resolve) {
+      return {
+        state,
+        reply: text(id, { ok: false, error: "RESOLVE_ASYNC", detail: "resolve runs on the async MCP path." }, true),
+      };
+    }
+    const table = readCommittedTable();
+    const row = findStageLayoutRow(table, parsed.query.stage, parsed.query.viewport);
+    if (!row) return { state, reply: fail(id, INVALID_PARAMS, "committed stage layout row is missing") };
+    return {
+      state,
+      reply: text(id, { solver: table.solver, solverVersion: table.solverVersion, row }),
+    };
   }
   if (name === ROUTE_DECISION_TOOL.name) {
     const args = (params?.arguments ?? {}) as { title?: unknown; detail?: unknown };
@@ -196,6 +269,7 @@ async function liveCall(bridge: RunnerBridge, state: Snapshot, id: Id, params: R
     return { state: snapshot, reply: text(id, { handoff, open }) };
   }
   if (name === ROUTE_DECISION_TOOL.name) return call(state, id, params);
+  if (name === STAGE_LAYOUT_TOOL.name) return callStageLayout(state, id, params);
   const parsed = parseOp(name, params?.arguments ?? {});
   if (!parsed.ok) return { state, reply: fail(id, INVALID_PARAMS, parsed.error) };
   const body = JSON.stringify({ name: parsed.call.name, arguments: parsed.call.input });
@@ -212,6 +286,30 @@ async function liveCall(bridge: RunnerBridge, state: Snapshot, id: Id, params: R
     state,
     reply: text(id, { ok: true, pending: true, proposal: (posted.json as { proposal?: unknown }).proposal }),
   };
+}
+
+async function callStageLayout(state: Snapshot, id: Id, params: Request["params"]): Promise<McpTurn> {
+  const payload = await stageLayoutPayload(params?.arguments ?? {});
+  if ("error" in payload) return { state, reply: fail(id, INVALID_PARAMS, String(payload.error)) };
+  return { state, reply: text(id, payload) };
+}
+
+export async function mcpLineAsync(state: Snapshot, line: string): Promise<McpTurn> {
+  if (!line.trim()) return { state };
+  let raw: unknown;
+  try {
+    raw = JSON.parse(line);
+  } catch {
+    return { state, reply: fail(null, PARSE_ERROR, "Parse error") };
+  }
+  const request = readRequest(raw);
+  if (!request) return { state, reply: fail(null, INVALID_REQUEST, "Invalid Request") };
+  if (request.method === "tools/call" && request.params?.name === STAGE_LAYOUT_TOOL.name) {
+    const turn = await callStageLayout(state, request.id ?? null, request.params);
+    return request.id === undefined ? { state: turn.state } : turn;
+  }
+  const turn = dispatch(state, request);
+  return request.id === undefined ? { state: turn.state } : turn;
 }
 
 export async function mcpLineLive(bridge: RunnerBridge, state: Snapshot, line: string): Promise<McpTurn> {

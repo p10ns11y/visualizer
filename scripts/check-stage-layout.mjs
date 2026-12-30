@@ -53,10 +53,14 @@ const generated = spawnSync(process.execPath, [join(repoRoot, "scripts/gen-stage
 if (generated.status !== 0) {
   fail(generated.stderr || generated.stdout || "generator failed");
 }
-const diff = spawnSync("git", ["diff", "--exit-code", "--", "stage-layout.json", "stage-layout.d.ts"], {
-  cwd: repoRoot,
-  encoding: "utf8",
-});
+const diff = spawnSync(
+  "git",
+  ["diff", "--exit-code", "--", "stage-layout.json", "stage-layout.d.ts", "packages/sdk/src/stage-layout-table.json"],
+  {
+    cwd: repoRoot,
+    encoding: "utf8",
+  },
+);
 if (diff.status !== 0) {
   fail(diff.stdout || "stage-layout.json drifted from the generator");
 }

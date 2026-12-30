@@ -1,11 +1,15 @@
 import {
+  COMMITTED_STAGE_LAYOUT,
   OPS,
+  STAGE_LAYOUT_TOOL,
   applyOp,
   applySetItems,
+  findStageLayoutRow,
   handoffOf,
   needsConfirm,
   opSchemas,
   parseOp,
+  parseStageLayoutQuery,
   projectToSheetItems,
   saidOf,
   sheetIds,
@@ -101,6 +105,31 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
       execute: async () => handoffOf(bridge.read(), bridge.handoffExtras?.()),
+    },
+    {
+      name: "board_stage_layout",
+      description:
+        "Read the committed stage layout row for one stage and viewport. WebMCP refuses resolve; re-solving stays on visualizer start mcp. Changes nothing.",
+      inputSchema: STAGE_LAYOUT_TOOL.inputSchema,
+      annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: false },
+      execute: async (input) => {
+        const parsed = parseStageLayoutQuery(input ?? {});
+        if (!parsed.ok) return { ok: false, error: parsed.error };
+        const row = findStageLayoutRow(COMMITTED_STAGE_LAYOUT, parsed.query.stage, parsed.query.viewport);
+        if (!row) return { ok: false, error: "committed stage layout row is missing" };
+        if (parsed.query.resolve) {
+          return {
+            ok: false,
+            error: "resolve runs on visualizer start mcp and does not write files.",
+            row,
+          };
+        }
+        return {
+          solver: COMMITTED_STAGE_LAYOUT.solver,
+          solverVersion: COMMITTED_STAGE_LAYOUT.solverVersion,
+          row,
+        };
+      },
     },
     {
       name: "board_route_decision",

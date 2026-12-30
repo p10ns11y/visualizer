@@ -84,6 +84,7 @@ test("the generator exits non-zero on an unknown required component", () => {
 
 test("a timed-out solve exits non-zero and writes no partial table", async () => {
   const before = readFileSync(join(root, "stage-layout.json"), "utf8");
+  const beforeSdk = readFileSync(join(root, "packages/sdk/src/stage-layout-table.json"), "utf8");
   await assert.rejects(() => solveWithGecode({ model: "var 1..1: x; solve satisfy;", timeoutMs: 1 }), /timed out/);
   const dir = mkdtempSync(join(tmpdir(), "stage-layout-"));
   const manifestPath = join(dir, "manifest.json");
@@ -95,6 +96,7 @@ test("a timed-out solve exits non-zero and writes no partial table", async () =>
   });
   assert.notEqual(generated.status, 0);
   assert.equal(readFileSync(join(root, "stage-layout.json"), "utf8"), before);
+  assert.equal(readFileSync(join(root, "packages/sdk/src/stage-layout-table.json"), "utf8"), beforeSdk);
 });
 
 test("every row fits the viewport", () => {
