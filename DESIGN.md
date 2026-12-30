@@ -138,7 +138,7 @@ Adding, updating, or removing a feature touches only its folder under `src/featu
 
 ### Journey surface (spike)
 
-`features/journey` takes the whole stage while a journey runs: dimension rail, live work, and a side column whose width comes from the `composing` row of `stage-layout.json` (`--journey-side`). Below 1024 px it stacks and the rail becomes a row. The live app keeps one iframe for the whole journey, so travelling never loses its state. The skeletal lens greys the page and draws the flow under it. Motion is 0.24 s and turns off for reduced motion.
+`features/journey` takes the whole stage while a journey runs. The top always shows one status line in plain words, the path (Start · Understand · Shape · Build · Run) with the current stage marked, and at most one primary action. The body changes with the stage: Understand shows SI's goal and plan, Shape grows the architecture, flow and three looks in place, Build lights the parts as SI writes files with a side column of writes and checks, Run shows the live app with one change box and Finish. The side column opens only when the stage needs it. Below 1024 px it stacks; below 640 px the path shows only the current label. The six views (past, present, futures, system, cost, risk; solid and skeletal) stay behind **More views** and keys 1–6, and Escape returns to the same place. The live app keeps one iframe for the whole journey. Motion is 0.24 s and turns off for reduced motion.
 
 ### Layout & Spacing Rules
 

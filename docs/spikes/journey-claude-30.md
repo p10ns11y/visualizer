@@ -1,77 +1,69 @@
 # Spike: one prompt to a running app (journey)
 
-Status: draft PR, never merged. Base: #261 + #280 + #274 on `canary`. Traces to #270 (vision) and #263 (dimensions, solid and skeletal).
+Status: draft PR, never merged. Traces to #270 (vision) and #263 (dimensions, solid and skeletal). Reworked after the owner's run of #281: no templates, a real SI session, and a journey that unfolds in five stages.
 
 ```bash
-pnpm proof:journey   # own dev server, fresh data dir, 25 steps, report + screenshots
+pnpm proof:journey   # own dev server, fresh data dir, Claude over ACP (signed in on the machine)
+pnpm proof:journey -- --si grok --prompt "…"
 ```
 
-Prompt: `A bakery order web app: customers pick cakes, choose a pickup time, and the bakery sees today's orders`
+Report: [journey-claude-30.proof.json](journey-claude-30.proof.json). Pictures: `img/journey-stage-*.png`.
 
-Report: [journey-claude-30.proof.json](journey-claude-30.proof.json). Pictures: `img/journey-*.png`.
+## What the person sees
 
-## The journey
-
-```mermaid
-stateDiagram-v2
-  [*] --> understanding: one prompt
-  understanding --> architecting
-  architecting --> flowing
-  flowing --> designing
-  designing --> building
-  building --> checking: files written in the sandbox
-  checking --> launching: node --test passes
-  launching --> live: app answers on its own port
-  live --> building: answer an assumption / pick a design
-  live --> awaitingShip: remove candidates + commit
-  awaitingShip --> shipping: person allows
-  awaitingShip --> live: Not now
-  shipping --> shipped: git commit
-  checking --> failed
-  failed --> understanding: retry
-```
-
-Nothing waits on the person until the one step the decision layer marks irreversible. Assumptions (accounts, slot length, opening hours) show beside the work as "assumed". Changing one rewrites files, reruns the tests and relaunches.
+At every stage: one status line in plain words, the path with the current stage marked, at most one primary action.
 
 ```mermaid
 flowchart LR
-  P[Prompt dock] -->|POST /runner/journey/start| S[JourneySession]
-  S --> D{classify<br/>rule · si · human}
-  S --> G[sdk generateApp<br/>15 files, 7 tests]
-  G --> B[createSandboxBoundary]
-  B --> T[node --test]
-  T --> L[launch on free port]
-  S -->|AG-UI SSE<br/>STATE_SNAPSHOT + A2UI surface| W[JourneyView]
-  W -->|iframe| L
-  W --> TR[journeyTravelMachine<br/>6 dimensions × solid/skeletal]
-  M[WebMCP board_journey_*] --> S
-  M --> TR
-  S -->|brief, when a harness is connected| ACP[ACP session]
+  A[Start<br/>one prompt box] --> B[Understand<br/>SI restates the goal<br/>and the plan]
+  B --> C[Shape<br/>architecture, flow,<br/>three looks grow in place]
+  C --> D[Build<br/>SI writes files,<br/>parts light up]
+  D --> E[Run<br/>live app, Change it,<br/>Finish]
+  E -->|change in plain words| D
 ```
+
+More views (past, present, futures, system, cost, risk; solid and skeletal) stay one step away behind **More views** or keys 1–6. Escape returns to the same place.
+
+## Who does what
+
+```mermaid
+sequenceDiagram
+  participant P as Person or agent
+  participant R as Runner (JourneySession)
+  participant S as SI (Claude over ACP)
+  participant F as App folder
+  P->>R: start(prompt)
+  R->>S: brief, architecture, flow, three looks (JSON, admitted by Zod)
+  S-->>R: plan + assumptions, parts, steps, looks
+  R->>S: write the app (edits only inside the folder, node --test allowed)
+  S->>F: files
+  R->>F: verify: no dependencies, node --test ≥ 3 pass, server answers, page has h1
+  alt a check fails
+    R->>S: fix round (up to 3)
+  end
+  R-->>P: AG-UI snapshot + A2UI surfaces, live app in the page
+  P->>R: act(change | ask | pick_design | finish | retry | stop)
+```
+
+Agents use the same entry: WebMCP `board_journey_state` / `board_journey_start` / `board_journey_act` / `board_journey_travel` in the page, and MCP `journey_state` / `journey_start` / `journey_act` from the CLI server. `journey_state` returns the stage, status, path and the next actions.
 
 ## Real, simulated, where it stops
 
-| Part                                            | State                                                                                                                          |
-| :---------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------- |
-| Plan, architecture, flow graph, three designs   | Real, but made by the local deterministic model and templates. No SI call is made (`si.simulated: true`, shown as "SI: local") |
-| Files, tests, running app, orders, counter view | Real: a zero-dependency Node app, `node --test`, its own loopback port                                                         |
-| Edits (answer, design)                          | Real: rewrites files, reruns tests, relaunches, and records a revision                                                         |
-| Irreversible step                               | Real: the decision layer asks, the person allows, the candidates are removed and a git commit is made                          |
-| WebMCP travel and state                         | Real: 27 tools, and the agent's travel moves the person's view                                                                 |
-| ACP brief                                       | Sent only when a harness is connected. The proof connects none, so it spends nothing                                           |
-| Cost                                            | Time, files and bytes are measured. The token figure is an estimate, labelled as one                                           |
-| Pacing                                          | 450 ms per step, for presentation only (`VISUALIZER_JOURNEY_PACE_MS`)                                                          |
-| Futures                                         | SQLite and payments are drawn, not built                                                                                       |
+| Part                               | State                                                                                               |
+| :--------------------------------- | :-------------------------------------------------------------------------------------------------- |
+| Plan, assumptions                  | Real SI turn. Admitted only if it fits the schema; one correction retry                             |
+| Architecture, flow, three looks    | Real SI turns, same admission                                                                       |
+| App files and tests                | Written by SI in the app folder. The runner never writes app code                                   |
+| Checks, launch, page               | Real: `node --test`, its own loopback port, a fetched page                                          |
+| Change, ask                        | Real SI turns in the same session; the change relaunches the same address                           |
+| Finish                             | Real git commit in the app folder (journey identity, unsigned)                                      |
+| No SI                              | The journey stops and says why (`VISUALIZER_JOURNEY_SI=off`, or the harness's own error)            |
+| Permissions                        | Reads allowed; edits only inside the app folder; only `node --test`; everything else refused, shown |
+| Cost                               | Tokens measured by the harness; money 0 on the signed-in plan                                       |
 
 ## Conflicts with the vision, flagged
 
-- **AC-02 vs "no questionnaire".** The board still waits for a type pick (AC-02 tests unchanged). The journey starts beside it without asking anything.
-- **INV-028–030.** Preview runs a script only on an explicit click. The journey auto-runs only an app it wrote itself in its own sandbox folder, never an opened folder.
-- **Keys inside the app.** Keys 1–6, `[ ]` and `S` do not reach the journey while focus is inside the live app's iframe.
+- **AC-02.** The board still waits for a type pick; the journey starts beside it.
+- **INV-028–030.** The journey runs only an app SI wrote in its own folder, never an opened folder.
+- **Time.** A first build takes minutes, not seconds: SI writes every file.
 - **One journey at a time** per runner.
-
-## Issues
-
-Covered: #270, #263, #79, #220, #119, #164, #109, #242, #216, #198, #195, #110, #221, #243 (run artifacts, partial), #146 (order), #36, #120.
-
-Left out: multiplayer, sound, VR, themes, extensions, #225, #226, #227, #123, #193, #96, #208, #217, #112.
