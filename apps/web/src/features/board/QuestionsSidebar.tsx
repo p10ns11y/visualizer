@@ -38,14 +38,16 @@ const labelFor = (card: string, choice: string) =>
 const Choices = (p: {
   label: string;
   value: string | null;
+  suggested?: string | null;
   options: { value: string; label: string }[];
   cols?: boolean;
   onChange: (v: string, by: By) => void;
 }) => (
   <ChoiceGroup
-    value={p.value}
+    value={p.value ?? p.suggested ?? null}
     onChoose={p.onChange}
     aria-label={p.label}
+    data-predicted={p.value ? undefined : p.suggested ? "true" : undefined}
     className={p.cols ? "grid-cols-2" : undefined}
   >
     {p.options.map((o) => (
@@ -235,6 +237,7 @@ export function QuestionsSidebar({
             <Choices
               label={q.prompt}
               value={state.answers[q.id]?.choice ?? null}
+              suggested={state.suggestions[q.id]?.choice}
               options={q.options}
               onChange={(v, by) => commit(S.applyAnswer(state, q.id, v, by))}
             />
@@ -255,6 +258,7 @@ export function QuestionsSidebar({
                   cols
                   label={S.QUESTIONS[id].prompt}
                   value={state.answers[id]?.choice ?? null}
+                  suggested={state.suggestions[id]?.choice}
                   options={S.QUESTIONS[id].options}
                   onChange={(c, by) => commit(S.applyAnswer(state, id, c, by))}
                 />
@@ -267,6 +271,7 @@ export function QuestionsSidebar({
                   cols
                   label={g.prompt}
                   value={decisionOf(g.id)}
+                  suggested={state.suggestions[g.id]?.choice}
                   options={g.options}
                   onChange={(c, by) => commit(S.applyDecide(state, g.id, c, by))}
                 />
@@ -298,6 +303,7 @@ export function QuestionsSidebar({
                 <Choices
                   label={g.prompt}
                   value={decisionOf(g.id)}
+                  suggested={state.suggestions[g.id]?.choice}
                   options={g.options}
                   onChange={(v, by) => commit(S.applyDecide(state, g.id, v, by))}
                 />
