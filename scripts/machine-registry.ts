@@ -1,5 +1,6 @@
 import { acpProcessMachine } from "../packages/runner/src/acpProcessMachine.ts";
 import { coordinatorMachine } from "../packages/runner/src/coordinatorMachine.ts";
+import { journeyMachine } from "../packages/runner/src/journey/journeyMachine.ts";
 import { boardMachine } from "../packages/sdk/src/machine.ts";
 import { boardSessionMachine } from "../apps/web/src/features/board/boardSessionMachine.ts";
 import { diagramCanvasMachine } from "../apps/web/src/features/board/diagramCanvasMachine.ts";
@@ -40,6 +41,12 @@ export const machineRegistry: MachineRegistration[] = [
     config: coordinatorMachine,
     rulesPath: "packages/runner/src/coordinatorMachine.rules.json",
     testPath: "packages/runner/src/coordinatorMachine.test.ts",
+  },
+  {
+    id: "journey",
+    config: journeyMachine,
+    rulesPath: "packages/runner/src/journey/journeyMachine.rules.json",
+    testPath: "packages/runner/src/journey/journeyMachine.test.ts",
   },
   {
     id: "acpProcess",

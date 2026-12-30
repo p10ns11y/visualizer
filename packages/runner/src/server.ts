@@ -58,6 +58,7 @@ import {
   type StoreOptions,
 } from "./store";
 import { createStageRoutes } from "./stage/routes";
+import { createJourneyRoutes } from "./journey/routes";
 import { createRunnerVoiceBackend, SpeakBody, TranscribeBody, type RunnerVoiceBackend } from "./voice";
 
 export type AdapterFactory = () => Adapter;
@@ -302,6 +303,17 @@ export function createRunnerRoutes(
   ensureStore(store);
   const runs = catalog.runs ?? { dataDir: store.dataDir, env: store.env, home: store.home };
   const mcpToken = catalog.mcpToken ?? createRunnerToken();
+  // [SPIKE][journey] One prompt to a running app. When an ACP harness is connected, each step briefs it
+  // through the same prompt path the dock uses; otherwise the local decision model and templates do the work.
+  const journey = createJourneyRoutes({
+    dataDir: () => store.dataDir ?? resolveDataDir(store.env ?? process.env, process.platform, store.home),
+    runs,
+    tieBreak,
+    si: {
+      agent: () => (runner && runner.session.status !== "failed" ? (runner.label ?? agent) : undefined),
+      send: (text) => post("/runner/prompt", { text }),
+    },
+  });
   const proposals: AgentProposal[] = [];
   const coordinator = createActor(coordinatorMachine).start();
   let chain = Promise.resolve();
@@ -710,6 +722,7 @@ export function createRunnerRoutes(
         return true;
       }
       if (await stage.handle(request, response, path)) return true;
+      if (await journey.handle(request, response, path)) return true;
       if (request.method === "GET" && path === "/runner/events") {
         response.writeHead(200, {
           "content-type": "text/event-stream",
@@ -1081,6 +1094,7 @@ export function createRunnerRoutes(
       await history.flush();
       for (const stream of streams) stream.end();
       stage.close();
+      await journey.close();
       streams.clear();
     },
   };
