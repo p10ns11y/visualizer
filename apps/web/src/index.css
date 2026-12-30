@@ -1856,6 +1856,9 @@
   [data-slot="primary-content"] {
     min-height: min(var(--stage-canvas-min-h, 7.5rem), 100%);
   }
+  .studio-start [data-slot="primary-content"] {
+    min-height: auto;
+  }
   :root[data-confirm-open] [data-app-shell] {
     opacity: 0;
     pointer-events: none;

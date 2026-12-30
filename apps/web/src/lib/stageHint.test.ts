@@ -1,6 +1,11 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import fc from "fast-check";
 import { describe, expect, it } from "vite-plus/test";
 import { chromeFallback, fitStage, nearestStageViewport } from "./stageHint";
+
+const indexCss = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../index.css"), "utf8");
 
 describe("stage fit", () => {
   it("keeps the real dock above the fold even when the table row is missing", () => {
@@ -69,5 +74,17 @@ describe("stage fit", () => {
   it("snaps to the nearest committed viewport", () => {
     expect(nearestStageViewport(1300)).toBe(1280);
     expect(nearestStageViewport(400)).toBe(390);
+  });
+
+  it("never lets the board canvas floor stretch the start screen column", () => {
+    fc.assert(
+      fc.property(fc.constantFrom(1280, 1024, 390, 360, 320), fc.constantFrom(568, 800, 844, 768), (width, height) => {
+        const fitted = fitStage(width, height);
+        const startClient = height - 12 - fitted.headerH - 12 - 12;
+        expect(fitted.canvasMinH).toBeGreaterThanOrEqual(120);
+        expect(fitted.canvasMinH).toBeLessThanOrEqual(Math.max(120, startClient));
+        expect(indexCss).toMatch(/\.studio-start \[data-slot="primary-content"\] \{\s*min-height:\s*auto;/);
+      }),
+    );
   });
 });
