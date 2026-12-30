@@ -7,6 +7,7 @@ import {
   CheckIcon,
   CompassIcon,
   FileCodeIcon,
+  FolderOpenIcon,
   HistoryIcon,
   LayersIcon,
   LoaderCircleIcon,
@@ -32,8 +33,10 @@ import {
   rewindJourney,
   selectJourneyCandidate,
   setJourneyPaused,
+  startFolderJourney,
   startJourney,
   stopJourney,
+  useJourneyState,
 } from "@/lib/journeyClient";
 import { downloadText } from "@/lib/media";
 import { cn } from "@/lib/utils";
@@ -76,6 +79,7 @@ export function JourneySurface({
   const [inspectStage, setInspectStage] = useState<S.JourneyPathStepId | null>(null);
   const [exploreView, setExploreView] = useState<ExploreView>("none");
   const [exploreOpen, setExploreOpen] = useState(false);
+  const [projectsOpen, setProjectsOpen] = useState(false);
   const [draft, setDraft] = useState("");
   const [reloadNonce, setReloadNonce] = useState(0);
   const [selectedFile, setSelectedFile] = useState("server.mjs");
@@ -84,6 +88,9 @@ export function JourneySurface({
   const [customAxisValues, setCustomAxisValues] = useState("visitor, owner");
   const [bookmarkLabel, setBookmarkLabel] = useState("");
   const [inspectCandidateId, setInspectCandidateId] = useState(journey.activeCandidateId);
+  const allJourneys = useJourneyState().journeys;
+  const pid = journey.projectId;
+  const isFolderJourney = journey.source?.kind === "folder";
 
   // Follow the live stage automatically whenever the journey advances.
   useEffect(() => {
@@ -102,13 +109,13 @@ export function JourneySurface({
       : (journey.artifacts[0]?.name ?? "");
     if (!firstAvailable) return;
     if (firstAvailable !== selectedFile) setSelectedFile(firstAvailable);
-    void fetchJourneyArtifact(firstAvailable).then((text) => {
+    void fetchJourneyArtifact(firstAvailable, pid).then((text) => {
       if (alive) setFileContent(text ?? "Could not read file.");
     });
     return () => {
       alive = false;
     };
-  }, [exploreView, selectedFile, journey.artifacts, journey.revision]);
+  }, [exploreView, selectedFile, journey.artifacts, journey.revision, pid]);
 
   const effectiveStage: S.JourneyStage = inspectStage && inspectStage !== "start" ? inspectStage : journey.stage;
   const isRevisiting = inspectStage !== null && inspectStage !== journey.stage;
@@ -167,7 +174,7 @@ export function JourneySurface({
     const clean = draft.trim();
     if (!clean) return;
     setDraft("");
-    void mutateJourney({ promptEdit: clean }).then((updated) => {
+    void mutateJourney({ promptEdit: clean, ...(pid ? { projectId: pid } : {}) }).then((updated) => {
       if (updated?.architecture) board.setDiagramSpec("system", updated.architecture);
     });
   };
@@ -208,19 +215,27 @@ export function JourneySurface({
     if (journey.stage === "failed") {
       return {
         label: "Try again",
-        run: () => void startJourney(journey.prompt),
+        run: () =>
+          void (isFolderJourney
+            ? startFolderJourney({ projectId: pid, useOpenFolder: true })
+            : startJourney(journey.prompt, pid ? { projectId: pid } : {})),
       };
     }
     if (journey.stage === "understanding" && journey.plan.length > 0 && !journey.si.working) {
       return {
-        label: "Shape design now",
-        run: () => void advanceJourney(),
+        label: isFolderJourney ? "Shape architecture now" : "Shape design now",
+        run: () => void advanceJourney(pid),
       };
     }
     if (journey.stage === "shaping" && (journey.architecture || journey.candidates.length > 0) && !journey.si.working) {
+      const label = isFolderJourney
+        ? journey.source?.kind === "folder" && journey.source.previewScript
+          ? "Start live preview"
+          : "Open live workspace"
+        : "Build this app";
       return {
-        label: "Build this app",
-        run: () => void advanceJourney(),
+        label,
+        run: () => void advanceJourney(pid),
       };
     }
     if (journey.stage === "running") {
@@ -228,18 +243,18 @@ export function JourneySurface({
         return {
           label: "Confirm export",
           confirm: `Approves exporting ${journey.title} outside the local sandbox`,
-          run: () => void decideJourneyApproval(pendingApproval.id, true),
+          run: () => void decideJourneyApproval(pendingApproval.id, true, pid),
         };
       }
       if (!journey.finished) {
         return {
           label: "Finish & export",
-          run: () => void finishJourney(),
+          run: () => void finishJourney(pid ? { projectId: pid } : {}),
         };
       }
     }
     return null;
-  }, [inExploreOverlay, isRevisiting, journey, pendingApproval]);
+  }, [inExploreOverlay, isRevisiting, isFolderJourney, journey, pendingApproval, pid]);
 
   const showPauseButton =
     !inExploreOverlay &&
@@ -327,6 +342,76 @@ export function JourneySurface({
             </UI.Button>
           ) : null}
 
+          {board.projects.length > 1 ? (
+            <UI.Popover open={projectsOpen} onOpenChange={setProjectsOpen}>
+              <UI.PopoverTrigger
+                render={
+                  <UI.Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-slot="journey-projects-trigger"
+                    aria-label="Switch project"
+                    aria-expanded={projectsOpen}
+                    className="h-8 gap-1.5 rounded-full px-3 text-xs"
+                  />
+                }
+              >
+                <FolderOpenIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                <span>Projects ({board.projects.length})</span>
+              </UI.PopoverTrigger>
+              <UI.PopoverContent align="end" className="w-72 p-3">
+                <div className="grid gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="type-ui-label text-xs text-foreground">Switch project</span>
+                    <UI.Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground"
+                      aria-label="Esc, close projects"
+                      onClick={() => setProjectsOpen(false)}
+                    >
+                      <kbd className="rounded border border-border bg-muted px-1 font-mono text-xs text-foreground">
+                        Esc
+                      </kbd>
+                      <XIcon className="size-3.5" aria-hidden="true" />
+                    </UI.Button>
+                  </div>
+                  <div className="grid max-h-60 gap-1 overflow-y-auto">
+                    {board.projects.map((proj) => {
+                      const active = proj.id === board.projectId;
+                      const live = allJourneys[proj.id];
+                      const stageWord = live ? STAGE_LABELS[live.stage] : proj.snapshot.folder ? "Folder" : "Saved";
+                      return (
+                        <UI.Button
+                          key={proj.id}
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          aria-current={active ? "page" : undefined}
+                          className={cn(
+                            "h-auto min-h-9 justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs",
+                            active && "bg-accent font-medium text-foreground ring-1 ring-ring/40",
+                          )}
+                          onClick={() => {
+                            setProjectsOpen(false);
+                            if (!active) board.openProject(proj);
+                          }}
+                        >
+                          <span className="min-w-0 truncate">{live?.title || proj.title}</span>
+                          <UI.Badge variant="secondary" className="shrink-0 font-mono text-xs">
+                            {stageWord}
+                          </UI.Badge>
+                        </UI.Button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </UI.PopoverContent>
+            </UI.Popover>
+          ) : null}
+
           <UI.Popover open={exploreOpen} onOpenChange={setExploreOpen}>
             <UI.PopoverTrigger
               render={
@@ -398,7 +483,9 @@ export function JourneySurface({
                       onClick={openFilesView}
                     >
                       <FileCodeIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
-                      <span>Generated files ({journey.artifacts.length})</span>
+                      <span>
+                        {isFolderJourney ? "Project files" : "Generated files"} ({journey.artifacts.length})
+                      </span>
                     </UI.Button>
                   ) : null}
                 </div>
@@ -560,7 +647,7 @@ export function JourneySurface({
               variant="outline"
               size="sm"
               className="min-h-9 gap-1.5 rounded-full px-3 text-xs"
-              onClick={() => void setJourneyPaused(!journey.paused)}
+              onClick={() => void setJourneyPaused(!journey.paused, pid)}
             >
               {journey.paused ? (
                 <PlayIcon className="size-3" aria-hidden="true" />
@@ -576,7 +663,7 @@ export function JourneySurface({
               variant="outline"
               size="sm"
               className="min-h-9 rounded-full px-3 text-xs"
-              onClick={() => void decideJourneyApproval(pendingApproval.id, false)}
+              onClick={() => void decideJourneyApproval(pendingApproval.id, false, pid)}
             >
               Keep working
             </UI.Button>
@@ -652,9 +739,13 @@ export function JourneySurface({
             aria-label={journey.stage === "running" ? "Describe a change to make" : "Guide SI"}
             placeholder={
               journey.stage === "running"
-                ? "Describe a change to make to your app…"
+                ? isFolderJourney && journey.source?.kind === "folder"
+                  ? `Describe a change to make in ${journey.title || journey.source.name}…`
+                  : "Describe a change to make to your app…"
                 : journey.stage === "building"
-                  ? "Building your app…"
+                  ? isFolderJourney
+                    ? "Starting live preview…"
+                    : "Building your app…"
                   : "Add a detail or guide SI…"
             }
             value={draft}
@@ -670,7 +761,7 @@ export function JourneySurface({
               size="sm"
               aria-label="Stop"
               className="min-h-11 gap-1.5 rounded-xl px-3.5 text-xs"
-              onClick={() => void stopJourney().then(() => board.leaveProject())}
+              onClick={() => void stopJourney(pid).then(() => board.leaveProject())}
             >
               <SquareIcon className="size-3.5 fill-current" aria-hidden="true" />
               <span>Stop</span>
@@ -772,7 +863,7 @@ function UnderstandingStageView({
                           "min-h-10 rounded-full px-3.5 text-xs",
                           selected && "border-ring bg-accent font-medium text-foreground",
                         )}
-                        onClick={() => void resolveJourneyChoice(choice.id, opt.value, "human")}
+                        onClick={() => void resolveJourneyChoice(choice.id, opt.value, "human", journey.projectId)}
                       >
                         {opt.label}
                       </UI.Button>
@@ -906,7 +997,7 @@ function ShapingStageView({
                     )}
                     onClick={() => {
                       onInspectCandidate(cand.id);
-                      if (!chosen) void selectJourneyCandidate(cand.id);
+                      if (!chosen) void selectJourneyCandidate(cand.id, journey.projectId);
                     }}
                   >
                     <span>{cand.name}</span>
@@ -925,7 +1016,7 @@ function ShapingStageView({
             <iframe
               key={`${activeCandidate.id}-${journey.revision}-${appearance}`}
               title={`Design option: ${activeCandidate.name}`}
-              src={`/runner/journey/candidate/${encodeURIComponent(activeCandidate.id)}?theme=${appearance}`}
+              src={`/runner/journey/candidate/${encodeURIComponent(activeCandidate.id)}?theme=${appearance}${journey.projectId ? `&projectId=${encodeURIComponent(journey.projectId)}` : ""}`}
               sandbox="allow-scripts"
               className="min-h-72 w-full flex-1 border-0 bg-background"
             />
@@ -1047,6 +1138,18 @@ function RunningStageView({
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {journey.app.status === "running" && liveUrl ? (
           <FolderPreview src={liveUrl} title={`${journey.title} live application`} />
+        ) : journey.source?.kind === "folder" && !journey.source.previewScript ? (
+          <div className="flex flex-1 items-center justify-center p-6">
+            <UI.Empty>
+              <UI.EmptyHeader>
+                <UI.EmptyTitle className="type-display text-lg">No preview script in package.json</UI.EmptyTitle>
+                <UI.EmptyDescription>
+                  Describe a change below and SI will update files directly in {journey.source.name}, or add a dev/start
+                  script for live preview.
+                </UI.EmptyDescription>
+              </UI.EmptyHeader>
+            </UI.Empty>
+          </div>
         ) : (
           <div className="flex flex-1 items-center justify-center p-6">
             <UI.Empty>
@@ -1261,7 +1364,7 @@ function HistorySubView({ journey, onRewound }: { journey: S.JourneyState; onRew
                   size="sm"
                   className="h-8 gap-1 rounded-full px-3 text-xs"
                   onClick={() => {
-                    void rewindJourney(dec.id).then(() => onRewound());
+                    void rewindJourney(dec.id, journey.projectId).then(() => onRewound());
                   }}
                 >
                   <RotateCcwIcon className="size-3" aria-hidden="true" />

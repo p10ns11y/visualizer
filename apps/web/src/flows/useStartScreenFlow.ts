@@ -4,7 +4,7 @@ import * as C from "@/features/board/catalog";
 import { withExampleKey } from "@/features/board/exampleBind";
 import type { BoardState } from "@/features/board";
 import { findWorkedExampleProject } from "@/lib/boardPersistence";
-import { getJourneySnapshot, mutateJourney, startJourney } from "@/lib/journeyClient";
+import { getJourneyForProject, mutateJourney, startJourney } from "@/lib/journeyClient";
 import type { Project } from "@/lib/storage";
 
 const noEx = (s: S.Snapshot): S.Snapshot => ({ ...s, items: s.items.filter((i) => !i.id.startsWith("ex-")) });
@@ -56,8 +56,12 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
     if (state.type) {
       if (trimmed) {
         commit(S.applyPrompt(state, text));
-        if (getJourneySnapshot().journey) {
-          void mutateJourney({ promptEdit: trimmed }).then((updated) => {
+        const activeJourney = getJourneyForProject(board.projectId);
+        if (activeJourney) {
+          void mutateJourney({
+            promptEdit: trimmed,
+            ...(board.projectId ? { projectId: board.projectId } : {}),
+          }).then((updated) => {
             if (updated?.architecture) {
               board.setDiagramSpec("system", updated.architecture);
             }
@@ -99,18 +103,20 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
     const inferredType: S.AppType = S.isAppType(plan.type.choice) ? plan.type.choice : "webApp";
     const picked = S.applyPick(prompted.state, inferredType, "human");
     const fallbackSpec = S.proposeDiagramFromPrompt(trimmed, inferredType);
-    board.setDiagramSpec("system", fallbackSpec);
+    const nextSnap: S.Snapshot = {
+      ...picked.state,
+      activeSheet: "app",
+      diagramSpecs: { ...picked.state.diagramSpecs, system: fallbackSpec },
+    };
     board.setDesignFace("design");
     setAwaitingPick(false);
-    commit({
-      state: {
-        ...picked.state,
-        activeSheet: "app",
-        diagramSpecs: { ...picked.state.diagramSpecs, system: fallbackSpec },
-      },
-    });
+    const boundProjectId = board.bindProjectForJourney ? board.bindProjectForJourney(nextSnap) : undefined;
+    if (!boundProjectId) {
+      board.setDiagramSpec("system", fallbackSpec);
+      commit({ state: nextSnap });
+    }
     setStatus("Connecting to SI and reading your request…");
-    void startJourney(trimmed).then((started) => {
+    void startJourney(trimmed, boundProjectId ? { projectId: boundProjectId } : {}).then((started) => {
       if (started) {
         if (started.architecture) board.setDiagramSpec("system", started.architecture);
         board.setStatus(started.statusLine);

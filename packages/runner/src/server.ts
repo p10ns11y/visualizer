@@ -11,6 +11,7 @@ import {
   pendingAgentProposal,
   predictBoardAnswers,
   replyPrompt,
+  restoreSession,
   routeSurfaceAction,
   type AgentProposal,
   type ArchifyLiteSpec,
@@ -619,8 +620,9 @@ export function createRunnerRoutes(
       else log({ level: "warn", msg: "runner.rejected", detail: admitted.reason });
       return [400, { kind: "rejected", reason: admitted.reason }];
     }
-    const activeJourney = journey.current();
-    if (activeJourney && admitted.body.surfaceId === `journey-${activeJourney.id}`) {
+    const activeJourney = journey.list().find((item) => admitted.body.surfaceId === `journey-${item.id}`) ?? null;
+    if (activeJourney) {
+      const pid = activeJourney.projectId;
       const surface = buildJourneyA2UiSurface(activeJourney);
       if (!surface) return [200, { kind: "rejected", reason: "Journey surface is unavailable." }];
       const verdict = routeSurfaceAction(surface, admitted.body.action);
@@ -637,6 +639,7 @@ export function createRunnerRoutes(
             String(ctx.choiceId ?? ctx.unknownId),
             String(ctx.value ?? ctx.choice),
             "human",
+            pid,
           );
           return [200, { kind: "journey", journey: next, surface: buildJourneyA2UiSurface(next) }];
         }
@@ -644,23 +647,23 @@ export function createRunnerRoutes(
           (ev.name === "journey.select_candidate" || ev.name === "journey.toggle_candidate") &&
           typeof (ctx.candidateId ?? ctx.nextCandidateId) === "string"
         ) {
-          const next = await journey.selectCandidate(String(ctx.candidateId ?? ctx.nextCandidateId));
+          const next = await journey.selectCandidate(String(ctx.candidateId ?? ctx.nextCandidateId), pid);
           return [200, { kind: "journey", journey: next, surface: buildJourneyA2UiSurface(next) }];
         }
         if (ev.name === "journey.advance") {
-          const next = journey.advance();
+          const next = journey.advance(pid);
           return [200, { kind: "journey", journey: next, surface: buildJourneyA2UiSurface(next) }];
         }
         if (ev.name === "journey.finish" || ev.name === "journey.request_irreversible") {
-          const next = journey.requestFinish();
+          const next = journey.requestFinish({ projectId: pid });
           return [200, { kind: "journey", journey: next, surface: buildJourneyA2UiSurface(next) }];
         }
         if (ev.name === "approve" && typeof ctx.requestId === "string" && typeof ctx.allow === "boolean") {
-          const next = journey.decideApproval(ctx.requestId, ctx.allow);
+          const next = journey.decideApproval(ctx.requestId, ctx.allow, pid);
           return [200, { kind: "journey", journey: next, surface: buildJourneyA2UiSurface(next) }];
         }
         if (ev.name === "journey.retry" && typeof ctx.prompt === "string") {
-          const next = await journey.start(ctx.prompt);
+          const next = await journey.start(ctx.prompt, { projectId: pid });
           return [200, { kind: "journey", journey: next, surface: buildJourneyA2UiSurface(next) }];
         }
       } catch (err) {
@@ -853,9 +856,12 @@ export function createRunnerRoutes(
         return true;
       }
       if (request.method === "GET" && path === "/runner/journey") {
-        const cur = journey.current();
+        const reqUrl = new URL(request.url ?? "/", "http://127.0.0.1");
+        const projectId = reqUrl.searchParams.get("projectId") ?? undefined;
+        const cur = journey.current(projectId);
         send(response, 200, {
           journey: cur,
+          journeys: journey.list(),
           availableActions: computeAvailableJourneyActions(cur),
           surface: cur ? buildJourneyA2UiSurface(cur) : null,
         });
@@ -866,10 +872,13 @@ export function createRunnerRoutes(
           send(response, 401, { error: "runner token is required" });
           return true;
         }
-        const cur = journey.current();
+        const reqUrl = new URL(request.url ?? "/", "http://127.0.0.1");
+        const projectId = reqUrl.searchParams.get("projectId") ?? undefined;
+        const cur = journey.current(projectId);
         send(response, 200, {
           ok: true,
           journey: cur,
+          journeys: journey.list(),
           stage: cur?.stage ?? "idle",
           statusLine: cur?.statusLine ?? "Ready for a prompt.",
           path: cur?.path ?? [],
@@ -878,8 +887,10 @@ export function createRunnerRoutes(
         return true;
       }
       if (request.method === "GET" && path.startsWith("/runner/journey/candidate/")) {
+        const reqUrl = new URL(request.url ?? "/", "http://127.0.0.1");
+        const projectId = reqUrl.searchParams.get("projectId") ?? undefined;
         const candidateId = decodeURIComponent(path.slice("/runner/journey/candidate/".length));
-        const html = journey.renderCandidatePreview(candidateId);
+        const html = journey.renderCandidatePreview(candidateId, projectId);
         if (!html) {
           send(response, 404, { error: "No candidate design available" });
           return true;
@@ -889,8 +900,10 @@ export function createRunnerRoutes(
         return true;
       }
       if (request.method === "GET" && path.startsWith("/runner/journey/artifacts/")) {
+        const reqUrl = new URL(request.url ?? "/", "http://127.0.0.1");
+        const projectId = reqUrl.searchParams.get("projectId") ?? undefined;
         const name = decodeURIComponent(path.slice("/runner/journey/artifacts/".length));
-        const artifact = journey.readArtifact(name);
+        const artifact = journey.readArtifact(name, projectId);
         if (!artifact) {
           send(response, 404, { error: "No journey artifact found" });
           return true;
@@ -1003,9 +1016,7 @@ export function createRunnerRoutes(
                 send(response, 400, { error: "session was rejected" });
                 return;
               }
-              if (row.currentId === null && row.snapshot === null) {
-                await journey.dispose();
-              }
+              // Leaving a project clears the active browser session without destroying live runner journeys.
               send(
                 response,
                 200,
@@ -1149,16 +1160,68 @@ export function createRunnerRoutes(
         }
         const subPath = path.replace(/^\/runner\/(?:mcp\/)?journey\//, "");
         const rec = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
+        const projectId = typeof rec.projectId === "string" && rec.projectId.trim() ? rec.projectId.trim() : undefined;
         try {
           if (subPath === "start") {
-            const promptText = typeof rec.prompt === "string" ? rec.prompt : "";
             const waitForComplete = rec.waitForComplete === true;
-            const started = await serialize(() => journey.start(promptText, { waitForComplete }));
+            const useOpenFolder = rec.useOpenFolder === true;
+            const folderPath = typeof rec.folderPath === "string" && rec.folderPath.trim() ? rec.folderPath.trim() : "";
+            const started = await serialize(async () => {
+              if (useOpenFolder) {
+                if (!folder.root) throw new Error("No folder is currently open in the runner.");
+                return journey.startFolder(folder.root, {
+                  projectId,
+                  inspection: folder.inspection,
+                  waitForComplete,
+                });
+              }
+              if (folderPath) {
+                return journey.startFolder(folderPath, { projectId, waitForComplete });
+              }
+              const promptText = typeof rec.prompt === "string" ? rec.prompt : "";
+              return journey.start(promptText, { projectId, waitForComplete });
+            });
             send(response, 200, {
               ok: true,
               journey: started,
+              journeys: journey.list(),
               availableActions: computeAvailableJourneyActions(started),
               surface: buildJourneyA2UiSurface(started),
+            });
+            return true;
+          }
+          if (subPath === "focus") {
+            if (!projectId) {
+              send(response, 400, { error: "projectId is required" });
+              return true;
+            }
+            const focused = await journey.focus(projectId);
+            send(response, 200, {
+              ok: true,
+              journey: focused,
+              journeys: journey.list(),
+              availableActions: computeAvailableJourneyActions(focused),
+              surface: focused ? buildJourneyA2UiSurface(focused) : null,
+            });
+            return true;
+          }
+          if (subPath === "open-session") {
+            if (!projectId) {
+              send(response, 400, { error: "projectId is required" });
+              return true;
+            }
+            const snapshot = restoreSession(rec.snapshot);
+            if (!snapshot) {
+              send(response, 400, { error: "snapshot is invalid" });
+              return true;
+            }
+            const opened = await journey.openSession(projectId, snapshot, { openFolderRoot: folder.root });
+            send(response, 200, {
+              ok: true,
+              journey: opened,
+              journeys: journey.list(),
+              availableActions: computeAvailableJourneyActions(opened),
+              surface: buildJourneyA2UiSurface(opened),
             });
             return true;
           }
@@ -1170,7 +1233,9 @@ export function createRunnerRoutes(
             }
             const updated = await journey.act({
               action,
+              projectId,
               prompt: typeof rec.prompt === "string" ? rec.prompt : undefined,
+              folderPath: typeof rec.folderPath === "string" ? rec.folderPath : undefined,
               choiceId: typeof rec.choiceId === "string" ? rec.choiceId : undefined,
               value: typeof rec.value === "string" ? rec.value : undefined,
               candidateId: typeof rec.candidateId === "string" ? rec.candidateId : undefined,
@@ -1181,26 +1246,29 @@ export function createRunnerRoutes(
             send(response, 200, {
               ok: true,
               journey: updated,
+              journeys: journey.list(),
               availableActions: computeAvailableJourneyActions(updated),
               surface: updated ? buildJourneyA2UiSurface(updated) : null,
             });
             return true;
           }
           if (subPath === "advance") {
-            const updated = journey.advance();
+            const updated = journey.advance(projectId);
             send(response, 200, {
               ok: true,
               journey: updated,
+              journeys: journey.list(),
               availableActions: computeAvailableJourneyActions(updated),
               surface: buildJourneyA2UiSurface(updated),
             });
             return true;
           }
           if (subPath === "pause") {
-            const updated = journey.setPaused(rec.paused !== false);
+            const updated = journey.setPaused(rec.paused !== false, projectId);
             send(response, 200, {
               ok: true,
               journey: updated,
+              journeys: journey.list(),
               availableActions: computeAvailableJourneyActions(updated),
               surface: buildJourneyA2UiSurface(updated),
             });
@@ -1211,10 +1279,11 @@ export function createRunnerRoutes(
               typeof rec.choiceId === "string" ? rec.choiceId : typeof rec.unknownId === "string" ? rec.unknownId : "";
             const choice = typeof rec.value === "string" ? rec.value : typeof rec.choice === "string" ? rec.choice : "";
             const by = rec.by === "agent" ? "agent" : "human";
-            const updated = journey.resolveChoice(choiceId, choice, by);
+            const updated = journey.resolveChoice(choiceId, choice, by, projectId);
             send(response, 200, {
               ok: true,
               journey: updated,
+              journeys: journey.list(),
               availableActions: computeAvailableJourneyActions(updated),
               surface: buildJourneyA2UiSurface(updated),
             });
@@ -1222,10 +1291,11 @@ export function createRunnerRoutes(
           }
           if (subPath === "candidate") {
             const candidateId = typeof rec.candidateId === "string" ? rec.candidateId : "";
-            const updated = await journey.selectCandidate(candidateId);
+            const updated = await journey.selectCandidate(candidateId, projectId);
             send(response, 200, {
               ok: true,
               journey: updated,
+              journeys: journey.list(),
               availableActions: computeAvailableJourneyActions(updated),
               surface: buildJourneyA2UiSurface(updated),
             });
@@ -1237,10 +1307,11 @@ export function createRunnerRoutes(
               rec.architecture && typeof rec.architecture === "object"
                 ? (rec.architecture as ArchifyLiteSpec)
                 : undefined;
-            const updated = await journey.mutate({ promptEdit, architecture });
+            const updated = await journey.mutate({ promptEdit, architecture, projectId });
             send(response, 200, {
               ok: true,
               journey: updated,
+              journeys: journey.list(),
               availableActions: computeAvailableJourneyActions(updated),
               surface: buildJourneyA2UiSurface(updated),
             });
@@ -1248,10 +1319,11 @@ export function createRunnerRoutes(
           }
           if (subPath === "rewind") {
             const decisionId = typeof rec.decisionId === "string" ? rec.decisionId : "";
-            const updated = await journey.rewindToDecision(decisionId);
+            const updated = await journey.rewindToDecision(decisionId, projectId);
             send(response, 200, {
               ok: true,
               journey: updated,
+              journeys: journey.list(),
               availableActions: computeAvailableJourneyActions(updated),
               surface: buildJourneyA2UiSurface(updated),
             });
@@ -1262,10 +1334,11 @@ export function createRunnerRoutes(
             const detail = typeof rec.detail === "string" && rec.detail.trim() ? rec.detail.trim() : undefined;
             const command = typeof rec.command === "string" && rec.command.trim() ? rec.command.trim() : undefined;
             const scope = rec.scope === "sandbox" ? "sandbox" : "outside";
-            const updated = journey.requestFinish({ title, detail, command, scope });
+            const updated = journey.requestFinish({ title, detail, command, scope, projectId });
             send(response, 200, {
               ok: true,
               journey: updated,
+              journeys: journey.list(),
               availableActions: computeAvailableJourneyActions(updated),
               surface: buildJourneyA2UiSurface(updated),
             });
@@ -1274,18 +1347,25 @@ export function createRunnerRoutes(
           if (subPath === "approval/decide") {
             const approvalId = typeof rec.approvalId === "string" ? rec.approvalId : "";
             const allow = rec.allow === true;
-            const updated = journey.decideApproval(approvalId, allow);
+            const updated = journey.decideApproval(approvalId, allow, projectId);
             send(response, 200, {
               ok: true,
               journey: updated,
+              journeys: journey.list(),
               availableActions: computeAvailableJourneyActions(updated),
               surface: buildJourneyA2UiSurface(updated),
             });
             return true;
           }
           if (subPath === "stop") {
-            await serialize(() => journey.dispose());
-            send(response, 200, { ok: true, journey: null, availableActions: computeAvailableJourneyActions(null) });
+            await serialize(() => journey.stop(projectId));
+            const cur = journey.current();
+            send(response, 200, {
+              ok: true,
+              journey: cur,
+              journeys: journey.list(),
+              availableActions: computeAvailableJourneyActions(cur),
+            });
             return true;
           }
           send(response, 404, { error: "Unknown journey route" });
@@ -1302,6 +1382,7 @@ export function createRunnerRoutes(
           return true;
         }
         await serialize(async () => {
+          await journey.stop(forgotten.id);
           removeProject(forgotten.id, store);
           send(response, 200, readWorkspace(store));
         });

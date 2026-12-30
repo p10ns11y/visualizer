@@ -81,8 +81,19 @@ export function BoardView({
   const { state, setState, commit, panel, agentFull, setAgentFull, zen, zenListening } = board;
   const startFlow = useStartScreenFlow(board, shell.role);
   const journeySnap = useJourneyState();
-  // Scope a live journey strictly to its own custom board — never bleed onto worked examples or opened folders.
-  const journey = !state.exampleKey && !state.folder ? journeySnap.journey : null;
+  // One consistent staged journey for new prompts, opened folders, and saved older sessions (worked examples stay on the example board).
+  const journey =
+    !state.exampleKey && state.type
+      ? ((board.projectId ? journeySnap.journeys[board.projectId] : undefined) ??
+        (journeySnap.journey &&
+        (!board.projectId || !journeySnap.journey.projectId || journeySnap.journey.projectId === board.projectId)
+          ? journeySnap.journey
+          : null))
+      : null;
+  const journeySurface = journey
+    ? (journeySnap.surfaces[`journey-${journey.id}`] ??
+      (journeySnap.surface?.surfaceId === `journey-${journey.id}` ? journeySnap.surface : null))
+    : null;
   const viewport = useViewportSize();
   const stagePlan = useMemo(() => S.mountPlan(state.flow, viewport.width), [state.flow, viewport.width]);
   const stageDrawerStyle = useMemo<CSSProperties>(() => {
@@ -183,7 +194,7 @@ export function BoardView({
         <JourneySurface
           board={board}
           journey={journey}
-          surface={journeySnap.surface}
+          surface={journeySurface}
           revisionTick={journeySnap.revisionTick}
           role={shell.role}
           appearance={shell.appearance}

@@ -43,12 +43,16 @@ import {
 import { useMachineActor } from "@/lib/actor";
 import { adoptedDiskCopyIsStale, resolveAutosaveProjectId } from "@/lib/boardPersistence";
 import { fetchElyxStatus } from "@/lib/elyxClient";
-import { closeFolder, currentFolder, startFolderPreview, stopFolderPreview } from "@/lib/folderClient";
+import { currentFolder, startFolderPreview, stopFolderPreview } from "@/lib/folderClient";
 import {
   actOnJourney,
   fetchJourney,
-  getJourneySnapshot,
+  focusJourney,
+  getJourneyForProject,
+  listJourneysSnapshot,
   mutateJourney,
+  openSessionJourney,
+  startFolderJourney,
   startJourney,
   stopJourney,
   useJourneyState,
@@ -140,6 +144,7 @@ export type BoardState = {
   setDesignFace: (face: "design" | "preview") => void;
   previewPath: string | undefined;
   openFolderProject: (inspection: FolderInspection) => void;
+  bindProjectForJourney?: (snapshot: Snapshot) => string;
   refreshFolder: (inspection: FolderInspection) => void;
   setFolderDesign: (patch: Partial<FolderSource>) => void;
   folderLive: boolean;
@@ -321,9 +326,40 @@ export function useBoardSlice() {
     const sub = dimensionActor.current.subscribe(() => setUiTick((n) => n + 1));
     return () => sub.unsubscribe();
   }, [dimensionActor]);
+  const journeyHydratedRef = useRef<string | null>(null);
+  const hydratedSavedProjectRef = useRef(Boolean(boot.projectId));
   useEffect(() => {
     void fetchJourney();
   }, []);
+  useEffect(() => {
+    if (!state.type || state.exampleKey || !projectId) {
+      journeyHydratedRef.current = null;
+      return;
+    }
+    const existing = getJourneyForProject(projectId);
+    if (existing) {
+      journeyHydratedRef.current = projectId;
+      return;
+    }
+    if (journeyHydratedRef.current === projectId) return;
+    journeyHydratedRef.current = projectId;
+    let cancelled = false;
+    void fetchJourney(projectId).then((found) => {
+      if (cancelled) return;
+      if (found && (!found.projectId || found.projectId === projectId)) {
+        if (found.stage === "running" && found.app.status !== "running") {
+          void focusJourney(projectId);
+        }
+        return;
+      }
+      if (hydratedSavedProjectRef.current || stateRef.current.folder) {
+        void openSessionJourney(projectId, stateRef.current);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [state.type, state.exampleKey, projectId]);
   useEffect(() => {
     if (diagramActor.current.getSnapshot().context.sheet !== state.activeSheet) {
       diagramActor.current.send({ type: "SELECT_SHEET", sheet: state.activeSheet });
@@ -458,8 +494,10 @@ export function useBoardSlice() {
     noteLocalEdit();
     setDiagramSpecs((cur) => ({ ...cur, [sheet]: spec }));
     setState((snap) => ({ ...snap, diagramSpecs: { ...snap.diagramSpecs, [sheet]: spec } }));
-    if (sheet === "system" && getJourneySnapshot().journey) {
-      void mutateJourney({ architecture: spec });
+    const activePid = projectIdRef.current;
+    const currentJourney = getJourneyForProject(activePid);
+    if (sheet === "system" && currentJourney && JSON.stringify(currentJourney.architecture) !== JSON.stringify(spec)) {
+      void mutateJourney({ architecture: spec, ...(activePid ? { projectId: activePid } : {}) });
     }
   };
   const selectSheet = (sheet: string) => {
@@ -618,9 +656,26 @@ export function useBoardSlice() {
             lens: snap.matches("skeletal") ? "skeletal" : "solid",
           };
         },
-        readJourney: () => getJourneySnapshot().journey,
-        startJourney: async (promptText) => {
-          const clean = promptText.replace(/\s+/g, " ").trim();
+        readJourney: (pid) => getJourneyForProject(pid ?? projectIdRef.current),
+        listJourneys: () => listJourneysSnapshot(),
+        startJourney: async (input) => {
+          if (input.folderPath) {
+            const targetPid = input.projectId ?? crypto.randomUUID();
+            journeyHydratedRef.current = targetPid;
+            const started = await startFolderJourney({ folderPath: input.folderPath, projectId: targetPid });
+            if (started) {
+              const folderSnap: Snapshot = {
+                ...emptySnapshot(),
+                type: "webApp",
+                text: started.prompt,
+                activeSheet: "app",
+                ...(started.architecture ? { diagramSpecs: { system: started.architecture } } : {}),
+              };
+              bindProjectWithId(targetPid, folderSnap);
+            }
+            return started;
+          }
+          const clean = (input.prompt ?? "").replace(/\s+/g, " ").trim();
           if (!clean) return null;
           const before = stateRef.current;
           const prompted = applyOp(before, { name: "prompt", input: { text: clean } }, "agent");
@@ -629,17 +684,20 @@ export function useBoardSlice() {
             type: prompted.state.type ?? "webApp",
             activeSheet: "app",
           };
-          noteLocalEdit();
-          stateRef.current = nextSnap;
-          setState(nextSnap);
-          const started = await startJourney(clean);
+          const pid = input.projectId ? bindProjectWithId(input.projectId, nextSnap) : bindProjectForJourney(nextSnap);
+          const started = await startJourney(clean, { projectId: pid });
           if (started?.architecture) setDiagramSpec("system", started.architecture);
           return started;
         },
         actJourney: async (input) => {
-          const updated = await actOnJourney(input);
+          const targetPid = input.projectId ?? projectIdRef.current;
+          const updated = await actOnJourney({ ...input, ...(targetPid ? { projectId: targetPid } : {}) });
+          if (input.action === "focus" && targetPid) {
+            const proj = projectsRef.current.find((item) => item.id === targetPid);
+            if (proj) openProject(proj);
+          }
           if (updated?.architecture) setDiagramSpec("system", updated.architecture);
-          if (input.action === "stop") resetBoard();
+          if (input.action === "stop" && (!targetPid || targetPid === projectIdRef.current)) resetBoard();
           return updated;
         },
       }),
@@ -695,6 +753,7 @@ export function useBoardSlice() {
           return;
         }
         if (disk.currentId) {
+          hydratedSavedProjectRef.current = true;
           sessionActor.current.send({ type: "BIND_PROJECT", projectId: disk.currentId });
           setProjectId(disk.currentId);
         }
@@ -917,12 +976,6 @@ export function useBoardSlice() {
       setElyxStatus(next);
     });
   };
-  const releaseFolder = () => {
-    if (!stateRef.current.folder) return;
-    previewActor.current.send({ type: "RESET" });
-    setFolderLive(false);
-    void closeFolder().then(refreshElyxStatus);
-  };
   const resetBoard = () => {
     noteLocalEdit();
     diskEpoch.current += 1;
@@ -935,6 +988,7 @@ export function useBoardSlice() {
     if (askActor.current.getSnapshot().matches("asking")) askActor.current.send({ type: "ABORT" });
     uiActor.current.send({ type: "RESET" });
     diagramActor.current.send({ type: "RESET" });
+    hydratedSavedProjectRef.current = false;
     setProjectId(undefined);
     setState(emptySnapshot());
     elyxChosenRef.current = false;
@@ -946,22 +1000,52 @@ export function useBoardSlice() {
     knownUpdatedAt.current = 0;
   };
   const leaveProject = () => {
-    releaseFolder();
-    void stopJourney();
+    // Journeys live in the runner and survive leaving to Start, returning, reloading, and switching projects.
     resetBoard();
     void runSessionWrite(() => saveWorkspaceSession(null, emptySnapshot()));
   };
+  const bindProjectWithId = (id: string, nextSnap: Snapshot): string => {
+    const updatedAt = Date.now();
+    journeyHydratedRef.current = id;
+    hydratedSavedProjectRef.current = true;
+    noteLocalEdit();
+    sessionActor.current.send({ type: "BIND_PROJECT", projectId: id });
+    setProjectId(id);
+    projectIdRef.current = id;
+    saveCurrentId(id);
+    stateRef.current = nextSnap;
+    setState(nextSnap);
+    setDiagramSpecs(nextSnap.diagramSpecs ?? {});
+    const label = TYPE_LABEL[nextSnap.type as keyof typeof TYPE_LABEL] ?? "App";
+    const title = nextSnap.folder?.name || titleOf(nextSnap, label);
+    const nextList = upsertProject(projectsRef.current, id, nextSnap, title, updatedAt);
+    projectsRef.current = nextList;
+    setProjects(nextList);
+    saveProjects(localStorage, nextList);
+    saveSessionRev(updatedAt);
+    knownUpdatedAt.current = updatedAt;
+    try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(nextSnap));
+    } catch {
+      // ignore storage quota errors
+    }
+    return id;
+  };
+  const bindProjectForJourney = (nextSnap: Snapshot): string => bindProjectWithId(crypto.randomUUID(), nextSnap);
   const openFolderProject = (inspection: FolderInspection) => {
     previewActor.current.send({ type: "RESET" });
     resetBoard();
     const next = snapshotFromFolder(inspection);
-    noteLocalEdit();
-    stateRef.current = next;
-    setState(next);
-    setDiagramSpecs(next.diagramSpecs ?? {});
+    const id = bindProjectForJourney(next);
     setFolderLive(true);
-    setStatus(`Opened ${inspection.name}.`);
+    setStatus(`Connecting to SI and reading ${inspection.name}…`);
     refreshElyxStatus();
+    void startFolderJourney({ projectId: id, useOpenFolder: true }).then((started) => {
+      if (started) {
+        if (started.architecture) setDiagramSpec("system", started.architecture);
+        setStatus(started.statusLine);
+      }
+    });
   };
   const refreshFolder = (inspection: FolderInspection) => {
     noteLocalEdit();
@@ -1000,20 +1084,37 @@ export function useBoardSlice() {
   };
   const openProject = (p: Project) => {
     noteLocalEdit();
-    if (p.id !== projectIdRef.current) releaseFolder();
     diskEpoch.current += 1;
     setUndo(null);
     setStatus("");
     setHtmlBlobs({});
+    journeyHydratedRef.current = p.id;
+    hydratedSavedProjectRef.current = true;
     sessionActor.current.send({ type: "BIND_PROJECT", projectId: p.id });
     diagramActor.current.send({ type: "SELECT_SHEET", sheet: p.snapshot.activeSheet });
     setProjectId(p.id);
+    projectIdRef.current = p.id;
     knownUpdatedAt.current = p.updatedAt;
     saveSessionRev(p.updatedAt);
     const restored = withExampleKey(p.snapshot);
+    stateRef.current = restored;
     setState(restored);
     setDiagramSpecs(restored.diagramSpecs ?? {});
     designFaceActor.current.send({ type: "RESET" });
+    if (!restored.exampleKey) {
+      const existing = getJourneyForProject(p.id);
+      if (existing) {
+        void focusJourney(p.id);
+      } else {
+        void fetchJourney(p.id).then((found) => {
+          if (found && (!found.projectId || found.projectId === p.id)) {
+            void focusJourney(p.id);
+          } else {
+            void openSessionJourney(p.id, restored);
+          }
+        });
+      }
+    }
   };
   const forgetProject = (p: Project) => {
     forgotten.current.add(p.id);
@@ -1021,6 +1122,7 @@ export function useBoardSlice() {
     const next = removeProject(projects, p.id);
     setProjects(next);
     saveProjects(localStorage, next);
+    void stopJourney(p.id);
     void runStoreWrite(storeActor.current, () => forgetWorkspaceProject(p.id));
     if (projectIdRef.current === p.id) leaveProject();
   };
@@ -1090,6 +1192,7 @@ export function useBoardSlice() {
     },
     previewPath: (folderPreview.status === "running" && folderPreview.url) || examplePreviewPath(state),
     openFolderProject,
+    bindProjectForJourney,
     refreshFolder,
     setFolderDesign,
     folderLive,
@@ -1114,7 +1217,15 @@ export function useBoardSlice() {
     toggleDimensionUnknowns: () => dimensionActor.current.send({ type: "TOGGLE_FOCUS_UNKNOWNS" }),
   };
 
-  const inActiveJourney = Boolean(!state.exampleKey && !state.folder && journeySnap.journey);
+  const activeJourney =
+    !state.exampleKey && state.type
+      ? ((projectId ? journeySnap.journeys[projectId] : undefined) ??
+        (journeySnap.journey &&
+        (!projectId || !journeySnap.journey.projectId || journeySnap.journey.projectId === projectId)
+          ? journeySnap.journey
+          : null))
+      : null;
+  const inActiveJourney = Boolean(activeJourney);
 
   const feature: FeatureDef = {
     id: "board",

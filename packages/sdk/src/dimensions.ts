@@ -286,8 +286,21 @@ export type JourneyAvailableAction = {
   params?: Record<string, string>;
 };
 
+export type JourneySource =
+  | { kind: "prompt" }
+  | {
+      kind: "folder";
+      name: string;
+      folderKind: "visualizer" | "codebase" | "empty";
+      previewScript: "dev" | "start" | null;
+      previewCommand: string | null;
+    }
+  | { kind: "saved-session" };
+
 export type JourneyState = {
   id: string;
+  projectId?: string;
+  source?: JourneySource;
   prompt: string;
   stage: JourneyStage;
   failedAtStage?: JourneyPathStepId;
@@ -384,9 +397,12 @@ export function computeAvailableJourneyActions(journey: JourneyState | null): Jo
     if (journey.plan.length > 0 && !journey.si.working) {
       actions.push({
         action: "advance",
-        label: "Shape design now",
+        label: journey.source?.kind === "folder" ? "Shape architecture now" : "Shape design now",
         primary: true,
-        detail: "Move straight to shaping architecture and flow.",
+        detail:
+          journey.source?.kind === "folder"
+            ? "Draw the codebase architecture and flow with archify-lite."
+            : "Move straight to shaping architecture and flow.",
       });
     }
     if (openChoice) {
@@ -407,11 +423,21 @@ export function computeAvailableJourneyActions(journey: JourneyState | null): Jo
 
   if (journey.stage === "shaping") {
     if ((journey.architecture || journey.candidates.length > 0) && !journey.si.working) {
+      const folderSource = journey.source?.kind === "folder" ? journey.source : null;
+      const label = folderSource
+        ? folderSource.previewScript
+          ? "Start live preview"
+          : "Open live workspace"
+        : "Build this app";
       actions.push({
         action: "advance",
-        label: "Build this app",
+        label,
         primary: true,
-        detail: "Build the working app from the shaped architecture and selected design.",
+        detail: folderSource
+          ? folderSource.previewScript
+            ? `Start the folder's ${folderSource.previewCommand ?? folderSource.previewScript} server and watch it live.`
+            : "Open the project in the live running workspace."
+          : "Build the working app from the shaped architecture and selected design.",
       });
     }
     if (journey.candidates.length > 1) {
@@ -794,7 +820,7 @@ export function buildJourneyA2UiSurface(journey: JourneyState): Surface | null {
         component: "Button",
         props: {
           id: "advance_btn",
-          label: "Shape design now",
+          label: journey.source?.kind === "folder" ? "Shape architecture now" : "Shape design now",
           variant: "primary",
           action: { event: { name: "journey.advance", context: { to: "shaping" } } },
         },
@@ -853,13 +879,19 @@ export function buildJourneyA2UiSurface(journey: JourneyState): Surface | null {
       });
     }
     if ((journey.architecture || journey.candidates.length > 0) && !journey.si.working) {
+      const folderSource = journey.source?.kind === "folder" ? journey.source : null;
+      const label = folderSource
+        ? folderSource.previewScript
+          ? "Start live preview"
+          : "Open live workspace"
+        : "Build this app";
       bodyChildren.push("build_btn");
       nodes.push({
         id: "build_btn",
         component: "Button",
         props: {
           id: "build_btn",
-          label: "Build this app",
+          label,
           variant: "primary",
           action: { event: { name: "journey.advance", context: { to: "building" } } },
         },
@@ -942,7 +974,12 @@ export function buildJourneyA2UiSurface(journey: JourneyState): Surface | null {
     nodes: rootNodes,
     dataModel: {
       journey: {
-        headline: journey.stage === "building" ? "Live build progress" : journey.title || "Starting your app",
+        headline:
+          journey.stage === "building"
+            ? journey.source?.kind === "folder"
+              ? "Starting live preview"
+              : "Live build progress"
+            : journey.title || "Starting your app",
         statusLine: journey.statusLine,
         activeCandidateId: journey.activeCandidateId,
       },

@@ -60,11 +60,14 @@ export type BoardBridge = {
     coordinate: DimensionCoordinate;
     lens: ViewLens;
   };
-  readJourney?: () => JourneyState | null;
-  startJourney?: (prompt: string) => Promise<JourneyState | null>;
+  readJourney?: (projectId?: string) => JourneyState | null;
+  listJourneys?: () => JourneyState[];
+  startJourney?: (input: { prompt?: string; folderPath?: string; projectId?: string }) => Promise<JourneyState | null>;
   actJourney?: (input: {
     action: string;
+    projectId?: string;
     prompt?: string;
+    folderPath?: string;
     choiceId?: string;
     value?: string;
     candidateId?: string;
@@ -480,13 +483,15 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
     },
     {
       name: "board_journey_start",
-      description: "Start a real SI-driven journey from one prompt (Understanding -> Shaping -> Building -> Running).",
+      description:
+        "Start a real SI-driven journey from a prompt or an existing local folder (Understanding -> Shaping -> Building -> Running).",
       inputSchema: {
         type: "object",
         properties: {
           prompt: { type: "string", description: "Plain description of the app to build." },
+          folderPath: { type: "string", description: "Optional absolute path to an existing project folder." },
+          projectId: { type: "string", description: "Optional project id to bind this journey to." },
         },
-        required: ["prompt"],
         additionalProperties: false,
       },
       annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
@@ -494,14 +499,21 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
         const rec =
           input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
         const prompt = typeof rec.prompt === "string" ? rec.prompt.trim() : "";
-        if (!prompt) return { ok: false, error: "prompt is required." };
+        const folderPath = typeof rec.folderPath === "string" ? rec.folderPath.trim() : "";
+        const projectId = typeof rec.projectId === "string" && rec.projectId.trim() ? rec.projectId.trim() : undefined;
+        if (!prompt && !folderPath) return { ok: false, error: "prompt or folderPath is required." };
         if (!bridge.startJourney) return { ok: false, error: "Journey start is not mounted." };
-        const journey = await bridge.startJourney(prompt);
+        const journey = await bridge.startJourney({
+          ...(prompt ? { prompt } : {}),
+          ...(folderPath ? { folderPath } : {}),
+          ...(projectId ? { projectId } : {}),
+        });
         return {
           ok: Boolean(journey),
           stage: journey?.stage ?? "idle",
           statusLine: journey?.statusLine ?? "Could not start journey.",
           journey,
+          journeys: bridge.listJourneys?.() ?? (journey ? [journey] : []),
           availableActions: computeAvailableJourneyActions(journey),
         };
       },
@@ -509,11 +521,20 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
     {
       name: "board_journey_state",
       description:
-        "Read the active journey state, current stage, status line, path, and available next actions. Changes nothing.",
-      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+        "Read the active journey state (or a specific project's journey), current stage, status line, path, all active journeys, and available next actions. Changes nothing.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          projectId: { type: "string", description: "Optional project id to inspect." },
+        },
+        additionalProperties: false,
+      },
       annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
-      execute: async () => {
-        const current = bridge.readJourney?.() ?? null;
+      execute: async (input) => {
+        const rec =
+          input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+        const projectId = typeof rec.projectId === "string" && rec.projectId.trim() ? rec.projectId.trim() : undefined;
+        const current = bridge.readJourney?.(projectId) ?? null;
         return {
           ok: true,
           stage: current?.stage ?? "idle",
@@ -521,19 +542,21 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
           path: current?.path ?? [],
           availableActions: computeAvailableJourneyActions(current),
           journey: current,
+          journeys: bridge.listJourneys?.() ?? (current ? [current] : []),
         };
       },
     },
     {
       name: "board_journey_act",
       description:
-        "Act on the active journey (advance, pause, resume, choose_option, select_candidate, change, rewind, finish, approve, decline, stop). Irreversible approval asks the person first.",
+        "Act on a running journey (focus, advance, pause, resume, choose_option, select_candidate, change, rewind, finish, approve, decline, stop). Irreversible approval asks the person first.",
       inputSchema: {
         type: "object",
         properties: {
           action: {
             type: "string",
             enum: [
+              "focus",
               "advance",
               "pause",
               "resume",
@@ -547,6 +570,7 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
               "stop",
             ],
           },
+          projectId: { type: "string" },
           choiceId: { type: "string" },
           value: { type: "string" },
           candidateId: { type: "string" },
@@ -573,6 +597,7 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
         }
         const journey = await bridge.actJourney({
           action,
+          projectId: typeof rec.projectId === "string" && rec.projectId.trim() ? rec.projectId.trim() : undefined,
           choiceId: typeof rec.choiceId === "string" ? rec.choiceId : undefined,
           value: typeof rec.value === "string" ? rec.value : undefined,
           candidateId: typeof rec.candidateId === "string" ? rec.candidateId : undefined,
@@ -586,6 +611,7 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
           statusLine: journey?.statusLine ?? "Journey stopped.",
           availableActions: computeAvailableJourneyActions(journey),
           journey,
+          journeys: bridge.listJourneys?.() ?? (journey ? [journey] : []),
         };
       },
     },

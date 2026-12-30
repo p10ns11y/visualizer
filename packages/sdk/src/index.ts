@@ -446,6 +446,7 @@ export {
   type JourneyPathStepId,
   type JourneyPlanStep,
   type JourneySiStatus,
+  type JourneySource,
   type JourneyStage,
   type JourneyState,
   type ViewLens,

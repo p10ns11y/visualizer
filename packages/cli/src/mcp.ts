@@ -50,13 +50,18 @@ const ROUTE_DECISION_TOOL = {
 
 const JOURNEY_START_TOOL = {
   name: "journey_start",
-  description: "Start a real SI-driven journey from one prompt (Understanding -> Shaping -> Building -> Running).",
+  description:
+    "Start a real SI-driven journey from a prompt or an existing local folder (Understanding -> Shaping -> Building -> Running).",
   inputSchema: {
     type: "object",
     properties: {
       prompt: { type: "string", description: "Plain description of the app to build." },
+      folderPath: {
+        type: "string",
+        description: "Absolute path to an existing project folder to open in the journey.",
+      },
+      projectId: { type: "string", description: "Optional project id to bind this journey to." },
     },
-    required: ["prompt"],
     additionalProperties: false,
   },
 };
@@ -64,20 +69,27 @@ const JOURNEY_START_TOOL = {
 const JOURNEY_STATE_TOOL = {
   name: "journey_state",
   description:
-    "Read the active journey state, current stage, status line, path, and available next actions. Changes nothing.",
-  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+    "Read the active journey state (or a specific project's journey), current stage, status line, path, all active journeys, and available next actions. Changes nothing.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      projectId: { type: "string", description: "Optional project id to inspect." },
+    },
+    additionalProperties: false,
+  },
 };
 
 const JOURNEY_ACT_TOOL = {
   name: "journey_act",
   description:
-    "Act on the running journey: advance, pause, resume, choose_option, select_candidate, change, rewind, finish, decline, or stop. Approving an irreversible export requires human sign-off in the app.",
+    "Act on a running journey: focus, advance, pause, resume, choose_option, select_candidate, change, rewind, finish, decline, or stop. Approving an irreversible export requires human sign-off in the app.",
   inputSchema: {
     type: "object",
     properties: {
       action: {
         type: "string",
         enum: [
+          "focus",
           "advance",
           "pause",
           "resume",
@@ -91,6 +103,7 @@ const JOURNEY_ACT_TOOL = {
           "stop",
         ],
       },
+      projectId: { type: "string" },
       choiceId: { type: "string" },
       value: { type: "string" },
       candidateId: { type: "string" },
@@ -357,18 +370,27 @@ async function liveCall(bridge: RunnerBridge, state: Snapshot, id: Id, params: R
   if (name === ROUTE_DECISION_TOOL.name) return call(state, id, params);
   if (name === STAGE_LAYOUT_TOOL.name) return callStageLayout(state, id, params);
   if (name === JOURNEY_STATE_TOOL.name) {
-    const reply = await runnerFetch(bridge, "/runner/mcp/journey", { method: "GET" });
+    const args = (params?.arguments ?? {}) as { projectId?: unknown };
+    const projectId = typeof args.projectId === "string" && args.projectId.trim() ? args.projectId.trim() : undefined;
+    const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
+    const reply = await runnerFetch(bridge, `/runner/mcp/journey${query}`, { method: "GET" });
     if (reply.status === 401) return { state, reply: text(id, { ok: false, error: "RUNNER_TOKEN" }, true) };
     if (reply.status !== 200) return { state, reply: text(id, { ok: false, error: "RUNNER_UNAVAILABLE" }, true) };
     return { state, reply: text(id, reply.json) };
   }
   if (name === JOURNEY_START_TOOL.name) {
-    const args = (params?.arguments ?? {}) as { prompt?: unknown };
+    const args = (params?.arguments ?? {}) as { prompt?: unknown; folderPath?: unknown; projectId?: unknown };
     const prompt = typeof args.prompt === "string" ? args.prompt.trim() : "";
-    if (!prompt) return { state, reply: fail(id, INVALID_PARAMS, "prompt is required") };
+    const folderPath = typeof args.folderPath === "string" ? args.folderPath.trim() : "";
+    const projectId = typeof args.projectId === "string" && args.projectId.trim() ? args.projectId.trim() : undefined;
+    if (!prompt && !folderPath) return { state, reply: fail(id, INVALID_PARAMS, "prompt or folderPath is required") };
     const reply = await runnerFetch(bridge, "/runner/mcp/journey/start", {
       method: "POST",
-      body: JSON.stringify({ prompt }),
+      body: JSON.stringify({
+        ...(prompt ? { prompt } : {}),
+        ...(folderPath ? { folderPath } : {}),
+        ...(projectId ? { projectId } : {}),
+      }),
     });
     if (reply.status === 401) return { state, reply: text(id, { ok: false, error: "RUNNER_TOKEN" }, true) };
     if (reply.status !== 200) {

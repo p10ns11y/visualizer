@@ -331,6 +331,14 @@ export class FolderSession {
     this.#onRoot = options.onRoot ?? (() => {});
   }
 
+  get root(): string | undefined {
+    return this.#root;
+  }
+
+  get inspection(): FolderInspection | undefined {
+    return this.#inspection;
+  }
+
   get preview(): PreviewState {
     return this.#preview;
   }

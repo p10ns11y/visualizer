@@ -4,12 +4,15 @@ import {
   type ArchifyLiteSpec,
   type JourneyAvailableAction,
   type JourneyState,
+  type Snapshot,
   type Surface,
 } from "@p10ns11y/sdk";
 
 export type JourneyClientSnapshot = {
   journey: JourneyState | null;
+  journeys: Record<string, JourneyState>;
   surface: Surface | null;
+  surfaces: Record<string, Surface>;
   availableActions: JourneyAvailableAction[];
   loading: boolean;
   error: string;
@@ -18,7 +21,9 @@ export type JourneyClientSnapshot = {
 
 let snapshot: JourneyClientSnapshot = {
   journey: null,
+  journeys: {},
   surface: null,
+  surfaces: {},
   availableActions: computeAvailableJourneyActions(null),
   loading: false,
   error: "",
@@ -43,6 +48,25 @@ function isWorking(journey: JourneyState | null): boolean {
   return journey.si.working || journey.stage === "building";
 }
 
+function mergeJourneysList(
+  existing: Record<string, JourneyState>,
+  list?: JourneyState[],
+  single?: JourneyState | null,
+): Record<string, JourneyState> {
+  const next: Record<string, JourneyState> = list ? {} : { ...existing };
+  if (list) {
+    for (const item of list) {
+      const key = item.projectId ?? item.id;
+      next[key] = item;
+    }
+  }
+  if (single) {
+    const key = single.projectId ?? single.id;
+    next[key] = single;
+  }
+  return next;
+}
+
 function ensureSse() {
   if (sseStarted || typeof window === "undefined" || typeof EventSource === "undefined") return;
   sseStarted = true;
@@ -58,11 +82,19 @@ function ensureSse() {
           typeof frame.value === "object"
         ) {
           const next = frame.value as JourneyState;
+          const key = next.projectId ?? next.id;
+          const nextMap = { ...snapshot.journeys, [key]: next };
+          const curKey = snapshot.journey ? (snapshot.journey.projectId ?? snapshot.journey.id) : null;
+          const matchesActive = !curKey || curKey === key;
+          const active = matchesActive ? next : snapshot.journey;
           setSnapshot({
-            journey: next,
-            availableActions: next.availableActions ?? computeAvailableJourneyActions(next),
-            loading: isWorking(next),
-            error: next.error ?? next.app.error ?? "",
+            journey: active,
+            journeys: nextMap,
+            availableActions: active
+              ? (active.availableActions ?? computeAvailableJourneyActions(active))
+              : snapshot.availableActions,
+            loading: isWorking(active),
+            error: active?.error ?? active?.app.error ?? "",
             revisionTick: snapshot.revisionTick + 1,
           });
         } else if (
@@ -73,7 +105,12 @@ function ensureSse() {
         ) {
           const surf = frame.value as Surface;
           if (typeof surf.surfaceId === "string" && surf.surfaceId.startsWith("journey-")) {
-            setSnapshot({ surface: surf });
+            const nextSurfaces = { ...snapshot.surfaces, [surf.surfaceId]: surf };
+            const activeId = snapshot.journey ? `journey-${snapshot.journey.id}` : null;
+            setSnapshot({
+              surfaces: nextSurfaces,
+              surface: !activeId || activeId === surf.surfaceId ? surf : snapshot.surface,
+            });
           }
         }
       } catch {
@@ -100,18 +137,62 @@ export function getJourneySnapshot(): JourneyClientSnapshot {
   return snapshot;
 }
 
+export function getJourneyForProject(projectId?: string): JourneyState | null {
+  if (projectId && snapshot.journeys[projectId]) {
+    return snapshot.journeys[projectId] ?? null;
+  }
+  if (!projectId) return snapshot.journey;
+  if (snapshot.journey && (!snapshot.journey.projectId || snapshot.journey.projectId === projectId)) {
+    return snapshot.journey;
+  }
+  return null;
+}
+
+export function listJourneysSnapshot(): JourneyState[] {
+  const values = Object.values(snapshot.journeys);
+  if (values.length > 0) return values;
+  return snapshot.journey ? [snapshot.journey] : [];
+}
+
 export function useJourneyState(): JourneyClientSnapshot {
   return useSyncExternalStore(subscribe, getJourneySnapshot, getJourneySnapshot);
 }
 
-async function postJourney<
-  T extends {
-    journey?: JourneyState | null;
-    surface?: Surface | null;
-    availableActions?: JourneyAvailableAction[];
-    error?: string;
-  },
->(path: string, body: unknown): Promise<JourneyState | null> {
+type JourneyResponse = {
+  journey?: JourneyState | null;
+  journeys?: JourneyState[];
+  surface?: Surface | null;
+  availableActions?: JourneyAvailableAction[];
+  error?: string;
+};
+
+function applyResponse(payload: JourneyResponse, fallbackJourney: JourneyState | null): JourneyState | null {
+  const nextJourney = payload.journey !== undefined ? payload.journey : fallbackJourney;
+  const nextJourneys = mergeJourneysList(snapshot.journeys, payload.journeys, nextJourney);
+  const nextSurfaces = { ...snapshot.surfaces };
+  if (payload.surface && typeof payload.surface.surfaceId === "string") {
+    nextSurfaces[payload.surface.surfaceId] = payload.surface;
+  }
+  const nextSurface =
+    payload.surface !== undefined
+      ? payload.surface
+      : nextJourney
+        ? (nextSurfaces[`journey-${nextJourney.id}`] ?? snapshot.surface)
+        : null;
+  setSnapshot({
+    journey: nextJourney,
+    journeys: nextJourneys,
+    availableActions: payload.availableActions ?? computeAvailableJourneyActions(nextJourney),
+    surface: nextSurface,
+    surfaces: nextSurfaces,
+    loading: isWorking(nextJourney),
+    error: nextJourney?.error ?? "",
+    revisionTick: snapshot.revisionTick + 1,
+  });
+  return nextJourney;
+}
+
+async function postJourney(path: string, body: unknown): Promise<JourneyState | null> {
   setSnapshot({ loading: true, error: "" });
   try {
     const res = await fetch(path, {
@@ -119,83 +200,88 @@ async function postJourney<
       headers: { "content-type": "application/json" },
       body: JSON.stringify(body),
     });
-    const payload = (await res.json().catch(() => ({}))) as T;
+    const payload = (await res.json().catch(() => ({}))) as JourneyResponse;
     if (!res.ok) {
       setSnapshot({ loading: false, error: payload.error ?? "Journey request did not finish." });
       return snapshot.journey;
     }
-    const nextJourney = payload.journey !== undefined ? payload.journey : snapshot.journey;
-    setSnapshot({
-      journey: nextJourney,
-      availableActions: payload.availableActions ?? computeAvailableJourneyActions(nextJourney),
-      surface: payload.surface !== undefined ? payload.surface : snapshot.surface,
-      loading: isWorking(nextJourney),
-      error: nextJourney?.error ?? "",
-      revisionTick: snapshot.revisionTick + 1,
-    });
-    return nextJourney;
+    return applyResponse(payload, snapshot.journey);
   } catch {
     setSnapshot({ loading: false, error: "" });
-    return snapshot.journey;
+    return null;
   }
 }
 
-export async function fetchJourney(): Promise<JourneyState | null> {
+export async function fetchJourney(projectId?: string): Promise<JourneyState | null> {
   try {
-    const res = await fetch("/runner/journey");
+    const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
+    const res = await fetch(`/runner/journey${query}`);
     if (!res.ok) return null;
-    const payload = (await res.json()) as {
-      journey?: JourneyState | null;
-      surface?: Surface | null;
-      availableActions?: JourneyAvailableAction[];
-    };
-    const next = payload.journey ?? null;
-    setSnapshot({
-      journey: next,
-      availableActions: payload.availableActions ?? computeAvailableJourneyActions(next),
-      surface: payload.surface ?? null,
-      loading: isWorking(next),
-      error: next?.error ?? "",
-    });
-    return next;
+    const payload = (await res.json()) as JourneyResponse;
+    return applyResponse(payload, null);
   } catch {
     return null;
   }
 }
 
-export function startJourney(prompt: string): Promise<JourneyState | null> {
-  return postJourney("/runner/journey/start", { prompt });
+export function startJourney(prompt: string, opts: { projectId?: string } = {}): Promise<JourneyState | null> {
+  return postJourney("/runner/journey/start", {
+    prompt,
+    ...(opts.projectId ? { projectId: opts.projectId } : {}),
+  });
 }
 
-export function advanceJourney(): Promise<JourneyState | null> {
-  return postJourney("/runner/journey/advance", {});
+export function startFolderJourney(opts: {
+  projectId?: string;
+  useOpenFolder?: boolean;
+  folderPath?: string;
+}): Promise<JourneyState | null> {
+  return postJourney("/runner/journey/start", {
+    ...(opts.useOpenFolder ? { useOpenFolder: true } : {}),
+    ...(opts.folderPath ? { folderPath: opts.folderPath } : {}),
+    ...(opts.projectId ? { projectId: opts.projectId } : {}),
+  });
 }
 
-export function setJourneyPaused(paused: boolean): Promise<JourneyState | null> {
-  return postJourney("/runner/journey/pause", { paused });
+export function focusJourney(projectId: string): Promise<JourneyState | null> {
+  return postJourney("/runner/journey/focus", { projectId });
+}
+
+export function openSessionJourney(projectId: string, boardSnapshot: Snapshot): Promise<JourneyState | null> {
+  return postJourney("/runner/journey/open-session", { projectId, snapshot: boardSnapshot });
+}
+
+export function advanceJourney(projectId?: string): Promise<JourneyState | null> {
+  return postJourney("/runner/journey/advance", projectId ? { projectId } : {});
+}
+
+export function setJourneyPaused(paused: boolean, projectId?: string): Promise<JourneyState | null> {
+  return postJourney("/runner/journey/pause", { paused, ...(projectId ? { projectId } : {}) });
 }
 
 export function resolveJourneyChoice(
   choiceId: string,
   value: string,
   by: "human" | "agent" = "human",
+  projectId?: string,
 ): Promise<JourneyState | null> {
-  return postJourney("/runner/journey/choice", { choiceId, value, by });
+  return postJourney("/runner/journey/choice", { choiceId, value, by, ...(projectId ? { projectId } : {}) });
 }
 
-export function selectJourneyCandidate(candidateId: string): Promise<JourneyState | null> {
-  return postJourney("/runner/journey/candidate", { candidateId });
+export function selectJourneyCandidate(candidateId: string, projectId?: string): Promise<JourneyState | null> {
+  return postJourney("/runner/journey/candidate", { candidateId, ...(projectId ? { projectId } : {}) });
 }
 
 export function mutateJourney(patch: {
   promptEdit?: string;
   architecture?: ArchifyLiteSpec;
+  projectId?: string;
 }): Promise<JourneyState | null> {
   return postJourney("/runner/journey/mutate", patch);
 }
 
-export function rewindJourney(decisionId: string): Promise<JourneyState | null> {
-  return postJourney("/runner/journey/rewind", { decisionId });
+export function rewindJourney(decisionId: string, projectId?: string): Promise<JourneyState | null> {
+  return postJourney("/runner/journey/rewind", { decisionId, ...(projectId ? { projectId } : {}) });
 }
 
 export function finishJourney(input?: {
@@ -203,17 +289,28 @@ export function finishJourney(input?: {
   detail?: string;
   command?: string;
   scope?: "sandbox" | "outside";
+  projectId?: string;
 }): Promise<JourneyState | null> {
   return postJourney("/runner/journey/finish", input ?? {});
 }
 
-export function decideJourneyApproval(approvalId: string, allow: boolean): Promise<JourneyState | null> {
-  return postJourney("/runner/journey/approval/decide", { approvalId, allow });
+export function decideJourneyApproval(
+  approvalId: string,
+  allow: boolean,
+  projectId?: string,
+): Promise<JourneyState | null> {
+  return postJourney("/runner/journey/approval/decide", {
+    approvalId,
+    allow,
+    ...(projectId ? { projectId } : {}),
+  });
 }
 
 export function actOnJourney(input: {
   action: string;
+  projectId?: string;
   prompt?: string;
+  folderPath?: string;
   choiceId?: string;
   value?: string;
   candidateId?: string;
@@ -224,15 +321,24 @@ export function actOnJourney(input: {
   return postJourney("/runner/journey/act", input);
 }
 
-export async function stopJourney(): Promise<JourneyState | null> {
+export async function stopJourney(projectId?: string): Promise<JourneyState | null> {
+  const nextJourneys = { ...snapshot.journeys };
+  if (projectId) {
+    delete nextJourneys[projectId];
+  } else if (snapshot.journey) {
+    delete nextJourneys[snapshot.journey.projectId ?? snapshot.journey.id];
+  }
+  const activeKey = snapshot.journey ? (snapshot.journey.projectId ?? snapshot.journey.id) : null;
+  const clearingActive = !projectId || activeKey === projectId;
   setSnapshot({
-    journey: null,
-    surface: null,
-    availableActions: computeAvailableJourneyActions(null),
+    journey: clearingActive ? null : snapshot.journey,
+    journeys: nextJourneys,
+    surface: clearingActive ? null : snapshot.surface,
+    availableActions: clearingActive ? computeAvailableJourneyActions(null) : snapshot.availableActions,
     loading: false,
     error: "",
   });
-  return postJourney("/runner/journey/stop", {});
+  return postJourney("/runner/journey/stop", projectId ? { projectId } : {});
 }
 
 export async function dispatchJourneyA2UiAction(
@@ -248,28 +354,19 @@ export async function dispatchJourneyA2UiAction(
         action: { event: { name: action.name, context: action.context } },
       }),
     });
-    const payload = (await res.json().catch(() => ({}))) as {
-      journey?: JourneyState;
-      surface?: Surface | null;
-    };
+    const payload = (await res.json().catch(() => ({}))) as JourneyResponse;
     if (res.ok && payload.journey) {
-      setSnapshot({
-        journey: payload.journey,
-        availableActions: payload.journey.availableActions ?? computeAvailableJourneyActions(payload.journey),
-        surface: payload.surface !== undefined ? payload.surface : snapshot.surface,
-        loading: isWorking(payload.journey),
-        error: payload.journey.error ?? "",
-        revisionTick: snapshot.revisionTick + 1,
-      });
+      applyResponse(payload, snapshot.journey);
     }
   } catch {
     // ignore network failure when runner is offline
   }
 }
 
-export async function fetchJourneyArtifact(name: string): Promise<string | null> {
+export async function fetchJourneyArtifact(name: string, projectId?: string): Promise<string | null> {
   try {
-    const res = await fetch(`/runner/journey/artifacts/${encodeURIComponent(name)}`);
+    const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
+    const res = await fetch(`/runner/journey/artifacts/${encodeURIComponent(name)}${query}`);
     if (!res.ok) return null;
     return await res.text();
   } catch {
@@ -280,7 +377,9 @@ export async function fetchJourneyArtifact(name: string): Promise<string | null>
 export function resetJourneyClientForTest() {
   snapshot = {
     journey: null,
+    journeys: {},
     surface: null,
+    surfaces: {},
     availableActions: computeAvailableJourneyActions(null),
     loading: false,
     error: "",

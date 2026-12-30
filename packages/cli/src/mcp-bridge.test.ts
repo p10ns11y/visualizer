@@ -61,13 +61,38 @@ test("live MCP mutating calls file pending agent proposals and keep local snapsh
   const stateTurn = await mcpLineLive(bridge, start, rpc(3, "journey_state", {}));
   const statePayload = JSON.parse(
     ((stateTurn.reply?.result as { content?: { text?: string }[] })?.content?.[0]?.text ?? "{}") as string,
-  ) as { ok?: boolean; stage?: string; availableActions?: Array<{ action: string }> };
+  ) as { ok?: boolean; stage?: string; journeys?: unknown[]; availableActions?: Array<{ action: string }> };
   assert.equal(statePayload.ok, true);
   assert.equal(statePayload.stage, "idle");
+  assert.ok(Array.isArray(statePayload.journeys));
   assert.equal(statePayload.availableActions?.[0]?.action, "start");
 
   const approveTurn = await mcpLineLive(bridge, start, rpc(4, "journey_act", { action: "approve" }));
   assert.match(JSON.stringify(approveTurn.reply), /CONFIRM_HUMAN_ONLY/);
+
+  // Opening a saved older session enters the staged journey flow, and clearing browser session keeps it alive in the runner.
+  const openRes = await fetch(`http://127.0.0.1:${port}/runner/journey/open-session`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      projectId: "saved-old-1",
+      snapshot: { ...emptySnapshot(), type: "webApp", text: "Older saved board session" },
+    }),
+  });
+  assert.equal(openRes.status, 200);
+  const clearSessionRes = await fetch(`http://127.0.0.1:${port}/runner/workspace/session`, {
+    method: "PUT",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ currentId: null, snapshot: null }),
+  });
+  assert.equal(clearSessionRes.status, 200);
+  const afterLeaveTurn = await mcpLineLive(bridge, start, rpc(5, "journey_state", { projectId: "saved-old-1" }));
+  const afterLeave = JSON.parse(
+    ((afterLeaveTurn.reply?.result as { content?: { text?: string }[] })?.content?.[0]?.text ?? "{}") as string,
+  ) as { ok?: boolean; stage?: string; journey?: { projectId?: string } };
+  assert.equal(afterLeave.ok, true);
+  assert.equal(afterLeave.stage, "understanding");
+  assert.equal(afterLeave.journey?.projectId, "saved-old-1");
 
   await routes.close();
   await new Promise((resolve) => server.close(resolve));
