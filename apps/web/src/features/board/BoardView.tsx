@@ -25,6 +25,7 @@ import { ElyxCanvas } from "./ElyxCanvas";
 import { ProjectsSidebar } from "./ProjectsSidebar";
 import type { BoardState } from "./index";
 import { QuestionsSidebar } from "./QuestionsSidebar";
+import { StageSlot } from "@/features/stage/StageSlot";
 
 const pruneFiles = (s: S.Snapshot): S.Snapshot => {
   const used = new Set(s.items.flatMap((i) => (i.kind === "image" && i.file ? [i.file] : [])));
@@ -331,6 +332,7 @@ export function BoardView({
             )}
           </div>
         </div>
+        <StageSlot stage={state.flow} openDrawers={0} />
         <BoardDock board={board} studio={false} onAdvance={startFlow.advanceIdea} />
       </>
     );
@@ -851,6 +853,7 @@ export function BoardView({
           </>
         ) : null}
       </div>
+      <StageSlot stage={state.flow} openDrawers={(sidebarOpen ? 1 : 0) + (projectsOpen ? 1 : 0)} hidden={zen || full} />
       {!zen ? <BoardDock board={board} studio={false} onAdvance={startFlow.advanceIdea} /> : null}
     </>
   );
