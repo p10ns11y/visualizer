@@ -255,16 +255,22 @@ for (const [w, h] of VIEWPORTS) {
   const typeCard = page.getByRole("radio", { name: /Web app/ }).first();
   const questions = page.locator('aside[aria-label="Questions"]');
   let clicks = 1;
+  const companionTab = page.getByRole("button", { name: "Questions", exact: true });
   const which = await Promise.race([
     questions.waitFor({ timeout: 15_000 }).then(() => "questions"),
     typeCard.waitFor({ timeout: 15_000 }).then(() => "pick"),
+    // The narrow companion has a Questions tab; on desktop the bar's Questions toggle must not be raced.
+    ...(w < 720 ? [companionTab.waitFor({ timeout: 15_000 }).then(() => "board")] : []),
   ]).catch(() => "none");
   if (which === "pick") {
     await typeCard.click();
     clicks += 1;
-    await questions.waitFor({ timeout: 4_000 }).catch(() => undefined);
+    await Promise.race([
+      questions.waitFor({ timeout: 4_000 }),
+      ...(w < 720 ? [companionTab.waitFor({ timeout: 4_000 })] : []),
+    ]).catch(() => undefined);
   }
-  if (!(await questions.isVisible().catch(() => false))) {
+  if (w < 720 && !(await questions.isVisible().catch(() => false))) {
     const tab = page.getByRole("button", { name: "Questions", exact: true });
     if (await tab.isVisible().catch(() => false)) {
       await tab.click();
