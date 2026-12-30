@@ -98,6 +98,8 @@
  * (bg-gem-wash, text-phase); the hex values live here and nowhere else.
  */
   :root {
+    --shell-header-h: 36px;
+    --shell-dock-h: 98px;
     --paper: #f3ede4;
     --background: var(--paper);
     --foreground: #1f1b16;
@@ -1847,6 +1849,30 @@
   }
   .shell-header {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    min-height: var(--shell-header-h);
+  }
+  [data-name="board-dock"] {
+    min-height: var(--shell-dock-h);
+    flex-shrink: 0;
+  }
+  html[data-confirm-open] [data-overlay-drawer],
+  html[data-confirm-open] .sidebar-drawer,
+  html[data-confirm-open] [data-name="board-dock"],
+  html[data-confirm-open] [data-surface-profile="mobile-companion"],
+  html[data-confirm-open] header.shell-header {
+    visibility: hidden;
+    pointer-events: none;
+  }
+  @media (max-width: 767px) {
+    :root {
+      --shell-header-h: 44px;
+      --shell-dock-h: 116px;
+    }
+  }
+  @media (max-width: 389px) {
+    :root {
+      --shell-dock-h: 112px;
+    }
   }
   @media (max-width: 359px) {
     .shell-header {

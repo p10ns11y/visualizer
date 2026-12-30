@@ -28,7 +28,7 @@ function AlertDialogBackdrop({
 }: React.ComponentProps<typeof AlertDialogPrimitive.AlertDialogBackdrop>) {
   return (
     <AlertDialogPrimitive.AlertDialogBackdrop
-      className={cn("fixed inset-0 z-50 bg-foreground/20", className)}
+      className={cn("fixed inset-0 z-[60] bg-foreground/20", className)}
       {...props}
     />
   )
@@ -41,7 +41,7 @@ function AlertDialogContent({
   return (
     <AlertDialogPrimitive.AlertDialogContent
       className={cn(
-        "fixed inset-0 z-50 m-auto grid h-fit max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] gap-4 overflow-y-auto rounded-xl border-0 bg-popover p-4 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none",
+        "fixed inset-0 z-[70] m-auto grid h-fit max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)] gap-4 overflow-y-auto rounded-xl border-0 bg-popover p-4 text-sm text-popover-foreground shadow-lg ring-1 ring-foreground/10 outline-none",
         className
       )}
       {...props}

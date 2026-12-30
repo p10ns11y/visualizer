@@ -560,17 +560,7 @@ export function BoardDock({
         role="status"
         data-slot="dock-status"
       >
-        {confirmOpen ? <span className="sr-only">{status}</span> : status}
-        {agentAsk ? (
-          <span
-            data-gem="peridot"
-            className="gem-halo inline-flex flex-wrap items-center gap-2 rounded-xl border border-gem/50 bg-gem-wash/75 px-3 py-1.5 text-foreground"
-            data-name="agent-ask"
-          >
-            <span className="size-2 shrink-0 rounded-full bg-gem" aria-hidden="true" />
-            <span>{agentAsk.sentence}</span>
-          </span>
-        ) : null}
+        {confirmOpen ? <span className="sr-only">{agentAsk?.sentence ?? status}</span> : status}
         {undo ? (
           <Button
             ref={undoRef}

@@ -42,7 +42,8 @@
       "priority": 100,
       "kind": "static",
       "width": 0,
-      "height": 36
+      "height": 36,
+      "heightMobile": 44
     },
     {
       "id": "canvas",
@@ -60,7 +61,9 @@
       "priority": 80,
       "kind": "static",
       "width": 0,
-      "height": 56
+      "height": 98,
+      "heightMobile": 116,
+      "heightNarrow": 112
     },
     {
       "id": "review",
