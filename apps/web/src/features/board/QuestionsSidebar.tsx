@@ -461,7 +461,7 @@ export function QuestionsSidebar({
           <Button
             {...lcv("handoff", "reviewing", "handedOff")}
             data-agent-confirm="Hands off this specification to build the app"
-            onClick={() => commit(S.applyPredictedHandoff(state))}
+            onClick={() => commit(S.applyFlow(state, "HANDOFF"))}
           >
             Hand off
           </Button>

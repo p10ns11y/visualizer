@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { applyPick, applyPredictedHandoff } from "./apply";
-import { applyOp, parseOp } from "./ops";
+import { applyPick } from "./apply";
+import { applyOp, needsConfirm, parseOp } from "./ops";
 import { openIds } from "./phase";
 import { predictionsOf, unknownsOf } from "./predict";
 import { emptySnapshot } from "./types";
 
 describe("predicted defaults", () => {
-  it("fills answers after a human pick so waiting is optional", () => {
+  it("prefills answers after a human pick so the person can override them", () => {
     const picked = applyPick(emptySnapshot(), "website", "human").state;
     expect(picked.answers.who?.choice).toBe("public");
     expect(picked.predicted).toEqual(expect.arrayContaining(["who", "hold", "reach"]));
@@ -16,18 +16,18 @@ describe("predicted defaults", () => {
   it("marks a missing type as an explicit unknown that may block", () => {
     const unknowns = unknownsOf(emptySnapshot());
     expect(unknowns.some((item) => item.id === "type")).toBe(true);
-    const blocked = applyPredictedHandoff(emptySnapshot());
-    expect(blocked.blocking).toBe(true);
-    expect(blocked.unknowns.length).toBeGreaterThan(0);
-    expect(blocked.state.flow).toBe("composing");
+    expect(applyPick(emptySnapshot(), "website", "human").state.type).toBe("website");
   });
 
-  it("hands off a typed board without a confirm wait", () => {
-    const picked = applyPick({ ...emptySnapshot(), text: "bakery" }, "website", "human").state;
-    const handed = applyPredictedHandoff(picked);
-    expect(handed.error).toBeUndefined();
-    expect(handed.blocking).toBe(false);
-    expect(handed.state.flow).toBe("handedOff");
+  it("keeps hand-off behind a person confirmation", () => {
+    const parsed = parseOp("hand_off", {});
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    expect(needsConfirm(parsed.call)).toBe(true);
+    const confirm = parseOp("confirm", { card: "type" });
+    expect(confirm.ok).toBe(true);
+    if (!confirm.ok) return;
+    expect(needsConfirm(confirm.call)).toBe(true);
   });
 
   it("lets a person override a predicted answer", () => {

@@ -57,6 +57,20 @@ export function BoardView({
     }
   }, [board.designFace, board.previewPath]);
   useEffect(() => onAgentReveal(() => setMobileTab("agent")), []);
+  useEffect(() => {
+    if (shell.role !== "mobile" || !S.isStageId(state.flow)) return;
+    const table =
+      document.documentElement.dataset.stageLayout === "missing"
+        ? { solver: "gecode", solverId: "", solverVersion: "", minizinc: "", rows: [] }
+        : undefined;
+    const allowed = new Set(S.STAGE_REQUIRED[state.flow]);
+    const slot = S.mountPlan(state.flow, window.innerWidth, table, window.innerHeight).dynamic.find((item) =>
+      allowed.has(item.id),
+    )?.id;
+    if (slot === "review" || slot === "handoff") {
+      setMobileTab((tab) => (tab === "preview" ? tab : "questions"));
+    }
+  }, [shell.role, state.flow]);
   const [[ink, paper], setCanvasPalette] = useState<[string, string]>(["", ""]);
   const askRemove = useMemo(() => UI.createConfirm(), []);
   const drafts = useSyncExternalStore(subscribeDrafts, listDrafts, listDrafts);
@@ -332,7 +346,7 @@ export function BoardView({
             )}
           </div>
         </div>
-        <StageSlot stage={state.flow} openDrawers={0} />
+        <StageSlot stage={state.flow} openDrawers={0} hidden />
         <BoardDock board={board} studio={false} onAdvance={startFlow.advanceIdea} />
       </div>
     );

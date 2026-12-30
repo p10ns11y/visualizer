@@ -4,7 +4,7 @@ import { gapById, isAppType, isQuestionId, questionChoice, type QuestionId } fro
 import { canonical, exportHandoff, skeletonHtml, type HandoffExtras } from "./handoff";
 import { commitBoard, sendBoard, type MachineEvent } from "./machine";
 import { openIds } from "./phase";
-import { predictionsOf, unknownsOf, type Prediction } from "./predict";
+import { predictionsOf } from "./predict";
 import { emptySnapshot, type Actor, type SheetItem, type Snapshot } from "./types";
 
 const TEXT_LIMIT = 4000;
@@ -133,49 +133,6 @@ export function applyPredicted(state: Snapshot): ApplyResult {
     ]),
   ];
   return { state: predicted.length ? { ...next, predicted } : next };
-}
-
-export function applyPredictedHandoff(state: Snapshot): ApplyResult & {
-  predicted: Prediction[];
-  unknowns: { id: string; reason: string }[];
-  blocking: boolean;
-} {
-  const unknowns = unknownsOf(state);
-  if (unknowns.length) {
-    return { state, error: unknowns[0]?.reason, predicted: [], unknowns, blocking: true };
-  }
-  const filled = applyPredicted(state);
-  if (filled.error) {
-    return { ...filled, predicted: predictionsOf(state), unknowns: [], blocking: true };
-  }
-  let next = filled.state;
-  if (next.flow === "composing") {
-    const reviewed = applyFlow(next, "REVIEW");
-    if (reviewed.error || reviewed.state === next) {
-      return {
-        state: next,
-        error: "Pick a type before review.",
-        predicted: predictionsOf(state),
-        unknowns: openIds(next).map((id) => ({ id, reason: `${id} is still open.` })),
-        blocking: true,
-      };
-    }
-    next = reviewed.state;
-  }
-  if (next.flow === "reviewing") {
-    const handed = applyFlow(next, "HANDOFF");
-    if (handed.error || handed.state === next) {
-      return {
-        state: next,
-        error: "Review first, then hand off.",
-        predicted: predictionsOf(state),
-        unknowns: [],
-        blocking: true,
-      };
-    }
-    next = handed.state;
-  }
-  return { state: next, predicted: predictionsOf(state), unknowns: [], blocking: false };
 }
 
 export function applyUnpick(state: Snapshot): ApplyResult {

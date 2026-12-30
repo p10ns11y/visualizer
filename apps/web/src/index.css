@@ -1870,20 +1870,26 @@
     grid-template-rows: minmax(0, 1fr) auto;
   }
   .shell-body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    height: 100%;
     min-height: 0;
     min-width: 0;
   }
   .shell-board {
     display: grid;
+    flex: 1 1 auto;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr) auto auto;
+    height: 100%;
     min-height: 0;
     min-width: 0;
     overflow: hidden;
     gap: var(--shell-gap);
   }
   .shell-stage-slot {
-    min-height: 7.5rem;
+    min-height: 2.5rem;
     min-width: 0;
     overflow: auto;
   }
@@ -1913,7 +1919,9 @@
     }
   }
   :root:has([role="alertdialog"]) [aria-label="Local agent"],
-  :root:has([role="alertdialog"]) [data-slot="agent-scroll"] {
+  :root:has([role="alertdialog"]) [data-lcv="runner"],
+  :root:has([role="alertdialog"]) [data-slot="agent-scroll"],
+  :root:has([role="alertdialog"]) [aria-label="Questions"] {
     visibility: hidden;
     pointer-events: none;
   }

@@ -104,7 +104,7 @@ describe("handoff", () => {
     });
   });
 
-  it("fills a predicted auth default so a pick can hand off without waiting", () => {
+  it("fills a predicted auth default after a human pick", () => {
     const result = runPrompt({
       text: "a bakery order web app",
       pick: "webApp",

@@ -87,7 +87,7 @@ describe("board tools for WebMCP", () => {
     ];
     expect(required.every((name) => names.includes(name))).toBe(true);
     const handOff = tool(boardTools(bridge(picked()).b), "board_hand_off");
-    expect(handOff.annotations.consequentialHint).toBe(false);
+    expect(handOff.annotations.consequentialHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_confirm").annotations.consequentialHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_handoff").annotations.readOnlyHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_stage_layout").annotations.readOnlyHint).toBe(true);
@@ -266,15 +266,20 @@ describe("board tools for WebMCP", () => {
     });
     expect(no.asked).toHaveLength(1);
 
+    await tool(boardTools(no.b), "board_review").execute({});
+    const reviewing = no.now();
+    expect(await tool(boardTools(no.b), "board_hand_off").execute({})).toEqual({
+      ok: false,
+      error: "The person said no.",
+    });
+    expect(no.asked).toHaveLength(2);
+    expect(no.now()).toBe(reviewing);
+
     const yes = bridge(picked(), true);
-    const started = Date.now();
-    expect(await tool(boardTools(yes.b), "board_hand_off").execute({})).toMatchObject({ ok: true, blocking: false });
-    expect(Date.now() - started).toBeLessThan(1500);
-    expect(yes.asked).toEqual([]);
+    await tool(boardTools(yes.b), "board_review").execute({});
+    expect(await tool(boardTools(yes.b), "board_hand_off").execute({})).toMatchObject({ ok: true });
+    expect(yes.asked.length).toBeGreaterThan(0);
     expect(yes.now().flow).toBe("handedOff");
-    const readStarted = Date.now();
-    expect(await tool(boardTools(yes.b), "board_handoff").execute({})).toMatchObject({ open: [] });
-    expect(Date.now() - readStarted).toBeLessThan(1500);
   });
 });
 
@@ -295,8 +300,9 @@ describe("WebMCP in the app", () => {
     Reflect.deleteProperty(navigator, "modelContext");
   });
 
-  it("registers the board tools, shows what the agent did, and hands off without waiting", async () => {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(picked()));
+  it("registers the board tools, shows what the agent did, and waits for the person to confirm hand-off", async () => {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ ...picked(), flow: "reviewing" }));
+    const user = userEvent.setup();
     render(<App />);
     await waitFor(() => expect(registered.some((t) => t.name === "board_sheet_add")).toBe(true));
     const run = (name: string, input: unknown = {}) => tool(registered, name).execute(input);
@@ -305,9 +311,14 @@ describe("WebMCP in the app", () => {
     expect(await screen.findByText("Browser agent: Note added to App: Totals at the top.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
 
-    const started = Date.now();
-    expect(await act(() => run("board_hand_off"))).toMatchObject({ ok: true, blocking: false });
-    expect(Date.now() - started).toBeLessThan(1500);
+    let reply: Promise<unknown> = Promise.resolve();
+    act(() => {
+      reply = run("board_hand_off");
+    });
+    await waitFor(() => expect(screen.getByText(/A browser agent asks to:/)).toBeTruthy());
+    expect(storedSnapshot().flow).toBe("reviewing");
+    await user.click(await screen.findByRole("button", { name: "Yes", hidden: true }));
+    expect(await reply).toMatchObject({ ok: true });
     expect(storedSnapshot().flow).toBe("handedOff");
   });
 
@@ -381,7 +392,7 @@ describe("WebMCP in the app", () => {
     await act(() => run("board_review"));
     expect(storedSnapshot().flow).toBe("reviewing");
 
-    expect(await act(() => run("board_hand_off"))).toMatchObject({ ok: true, blocking: false });
+    expect(await askAndClick("board_hand_off", {}, "Yes")).toMatchObject({ ok: true });
     expect(storedSnapshot().flow).toBe("handedOff");
 
     const done = (await run("board_handoff")) as { handoff: Handoff; open: string[] };
@@ -450,7 +461,7 @@ describe("WebMCP in the app", () => {
     await act(() => run("board_decide", { card: "auth", choice: "email" }));
     await confirmTool("board_confirm", { card: "auth" });
     await act(() => run("board_review"));
-    await act(() => run("board_hand_off"));
+    await confirmTool("board_hand_off", {});
 
     const webmcpHandoff = ((await run("board_handoff")) as { handoff: Handoff }).handoff;
     expect(webmcpHandoff.text).toBe("a team inbox saas");

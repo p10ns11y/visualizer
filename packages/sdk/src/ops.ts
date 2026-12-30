@@ -7,7 +7,6 @@ import {
   applyDecide,
   applyFlow,
   applyPick,
-  applyPredictedHandoff,
   applyPrompt,
   type ApplyResult,
 } from "./apply";
@@ -143,8 +142,8 @@ export const OPS = {
   hand_off: op({
     summary: "Hand off the reviewed spec.",
     input: z.object({}),
-    needsConfirm: false,
-    apply: (state) => applyPredictedHandoff(state),
+    needsConfirm: true,
+    apply: (state) => flow(state, "HANDOFF", "Review first, then hand off."),
     said: () => "Handed off.",
   }),
   reset: op({

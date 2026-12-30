@@ -56,10 +56,9 @@ test("a note on a sheet that does not exist is refused", () => {
   assert.deepEqual(turn.state.items, []);
 });
 
-test("an agent cannot start over or confirm on its own, and hand-off without a type is an explicit unknown", () => {
+test("an agent cannot hand off, start over, or confirm on its own", () => {
   const handOff = mcpLine(emptySnapshot(), rpc(5, "tools/call", { name: "hand_off", arguments: {} }));
-  assert.match(JSON.stringify(handOff.reply), /unknown|type/i);
-  assert.doesNotMatch(JSON.stringify(handOff.reply), /CONFIRM_HUMAN_ONLY/);
+  assert.match(JSON.stringify(handOff.reply), /CONFIRM_HUMAN_ONLY/);
 
   const suggested = mcpLine(emptySnapshot(), rpc(6, "tools/call", { name: "pick", arguments: { appType: "webApp" } }));
   const confirm = mcpLine(suggested.state, rpc(7, "tools/call", { name: "confirm", arguments: { card: "type" } }));

@@ -34,17 +34,19 @@ Each solve passes MiniZinc `--time-limit` and the host kills the solver process 
 
 ## Invariants
 
-| Invariant             | Where it is enforced                                                                                  |
-| --------------------- | ----------------------------------------------------------------------------------------------------- |
-| Fit                   | MiniZinc constraints in `scripts/stage-layout.mzn`; property test `every row fits the viewport`       |
-| No overlap            | Linear integer constraints in the model; property test `mounted components do not overlap`            |
-| Dynamic cap           | Model constraint `dyn_cap`; property test `dynamic cap holds and required components mount`           |
-| Static slot stability | Model constraints on static slots; property test `static components keep the same slot across stages` |
-| Solver pin            | `scripts/minizinc-wasm.mjs` and `pnpm check:stage-layout`                                             |
-| Pumpkin subset        | `scripts/scan-stage-layout-mzn.mjs`                                                                   |
-| Solve timeout         | `--time-limit` plus a wall-clock kill in `scripts/minizinc-wasm.mjs`                                  |
-| Manifest ids          | `validateManifest` in `scripts/gen-stage-layout.mjs`                                                  |
-| Table proof           | `scripts/prove-stage-layout.mjs` requires exactly the stage × viewport rows from the manifest         |
-| CSS fit fallback      | `scripts/check-css-fit.mjs` and `apps/web/ui-check/css-fit.spec.ts`                                   |
-| Predicted hand-off    | `applyPredictedHandoff`; WebMCP and MCP return within 1500 ms without a confirm wait                  |
-| WebMCP tool list      | `apps/web/src/webmcp.test.tsx` asserts the required `board_*` names stay registered                   |
+| Invariant             | Where it is enforced                                                                                                |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Fit                   | MiniZinc constraints in `scripts/stage-layout.mzn`; property test `every row fits the viewport`                     |
+| No overlap            | Linear integer constraints in the model; property test `mounted components do not overlap`                          |
+| Dynamic cap           | Model constraint `dyn_cap`; property test `dynamic cap holds and required components mount`                         |
+| Static slot stability | Model constraints on static slots; property test `static components keep the same slot across stages`               |
+| Solver pin            | `scripts/minizinc-wasm.mjs` and `pnpm check:stage-layout`                                                           |
+| Pumpkin subset        | `scripts/scan-stage-layout-mzn.mjs`                                                                                 |
+| Solve timeout         | `--time-limit` plus a wall-clock kill in `scripts/minizinc-wasm.mjs`                                                |
+| Manifest ids          | `validateManifest` in `scripts/gen-stage-layout.mjs`                                                                |
+| Table proof           | `scripts/prove-stage-layout.mjs` requires exactly the stage × viewport rows from the manifest                       |
+| CSS fit fallback      | `scripts/check-css-fit.mjs` and `apps/web/ui-check/css-fit.spec.ts`                                                 |
+| Person confirm        | `needsConfirm` on `hand_off`, `confirm`, `reset`, and `items_delete`; WebMCP asks, MCP returns `CONFIRM_HUMAN_ONLY` |
+| Predicted answers     | `applyPredicted` prefills after a human pick; `predict.test.ts` proves a person can override a choice               |
+| Confirm layout        | Confirm is an overlay; `css-fit.spec.ts` asserts no chrome shift and no interactive overlap at 320 and 360          |
+| WebMCP tool list      | `apps/web/src/webmcp.test.tsx` asserts the required `board_*` names stay registered                                 |
