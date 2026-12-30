@@ -48,6 +48,7 @@ jobs:
           cache: pnpm
       - run: npm install --global @elyx-design/cli@1.0.3
       - run: pnpm install --frozen-lockfile
+      - run: pnpm check:stage-layout
       - run: pnpm check:skills
       - run: pnpm check:oss-boundary
       - run: node --test scripts/repo-rules.test.mjs

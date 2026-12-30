@@ -4,7 +4,7 @@ Commands that check formatting, builds, Elyx fixtures, UI geometry, and Mermaid 
 
 ```bash
 pnpm check:ui-architecture # CSS cascade layering, shadcn primitive boundary, zero raw controls/hex in every apps/web/src folder, ui-sdk agent and WebMCP wiring mounted
-pnpm check                 # UI architecture guard, Oxfmt, Oxlint, typecheck, Vitest, MBT, and formal machine checks
+pnpm check                 # UI architecture guard, Oxfmt, Oxlint, typecheck, Vitest, MBT, formal machine checks, and stage-layout drift
 pnpm build                 # production web + CLI builds
 pnpm preflight             # Elyx CLI, worked-example screens, and preview assets
 pnpm test:parity           # `pnpm start` and `pnpm dev` serve the same six examples
@@ -15,6 +15,8 @@ pnpm docs:mermaid          # parse every Mermaid diagram in README.md and docs/
 pnpm test:e2e              # Playwright journey plus the WebMCP tool registration check in real Chromium
 pnpm review:ref [ref]      # serve one ref on a free port with a fresh temporary VISUALIZER_DATA_DIR
 pnpm verify:layout         # public DOM layout checks on apps/web/dist, plus optional private layout-prover proof
+pnpm gen:stage-layout      # regenerate stage-layout.json with MiniZinc WASM and --solver gecode
+pnpm check:stage-layout    # drift check, Gecode pin, Pumpkin subset scan, and table property tests
 ```
 
 `apps/web/src/shell/geometry-kernel.ts` interval-proves AppShell RoleContract geometry (`INV-048`), locks zero Jacobian shift on static must-show controls (`INV-049`), and backs the Playwright 1 px DOM parity suite (`INV-050`). Unit, BDD, and property checks live in `apps/web/src/shell/geometry-kernel.test.ts`.

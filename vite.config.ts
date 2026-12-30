@@ -9,6 +9,7 @@ export default defineConfig({
       "packages/sdk/catalog.json",
       "apps/web/src/components/ui/**",
       "apps/web/src/features/board/data/**",
+      "scripts/vendor/**",
     ],
   },
   lint: {

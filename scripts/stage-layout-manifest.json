@@ -1,0 +1,111 @@
+{
+  "source": {
+    "uiCatalog": "apps/web/src/ui/index.ts",
+    "boardMachine": "packages/sdk/src/machine.ts",
+    "workspaceUiMachine": "apps/web/src/features/board/workspaceUiMachine.ts",
+    "capabilities": "packages/sdk/src/capabilities.ts"
+  },
+  "viewports": [
+    { "width": 1280, "height": 800 },
+    { "width": 1024, "height": 768 },
+    { "width": 390, "height": 844 },
+    { "width": 360, "height": 800 },
+    { "width": 320, "height": 568 }
+  ],
+  "dynamicCap": {
+    "desktop": 1,
+    "tablet": 1,
+    "mobile": 1
+  },
+  "stages": [
+    {
+      "id": "composing",
+      "machine": "boardMachine",
+      "required": ["header", "canvas", "prompt"]
+    },
+    {
+      "id": "reviewing",
+      "machine": "boardMachine",
+      "required": ["header", "canvas", "review"]
+    },
+    {
+      "id": "handedOff",
+      "machine": "boardMachine",
+      "required": ["header", "canvas", "handoff"]
+    }
+  ],
+  "components": [
+    {
+      "id": "header",
+      "ui": ["Button", "Badge"],
+      "sizeClass": "bar",
+      "priority": 100,
+      "kind": "static",
+      "width": 0,
+      "height": 36
+    },
+    {
+      "id": "canvas",
+      "ui": ["ViewShell"],
+      "sizeClass": "canvas",
+      "priority": 90,
+      "kind": "static",
+      "width": 0,
+      "height": 0
+    },
+    {
+      "id": "prompt",
+      "ui": ["TokenInput", "TriggerMenu"],
+      "sizeClass": "dock",
+      "priority": 80,
+      "kind": "static",
+      "width": 0,
+      "height": 56
+    },
+    {
+      "id": "review",
+      "ui": ["Card", "Button"],
+      "sizeClass": "panel",
+      "priority": 70,
+      "kind": "dynamic",
+      "width": 320,
+      "height": 240
+    },
+    {
+      "id": "handoff",
+      "ui": ["Button", "Dialog"],
+      "sizeClass": "panel",
+      "priority": 70,
+      "kind": "dynamic",
+      "width": 320,
+      "height": 200
+    },
+    {
+      "id": "questions",
+      "ui": ["Sheet", "Button"],
+      "sizeClass": "drawer",
+      "priority": 40,
+      "kind": "dynamic",
+      "width": 320,
+      "height": 0
+    },
+    {
+      "id": "agent",
+      "ui": ["Sheet", "Button"],
+      "sizeClass": "drawer",
+      "priority": 50,
+      "kind": "dynamic",
+      "width": 320,
+      "height": 0
+    },
+    {
+      "id": "workspace",
+      "ui": ["Sheet", "Button"],
+      "sizeClass": "drawer",
+      "priority": 30,
+      "kind": "dynamic",
+      "width": 280,
+      "height": 0
+    }
+  ]
+}
