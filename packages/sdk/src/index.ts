@@ -48,6 +48,8 @@ export {
   type HandoffImage,
   type HandoffScreen,
 } from "./handoff";
+export { predictFromPrompt, predictSuggestions, validPrediction, withPredictions, type Predictions } from "./predict";
+export { SLOT_GAP, boxFits, reserveStageBox, slotOf, stageRow, viewportBucket, type Box } from "./stageBox";
 export { boardGraphEvents, boardGraphExport } from "./board.graph";
 export { boardMachine, restoreBoard, stepMachine } from "./machine";
 export { activeGaps, nextQuestion, openIds, progress, startPhase } from "./phase";

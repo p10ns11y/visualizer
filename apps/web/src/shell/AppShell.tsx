@@ -23,6 +23,7 @@ export const AppShell = (p: P) => {
   return (
     <div
       className="flex h-dvh flex-col gap-3 overflow-hidden bg-background p-3 text-foreground"
+      data-shell-frame=""
       data-lcv-machine="board"
       data-lcv-ui-state={p.uiState}
       data-lcv-states="empty drafting picked refining reviewing handedOff"

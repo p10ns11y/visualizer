@@ -10,6 +10,8 @@ const RADIO_CLS =
 
 export function TypePickBar({ board, flow }: { board: BoardState; flow: StartScreenFlow }) {
   const ranked = S.orderedTypes(board.state.text);
+  const predicted = board.state.suggestions.type?.choice;
+  const preferred = typeof predicted === "string" && S.isAppType(predicted) ? predicted : ranked[0];
   return (
     <section
       ref={flow.typesRef}
@@ -22,7 +24,7 @@ export function TypePickBar({ board, flow }: { board: BoardState; flow: StartScr
       </UI.MonoLabel>
       <UI.ChoiceGroup
         className="type-pick-rail gap-2 sm:mx-auto sm:grid sm:w-full sm:max-w-3xl sm:grid-cols-3"
-        value={board.state.type ?? null}
+        value={board.state.type ?? preferred ?? null}
         aria-label="What are you making?"
         onChoose={(value, by) => {
           if (S.isAppType(value)) flow.pickTemplate(value, by);
@@ -49,6 +51,16 @@ export function TypePickBar({ board, flow }: { board: BoardState; flow: StartScr
           </UI.Radio>
         ))}
       </UI.ChoiceGroup>
+      {!board.state.type && preferred ? (
+        <UI.Button
+          type="button"
+          variant="secondary"
+          className="mx-auto w-fit"
+          onClick={() => flow.pickTemplate(preferred, "human")}
+        >
+          Continue as {S.TYPE_LABEL[preferred]}
+        </UI.Button>
+      ) : null}
     </section>
   );
 }

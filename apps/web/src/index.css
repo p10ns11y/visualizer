@@ -2271,6 +2271,11 @@
     min-height: 2.5rem;
   }
 
+  html[data-confirm-open="true"] [data-shell-frame] {
+    visibility: hidden;
+    pointer-events: none;
+  }
+
   @media (max-width: 479px) {
     .overlay-confirm-action {
       min-height: 2.75rem;

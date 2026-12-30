@@ -7,6 +7,7 @@ import {
   emptySnapshot,
   needsConfirm,
   parseOp,
+  withPredictions,
   saidOf,
   folderSourceOf,
   snapshotFromFolder,
@@ -370,10 +371,14 @@ export function useBoardSlice() {
   const commit = (next: { state: Snapshot; error?: string }) => {
     noteLocalEdit();
     sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
+    const seeded =
+      next.state.text !== stateRef.current.text || next.state.type !== stateRef.current.type
+        ? withPredictions(next.state)
+        : next.state;
     setState({
-      ...next.state,
-      diagramSpecs: next.state.diagramSpecs ?? stateRef.current.diagramSpecs ?? {},
-      dataModels: next.state.dataModels ?? stateRef.current.dataModels ?? {},
+      ...seeded,
+      diagramSpecs: seeded.diagramSpecs ?? stateRef.current.diagramSpecs ?? {},
+      dataModels: seeded.dataModels ?? stateRef.current.dataModels ?? {},
     });
     setStatus(next.error ?? "");
   };

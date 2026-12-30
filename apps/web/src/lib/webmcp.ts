@@ -14,6 +14,7 @@ import {
   saidOf,
   sheetIds,
   validateArchifyLiteSpec,
+  withPredictions,
   type ArchifyLiteSpec,
   type HandoffExtras,
   type Snapshot,
@@ -450,7 +451,7 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
           const result = applyOp(before, parsed.call, "agent");
           if (result.error) return { ok: false, error: result.error };
           const said = saidOf(parsed.call, "agent");
-          bridge.apply(result.state, before, said);
+          bridge.apply(withPredictions(result.state), before, said);
           return { ok: true, said, open: handoffOf(result.state).open };
         },
       };
