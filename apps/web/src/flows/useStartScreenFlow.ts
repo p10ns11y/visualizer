@@ -58,9 +58,11 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
         commit(S.applyPrompt(state, text));
         if (getJourneySnapshot().journey) {
           void mutateJourney({ promptEdit: trimmed }).then((updated) => {
-            if (updated) {
+            if (updated?.architecture) {
               board.setDiagramSpec("system", updated.architecture);
-              board.setStatus(`Applied edit to live app (Rev ${updated.revision}).`);
+            }
+            if (updated) {
+              board.setStatus(updated.statusLine);
             }
           });
         }
@@ -92,31 +94,26 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
       }
       return enterSystemDiagram(keyed, known.idea, known.type);
     }
-    // Vision 270: start immediately from one prompt with zero upfront questionnaire.
+    // Start immediately from one prompt with zero upfront questionnaire.
     const plan = S.predictBoardAnswers(prompted.state);
     const inferredType: S.AppType = S.isAppType(plan.type.choice) ? plan.type.choice : "webApp";
     const picked = S.applyPick(prompted.state, inferredType, "human");
-    const domain = S.buildDomainSpecFromPrompt(trimmed);
-    const unknowns = S.buildInitialUnknowns(domain, trimmed);
-    const arch = S.proposeJourneyArchitecture(domain, unknowns, "editorial-counter");
-    board.setDiagramSpec("system", arch);
-    board.setDesignFace("preview");
+    const fallbackSpec = S.proposeDiagramFromPrompt(trimmed, inferredType);
+    board.setDiagramSpec("system", fallbackSpec);
+    board.setDesignFace("design");
     setAwaitingPick(false);
     commit({
       state: {
         ...picked.state,
         activeSheet: "app",
-        diagramSpecs: { ...picked.state.diagramSpecs, system: arch },
+        diagramSpecs: { ...picked.state.diagramSpecs, system: fallbackSpec },
       },
     });
-    setStatus(`Starting "${domain.title}" — scaffolding live app and artifacts…`);
+    setStatus("Connecting to SI and reading your request…");
     void startJourney(trimmed).then((started) => {
       if (started) {
-        board.setDiagramSpec("system", started.architecture);
-        if (started.app.status === "running") {
-          board.setDesignFace("preview");
-          board.setStatus(`Live app running at ${started.app.url} (${started.siLabel}).`);
-        }
+        if (started.architecture) board.setDiagramSpec("system", started.architecture);
+        board.setStatus(started.statusLine);
       }
     });
   }

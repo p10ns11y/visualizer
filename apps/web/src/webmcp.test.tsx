@@ -64,7 +64,9 @@ describe("board tools for WebMCP", () => {
       "board_elyx_inspect",
       "board_elyx_diagnostics",
       "board_dimension_travel",
-      "board_journey_status",
+      "board_journey_start",
+      "board_journey_state",
+      "board_journey_act",
       ...OP_NAMES.map((name) => `board_${name}`),
     ]);
     const handOff = tool(boardTools(bridge(picked()).b), "board_hand_off");

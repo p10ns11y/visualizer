@@ -103,7 +103,14 @@ export {
   type Reach,
 } from "./harness";
 export { Runner, type LogEntry } from "./runner";
-export { JourneyManager, type JourneyOptions } from "./journey";
+export {
+  JourneyManager,
+  JOURNEY_ACP_CANDIDATES,
+  resolveJourneyAcpAgent,
+  type JourneyAcpClient,
+  type JourneyAcpFactory,
+  type JourneyOptions,
+} from "./journey";
 export {
   CROSSING_LABELS,
   SANDBOX_MODE,

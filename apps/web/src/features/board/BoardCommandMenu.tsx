@@ -94,8 +94,7 @@ export function BoardCommandMenu({ board }: { board: BoardState }) {
       {
         id: "dim-lens",
         group: "Dimensions",
-        label:
-          board.dimensionLens === "skeletal" ? "Switch to Solid (solidus) view" : "Switch to Skeletal (vacuus) view",
+        label: board.dimensionLens === "skeletal" ? "Switch to surface view" : "Switch to structure view",
         run: () => board.toggleDimensionLens(),
       },
       {

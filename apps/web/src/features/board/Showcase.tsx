@@ -17,11 +17,11 @@ export const ProductFlow = () => (
           data-gem={gem}
           className="group/step relative flex flex-col gap-1 rounded-xl border border-border/80 bg-card/90 px-3 py-2.5 transition-all duration-200 ease-(--ease-gem) hover:-translate-y-0.5 hover:border-gem/55 hover:bg-gem-wash/45 hover:shadow-sm"
         >
-          <p className="flex min-w-0 items-center gap-1.5 text-xs font-medium sm:text-sm">
+          <p className="flex min-w-0 items-center gap-1.5 text-xs font-medium">
             <span className="grid size-5 shrink-0 place-items-center rounded-full border border-gem/35 bg-gem-wash font-mono text-nano text-foreground transition-transform duration-200 ease-(--ease-gem) group-hover/step:scale-105">
               {i + 1}
             </span>
-            <span className="truncate">{title}</span>
+            <span>{title}</span>
           </p>
           <p className="product-flow-line text-micro hidden leading-snug text-muted-foreground sm:block">{line}</p>
         </li>

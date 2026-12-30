@@ -1,7 +1,17 @@
-// Dimension-agnostic scene kernel (#263 Leonardo, #270 Vision) and continuous journey model
-// (#119, #120, #109, #242). Coordinates are N-dimensional and extensible via declarative config;
-// solid (solidus) and skeletal (vacuus) lenses switch in place without losing spatial orientation.
-import type { ArchifyLiteSpec, ArchifyNode, ArchifyEdge } from "./archify-lite";
+// Dimension-agnostic scene kernel (#263, #270) and five-stage continuous journey model.
+// Coordinates are N-dimensional and extensible; surface and structure views switch in place
+// without losing the person's position.
+import {
+  ARCHIFY_EDGE_KINDS,
+  ARCHIFY_ROLES,
+  validateArchifyLiteSpec,
+  type ArchifyEdge,
+  type ArchifyEdgeKind,
+  type ArchifyGroup,
+  type ArchifyLiteSpec,
+  type ArchifyNode,
+  type ArchifyRole,
+} from "./archify-lite";
 import { validateSurface, type Surface } from "./surfaces";
 
 export type DimensionId = string;
@@ -39,9 +49,9 @@ export const DEFAULT_DIMENSION_AXES: readonly DimensionAxis[] = [
     label: "Time",
     defaultValue: "present",
     values: [
-      { value: "past", label: "Past", description: "Decision provenance, prior revisions, and rewind points." },
-      { value: "present", label: "Present", description: "Live canvas, active edits, and running application." },
-      { value: "future", label: "Future", description: "Candidate architectures, next views, and pending approvals." },
+      { value: "past", label: "Past", description: "Decision history, prior versions, and rewind points." },
+      { value: "present", label: "Present", description: "Current work and live running app." },
+      { value: "future", label: "Future", description: "Design choices and actions waiting for approval." },
     ],
   },
   {
@@ -50,10 +60,10 @@ export const DEFAULT_DIMENSION_AXES: readonly DimensionAxis[] = [
     defaultValue: "all",
     values: [
       { value: "all", label: "All layers", description: "Show every layer together." },
-      { value: "ui", label: "UI & Design", description: "Candidate designs and interactive surface." },
-      { value: "state", label: "State & Flow", description: "XState machines and SDLC flow graph." },
-      { value: "runtime", label: "Runtime", description: "Live loopback app server, API, and sandbox boundary." },
-      { value: "architecture", label: "Architecture", description: "System topology and component boundaries." },
+      { value: "ui", label: "Interface", description: "Screens, layouts, and interactive views." },
+      { value: "state", label: "Flow", description: "Step transitions and user choices." },
+      { value: "runtime", label: "Runtime", description: "Local server, data storage, and live endpoints." },
+      { value: "architecture", label: "Architecture", description: "Components and how they connect." },
     ],
   },
   {
@@ -61,10 +71,10 @@ export const DEFAULT_DIMENSION_AXES: readonly DimensionAxis[] = [
     label: "Certainty",
     defaultValue: "all",
     values: [
-      { value: "all", label: "All", description: "Show known, assumed, and unknown items." },
-      { value: "known", label: "Known", description: "Deterministically checked and human-settled facts." },
-      { value: "assumed", label: "Assumed", description: "SI-inferred defaults running without blocking." },
-      { value: "unknown", label: "Unknown", description: "Real unknowns surfaced in context." },
+      { value: "all", label: "All", description: "Show settled, inferred, and open items." },
+      { value: "known", label: "Settled", description: "Verified facts and your explicit choices." },
+      { value: "assumed", label: "Inferred", description: "Reasonable defaults SI chose so work keeps moving." },
+      { value: "unknown", label: "Open", description: "Choices you can still weigh in on." },
     ],
   },
   {
@@ -72,10 +82,10 @@ export const DEFAULT_DIMENSION_AXES: readonly DimensionAxis[] = [
     label: "Cost",
     defaultValue: "all",
     values: [
-      { value: "all", label: "All", description: "All execution cost tiers." },
-      { value: "zero-spend", label: "Zero spend", description: "Local deterministic rules and templates." },
-      { value: "budget", label: "Budget", description: "Static HTML mocks and compact decision checks (#120)." },
-      { value: "frontier", label: "Frontier SI", description: "Deep synthesis over ACP when connected." },
+      { value: "all", label: "All", description: "All effort levels." },
+      { value: "zero-spend", label: "Local", description: "Local checks and runtime." },
+      { value: "budget", label: "Light", description: "Quick previews and layout comparisons." },
+      { value: "frontier", label: "SI turn", description: "Synthesized by your connected SI." },
     ],
   },
   {
@@ -84,9 +94,9 @@ export const DEFAULT_DIMENSION_AXES: readonly DimensionAxis[] = [
     defaultValue: "all",
     values: [
       { value: "all", label: "All", description: "All risk levels." },
-      { value: "safe", label: "Safe", description: "Read-only or immediately reversible changes." },
-      { value: "guarded", label: "Guarded", description: "Sandbox-bounded local writes and loopback server." },
-      { value: "irreversible", label: "Irreversible", description: "Actions that wait for explicit human sign-off." },
+      { value: "safe", label: "Safe", description: "Read-only or immediately reversible." },
+      { value: "guarded", label: "Sandboxed", description: "Contained inside the isolated app folder." },
+      { value: "irreversible", label: "Needs sign-off", description: "Waits for your explicit approval." },
     ],
   },
 ] as const;
@@ -133,35 +143,38 @@ export function toggleLens(lens: ViewLens): ViewLens {
   return lens === "solid" ? "skeletal" : "solid";
 }
 
-export type JourneyStage = "idle" | "inferring" | "designing" | "building" | "running" | "failed";
+export const JOURNEY_PATH_IDS = ["start", "understanding", "shaping", "building", "running"] as const;
+export type JourneyPathStepId = (typeof JOURNEY_PATH_IDS)[number];
 
-export type JourneyCatalogItem = {
-  id: string;
-  name: string;
-  category: string;
-  price: string;
-  stock: number;
-  tags: string[];
+export type JourneyStage = "idle" | "understanding" | "shaping" | "building" | "running" | "failed";
+
+export type JourneyPathStep = {
+  id: JourneyPathStepId;
+  label: string;
+  status: "done" | "current" | "upcoming" | "failed";
 };
 
-export type JourneyUnknownOption = {
+export type JourneyPlanStep = {
+  id: string;
+  title: string;
+  detail: string;
+  status: "pending" | "active" | "done";
+};
+
+export type JourneyChoiceOption = {
   value: string;
   label: string;
   effect: string;
 };
 
-export type JourneyUnknown = {
+export type JourneyChoice = {
   id: string;
   prompt: string;
   dimension: DimensionId;
-  certainty: "unknown";
-  costImpact: string;
-  riskLevel: "safe" | "guarded" | "irreversible";
-  options: JourneyUnknownOption[];
+  options: JourneyChoiceOption[];
   resolvedChoice?: string;
   resolvedBy?: "human" | "agent";
   resolvedAt?: string;
-  /** Unknowns surface in context while work continues; they never block the pipeline. */
   blocking: false;
 };
 
@@ -169,12 +182,10 @@ export type JourneyCandidateDesign = {
   id: string;
   name: string;
   tagline: string;
-  mockKind: "html-mock" | "text-spec";
-  estimatedCost: string;
-  density: "editorial" | "compact";
-  layout: "counter-split" | "queue-grid";
-  accentGem: string;
   rationale: string;
+  accentGem: string;
+  layoutStyle: string;
+  previewHtml: string;
 };
 
 export type JourneyFlowNode = {
@@ -187,7 +198,6 @@ export type JourneyFlowNode = {
   cost: "zero-spend" | "budget" | "frontier";
   risk: "safe" | "guarded" | "irreversible";
   dimensionLayer: "ui" | "state" | "runtime" | "architecture";
-  simulated?: boolean;
   detail: string;
 };
 
@@ -199,10 +209,18 @@ export type JourneyFlowEdge = {
   kind: "normal" | "emphasis" | "security" | "dashed";
 };
 
+export type JourneyBuildStep = {
+  id: string;
+  file: string;
+  label: string;
+  status: "pending" | "writing" | "written" | "verified" | "failed";
+  bytes?: number;
+  at: string;
+};
+
 export type JourneyEvidenceRow = {
   id: string;
   check: string;
-  layer: "L4" | "L5";
   verdict: "pass" | "pending" | "fail";
   detail: string;
   at: string;
@@ -213,20 +231,14 @@ export type JourneyDecisionRecord = {
   revision: number;
   at: string;
   actor: "human" | "agent" | "system";
-  layer: "rule" | "decision-model" | "si-acp" | "human";
-  simulated?: boolean;
   summary: string;
   detail: string;
-  coordinate: DimensionCoordinate;
+  stage: JourneyStage;
   reversible: boolean;
   snapshotDigest: string;
-  /** Lightweight config snapshot enabling real Past rewind. */
-  config: {
-    candidateId: string;
-    authMode: string;
-    fulfillmentMode: string;
-    extraFeatures: string[];
-  };
+  /** Snapshot of generated source files so Past rewind restores real code. */
+  files?: Record<string, string>;
+  activeCandidateId?: string;
 };
 
 export type JourneyApprovalRequest = {
@@ -249,34 +261,47 @@ export type JourneyArtifactInfo = {
   description: string;
 };
 
-export type JourneyDomainSpec = {
-  title: string;
-  slug: string;
-  summary: string;
-  kind: "bakery" | "orders" | "tracker" | "workspace";
-  primaryViewLabel: string;
-  secondaryViewLabel: string;
-  slotLabel: string;
-  slots: string[];
-  items: JourneyCatalogItem[];
-  workflowStates: string[];
-  extraFeatures: string[];
+export type JourneySiStatus = {
+  connected: boolean;
+  harness: string;
+  label: string;
+  sessionId?: string;
+  turnsCompleted: number;
+  working: boolean;
+  liveActivity: string;
+  error?: string;
+};
+
+export type JourneyAvailableAction = {
+  action: string;
+  label: string;
+  primary?: boolean;
+  detail?: string;
+  params?: Record<string, string>;
 };
 
 export type JourneyState = {
   id: string;
   prompt: string;
   stage: JourneyStage;
+  failedAtStage?: JourneyPathStepId;
+  statusLine: string;
+  path: JourneyPathStep[];
+  availableActions: JourneyAvailableAction[];
   revision: number;
-  siMode: "live-acp" | "simulated-local";
-  siLabel: string;
-  domain: JourneyDomainSpec;
-  activeCandidateId: string;
-  candidates: JourneyCandidateDesign[];
-  architecture: ArchifyLiteSpec;
+  paused: boolean;
+  si: JourneySiStatus;
+  title: string;
+  slug: string;
+  goalSummary: string;
+  plan: JourneyPlanStep[];
+  architecture: ArchifyLiteSpec | null;
   flowNodes: JourneyFlowNode[];
   flowEdges: JourneyFlowEdge[];
-  unknowns: JourneyUnknown[];
+  candidates: JourneyCandidateDesign[];
+  activeCandidateId: string;
+  choices: JourneyChoice[];
+  buildSteps: JourneyBuildStep[];
   decisions: JourneyDecisionRecord[];
   evidence: JourneyEvidenceRow[];
   approvals: JourneyApprovalRequest[];
@@ -290,8 +315,172 @@ export type JourneyState = {
     lastUpdatedAt: string;
     error?: string;
   };
-  nextPreparedView: string;
+  finished: boolean;
+  error?: string;
 };
+
+const PATH_LABELS: Record<JourneyPathStepId, string> = {
+  start: "Start",
+  understanding: "Understanding",
+  shaping: "Shaping",
+  building: "Building",
+  running: "Running",
+};
+
+export function buildJourneyPath(stage: JourneyStage, failedAt?: JourneyPathStepId): JourneyPathStep[] {
+  if (stage === "idle") {
+    return JOURNEY_PATH_IDS.map((id) => ({
+      id,
+      label: PATH_LABELS[id],
+      status: id === "start" ? "current" : "upcoming",
+    }));
+  }
+  const activeId: JourneyPathStepId = stage === "failed" ? (failedAt ?? "understanding") : stage;
+  const activeIdx = JOURNEY_PATH_IDS.indexOf(activeId);
+  return JOURNEY_PATH_IDS.map((id, idx) => {
+    let status: JourneyPathStep["status"];
+    if (idx < activeIdx) status = "done";
+    else if (idx === activeIdx) status = stage === "failed" ? "failed" : "current";
+    else status = "upcoming";
+    return { id, label: PATH_LABELS[id], status };
+  });
+}
+
+export function computeAvailableJourneyActions(journey: JourneyState | null): JourneyAvailableAction[] {
+  if (!journey || journey.stage === "idle") {
+    return [
+      {
+        action: "start",
+        label: "Start from a prompt",
+        primary: true,
+        detail: "Describe what you want to build in plain words.",
+        params: { prompt: "string" },
+      },
+    ];
+  }
+  if (journey.stage === "failed") {
+    return [
+      {
+        action: "start",
+        label: "Try again",
+        primary: true,
+        detail: journey.error || "Retry starting the journey with a connected SI.",
+        params: { prompt: "string" },
+      },
+      { action: "stop", label: "Start over" },
+    ];
+  }
+
+  const actions: JourneyAvailableAction[] = [];
+  const openChoice = journey.choices.find((c) => !c.resolvedChoice);
+
+  if (journey.stage === "understanding") {
+    if (journey.plan.length > 0 && !journey.si.working) {
+      actions.push({
+        action: "advance",
+        label: "Shape design now",
+        primary: true,
+        detail: "Move straight to shaping architecture and flow.",
+      });
+    }
+    if (openChoice) {
+      actions.push({
+        action: "choose_option",
+        label: `Answer: ${openChoice.prompt}`,
+        params: { choiceId: openChoice.id, value: openChoice.options.map((o) => o.value).join("|") },
+      });
+    }
+    actions.push({
+      action: "change",
+      label: "Refine the goal",
+      params: { text: "string" },
+    });
+    actions.push({ action: "stop", label: "Stop" });
+    return actions;
+  }
+
+  if (journey.stage === "shaping") {
+    if ((journey.architecture || journey.candidates.length > 0) && !journey.si.working) {
+      actions.push({
+        action: "advance",
+        label: "Build this app",
+        primary: true,
+        detail: "Build the working app from the shaped architecture and selected design.",
+      });
+    }
+    if (journey.candidates.length > 1) {
+      actions.push({
+        action: "select_candidate",
+        label: "Pick a candidate design",
+        params: { candidateId: journey.candidates.map((c) => c.id).join("|") },
+      });
+    }
+    if (openChoice) {
+      actions.push({
+        action: "choose_option",
+        label: `Answer: ${openChoice.prompt}`,
+        params: { choiceId: openChoice.id, value: openChoice.options.map((o) => o.value).join("|") },
+      });
+    }
+    actions.push({
+      action: "change",
+      label: "Adjust the design or architecture",
+      params: { text: "string" },
+    });
+    actions.push({ action: "stop", label: "Stop" });
+    return actions;
+  }
+
+  if (journey.stage === "building") {
+    actions.push({ action: "stop", label: "Stop build" });
+    return actions;
+  }
+
+  // stage === "running"
+  const pendingApproval = journey.approvals.find((a) => a.status === "pending");
+  if (pendingApproval) {
+    actions.push({
+      action: "approve",
+      label: `Approve: ${pendingApproval.title}`,
+      primary: true,
+      params: { approvalId: pendingApproval.id },
+    });
+    actions.push({
+      action: "decline",
+      label: "Decline",
+      params: { approvalId: pendingApproval.id },
+    });
+  } else if (!journey.finished) {
+    actions.push({
+      action: "finish",
+      label: "Finish & export",
+      primary: true,
+      detail: "Review what was built and stage an export.",
+    });
+  }
+  actions.push({
+    action: "change",
+    label: "Change the app",
+    detail: "Describe any change and SI updates the live app.",
+    params: { text: "string" },
+  });
+  if (journey.candidates.length > 1) {
+    actions.push({
+      action: "select_candidate",
+      label: "Switch design option",
+      params: { candidateId: journey.candidates.map((c) => c.id).join("|") },
+    });
+  }
+  if (journey.decisions.filter((d) => d.reversible && d.files).length > 1) {
+    actions.push({
+      action: "rewind",
+      label: "Rewind to an earlier version",
+      params: { decisionId: "string" },
+    });
+  }
+  actions.push({ action: "stop", label: "Start a new app" });
+  return actions;
+}
 
 export function slugifyPrompt(prompt: string): string {
   const words = prompt
@@ -304,538 +493,355 @@ export function slugifyPrompt(prompt: string): string {
   return words.length > 0 ? words.join("-") : "visualizer-app";
 }
 
-function titleFromPrompt(prompt: string): string {
-  const clean = prompt.replace(/\s+/g, " ").trim();
-  if (!clean) return "Untitled Workspace App";
-  const withoutLead = clean.replace(/^(?:build|make|create|design)\s+(?:a|an|the)?\s*/i, "").trim();
-  const short = withoutLead.split(/[,.;]|(?:\s+with\s+)/i)[0]?.trim() || withoutLead;
-  return short
-    .split(/\s+/)
-    .slice(0, 6)
-    .map((word) => (word.length > 0 ? (word[0]?.toUpperCase() ?? "") + word.slice(1) : word))
-    .join(" ");
+function isArchifyRole(value: unknown): value is ArchifyRole {
+  return typeof value === "string" && (ARCHIFY_ROLES as readonly string[]).includes(value);
 }
 
-export function buildDomainSpecFromPrompt(prompt: string, extraFeatures: string[] = []): JourneyDomainSpec {
-  const lower = `${prompt} ${extraFeatures.join(" ")}`.toLowerCase();
-  const slug = slugifyPrompt(prompt);
-  const title = titleFromPrompt(prompt);
+function isArchifyEdgeKind(value: unknown): value is ArchifyEdgeKind {
+  return typeof value === "string" && (ARCHIFY_EDGE_KINDS as readonly string[]).includes(value);
+}
 
-  if (/\b(?:bakery|pastry|bread|croissant|sourdough|cafe|coffee|cake|oven|kitchen)\b/.test(lower)) {
-    const items: JourneyCatalogItem[] = [
-      {
-        id: "pastry-1",
-        name: "Butter Croissant",
-        category: "Viennoiserie",
-        price: "$4.50",
-        stock: 18,
-        tags: ["warm", "morning"],
-      },
-      {
-        id: "pastry-2",
-        name: "Cardamom Morning Bun",
-        category: "Viennoiserie",
-        price: "$5.25",
-        stock: 12,
-        tags: ["signature"],
-      },
-      {
-        id: "pastry-3",
-        name: "Country Sourdough Boule",
-        category: "Loaves",
-        price: "$9.00",
-        stock: 8,
-        tags: ["fermented"],
-      },
-      { id: "pastry-4", name: "Almond Bostock", category: "Pastries", price: "$5.75", stock: 10, tags: ["nut"] },
-    ];
-    if (/\b(?:gluten[- ]?free|gf)\b/.test(lower)) {
-      items.push({
-        id: "pastry-gf",
-        name: "Buckwheat Honey Financier",
-        category: "Gluten-free",
-        price: "$5.00",
-        stock: 9,
-        tags: ["gluten-free"],
-      });
+function cleanId(raw: unknown, fallback: string): string {
+  const cleaned = typeof raw === "string" ? raw.toLowerCase().replace(/[^a-z0-9_-]+/g, "_") : "";
+  return cleaned.replace(/^_+|_+$/g, "").slice(0, 40) || fallback;
+}
+
+/** Validate and normalize an architecture spec produced by real SI so it always fits ArchifyLiteSpec v1. */
+export function normalizeSiArchitecture(raw: unknown, title: string, slug: string): ArchifyLiteSpec | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const rec = raw as Record<string, unknown>;
+  const rawNodes = Array.isArray(rec.nodes) ? rec.nodes : [];
+  if (rawNodes.length === 0) return null;
+
+  const seenNodeIds = new Set<string>();
+  const nodes: ArchifyNode[] = [];
+  for (let i = 0; i < Math.min(rawNodes.length, 10); i++) {
+    const item = rawNodes[i];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const n = item as Record<string, unknown>;
+    let id = cleanId(n.id, `node_${i + 1}`);
+    while (seenNodeIds.has(id)) id = `${id}_${i + 1}`;
+    seenNodeIds.add(id);
+    const label = typeof n.label === "string" && n.label.trim() ? n.label.trim().slice(0, 48) : `Part ${i + 1}`;
+    const sublabel = typeof n.sublabel === "string" && n.sublabel.trim() ? n.sublabel.trim().slice(0, 64) : undefined;
+    const summary = typeof n.summary === "string" && n.summary.trim() ? n.summary.trim().slice(0, 120) : undefined;
+    const role: ArchifyRole = isArchifyRole(n.role) ? n.role : i === 0 ? "frontend" : i === 1 ? "backend" : "database";
+    const group = typeof n.group === "string" && n.group.trim() ? cleanId(n.group, "core") : undefined;
+    const rank =
+      typeof n.rank === "number" && Number.isFinite(n.rank) ? Math.max(0, Math.min(3, Math.round(n.rank))) : undefined;
+    nodes.push({
+      id,
+      label,
+      ...(sublabel ? { sublabel } : {}),
+      role,
+      ...(group ? { group } : {}),
+      ...(summary ? { summary } : {}),
+      ...(rank !== undefined ? { rank } : {}),
+    });
+  }
+  if (nodes.length === 0) return null;
+
+  const rawGroups = Array.isArray(rec.groups) ? rec.groups : [];
+  const usedGroups = new Set(nodes.map((n) => n.group).filter((g): g is string => Boolean(g)));
+  const groups: ArchifyGroup[] = [];
+  const seenGroups = new Set<string>();
+  for (const g of rawGroups) {
+    if (!g || typeof g !== "object" || Array.isArray(g)) continue;
+    const gr = g as Record<string, unknown>;
+    const id = cleanId(gr.id, "");
+    if (!id || seenGroups.has(id) || !usedGroups.has(id)) continue;
+    seenGroups.add(id);
+    groups.push({
+      id,
+      label: typeof gr.label === "string" && gr.label.trim() ? gr.label.trim().slice(0, 40) : id,
+      role: isArchifyRole(gr.role) ? gr.role : "backend",
+    });
+  }
+  for (const node of nodes) {
+    if (node.group && !seenGroups.has(node.group)) {
+      delete node.group;
     }
-    if (/\b(?:matcha|espresso|latte|coffee|drink)\b/.test(lower)) {
-      items.push({
-        id: "pastry-drink",
-        name: "Oat Cortado",
-        category: "Coffee Bar",
-        price: "$4.75",
-        stock: 30,
-        tags: ["drink"],
-      });
-    }
-    return {
-      title: title || "Neighborhood Bakery Pre-Order",
-      slug,
-      summary: prompt.trim(),
-      kind: "bakery",
-      primaryViewLabel: "Storefront & Slots",
-      secondaryViewLabel: "Kitchen Ticket Queue",
-      slotLabel: "Morning Pickup Slot",
-      slots: ["07:30 – 08:00", "08:00 – 08:30", "08:30 – 09:00", "09:00 – 09:30"],
-      items,
-      workflowStates: ["queued", "baking", "ready", "picked_up"],
-      extraFeatures: [...extraFeatures],
-    };
   }
 
-  if (/\b(?:invoice|billing|client|book|shop|store|order|booking|appointment)\b/.test(lower)) {
-    return {
-      title,
-      slug,
-      summary: prompt.trim(),
-      kind: "orders",
-      primaryViewLabel: "Catalog & Requests",
-      secondaryViewLabel: "Fulfillment Queue",
-      slotLabel: "Schedule Window",
-      slots: ["09:00 – 10:00", "10:00 – 11:00", "13:00 – 14:00", "15:00 – 16:00"],
-      items: [
-        { id: "item-1", name: "Standard Package", category: "Core", price: "$24.00", stock: 15, tags: ["popular"] },
-        { id: "item-2", name: "Express Slot", category: "Priority", price: "$38.00", stock: 6, tags: ["fast"] },
-        { id: "item-3", name: "Custom Request", category: "Tailored", price: "$55.00", stock: 10, tags: ["custom"] },
-      ],
-      workflowStates: ["queued", "in_progress", "ready", "completed"],
-      extraFeatures: [...extraFeatures],
-    };
+  const rawEdges = Array.isArray(rec.edges) ? rec.edges : [];
+  const edges: ArchifyEdge[] = [];
+  const seenEdges = new Set<string>();
+  for (let i = 0; i < Math.min(rawEdges.length, 16); i++) {
+    const item = rawEdges[i];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const e = item as Record<string, unknown>;
+    const from = cleanId(e.from, "");
+    const to = cleanId(e.to, "");
+    if (!from || !to || from === to || !seenNodeIds.has(from) || !seenNodeIds.has(to)) continue;
+    let id = cleanId(e.id, `edge_${i + 1}`);
+    while (seenEdges.has(id)) id = `${id}_${i + 1}`;
+    seenEdges.add(id);
+    const label = typeof e.label === "string" && e.label.trim() ? e.label.trim().slice(0, 32) : undefined;
+    const kind: ArchifyEdgeKind = isArchifyEdgeKind(e.kind) ? e.kind : "normal";
+    edges.push({ id, from, to, ...(label ? { label } : {}), kind });
   }
 
-  return {
-    title,
-    slug,
-    summary: prompt.trim(),
-    kind: "workspace",
-    primaryViewLabel: "Workspace Items",
-    secondaryViewLabel: "Live Execution Queue",
-    slotLabel: "Milestone Window",
-    slots: ["Now", "Today PM", "Tomorrow AM", "This Week"],
-    items: [
-      { id: "work-1", name: "Core Workflow", category: "Primary", price: "Priority 1", stock: 12, tags: ["active"] },
-      {
-        id: "work-2",
-        name: "Verification Suite",
-        category: "Quality",
-        price: "Priority 2",
-        stock: 8,
-        tags: ["checked"],
-      },
-      { id: "work-3", name: "Release Bundle", category: "Delivery", price: "Priority 3", stock: 5, tags: ["artifact"] },
-    ],
-    workflowStates: ["queued", "active", "verified", "shipped"],
-    extraFeatures: [...extraFeatures],
-  };
-}
-
-export function buildCandidateDesigns(domain: JourneyDomainSpec): JourneyCandidateDesign[] {
-  return [
-    {
-      id: "editorial-counter",
-      name: "Warm Counter Editorial",
-      tagline: `Two-column ${domain.primaryViewLabel.toLowerCase()} beside live slot & ticket strip`,
-      mockKind: "html-mock",
-      estimatedCost: "Zero spend · static HTML mock (#120)",
-      density: "editorial",
-      layout: "counter-split",
-      accentGem: "topaz",
-      rationale: "Calmer typography and generous touch targets; keeps order state visible while browsing.",
-    },
-    {
-      id: "compact-ops-grid",
-      name: "Compact Ops Grid",
-      tagline: `Dense stock & ${domain.secondaryViewLabel.toLowerCase()} split for rapid rush-hour updates`,
-      mockKind: "html-mock",
-      estimatedCost: "Zero spend · static HTML mock (#120)",
-      density: "compact",
-      layout: "queue-grid",
-      accentGem: "sapphire",
-      rationale: "Higher information density for staff switching rapidly between inventory and live tickets.",
-    },
-  ];
-}
-
-export function buildInitialUnknowns(domain: JourneyDomainSpec, prompt: string): JourneyUnknown[] {
-  const lower = prompt.toLowerCase();
-  const explicitGuest = /\b(?:guest|no login|no account|anonymous)\b/.test(lower);
-  const explicitLogin = /\b(?:login|sign ?in|account|oauth|member)\b/.test(lower);
-  return [
-    {
-      id: "auth-policy",
-      prompt: "Should customers sign in, or order as guests with a pickup code?",
-      dimension: "risk",
-      certainty: "unknown",
-      costImpact: "Adds auth route & session table if Email Accounts is picked",
-      riskLevel: "guarded",
-      options: [
-        {
-          value: "guest-code",
-          label: "Guest pickup code",
-          effect: "Zero signup friction; issues a 4-char ticket code per order.",
-        },
-        {
-          value: "email-account",
-          label: "Email sign-in",
-          effect: "Adds customer email verification and saved order history.",
-        },
-      ],
-      ...(explicitGuest
-        ? { resolvedChoice: "guest-code", resolvedBy: "agent" as const, resolvedAt: new Date().toISOString() }
-        : explicitLogin
-          ? { resolvedChoice: "email-account", resolvedBy: "agent" as const, resolvedAt: new Date().toISOString() }
-          : {}),
-      blocking: false,
-    },
-    {
-      id: "sold-out-policy",
-      prompt:
-        domain.kind === "bakery"
-          ? "When a pastry batch sells out for a morning slot, hold a waitlist or hide the item?"
-          : "When capacity fills for a window, enable waitlist requests or lock the slot?",
-      dimension: "certainty",
-      certainty: "unknown",
-      costImpact: "Zero spend · updates slot validator in server.mjs",
-      riskLevel: "safe",
-      options: [
-        {
-          value: "waitlist",
-          label: "Allow waitlist badge",
-          effect: "Keeps item visible with live sold-out state and waitlist action.",
-        },
-        {
-          value: "lock-slot",
-          label: "Lock sold-out items",
-          effect: "Disables ordering immediately when inventory reaches 0.",
-        },
-      ],
-      blocking: false,
-    },
-  ];
-}
-
-export function proposeJourneyArchitecture(
-  domain: JourneyDomainSpec,
-  unknowns: readonly JourneyUnknown[],
-  activeCandidateId: string,
-): ArchifyLiteSpec {
-  const authChoice = unknowns.find((u) => u.id === "auth-policy")?.resolvedChoice ?? "guest-code";
-  const waitlistChoice = unknowns.find((u) => u.id === "sold-out-policy")?.resolvedChoice ?? "waitlist";
-  const nodes: ArchifyNode[] = [
-    {
-      id: "ui_surface",
-      label: domain.primaryViewLabel,
-      sublabel: activeCandidateId === "compact-ops-grid" ? "Compact Ops Grid" : "Warm Counter Editorial",
-      role: "frontend",
-      group: "client",
-      summary: `Interactive ${domain.title} client served from loopback sandbox.`,
-      rank: 0,
-    },
-    {
-      id: "ops_view",
-      label: domain.secondaryViewLabel,
-      sublabel: domain.workflowStates.join(" → "),
-      role: "frontend",
-      group: "client",
-      summary: "Live queue updated through REST API and route bridge.",
-      rank: 0,
-    },
-    {
-      id: "auth_boundary",
-      label: authChoice === "email-account" ? "Email Account Session" : "Guest Pickup Code",
-      sublabel: authChoice === "email-account" ? "Verified email sign-in" : "Zero-signup ticket code",
-      role: "security",
-      group: "runtime",
-      summary: "Driven by contextual unknown auth-policy.",
-      rank: 1,
-    },
-    {
-      id: "app_api",
-      label: "Loopback App Server",
-      sublabel: `server.mjs · ${waitlistChoice === "lock-slot" ? "strict stock lock" : "waitlist enabled"}`,
-      role: "backend",
-      group: "runtime",
-      summary: "Node HTTP server on 127.0.0.1 with /health and /api/state.",
-      rank: 1,
-    },
-    {
-      id: "state_store",
-      label: "Sandbox Data Store",
-      sublabel: "data.json + decisions.jsonl",
-      role: "database",
-      group: "runtime",
-      summary: "Persisted inside createSandboxBoundary project folder.",
-      rank: 2,
-    },
-    {
-      id: "si_layer",
-      label: "Invisible SI & Decision Layer",
-      sublabel: "ACP · WebMCP · A2UI/AG-UI",
-      role: "messagebus",
-      group: "control",
-      summary: "Continuous projection from edits and unknowns into live code.",
-      rank: 2,
-    },
-  ];
-  const edges: ArchifyEdge[] = [
-    { id: "e_ui_auth", from: "ui_surface", to: "auth_boundary", label: "submit", kind: "security" },
-    { id: "e_auth_api", from: "auth_boundary", to: "app_api", label: "POST /api/orders", kind: "emphasis" },
-    { id: "e_ops_api", from: "ops_view", to: "app_api", label: "PATCH /api/orders", kind: "normal" },
-    { id: "e_api_db", from: "app_api", to: "state_store", label: "persist", kind: "normal" },
-    { id: "e_si_api", from: "si_layer", to: "app_api", label: "re-project edits", kind: "dashed" },
-  ];
-  return {
+  const spec: ArchifyLiteSpec = {
     version: 1,
-    id: `journey-${domain.slug}`,
-    title: `${domain.title} — System Architecture`,
+    id: `journey-${cleanId(slug, "app")}`,
+    title: typeof rec.title === "string" && rec.title.trim() ? rec.title.trim().slice(0, 64) : `${title} Architecture`,
     type: "architecture",
     preset: "editorial",
-    groups: [
-      { id: "client", label: "Interactive Surfaces", role: "frontend" },
-      { id: "runtime", label: "Sandboxed Local Runtime", role: "backend" },
-      { id: "control", label: "SI & Provenance Plane", role: "messagebus" },
-    ],
+    ...(groups.length > 0 ? { groups } : {}),
     nodes,
     edges,
   };
+  const checked = validateArchifyLiteSpec(spec);
+  return checked.ok ? spec : null;
 }
 
-export function buildJourneyFlowGraph(
-  domain: JourneyDomainSpec,
-  stage: JourneyStage,
-  unknowns: readonly JourneyUnknown[],
-  siMode: "live-acp" | "simulated-local",
-  pendingIrreversibleCount: number,
-): { nodes: JourneyFlowNode[]; edges: JourneyFlowEdge[] } {
-  const openUnknowns = unknowns.filter((u) => !u.resolvedChoice).length;
-  const isRunning = stage === "running";
-  const simulated = siMode === "simulated-local";
-  const nodes: JourneyFlowNode[] = [
-    {
-      id: "n_prompt",
-      label: "1. One-Prompt Intake",
-      sublabel: "Zero upfront form · Layer 1 inference",
-      layer: "deterministic",
-      status: "done",
-      certainty: "known",
-      cost: "zero-spend",
-      risk: "safe",
-      dimensionLayer: "ui",
-      detail: `Parsed "${domain.title}" with ${domain.items.length} domain items and ${domain.slots.length} windows.`,
-    },
-    {
-      id: "n_arch",
-      label: "2. Architecture & Flow",
-      sublabel: simulated ? "Archify-Lite + Flow (Simulated SI)" : "Archify-Lite + Flow (Live ACP SI)",
-      layer: "si",
-      status: stage === "inferring" ? "running" : "done",
-      certainty: "assumed",
-      cost: simulated ? "zero-spend" : "frontier",
-      risk: "safe",
-      dimensionLayer: "architecture",
-      simulated,
-      detail: "Synthesizes System topology and interconnected state transitions.",
-    },
-    {
-      id: "n_design",
-      label: "3. Candidate Designs",
-      sublabel: "2 static HTML mocks (#120)",
-      layer: "si",
-      status: stage === "designing" ? "running" : stage === "inferring" ? "pending" : "done",
-      certainty: "assumed",
-      cost: "budget",
-      risk: "safe",
-      dimensionLayer: "ui",
-      simulated,
-      detail: "Warm Counter Editorial vs Compact Ops Grid — switching mutates live app.",
-    },
-    {
-      id: "n_unknowns",
-      label: "4. Contextual Unknowns",
-      sublabel: openUnknowns > 0 ? `${openUnknowns} open (non-blocking)` : "All unknowns settled",
-      layer: "decision-model",
-      status: openUnknowns > 0 ? "running" : "done",
-      certainty: openUnknowns > 0 ? "unknown" : "known",
-      cost: "zero-spend",
-      risk: "guarded",
-      dimensionLayer: "state",
-      detail: "Unknowns surface beside live work; resolving immediately updates code.",
-    },
-    {
-      id: "n_build",
-      label: "5. Sandbox App Build",
-      sublabel: "server.mjs + public/index.html + artifacts",
-      layer: "deterministic",
-      status: stage === "building" ? "running" : isRunning ? "done" : "pending",
-      certainty: "known",
-      cost: "zero-spend",
-      risk: "guarded",
-      dimensionLayer: "runtime",
-      detail: "Writes real runnable files inside createSandboxBoundary project folder.",
-    },
-    {
-      id: "n_live",
-      label: "6. Live Loopback App",
-      sublabel: isRunning ? "Running & health-checked" : "Preparing server",
-      layer: "deterministic",
-      status: isRunning ? "done" : stage === "building" ? "running" : "pending",
-      certainty: "known",
-      cost: "zero-spend",
-      risk: "guarded",
-      dimensionLayer: "runtime",
-      detail: "Real Node HTTP server on 127.0.0.1 serving interactive app & REST API.",
-    },
-    {
-      id: "n_approve",
-      label: "7. Irreversible Release",
-      sublabel:
-        pendingIrreversibleCount > 0 ? `${pendingIrreversibleCount} waiting for sign-off` : "Human approval only",
-      layer: "human",
-      status: pendingIrreversibleCount > 0 ? "waiting_human" : "pending",
-      certainty: "known",
-      cost: "zero-spend",
-      risk: "irreversible",
-      dimensionLayer: "runtime",
-      detail: "External handoff or destructive reset waits for explicit human approval.",
-    },
-  ];
-  const edges: JourneyFlowEdge[] = [
-    { id: "fe_1", from: "n_prompt", to: "n_arch", label: "infer", kind: "emphasis" },
-    { id: "fe_2", from: "n_arch", to: "n_design", label: "project", kind: "normal" },
-    { id: "fe_3", from: "n_arch", to: "n_unknowns", label: "surface", kind: "dashed" },
-    { id: "fe_4", from: "n_design", to: "n_build", label: "template", kind: "emphasis" },
-    { id: "fe_5", from: "n_unknowns", to: "n_build", label: "re-sync", kind: "dashed" },
-    { id: "fe_6", from: "n_build", to: "n_live", label: "verify /health", kind: "emphasis" },
-    { id: "fe_7", from: "n_live", to: "n_approve", label: "sign-off", kind: "security" },
-  ];
-  return { nodes, edges };
-}
-
-/** Build a strictly schema-valid A2UI surface representing the live journey & contextual unknowns. */
+/** Build a strictly schema-valid A2UI surface driven by SI output for the active stage. */
 export function buildJourneyA2UiSurface(journey: JourneyState): Surface | null {
-  const openUnknown = journey.unknowns.find((u) => !u.resolvedChoice);
-  const nodes: Array<{ id: string; component: string; props: Record<string, unknown> }> = [
-    {
-      id: "root",
-      component: "Card",
-      props: { id: "root", child: "body" },
-    },
-    {
-      id: "body",
-      component: "Column",
-      props: {
-        id: "body",
-        children: openUnknown
-          ? ["title", "status", "unknown_heading", "unknown_select", "actions_row"]
-          : ["title", "status", "settled_note", "actions_row"],
-      },
-    },
-    {
-      id: "title",
-      component: "Text",
-      props: { id: "title", text: { path: "/journey/title" }, variant: "h3" },
-    },
-    {
-      id: "status",
-      component: "Text",
-      props: { id: "status", text: { path: "/journey/statusLine" }, variant: "caption" },
-    },
-  ];
+  const nodes: Array<{ id: string; component: string; props: Record<string, unknown> }> = [];
+  const bodyChildren: string[] = ["summary"];
 
-  if (openUnknown) {
+  nodes.push({
+    id: "summary",
+    component: "Text",
+    props: {
+      id: "summary",
+      text: { path: "/journey/headline" },
+      variant: "h3",
+    },
+  });
+
+  if (journey.stage === "failed") {
+    bodyChildren.push("err_detail", "retry_btn");
     nodes.push(
       {
-        id: "unknown_heading",
+        id: "err_detail",
         component: "Text",
-        props: { id: "unknown_heading", text: openUnknown.prompt, variant: "body" },
+        props: { id: "err_detail", text: journey.error || "SI could not complete this step.", variant: "body" },
       },
       {
-        id: "unknown_select",
-        component: "Select",
+        id: "retry_btn",
+        component: "Button",
         props: {
-          id: "unknown_select",
-          label: "Resolve in context (work continues)",
-          value: { path: `/unknowns/${openUnknown.id}` },
-          placeholder: "Choose policy",
-          options: openUnknown.options.map((opt) => ({ value: opt.value, label: opt.label })),
-          action: {
-            event: {
-              name: "journey.resolve_unknown",
-              context: { unknownId: openUnknown.id, choice: { path: `/unknowns/${openUnknown.id}` } },
-            },
-          },
+          id: "retry_btn",
+          label: "Try again",
+          variant: "primary",
+          action: { event: { name: "journey.retry", context: { prompt: journey.prompt } } },
         },
       },
     );
-  } else {
-    nodes.push({
-      id: "settled_note",
-      component: "Text",
-      props: {
-        id: "settled_note",
-        text: "All contextual unknowns are settled and projected into the live running app.",
-        variant: "body",
-      },
-    });
-  }
-
-  nodes.push(
-    {
-      id: "actions_row",
-      component: "Row",
-      props: {
-        id: "actions_row",
-        gap: 2,
-        children: ["btn_switch_design", "btn_request_handoff"],
-      },
-    },
-    {
-      id: "btn_switch_design",
-      component: "Button",
-      props: {
-        id: "btn_switch_design",
-        label: "Switch candidate design",
-        variant: "default",
-        action: {
-          event: {
-            name: "journey.toggle_candidate",
-            context: {
-              nextCandidateId:
-                journey.activeCandidateId === "editorial-counter" ? "compact-ops-grid" : "editorial-counter",
+  } else if (journey.stage === "understanding") {
+    if (journey.goalSummary) {
+      bodyChildren.push("goal_text");
+      nodes.push({
+        id: "goal_text",
+        component: "Text",
+        props: { id: "goal_text", text: journey.goalSummary, variant: "body" },
+      });
+    }
+    if (journey.plan.length > 0) {
+      const stepIds = journey.plan.map((s) => `plan_${s.id}`);
+      const edges = stepIds.slice(1).map((to, idx) => ({ from: stepIds[idx] ?? to, to }));
+      bodyChildren.push("plan_graph");
+      nodes.push({
+        id: "plan_graph",
+        component: "Graph",
+        props: { id: "plan_graph", children: stepIds, ...(edges.length > 0 ? { edges } : {}) },
+      });
+      for (const step of journey.plan) {
+        nodes.push({
+          id: `plan_${step.id}`,
+          component: "Step",
+          props: {
+            id: `plan_${step.id}`,
+            label: step.title,
+            status: step.status === "active" ? "running" : step.status === "done" ? "done" : "pending",
+            role: "visual",
+            target: step.detail,
+          },
+        });
+      }
+    }
+    const openChoice = journey.choices.find((c) => !c.resolvedChoice);
+    if (openChoice) {
+      bodyChildren.push("choice_select");
+      nodes.push({
+        id: "choice_select",
+        component: "Select",
+        props: {
+          id: "choice_select",
+          label: openChoice.prompt,
+          value: { path: `/choices/${openChoice.id}` },
+          placeholder: "Choose an option",
+          options: openChoice.options.map((opt) => ({ value: opt.value, label: opt.label })),
+          action: {
+            event: {
+              name: "journey.choose_option",
+              context: { choiceId: openChoice.id, value: { path: `/choices/${openChoice.id}` } },
             },
           },
         },
-      },
-    },
-    {
-      id: "btn_request_handoff",
-      component: "Button",
-      props: {
-        id: "btn_request_handoff",
-        label: "Stage irreversible export",
-        variant: "primary",
-        action: {
-          event: {
-            name: "journey.request_irreversible",
-            context: { kind: "export-release" },
+      });
+    }
+    if (journey.plan.length > 0 && !journey.si.working) {
+      bodyChildren.push("advance_btn");
+      nodes.push({
+        id: "advance_btn",
+        component: "Button",
+        props: {
+          id: "advance_btn",
+          label: "Shape design now",
+          variant: "primary",
+          action: { event: { name: "journey.advance", context: { to: "shaping" } } },
+        },
+      });
+    }
+  } else if (journey.stage === "shaping") {
+    bodyChildren.push("shape_caption");
+    nodes.push({
+      id: "shape_caption",
+      component: "Text",
+      props: { id: "shape_caption", text: { path: "/journey/statusLine" }, variant: "caption" },
+    });
+    if (journey.flowNodes.length > 0) {
+      const ids = journey.flowNodes.slice(0, 6).map((n) => `flow_${n.id}`);
+      const edges = journey.flowEdges
+        .filter((e) => ids.includes(`flow_${e.from}`) && ids.includes(`flow_${e.to}`))
+        .map((e) => ({ from: `flow_${e.from}`, to: `flow_${e.to}` }));
+      bodyChildren.push("flow_graph");
+      nodes.push({
+        id: "flow_graph",
+        component: "Graph",
+        props: { id: "flow_graph", children: ids, ...(edges.length > 0 ? { edges } : {}) },
+      });
+      for (const fn of journey.flowNodes.slice(0, 6)) {
+        nodes.push({
+          id: `flow_${fn.id}`,
+          component: "Step",
+          props: {
+            id: `flow_${fn.id}`,
+            label: fn.label,
+            status: fn.status === "waiting_human" ? "pending" : fn.status,
+            role: fn.dimensionLayer === "ui" ? "visual" : fn.dimensionLayer === "runtime" ? "engineering" : "review",
+            target: fn.sublabel || fn.detail,
+          },
+        });
+      }
+    }
+    if (journey.candidates.length > 1) {
+      bodyChildren.push("candidate_select");
+      nodes.push({
+        id: "candidate_select",
+        component: "Select",
+        props: {
+          id: "candidate_select",
+          label: "Design direction",
+          value: { path: "/journey/activeCandidateId" },
+          placeholder: "Pick a design",
+          options: journey.candidates.map((c) => ({ value: c.id, label: c.name })),
+          action: {
+            event: {
+              name: "journey.select_candidate",
+              context: { candidateId: { path: "/journey/activeCandidateId" } },
+            },
           },
         },
-      },
-    },
-  );
+      });
+    }
+    if ((journey.architecture || journey.candidates.length > 0) && !journey.si.working) {
+      bodyChildren.push("build_btn");
+      nodes.push({
+        id: "build_btn",
+        component: "Button",
+        props: {
+          id: "build_btn",
+          label: "Build this app",
+          variant: "primary",
+          action: { event: { name: "journey.advance", context: { to: "building" } } },
+        },
+      });
+    }
+  } else if (journey.stage === "building") {
+    bodyChildren.push("build_caption");
+    nodes.push({
+      id: "build_caption",
+      component: "Text",
+      props: { id: "build_caption", text: { path: "/journey/statusLine" }, variant: "caption" },
+    });
+    for (const step of journey.buildSteps) {
+      const nodeId = `build_${step.id}`;
+      bodyChildren.push(nodeId);
+      nodes.push({
+        id: nodeId,
+        component: "ToolCall",
+        props: {
+          id: nodeId,
+          toolCallId: step.id,
+          title: step.bytes ? `${step.label} (${step.bytes} B)` : step.label,
+          status:
+            step.status === "failed"
+              ? "failed"
+              : step.status === "writing"
+                ? "running"
+                : step.status === "pending"
+                  ? "pending"
+                  : "done",
+        },
+      });
+    }
+  } else if (journey.stage === "running") {
+    bodyChildren.push("run_caption");
+    nodes.push({
+      id: "run_caption",
+      component: "Text",
+      props: { id: "run_caption", text: { path: "/journey/statusLine" }, variant: "caption" },
+    });
+    const pendingApproval = journey.approvals.find((a) => a.status === "pending");
+    if (pendingApproval) {
+      bodyChildren.push("approval_card");
+      nodes.push({
+        id: "approval_card",
+        component: "Approval",
+        props: {
+          id: "approval_card",
+          requestId: pendingApproval.id,
+          kind: "write",
+          title: pendingApproval.title,
+          detail: pendingApproval.detail,
+        },
+      });
+    } else if (!journey.finished) {
+      bodyChildren.push("finish_btn");
+      nodes.push({
+        id: "finish_btn",
+        component: "Button",
+        props: {
+          id: "finish_btn",
+          label: "Finish & export",
+          variant: "primary",
+          action: { event: { name: "journey.finish", context: {} } },
+        },
+      });
+    }
+  }
+
+  const rootNodes = [
+    { id: "root", component: "Card", props: { id: "root", child: "body" } },
+    { id: "body", component: "Column", props: { id: "body", children: bodyChildren } },
+    ...nodes,
+  ];
 
   const envelope = {
     type: "A2UI_SURFACE",
     surfaceId: `journey-${journey.id}`,
     rootId: "root",
-    nodes,
+    nodes: rootNodes,
     dataModel: {
       journey: {
-        title: journey.domain.title,
-        statusLine: `${journey.app.status === "running" ? `Live at ${journey.app.url}` : `Stage: ${journey.stage}`} · Rev ${journey.revision} · ${journey.siLabel}`,
+        headline: journey.stage === "building" ? "Live build progress" : journey.title || "Starting your app",
+        statusLine: journey.statusLine,
+        activeCandidateId: journey.activeCandidateId,
       },
-      unknowns: Object.fromEntries(journey.unknowns.map((u) => [u.id, u.resolvedChoice ?? ""])),
+      choices: Object.fromEntries(journey.choices.map((c) => [c.id, c.resolvedChoice ?? ""])),
     },
   };
   const checked = validateSurface(envelope);

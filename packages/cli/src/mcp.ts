@@ -6,6 +6,7 @@ import {
   STAGE_LAYOUT_TOOL,
   applyOp,
   canonical,
+  computeAvailableJourneyActions,
   diffStageLayoutRows,
   emptySnapshot,
   findStageLayoutRow,
@@ -47,10 +48,73 @@ const ROUTE_DECISION_TOOL = {
   },
 };
 
+const JOURNEY_START_TOOL = {
+  name: "journey_start",
+  description: "Start a real SI-driven journey from one prompt (Understanding -> Shaping -> Building -> Running).",
+  inputSchema: {
+    type: "object",
+    properties: {
+      prompt: { type: "string", description: "Plain description of the app to build." },
+    },
+    required: ["prompt"],
+    additionalProperties: false,
+  },
+};
+
+const JOURNEY_STATE_TOOL = {
+  name: "journey_state",
+  description:
+    "Read the active journey state, current stage, status line, path, and available next actions. Changes nothing.",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+};
+
+const JOURNEY_ACT_TOOL = {
+  name: "journey_act",
+  description:
+    "Act on the running journey: advance, pause, resume, choose_option, select_candidate, change, rewind, finish, decline, or stop. Approving an irreversible export requires human sign-off in the app.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      action: {
+        type: "string",
+        enum: [
+          "advance",
+          "pause",
+          "resume",
+          "choose_option",
+          "select_candidate",
+          "change",
+          "rewind",
+          "finish",
+          "approve",
+          "decline",
+          "stop",
+        ],
+      },
+      choiceId: { type: "string" },
+      value: { type: "string" },
+      candidateId: { type: "string" },
+      text: { type: "string" },
+      decisionId: { type: "string" },
+      approvalId: { type: "string" },
+    },
+    required: ["action"],
+    additionalProperties: false,
+  },
+};
+
 const IRREVERSIBLE_RE = /\b(?:delete|remove|rm|reset|force push|drop|wipe|destroy)\b/i;
 
 export function mcpTools() {
-  return [HANDOFF_TOOL, ROUTE_DECISION_TOOL, STAGE_LAYOUT_TOOL, ...opSchemas()];
+  return [
+    HANDOFF_TOOL,
+    ROUTE_DECISION_TOOL,
+    STAGE_LAYOUT_TOOL,
+    JOURNEY_START_TOOL,
+    JOURNEY_STATE_TOOL,
+    JOURNEY_ACT_TOOL,
+    ...opSchemas(),
+  ];
 }
 
 function repoRootFrom(start: string): string {
@@ -203,6 +267,28 @@ function call(state: Snapshot, id: Id, params: Request["params"]): McpTurn {
       }),
     };
   }
+  if (name === JOURNEY_STATE_TOOL.name) {
+    return {
+      state,
+      reply: text(id, {
+        ok: true,
+        stage: "idle",
+        statusLine: "No runner bridge connected. Start Visualizer to run a live SI journey.",
+        journey: null,
+        availableActions: computeAvailableJourneyActions(null),
+      }),
+    };
+  }
+  if (name === JOURNEY_START_TOOL.name || name === JOURNEY_ACT_TOOL.name) {
+    return {
+      state,
+      reply: text(
+        id,
+        { ok: false, error: "RUNNER_REQUIRED", detail: `${name} requires a running Visualizer server bridge.` },
+        true,
+      ),
+    };
+  }
   const parsed = parseOp(name, params?.arguments ?? {});
   if (!parsed.ok) return { state, reply: fail(id, INVALID_PARAMS, parsed.error) };
   if (needsConfirm(parsed.call)) {
@@ -270,6 +356,56 @@ async function liveCall(bridge: RunnerBridge, state: Snapshot, id: Id, params: R
   }
   if (name === ROUTE_DECISION_TOOL.name) return call(state, id, params);
   if (name === STAGE_LAYOUT_TOOL.name) return callStageLayout(state, id, params);
+  if (name === JOURNEY_STATE_TOOL.name) {
+    const reply = await runnerFetch(bridge, "/runner/mcp/journey", { method: "GET" });
+    if (reply.status === 401) return { state, reply: text(id, { ok: false, error: "RUNNER_TOKEN" }, true) };
+    if (reply.status !== 200) return { state, reply: text(id, { ok: false, error: "RUNNER_UNAVAILABLE" }, true) };
+    return { state, reply: text(id, reply.json) };
+  }
+  if (name === JOURNEY_START_TOOL.name) {
+    const args = (params?.arguments ?? {}) as { prompt?: unknown };
+    const prompt = typeof args.prompt === "string" ? args.prompt.trim() : "";
+    if (!prompt) return { state, reply: fail(id, INVALID_PARAMS, "prompt is required") };
+    const reply = await runnerFetch(bridge, "/runner/mcp/journey/start", {
+      method: "POST",
+      body: JSON.stringify({ prompt }),
+    });
+    if (reply.status === 401) return { state, reply: text(id, { ok: false, error: "RUNNER_TOKEN" }, true) };
+    if (reply.status !== 200) {
+      const error = (reply.json as { error?: string }).error ?? "journey start failed";
+      return { state, reply: text(id, { ok: false, error }, true) };
+    }
+    return { state, reply: text(id, reply.json) };
+  }
+  if (name === JOURNEY_ACT_TOOL.name) {
+    const args = (params?.arguments ?? {}) as Record<string, unknown>;
+    const action = typeof args.action === "string" ? args.action.trim() : "";
+    if (!action) return { state, reply: fail(id, INVALID_PARAMS, "action is required") };
+    if (action === "approve") {
+      return {
+        state,
+        reply: text(
+          id,
+          {
+            ok: false,
+            error: "CONFIRM_HUMAN_ONLY",
+            detail: "Approving an irreversible export requires the person in the app.",
+          },
+          true,
+        ),
+      };
+    }
+    const reply = await runnerFetch(bridge, "/runner/mcp/journey/act", {
+      method: "POST",
+      body: JSON.stringify(args),
+    });
+    if (reply.status === 401) return { state, reply: text(id, { ok: false, error: "RUNNER_TOKEN" }, true) };
+    if (reply.status !== 200) {
+      const error = (reply.json as { error?: string }).error ?? "journey action failed";
+      return { state, reply: text(id, { ok: false, error }, true) };
+    }
+    return { state, reply: text(id, reply.json) };
+  }
   const parsed = parseOp(name, params?.arguments ?? {});
   if (!parsed.ok) return { state, reply: fail(id, INVALID_PARAMS, parsed.error) };
   const body = JSON.stringify({ name: parsed.call.name, arguments: parsed.call.input });

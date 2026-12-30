@@ -33,15 +33,7 @@ import { BoardDock } from "./BoardDock";
 import { CanvasPane } from "./CanvasPane";
 import * as C from "./catalog";
 import { ElyxCanvas } from "./ElyxCanvas";
-import {
-  CandidateDesignView,
-  ContextualUnknownsStrip,
-  DimensionBar,
-  FutureDimensionView,
-  LiveJourneyAppView,
-  PastDimensionView,
-  SkeletalView,
-} from "./JourneyViews";
+import { JourneySurface } from "./JourneyViews";
 import { ProjectsSidebar } from "./ProjectsSidebar";
 import type { BoardState } from "./index";
 import { QuestionsSidebar } from "./QuestionsSidebar";
@@ -184,6 +176,23 @@ export function BoardView({
     );
   }
 
+  // Active real-SI journey: one calm, stage-adaptive continuous surface on every screen size (1280 & 390 px).
+  if (journey && !zen) {
+    return (
+      <>
+        <JourneySurface
+          board={board}
+          journey={journey}
+          surface={journeySnap.surface}
+          revisionTick={journeySnap.revisionTick}
+          role={shell.role}
+          appearance={shell.appearance}
+        />
+        <BoardCommandMenu board={board} />
+      </>
+    );
+  }
+
   const isMobileCompanion = shell.role === "mobile";
   const handoffExtras = {
     system: board.diagramSpecs.system,
@@ -298,15 +307,9 @@ export function BoardView({
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {mobileTab === "agent" ? (
               shell.renderAgent({ full: true, onFull: () => setMobileTab("notes") })
-            ) : mobileTab === "preview" && (journey || folderPreviewUrl || activePreviewSource) ? (
+            ) : mobileTab === "preview" && (folderPreviewUrl || activePreviewSource) ? (
               <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card">
-                {journey ? (
-                  <LiveJourneyAppView
-                    journey={journey}
-                    appearance={shell.appearance}
-                    revisionTick={journeySnap.revisionTick}
-                  />
-                ) : folderPreviewUrl ? (
+                {folderPreviewUrl ? (
                   <FolderPreview src={folderPreviewUrl} title={`${state.folder?.name ?? "Folder"} preview`} />
                 ) : activePreviewSource ? (
                   <AppPreview
@@ -418,14 +421,7 @@ export function BoardView({
   const elyxReady = board.elyxStatus?.status === "ready" && (!folder || board.folderLive);
   const elyxFiles = board.elyxStatus?.files ?? [];
   const activeElyxFile = board.elyxFile;
-  const showPreview =
-    (Boolean(journey) || Boolean(folderPreviewUrl) || Boolean(activePreviewSource)) && board.designFace === "preview";
-  const dimensionCoordinate = board.dimensionCoordinate ?? S.defaultCoordinate(S.DEFAULT_DIMENSION_AXES);
-  const activeTime = dimensionCoordinate.time ?? "present";
-  const isSkeletal = (board.dimensionLens ?? "solid") === "skeletal";
-  const syncJourneyArch = (next: S.JourneyState) => {
-    board.setDiagramSpec("system", next.architecture);
-  };
+  const showPreview = (Boolean(folderPreviewUrl) || Boolean(activePreviewSource)) && board.designFace === "preview";
   const isEditMode = isSystemSheet && !readOnly && board.canvasMode === "edit";
   const canvasProps = {
     sheet: state.activeSheet,
@@ -474,22 +470,7 @@ export function BoardView({
           data-lcv="preview"
           aria-label="Canvas"
         >
-          {!zen ? <DimensionBar board={board} journey={journey} loading={journeySnap.loading} /> : null}
-          {!zen && journey && activeTime === "present" ? (
-            <ContextualUnknownsStrip journey={journey} onResolved={syncJourneyArch} />
-          ) : null}
-          {isSkeletal ? (
-            <SkeletalView
-              journey={journey}
-              surface={journeySnap.surface}
-              coordinate={board.dimensionCoordinate}
-              role={shell.role}
-            />
-          ) : activeTime === "past" ? (
-            <PastDimensionView journey={journey} onRewound={syncJourneyArch} />
-          ) : activeTime === "future" ? (
-            <FutureDimensionView journey={journey} onMutated={syncJourneyArch} />
-          ) : isSystemSheet ? (
+          {isSystemSheet ? (
             <ArchifyLiteCanvas
               spec={board.diagramSpecs[state.activeSheet]}
               prompt={state.text}
@@ -517,13 +498,7 @@ export function BoardView({
                   onDesignSource={() => board.setFolderDesign({ design: "pending" })}
                 />
               ) : null}
-              {showPreview && journey ? (
-                <LiveJourneyAppView
-                  journey={journey}
-                  appearance={shell.appearance}
-                  revisionTick={journeySnap.revisionTick}
-                />
-              ) : showPreview && folderPreviewUrl ? (
+              {showPreview && folderPreviewUrl ? (
                 <FolderPreview src={folderPreviewUrl} title={`${folder?.name ?? "Folder"} preview`} />
               ) : showPreview && activePreviewSource ? (
                 <AppPreview
@@ -575,13 +550,6 @@ export function BoardView({
                     });
                     if (createdSheet) board.selectSheet(createdSheet);
                   }}
-                />
-              ) : journey ? (
-                <CandidateDesignView
-                  journey={journey}
-                  appearance={shell.appearance}
-                  onSelectCandidate={syncJourneyArch}
-                  onOpenLiveApp={() => board.setDesignFace("preview")}
                 />
               ) : folder?.design === "pending" ? (
                 <DesignChoice
@@ -753,7 +721,7 @@ export function BoardView({
                           <C.SheetIcon sheet={sheet} />
                           {sheetTitle}
                         </UI.Button>
-                        {sheet === "app" && (previewPath || journey) ? (
+                        {sheet === "app" && previewPath ? (
                           <UI.Button
                             variant="ghost"
                             size="sm"
@@ -769,7 +737,7 @@ export function BoardView({
                             }}
                           >
                             <C.SheetIcon sheet="preview" />
-                            {journey ? "Live App" : "Preview"}
+                            Preview
                           </UI.Button>
                         ) : null}
                       </span>

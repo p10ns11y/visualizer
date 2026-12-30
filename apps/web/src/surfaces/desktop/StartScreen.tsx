@@ -1,5 +1,5 @@
 import * as S from "@p10ns11y/sdk";
-import { ArrowRightIcon, SparklesIcon } from "lucide-react";
+import { ArrowRightIcon } from "lucide-react";
 import type { BoardState } from "@/features/board";
 import { BoardDock } from "@/features/board/BoardDock";
 import { OpenFolderButton } from "@/features/folder/OpenFolder";
@@ -15,8 +15,6 @@ export function DesktopStartScreen({ board, flow }: { board: BoardState; flow: S
   const { state, commit } = board;
   const sug = state.suggestions.type;
   const latest = flow.latestSession;
-  const hasDraft = state.text.trim().length > 0;
-  const preview = hasDraft && !flow.awaitingPick ? S.predictBoardAnswers(state) : undefined;
 
   return (
     <div
@@ -74,45 +72,7 @@ export function DesktopStartScreen({ board, flow }: { board: BoardState; flow: S
               ) : null}
             </div>
           </div>
-          {flow.awaitingPick ? (
-            <TypePickBar board={board} flow={flow} />
-          ) : preview ? (
-            <section
-              aria-label="Predicted setup"
-              data-slot="start-progressive-reveal"
-              data-gem={preview.unknownCards.length > 0 ? "peridot" : "aquamarine"}
-              className="flex w-full max-w-2xl flex-wrap items-center justify-between gap-2 rounded-2xl border border-gem/45 bg-card/95 px-4 py-3 text-xs shadow-xs"
-            >
-              <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <SparklesIcon className="size-3.5 shrink-0 text-gem" aria-hidden="true" />
-                <span className="font-medium text-foreground">
-                  {preview.type.choiceLabel} · {preview.questions.who.choiceLabel} ·{" "}
-                  {preview.questions.hold.choiceLabel} · {preview.questions.reach.choiceLabel}
-                </span>
-                {preview.unknownCards.length > 0 ? (
-                  <UI.Badge variant="secondary" className="text-micro h-5 px-1.5 font-mono">
-                    {preview.unknownCards.length} real unknown
-                  </UI.Badge>
-                ) : null}
-              </div>
-              {S.isAppType(preview.type.choice) ? (
-                <UI.Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-7 shrink-0 rounded-full px-3 text-xs"
-                  onClick={() => {
-                    if (S.isAppType(preview.type.choice)) flow.pickTemplate(preview.type.choice, "human");
-                  }}
-                >
-                  <span>Start as {preview.type.choiceLabel}</span>
-                  <ArrowRightIcon className="size-3" aria-hidden="true" />
-                </UI.Button>
-              ) : null}
-            </section>
-          ) : (
-            <ProductFlow />
-          )}
+          {flow.awaitingPick ? <TypePickBar board={board} flow={flow} /> : <ProductFlow />}
           {sug ? (
             <div
               data-gem="amethyst"

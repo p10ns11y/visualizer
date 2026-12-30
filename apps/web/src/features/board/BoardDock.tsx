@@ -273,9 +273,11 @@ export function BoardDock({
       const clean = t.trim();
       if (clean && !voice.recognises(t) && !routeOf(t) && getJourneySnapshot().journey) {
         void mutateJourney({ promptEdit: clean }).then((updated) => {
-          if (updated) {
+          if (updated?.architecture) {
             board.setDiagramSpec("system", updated.architecture);
-            setStatus(`Applied edit to live app (Rev ${updated.revision}).`);
+          }
+          if (updated) {
+            setStatus(updated.statusLine);
           }
         });
       }

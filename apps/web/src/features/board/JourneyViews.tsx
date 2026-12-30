@@ -1,80 +1,184 @@
 import * as S from "@p10ns11y/sdk";
 import {
+  AlertCircleIcon,
   ArrowLeftIcon,
-  ArrowRightIcon,
+  ArrowUpIcon,
   BookmarkIcon,
-  BoxIcon,
-  CheckCircle2Icon,
-  ClockIcon,
+  CheckIcon,
   CompassIcon,
-  EyeIcon,
   FileCodeIcon,
-  GlobeIcon,
+  HistoryIcon,
   LayersIcon,
+  LoaderCircleIcon,
+  PauseIcon,
+  PlayIcon,
   PlusIcon,
   RotateCcwIcon,
   RotateCwIcon,
-  ShieldAlertIcon,
-  SparklesIcon,
+  SquareIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { FolderPreview } from "@/features/folder/FolderPreview";
 import { SurfaceView } from "@/features/runner/SurfaceView";
 import {
+  advanceJourney,
   decideJourneyApproval,
   dispatchJourneyA2UiAction,
   fetchJourneyArtifact,
-  requestJourneyApproval,
-  resolveJourneyUnknown,
+  finishJourney,
+  mutateJourney,
+  resolveJourneyChoice,
   rewindJourney,
   selectJourneyCandidate,
+  setJourneyPaused,
+  startJourney,
+  stopJourney,
 } from "@/lib/journeyClient";
 import { downloadText } from "@/lib/media";
 import { wrapSvgLabel } from "@/lib/pretextLayout";
 import { cn } from "@/lib/utils";
 import * as UI from "@/ui";
+import { ArchifyLiteCanvas } from "./ArchifyLiteCanvas";
 import type { BoardState } from "./index";
 
-const LAYER_GEM: Record<S.JourneyFlowNode["layer"], string> = {
-  deterministic: "emerald",
-  si: "amethyst",
-  "decision-model": "sapphire",
-  human: "ruby",
+type ExploreView = "none" | "structure" | "history" | "files";
+
+const STAGE_LABELS: Record<S.JourneyStage, string> = {
+  idle: "Start",
+  understanding: "Understanding",
+  shaping: "Shaping",
+  building: "Building",
+  running: "Running",
+  failed: "Stopped",
 };
 
-const LAYER_LABEL: Record<S.JourneyFlowNode["layer"], string> = {
-  deterministic: "Deterministic",
-  si: "SI",
-  "decision-model": "Decision model",
-  human: "Human approval",
-};
-
-/** Compact multidimensional travel and solid/skeletal lens bar inside the canvas frame (Leonardo). */
-export function DimensionBar({
+/**
+ * One continuous five-stage journey surface.
+ * Every stage keeps: one status line in plain words, the 5-step path with the current step marked,
+ * and at most one primary action. Structure view, history, and dimensions stay one step away
+ * inside Explore, and returning always preserves the person's exact stage and place.
+ */
+export function JourneySurface({
   board,
   journey,
-  loading,
+  surface,
+  revisionTick,
+  role,
+  appearance,
 }: {
   board: BoardState;
-  journey: S.JourneyState | null;
-  loading: boolean;
+  journey: S.JourneyState;
+  surface: S.Surface | null;
+  revisionTick: number;
+  role: S.DeviceRole;
+  appearance: "light" | "dark";
 }) {
-  const [dimsOpen, setDimsOpen] = useState(false);
+  const [inspectStage, setInspectStage] = useState<S.JourneyPathStepId | null>(null);
+  const [exploreView, setExploreView] = useState<ExploreView>("none");
+  const [exploreOpen, setExploreOpen] = useState(false);
+  const [draft, setDraft] = useState("");
+  const [reloadNonce, setReloadNonce] = useState(0);
+  const [selectedFile, setSelectedFile] = useState("server.mjs");
+  const [fileContent, setFileContent] = useState("");
   const [customAxisName, setCustomAxisName] = useState("");
-  const [customAxisValues, setCustomAxisValues] = useState("customer, staff");
+  const [customAxisValues, setCustomAxisValues] = useState("visitor, owner");
   const [bookmarkLabel, setBookmarkLabel] = useState("");
+  const [inspectCandidateId, setInspectCandidateId] = useState(journey.activeCandidateId);
 
+  // Follow the live stage automatically whenever the journey advances.
+  useEffect(() => {
+    setInspectStage(null);
+  }, [journey.stage]);
+
+  useEffect(() => {
+    if (journey.activeCandidateId) setInspectCandidateId(journey.activeCandidateId);
+  }, [journey.activeCandidateId]);
+
+  useEffect(() => {
+    if (exploreView !== "files") return;
+    let alive = true;
+    const firstAvailable = journey.artifacts.some((a) => a.name === selectedFile)
+      ? selectedFile
+      : (journey.artifacts[0]?.name ?? "");
+    if (!firstAvailable) return;
+    if (firstAvailable !== selectedFile) setSelectedFile(firstAvailable);
+    void fetchJourneyArtifact(firstAvailable).then((text) => {
+      if (alive) setFileContent(text ?? "Could not read file.");
+    });
+    return () => {
+      alive = false;
+    };
+  }, [exploreView, selectedFile, journey.artifacts, journey.revision]);
+
+  const effectiveStage: S.JourneyStage = inspectStage && inspectStage !== "start" ? inspectStage : journey.stage;
+  const isRevisiting = inspectStage !== null && inspectStage !== journey.stage;
   const coord = board.dimensionCoordinate ?? S.defaultCoordinate(S.DEFAULT_DIMENSION_AXES);
   const axes = board.dimensionAxes ?? [...S.DEFAULT_DIMENSION_AXES];
   const bookmarks = board.dimensionBookmarks ?? [];
-  const activeTime = coord.time ?? "present";
-  const lens = board.dimensionLens ?? "solid";
-  const openUnknowns = journey ? journey.unknowns.filter((u) => !u.resolvedChoice).length : 0;
-  const pendingApprovals = journey ? journey.approvals.filter((a) => a.status === "pending").length : 0;
-  const nonDefaultDims = axes.filter(
-    (axis) => axis.id !== "time" && coord[axis.id] && coord[axis.id] !== axis.defaultValue,
-  );
+
+  // Keep structure view synced with dimensionTravelMachine so WebMCP board_dimension_travel works seamlessly.
+  const structureActive = exploreView === "structure" || board.dimensionLens === "skeletal";
+  const historyActive = !structureActive && (exploreView === "history" || coord.time === "past");
+  const filesActive = !structureActive && !historyActive && exploreView === "files";
+  const inExploreOverlay = structureActive || historyActive || filesActive;
+
+  const returnToLivePlace = () => {
+    setExploreView("none");
+    setInspectStage(null);
+    if (board.dimensionLens === "skeletal") board.setDimensionLens("solid");
+    if (coord.time !== "present") board.moveDimension("time", "present");
+  };
+
+  const openStructureView = () => {
+    setExploreOpen(false);
+    setExploreView("structure");
+    board.setDimensionLens("skeletal");
+  };
+
+  const openHistoryView = () => {
+    setExploreOpen(false);
+    if (board.dimensionLens === "skeletal") board.setDimensionLens("solid");
+    setExploreView("history");
+    board.moveDimension("time", "past");
+  };
+
+  const openFilesView = () => {
+    setExploreOpen(false);
+    if (board.dimensionLens === "skeletal") board.setDimensionLens("solid");
+    if (coord.time !== "present") board.moveDimension("time", "present");
+    setExploreView("files");
+  };
+
+  const handleStepClick = (step: S.JourneyPathStep) => {
+    if (step.id === "start") {
+      board.leaveProject();
+      return;
+    }
+    if (step.status === "upcoming") return;
+    if (inExploreOverlay) {
+      setExploreView("none");
+      if (board.dimensionLens === "skeletal") board.setDimensionLens("solid");
+      if (coord.time !== "present") board.moveDimension("time", "present");
+    }
+    setInspectStage(step.id === journey.stage ? null : step.id);
+  };
+
+  const handleSendChange = () => {
+    const clean = draft.trim();
+    if (!clean) return;
+    setDraft("");
+    void mutateJourney({ promptEdit: clean }).then((updated) => {
+      if (updated?.architecture) board.setDiagramSpec("system", updated.architecture);
+    });
+  };
+
+  const handleInputKey = (e: ReactKeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      handleSendChange();
+    }
+  };
 
   const handleAddAxis = () => {
     const label = customAxisName.trim();
@@ -97,375 +201,728 @@ export function DimensionBar({
     setCustomAxisName("");
   };
 
+  const pendingApproval = journey.approvals.find((a) => a.status === "pending");
+
+  // Single primary action rule: at most ONE bg-primary CTA visible across the whole surface.
+  const primaryAction = useMemo(() => {
+    if (inExploreOverlay || isRevisiting) return null;
+    if (journey.stage === "failed") {
+      return {
+        label: "Try again",
+        run: () => void startJourney(journey.prompt),
+      };
+    }
+    if (journey.stage === "understanding" && journey.plan.length > 0 && !journey.si.working) {
+      return {
+        label: "Shape design now",
+        run: () => void advanceJourney(),
+      };
+    }
+    if (journey.stage === "shaping" && (journey.architecture || journey.candidates.length > 0) && !journey.si.working) {
+      return {
+        label: "Build this app",
+        run: () => void advanceJourney(),
+      };
+    }
+    if (journey.stage === "running") {
+      if (pendingApproval) {
+        return {
+          label: "Confirm export",
+          confirm: `Approves exporting ${journey.title} outside the local sandbox`,
+          run: () => void decideJourneyApproval(pendingApproval.id, true),
+        };
+      }
+      if (!journey.finished) {
+        return {
+          label: "Finish & export",
+          run: () => void finishJourney(),
+        };
+      }
+    }
+    return null;
+  }, [inExploreOverlay, isRevisiting, journey, pendingApproval]);
+
+  const showPauseButton =
+    !inExploreOverlay &&
+    !isRevisiting &&
+    (journey.stage === "understanding" || journey.stage === "shaping") &&
+    !journey.si.working;
+
   return (
-    <div
-      data-slot="dimension-bar"
-      data-time={activeTime}
-      data-lens={lens}
-      className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/30 px-2.5 py-1.5 text-xs"
+    <section
+      data-slot="primary-content"
+      data-journey-surface="true"
+      data-journey-stage={effectiveStage}
+      data-lcv="preview"
+      aria-label="Application journey"
+      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-border bg-card"
     >
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <div
-          role="group"
-          aria-label="Time dimension"
-          className="inline-flex items-center rounded-full border border-border/80 bg-card p-0.5"
-        >
-          {(["past", "present", "future"] as const).map((step) => (
+      {/* 1. Path bar + one-step-away Explore menu */}
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/25 px-3 py-2">
+        <nav aria-label="Journey path" className="flex min-w-0 flex-wrap items-center gap-1">
+          {journey.path.map((step, idx) => {
+            const isViewing =
+              !inExploreOverlay && (inspectStage ? inspectStage === step.id : step.status === "current");
+            const clickable = step.id === "start" || step.status === "done" || step.status === "current";
+            return (
+              <div key={step.id} className="flex items-center gap-1">
+                {idx > 0 ? (
+                  <span className="hidden text-xs text-muted-foreground/60 sm:inline" aria-hidden="true">
+                    /
+                  </span>
+                ) : null}
+                <UI.Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  disabled={!clickable}
+                  aria-current={isViewing ? "step" : undefined}
+                  data-stage-step={step.id}
+                  data-step-status={step.status}
+                  className={cn(
+                    "h-8 gap-1.5 rounded-full px-2.5 text-xs transition-colors",
+                    isViewing
+                      ? "bg-accent font-medium text-foreground ring-1 ring-ring/45"
+                      : step.status === "done"
+                        ? "text-foreground/85 hover:bg-muted"
+                        : step.status === "failed"
+                          ? "text-destructive"
+                          : "text-muted-foreground",
+                  )}
+                  onClick={() => handleStepClick(step)}
+                >
+                  <span
+                    className={cn(
+                      "grid size-4 shrink-0 place-items-center rounded-full font-mono text-xs",
+                      step.status === "done"
+                        ? "bg-accent text-foreground"
+                        : step.status === "failed"
+                          ? "bg-destructive/15 text-destructive"
+                          : isViewing
+                            ? "bg-primary text-primary-foreground"
+                            : "border border-border text-muted-foreground",
+                    )}
+                    aria-hidden="true"
+                  >
+                    {step.status === "done" ? <CheckIcon className="size-2.5" /> : idx + 1}
+                  </span>
+                  <span className={cn(role === "mobile" && !isViewing && "sr-only sm:not-sr-only")}>{step.label}</span>
+                </UI.Button>
+              </div>
+            );
+          })}
+        </nav>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {inExploreOverlay || isRevisiting ? (
             <UI.Button
-              key={step}
               type="button"
-              variant="ghost"
+              variant="outline"
               size="sm"
-              data-gem={step === "past" ? "topaz" : step === "future" ? "amethyst" : "aquamarine"}
-              aria-pressed={activeTime === step}
-              className={cn(
-                "h-7 rounded-full px-2.5 text-xs capitalize transition-colors",
-                activeTime === step
-                  ? "bg-gem-wash font-medium text-foreground ring-1 ring-gem/50"
-                  : "text-muted-foreground",
-              )}
-              onClick={() => board.moveDimension("time", step)}
+              data-slot="return-to-stage"
+              className="h-8 gap-1.5 rounded-full px-3 text-xs"
+              onClick={returnToLivePlace}
             >
-              {step}
+              <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
+              <span>Return to {STAGE_LABELS[journey.stage]}</span>
             </UI.Button>
-          ))}
-        </div>
+          ) : null}
 
-        <UI.Button
-          type="button"
-          variant="outline"
-          size="sm"
-          data-slot="lens-toggle"
-          data-gem={lens === "skeletal" ? "sapphire" : "pearl"}
-          aria-pressed={lens === "skeletal"}
-          className={cn(
-            "h-7 gap-1.5 rounded-full px-2.5 text-xs",
-            lens === "skeletal" && "border-gem/60 bg-gem-wash text-foreground",
-          )}
-          title="Switch between Solid (solidus) surface and Skeletal (vacuus) structural X-ray without losing your coordinate"
-          onClick={board.toggleDimensionLens}
-        >
-          {lens === "skeletal" ? (
-            <BoxIcon className="size-3.5 text-gem" aria-hidden="true" />
-          ) : (
-            <EyeIcon className="size-3.5 text-gem" aria-hidden="true" />
-          )}
-          <span>{lens === "skeletal" ? "Skeletal" : "Solid"}</span>
-        </UI.Button>
-
-        <UI.Popover open={dimsOpen} onOpenChange={setDimsOpen}>
-          <UI.PopoverTrigger
-            render={
-              <UI.Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-slot="dimensions-trigger"
-                className="h-7 gap-1.5 rounded-full px-2.5 text-xs"
-              />
-            }
-          >
-            <CompassIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            <span>Dimensions</span>
-            {nonDefaultDims.length > 0 ? (
-              <UI.Badge variant="secondary" className="h-4 px-1 font-mono text-xs">
-                {nonDefaultDims.length}
-              </UI.Badge>
-            ) : null}
-          </UI.PopoverTrigger>
-          <UI.PopoverContent align="start" className="w-80 p-3">
-            <div className="grid gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="type-ui-label text-xs text-foreground">Multidimensional coordinates</span>
-                <div className="flex items-center gap-1">
+          <UI.Popover open={exploreOpen} onOpenChange={setExploreOpen}>
+            <UI.PopoverTrigger
+              render={
+                <UI.Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-slot="explore-trigger"
+                  aria-expanded={exploreOpen}
+                  className="h-8 gap-1.5 rounded-full px-3 text-xs"
+                />
+              }
+            >
+              <CompassIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+              <span>Explore</span>
+            </UI.PopoverTrigger>
+            <UI.PopoverContent align="end" className="w-80 p-3">
+              <div className="grid gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="type-ui-label text-xs text-foreground">Explore this project</span>
                   <UI.Button
                     type="button"
                     variant="ghost"
-                    size="icon-sm"
-                    aria-label="Previous coordinate"
-                    disabled={!board.dimensionCanBack}
-                    onClick={board.jumpDimensionBack}
+                    size="sm"
+                    className="h-7 gap-1 rounded-lg px-2 text-xs text-muted-foreground"
+                    aria-label="Esc, close explore"
+                    onClick={() => setExploreOpen(false)}
                   >
-                    <ArrowLeftIcon className="size-3.5" aria-hidden="true" />
-                  </UI.Button>
-                  <UI.Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Next coordinate"
-                    disabled={!board.dimensionCanForward}
-                    onClick={board.jumpDimensionForward}
-                  >
-                    <ArrowRightIcon className="size-3.5" aria-hidden="true" />
-                  </UI.Button>
-                  <UI.Button
-                    type="button"
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label="Close dimensions"
-                    onClick={() => setDimsOpen(false)}
-                  >
+                    <kbd className="rounded border border-border bg-muted px-1 font-mono text-xs text-foreground">
+                      Esc
+                    </kbd>
                     <XIcon className="size-3.5" aria-hidden="true" />
                   </UI.Button>
                 </div>
-              </div>
 
-              <div className="grid max-h-56 gap-2.5 overflow-y-auto pr-1">
-                {axes
-                  .filter((axis) => axis.id !== "time")
-                  .map((axis) => (
-                    <div key={axis.id} className="grid gap-1">
-                      <div className="flex items-center justify-between">
-                        <UI.MonoLabel as="span" className="text-muted-foreground">
-                          {axis.label}
-                        </UI.MonoLabel>
-                        {axis.custom ? (
-                          <UI.Badge variant="outline" className="h-4 px-1 text-xs">
-                            Custom
-                          </UI.Badge>
-                        ) : null}
-                      </div>
-                      <div className="flex flex-wrap gap-1">
-                        {axis.values.map((opt) => (
-                          <UI.Button
-                            key={opt.value}
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            aria-pressed={coord[axis.id] === opt.value}
-                            className={cn(
-                              "h-6 rounded-full px-2 text-xs",
-                              coord[axis.id] === opt.value && "border-ring bg-accent text-foreground",
-                            )}
-                            onClick={() => board.moveDimension(axis.id, opt.value)}
-                          >
-                            {opt.label}
-                          </UI.Button>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-              </div>
-
-              <UI.Separator />
-
-              <div className="grid gap-1.5">
-                <UI.MonoLabel as="span" className="text-muted-foreground">
-                  Add custom axis
-                </UI.MonoLabel>
-                <div className="flex items-center gap-1.5">
-                  <UI.Input
-                    aria-label="Custom axis name"
-                    placeholder="e.g. Persona"
-                    value={customAxisName}
-                    onChange={(e) => setCustomAxisName(e.target.value)}
-                    className="h-7 text-xs"
-                  />
-                  <UI.Input
-                    aria-label="Custom axis values"
-                    placeholder="customer, baker"
-                    value={customAxisValues}
-                    onChange={(e) => setCustomAxisValues(e.target.value)}
-                    className="h-7 text-xs"
-                  />
-                  <UI.Button
-                    type="button"
-                    variant="outline"
-                    size="icon-sm"
-                    aria-label="Register axis"
-                    onClick={handleAddAxis}
-                  >
-                    <PlusIcon className="size-3.5" aria-hidden="true" />
-                  </UI.Button>
-                </div>
-              </div>
-
-              <div className="grid gap-1.5">
-                <UI.MonoLabel as="span" className="text-muted-foreground">
-                  Bookmarks ({bookmarks.length})
-                </UI.MonoLabel>
-                <div className="flex items-center gap-1.5">
-                  <UI.Input
-                    aria-label="Bookmark label"
-                    placeholder="Save current coordinate..."
-                    value={bookmarkLabel}
-                    onChange={(e) => setBookmarkLabel(e.target.value)}
-                    className="h-7 text-xs"
-                  />
+                <div className="grid gap-1.5">
                   <UI.Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="h-7 shrink-0 gap-1 px-2 text-xs"
-                    onClick={() => {
-                      board.bookmarkDimension(bookmarkLabel);
-                      setBookmarkLabel("");
-                    }}
+                    data-slot="explore-structure"
+                    aria-pressed={structureActive}
+                    className="min-h-10 justify-start gap-2 text-xs"
+                    onClick={openStructureView}
                   >
-                    <BookmarkIcon className="size-3" aria-hidden="true" />
-                    <span>Save</span>
+                    <LayersIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <span>Structure & flow view</span>
                   </UI.Button>
+                  <UI.Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    data-slot="explore-history"
+                    aria-pressed={historyActive}
+                    className="min-h-10 justify-start gap-2 text-xs"
+                    onClick={openHistoryView}
+                  >
+                    <HistoryIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                    <span>History & rewind ({journey.decisions.length})</span>
+                  </UI.Button>
+                  {journey.artifacts.length > 0 ? (
+                    <UI.Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      data-slot="explore-files"
+                      aria-pressed={filesActive}
+                      className="min-h-10 justify-start gap-2 text-xs"
+                      onClick={openFilesView}
+                    >
+                      <FileCodeIcon className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                      <span>Generated files ({journey.artifacts.length})</span>
+                    </UI.Button>
+                  ) : null}
                 </div>
-                {bookmarks.length > 0 ? (
-                  <div className="flex flex-wrap gap-1">
-                    {bookmarks.map((bm) => (
-                      <UI.Button
-                        key={bm.id}
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="h-6 rounded-full border border-border px-2 text-xs"
-                        onClick={() => {
-                          board.jumpDimensionBookmark(bm.id);
-                          setDimsOpen(false);
-                        }}
-                      >
-                        {bm.label} ({bm.lens})
-                      </UI.Button>
+
+                <UI.Separator />
+
+                <div className="grid max-h-44 gap-2 overflow-y-auto pr-1">
+                  <UI.MonoLabel as="span" className="text-muted-foreground">
+                    Filter by dimension
+                  </UI.MonoLabel>
+                  {axes
+                    .filter((axis) => axis.id !== "time")
+                    .map((axis) => (
+                      <div key={axis.id} className="grid gap-1">
+                        <span className="text-xs font-medium text-muted-foreground">{axis.label}</span>
+                        <div className="flex flex-wrap gap-1">
+                          {axis.values.map((opt) => (
+                            <UI.Button
+                              key={opt.value}
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              aria-pressed={coord[axis.id] === opt.value}
+                              className={cn(
+                                "h-6 rounded-full px-2 text-xs",
+                                coord[axis.id] === opt.value && "border-ring bg-accent text-foreground",
+                              )}
+                              onClick={() => {
+                                board.moveDimension(axis.id, opt.value);
+                                setExploreView("structure");
+                                board.setDimensionLens("skeletal");
+                              }}
+                            >
+                              {opt.label}
+                            </UI.Button>
+                          ))}
+                        </div>
+                      </div>
                     ))}
+                </div>
+
+                <UI.Separator />
+
+                <div className="grid gap-1.5">
+                  <UI.MonoLabel as="span" className="text-muted-foreground">
+                    Custom axis
+                  </UI.MonoLabel>
+                  <div className="flex items-center gap-1.5">
+                    <UI.Input
+                      aria-label="Custom axis name"
+                      placeholder="Axis name"
+                      value={customAxisName}
+                      onChange={(e) => setCustomAxisName(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                    <UI.Input
+                      aria-label="Custom axis values"
+                      placeholder="values"
+                      value={customAxisValues}
+                      onChange={(e) => setCustomAxisValues(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                    <UI.Button
+                      type="button"
+                      variant="outline"
+                      size="icon-sm"
+                      aria-label="Register axis"
+                      onClick={handleAddAxis}
+                    >
+                      <PlusIcon className="size-3.5" aria-hidden="true" />
+                    </UI.Button>
                   </div>
-                ) : null}
+                </div>
+
+                <div className="grid gap-1.5">
+                  <UI.MonoLabel as="span" className="text-muted-foreground">
+                    Saved views ({bookmarks.length})
+                  </UI.MonoLabel>
+                  <div className="flex items-center gap-1.5">
+                    <UI.Input
+                      aria-label="Bookmark label"
+                      placeholder="Name this view…"
+                      value={bookmarkLabel}
+                      onChange={(e) => setBookmarkLabel(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                    <UI.Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 shrink-0 gap-1 px-2 text-xs"
+                      onClick={() => {
+                        board.bookmarkDimension(bookmarkLabel);
+                        setBookmarkLabel("");
+                      }}
+                    >
+                      <BookmarkIcon className="size-3" aria-hidden="true" />
+                      <span>Save</span>
+                    </UI.Button>
+                  </div>
+                  {bookmarks.length > 0 ? (
+                    <div className="flex flex-wrap gap-1">
+                      {bookmarks.map((bm) => (
+                        <UI.Button
+                          key={bm.id}
+                          type="button"
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 rounded-full border border-border px-2 text-xs"
+                          onClick={() => {
+                            board.jumpDimensionBookmark(bm.id);
+                            setExploreOpen(false);
+                          }}
+                        >
+                          {bm.label}
+                        </UI.Button>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
               </div>
-            </div>
-          </UI.PopoverContent>
-        </UI.Popover>
+            </UI.PopoverContent>
+          </UI.Popover>
+        </div>
       </div>
 
-      <div className="hidden min-w-0 items-center gap-1.5 sm:flex">
-        {journey ? (
-          <>
-            <UI.Badge
-              variant="secondary"
-              data-slot="journey-si-badge"
-              data-gem={journey.siMode === "live-acp" ? "emerald" : "topaz"}
-              className="h-6 gap-1 border border-gem/45 bg-gem-wash/60 px-2 font-mono text-xs text-foreground"
+      {/* 2. One plain-English status line + at most ONE primary action */}
+      <div
+        data-slot="journey-status-bar"
+        className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-card px-3.5 py-2.5"
+      >
+        <div className="flex min-w-0 flex-1 items-center gap-2" role="status" aria-live="polite">
+          {journey.si.working ? (
+            <LoaderCircleIcon
+              className="size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+          ) : journey.stage === "failed" ? (
+            <AlertCircleIcon className="size-4 shrink-0 text-destructive" aria-hidden="true" />
+          ) : (
+            <span
+              data-gem={journey.stage === "running" ? "emerald" : "aquamarine"}
+              className="size-2 shrink-0 rounded-full bg-gem"
+              aria-hidden="true"
+            />
+          )}
+          <p className="min-w-0 text-sm text-foreground break-words" data-slot="journey-status-line">
+            {journey.statusLine}
+            {journey.si.working && journey.si.liveActivity ? (
+              <span className="text-muted-foreground"> · {journey.si.liveActivity}</span>
+            ) : null}
+          </p>
+        </div>
+
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {showPauseButton ? (
+            <UI.Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-9 gap-1.5 rounded-full px-3 text-xs"
+              onClick={() => void setJourneyPaused(!journey.paused)}
             >
-              <SparklesIcon className="size-3 text-gem" aria-hidden="true" />
-              <span className="truncate">{journey.siMode === "live-acp" ? "Live SI" : "Simulated SI"}</span>
-            </UI.Badge>
-            {journey.app.status === "running" ? (
-              <UI.Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-slot="journey-live-pill"
-                data-gem="emerald"
-                className="h-6 gap-1.5 rounded-full border-gem/55 bg-gem-wash/50 px-2.5 font-mono text-xs text-foreground"
-                onClick={() => {
-                  board.moveDimension("time", "present");
-                  board.setDimensionLens("solid");
-                  board.selectSheet("app");
-                  board.setDesignFace("preview");
-                }}
-              >
-                <span className="size-1.5 rounded-full bg-gem" aria-hidden="true" />
-                <span>Live · Rev {journey.revision}</span>
-              </UI.Button>
-            ) : loading ? (
-              <UI.Badge variant="secondary" className="h-6 font-mono text-xs">
-                Building…
-              </UI.Badge>
-            ) : null}
-            {openUnknowns > 0 ? (
-              <UI.Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-slot="surface-unknowns-btn"
-                data-gem="peridot"
-                aria-pressed={board.dimensionFocusUnknowns}
-                className="h-6 gap-1 rounded-full border-gem/55 bg-gem-wash/50 px-2 text-xs text-foreground"
-                onClick={() => {
-                  board.toggleDimensionUnknowns();
-                  board.setDimensionLens("skeletal");
-                }}
-              >
-                <span>{openUnknowns} unknown</span>
-              </UI.Button>
-            ) : null}
-            {pendingApprovals > 0 ? (
-              <UI.Button
-                type="button"
-                variant="outline"
-                size="sm"
-                data-gem="ruby"
-                className="h-6 gap-1 rounded-full border-gem/60 bg-gem-wash/60 px-2 text-xs text-foreground"
-                onClick={() => board.moveDimension("time", "future")}
-              >
-                <ShieldAlertIcon className="size-3 text-gem" aria-hidden="true" />
-                <span>{pendingApprovals} sign-off</span>
-              </UI.Button>
-            ) : null}
-          </>
+              {journey.paused ? (
+                <PlayIcon className="size-3" aria-hidden="true" />
+              ) : (
+                <PauseIcon className="size-3" aria-hidden="true" />
+              )}
+              <span>{journey.paused ? "Resume" : "Pause"}</span>
+            </UI.Button>
+          ) : null}
+          {pendingApproval && !inExploreOverlay && !isRevisiting ? (
+            <UI.Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="min-h-9 rounded-full px-3 text-xs"
+              onClick={() => void decideJourneyApproval(pendingApproval.id, false)}
+            >
+              Keep working
+            </UI.Button>
+          ) : null}
+          {primaryAction ? (
+            <UI.Button
+              type="button"
+              size="sm"
+              data-slot="journey-primary-action"
+              data-agent-confirm={primaryAction.confirm}
+              className="min-h-9 rounded-full px-4 text-xs"
+              onClick={primaryAction.run}
+            >
+              {primaryAction.label}
+            </UI.Button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* 3. Dynamic stage-adaptive work surface */}
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {structureActive ? (
+          <StructureSubView journey={journey} surface={surface} coordinate={coord} role={role} />
+        ) : historyActive ? (
+          <HistorySubView journey={journey} onRewound={returnToLivePlace} />
+        ) : filesActive ? (
+          <FilesSubView
+            journey={journey}
+            selectedFile={selectedFile}
+            fileContent={fileContent}
+            onSelectFile={setSelectedFile}
+          />
+        ) : effectiveStage === "failed" ? (
+          <FailedStageView journey={journey} onBack={board.leaveProject} />
+        ) : effectiveStage === "understanding" ? (
+          <UnderstandingStageView journey={journey} surface={surface} role={role} />
+        ) : effectiveStage === "shaping" ? (
+          <ShapingStageView
+            board={board}
+            journey={journey}
+            appearance={appearance}
+            inspectCandidateId={inspectCandidateId}
+            onInspectCandidate={setInspectCandidateId}
+          />
+        ) : effectiveStage === "building" ? (
+          <BuildingStageView journey={journey} surface={surface} role={role} />
+        ) : (
+          <RunningStageView
+            journey={journey}
+            appearance={appearance}
+            revisionTick={revisionTick}
+            reloadNonce={reloadNonce}
+            onReload={() => setReloadNonce((n) => n + 1)}
+            onOpenFiles={openFilesView}
+          />
+        )}
+      </div>
+
+      {/* 4. One clear input bar to steer or change the app (zero old dock chips) */}
+      {journey.stage !== "failed" ? (
+        <div
+          data-slot="journey-input-bar"
+          className="flex shrink-0 items-center gap-2 border-t border-border bg-card px-3 py-2"
+        >
+          <UI.Input
+            aria-label={journey.stage === "running" ? "Describe a change to make" : "Guide SI"}
+            placeholder={
+              journey.stage === "running"
+                ? "Describe a change to make to your app…"
+                : journey.stage === "building"
+                  ? "Building your app…"
+                  : "Add a detail or guide SI…"
+            }
+            value={draft}
+            disabled={journey.si.working}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={handleInputKey}
+            className="min-h-11 flex-1 rounded-xl"
+          />
+          {journey.si.working ? (
+            <UI.Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label="Stop"
+              className="min-h-11 gap-1.5 rounded-xl px-3.5 text-xs"
+              onClick={() => void stopJourney().then(() => board.leaveProject())}
+            >
+              <SquareIcon className="size-3.5 fill-current" aria-hidden="true" />
+              <span>Stop</span>
+            </UI.Button>
+          ) : (
+            <UI.Button
+              type="button"
+              variant="outline"
+              size="icon"
+              aria-label={journey.stage === "running" ? "Apply change" : "Send note"}
+              disabled={!draft.trim()}
+              className="size-11 shrink-0 rounded-xl"
+              onClick={handleSendChange}
+            >
+              <ArrowUpIcon className="size-4" aria-hidden="true" />
+            </UI.Button>
+          )}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function UnderstandingStageView({
+  journey,
+  surface,
+  role,
+}: {
+  journey: S.JourneyState;
+  surface: S.Surface | null;
+  role: S.DeviceRole;
+}) {
+  return (
+    <div
+      data-slot="stage-understanding"
+      className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 py-4"
+    >
+      <div className="grid w-full max-w-2xl gap-4">
+        <div className="grid gap-1.5">
+          <UI.MonoLabel as="span" className="text-muted-foreground">
+            Understanding · {journey.si.label}
+          </UI.MonoLabel>
+          <h2 className="type-display text-2xl text-foreground sm:text-3xl">
+            {journey.title || "Reading your request…"}
+          </h2>
+          <p className="text-sm text-muted-foreground break-words">{journey.goalSummary || `“${journey.prompt}”`}</p>
+        </div>
+
+        {journey.plan.length > 0 ? (
+          <UI.Card className="gap-3 p-4">
+            <UI.MonoLabel as="span" className="text-muted-foreground">
+              Planned path
+            </UI.MonoLabel>
+            <ol className="grid gap-2.5 sm:grid-cols-2">
+              {journey.plan.map((step, i) => (
+                <li
+                  key={step.id}
+                  className="flex items-start gap-3 rounded-xl border border-border/75 bg-background/60 p-3"
+                >
+                  <span className="grid size-6 shrink-0 place-items-center rounded-full bg-accent font-mono text-xs font-medium text-foreground">
+                    {i + 1}
+                  </span>
+                  <div className="grid min-w-0 gap-0.5">
+                    <span className="text-sm font-medium text-foreground">{step.title}</span>
+                    <span className="text-xs text-muted-foreground break-words">{step.detail}</span>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </UI.Card>
+        ) : (
+          <UI.Card className="gap-3 border-dashed p-5">
+            <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+              <LoaderCircleIcon
+                className="size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              <span>{journey.si.liveActivity || "SI is restating your goal and mapping the path…"}</span>
+            </div>
+          </UI.Card>
+        )}
+
+        {journey.choices.length > 0 ? (
+          <div className="grid gap-3">
+            {journey.choices.map((choice) => (
+              <UI.Card key={choice.id} data-gem="peridot" className="gap-2.5 border-gem/40 p-4">
+                <p className="text-sm font-medium text-foreground">{choice.prompt}</p>
+                <div className="flex flex-wrap gap-2">
+                  {choice.options.map((opt) => {
+                    const selected = choice.resolvedChoice === opt.value;
+                    return (
+                      <UI.Button
+                        key={opt.value}
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        aria-pressed={selected}
+                        className={cn(
+                          "min-h-10 rounded-full px-3.5 text-xs",
+                          selected && "border-ring bg-accent font-medium text-foreground",
+                        )}
+                        onClick={() => void resolveJourneyChoice(choice.id, opt.value, "human")}
+                      >
+                        {opt.label}
+                      </UI.Button>
+                    );
+                  })}
+                </div>
+                {choice.options.some((o) => o.effect) ? (
+                  <p className="text-xs text-muted-foreground">
+                    {choice.options
+                      .filter((o) => !choice.resolvedChoice || o.value === choice.resolvedChoice)
+                      .map((o) => `${o.label}: ${o.effect}`)
+                      .join(" · ")}
+                  </p>
+                ) : null}
+              </UI.Card>
+            ))}
+          </div>
+        ) : null}
+
+        {/* Admitted A2UI surface rendered quietly when present for agents/screen readers and dynamic controls */}
+        {surface && journey.plan.length === 0 ? (
+          <SurfaceView
+            surface={surface}
+            deviceRole={role}
+            hideTrace
+            onAction={(action) => void dispatchJourneyA2UiAction(surface.surfaceId, action)}
+          />
         ) : null}
       </div>
     </div>
   );
 }
 
-/** Non-blocking contextual unknown banner anchored inside the active stage. */
-export function ContextualUnknownsStrip({
+function ShapingStageView({
+  board,
   journey,
-  onResolved,
+  appearance,
+  inspectCandidateId,
+  onInspectCandidate,
 }: {
+  board: BoardState;
   journey: S.JourneyState;
-  onResolved?: (next: S.JourneyState) => void;
+  appearance: "light" | "dark";
+  inspectCandidateId: string;
+  onInspectCandidate: (id: string) => void;
 }) {
-  const open = journey.unknowns.filter((u) => !u.resolvedChoice);
-  const [expanded, setExpanded] = useState(false);
-  const active = open[0];
-  if (!active) return null;
+  const hasCandidates = journey.candidates.length > 0;
+  const activeCandidate = journey.candidates.find((c) => c.id === inspectCandidateId) ?? journey.candidates[0] ?? null;
 
   return (
     <div
-      data-slot="contextual-unknown-strip"
-      data-gem="peridot"
-      className="flex shrink-0 flex-col gap-2 border-b border-gem/35 bg-gem-wash/25 px-3 py-2 text-xs"
+      data-slot="stage-shaping"
+      className={cn(
+        "grid min-h-0 flex-1 gap-4 overflow-y-auto p-4",
+        hasCandidates ? "lg:grid-cols-2" : "lg:grid-cols-1",
+      )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <UI.Badge variant="secondary" className="shrink-0 font-mono text-xs">
-            Unknown · non-blocking
-          </UI.Badge>
-          <span className="min-w-0 truncate font-medium text-foreground">{active.prompt}</span>
+      {/* Architecture & Flow column */}
+      <div className="flex min-h-0 flex-col gap-3">
+        <div className="grid gap-0.5">
+          <UI.MonoLabel as="span" className="text-muted-foreground">
+            Architecture & flow
+          </UI.MonoLabel>
+          <h2 className="type-display text-xl text-foreground">{journey.title || "Shaping architecture"}</h2>
         </div>
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          {active.options.map((opt) => (
-            <UI.Button
-              key={opt.value}
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-7 rounded-full bg-card px-2.5 text-xs"
-              onClick={() => {
-                void resolveJourneyUnknown(active.id, opt.value, "human").then((next) => {
-                  if (next) onResolved?.(next);
-                });
-              }}
-            >
-              {opt.label}
-            </UI.Button>
-          ))}
-          <UI.Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-xs text-muted-foreground"
-            onClick={() => setExpanded((cur) => !cur)}
-          >
-            {expanded ? "Hide why" : "Why"}
-          </UI.Button>
-        </div>
-      </div>
-      {expanded ? (
-        <div className="grid gap-1 text-xs text-muted-foreground">
-          <p>{active.costImpact}</p>
-          <div className="flex flex-wrap gap-3">
-            {active.options.map((opt) => (
-              <span key={opt.value}>
-                <strong className="text-foreground">{opt.label}:</strong> {opt.effect}
-              </span>
+
+        {journey.architecture ? (
+          <div className="flex min-h-64 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-background">
+            <ArchifyLiteCanvas
+              spec={journey.architecture}
+              prompt={journey.prompt}
+              appType="webApp"
+              appearance={appearance}
+              sheetId="system"
+              diagramActor={board.diagramActor}
+              onStatus={board.setStatus}
+              readOnly
+              compact
+            />
+          </div>
+        ) : (
+          <UI.Card className="flex min-h-56 items-center justify-center border-dashed p-6">
+            <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+              <LoaderCircleIcon
+                className="size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"
+                aria-hidden="true"
+              />
+              <span>{journey.si.liveActivity || "Drafting system architecture and flow…"}</span>
+            </div>
+          </UI.Card>
+        )}
+
+        {journey.flowNodes.length > 0 ? (
+          <ol className="grid gap-2 sm:grid-cols-2" aria-label="Application flow">
+            {journey.flowNodes.map((node, i) => (
+              <li key={node.id} className="rounded-xl border border-border/80 bg-background/70 p-2.5 text-xs">
+                <p className="font-medium text-foreground">
+                  {i + 1}. {node.label}
+                </p>
+                <p className="text-muted-foreground">{node.sublabel || node.detail}</p>
+              </li>
             ))}
+          </ol>
+        ) : null}
+      </div>
+
+      {/* Candidate designs column — opens ONLY when SI surfaced a real design choice */}
+      {hasCandidates && activeCandidate ? (
+        <div data-slot="candidate-design-view" className="flex min-h-0 flex-col gap-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="grid gap-0.5">
+              <UI.MonoLabel as="span" className="text-muted-foreground">
+                Design choice
+              </UI.MonoLabel>
+              <h3 className="type-display text-xl text-foreground">{activeCandidate.name}</h3>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {journey.candidates.map((cand) => {
+                const selected = cand.id === activeCandidate.id;
+                const chosen = cand.id === journey.activeCandidateId;
+                return (
+                  <UI.Button
+                    key={cand.id}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-pressed={selected}
+                    className={cn(
+                      "min-h-9 gap-1.5 rounded-full px-3 text-xs",
+                      selected && "border-ring bg-accent font-medium text-foreground",
+                    )}
+                    onClick={() => {
+                      onInspectCandidate(cand.id);
+                      if (!chosen) void selectJourneyCandidate(cand.id);
+                    }}
+                  >
+                    <span>{cand.name}</span>
+                    {chosen ? <CheckIcon className="size-3" aria-hidden="true" /> : null}
+                  </UI.Button>
+                );
+              })}
+            </div>
+          </div>
+
+          <p className="text-xs text-muted-foreground">
+            {activeCandidate.tagline} — {activeCandidate.rationale}
+          </p>
+
+          <div className="flex min-h-72 flex-1 overflow-hidden rounded-xl border border-border bg-background">
+            <iframe
+              key={`${activeCandidate.id}-${journey.revision}-${appearance}`}
+              title={`Design option: ${activeCandidate.name}`}
+              src={`/runner/journey/candidate/${encodeURIComponent(activeCandidate.id)}?theme=${appearance}`}
+              sandbox="allow-scripts"
+              className="min-h-72 w-full flex-1 border-0 bg-background"
+            />
           </div>
         </div>
       ) : null}
@@ -473,578 +930,344 @@ export function ContextualUnknownsStrip({
   );
 }
 
-/** Candidate Designs switcher with live static HTML mocks. */
-export function CandidateDesignView({
+function BuildingStageView({
   journey,
-  appearance,
-  onSelectCandidate,
-  onOpenLiveApp,
+  surface,
+  role,
 }: {
   journey: S.JourneyState;
-  appearance: "light" | "dark";
-  onSelectCandidate: (next: S.JourneyState) => void;
-  onOpenLiveApp: () => void;
+  surface: S.Surface | null;
+  role: S.DeviceRole;
 }) {
-  const [inspectId, setInspectId] = useState(journey.activeCandidateId);
-  useEffect(() => {
-    setInspectId(journey.activeCandidateId);
-  }, [journey.activeCandidateId]);
-
-  const activeCandidate = journey.candidates.find((c) => c.id === inspectId) ?? journey.candidates[0];
-  if (!activeCandidate) return null;
-  const isApplied = activeCandidate.id === journey.activeCandidateId;
-
   return (
-    <div data-slot="candidate-design-view" className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-card px-3 py-2">
-        <div className="flex flex-wrap items-center gap-1.5">
-          {journey.candidates.map((cand) => {
-            const selected = cand.id === inspectId;
-            const live = cand.id === journey.activeCandidateId;
-            return (
-              <UI.Button
-                key={cand.id}
-                type="button"
-                variant="outline"
-                size="sm"
-                data-gem={cand.accentGem}
-                aria-pressed={selected}
-                className={cn(
-                  "h-8 gap-1.5 rounded-full px-3 text-xs",
-                  selected && "border-gem/60 bg-gem-wash text-foreground",
-                )}
-                onClick={() => setInspectId(cand.id)}
-              >
-                <span>{cand.name}</span>
-                {live ? (
-                  <UI.Badge variant="secondary" className="h-4 px-1 font-mono text-xs">
-                    Live
-                  </UI.Badge>
-                ) : null}
-              </UI.Button>
-            );
-          })}
+    <div data-slot="stage-building" className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 py-6">
+      <div className="grid w-full max-w-2xl gap-4">
+        <div className="grid gap-1">
+          <UI.MonoLabel as="span" className="text-muted-foreground">
+            Building in place · {journey.si.label}
+          </UI.MonoLabel>
+          <h2 className="type-display text-2xl text-foreground sm:text-3xl">{journey.title || "Building your app"}</h2>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="hidden text-xs text-muted-foreground lg:inline">{activeCandidate.estimatedCost}</span>
-          {!isApplied ? (
-            <UI.Button
-              type="button"
-              size="sm"
-              className="h-8 rounded-full px-3 text-xs"
-              onClick={() => {
-                void selectJourneyCandidate(activeCandidate.id).then((next) => {
-                  if (next) onSelectCandidate(next);
-                });
-              }}
-            >
-              Apply to Live App
-            </UI.Button>
-          ) : (
-            <UI.Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="h-8 gap-1.5 rounded-full px-3 text-xs"
-              onClick={onOpenLiveApp}
-            >
-              <GlobeIcon className="size-3.5" aria-hidden="true" />
-              <span>Open Live App</span>
-            </UI.Button>
-          )}
-        </div>
+
+        {surface ? (
+          <SurfaceView
+            surface={surface}
+            deviceRole={role}
+            hideTrace
+            onAction={(action) => void dispatchJourneyA2UiAction(surface.surfaceId, action)}
+          />
+        ) : (
+          <UI.Card className="gap-2.5 p-4">
+            {journey.buildSteps.map((step) => (
+              <div key={step.id} className="flex items-center justify-between gap-2 text-sm">
+                <span className="text-foreground">{step.label}</span>
+                <UI.Badge variant="secondary" className="font-mono text-xs">
+                  {step.status}
+                </UI.Badge>
+              </div>
+            ))}
+          </UI.Card>
+        )}
       </div>
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-3 py-1.5 text-xs text-muted-foreground">
-        <span>{activeCandidate.tagline}</span>
-        <span>{activeCandidate.rationale}</span>
-      </div>
-      <iframe
-        key={`${activeCandidate.id}-${journey.revision}-${appearance}`}
-        title={`Candidate design: ${activeCandidate.name}`}
-        src={`/runner/journey/candidate/${encodeURIComponent(activeCandidate.id)}?theme=${appearance}`}
-        sandbox="allow-scripts"
-        className="min-h-0 w-full flex-1 border-0 bg-background"
-      />
     </div>
   );
 }
 
-/** Live running loopback application and inspectable real artifacts on disk. */
-export function LiveJourneyAppView({
+function RunningStageView({
   journey,
   appearance,
   revisionTick,
+  reloadNonce,
+  onReload,
+  onOpenFiles,
 }: {
   journey: S.JourneyState;
   appearance: "light" | "dark";
   revisionTick: number;
+  reloadNonce: number;
+  onReload: () => void;
+  onOpenFiles: () => void;
 }) {
-  const [routePath, setRoutePath] = useState("/");
-  const [reloadNonce, setReloadNonce] = useState(0);
-  const [artifactsOpen, setArtifactsOpen] = useState(false);
-  const [selectedArtifact, setSelectedArtifact] = useState<string>("server.mjs");
-  const [artifactContent, setArtifactContent] = useState<string>("");
-
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (!event.data || typeof event.data !== "object") return;
-      const msg = event.data as { type?: string; path?: string };
-      if (msg.type === "visualizer:route" && typeof msg.path === "string") {
-        setRoutePath(msg.path);
-      }
-    };
-    window.addEventListener("message", onMessage);
-    return () => window.removeEventListener("message", onMessage);
-  }, []);
-
-  useEffect(() => {
-    if (!artifactsOpen) return;
-    let active = true;
-    void fetchJourneyArtifact(selectedArtifact).then((text) => {
-      if (active) setArtifactContent(text ?? "Could not read artifact.");
-    });
-    return () => {
-      active = false;
-    };
-  }, [artifactsOpen, selectedArtifact, journey.revision]);
-
+  const pendingApproval = journey.approvals.find((a) => a.status === "pending");
   const liveUrl = journey.app.url
     ? `${journey.app.url}/?theme=${appearance}&rev=${journey.revision}&r=${reloadNonce}&t=${revisionTick}`
     : "";
 
   return (
-    <section
-      aria-label="Live running application"
-      data-slot="live-journey-app"
-      className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-card"
-    >
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border bg-muted/40 px-2.5 py-1.5 text-xs">
-        <div className="flex min-w-0 flex-1 items-center gap-2">
-          <UI.Badge
-            variant="secondary"
-            data-gem={journey.app.status === "running" ? "emerald" : "citrine"}
-            className="shrink-0 gap-1 border border-gem/50 bg-gem-wash/60 font-mono text-xs text-foreground"
-          >
-            <span className="size-1.5 rounded-full bg-gem" aria-hidden="true" />
-            <span>{journey.app.status === "running" ? "LIVE" : journey.app.status.toUpperCase()}</span>
-          </UI.Badge>
-          <div
-            data-slot="live-address-bar"
-            className="flex min-w-0 flex-1 items-center gap-1.5 rounded-full border border-border bg-background px-2.5 py-1 font-mono text-xs text-foreground"
-          >
-            <GlobeIcon className="size-3 shrink-0 text-muted-foreground" aria-hidden="true" />
-            <span className="min-w-0 truncate">
-              {journey.app.url ? `${journey.app.url}${routePath}` : "Starting local server…"}
-            </span>
+    <div data-slot="live-journey-app" className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
+      {pendingApproval ? (
+        <div
+          data-slot="finish-confirmation"
+          data-gem="ruby"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-gem/45 bg-gem-wash/35 px-3.5 py-2.5 text-xs"
+        >
+          <div className="grid min-w-0 gap-0.5">
+            <span className="font-medium text-foreground">{pendingApproval.title}</span>
+            <span className="text-muted-foreground">{pendingApproval.detail}</span>
           </div>
+          <UI.Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 rounded-full px-3 text-xs"
+            onClick={onOpenFiles}
+          >
+            Inspect files ({journey.artifacts.length})
+          </UI.Button>
         </div>
-        <div className="flex shrink-0 items-center gap-1.5">
+      ) : null}
+
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/70 bg-muted/25 px-3 py-1.5 text-xs">
+        <div className="flex min-w-0 items-center gap-2">
+          <span data-gem="emerald" className="size-2 shrink-0 rounded-full bg-gem" aria-hidden="true" />
+          <span className="min-w-0 truncate font-mono text-xs text-muted-foreground" data-slot="live-address-bar">
+            {journey.app.url || "Starting local app…"}
+          </span>
+          <span className="hidden font-mono text-xs text-muted-foreground sm:inline">· v{journey.revision}</span>
+        </div>
+        <div className="flex shrink-0 items-center gap-1">
           <UI.Button
             type="button"
             variant="ghost"
             size="icon-sm"
             aria-label="Reload live application"
-            onClick={() => setReloadNonce((n) => n + 1)}
+            onClick={onReload}
           >
             <RotateCwIcon className="size-3.5" aria-hidden="true" />
           </UI.Button>
-          <UI.Button
-            type="button"
-            variant="outline"
-            size="sm"
-            data-slot="artifacts-toggle"
-            aria-pressed={artifactsOpen}
-            className="h-7 gap-1.5 rounded-full px-2.5 text-xs"
-            onClick={() => setArtifactsOpen((cur) => !cur)}
-          >
-            <FileCodeIcon className="size-3.5" aria-hidden="true" />
-            <span>Artifacts ({journey.artifacts.length})</span>
-          </UI.Button>
         </div>
-      </header>
-
-      <div className="flex min-h-0 flex-1 overflow-hidden max-lg:flex-col">
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          {journey.app.status === "running" && liveUrl ? (
-            <FolderPreview src={liveUrl} title={`${journey.domain.title} live application`} />
-          ) : (
-            <div className="flex flex-1 items-center justify-center p-6">
-              <UI.Empty>
-                <UI.EmptyHeader>
-                  <UI.EmptyTitle className="type-display text-lg">
-                    {journey.app.status === "failed" ? "App server did not start" : "Starting live application…"}
-                  </UI.EmptyTitle>
-                  <UI.EmptyDescription>
-                    {journey.app.error ?? `Scaffolding real app inside ${journey.app.sandboxRootLabel}`}
-                  </UI.EmptyDescription>
-                </UI.EmptyHeader>
-              </UI.Empty>
-            </div>
-          )}
-        </div>
-
-        {artifactsOpen ? (
-          <aside
-            aria-label="Generated artifacts"
-            data-slot="journey-artifacts-panel"
-            className="flex min-h-0 w-96 shrink-0 flex-col border-l border-border bg-card max-lg:h-64 max-lg:w-full max-lg:border-t max-lg:border-l-0"
-          >
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2">
-              <div className="min-w-0">
-                <p className="type-ui-label truncate text-xs text-foreground">Real Sandbox Artifacts</p>
-                <p className="truncate font-mono text-xs text-muted-foreground">{journey.app.sandboxRootLabel}</p>
-              </div>
-              <UI.Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Close artifacts panel"
-                onClick={() => setArtifactsOpen(false)}
-              >
-                <XIcon className="size-3.5" aria-hidden="true" />
-              </UI.Button>
-            </div>
-            <div className="flex shrink-0 flex-wrap gap-1 border-b border-border p-2">
-              {journey.artifacts.map((art) => (
-                <UI.Button
-                  key={art.name}
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  aria-pressed={selectedArtifact === art.name}
-                  className={cn(
-                    "h-6 rounded-full px-2 font-mono text-xs",
-                    selectedArtifact === art.name && "border-ring bg-accent text-foreground",
-                  )}
-                  onClick={() => setSelectedArtifact(art.name)}
-                >
-                  {art.name}
-                </UI.Button>
-              ))}
-            </div>
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 bg-muted/20 px-3 py-1.5 text-xs text-muted-foreground">
-              <span className="truncate">
-                {journey.artifacts.find((a) => a.name === selectedArtifact)?.description}
-              </span>
-              <UI.Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-6 shrink-0 px-2 text-xs"
-                onClick={() => downloadText(selectedArtifact, artifactContent)}
-              >
-                Download
-              </UI.Button>
-            </div>
-            <pre className="type-log min-h-0 flex-1 overflow-auto bg-background p-3 text-xs whitespace-pre-wrap text-foreground">
-              {artifactContent}
-            </pre>
-          </aside>
-        ) : null}
       </div>
-    </section>
-  );
-}
 
-/** Skeletal (vacuus) structural X-ray view. */
-export function SkeletalView({
-  journey,
-  surface,
-  coordinate,
-  role,
-}: {
-  journey: S.JourneyState | null;
-  surface: S.Surface | null;
-  coordinate: S.DimensionCoordinate;
-  role: S.DeviceRole;
-}) {
-  const nodes = useMemo(
-    () => (journey ? S.filterNodesByCoordinate(journey.flowNodes, coordinate) : []),
-    [journey, coordinate],
-  );
-  const visibleIds = useMemo(() => new Set(nodes.map((n) => n.id)), [nodes]);
-  const edges = useMemo(
-    () => (journey ? journey.flowEdges.filter((e) => visibleIds.has(e.from) && visibleIds.has(e.to)) : []),
-    [journey, visibleIds],
-  );
-
-  // Lay out nodes in a clean 2-row flow with @chenglou/pretext zero-reflow line wrapping
-  const laidOut = useMemo(() => {
-    const colW = 226;
-    const rowH = 128;
-    return nodes.map((node, idx) => {
-      const col = idx % 4;
-      const row = Math.floor(idx / 4);
-      const x = 16 + col * colW;
-      const y = 16 + row * rowH;
-      const wrapped = wrapSvgLabel(node.label, 176, '500 12px "Inter Variable", sans-serif', 16);
-      const subWrapped = wrapSvgLabel(node.sublabel, 152, '400 11px "JetBrains Mono Variable", monospace', 14);
-      return { node, x, y, w: 208, h: Math.max(92, 38 + wrapped.height + subWrapped.height), wrapped, subWrapped };
-    });
-  }, [nodes]);
-
-  const byId = useMemo(() => new Map(laidOut.map((item) => [item.node.id, item])), [laidOut]);
-  const svgW = Math.max(480, Math.min(4, Math.max(1, laidOut.length)) * 226 + 24);
-  const svgH = Math.max(138, (Math.floor(Math.max(0, laidOut.length - 1) / 4) + 1) * 128 + 20);
-
-  if (!journey) {
-    return (
-      <div data-slot="skeletal-view" className="flex flex-1 items-center justify-center p-6">
-        <UI.Empty>
-          <UI.EmptyHeader>
-            <UI.EmptyTitle className="type-display text-lg">Skeletal X-ray ready</UI.EmptyTitle>
-            <UI.EmptyDescription>
-              Start a journey from a prompt to inspect the live flow graph and A2UI bindings.
-            </UI.EmptyDescription>
-          </UI.EmptyHeader>
-        </UI.Empty>
-      </div>
-    );
-  }
-
-  return (
-    <div
-      data-slot="skeletal-view"
-      className="grid min-h-0 flex-1 gap-4 overflow-y-auto bg-background/60 p-4 lg:grid-cols-3"
-    >
-      <div className="grid content-start gap-3 lg:col-span-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="grid gap-0.5">
-            <UI.MonoLabel as="span" className="text-muted-foreground">
-              Skeletal lens (vacuus) · SDLC & State Flow Graph
-            </UI.MonoLabel>
-            <h2 className="type-display text-lg text-foreground">{journey.domain.title}</h2>
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+        {journey.app.status === "running" && liveUrl ? (
+          <FolderPreview src={liveUrl} title={`${journey.title} live application`} />
+        ) : (
+          <div className="flex flex-1 items-center justify-center p-6">
+            <UI.Empty>
+              <UI.EmptyHeader>
+                <UI.EmptyTitle className="type-display text-lg">Starting live app…</UI.EmptyTitle>
+                <UI.EmptyDescription>{journey.statusLine}</UI.EmptyDescription>
+              </UI.EmptyHeader>
+            </UI.Empty>
           </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <UI.Badge variant="outline" className="font-mono text-xs">
-              layer={coordinate.layer ?? "all"}
-            </UI.Badge>
-            <UI.Badge variant="outline" className="font-mono text-xs">
-              certainty={coordinate.certainty ?? "all"}
-            </UI.Badge>
-            <UI.Badge variant="outline" className="font-mono text-xs">
-              risk={coordinate.risk ?? "all"}
-            </UI.Badge>
-          </div>
-        </div>
-
-        <div className="overflow-x-auto rounded-xl border border-dashed border-border bg-card p-3">
-          <svg
-            width={svgW}
-            height={svgH}
-            viewBox={`0 0 ${svgW} ${svgH}`}
-            role="img"
-            aria-label="Interconnected SDLC and application flow graph"
-            className="block max-w-full"
-          >
-            {edges.map((edge) => {
-              const from = byId.get(edge.from);
-              const to = byId.get(edge.to);
-              if (!from || !to) return null;
-              const x1 = from.x + from.w / 2;
-              const y1 = from.y + from.h / 2;
-              const x2 = to.x + to.w / 2;
-              const y2 = to.y + to.h / 2;
-              return (
-                <g key={edge.id}>
-                  <line
-                    x1={x1}
-                    y1={y1}
-                    x2={x2}
-                    y2={y2}
-                    stroke="currentColor"
-                    strokeOpacity={edge.kind === "emphasis" ? 0.55 : 0.3}
-                    strokeDasharray={edge.kind === "dashed" ? "4 4" : undefined}
-                    strokeWidth={edge.kind === "emphasis" ? 2 : 1.25}
-                  />
-                </g>
-              );
-            })}
-            {laidOut.map(({ node, x, y, w, h, wrapped, subWrapped }) => (
-              <g key={node.id} transform={`translate(${x}, ${y})`}>
-                <rect
-                  width={w}
-                  height={h}
-                  rx={12}
-                  className="fill-card stroke-border"
-                  strokeDasharray={node.certainty === "unknown" ? "5 3" : undefined}
-                  strokeWidth={node.status === "running" || node.status === "waiting_human" ? 2 : 1}
-                />
-                <text x={12} y={18} className="fill-muted-foreground font-mono text-xs">
-                  {LAYER_LABEL[node.layer]} {node.simulated ? "· Sim" : ""}
-                </text>
-                {wrapped.lines.map((line, i) => (
-                  <text key={i} x={12} y={36 + i * 16} className="fill-foreground text-xs font-medium">
-                    {line}
-                  </text>
-                ))}
-                {subWrapped.lines.map((line, i) => (
-                  <text
-                    key={i}
-                    x={12}
-                    y={38 + wrapped.lines.length * 16 + i * 14}
-                    className="fill-muted-foreground font-mono text-xs"
-                  >
-                    {line}
-                  </text>
-                ))}
-              </g>
-            ))}
-          </svg>
-        </div>
-
-        <div className="grid gap-2 sm:grid-cols-2">
-          {nodes.map((node) => (
-            <UI.Card key={node.id} data-gem={LAYER_GEM[node.layer]} className="gap-1.5 border-gem/35 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="type-ui-label text-xs text-foreground">{node.label}</span>
-                <UI.Badge variant="secondary" className="font-mono text-xs">
-                  {node.status}
-                </UI.Badge>
-              </div>
-              <p className="text-xs text-muted-foreground">{node.detail}</p>
-              <div className="flex flex-wrap gap-1">
-                <UI.Badge variant="outline" className="font-mono text-xs">
-                  {node.certainty}
-                </UI.Badge>
-                <UI.Badge variant="outline" className="font-mono text-xs">
-                  {node.cost}
-                </UI.Badge>
-                <UI.Badge variant="outline" className="font-mono text-xs">
-                  {node.risk}
-                </UI.Badge>
-              </div>
-            </UI.Card>
-          ))}
-        </div>
-      </div>
-
-      <div className="grid content-start gap-3">
-        <UI.Card className="gap-2 p-3">
-          <UI.MonoLabel as="span" className="text-muted-foreground">
-            Live A2UI over AG-UI Surface
-          </UI.MonoLabel>
-          {surface ? (
-            <SurfaceView
-              surface={surface}
-              deviceRole={role}
-              source={journey.siMode === "live-acp" ? "acp-si" : "journey-local"}
-              onAction={(action) => {
-                void dispatchJourneyA2UiAction(surface.surfaceId, action);
-              }}
-            />
-          ) : (
-            <p className="text-xs text-muted-foreground">Awaiting A2UI surface frame…</p>
-          )}
-        </UI.Card>
-
-        <UI.Card className="gap-2 p-3">
-          <UI.MonoLabel as="span" className="text-muted-foreground">
-            L4 / L5 Deterministic Evidence
-          </UI.MonoLabel>
-          <ul className="grid gap-1.5 text-xs">
-            {journey.evidence.map((row) => (
-              <li
-                key={row.id}
-                className="flex items-start gap-2 rounded-lg border border-border/70 bg-background/60 p-2"
-              >
-                <CheckCircle2Icon className="size-3.5 shrink-0 text-foreground" aria-hidden="true" />
-                <div className="min-w-0 flex-1">
-                  <p className="font-medium text-foreground">
-                    [{row.layer}] {row.check}
-                  </p>
-                  <p className="text-muted-foreground">{row.detail}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </UI.Card>
+        )}
       </div>
     </div>
   );
 }
 
-/** Past dimension: real bitemporal decision log with live Rewind. */
-export function PastDimensionView({
+function FailedStageView({ journey, onBack }: { journey: S.JourneyState; onBack: () => void }) {
+  return (
+    <div data-slot="stage-failed" className="flex min-h-0 flex-1 flex-col items-center justify-center p-6">
+      <UI.Card className="w-full max-w-lg gap-4 p-5">
+        <div className="grid gap-1.5">
+          <UI.MonoLabel as="span" className="text-destructive">
+            SI could not finish
+          </UI.MonoLabel>
+          <h2 className="type-display text-xl text-foreground">Journey paused</h2>
+          <p className="text-sm text-muted-foreground break-words">
+            {journey.error || "Could not connect to a signed-in local SI harness."}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <UI.Button type="button" variant="outline" size="sm" className="min-h-10 rounded-full px-4" onClick={onBack}>
+            Back to start
+          </UI.Button>
+        </div>
+      </UI.Card>
+    </div>
+  );
+}
+
+function StructureSubView({
   journey,
-  onRewound,
+  surface,
+  coordinate,
+  role,
 }: {
-  journey: S.JourneyState | null;
-  onRewound: (next: S.JourneyState) => void;
+  journey: S.JourneyState;
+  surface: S.Surface | null;
+  coordinate: S.DimensionCoordinate;
+  role: S.DeviceRole;
 }) {
-  if (!journey) {
-    return (
-      <div data-slot="past-dimension" className="flex flex-1 items-center justify-center p-6">
-        <UI.Empty>
-          <UI.EmptyHeader>
-            <UI.EmptyTitle className="type-display text-lg">No past revisions yet</UI.EmptyTitle>
-            <UI.EmptyDescription>
-              Every prompt edit, design choice, and settled unknown records a rewindable checkpoint.
-            </UI.EmptyDescription>
-          </UI.EmptyHeader>
-        </UI.Empty>
-      </div>
-    );
-  }
+  const nodes = useMemo(
+    () => S.filterNodesByCoordinate(journey.flowNodes, coordinate),
+    [journey.flowNodes, coordinate],
+  );
+  const visibleIds = useMemo(() => new Set(nodes.map((n) => n.id)), [nodes]);
+  const edges = useMemo(
+    () => journey.flowEdges.filter((e) => visibleIds.has(e.from) && visibleIds.has(e.to)),
+    [journey.flowEdges, visibleIds],
+  );
+
+  const laidOut = useMemo(() => {
+    const colW = 224;
+    const rowH = 122;
+    return nodes.map((node, idx) => {
+      const col = idx % 3;
+      const row = Math.floor(idx / 3);
+      const x = 16 + col * colW;
+      const y = 16 + row * rowH;
+      const wrapped = wrapSvgLabel(node.label, 174, '500 12px "Inter Variable", sans-serif', 16);
+      const subWrapped = wrapSvgLabel(node.sublabel || node.detail, 174, '400 11px "Inter Variable", sans-serif', 14);
+      return { node, x, y, w: 204, h: Math.max(84, 30 + wrapped.height + subWrapped.height), wrapped, subWrapped };
+    });
+  }, [nodes]);
+
+  const byId = useMemo(() => new Map(laidOut.map((item) => [item.node.id, item])), [laidOut]);
+  const svgW = Math.max(460, Math.min(3, Math.max(1, laidOut.length)) * 224 + 24);
+  const svgH = Math.max(132, (Math.floor(Math.max(0, laidOut.length - 1) / 3) + 1) * 122 + 20);
 
   return (
-    <div data-slot="past-dimension" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="grid gap-0.5">
-          <UI.MonoLabel as="span" className="text-muted-foreground">
-            Past dimension · Decision provenance & live rewind
-          </UI.MonoLabel>
-          <h2 className="type-display text-lg text-foreground">
-            {journey.decisions.length} recorded decision{journey.decisions.length === 1 ? "" : "s"}
-          </h2>
+    <div
+      data-slot="skeletal-view"
+      className="grid min-h-0 flex-1 gap-4 overflow-y-auto bg-background/50 p-4 lg:grid-cols-3"
+    >
+      <div className="grid content-start gap-3 lg:col-span-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="grid gap-0.5">
+            <UI.MonoLabel as="span" className="text-muted-foreground">
+              Structure & flow view
+            </UI.MonoLabel>
+            <h2 className="type-display text-lg text-foreground">{journey.title || "Application structure"}</h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <UI.Badge variant="outline" className="font-mono text-xs">
+              layer: {coordinate.layer ?? "all"}
+            </UI.Badge>
+            <UI.Badge variant="outline" className="font-mono text-xs">
+              risk: {coordinate.risk ?? "all"}
+            </UI.Badge>
+          </div>
         </div>
-        <UI.Badge variant="secondary" className="font-mono text-xs">
-          artifacts/decisions.jsonl
-        </UI.Badge>
+
+        {laidOut.length > 0 ? (
+          <div className="overflow-x-auto rounded-xl border border-dashed border-border bg-card p-3">
+            <svg
+              width={svgW}
+              height={svgH}
+              viewBox={`0 0 ${svgW} ${svgH}`}
+              role="img"
+              aria-label="Application flow structure"
+              className="block max-w-full"
+            >
+              {edges.map((edge) => {
+                const from = byId.get(edge.from);
+                const to = byId.get(edge.to);
+                if (!from || !to) return null;
+                return (
+                  <line
+                    key={edge.id}
+                    x1={from.x + from.w / 2}
+                    y1={from.y + from.h / 2}
+                    x2={to.x + to.w / 2}
+                    y2={to.y + to.h / 2}
+                    stroke="currentColor"
+                    strokeOpacity={0.35}
+                    strokeDasharray={edge.kind === "dashed" ? "4 4" : undefined}
+                    strokeWidth={1.5}
+                  />
+                );
+              })}
+              {laidOut.map(({ node, x, y, w, h, wrapped, subWrapped }) => (
+                <g key={node.id} transform={`translate(${x}, ${y})`}>
+                  <rect width={w} height={h} rx={12} className="fill-card stroke-border" strokeWidth={1.25} />
+                  {wrapped.lines.map((line, i) => (
+                    <text key={i} x={12} y={24 + i * 16} className="fill-foreground text-xs font-medium">
+                      {line}
+                    </text>
+                  ))}
+                  {subWrapped.lines.map((line, i) => (
+                    <text
+                      key={i}
+                      x={12}
+                      y={28 + wrapped.lines.length * 16 + i * 14}
+                      className="fill-muted-foreground text-xs"
+                    >
+                      {line}
+                    </text>
+                  ))}
+                </g>
+              ))}
+            </svg>
+          </div>
+        ) : (
+          <UI.Empty className="rounded-xl border border-dashed border-border bg-card py-6">
+            <UI.EmptyHeader>
+              <UI.EmptyTitle className="type-display text-base">No flow steps match this filter</UI.EmptyTitle>
+              <UI.EmptyDescription>Clear a dimension filter inside Explore to see all steps.</UI.EmptyDescription>
+            </UI.EmptyHeader>
+          </UI.Empty>
+        )}
       </div>
 
+      <div className="grid content-start gap-3">
+        {surface ? (
+          <SurfaceView
+            surface={surface}
+            deviceRole={role}
+            hideTrace
+            onAction={(action) => void dispatchJourneyA2UiAction(surface.surfaceId, action)}
+          />
+        ) : null}
+
+        {journey.evidence.length > 0 ? (
+          <UI.Card className="gap-2 p-3">
+            <UI.MonoLabel as="span" className="text-muted-foreground">
+              Checks
+            </UI.MonoLabel>
+            <ul className="grid gap-1.5 text-xs">
+              {journey.evidence.map((row) => (
+                <li key={row.id} className="rounded-lg border border-border/70 bg-background/60 p-2">
+                  <p className="font-medium text-foreground">{row.check}</p>
+                  <p className="text-muted-foreground">{row.detail}</p>
+                </li>
+              ))}
+            </ul>
+          </UI.Card>
+        ) : null}
+      </div>
+    </div>
+  );
+}
+
+function HistorySubView({ journey, onRewound }: { journey: S.JourneyState; onRewound: () => void }) {
+  return (
+    <div data-slot="past-dimension" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <div className="grid gap-0.5">
+        <UI.MonoLabel as="span" className="text-muted-foreground">
+          History & rewind
+        </UI.MonoLabel>
+        <h2 className="type-display text-lg text-foreground">
+          {journey.decisions.length} recorded step{journey.decisions.length === 1 ? "" : "s"}
+        </h2>
+      </div>
       <div className="grid gap-2">
         {journey.decisions.map((dec, idx) => (
-          <UI.Card key={dec.id} className="gap-2 p-3">
+          <UI.Card key={dec.id} className="gap-1.5 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <UI.Badge variant="secondary" className="font-mono text-xs">
-                  Rev {dec.revision}
+                  v{dec.revision}
                 </UI.Badge>
-                <span className="type-ui-label text-sm text-foreground">{dec.summary}</span>
-                {dec.simulated ? (
-                  <UI.Badge variant="outline" className="font-mono text-xs">
-                    Simulated SI
-                  </UI.Badge>
-                ) : null}
+                <span className="text-sm font-medium text-foreground">{dec.summary}</span>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="font-mono text-xs text-muted-foreground">#{dec.snapshotDigest}</span>
-                {idx > 0 && dec.reversible ? (
-                  <UI.Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 gap-1 rounded-full px-2.5 text-xs"
-                    onClick={() => {
-                      void rewindJourney(dec.id).then((next) => {
-                        if (next) onRewound(next);
-                      });
-                    }}
-                  >
-                    <RotateCcwIcon className="size-3" aria-hidden="true" />
-                    <span>Rewind here</span>
-                  </UI.Button>
-                ) : null}
-              </div>
+              {idx > 0 && dec.reversible && dec.files ? (
+                <UI.Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1 rounded-full px-3 text-xs"
+                  onClick={() => {
+                    void rewindJourney(dec.id).then(() => onRewound());
+                  }}
+                >
+                  <RotateCcwIcon className="size-3" aria-hidden="true" />
+                  <span>Rewind here</span>
+                </UI.Button>
+              ) : null}
             </div>
             <p className="text-xs text-muted-foreground">{dec.detail}</p>
-            <div className="flex flex-wrap items-center gap-2 font-mono text-xs text-muted-foreground">
-              <ClockIcon className="size-3" aria-hidden="true" />
-              <span>{dec.at}</span>
-              <span>· actor={dec.actor}</span>
-              <span>· layer={dec.layer}</span>
-            </div>
           </UI.Card>
         ))}
       </div>
@@ -1052,164 +1275,51 @@ export function PastDimensionView({
   );
 }
 
-/** Future dimension: candidate architectures, prepared next view, and irreversible human approvals. */
-export function FutureDimensionView({
+function FilesSubView({
   journey,
-  onMutated,
+  selectedFile,
+  fileContent,
+  onSelectFile,
 }: {
-  journey: S.JourneyState | null;
-  onMutated: (next: S.JourneyState) => void;
+  journey: S.JourneyState;
+  selectedFile: string;
+  fileContent: string;
+  onSelectFile: (name: string) => void;
 }) {
-  if (!journey) {
-    return (
-      <div data-slot="future-dimension" className="flex flex-1 items-center justify-center p-6">
-        <UI.Empty>
-          <UI.EmptyHeader>
-            <UI.EmptyTitle className="type-display text-lg">Future horizon</UI.EmptyTitle>
-            <UI.EmptyDescription>
-              Start a journey to inspect candidate architectures and pending approvals.
-            </UI.EmptyDescription>
-          </UI.EmptyHeader>
-        </UI.Empty>
-      </div>
-    );
-  }
-
   return (
-    <div data-slot="future-dimension" className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-4 lg:grid-cols-2">
-      <div className="grid content-start gap-3">
-        <div className="grid gap-0.5">
-          <UI.MonoLabel as="span" className="text-muted-foreground">
-            Future dimension · Candidate architectures & next views
-          </UI.MonoLabel>
-          <h2 className="type-display text-lg text-foreground">Prepared next view: {journey.nextPreparedView}</h2>
-        </div>
-
-        {journey.candidates.map((cand) => {
-          const isCurrent = cand.id === journey.activeCandidateId;
-          return (
-            <UI.Card key={cand.id} data-gem={cand.accentGem} className="gap-2 border-gem/40 p-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="type-ui-label text-sm text-foreground">{cand.name}</span>
-                {isCurrent ? (
-                  <UI.Badge variant="secondary" className="font-mono text-xs">
-                    Active in Present
-                  </UI.Badge>
-                ) : (
-                  <UI.Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-7 rounded-full px-2.5 text-xs"
-                    onClick={() => {
-                      void selectJourneyCandidate(cand.id).then((next) => {
-                        if (next) onMutated(next);
-                      });
-                    }}
-                  >
-                    Commit to Present
-                  </UI.Button>
-                )}
-              </div>
-              <p className="text-xs text-muted-foreground">{cand.tagline}</p>
-              <p className="font-mono text-xs text-muted-foreground">{cand.estimatedCost}</p>
-            </UI.Card>
-          );
-        })}
-      </div>
-
-      <div className="grid content-start gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="grid gap-0.5">
-            <UI.MonoLabel as="span" className="text-muted-foreground">
-              Irreversible actions · Human approval only
-            </UI.MonoLabel>
-            <h2 className="type-display text-lg text-foreground">Explicit sign-off checkpoints</h2>
-          </div>
-          <UI.Button
-            type="button"
-            variant="outline"
-            size="sm"
-            data-slot="stage-irreversible-btn"
-            className="h-8 gap-1.5 rounded-full px-3 text-xs"
-            onClick={() => {
-              void requestJourneyApproval({
-                title: "Export release bundle outside sandbox",
-                detail: "Writes generated source & artifacts outside the isolated Visualizer sandbox.",
-                command: `visualizer export --slug ${journey.domain.slug} --outside`,
-                scope: "outside",
-              }).then((next) => {
-                if (next) onMutated(next);
-              });
-            }}
-          >
-            <LayersIcon className="size-3.5" aria-hidden="true" />
-            <span>Stage release export</span>
-          </UI.Button>
-        </div>
-
-        {journey.approvals.length === 0 ? (
-          <UI.Card className="gap-1.5 border-dashed p-4 text-xs text-muted-foreground">
-            <p className="font-medium text-foreground">No irreversible actions waiting.</p>
-            <p>
-              All reversible architecture, design, and sandbox build steps proceed automatically. Only irreversible or
-              outside-sandbox actions pause here for your signature.
-            </p>
-          </UI.Card>
-        ) : (
-          journey.approvals.map((req) => (
-            <UI.Card
-              key={req.id}
-              data-gem={req.status === "pending" ? "ruby" : "emerald"}
-              className="gap-2 border-gem/45 p-3"
+    <div data-slot="journey-artifacts-panel" className="flex min-h-0 flex-1 flex-col overflow-hidden p-4">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 pb-3">
+        <div className="flex flex-wrap gap-1.5">
+          {journey.artifacts.map((art) => (
+            <UI.Button
+              key={art.name}
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-pressed={selectedFile === art.name}
+              className={cn(
+                "h-8 rounded-full px-3 font-mono text-xs",
+                selectedFile === art.name && "border-ring bg-accent text-foreground",
+              )}
+              onClick={() => onSelectFile(art.name)}
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="type-ui-label text-sm text-foreground">{req.title}</span>
-                <div className="flex items-center gap-1.5">
-                  <UI.Badge variant="outline" className="font-mono text-xs">
-                    {req.scope}
-                  </UI.Badge>
-                  <UI.Badge variant="secondary" className="font-mono text-xs">
-                    {req.status}
-                  </UI.Badge>
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground">{req.detail}</p>
-              <code className="type-log rounded-md bg-muted/60 px-2 py-1 text-xs text-foreground">{req.command}</code>
-              {req.status === "pending" ? (
-                <div className="flex items-center gap-2">
-                  <UI.Button
-                    type="button"
-                    size="sm"
-                    data-agent-confirm={`Approves irreversible action: ${req.title}`}
-                    className="h-8 rounded-full px-3 text-xs"
-                    onClick={() => {
-                      void decideJourneyApproval(req.id, true).then((next) => {
-                        if (next) onMutated(next);
-                      });
-                    }}
-                  >
-                    Allow irreversible action
-                  </UI.Button>
-                  <UI.Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="h-8 rounded-full px-3 text-xs"
-                    onClick={() => {
-                      void decideJourneyApproval(req.id, false).then((next) => {
-                        if (next) onMutated(next);
-                      });
-                    }}
-                  >
-                    Decline
-                  </UI.Button>
-                </div>
-              ) : null}
-            </UI.Card>
-          ))
-        )}
+              {art.name}
+            </UI.Button>
+          ))}
+        </div>
+        <UI.Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="h-8 rounded-full px-3 text-xs"
+          onClick={() => downloadText(selectedFile, fileContent)}
+        >
+          Download
+        </UI.Button>
       </div>
+      <pre className="type-log min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-background p-3 text-xs whitespace-pre-wrap text-foreground">
+        {fileContent}
+      </pre>
     </div>
   );
 }

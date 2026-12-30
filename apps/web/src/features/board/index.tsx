@@ -44,7 +44,15 @@ import { useMachineActor } from "@/lib/actor";
 import { adoptedDiskCopyIsStale, resolveAutosaveProjectId } from "@/lib/boardPersistence";
 import { fetchElyxStatus } from "@/lib/elyxClient";
 import { closeFolder, currentFolder, startFolderPreview, stopFolderPreview } from "@/lib/folderClient";
-import { fetchJourney, getJourneySnapshot, mutateJourney, stopJourney } from "@/lib/journeyClient";
+import {
+  actOnJourney,
+  fetchJourney,
+  getJourneySnapshot,
+  mutateJourney,
+  startJourney,
+  stopJourney,
+  useJourneyState,
+} from "@/lib/journeyClient";
 import { folderPreviewMachine } from "@/features/folder/folderPreviewMachine";
 import {
   forgetWorkspaceProject,
@@ -189,6 +197,7 @@ const PILL =
 
 export function useBoardSlice() {
   const [boot] = useState(loadBootState);
+  const journeySnap = useJourneyState();
   const [state, setState] = useState<Snapshot>(() => withExampleKey(boot.state));
   const [status, setStatus] = useState("");
   const [undo, setUndo] = useState<Snapshot | null>(null);
@@ -610,6 +619,29 @@ export function useBoardSlice() {
           };
         },
         readJourney: () => getJourneySnapshot().journey,
+        startJourney: async (promptText) => {
+          const clean = promptText.replace(/\s+/g, " ").trim();
+          if (!clean) return null;
+          const before = stateRef.current;
+          const prompted = applyOp(before, { name: "prompt", input: { text: clean } }, "agent");
+          const nextSnap: Snapshot = {
+            ...prompted.state,
+            type: prompted.state.type ?? "webApp",
+            activeSheet: "app",
+          };
+          noteLocalEdit();
+          stateRef.current = nextSnap;
+          setState(nextSnap);
+          const started = await startJourney(clean);
+          if (started?.architecture) setDiagramSpec("system", started.architecture);
+          return started;
+        },
+        actJourney: async (input) => {
+          const updated = await actOnJourney(input);
+          if (updated?.architecture) setDiagramSpec("system", updated.architecture);
+          if (input.action === "stop") resetBoard();
+          return updated;
+        },
       }),
     [],
   );
@@ -1082,12 +1114,29 @@ export function useBoardSlice() {
     toggleDimensionUnknowns: () => dimensionActor.current.send({ type: "TOGGLE_FOCUS_UNKNOWNS" }),
   };
 
+  const inActiveJourney = Boolean(!state.exampleKey && !state.folder && journeySnap.journey);
+
   const feature: FeatureDef = {
     id: "board",
     order: 50,
     matches: () => true,
     headerStart: (ctx) => {
       if (!state.type || zen) return null;
+      if (inActiveJourney) {
+        return (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1.5 rounded-full border border-border/80 bg-card/85 px-3 text-xs text-foreground shadow-xs transition-colors hover:bg-muted"
+            aria-label="Back to the start"
+            title="Start page"
+            onClick={leaveProject}
+          >
+            <HomeIcon className="size-3.5 text-muted-foreground" />
+            <span>Home</span>
+          </Button>
+        );
+      }
       const uiState = state.flow === "composing" ? startPhase(state) : state.flow;
       const last = state.log.at(-1)?.event;
       const mobile = ctx.role === "mobile";
@@ -1131,7 +1180,7 @@ export function useBoardSlice() {
       );
     },
     headerCenter: (ctx) => {
-      if (!state.type || zen || ctx.role === "mobile") return null;
+      if (!state.type || zen || ctx.role === "mobile" || inActiveJourney) return null;
       return (
         <div className="flex items-center gap-1.5">
           <Button
@@ -1161,7 +1210,7 @@ export function useBoardSlice() {
       );
     },
     headerEnd: (ctx) => {
-      if (!state.type || zen || ctx.role === "mobile") return null;
+      if (!state.type || zen || ctx.role === "mobile" || inActiveJourney) return null;
       return (
         <div className="flex items-center gap-1.5">
           <Button

@@ -56,6 +56,19 @@ test("live MCP mutating calls file pending agent proposals and keep local snapsh
     rpc(2, "prompt", { text: "nope" }),
   );
   assert.match(JSON.stringify(denied.reply), /RUNNER_TOKEN/);
+
+  // Journey MCP tools: read idle state with available actions, and reject irreversible approve without human sign-off.
+  const stateTurn = await mcpLineLive(bridge, start, rpc(3, "journey_state", {}));
+  const statePayload = JSON.parse(
+    ((stateTurn.reply?.result as { content?: { text?: string }[] })?.content?.[0]?.text ?? "{}") as string,
+  ) as { ok?: boolean; stage?: string; availableActions?: Array<{ action: string }> };
+  assert.equal(statePayload.ok, true);
+  assert.equal(statePayload.stage, "idle");
+  assert.equal(statePayload.availableActions?.[0]?.action, "start");
+
+  const approveTurn = await mcpLineLive(bridge, start, rpc(4, "journey_act", { action: "approve" }));
+  assert.match(JSON.stringify(approveTurn.reply), /CONFIRM_HUMAN_ONLY/);
+
   await routes.close();
   await new Promise((resolve) => server.close(resolve));
 });

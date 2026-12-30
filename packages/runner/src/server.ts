@@ -4,6 +4,7 @@ import {
   admitAction,
   admitJson,
   buildJourneyA2UiSurface,
+  computeAvailableJourneyActions,
   emptySnapshot,
   isAppType,
   parseOp,
@@ -265,6 +266,7 @@ export type RunnerCatalog = {
   mcpToken?: string;
   folder?: FolderSessionOptions;
   elyxFor?: (root: string) => ElyxAdapter;
+  journey?: import("./journey").JourneyOptions;
 };
 
 const IDLE_MS = 10 * 60 * 1000;
@@ -327,9 +329,10 @@ export function createRunnerRoutes(
   const proposals: AgentProposal[] = [];
   const coordinator = createActor(coordinatorMachine).start();
   const journey = new JourneyManager({
-    dataDir: store.dataDir,
-    env: store.env,
-    home: store.home,
+    ...catalog.journey,
+    dataDir: catalog.journey?.dataDir ?? store.dataDir,
+    env: catalog.journey?.env ?? store.env,
+    home: catalog.journey?.home ?? store.home,
     getLiveAgentLabel: () => (runner && runner.session.status !== "idle" ? (runner.label ?? agent ?? null) : null),
     onUpdate: (nextJourney, surface) => {
       broadcast({ type: "CUSTOM", name: "journey_state", value: nextJourney });
@@ -340,6 +343,7 @@ export function createRunnerRoutes(
           value: { type: "A2UI_SURFACE", ...surface },
         });
       }
+      catalog.journey?.onUpdate?.(nextJourney, surface);
     },
   });
   let chain = Promise.resolve();
@@ -625,24 +629,38 @@ export function createRunnerRoutes(
       const ctx = ev.context ?? {};
       try {
         if (
-          ev.name === "journey.resolve_unknown" &&
-          typeof ctx.unknownId === "string" &&
-          typeof ctx.choice === "string"
+          (ev.name === "journey.choose_option" || ev.name === "journey.resolve_unknown") &&
+          typeof (ctx.choiceId ?? ctx.unknownId) === "string" &&
+          typeof (ctx.value ?? ctx.choice) === "string"
         ) {
-          const next = journey.resolveUnknown(ctx.unknownId, ctx.choice, "human");
+          const next = journey.resolveChoice(
+            String(ctx.choiceId ?? ctx.unknownId),
+            String(ctx.value ?? ctx.choice),
+            "human",
+          );
           return [200, { kind: "journey", journey: next, surface: buildJourneyA2UiSurface(next) }];
         }
-        if (ev.name === "journey.toggle_candidate" && typeof ctx.nextCandidateId === "string") {
-          const next = journey.selectCandidate(ctx.nextCandidateId);
+        if (
+          (ev.name === "journey.select_candidate" || ev.name === "journey.toggle_candidate") &&
+          typeof (ctx.candidateId ?? ctx.nextCandidateId) === "string"
+        ) {
+          const next = await journey.selectCandidate(String(ctx.candidateId ?? ctx.nextCandidateId));
           return [200, { kind: "journey", journey: next, surface: buildJourneyA2UiSurface(next) }];
         }
-        if (ev.name === "journey.request_irreversible") {
-          const next = journey.requestIrreversibleAction({
-            title: "Export release bundle outside sandbox",
-            detail: "Writes a shippable release bundle outside the isolated journey sandbox.",
-            command: `visualizer export --journey ${activeJourney.domain.slug}`,
-            scope: "outside",
-          });
+        if (ev.name === "journey.advance") {
+          const next = journey.advance();
+          return [200, { kind: "journey", journey: next, surface: buildJourneyA2UiSurface(next) }];
+        }
+        if (ev.name === "journey.finish" || ev.name === "journey.request_irreversible") {
+          const next = journey.requestFinish();
+          return [200, { kind: "journey", journey: next, surface: buildJourneyA2UiSurface(next) }];
+        }
+        if (ev.name === "approve" && typeof ctx.requestId === "string" && typeof ctx.allow === "boolean") {
+          const next = journey.decideApproval(ctx.requestId, ctx.allow);
+          return [200, { kind: "journey", journey: next, surface: buildJourneyA2UiSurface(next) }];
+        }
+        if (ev.name === "journey.retry" && typeof ctx.prompt === "string") {
+          const next = await journey.start(ctx.prompt);
           return [200, { kind: "journey", journey: next, surface: buildJourneyA2UiSurface(next) }];
         }
       } catch (err) {
@@ -836,7 +854,27 @@ export function createRunnerRoutes(
       }
       if (request.method === "GET" && path === "/runner/journey") {
         const cur = journey.current();
-        send(response, 200, { journey: cur, surface: cur ? buildJourneyA2UiSurface(cur) : null });
+        send(response, 200, {
+          journey: cur,
+          availableActions: computeAvailableJourneyActions(cur),
+          surface: cur ? buildJourneyA2UiSurface(cur) : null,
+        });
+        return true;
+      }
+      if (request.method === "GET" && path === "/runner/mcp/journey") {
+        if (!tokenOk(request)) {
+          send(response, 401, { error: "runner token is required" });
+          return true;
+        }
+        const cur = journey.current();
+        send(response, 200, {
+          ok: true,
+          journey: cur,
+          stage: cur?.stage ?? "idle",
+          statusLine: cur?.statusLine ?? "Ready for a prompt.",
+          path: cur?.path ?? [],
+          availableActions: computeAvailableJourneyActions(cur),
+        });
         return true;
       }
       if (request.method === "GET" && path.startsWith("/runner/journey/candidate/")) {
@@ -1104,68 +1142,150 @@ export function createRunnerRoutes(
         send(response, status, payload);
         return true;
       }
-      if (path.startsWith("/runner/journey/")) {
+      if (path.startsWith("/runner/journey/") || path.startsWith("/runner/mcp/journey/")) {
+        if (path.startsWith("/runner/mcp/journey/") && !tokenOk(request)) {
+          send(response, 401, { error: "runner token is required" });
+          return true;
+        }
+        const subPath = path.replace(/^\/runner\/(?:mcp\/)?journey\//, "");
         const rec = typeof body === "object" && body !== null ? (body as Record<string, unknown>) : {};
         try {
-          if (path === "/runner/journey/start") {
+          if (subPath === "start") {
             const promptText = typeof rec.prompt === "string" ? rec.prompt : "";
-            const started = await serialize(() => journey.start(promptText));
-            send(response, 200, { ok: true, journey: started, surface: buildJourneyA2UiSurface(started) });
+            const waitForComplete = rec.waitForComplete === true;
+            const started = await serialize(() => journey.start(promptText, { waitForComplete }));
+            send(response, 200, {
+              ok: true,
+              journey: started,
+              availableActions: computeAvailableJourneyActions(started),
+              surface: buildJourneyA2UiSurface(started),
+            });
             return true;
           }
-          if (path === "/runner/journey/unknown") {
-            const unknownId = typeof rec.unknownId === "string" ? rec.unknownId : "";
-            const choice = typeof rec.choice === "string" ? rec.choice : "";
+          if (subPath === "act") {
+            const action = typeof rec.action === "string" ? rec.action : "";
+            if (!action) {
+              send(response, 400, { error: "action is required" });
+              return true;
+            }
+            const updated = await journey.act({
+              action,
+              prompt: typeof rec.prompt === "string" ? rec.prompt : undefined,
+              choiceId: typeof rec.choiceId === "string" ? rec.choiceId : undefined,
+              value: typeof rec.value === "string" ? rec.value : undefined,
+              candidateId: typeof rec.candidateId === "string" ? rec.candidateId : undefined,
+              text: typeof rec.text === "string" ? rec.text : undefined,
+              decisionId: typeof rec.decisionId === "string" ? rec.decisionId : undefined,
+              approvalId: typeof rec.approvalId === "string" ? rec.approvalId : undefined,
+            });
+            send(response, 200, {
+              ok: true,
+              journey: updated,
+              availableActions: computeAvailableJourneyActions(updated),
+              surface: updated ? buildJourneyA2UiSurface(updated) : null,
+            });
+            return true;
+          }
+          if (subPath === "advance") {
+            const updated = journey.advance();
+            send(response, 200, {
+              ok: true,
+              journey: updated,
+              availableActions: computeAvailableJourneyActions(updated),
+              surface: buildJourneyA2UiSurface(updated),
+            });
+            return true;
+          }
+          if (subPath === "pause") {
+            const updated = journey.setPaused(rec.paused !== false);
+            send(response, 200, {
+              ok: true,
+              journey: updated,
+              availableActions: computeAvailableJourneyActions(updated),
+              surface: buildJourneyA2UiSurface(updated),
+            });
+            return true;
+          }
+          if (subPath === "choice" || subPath === "unknown") {
+            const choiceId =
+              typeof rec.choiceId === "string" ? rec.choiceId : typeof rec.unknownId === "string" ? rec.unknownId : "";
+            const choice = typeof rec.value === "string" ? rec.value : typeof rec.choice === "string" ? rec.choice : "";
             const by = rec.by === "agent" ? "agent" : "human";
-            const updated = journey.resolveUnknown(unknownId, choice, by);
-            send(response, 200, { ok: true, journey: updated, surface: buildJourneyA2UiSurface(updated) });
+            const updated = journey.resolveChoice(choiceId, choice, by);
+            send(response, 200, {
+              ok: true,
+              journey: updated,
+              availableActions: computeAvailableJourneyActions(updated),
+              surface: buildJourneyA2UiSurface(updated),
+            });
             return true;
           }
-          if (path === "/runner/journey/candidate") {
+          if (subPath === "candidate") {
             const candidateId = typeof rec.candidateId === "string" ? rec.candidateId : "";
-            const updated = journey.selectCandidate(candidateId);
-            send(response, 200, { ok: true, journey: updated, surface: buildJourneyA2UiSurface(updated) });
+            const updated = await journey.selectCandidate(candidateId);
+            send(response, 200, {
+              ok: true,
+              journey: updated,
+              availableActions: computeAvailableJourneyActions(updated),
+              surface: buildJourneyA2UiSurface(updated),
+            });
             return true;
           }
-          if (path === "/runner/journey/mutate") {
+          if (subPath === "mutate") {
             const promptEdit = typeof rec.promptEdit === "string" ? rec.promptEdit : undefined;
             const architecture =
               rec.architecture && typeof rec.architecture === "object"
                 ? (rec.architecture as ArchifyLiteSpec)
                 : undefined;
-            const updated = journey.mutate({ promptEdit, architecture });
-            send(response, 200, { ok: true, journey: updated, surface: buildJourneyA2UiSurface(updated) });
+            const updated = await journey.mutate({ promptEdit, architecture });
+            send(response, 200, {
+              ok: true,
+              journey: updated,
+              availableActions: computeAvailableJourneyActions(updated),
+              surface: buildJourneyA2UiSurface(updated),
+            });
             return true;
           }
-          if (path === "/runner/journey/rewind") {
+          if (subPath === "rewind") {
             const decisionId = typeof rec.decisionId === "string" ? rec.decisionId : "";
-            const updated = journey.rewindToDecision(decisionId);
-            send(response, 200, { ok: true, journey: updated, surface: buildJourneyA2UiSurface(updated) });
+            const updated = await journey.rewindToDecision(decisionId);
+            send(response, 200, {
+              ok: true,
+              journey: updated,
+              availableActions: computeAvailableJourneyActions(updated),
+              surface: buildJourneyA2UiSurface(updated),
+            });
             return true;
           }
-          if (path === "/runner/journey/approval/request") {
-            const title = typeof rec.title === "string" && rec.title.trim() ? rec.title.trim() : "Irreversible export";
-            const detail =
-              typeof rec.detail === "string" && rec.detail.trim()
-                ? rec.detail.trim()
-                : "Writes artifacts outside the isolated journey sandbox.";
-            const command =
-              typeof rec.command === "string" && rec.command.trim() ? rec.command.trim() : "visualizer export";
+          if (subPath === "finish" || subPath === "approval/request") {
+            const title = typeof rec.title === "string" && rec.title.trim() ? rec.title.trim() : undefined;
+            const detail = typeof rec.detail === "string" && rec.detail.trim() ? rec.detail.trim() : undefined;
+            const command = typeof rec.command === "string" && rec.command.trim() ? rec.command.trim() : undefined;
             const scope = rec.scope === "sandbox" ? "sandbox" : "outside";
-            const updated = journey.requestIrreversibleAction({ title, detail, command, scope });
-            send(response, 200, { ok: true, journey: updated, surface: buildJourneyA2UiSurface(updated) });
+            const updated = journey.requestFinish({ title, detail, command, scope });
+            send(response, 200, {
+              ok: true,
+              journey: updated,
+              availableActions: computeAvailableJourneyActions(updated),
+              surface: buildJourneyA2UiSurface(updated),
+            });
             return true;
           }
-          if (path === "/runner/journey/approval/decide") {
+          if (subPath === "approval/decide") {
             const approvalId = typeof rec.approvalId === "string" ? rec.approvalId : "";
             const allow = rec.allow === true;
             const updated = journey.decideApproval(approvalId, allow);
-            send(response, 200, { ok: true, journey: updated, surface: buildJourneyA2UiSurface(updated) });
+            send(response, 200, {
+              ok: true,
+              journey: updated,
+              availableActions: computeAvailableJourneyActions(updated),
+              surface: buildJourneyA2UiSurface(updated),
+            });
             return true;
           }
-          if (path === "/runner/journey/stop") {
+          if (subPath === "stop") {
             await serialize(() => journey.dispose());
-            send(response, 200, { ok: true, journey: null });
+            send(response, 200, { ok: true, journey: null, availableActions: computeAvailableJourneyActions(null) });
             return true;
           }
           send(response, 404, { error: "Unknown journey route" });

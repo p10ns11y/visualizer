@@ -1,642 +1,532 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { createInterface } from "node:readline";
 import {
-  DEFAULT_DIMENSION_AXES,
-  buildCandidateDesigns,
-  buildDomainSpecFromPrompt,
-  buildInitialUnknowns,
   buildJourneyA2UiSurface,
-  buildJourneyFlowGraph,
-  defaultCoordinate,
+  buildJourneyPath,
+  computeAvailableJourneyActions,
+  normalizeSiArchitecture,
   projectToMermaid,
-  proposeJourneyArchitecture,
+  slugifyPrompt,
   validateArchifyLiteSpec,
   type ArchifyLiteSpec,
-  type DimensionCoordinate,
   type JourneyApprovalRequest,
   type JourneyArtifactInfo,
+  type JourneyBuildStep,
+  type JourneyCandidateDesign,
+  type JourneyChoice,
   type JourneyDecisionRecord,
+  type JourneyFlowEdge,
+  type JourneyFlowNode,
+  type JourneyPathStepId,
+  type JourneyPlanStep,
   type JourneyState,
   type Surface,
 } from "@p10ns11y/sdk";
+import { ACP_AGENTS, type AcpAgent } from "./acp";
+import { commandExists } from "./harness";
 import { resolveDataDir } from "./history";
 import { createSandboxBoundary, type SandboxBoundary } from "./sandboxBoundary";
 
-// Live continuous journey builder (#270, #263, #119, #120, #198, #216).
-// Scaffolds a real runnable loopback Node application and its versioned artifacts strictly inside
-// createSandboxBoundary(<dataDir>/journey-apps/<slug>-<id>), starts it on 127.0.0.1:0, health-checks
-// it, and projects every human or SI edit directly onto disk and into the live running server.
+// Real ACP-driven five-stage continuous journey engine.
+// Every plan, architecture, candidate design, and runnable app file is produced by real ACP turns.
+// If SI cannot connect or fails, the journey stops cleanly and explains why — never simulates or templates.
+
+export type JourneyAcpTurnCallbacks = {
+  onChunk?: (text: string, totalChars: number) => void;
+  onThought?: (text: string) => void;
+};
+
+export interface JourneyAcpClient {
+  readonly harness: string;
+  readonly label: string;
+  readonly sessionId: string | undefined;
+  start(): Promise<void>;
+  prompt(text: string, callbacks?: JourneyAcpTurnCallbacks): Promise<string>;
+  stop(): Promise<void>;
+}
+
+export type JourneyAcpFactory = (cwd: string) => JourneyAcpClient;
 
 export type JourneyOptions = {
   dataDir?: string;
   env?: NodeJS.ProcessEnv;
   home?: string;
+  acpAgent?: AcpAgent & { id: string };
+  acpFactory?: JourneyAcpFactory;
+  /** Calm visible pause between completed stages so a person can read or step in (0 in unit tests). */
+  stageBeatMs?: number;
+  /** Per-turn ACP timeout in ms (default 120_000). */
+  turnTimeoutMs?: number;
   getLiveAgentLabel?: () => string | null;
   onUpdate?: (journey: JourneyState, surface: Surface | null) => void;
 };
 
-type AppConfig = {
-  id: string;
-  slug: string;
-  title: string;
-  summary: string;
-  revision: number;
-  candidateId: string;
-  candidateName: string;
-  density: "editorial" | "compact";
-  layout: "counter-split" | "queue-grid";
-  authMode: string;
-  soldOutPolicy: string;
-  primaryViewLabel: string;
-  secondaryViewLabel: string;
-  slotLabel: string;
-  slots: string[];
-  workflowStates: string[];
-  extraFeatures: string[];
-  architectureNodes: Array<{ id: string; label: string; sublabel?: string; role: string }>;
-  siMode: "live-acp" | "simulated-local";
-  siLabel: string;
-  updatedAt: string;
-};
+export const JOURNEY_ACP_CANDIDATES: ReadonlyArray<AcpAgent & { id: string; checkBin: string }> = [
+  { id: "opencode", label: "OpenCode", command: "opencode", args: ["acp"], checkBin: "opencode" },
+  {
+    id: "grok",
+    label: "Grok Build",
+    command: "grok",
+    args: ["agent", "--no-leader", "-m", "gemini-helium", "stdio"],
+    checkBin: "grok",
+  },
+  { id: "claude", ...ACP_AGENTS.claude, label: "Claude", checkBin: "claude" },
+  { id: "gemini", label: "Gemini", command: "gemini", args: ["--acp"], checkBin: "gemini" },
+];
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+export function resolveJourneyAcpAgent(
+  options: Pick<JourneyOptions, "acpAgent" | "env"> = {},
+): (AcpAgent & { id: string }) | null {
+  if (options.acpAgent) return options.acpAgent;
+  const env = options.env ?? process.env;
+  const requested = env.VISUALIZER_JOURNEY_ACP?.trim().toLowerCase();
+  if (requested) {
+    const matched = JOURNEY_ACP_CANDIDATES.find((c) => c.id === requested);
+    if (matched && commandExists(matched.checkBin, env) && commandExists(matched.command, env)) {
+      return { id: matched.id, label: matched.label, command: matched.command, args: matched.args };
+    }
+    return null;
+  }
+  for (const candidate of JOURNEY_ACP_CANDIDATES) {
+    if (commandExists(candidate.checkBin, env) && commandExists(candidate.command, env)) {
+      return { id: candidate.id, label: candidate.label, command: candidate.command, args: candidate.args };
+    }
+  }
+  return null;
+}
+
+type PendingRpc = { resolve: (value: unknown) => void; reject: (error: Error) => void };
+
+class StdioJourneyAcpClient implements JourneyAcpClient {
+  readonly harness: string;
+  readonly label: string;
+  readonly #agent: AcpAgent & { id: string };
+  readonly #cwd: string;
+  readonly #turnTimeoutMs: number;
+  #child?: ChildProcessWithoutNullStreams;
+  #nextId = 1;
+  #sessionId?: string;
+  #calls = new Map<number, PendingRpc>();
+  #turnText = "";
+  #callbacks?: JourneyAcpTurnCallbacks;
+  #stderr = "";
+  #stopped = false;
+
+  constructor(agent: AcpAgent & { id: string }, cwd: string, turnTimeoutMs = 120_000) {
+    this.harness = agent.id;
+    this.label = agent.label;
+    this.#agent = agent;
+    this.#cwd = cwd;
+    this.#turnTimeoutMs = turnTimeoutMs;
+  }
+
+  get sessionId(): string | undefined {
+    return this.#sessionId;
+  }
+
+  async start(): Promise<void> {
+    this.#stopped = false;
+    this.#stderr = "";
+    const child = spawn(this.#agent.command, [...this.#agent.args], {
+      cwd: this.#cwd,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    this.#child = child;
+    child.stdin.on("error", () => {});
+    child.stderr.on("data", (chunk: Buffer) => {
+      this.#stderr = (this.#stderr + chunk.toString("utf8")).slice(-2000);
+    });
+    createInterface({ input: child.stdout }).on("line", (line) => this.#onLine(line));
+    child.once("error", (err) => {
+      this.#rejectAll(new Error(`Could not start ${this.#agent.label}: ${err.message}`));
+    });
+    child.once("exit", (code, signal) => {
+      if (!this.#stopped) {
+        const detail = this.#stderr.trim().split("\n").slice(-2).join(" ").trim();
+        const why = code !== null ? `code ${code}` : `signal ${signal ?? "unknown"}`;
+        this.#rejectAll(new Error(`${this.#agent.label} exited unexpectedly (${why})${detail ? `: ${detail}` : ""}`));
+      }
+      this.#child = undefined;
+    });
+
+    await this.#call(
+      "initialize",
+      {
+        protocolVersion: 1,
+        clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } },
+      },
+      25_000,
+    );
+    const created = (await this.#call("session/new", { cwd: this.#cwd, mcpServers: [] }, 25_000)) as {
+      sessionId?: unknown;
+    };
+    if (typeof created?.sessionId !== "string" || !created.sessionId) {
+      throw new Error(`${this.#agent.label} connected but did not return a session id.`);
+    }
+    this.#sessionId = created.sessionId;
+  }
+
+  async prompt(text: string, callbacks?: JourneyAcpTurnCallbacks): Promise<string> {
+    if (!this.#child || !this.#sessionId) {
+      throw new Error(`${this.#agent.label} session is not connected.`);
+    }
+    this.#turnText = "";
+    this.#callbacks = callbacks;
+    try {
+      await this.#call(
+        "session/prompt",
+        {
+          sessionId: this.#sessionId,
+          prompt: [{ type: "text", text }],
+        },
+        this.#turnTimeoutMs,
+      );
+      return this.#turnText;
+    } finally {
+      this.#callbacks = undefined;
+    }
+  }
+
+  async stop(): Promise<void> {
+    if (this.#stopped) return;
+    this.#stopped = true;
+    if (this.#sessionId && this.#child && !this.#child.killed) {
+      this.#send({ jsonrpc: "2.0", method: "session/cancel", params: { sessionId: this.#sessionId } });
+    }
+    this.#rejectAll(new Error("Journey stopped."));
+    const child = this.#child;
+    this.#child = undefined;
+    if (child && !child.killed) {
+      child.kill("SIGTERM");
+      setTimeout(() => {
+        try {
+          child.kill("SIGKILL");
+        } catch {
+          // already exited
+        }
+      }, 1500).unref();
+    }
+  }
+
+  #onLine(line: string): void {
+    let msg: unknown;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (!msg || typeof msg !== "object") return;
+    const rpc = msg as {
+      id?: unknown;
+      method?: unknown;
+      params?: Record<string, unknown>;
+      result?: unknown;
+      error?: { code?: number; message?: string };
+    };
+    if (typeof rpc.id === "number" && rpc.method === undefined) {
+      const pending = this.#calls.get(rpc.id);
+      if (!pending) return;
+      this.#calls.delete(rpc.id);
+      if (rpc.error) {
+        const prefix = rpc.error.code === -32000 ? "Sign-in required" : "SI error";
+        pending.reject(new Error(`${prefix} (${this.#agent.label}): ${rpc.error.message ?? "request failed"}`));
+      } else {
+        pending.resolve(rpc.result);
+      }
+      return;
+    }
+    if (rpc.method === "session/request_permission" && rpc.id !== undefined) {
+      // Journey turns synthesize text/code directly and write via createSandboxBoundary, so decline raw agent tool mutations.
+      const options = Array.isArray(rpc.params?.options)
+        ? (rpc.params.options as Array<{ optionId?: string; kind?: string }>)
+        : [];
+      const rejectOpt = options.find((o) => typeof o.kind === "string" && o.kind.startsWith("reject"))?.optionId;
+      this.#send({
+        jsonrpc: "2.0",
+        id: rpc.id,
+        result: { outcome: rejectOpt ? { outcome: "selected", optionId: rejectOpt } : { outcome: "cancelled" } },
+      });
+      return;
+    }
+    if (rpc.method === "session/update") {
+      const update = (rpc.params?.update ?? null) as {
+        sessionUpdate?: string;
+        content?: { type?: string; text?: string };
+      } | null;
+      if (update?.sessionUpdate === "agent_message_chunk" && typeof update.content?.text === "string") {
+        this.#turnText += update.content.text;
+        this.#callbacks?.onChunk?.(update.content.text, this.#turnText.length);
+      } else if (update?.sessionUpdate === "agent_thought_chunk" && typeof update.content?.text === "string") {
+        this.#callbacks?.onThought?.(update.content.text);
+      }
+    }
+  }
+
+  #call(method: string, params: unknown, timeoutMs: number): Promise<unknown> {
+    const id = this.#nextId++;
+    return new Promise((resolveCall, rejectCall) => {
+      const timer = setTimeout(() => {
+        this.#calls.delete(id);
+        rejectCall(
+          new Error(`${this.#agent.label} did not respond to ${method} within ${Math.round(timeoutMs / 1000)}s.`),
+        );
+      }, timeoutMs);
+      this.#calls.set(id, {
+        resolve: (value) => {
+          clearTimeout(timer);
+          resolveCall(value);
+        },
+        reject: (err) => {
+          clearTimeout(timer);
+          rejectCall(err);
+        },
+      });
+      this.#send({ jsonrpc: "2.0", id, method, params });
+    });
+  }
+
+  #send(message: unknown): void {
+    const stdin = this.#child?.stdin;
+    if (!stdin || stdin.destroyed || !stdin.writable) return;
+    stdin.write(`${JSON.stringify(message)}\n`, () => {});
+  }
+
+  #rejectAll(error: Error): void {
+    for (const pending of this.#calls.values()) pending.reject(error);
+    this.#calls.clear();
+  }
 }
 
 function digestJson(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 12);
 }
 
-function generatedServerSource(): string {
-  return `import { createServer } from "node:http";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
-
-const ROOT = process.cwd();
-const CONFIG_PATH = join(ROOT, "config.json");
-const DATA_PATH = join(ROOT, "data.json");
-const HTML_PATH = join(ROOT, "public", "index.html");
-
-function readConfig() {
-  return JSON.parse(readFileSync(CONFIG_PATH, "utf8"));
-}
-
-function readData() {
-  if (!existsSync(DATA_PATH)) return { items: [], orders: [], nextOrderNum: 101 };
-  return JSON.parse(readFileSync(DATA_PATH, "utf8"));
-}
-
-function writeData(data) {
-  writeFileSync(DATA_PATH, JSON.stringify(data, null, 2) + "\\n", "utf8");
-}
-
-function sendJson(res, status, payload) {
-  res.writeHead(status, {
-    "content-type": "application/json; charset=utf-8",
-    "cache-control": "no-store",
-    "x-content-type-options": "nosniff",
-  });
-  res.end(JSON.stringify(payload));
-}
-
-function readBody(req) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let size = 0;
-    req.on("data", (c) => {
-      size += c.length;
-      if (size > 262144) {
-        reject(new Error("Body too large"));
-        return;
-      }
-      chunks.push(c);
-    });
-    req.on("end", () => {
-      try {
-        resolve(JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}"));
-      } catch (err) {
-        reject(err);
-      }
-    });
-    req.on("error", reject);
-  });
-}
-
-const server = createServer(async (req, res) => {
-  const url = new URL(req.url || "/", "http://127.0.0.1");
-  const path = url.pathname;
-
-  if (req.method === "GET" && path === "/health") {
-    const config = readConfig();
-    const addr = server.address();
-    const port = typeof addr === "object" && addr ? addr.port : 0;
-    return sendJson(res, 200, { ok: true, slug: config.slug, revision: config.revision, port });
+function extractJsonObject(text: string): Record<string, unknown> | null {
+  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const candidates: string[] = [];
+  if (fenced?.[1]) candidates.push(fenced[1].trim());
+  const firstBrace = text.indexOf("{");
+  const lastBrace = text.lastIndexOf("}");
+  if (firstBrace !== -1 && lastBrace > firstBrace) {
+    candidates.push(text.slice(firstBrace, lastBrace + 1));
   }
-
-  if (req.method === "GET" && path === "/api/state") {
-    const config = readConfig();
-    const data = readData();
-    return sendJson(res, 200, {
-      config,
-      items: data.items,
-      orders: data.orders,
-      revision: config.revision,
-    });
-  }
-
-  if (req.method === "POST" && path === "/api/orders") {
+  for (const raw of candidates) {
     try {
-      const body = await readBody(req);
-      const config = readConfig();
-      const data = readData();
-      const itemId = typeof body.itemId === "string" ? body.itemId : "";
-      const quantity = Math.max(1, Math.min(12, Number(body.quantity) || 1));
-      const slot = typeof body.slot === "string" && body.slot.trim() ? body.slot.trim() : config.slots[0] || "Next";
-      const customer = typeof body.customer === "string" && body.customer.trim() ? body.customer.trim() : "Guest";
-      const email = typeof body.email === "string" ? body.email.trim() : "";
-      if (config.authMode === "email-account" && (!email || !email.includes("@"))) {
-        return sendJson(res, 400, { error: "Email sign-in is active — enter a valid email address." });
-      }
-      const item = data.items.find((entry) => entry.id === itemId);
-      if (!item) return sendJson(res, 404, { error: "Item not found" });
-      if (item.stock < quantity) {
-        if (config.soldOutPolicy === "lock-slot") {
-          return sendJson(res, 409, { error: item.name + " is sold out for this window." });
-        }
-        const waitlistOrder = {
-          id: "ord-" + data.nextOrderNum++,
-          code: "W" + String(data.nextOrderNum).slice(-3),
-          itemId: item.id,
-          itemName: item.name,
-          quantity,
-          slot,
-          customer: email || customer,
-          status: "waitlist",
-          createdAt: new Date().toISOString(),
-        };
-        data.orders.unshift(waitlistOrder);
-        writeData(data);
-        return sendJson(res, 201, { ok: true, order: waitlistOrder, items: data.items, orders: data.orders });
-      }
-      item.stock = Math.max(0, item.stock - quantity);
-      const code = "BK" + String(data.nextOrderNum).slice(-2);
-      const order = {
-        id: "ord-" + data.nextOrderNum++,
-        code,
-        itemId: item.id,
-        itemName: item.name,
-        quantity,
-        slot,
-        customer: email || customer,
-        status: config.workflowStates[0] || "queued",
-        createdAt: new Date().toISOString(),
-      };
-      data.orders.unshift(order);
-      writeData(data);
-      return sendJson(res, 201, { ok: true, order, items: data.items, orders: data.orders });
-    } catch (err) {
-      return sendJson(res, 400, { error: err instanceof Error ? err.message : "Invalid order payload" });
-    }
-  }
-
-  if (req.method === "PATCH" && path.startsWith("/api/orders/")) {
-    try {
-      const id = path.slice("/api/orders/".length);
-      const body = await readBody(req);
-      const config = readConfig();
-      const data = readData();
-      const order = data.orders.find((entry) => entry.id === id);
-      if (!order) return sendJson(res, 404, { error: "Order not found" });
-      const states = config.workflowStates || ["queued", "baking", "ready", "picked_up"];
-      if (typeof body.status === "string" && states.includes(body.status)) {
-        order.status = body.status;
-      } else {
-        const idx = states.indexOf(order.status);
-        order.status = states[Math.min(states.length - 1, idx + 1)] || states[0];
-      }
-      order.updatedAt = new Date().toISOString();
-      writeData(data);
-      return sendJson(res, 200, { ok: true, order, orders: data.orders });
-    } catch (err) {
-      return sendJson(res, 400, { error: err instanceof Error ? err.message : "Invalid update" });
-    }
-  }
-
-  if (req.method === "GET") {
-    const html = readFileSync(HTML_PATH, "utf8");
-    res.writeHead(200, {
-      "content-type": "text/html; charset=utf-8",
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff",
-    });
-    res.end(html);
-    return;
-  }
-
-  sendJson(res, 404, { error: "Not found" });
-});
-
-server.listen(0, "127.0.0.1", () => {
-  const addr = server.address();
-  const port = typeof addr === "object" && addr ? addr.port : 0;
-  process.stdout.write("READY http://127.0.0.1:" + port + "\\n");
-});
-
-process.on("SIGTERM", () => server.close(() => process.exit(0)));
-process.on("SIGINT", () => server.close(() => process.exit(0)));
-`;
-}
-
-function generatedAppHtml(config: AppConfig, previewOnlyCandidate = false): string {
-  const isCompact = config.density === "compact";
-  const safeTitle = escapeHtml(config.title);
-  const safeSummary = escapeHtml(config.summary);
-  const safeCandidate = escapeHtml(config.candidateName);
-  const safePrimary = escapeHtml(config.primaryViewLabel);
-  const safeSecondary = escapeHtml(config.secondaryViewLabel);
-  const safeSlot = escapeHtml(config.slotLabel);
-  const previewBanner = previewOnlyCandidate
-    ? `<div class="candidate-note">Candidate design: <strong>${safeCandidate}</strong> (${config.density} · ${config.layout}) — static HTML mock (#120). Select to apply to live running app.</div>`
-    : "";
-
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>${safeTitle}</title>
-<style>
-  :root {
-    --bg: #f7f4ee;
-    --card: #ffffff;
-    --ink: #1c1917;
-    --muted: #64605b;
-    --border: #e5dfd3;
-    --accent: #0f766e;
-    --accent-soft: #e6f4f1;
-    --warn: #b45309;
-    --warn-soft: #fef3c7;
-    --radius: ${isCompact ? "10px" : "16px"};
-    --pad: ${isCompact ? "12px" : "18px"};
-  }
-  @media (prefers-color-scheme: dark) {
-    :root:not([data-theme="light"]) {
-      --bg: #171512; --card: #211e1a; --ink: #f5f2eb; --muted: #a8a29e;
-      --border: #332e27; --accent: #2dd4bf; --accent-soft: #132c2a;
-      --warn: #f59e0b; --warn-soft: #2e2212;
-    }
-  }
-  :root[data-theme="dark"] {
-    --bg: #171512; --card: #211e1a; --ink: #f5f2eb; --muted: #a8a29e;
-    --border: #332e27; --accent: #2dd4bf; --accent-soft: #132c2a;
-    --warn: #f59e0b; --warn-soft: #2e2212;
-  }
-  * { box-sizing: border-box; }
-  body {
-    margin: 0; font-family: system-ui, -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
-    background: var(--bg); color: var(--ink); line-height: 1.45;
-  }
-  .shell { max-width: 1040px; margin: 0 auto; padding: ${isCompact ? "14px" : "22px"}; display: grid; gap: ${isCompact ? "12px" : "18px"}; }
-  .candidate-note {
-    background: var(--accent-soft); border: 1px solid var(--accent); color: var(--ink);
-    padding: 8px 12px; border-radius: 10px; font-size: 12px;
-  }
-  header {
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-    padding-bottom: 12px; border-bottom: 1px solid var(--border);
-  }
-  h1 { margin: 0; font-size: ${isCompact ? "20px" : "26px"}; font-weight: 600; letter-spacing: -0.02em; }
-  .meta { font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
-  .pill {
-    display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 999px;
-    border: 1px solid var(--border); background: var(--card); font-size: 11px; font-weight: 500;
-  }
-  .pill-live { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); }
-  nav { display: flex; gap: 6px; flex-wrap: wrap; }
-  .tab {
-    border: 1px solid var(--border); background: var(--card); color: var(--ink);
-    padding: 8px 13px; border-radius: 999px; font-size: 13px; font-weight: 500; cursor: pointer;
-    min-height: 36px;
-  }
-  .tab[aria-current="page"] { background: var(--accent); color: #fff; border-color: var(--accent); }
-  :root[data-theme="dark"] .tab[aria-current="page"] { color: #0b1615; }
-  .grid {
-    display: grid;
-    grid-template-columns: ${config.layout === "queue-grid" ? "minmax(0,1fr) minmax(0,1fr)" : "minmax(0,1.45fr) minmax(260px,0.85fr)"};
-    gap: ${isCompact ? "12px" : "18px"};
-  }
-  @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
-  .card {
-    background: var(--card); border: 1px solid var(--border); border-radius: var(--radius);
-    padding: var(--pad); display: grid; gap: 12px; align-content: start;
-  }
-  .card h2 { margin: 0; font-size: 15px; font-weight: 600; }
-  .items { display: grid; grid-template-columns: repeat(auto-fill, minmax(${isCompact ? "190px" : "220px"}, 1fr)); gap: 10px; }
-  .item {
-    border: 1px solid var(--border); border-radius: 12px; padding: 12px; display: grid; gap: 6px;
-    background: var(--bg);
-  }
-  .item-top { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
-  .item-name { font-weight: 600; font-size: 14px; }
-  .item-price { font-family: ui-monospace, monospace; font-size: 12px; color: var(--accent); }
-  .tags { display: flex; flex-wrap: wrap; gap: 4px; }
-  .tag { font-size: 10px; padding: 2px 6px; border-radius: 6px; background: var(--card); border: 1px solid var(--border); color: var(--muted); }
-  .btn {
-    border: 1px solid var(--border); background: var(--card); color: var(--ink);
-    padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 600; cursor: pointer;
-    min-height: 36px;
-  }
-  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-  :root[data-theme="dark"] .btn-primary { color: #0b1615; }
-  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
-  .field { display: grid; gap: 4px; font-size: 12px; }
-  input, select {
-    padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border);
-    background: var(--bg); color: var(--ink); font-size: 13px; min-height: 36px;
-  }
-  .ticket {
-    border: 1px solid var(--border); border-radius: 12px; padding: 11px 12px;
-    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
-    background: var(--bg);
-  }
-  .code { font-family: ui-monospace, monospace; font-weight: 700; color: var(--accent); }
-  .status-msg { font-size: 12px; padding: 8px 10px; border-radius: 9px; background: var(--accent-soft); }
-  .status-err { background: var(--warn-soft); color: var(--warn); }
-  .feature-strip { display: flex; flex-wrap: wrap; gap: 6px; }
-</style>
-</head>
-<body>
-<div class="shell">
-  ${previewBanner}
-  <header>
-    <div>
-      <h1 id="app-title">${safeTitle}</h1>
-      <div class="meta">
-        <span class="pill pill-live" id="rev-pill">Rev ${config.revision} · ${safeCandidate}</span>
-        <span class="pill" id="auth-pill">${config.authMode === "email-account" ? "Auth: Email sign-in" : "Auth: Guest pickup code"}</span>
-        <span class="pill" id="stock-pill">${config.soldOutPolicy === "lock-slot" ? "Stock: Strict lock" : "Stock: Waitlist"}</span>
-      </div>
-    </div>
-    <nav aria-label="Application routes">
-      <button type="button" class="tab" data-route="/" aria-current="page">${safePrimary}</button>
-      <button type="button" class="tab" data-route="/kitchen">${safeSecondary}</button>
-      <button type="button" class="tab" data-route="/system">Architecture (${config.architectureNodes.length})</button>
-    </nav>
-  </header>
-
-  <div id="features-bar" class="feature-strip" ${config.extraFeatures.length === 0 ? 'style="display:none"' : ""}>
-    ${config.extraFeatures.map((f) => `<span class="pill pill-live">Applied edit: ${escapeHtml(f)}</span>`).join("")}
-  </div>
-
-  <div id="status-banner" class="status-msg" style="display:none" role="status" aria-live="polite"></div>
-
-  <main id="view-storefront" class="grid">
-    <section class="card">
-      <div class="item-top">
-        <h2>${safePrimary}</h2>
-        <span class="meta" id="filter-wrap"></span>
-      </div>
-      <div class="items" id="items-grid"></div>
-    </section>
-    <aside class="card">
-      <h2>Place Pre-Order</h2>
-      <p class="meta" style="margin:0">${safeSummary}</p>
-      <label class="field">
-        <span>${safeSlot}</span>
-        <select id="slot-select"></select>
-      </label>
-      <label class="field">
-        <span id="customer-label">${config.authMode === "email-account" ? "Customer email (required)" : "Your name (guest pickup code)"}</span>
-        <input id="customer-input" type="${config.authMode === "email-account" ? "email" : "text"}" placeholder="${config.authMode === "email-account" ? "baker@example.com" : "Ada"}" />
-      </label>
-      <div id="recent-summary" class="meta"></div>
-    </aside>
-  </main>
-
-  <main id="view-kitchen" class="card" style="display:none">
-    <div class="item-top">
-      <h2>${safeSecondary}</h2>
-      <span class="meta" id="ticket-count">0 active tickets</span>
-    </div>
-    <div id="tickets-list" style="display:grid;gap:8px"></div>
-  </main>
-
-  <main id="view-system" class="card" style="display:none">
-    <h2>Live Architecture Nodes Synced From Visualizer</h2>
-    <div id="arch-list" class="items"></div>
-  </main>
-</div>
-<script>
-(function() {
-  const params = new URLSearchParams(location.search);
-  const theme = params.get("theme");
-  if (theme === "dark" || theme === "light") document.documentElement.dataset.theme = theme;
-
-  const PREVIEW_ONLY = ${previewOnlyCandidate ? "true" : "false"};
-  let state = {
-    config: ${JSON.stringify(config)},
-    items: [],
-    orders: [],
-  };
-  let activeRoute = "/";
-  let tagFilter = "all";
-
-  function notifyRoute(path, title) {
-    try {
-      window.parent.postMessage({ type: "visualizer:route", path, title }, "*");
-    } catch {}
-  }
-
-  function showStatus(text, isErr) {
-    const el = document.getElementById("status-banner");
-    el.textContent = text;
-    el.className = isErr ? "status-msg status-err" : "status-msg";
-    el.style.display = "block";
-  }
-
-  function setRoute(route) {
-    activeRoute = route;
-    document.querySelectorAll(".tab").forEach((btn) => {
-      btn.setAttribute("aria-current", btn.dataset.route === route ? "page" : "false");
-    });
-    document.getElementById("view-storefront").style.display = route === "/" ? "grid" : "none";
-    document.getElementById("view-kitchen").style.display = route === "/kitchen" ? "grid" : "none";
-    document.getElementById("view-system").style.display = route === "/system" ? "grid" : "none";
-    const titles = { "/": state.config.primaryViewLabel, "/kitchen": state.config.secondaryViewLabel, "/system": "Architecture" };
-    notifyRoute(route, state.config.title + " — " + (titles[route] || "App"));
-  }
-
-  function render() {
-    const cfg = state.config;
-    document.getElementById("app-title").textContent = cfg.title;
-    document.getElementById("rev-pill").textContent = "Rev " + cfg.revision + " · " + cfg.candidateName;
-    document.getElementById("auth-pill").textContent = cfg.authMode === "email-account" ? "Auth: Email sign-in" : "Auth: Guest pickup code";
-    document.getElementById("stock-pill").textContent = cfg.soldOutPolicy === "lock-slot" ? "Stock: Strict lock" : "Stock: Waitlist";
-    document.getElementById("customer-label").textContent = cfg.authMode === "email-account" ? "Customer email (required)" : "Your name (guest pickup code)";
-    const input = document.getElementById("customer-input");
-    input.type = cfg.authMode === "email-account" ? "email" : "text";
-    input.placeholder = cfg.authMode === "email-account" ? "customer@example.com" : "Ada";
-
-    const slotSelect = document.getElementById("slot-select");
-    const prevSlot = slotSelect.value;
-    slotSelect.innerHTML = cfg.slots.map((s) => '<option value="' + s + '">' + s + '</option>').join("");
-    if (prevSlot && cfg.slots.includes(prevSlot)) slotSelect.value = prevSlot;
-
-    const allTags = Array.from(new Set(state.items.flatMap((i) => i.tags || [])));
-    const filterWrap = document.getElementById("filter-wrap");
-    if (allTags.includes("gluten-free")) {
-      filterWrap.innerHTML = '<button type="button" class="btn" id="gf-toggle">' + (tagFilter === "gluten-free" ? "Showing Gluten-free (Show all)" : "Filter: Gluten-free") + '</button>';
-      document.getElementById("gf-toggle").onclick = () => {
-        tagFilter = tagFilter === "gluten-free" ? "all" : "gluten-free";
-        render();
-      };
-    } else {
-      filterWrap.innerHTML = "";
-    }
-
-    const visibleItems = tagFilter === "all" ? state.items : state.items.filter((i) => (i.tags || []).includes(tagFilter));
-    const grid = document.getElementById("items-grid");
-    grid.innerHTML = "";
-    for (const item of visibleItems) {
-      const card = document.createElement("div");
-      card.className = "item";
-      const soldOut = item.stock <= 0;
-      const locked = soldOut && cfg.soldOutPolicy === "lock-slot";
-      card.innerHTML =
-        '<div class="item-top"><span class="item-name">' + item.name + '</span><span class="item-price">' + item.price + '</span></div>' +
-        '<div class="meta">' + item.category + ' · <strong>' + item.stock + ' left</strong></div>' +
-        '<div class="tags">' + (item.tags || []).map((t) => '<span class="tag">' + t + '</span>').join("") + '</div>';
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "btn btn-primary";
-      btn.disabled = locked;
-      btn.textContent = soldOut ? (locked ? "Sold out (locked)" : "Join waitlist") : "Reserve 1 for slot";
-      btn.onclick = () => placeOrder(item.id);
-      card.appendChild(btn);
-      grid.appendChild(card);
-    }
-
-    document.getElementById("recent-summary").textContent =
-      state.orders.length + " live ticket" + (state.orders.length === 1 ? "" : "s") + " in " + cfg.secondaryViewLabel;
-
-    document.getElementById("ticket-count").textContent = state.orders.length + " active tickets";
-    const list = document.getElementById("tickets-list");
-    list.innerHTML = "";
-    if (state.orders.length === 0) {
-      list.innerHTML = '<div class="meta">No tickets yet. Reserve an item on ' + cfg.primaryViewLabel + ' to watch it arrive live.</div>';
-    } else {
-      for (const order of state.orders) {
-        const row = document.createElement("div");
-        row.className = "ticket";
-        row.innerHTML =
-          '<div><span class="code">' + order.code + '</span> · <strong>' + order.itemName + '</strong> ×' + order.quantity +
-          ' <span class="meta" style="display:inline">(' + order.slot + ' · ' + order.customer + ')</span></div>' +
-          '<div style="display:flex;align-items:center;gap:8px"><span class="pill pill-live">' + order.status + '</span></div>';
-        const advanceBtn = document.createElement("button");
-        advanceBtn.type = "button";
-        advanceBtn.className = "btn";
-        advanceBtn.textContent = "Advance status";
-        advanceBtn.onclick = () => advanceOrder(order.id);
-        row.lastElementChild.appendChild(advanceBtn);
-        list.appendChild(row);
-      }
-    }
-
-    const arch = document.getElementById("arch-list");
-    arch.innerHTML = (cfg.architectureNodes || []).map((n) =>
-      '<div class="item"><div class="item-top"><span class="item-name">' + n.label + '</span><span class="tag">' + n.role + '</span></div><div class="meta">' + (n.sublabel || n.id) + '</div></div>'
-    ).join("");
-  }
-
-  async function placeOrder(itemId) {
-    if (PREVIEW_ONLY) {
-      showStatus("Static candidate mock — switch to Live App to submit real orders to server.mjs.", false);
-      return;
-    }
-    const slot = document.getElementById("slot-select").value;
-    const rawCustomer = document.getElementById("customer-input").value.trim();
-    const body = state.config.authMode === "email-account"
-      ? { itemId, slot, email: rawCustomer || "owner@bakery.local", customer: rawCustomer || "owner@bakery.local", quantity: 1 }
-      : { itemId, slot, customer: rawCustomer || "Morning Guest", quantity: 1 };
-    const res = await fetch("/api/orders", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      showStatus(data.error || "Could not place order", true);
-      return;
-    }
-    state.items = data.items;
-    state.orders = data.orders;
-    showStatus("Ticket " + data.order.code + " queued for " + data.order.slot + " (" + data.order.itemName + ").", false);
-    render();
-  }
-
-  async function advanceOrder(orderId) {
-    if (PREVIEW_ONLY) return;
-    const res = await fetch("/api/orders/" + encodeURIComponent(orderId), {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({}),
-    });
-    const data = await res.json();
-    if (res.ok) {
-      state.orders = data.orders;
-      showStatus("Ticket " + data.order.code + " moved to " + data.order.status + ".", false);
-      render();
-    }
-  }
-
-  document.querySelectorAll(".tab").forEach((btn) => {
-    btn.addEventListener("click", () => setRoute(btn.dataset.route));
-  });
-
-  async function hydrate() {
-    if (PREVIEW_ONLY) {
-      state.items = [
-        { id: "m1", name: "Butter Croissant", category: "Viennoiserie", price: "$4.50", stock: 18, tags: ["warm"] },
-        { id: "m2", name: "Cardamom Morning Bun", category: "Viennoiserie", price: "$5.25", stock: 12, tags: ["signature"] },
-        { id: "m3", name: "Country Sourdough Boule", category: "Loaves", price: "$9.00", stock: 8, tags: ["fermented"] },
-      ];
-      render();
-      return;
-    }
-    try {
-      const res = await fetch("/api/state");
-      if (res.ok) {
-        const payload = await res.json();
-        state = { config: payload.config, items: payload.items, orders: payload.orders };
-        render();
+      const parsed = JSON.parse(raw) as unknown;
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        return parsed as Record<string, unknown>;
       }
     } catch {
-      render();
+      // try next candidate
     }
   }
+  return null;
+}
 
-  setRoute("/");
-  void hydrate();
-})();
-</script>
-</body>
-</html>
-`;
+function extractFencedFiles(text: string): Record<string, string> {
+  const files: Record<string, string> = {};
+  const fenceRe = /```[a-zA-Z0-9_-]*[^\n]*?(?:file=([^\s`]+))?\s*\n([\s\S]*?)```/g;
+  for (const match of text.matchAll(fenceRe)) {
+    const rawHeader = match[0].split("\n")[0] ?? "";
+    const explicitPath = match[1]?.trim();
+    const content = (match[2] ?? "").trim();
+    if (!content) continue;
+    if (explicitPath) {
+      files[explicitPath.replace(/^\.?\//, "")] = content;
+    } else if (/```(?:js|mjs|javascript)\b/i.test(rawHeader) && !files["server.mjs"] && /createServer/.test(content)) {
+      files["server.mjs"] = content;
+    } else if (/```html\b/i.test(rawHeader) && !files["public/index.html"] && /<html|<!doctype/i.test(content)) {
+      files["public/index.html"] = content;
+    }
+  }
+  return files;
+}
+
+function normalizePlan(raw: unknown): JourneyPlanStep[] {
+  if (!Array.isArray(raw)) return [];
+  const steps: JourneyPlanStep[] = [];
+  for (let i = 0; i < Math.min(raw.length, 5); i++) {
+    const item = raw[i];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    const title = typeof rec.title === "string" ? rec.title.trim().slice(0, 64) : "";
+    const detail = typeof rec.detail === "string" ? rec.detail.trim().slice(0, 160) : "";
+    if (!title) continue;
+    steps.push({
+      id: typeof rec.id === "string" && rec.id.trim() ? rec.id.trim().slice(0, 24) : `step-${i + 1}`,
+      title,
+      detail: detail || title,
+      status: i === 0 ? "active" : "pending",
+    });
+  }
+  return steps;
+}
+
+function normalizeChoices(raw: unknown): JourneyChoice[] {
+  if (!Array.isArray(raw)) return [];
+  const choices: JourneyChoice[] = [];
+  for (let i = 0; i < Math.min(raw.length, 2); i++) {
+    const item = raw[i];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const rec = item as Record<string, unknown>;
+    const prompt = typeof rec.prompt === "string" ? rec.prompt.trim().slice(0, 140) : "";
+    const rawOpts = Array.isArray(rec.options) ? rec.options : [];
+    const options = rawOpts
+      .filter((o): o is Record<string, unknown> => Boolean(o && typeof o === "object" && !Array.isArray(o)))
+      .slice(0, 3)
+      .map((o, idx) => ({
+        value: typeof o.value === "string" && o.value.trim() ? o.value.trim().slice(0, 32) : `opt-${idx + 1}`,
+        label: typeof o.label === "string" && o.label.trim() ? o.label.trim().slice(0, 48) : `Option ${idx + 1}`,
+        effect: typeof o.effect === "string" ? o.effect.trim().slice(0, 120) : "",
+      }));
+    if (!prompt || options.length < 2) continue;
+    choices.push({
+      id: typeof rec.id === "string" && rec.id.trim() ? rec.id.trim().slice(0, 32) : `choice-${i + 1}`,
+      prompt,
+      dimension: typeof rec.dimension === "string" && rec.dimension.trim() ? rec.dimension.trim() : "certainty",
+      options,
+      blocking: false,
+    });
+  }
+  return choices;
+}
+
+function normalizeFlow(rawNodes: unknown, rawEdges: unknown): { nodes: JourneyFlowNode[]; edges: JourneyFlowEdge[] } {
+  const nodes: JourneyFlowNode[] = [];
+  const seen = new Set<string>();
+  const validDimLayers = new Set(["ui", "state", "runtime", "architecture"]);
+  const validLayers = new Set(["si", "deterministic", "decision-model", "human"]);
+  if (Array.isArray(rawNodes)) {
+    for (let i = 0; i < Math.min(rawNodes.length, 6); i++) {
+      const item = rawNodes[i];
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const r = item as Record<string, unknown>;
+      const id =
+        typeof r.id === "string" && r.id.trim()
+          ? r.id
+              .trim()
+              .toLowerCase()
+              .replace(/[^a-z0-9_-]+/g, "_")
+          : `flow_${i + 1}`;
+      if (seen.has(id)) continue;
+      seen.add(id);
+      const label = typeof r.label === "string" && r.label.trim() ? r.label.trim().slice(0, 48) : `Step ${i + 1}`;
+      const sublabel = typeof r.sublabel === "string" ? r.sublabel.trim().slice(0, 72) : "";
+      const detail =
+        typeof r.detail === "string" && r.detail.trim() ? r.detail.trim().slice(0, 160) : sublabel || label;
+      const dimLayer =
+        typeof r.dimensionLayer === "string" && validDimLayers.has(r.dimensionLayer)
+          ? (r.dimensionLayer as JourneyFlowNode["dimensionLayer"])
+          : i === 0
+            ? "ui"
+            : i === 1
+              ? "state"
+              : "runtime";
+      const layer =
+        typeof r.layer === "string" && validLayers.has(r.layer)
+          ? (r.layer as JourneyFlowNode["layer"])
+          : "deterministic";
+      nodes.push({
+        id,
+        label,
+        sublabel,
+        layer,
+        status: "done",
+        certainty: r.certainty === "unknown" ? "unknown" : r.certainty === "assumed" ? "assumed" : "known",
+        cost: r.cost === "frontier" ? "frontier" : r.cost === "budget" ? "budget" : "zero-spend",
+        risk: r.risk === "irreversible" ? "irreversible" : r.risk === "guarded" ? "guarded" : "safe",
+        dimensionLayer: dimLayer,
+        detail,
+      });
+    }
+  }
+  const edges: JourneyFlowEdge[] = [];
+  if (Array.isArray(rawEdges)) {
+    for (let i = 0; i < Math.min(rawEdges.length, 10); i++) {
+      const item = rawEdges[i];
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const e = item as Record<string, unknown>;
+      const from =
+        typeof e.from === "string"
+          ? e.from
+              .trim()
+              .toLowerCase()
+              .replace(/[^a-z0-9_-]+/g, "_")
+          : "";
+      const to =
+        typeof e.to === "string"
+          ? e.to
+              .trim()
+              .toLowerCase()
+              .replace(/[^a-z0-9_-]+/g, "_")
+          : "";
+      if (!seen.has(from) || !seen.has(to) || from === to) continue;
+      edges.push({
+        id: `fe_${i + 1}`,
+        from,
+        to,
+        ...(typeof e.label === "string" && e.label.trim() ? { label: e.label.trim().slice(0, 28) } : {}),
+        kind: e.kind === "emphasis" || e.kind === "security" || e.kind === "dashed" ? e.kind : "normal",
+      });
+    }
+  }
+  if (edges.length === 0 && nodes.length > 1) {
+    for (let i = 1; i < nodes.length; i++) {
+      const prev = nodes[i - 1];
+      const cur = nodes[i];
+      if (prev && cur) edges.push({ id: `fe_${i}`, from: prev.id, to: cur.id, kind: "normal" });
+    }
+  }
+  return { nodes, edges };
+}
+
+function normalizeCandidates(raw: unknown): JourneyCandidateDesign[] {
+  if (!Array.isArray(raw)) return [];
+  const gems = ["topaz", "sapphire", "aquamarine"];
+  const out: JourneyCandidateDesign[] = [];
+  for (let i = 0; i < Math.min(raw.length, 2); i++) {
+    const item = raw[i];
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const c = item as Record<string, unknown>;
+    const name = typeof c.name === "string" && c.name.trim() ? c.name.trim().slice(0, 48) : "";
+    const tagline = typeof c.tagline === "string" && c.tagline.trim() ? c.tagline.trim().slice(0, 120) : "";
+    const previewHtml = typeof c.previewHtml === "string" && c.previewHtml.trim() ? c.previewHtml.trim() : "";
+    if (!name || !previewHtml) continue;
+    out.push({
+      id:
+        typeof c.id === "string" && c.id.trim()
+          ? c.id
+              .trim()
+              .toLowerCase()
+              .replace(/[^a-z0-9_-]+/g, "-")
+          : `design-${i + 1}`,
+      name,
+      tagline: tagline || name,
+      rationale: typeof c.rationale === "string" && c.rationale.trim() ? c.rationale.trim().slice(0, 160) : tagline,
+      accentGem: typeof c.accentGem === "string" && gems.includes(c.accentGem) ? c.accentGem : (gems[i] ?? "topaz"),
+      layoutStyle: typeof c.layoutStyle === "string" && c.layoutStyle.trim() ? c.layoutStyle.trim() : "balanced",
+      previewHtml,
+    });
+  }
+  return out;
 }
 
 export class JourneyManager {
   private readonly options: JourneyOptions;
   private state: JourneyState | null = null;
   private boundary: SandboxBoundary | null = null;
+  private appRoot: string | null = null;
   private child: ChildProcess | null = null;
+  private acp: JourneyAcpClient | null = null;
   private seq = 0;
+  private runToken = 0;
+  private beatWake: (() => void) | null = null;
+  private pendingSteerNotes: string[] = [];
+  private activeFiles: Record<string, string> = {};
+  private pipelineDone: Promise<void> = Promise.resolve();
 
   constructor(options: JourneyOptions = {}) {
     this.options = options;
@@ -646,242 +536,155 @@ export class JourneyManager {
     return this.state;
   }
 
-  private siIdentity(): { mode: "live-acp" | "simulated-local"; label: string } {
-    const live = this.options.getLiveAgentLabel?.();
-    if (live) {
-      return { mode: "live-acp", label: `Live SI · ACP (${live})` };
-    }
-    return { mode: "simulated-local", label: "Simulated SI (local deterministic builder)" };
-  }
-
-  private writeSafe(relPath: string, content: string): number {
-    if (!this.boundary) throw new Error("Journey sandbox is not initialized");
-    const check = this.boundary.checkPath(relPath, { origin: "journey.write", rejectSymlinks: true });
-    if (!check.ok) throw new Error(`Sandbox rejected write to ${relPath}: ${check.reason}`);
-    mkdirSync(dirname(check.resolvedPath), { recursive: true });
-    writeFileSync(check.resolvedPath, content, "utf8");
-    return statSync(check.resolvedPath).size;
+  waitForSettled(): Promise<void> {
+    return this.pipelineDone;
   }
 
   readArtifact(name: string): { content: string; contentType: string } | null {
-    if (!this.boundary || !this.state) return null;
+    if (!this.state || !this.boundary) return null;
     const found = this.state.artifacts.find((a) => a.name === name);
     if (!found) return null;
-    const check = this.boundary.checkPath(found.path, { origin: "journey.readArtifact", rejectSymlinks: true });
-    if (!check.ok) return null;
-    try {
-      const content = readFileSync(check.resolvedPath, "utf8");
-      const contentType = found.name.endsWith(".html")
+    const checked = this.boundary.checkPath(found.path, { origin: "journey.artifact" });
+    if (!checked.ok || !existsSync(checked.resolvedPath)) return null;
+    const content = readFileSync(checked.resolvedPath, "utf8");
+    const contentType = found.name.endsWith(".json")
+      ? "application/json; charset=utf-8"
+      : found.name.endsWith(".html")
         ? "text/html; charset=utf-8"
-        : found.name.endsWith(".json") || found.name.endsWith(".jsonl")
-          ? "application/json; charset=utf-8"
-          : "text/plain; charset=utf-8";
-      return { content, contentType };
-    } catch {
-      return null;
-    }
+        : "text/plain; charset=utf-8";
+    return { content, contentType };
   }
 
   renderCandidatePreview(candidateId: string): string | null {
     if (!this.state) return null;
-    const candidate = this.state.candidates.find((c) => c.id === candidateId) ?? this.state.candidates[0];
-    if (!candidate) return null;
-    const cfg = this.buildAppConfig(this.state, candidate.id);
-    return generatedAppHtml(cfg, true);
+    const cand = this.state.candidates.find((c) => c.id === candidateId) ?? this.state.candidates[0];
+    return cand?.previewHtml ?? null;
   }
 
-  private buildAppConfig(state: JourneyState, overrideCandidateId?: string): AppConfig {
-    const cid = overrideCandidateId ?? state.activeCandidateId;
-    const candidate = state.candidates.find((c) => c.id === cid) ??
-      state.candidates[0] ?? {
-        id: "editorial-counter",
-        name: "Warm Counter Editorial",
-        density: "editorial" as const,
-        layout: "counter-split" as const,
-      };
-    const authMode = state.unknowns.find((u) => u.id === "auth-policy")?.resolvedChoice ?? "guest-code";
-    const soldOutPolicy = state.unknowns.find((u) => u.id === "sold-out-policy")?.resolvedChoice ?? "waitlist";
-    return {
-      id: state.id,
-      slug: state.domain.slug,
-      title: state.domain.title,
-      summary: state.domain.summary,
-      revision: state.revision,
-      candidateId: candidate.id,
-      candidateName: candidate.name,
-      density: candidate.density,
-      layout: candidate.layout,
-      authMode,
-      soldOutPolicy,
-      primaryViewLabel: state.domain.primaryViewLabel,
-      secondaryViewLabel: state.domain.secondaryViewLabel,
-      slotLabel: state.domain.slotLabel,
-      slots: state.domain.slots,
-      workflowStates: state.domain.workflowStates,
-      extraFeatures: state.domain.extraFeatures,
-      architectureNodes: state.architecture.nodes.map((n) => ({
-        id: n.id,
-        label: n.label,
-        sublabel: n.sublabel,
-        role: n.role,
-      })),
-      siMode: state.siMode,
-      siLabel: state.siLabel,
-      updatedAt: new Date().toISOString(),
-    };
+  private writeSafe(relPath: string, content: string): number {
+    if (!this.boundary) throw new Error("Sandbox boundary is not initialized.");
+    const checked = this.boundary.checkPath(relPath, { origin: "journey.write" });
+    if (!checked.ok) throw new Error(checked.error);
+    mkdirSync(dirname(checked.resolvedPath), { recursive: true });
+    writeFileSync(checked.resolvedPath, content, "utf8");
+    return statSync(checked.resolvedPath).size;
   }
 
-  private projectToDisk(state: JourneyState, resetData = false): JourneyArtifactInfo[] {
-    const config = this.buildAppConfig(state);
-    const pkgJson = JSON.stringify(
-      {
-        name: `visualizer-app-${state.domain.slug}`,
-        version: `0.1.${state.revision}`,
-        private: true,
-        type: "module",
-        scripts: {
-          start: "node server.mjs",
-          dev: "node server.mjs",
-        },
-      },
-      null,
-      2,
-    );
-    const serverJs = generatedServerSource();
-    const indexHtml = generatedAppHtml(config, false);
-    const mermaid = projectToMermaid(state.architecture);
-    const systemSpecJson = JSON.stringify(state.architecture, null, 2);
-    const flowGraphJson = JSON.stringify({ nodes: state.flowNodes, edges: state.flowEdges }, null, 2);
-    const candidatesJson = JSON.stringify(
-      { activeCandidateId: state.activeCandidateId, candidates: state.candidates },
-      null,
-      2,
-    );
-    const decisionsJsonl = state.decisions.map((d) => JSON.stringify(d)).join("\n") + "\n";
-    const handoffObj = {
-      id: state.id,
-      prompt: state.prompt,
-      revision: state.revision,
-      siMode: state.siMode,
-      activeCandidateId: state.activeCandidateId,
-      appUrl: state.app.url,
-      unknowns: state.unknowns.map((u) => ({ id: u.id, resolvedChoice: u.resolvedChoice ?? null })),
-      architectureMermaid: mermaid,
-      digest: digestJson({ prompt: state.prompt, rev: state.revision, arch: state.architecture }),
+  private refreshDerived(state: JourneyState): void {
+    state.path = buildJourneyPath(state.stage, state.failedAtStage);
+    state.availableActions = computeAvailableJourneyActions(state);
+    state.app.lastUpdatedAt = new Date().toISOString();
+    this.syncArtifacts(state);
+  }
+
+  private syncArtifacts(state: JourneyState): void {
+    if (!this.boundary) return;
+    const artifacts: JourneyArtifactInfo[] = [];
+    const add = (
+      name: string,
+      kind: JourneyArtifactInfo["kind"],
+      path: string,
+      content: string,
+      description: string,
+    ) => {
+      const bytes = this.writeSafe(path, content);
+      artifacts.push({ name, kind, path, bytes, description });
     };
-    const handoffJson = JSON.stringify(handoffObj, null, 2);
 
-    const pkgBytes = this.writeSafe("package.json", pkgJson + "\n");
-    const srvBytes = this.writeSafe("server.mjs", serverJs);
-    this.writeSafe("config.json", JSON.stringify(config, null, 2) + "\n");
-    const htmlBytes = this.writeSafe("public/index.html", indexHtml);
-
-    // Preserve live orders across edits while merging newly added catalog items!
-    const dataCheck = this.boundary?.checkPath("data.json", { origin: "journey.data", rejectSymlinks: true });
-    let existingOrders: unknown[] = [];
-    let nextOrderNum = 101;
-    let existingItemsById = new Map<string, { stock: number }>();
-    if (!resetData && dataCheck?.ok) {
-      try {
-        const prev = JSON.parse(readFileSync(dataCheck.resolvedPath, "utf8")) as {
-          items?: Array<{ id: string; stock: number }>;
-          orders?: unknown[];
-          nextOrderNum?: number;
-        };
-        if (Array.isArray(prev.orders)) existingOrders = prev.orders;
-        if (typeof prev.nextOrderNum === "number") nextOrderNum = prev.nextOrderNum;
-        if (Array.isArray(prev.items)) {
-          existingItemsById = new Map(prev.items.map((item) => [item.id, { stock: item.stock }]));
-        }
-      } catch {
-        // rewrite fresh data.json
-      }
+    if (this.activeFiles["server.mjs"]) {
+      add("server.mjs", "code", "server.mjs", this.activeFiles["server.mjs"], "Local application server");
     }
-    const mergedItems = state.domain.items.map((item) => ({
-      ...item,
-      stock: existingItemsById.get(item.id)?.stock ?? item.stock,
-    }));
-    this.writeSafe(
-      "data.json",
-      JSON.stringify({ items: mergedItems, orders: existingOrders, nextOrderNum }, null, 2) + "\n",
+    if (this.activeFiles["public/index.html"]) {
+      add(
+        "index.html",
+        "code",
+        "public/index.html",
+        this.activeFiles["public/index.html"],
+        "Interactive app interface",
+      );
+    }
+    if (this.activeFiles["package.json"]) {
+      add("package.json", "code", "package.json", this.activeFiles["package.json"], "Package manifest");
+    }
+    if (state.plan.length > 0) {
+      add(
+        "plan.json",
+        "graph",
+        "artifacts/plan.json",
+        JSON.stringify({ title: state.title, goalSummary: state.goalSummary, plan: state.plan }, null, 2) + "\n",
+        "SI goal restatement and path",
+      );
+    }
+    if (state.architecture) {
+      add(
+        "architecture.mmd",
+        "diagram",
+        "artifacts/architecture.mmd",
+        projectToMermaid(state.architecture) + "\n",
+        "Mermaid architecture diagram",
+      );
+      add(
+        "system-spec.json",
+        "diagram",
+        "artifacts/system-spec.json",
+        JSON.stringify(state.architecture, null, 2) + "\n",
+        "System architecture structure",
+      );
+    }
+    if (state.flowNodes.length > 0) {
+      add(
+        "flow-graph.json",
+        "graph",
+        "artifacts/flow-graph.json",
+        JSON.stringify({ nodes: state.flowNodes, edges: state.flowEdges }, null, 2) + "\n",
+        "Application flow graph",
+      );
+    }
+    if (state.candidates.length > 0) {
+      add(
+        "design-candidates.json",
+        "diagram",
+        "artifacts/design-candidates.json",
+        JSON.stringify(
+          state.candidates.map(({ previewHtml: _html, ...rest }) => rest),
+          null,
+          2,
+        ) + "\n",
+        "Candidate design options",
+      );
+    }
+    if (state.decisions.length > 0) {
+      const jsonl = state.decisions.map(({ files: _f, ...rest }) => JSON.stringify(rest)).join("\n") + "\n";
+      add("decisions.jsonl", "log", "artifacts/decisions.jsonl", jsonl, "Decision and revision history");
+    }
+    const handoff = {
+      version: 1,
+      id: state.id,
+      title: state.title,
+      prompt: state.prompt,
+      goalSummary: state.goalSummary,
+      stage: state.stage,
+      revision: state.revision,
+      siHarness: state.si.label,
+      siTurns: state.si.turnsCompleted,
+      activeCandidateId: state.activeCandidateId,
+      choices: state.choices.map((c) => ({ id: c.id, prompt: c.prompt, resolvedChoice: c.resolvedChoice ?? null })),
+      sandboxRoot: state.app.sandboxRootLabel,
+      liveUrl: state.app.url || null,
+    };
+    add(
+      "handoff.json",
+      "handoff",
+      "artifacts/handoff.json",
+      JSON.stringify(handoff, null, 2) + "\n",
+      "Project summary",
     );
-
-    const mmdBytes = this.writeSafe("artifacts/architecture.mmd", mermaid + "\n");
-    const sysBytes = this.writeSafe("artifacts/system-spec.json", systemSpecJson + "\n");
-    const flowBytes = this.writeSafe("artifacts/flow-graph.json", flowGraphJson + "\n");
-    const candBytes = this.writeSafe("artifacts/design-candidates.json", candidatesJson + "\n");
-    const decBytes = this.writeSafe("artifacts/decisions.jsonl", decisionsJsonl);
-    const handoffBytes = this.writeSafe("artifacts/handoff.json", handoffJson + "\n");
-
-    return [
-      {
-        name: "server.mjs",
-        kind: "code",
-        path: "server.mjs",
-        bytes: srvBytes,
-        description: "Live Node HTTP loopback app & REST API",
-      },
-      {
-        name: "index.html",
-        kind: "code",
-        path: "public/index.html",
-        bytes: htmlBytes,
-        description: "Interactive storefront & queue UI",
-      },
-      {
-        name: "package.json",
-        kind: "code",
-        path: "package.json",
-        bytes: pkgBytes,
-        description: "Runnable Node package manifest",
-      },
-      {
-        name: "architecture.mmd",
-        kind: "diagram",
-        path: "artifacts/architecture.mmd",
-        bytes: mmdBytes,
-        description: "Mermaid architecture projection",
-      },
-      {
-        name: "system-spec.json",
-        kind: "diagram",
-        path: "artifacts/system-spec.json",
-        bytes: sysBytes,
-        description: "Archify-Lite system specification",
-      },
-      {
-        name: "flow-graph.json",
-        kind: "graph",
-        path: "artifacts/flow-graph.json",
-        bytes: flowBytes,
-        description: "Interconnected SDLC & state flow graph",
-      },
-      {
-        name: "design-candidates.json",
-        kind: "diagram",
-        path: "artifacts/design-candidates.json",
-        bytes: candBytes,
-        description: "Candidate design specs & cost choices",
-      },
-      {
-        name: "decisions.jsonl",
-        kind: "log",
-        path: "artifacts/decisions.jsonl",
-        bytes: decBytes,
-        description: "Bitemporal decision & revision log",
-      },
-      {
-        name: "handoff.json",
-        kind: "handoff",
-        path: "artifacts/handoff.json",
-        bytes: handoffBytes,
-        description: "Deterministic handoff digest & artifacts",
-      },
-    ];
+    state.artifacts = artifacts;
   }
 
   private emit(): void {
     if (!this.state) return;
+    this.refreshDerived(this.state);
     const surface = buildJourneyA2UiSurface(this.state);
     this.options.onUpdate?.(this.state, surface);
   }
@@ -890,53 +693,86 @@ export class JourneyManager {
     state: JourneyState,
     entry: {
       actor: "human" | "agent" | "system";
-      layer: "rule" | "decision-model" | "si-acp" | "human";
-      simulated?: boolean;
       summary: string;
       detail: string;
-      coordinate?: DimensionCoordinate;
       reversible?: boolean;
+      captureFiles?: boolean;
     },
   ): JourneyDecisionRecord {
-    const authMode = state.unknowns.find((u) => u.id === "auth-policy")?.resolvedChoice ?? "guest-code";
-    const fulfillmentMode = state.unknowns.find((u) => u.id === "sold-out-policy")?.resolvedChoice ?? "waitlist";
     const record: JourneyDecisionRecord = {
       id: `dec-${state.decisions.length + 1}`,
       revision: state.revision,
       at: new Date().toISOString(),
       actor: entry.actor,
-      layer: entry.layer,
-      ...(entry.simulated ? { simulated: true } : {}),
       summary: entry.summary,
       detail: entry.detail,
-      coordinate: entry.coordinate ?? defaultCoordinate(DEFAULT_DIMENSION_AXES),
+      stage: state.stage,
       reversible: entry.reversible ?? true,
       snapshotDigest: digestJson({
         rev: state.revision,
+        stage: state.stage,
         candidate: state.activeCandidateId,
-        authMode,
-        fulfillmentMode,
-        extra: state.domain.extraFeatures,
+        files: Object.keys(this.activeFiles),
       }),
-      config: {
-        candidateId: state.activeCandidateId,
-        authMode,
-        fulfillmentMode,
-        extraFeatures: [...state.domain.extraFeatures],
-      },
+      ...(entry.captureFiles && Object.keys(this.activeFiles).length > 0 ? { files: { ...this.activeFiles } } : {}),
+      ...(state.activeCandidateId ? { activeCandidateId: state.activeCandidateId } : {}),
     };
     state.decisions = [record, ...state.decisions];
     return record;
   }
 
-  private refreshDerived(state: JourneyState): void {
-    const pendingIrreversible = state.approvals.filter((a) => a.status === "pending").length;
-    const flow = buildJourneyFlowGraph(state.domain, state.stage, state.unknowns, state.siMode, pendingIrreversible);
-    state.flowNodes = flow.nodes;
-    state.flowEdges = flow.edges;
-    state.artifacts = this.projectToDisk(state, false);
-    state.app.lastUpdatedAt = new Date().toISOString();
-    state.nextPreparedView = state.app.status === "running" ? "Live App" : "Design";
+  private async waitCalmBeat(token: number): Promise<void> {
+    const ms = this.options.stageBeatMs ?? 2400;
+    if (ms <= 0) return;
+    await new Promise<void>((resolveWait) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (this.beatWake === finish) this.beatWake = null;
+        clearTimeout(timer);
+        resolveWait();
+      };
+      const timer = setTimeout(() => {
+        if (!this.state?.paused || this.runToken !== token) finish();
+      }, ms);
+      this.beatWake = finish;
+    });
+    // If paused, hold until resumed or advanced or cancelled.
+    while (this.runToken === token && this.state?.paused) {
+      await new Promise<void>((resolvePause) => {
+        this.beatWake = resolvePause;
+      });
+    }
+  }
+
+  advance(): JourneyState {
+    if (!this.state) throw new Error("No active journey.");
+    this.state.paused = false;
+    this.beatWake?.();
+    this.beatWake = null;
+    this.emit();
+    return this.state;
+  }
+
+  setPaused(paused: boolean): JourneyState {
+    if (!this.state) throw new Error("No active journey.");
+    this.state.paused = paused;
+    if (paused) {
+      this.state.statusLine =
+        this.state.stage === "shaping"
+          ? "Paused — review the architecture and designs, or build when ready."
+          : "Paused — review the plan, or continue when ready.";
+    } else {
+      this.state.statusLine =
+        this.state.stage === "shaping"
+          ? "Architecture and design directions are ready. Building starts next…"
+          : "Goal understood and plan mapped. Moving to shaping next…";
+      this.beatWake?.();
+      this.beatWake = null;
+    }
+    this.emit();
+    return this.state;
   }
 
   async stopApp(): Promise<void> {
@@ -967,7 +803,9 @@ export class JourneyManager {
     }
   }
 
-  private async spawnAndVerify(appRoot: string): Promise<{ url: string; port: number; healthy: boolean }> {
+  private async spawnAndVerify(
+    appRoot: string,
+  ): Promise<{ url: string; port: number; healthy: boolean; htmlOk: boolean }> {
     await this.stopApp();
     return new Promise((resolveStart, rejectStart) => {
       const child = spawn(process.execPath, ["server.mjs"], {
@@ -983,21 +821,25 @@ export class JourneyManager {
         if (settled) return;
         settled = true;
         child.kill("SIGTERM");
-        rejectStart(new Error(`Generated app did not become ready in time. ${stderr}`));
+        rejectStart(new Error(`Generated server did not print READY within 10s.${stderr ? ` ${stderr.trim()}` : ""}`));
       }, 10_000);
 
       child.stdout.on("data", (chunk: Buffer) => {
         stdout += chunk.toString("utf8");
-        const match = stdout.match(/READY (http:\/\/127\.0\.0\.1:(\d+))/);
+        const match = stdout.match(/READY\s+(http:\/\/127\.0\.0\.1:(\d+))/);
         if (match && match[1] && !settled) {
           settled = true;
           clearTimeout(timer);
           const url = match[1];
           const port = Number(match[2]);
-          void fetch(`${url}/health`)
-            .then((r) => r.ok)
-            .catch(() => false)
-            .then((healthy) => resolveStart({ url, port, healthy }));
+          void Promise.all([
+            fetch(`${url}/health`)
+              .then((r) => r.ok)
+              .catch(() => false),
+            fetch(`${url}/`)
+              .then(async (r) => r.ok && (await r.text()).includes("<"))
+              .catch(() => false),
+          ]).then(([healthy, htmlOk]) => resolveStart({ url, port, healthy, htmlOk }));
         }
       });
 
@@ -1010,297 +852,898 @@ export class JourneyManager {
         if (!settled) {
           settled = true;
           clearTimeout(timer);
-          rejectStart(new Error(`Generated app exited early (${code ?? "signal"}): ${stderr}`));
+          rejectStart(new Error(`Generated app exited early (code ${code ?? "signal"}): ${stderr.trim()}`));
         }
       });
     });
   }
 
-  async start(prompt: string): Promise<JourneyState> {
+  private failJourney(state: JourneyState, atStage: JourneyPathStepId, reason: string): void {
+    state.stage = "failed";
+    state.failedAtStage = atStage;
+    state.error = reason;
+    state.statusLine = reason;
+    state.si.working = false;
+    state.si.error = reason;
+    state.si.liveActivity = "";
+    this.recordDecision(state, {
+      actor: "system",
+      summary: `Stopped during ${atStage}`,
+      detail: reason,
+      reversible: false,
+    });
+    this.emit();
+  }
+
+  async start(prompt: string, opts: { waitForComplete?: boolean } = {}): Promise<JourneyState> {
     const cleanPrompt = prompt.replace(/\s+/g, " ").trim();
     if (!cleanPrompt) throw new Error("Prompt is required to start a journey.");
 
+    const token = ++this.runToken;
+    this.beatWake?.();
+    this.beatWake = null;
     await this.stopApp();
+    await this.acp?.stop();
+    this.acp = null;
+    this.pendingSteerNotes = [];
+    this.activeFiles = {};
+
     const id = `j-${++this.seq}-${Date.now().toString(36)}`;
-    const si = this.siIdentity();
-    const domain = buildDomainSpecFromPrompt(cleanPrompt);
-    const candidates = buildCandidateDesigns(domain);
-    const activeCandidateId = candidates[0]?.id ?? "editorial-counter";
-    const unknowns = buildInitialUnknowns(domain, cleanPrompt);
-    const architecture = proposeJourneyArchitecture(domain, unknowns, activeCandidateId);
-
+    const slug = slugifyPrompt(cleanPrompt);
     const dataDir = this.options.dataDir ?? resolveDataDir(this.options.env);
-    const appRoot = resolve(join(dataDir, "journey-apps", `${domain.slug}-${id}`));
+    const appRoot = resolve(join(dataDir, "journey-apps", `${slug}-${id}`));
     mkdirSync(appRoot, { recursive: true });
+    this.appRoot = appRoot;
     this.boundary = createSandboxBoundary(appRoot, { origin: "journey.workspace" });
-
-    const sandboxRootLabel = `.visualizer/journey-apps/${domain.slug}`;
+    const sandboxRootLabel = `.visualizer/journey-apps/${slug}`;
     const now = new Date().toISOString();
-    const initialFlow = buildJourneyFlowGraph(domain, "building", unknowns, si.mode, 0);
+
+    const resolvedAgent = this.options.acpFactory ? null : resolveJourneyAcpAgent(this.options);
+    const acpClient = this.options.acpFactory
+      ? this.options.acpFactory(appRoot)
+      : resolvedAgent
+        ? new StdioJourneyAcpClient(resolvedAgent, appRoot, this.options.turnTimeoutMs ?? 120_000)
+        : null;
 
     const nextState: JourneyState = {
       id,
       prompt: cleanPrompt,
-      stage: "building",
+      stage: "understanding",
+      statusLine: acpClient
+        ? `Connecting to ${acpClient.label} and reading your request…`
+        : "No signed-in SI harness is available on this machine.",
+      path: buildJourneyPath("understanding"),
+      availableActions: [],
       revision: 1,
-      siMode: si.mode,
-      siLabel: si.label,
-      domain,
-      activeCandidateId,
-      candidates,
-      architecture,
-      flowNodes: initialFlow.nodes,
-      flowEdges: initialFlow.edges,
-      unknowns,
+      paused: false,
+      si: {
+        connected: false,
+        harness: acpClient?.harness ?? "none",
+        label: acpClient?.label ?? "Not connected",
+        turnsCompleted: 0,
+        working: Boolean(acpClient),
+        liveActivity: acpClient ? "Connecting…" : "",
+      },
+      title: "",
+      slug,
+      goalSummary: "",
+      plan: [],
+      architecture: null,
+      flowNodes: [],
+      flowEdges: [],
+      candidates: [],
+      activeCandidateId: "",
+      choices: [],
+      buildSteps: [],
       decisions: [],
       evidence: [
         {
           id: "ev-sandbox",
-          check: "Sandbox boundary containment (#216)",
-          layer: "L4",
+          check: "Isolated app folder",
           verdict: "pass",
-          detail: `Scoped strictly to ${sandboxRootLabel} with symlink rejection`,
-          at: now,
-        },
-        {
-          id: "ev-arch",
-          check: "Archify-Lite schema validation",
-          layer: "L4",
-          verdict: validateArchifyLiteSpec(architecture).ok ? "pass" : "fail",
-          detail: `${architecture.nodes.length} nodes, ${architecture.edges.length} edges`,
+          detail: `Contained strictly inside ${sandboxRootLabel}`,
           at: now,
         },
       ],
       approvals: [],
       artifacts: [],
       app: {
-        status: "starting",
+        status: "stopped",
         url: "",
         port: 0,
         sandboxRootLabel,
         health: "unknown",
         lastUpdatedAt: now,
       },
-      nextPreparedView: "Live App",
+      finished: false,
     };
 
-    this.recordDecision(nextState, {
-      actor: "agent",
-      layer: si.mode === "live-acp" ? "si-acp" : "rule",
-      simulated: si.mode === "simulated-local",
-      summary: `Started "${domain.title}" without upfront questionnaire`,
-      detail: `Inferred ${domain.items.length} items, ${candidates.length} candidate designs, and ${unknowns.filter((u) => !u.resolvedChoice).length} non-blocking unknowns.`,
-      reversible: true,
-    });
-
     this.state = nextState;
-    nextState.artifacts = this.projectToDisk(nextState, true);
-    this.emit();
 
-    try {
-      const started = await this.spawnAndVerify(appRoot);
-      nextState.stage = "running";
-      nextState.app = {
-        ...nextState.app,
-        status: "running",
-        url: started.url,
-        port: started.port,
-        health: started.healthy ? "healthy" : "unhealthy",
-        lastUpdatedAt: new Date().toISOString(),
-      };
-      nextState.evidence.push({
-        id: "ev-health",
-        check: "Live loopback application GET /health",
-        layer: "L5",
-        verdict: started.healthy ? "pass" : "fail",
-        detail: `${started.url}/health returned 200 OK`,
-        at: new Date().toISOString(),
-      });
-      this.refreshDerived(nextState);
-      this.emit();
-      return nextState;
-    } catch (error) {
-      nextState.stage = "failed";
-      nextState.app.status = "failed";
-      nextState.app.error = error instanceof Error ? error.message : "Failed to start generated app";
-      this.emit();
+    if (!acpClient) {
+      this.failJourney(
+        nextState,
+        "understanding",
+        "SI could not connect: no signed-in local harness (opencode, grok, claude, or gemini) was found on PATH.",
+      );
       return nextState;
     }
+
+    this.acp = acpClient;
+    this.emit();
+
+    const run = this.runPipeline(nextState, acpClient, appRoot, token);
+    this.pipelineDone = run;
+    if (opts.waitForComplete) {
+      await run;
+    }
+    return nextState;
   }
 
-  resolveUnknown(unknownId: string, choice: string, by: "human" | "agent" = "human"): JourneyState {
-    if (!this.state) throw new Error("No active journey");
-    const target = this.state.unknowns.find((u) => u.id === unknownId);
-    if (!target) throw new Error(`Unknown ${unknownId} not found`);
-    const option = target.options.find((o) => o.value === choice);
-    if (!option) throw new Error(`Invalid choice ${choice} for ${unknownId}`);
+  private async runPipeline(
+    state: JourneyState,
+    client: JourneyAcpClient,
+    appRoot: string,
+    token: number,
+  ): Promise<void> {
+    const alive = () => this.runToken === token && this.state === state;
+
+    // --- CONNECT REAL ACP ---
+    try {
+      await client.start();
+    } catch (error) {
+      if (!alive()) return;
+      const msg = error instanceof Error ? error.message : String(error);
+      this.failJourney(state, "understanding", `SI could not connect (${client.label}): ${msg}`);
+      return;
+    }
+    if (!alive()) return;
+
+    state.si.connected = true;
+    state.si.sessionId = client.sessionId;
+    state.statusLine = "Understanding your goal and mapping a short path…";
+    state.si.liveActivity = "Reading prompt…";
+    this.emit();
+
+    // --- STAGE 2: UNDERSTANDING (Real ACP Turn 1) ---
+    let lastEmit = Date.now();
+    const throttleEmit = (activity: string) => {
+      state.si.liveActivity = activity;
+      const now = Date.now();
+      if (now - lastEmit > 600) {
+        lastEmit = now;
+        this.emit();
+      }
+    };
+
+    let turn1Text: string;
+    try {
+      turn1Text = await client.prompt(
+        `You are helping a person turn one prompt into a real, working local web application.
+Do NOT use any tools on this turn.
+User prompt: "${state.prompt}"
+
+Reply with ONLY a single fenced \`\`\`json block (no extra prose) matching this exact shape:
+{
+  "title": "short plain app name (2-4 words)",
+  "slug": "kebab-case-slug",
+  "goalSummary": "1-2 plain, friendly sentences restating what we are building for them",
+  "plan": [
+    {"id": "step-1", "title": "short step title", "detail": "one plain sentence"},
+    {"id": "step-2", "title": "short step title", "detail": "one plain sentence"},
+    {"id": "step-3", "title": "short step title", "detail": "one plain sentence"},
+    {"id": "step-4", "title": "short step title", "detail": "one plain sentence"}
+  ],
+  "choices": [
+    {
+      "id": "choice-1",
+      "prompt": "a real product tradeoff question specific to this app (0 to 2 items; omit if none)",
+      "dimension": "certainty",
+      "options": [
+        {"value": "opt-a", "label": "Short Option A", "effect": "plain 1-line effect"},
+        {"value": "opt-b", "label": "Short Option B", "effect": "plain 1-line effect"}
+      ]
+    }
+  ]
+}`,
+        {
+          onThought: () => throttleEmit("Thinking through your goal…"),
+          onChunk: (_chunk, total) => throttleEmit(`Mapping the plan (${total} chars)…`),
+        },
+      );
+    } catch (error) {
+      if (!alive()) return;
+      const msg = error instanceof Error ? error.message : String(error);
+      this.failJourney(state, "understanding", `SI stopped while understanding your request: ${msg}`);
+      return;
+    }
+    if (!alive()) return;
+
+    const turn1 = extractJsonObject(turn1Text);
+    const plan = normalizePlan(turn1?.plan);
+    const goalSummary = typeof turn1?.goalSummary === "string" ? turn1.goalSummary.trim() : "";
+    const title = typeof turn1?.title === "string" && turn1.title.trim() ? turn1.title.trim().slice(0, 60) : "";
+    if (!turn1 || !goalSummary || plan.length === 0) {
+      this.failJourney(
+        state,
+        "understanding",
+        "SI replied without a structured plan. Try rephrasing the prompt or trying again.",
+      );
+      return;
+    }
+
+    state.title = title || state.slug;
+    state.slug = typeof turn1.slug === "string" && turn1.slug.trim() ? slugifyPrompt(turn1.slug) : state.slug;
+    state.goalSummary = goalSummary;
+    state.plan = plan;
+    state.choices = normalizeChoices(turn1.choices);
+    state.si.turnsCompleted += 1;
+    state.si.working = false;
+    state.si.liveActivity = "";
+    state.statusLine = "Goal understood and plan mapped. Moving to shaping next…";
+    this.recordDecision(state, {
+      actor: "agent",
+      summary: `Restated goal and planned "${state.title}"`,
+      detail: `${state.plan.length} steps planned by ${client.label}.`,
+      reversible: true,
+    });
+    this.emit();
+
+    await this.waitCalmBeat(token);
+    if (!alive()) return;
+
+    // --- STAGE 3: SHAPING (Real ACP Turn 2) ---
+    state.stage = "shaping";
+    state.si.working = true;
+    state.si.liveActivity = "Drafting architecture and user flow…";
+    state.statusLine = "Shaping the system architecture, flow, and design options…";
+    if (state.plan[0]) state.plan[0].status = "done";
+    if (state.plan[1]) state.plan[1].status = "active";
+    this.emit();
+
+    const settledChoices = state.choices
+      .filter((c) => c.resolvedChoice)
+      .map((c) => `- ${c.prompt} => ${c.resolvedChoice}`)
+      .join("\n");
+    const steerBlock =
+      this.pendingSteerNotes.length > 0 ? `\nUser steering notes:\n- ${this.pendingSteerNotes.join("\n- ")}` : "";
+
+    let turn2Text: string;
+    try {
+      turn2Text = await client.prompt(
+        `Now shape the architecture, user flow, and candidate designs for "${state.title}".
+Do NOT use any tools on this turn.
+Goal: ${state.goalSummary}
+${settledChoices ? `User choices so far:\n${settledChoices}` : ""}${steerBlock}
+
+Reply with ONLY a single fenced \`\`\`json block matching this exact shape:
+{
+  "architecture": {
+    "title": "${state.title} Architecture",
+    "groups": [
+      {"id": "client", "label": "Interface", "role": "frontend"},
+      {"id": "server", "label": "Local App Server", "role": "backend"}
+    ],
+    "nodes": [
+      {"id": "main_ui", "label": "Main View", "sublabel": "short role", "role": "frontend", "group": "client", "rank": 0},
+      {"id": "api", "label": "App API", "sublabel": "Node HTTP", "role": "backend", "group": "server", "rank": 1},
+      {"id": "store", "label": "Local Data", "sublabel": "data.json", "role": "database", "group": "server", "rank": 2}
+    ],
+    "edges": [
+      {"id": "e1", "from": "main_ui", "to": "api", "label": "actions", "kind": "emphasis"},
+      {"id": "e2", "from": "api", "to": "store", "label": "persist", "kind": "normal"}
+    ]
+  },
+  "flowNodes": [
+    {"id": "f1", "label": "short step", "sublabel": "what happens", "detail": "plain explanation", "dimensionLayer": "ui", "layer": "deterministic", "certainty": "known", "cost": "zero-spend", "risk": "safe"}
+  ],
+  "flowEdges": [{"from": "f1", "to": "f2", "label": "next", "kind": "emphasis"}],
+  "candidates": [
+    {
+      "id": "option-a",
+      "name": "Distinct Layout A (2-3 words)",
+      "tagline": "one short line describing this visual/workflow approach",
+      "rationale": "when this option is better",
+      "accentGem": "topaz",
+      "layoutStyle": "cards",
+      "previewHtml": "<!doctype html><html><head><meta charset=utf-8><style>body{margin:0;font-family:system-ui;padding:16px;background:#faf8f4;color:#1c1917}...</style></head><body>...a crisp, domain-specific mini preview of Layout A...</body></html>"
+    },
+    {
+      "id": "option-b",
+      "name": "Distinct Layout B (2-3 words)",
+      "tagline": "one short line describing a genuinely different layout/workflow",
+      "rationale": "when this option is better",
+      "accentGem": "sapphire",
+      "layoutStyle": "split",
+      "previewHtml": "<!doctype html><html><head><meta charset=utf-8><style>body{margin:0;font-family:system-ui;padding:16px;background:#f4f6fa;color:#111827}...</style></head><body>...a crisp, domain-specific mini preview of Layout B...</body></html>"
+    }
+  ]
+}
+Keep architecture nodes between 4 and 6 (roles must be from: frontend, backend, database, cloud, security, messagebus, external). Keep flowNodes between 4 and 5. Make the two candidate previewHtml strings concise (< 1600 chars each), specific to "${state.title}", and use block-level elements (<div>/<p>) with clear spacing so text never runs together.`,
+        {
+          onThought: () => throttleEmit("Designing system components and layout choices…"),
+          onChunk: (_chunk, total) => throttleEmit(`Shaping architecture and designs (${total} chars)…`),
+        },
+      );
+    } catch (error) {
+      if (!alive()) return;
+      const msg = error instanceof Error ? error.message : String(error);
+      this.failJourney(state, "shaping", `SI stopped while shaping the design: ${msg}`);
+      return;
+    }
+    if (!alive()) return;
+
+    const turn2 = extractJsonObject(turn2Text);
+    const arch = normalizeSiArchitecture(turn2?.architecture, state.title, state.slug);
+    const flow = normalizeFlow(turn2?.flowNodes, turn2?.flowEdges);
+    const candidates = normalizeCandidates(turn2?.candidates);
+    if (!turn2 || !arch) {
+      this.failJourney(
+        state,
+        "shaping",
+        "SI did not return a valid architecture layout. Try again or refine the prompt.",
+      );
+      return;
+    }
+
+    state.architecture = arch;
+    state.flowNodes = flow.nodes;
+    state.flowEdges = flow.edges;
+    state.candidates = candidates;
+    state.activeCandidateId = candidates[0]?.id ?? "";
+    state.si.turnsCompleted += 1;
+    state.si.working = false;
+    state.si.liveActivity = "";
+    state.statusLine =
+      candidates.length > 1
+        ? `Architecture and ${candidates.length} design directions are ready. Building starts next…`
+        : "Architecture and flow are ready. Building starts next…";
+    state.evidence.push({
+      id: "ev-arch",
+      check: "Architecture structure checked",
+      verdict: validateArchifyLiteSpec(arch).ok ? "pass" : "fail",
+      detail: `${arch.nodes.length} components and ${arch.edges.length} connections`,
+      at: new Date().toISOString(),
+    });
+    this.recordDecision(state, {
+      actor: "agent",
+      summary: `Shaped architecture (${arch.nodes.length} parts) and ${candidates.length} design option${candidates.length === 1 ? "" : "s"}`,
+      detail: candidates.map((c) => c.name).join(" vs ") || arch.title,
+      reversible: true,
+    });
+    this.emit();
+
+    await this.waitCalmBeat(token);
+    if (!alive()) return;
+
+    // --- STAGE 4: BUILDING (Real ACP Turn 3) ---
+    await this.runBuildTurn(state, client, appRoot, token);
+  }
+
+  private async runBuildTurn(
+    state: JourneyState,
+    client: JourneyAcpClient,
+    appRoot: string,
+    token: number,
+    changeRequest?: string,
+  ): Promise<void> {
+    const alive = () => this.runToken === token && this.state === state;
+    const isEdit = Boolean(changeRequest);
+    const now = () => new Date().toISOString();
+
+    if (!isEdit) {
+      state.stage = "building";
+      for (const step of state.plan) step.status = "done";
+    }
+    state.si.working = true;
+    state.si.liveActivity = isEdit ? "Applying your change…" : "Writing application files…";
+    state.statusLine = isEdit ? `Updating "${state.title}" with your change…` : `Building "${state.title}" in place…`;
+    state.buildSteps = [
+      { id: "pkg", file: "package.json", label: "Prepare package.json", status: "written", at: now() },
+      { id: "srv", file: "server.mjs", label: "Write local server (server.mjs)", status: "writing", at: now() },
+      {
+        id: "ui",
+        file: "public/index.html",
+        label: "Write app interface (public/index.html)",
+        status: "pending",
+        at: now(),
+      },
+      { id: "run", file: "health", label: "Start server & verify live response", status: "pending", at: now() },
+    ];
+    this.emit();
+
+    const chosenDesign = state.candidates.find((c) => c.id === state.activeCandidateId);
+    const settledChoices = state.choices
+      .filter((c) => c.resolvedChoice)
+      .map((c) => `- ${c.prompt}: ${c.resolvedChoice}`)
+      .join("\n");
+    const steerBlock =
+      this.pendingSteerNotes.length > 0 ? `\nAdditional instructions:\n- ${this.pendingSteerNotes.join("\n- ")}` : "";
+
+    const buildPrompt = isEdit
+      ? `Update the running "${state.title}" application with this user change:
+"${changeRequest}"
+
+Keep all existing working features and apply the requested change cleanly.
+Do NOT use any tools. Output BOTH complete updated files in exactly two fenced blocks:
+\`\`\`js file=server.mjs
+...complete working Node server...
+\`\`\`
+\`\`\`html file=public/index.html
+...complete working responsive HTML/CSS/JS UI...
+\`\`\`
+Remember: server.mjs must use Node built-ins only (node:http, node:fs, node:path, node:url), listen on 127.0.0.1 port 0, print "READY http://127.0.0.1:<port>\\n" to stdout, serve GET /health -> 200 {"ok":true}, serve GET / -> public/index.html, and persist data to data.json.`
+      : `Now build the complete, working local Node.js web application for "${state.title}".
+Goal: ${state.goalSummary}
+${chosenDesign ? `Chosen design direction: ${chosenDesign.name} — ${chosenDesign.tagline} (${chosenDesign.rationale})` : ""}
+${settledChoices ? `User choices:\n${settledChoices}` : ""}${steerBlock}
+
+Do NOT use any tools. Output ONLY two fenced code blocks and nothing else:
+
+\`\`\`js file=server.mjs
+// Requirements:
+// 1. Node built-ins ONLY (node:http, node:fs, node:path, node:url). Zero npm dependencies.
+// 2. Listen on port 0, host "127.0.0.1", and in listen callback call:
+//    process.stdout.write("READY http://127.0.0.1:" + port + "\\n");
+// 3. Handle SIGTERM/SIGINT cleanly: server.close(() => process.exit(0)).
+// 4. GET /health -> 200 JSON {"ok": true}
+// 5. GET / -> serve public/index.html (UTF-8, cache-control: no-store)
+// 6. Real domain-specific JSON REST API routes (GET/POST/PATCH/DELETE as appropriate) persisting to data.json in process.cwd() with realistic starter seed data tailored to "${state.title}".
+\`\`\`
+
+\`\`\`html file=public/index.html
+<!doctype html>
+<!-- Requirements:
+  1. Complete, clean, responsive UI that works smoothly at both 1280px desktop and 390px mobile with zero horizontal overflow.
+  2. Respect URL query ?theme=dark or ?theme=light (and prefers-color-scheme) with high contrast in both light and dark modes.
+  3. Wire every button and form to the real server.mjs API routes so creating/updating items actually persists and updates the screen.
+  4. Keep it well-crafted, purposeful, and concise (~160-240 lines).
+-->
+\`\`\``;
+
+    let streamAccum = "";
+    let lastEmit = Date.now();
+    let sawServer = false;
+    let sawHtml = false;
+
+    const updateBuildStep = (id: string, patch: Partial<JourneyBuildStep>) => {
+      state.buildSteps = state.buildSteps.map((s) => (s.id === id ? { ...s, ...patch, at: now() } : s));
+    };
+
+    const runPrompt = async (activeClient: JourneyAcpClient, includeExistingFiles = false): Promise<string> => {
+      const promptToSend =
+        includeExistingFiles && isEdit && this.activeFiles["server.mjs"] && this.activeFiles["public/index.html"]
+          ? `${buildPrompt}\n\nCurrent server.mjs:\n\`\`\`js\n${this.activeFiles["server.mjs"].slice(0, 6000)}\n\`\`\`\nCurrent public/index.html:\n\`\`\`html\n${this.activeFiles["public/index.html"].slice(0, 8000)}\n\`\`\``
+          : buildPrompt;
+      return activeClient.prompt(promptToSend, {
+        onThought: () => {
+          state.si.liveActivity = "Drafting server and interface code…";
+          if (Date.now() - lastEmit > 700) {
+            lastEmit = Date.now();
+            this.emit();
+          }
+        },
+        onChunk: (chunk, total) => {
+          streamAccum += chunk;
+          if (!sawServer && /file=server\.mjs|createServer/.test(streamAccum)) {
+            sawServer = true;
+            state.statusLine = "Writing the local server (server.mjs)…";
+            state.si.liveActivity = `Writing server.mjs (${total} chars)…`;
+            lastEmit = Date.now();
+            this.emit();
+            return;
+          }
+          if (!sawHtml && /file=public\/index\.html|<!doctype html/i.test(streamAccum)) {
+            sawHtml = true;
+            updateBuildStep("srv", { status: "written" });
+            updateBuildStep("ui", { status: "writing" });
+            state.statusLine = "Writing the interactive interface (public/index.html)…";
+            state.si.liveActivity = `Writing public/index.html (${total} chars)…`;
+            lastEmit = Date.now();
+            this.emit();
+            return;
+          }
+          if (Date.now() - lastEmit > 700) {
+            lastEmit = Date.now();
+            state.si.liveActivity = sawHtml
+              ? `Writing public/index.html (${total} chars)…`
+              : `Writing application code (${total} chars)…`;
+            this.emit();
+          }
+        },
+      });
+    };
+
+    let activeClient = client;
+    let buildText: string;
+    try {
+      buildText = await runPrompt(activeClient);
+    } catch (firstBuildError) {
+      if (!alive()) return;
+      const firstMsg = firstBuildError instanceof Error ? firstBuildError.message : String(firstBuildError);
+      const canReconnect = /exited unexpectedly|not connected/i.test(firstMsg);
+      if (!canReconnect) {
+        this.failJourney(state, "building", `SI stopped while building the app: ${firstMsg}`);
+        return;
+      }
+      state.statusLine = `Reconnecting to ${activeClient.label} to finish building…`;
+      state.si.liveActivity = "Reconnecting…";
+      this.emit();
+      try {
+        await activeClient.stop();
+        const freshAgent = this.options.acpFactory ? null : resolveJourneyAcpAgent(this.options);
+        const freshClient = this.options.acpFactory
+          ? this.options.acpFactory(appRoot)
+          : freshAgent
+            ? new StdioJourneyAcpClient(freshAgent, appRoot, this.options.turnTimeoutMs ?? 120_000)
+            : null;
+        if (!freshClient) throw new Error("No signed-in SI harness available to reconnect.");
+        await freshClient.start();
+        if (!alive()) {
+          await freshClient.stop();
+          return;
+        }
+        this.acp = freshClient;
+        activeClient = freshClient;
+        state.si.sessionId = freshClient.sessionId;
+        streamAccum = "";
+        sawServer = false;
+        sawHtml = false;
+        state.statusLine = `Building "${state.title}" in place…`;
+        this.emit();
+        buildText = await runPrompt(activeClient, true);
+      } catch (retryErr) {
+        if (!alive()) return;
+        const msg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+        this.failJourney(state, "building", `SI stopped while building the app: ${msg}`);
+        return;
+      }
+    }
+    if (!alive()) return;
+
+    state.si.turnsCompleted += 1;
+    let extracted = extractFencedFiles(buildText);
+    let serverCode = extracted["server.mjs"] ?? (isEdit ? this.activeFiles["server.mjs"] : undefined);
+    let htmlCode = extracted["public/index.html"] ?? (isEdit ? this.activeFiles["public/index.html"] : undefined);
+
+    if (!serverCode || !htmlCode) {
+      this.failJourney(
+        state,
+        "building",
+        "SI did not produce both server.mjs and public/index.html. Try again with a clearer prompt.",
+      );
+      return;
+    }
+
+    const pkgJson =
+      JSON.stringify(
+        {
+          name: state.slug || "visualizer-app",
+          version: `0.1.${state.revision}`,
+          private: true,
+          type: "module",
+          scripts: { start: "node server.mjs" },
+        },
+        null,
+        2,
+      ) + "\n";
+
+    const writeAndBoot = async (srv: string, html: string) => {
+      const srvContent = `${srv}\n`;
+      const htmlContent = `${html}\n`;
+      this.activeFiles = {
+        "package.json": pkgJson,
+        "server.mjs": srvContent,
+        "public/index.html": htmlContent,
+      };
+      const pkgBytes = this.writeSafe("package.json", pkgJson);
+      const srvBytes = this.writeSafe("server.mjs", srvContent);
+      const htmlBytes = this.writeSafe("public/index.html", htmlContent);
+      updateBuildStep("pkg", { status: "written", bytes: pkgBytes });
+      updateBuildStep("srv", { status: "written", bytes: srvBytes });
+      updateBuildStep("ui", { status: "written", bytes: htmlBytes });
+      updateBuildStep("run", { status: "writing" });
+      state.statusLine = "Starting the local app server and checking health…";
+      state.si.liveActivity = "Starting server…";
+      this.emit();
+      return this.spawnAndVerify(appRoot);
+    };
+
+    let bootResult: { url: string; port: number; healthy: boolean; htmlOk: boolean } | null = null;
+    try {
+      bootResult = await writeAndBoot(serverCode, htmlCode);
+    } catch (firstErr) {
+      if (!alive()) return;
+      const errMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+      state.statusLine = "Server hit a startup error — asking SI to fix it…";
+      state.si.liveActivity = "Repairing startup error…";
+      this.emit();
+      try {
+        const repairText = await activeClient.prompt(
+          `The server.mjs you wrote failed to start with this error:
+${errMsg}
+
+Do NOT use any tools. Return the corrected \`\`\`js file=server.mjs (and \`\`\`html file=public/index.html if needed). Remember: Node built-ins only, listen on 127.0.0.1 port 0, print "READY http://127.0.0.1:<port>\\n", serve GET /health -> 200 {"ok":true}.`,
+        );
+        if (!alive()) return;
+        state.si.turnsCompleted += 1;
+        extracted = extractFencedFiles(repairText);
+        if (extracted["server.mjs"]) serverCode = extracted["server.mjs"];
+        if (extracted["public/index.html"]) htmlCode = extracted["public/index.html"];
+        bootResult = await writeAndBoot(serverCode, htmlCode);
+      } catch (secondErr) {
+        if (!alive()) return;
+        const msg = secondErr instanceof Error ? secondErr.message : String(secondErr);
+        updateBuildStep("run", { status: "failed" });
+        this.failJourney(state, "building", `Generated app could not start: ${msg}`);
+        return;
+      }
+    }
+
+    if (!alive() || !bootResult) return;
+
+    if (!bootResult.healthy || !bootResult.htmlOk) {
+      updateBuildStep("run", { status: "failed" });
+      this.failJourney(
+        state,
+        "building",
+        `Generated server started at ${bootResult.url} but failed health/HTML verification.`,
+      );
+      return;
+    }
+
+    updateBuildStep("run", { status: "verified" });
+    state.stage = "running";
+    state.revision += isEdit ? 1 : 0;
+    state.si.working = false;
+    state.si.liveActivity = "";
+    state.statusLine = isEdit
+      ? `Updated "${state.title}" (v${state.revision}) and reloaded live.`
+      : `"${state.title}" is running locally.`;
+    state.app = {
+      ...state.app,
+      status: "running",
+      url: bootResult.url,
+      port: bootResult.port,
+      health: "healthy",
+      lastUpdatedAt: now(),
+      error: undefined,
+    };
+    state.evidence.push({
+      id: `ev-health-${state.revision}`,
+      check: `Live server check (v${state.revision})`,
+      verdict: "pass",
+      detail: `${bootResult.url}/health returned 200 OK and / served live HTML`,
+      at: now(),
+    });
+    this.recordDecision(state, {
+      actor: isEdit ? "human" : "agent",
+      summary: isEdit ? `Applied change: "${changeRequest}"` : `Built and started "${state.title}"`,
+      detail: `Running at ${bootResult.url} (produced by ${client.label})`,
+      reversible: true,
+      captureFiles: true,
+    });
+    this.emit();
+  }
+
+  resolveChoice(choiceId: string, value: string, by: "human" | "agent" = "human"): JourneyState {
+    if (!this.state) throw new Error("No active journey.");
+    const target = this.state.choices.find((c) => c.id === choiceId);
+    if (!target) throw new Error(`Choice ${choiceId} not found.`);
+    const option = target.options.find((o) => o.value === value);
+    if (!option) throw new Error(`Invalid option ${value} for ${choiceId}.`);
 
     target.resolvedChoice = option.value;
     target.resolvedBy = by;
     target.resolvedAt = new Date().toISOString();
     this.state.revision += 1;
-    this.state.architecture = proposeJourneyArchitecture(
-      this.state.domain,
-      this.state.unknowns,
-      this.state.activeCandidateId,
-    );
     this.recordDecision(this.state, {
       actor: by,
-      layer: by === "human" ? "human" : "decision-model",
-      summary: `Resolved "${option.label}" for ${target.id}`,
-      detail: option.effect,
-      coordinate: { ...defaultCoordinate(DEFAULT_DIMENSION_AXES), certainty: "known", [target.dimension]: "known" },
+      summary: `Selected "${option.label}"`,
+      detail: `${target.prompt} -> ${option.effect || option.label}`,
       reversible: true,
     });
-    this.refreshDerived(this.state);
     this.emit();
     return this.state;
   }
 
-  selectCandidate(candidateId: string): JourneyState {
-    if (!this.state) throw new Error("No active journey");
+  async selectCandidate(candidateId: string): Promise<JourneyState> {
+    if (!this.state) throw new Error("No active journey.");
     const candidate = this.state.candidates.find((c) => c.id === candidateId);
-    if (!candidate) throw new Error(`Candidate ${candidateId} not found`);
+    if (!candidate) throw new Error(`Design option ${candidateId} not found.`);
     this.state.activeCandidateId = candidate.id;
-    this.state.revision += 1;
-    this.state.architecture = proposeJourneyArchitecture(
-      this.state.domain,
-      this.state.unknowns,
-      this.state.activeCandidateId,
-    );
     this.recordDecision(this.state, {
       actor: "human",
-      layer: "human",
-      summary: `Switched live app design to ${candidate.name}`,
+      summary: `Selected design: ${candidate.name}`,
       detail: candidate.rationale,
-      coordinate: { ...defaultCoordinate(DEFAULT_DIMENSION_AXES), layer: "ui" },
       reversible: true,
     });
-    this.refreshDerived(this.state);
+    if (this.state.stage === "running" && this.acp && this.appRoot && !this.state.si.working) {
+      await this.runBuildTurn(
+        this.state,
+        this.acp,
+        this.appRoot,
+        this.runToken,
+        `Switch the visual design and layout of public/index.html to match "${candidate.name}": ${candidate.tagline}. ${candidate.rationale}`,
+      );
+      return this.state;
+    }
     this.emit();
     return this.state;
   }
 
-  mutate(patch: { promptEdit?: string; architecture?: ArchifyLiteSpec }): JourneyState {
-    if (!this.state) throw new Error("No active journey");
-    const changes: string[] = [];
-
-    if (patch.promptEdit && patch.promptEdit.trim()) {
-      const edit = patch.promptEdit.trim();
-      const extra = [...this.state.domain.extraFeatures, edit];
-      this.state.domain = buildDomainSpecFromPrompt(this.state.prompt, extra);
-      changes.push(`Applied prompt edit: "${edit}"`);
-    }
+  async mutate(patch: { promptEdit?: string; architecture?: ArchifyLiteSpec }): Promise<JourneyState> {
+    if (!this.state) throw new Error("No active journey.");
+    const edit = patch.promptEdit?.trim();
 
     if (patch.architecture && validateArchifyLiteSpec(patch.architecture).ok) {
       this.state.architecture = patch.architecture;
-      changes.push(`Updated System architecture (${patch.architecture.nodes.length} nodes)`);
-    } else if (changes.length > 0) {
-      this.state.architecture = proposeJourneyArchitecture(
-        this.state.domain,
-        this.state.unknowns,
-        this.state.activeCandidateId,
-      );
+      this.state.revision += 1;
+      this.recordDecision(this.state, {
+        actor: "human",
+        summary: `Updated architecture (${patch.architecture.nodes.length} parts)`,
+        detail: patch.architecture.title,
+        reversible: true,
+      });
+      this.emit();
     }
 
-    if (changes.length === 0) return this.state;
-    this.state.revision += 1;
-    this.recordDecision(this.state, {
-      actor: "human",
-      layer: "human",
-      summary: changes[0] ?? "Updated live project",
-      detail: changes.join(" · "),
-      reversible: true,
-    });
-    this.refreshDerived(this.state);
-    this.emit();
+    if (edit) {
+      if (this.state.stage === "running" && this.acp && this.appRoot) {
+        if (this.state.si.working) {
+          throw new Error("SI is already applying an update. Wait a moment for it to finish.");
+        }
+        await this.runBuildTurn(this.state, this.acp, this.appRoot, this.runToken, edit);
+      } else {
+        this.pendingSteerNotes.push(edit);
+        this.state.statusLine = `Noted your adjustment: "${edit}"`;
+        this.recordDecision(this.state, {
+          actor: "human",
+          summary: `Added steering note`,
+          detail: edit,
+          reversible: true,
+        });
+        this.emit();
+      }
+    }
+
     return this.state;
   }
 
-  rewindToDecision(decisionId: string): JourneyState {
-    if (!this.state) throw new Error("No active journey");
+  async rewindToDecision(decisionId: string): Promise<JourneyState> {
+    if (!this.state || !this.appRoot) throw new Error("No active journey.");
     const target = this.state.decisions.find((d) => d.id === decisionId);
-    if (!target) throw new Error(`Decision ${decisionId} not found`);
+    if (!target || !target.files) throw new Error(`No restorable file snapshot on ${decisionId}.`);
 
-    this.state.activeCandidateId = target.config.candidateId;
-    this.state.domain = buildDomainSpecFromPrompt(this.state.prompt, target.config.extraFeatures);
-    for (const u of this.state.unknowns) {
-      if (u.id === "auth-policy") u.resolvedChoice = target.config.authMode;
-      if (u.id === "sold-out-policy") u.resolvedChoice = target.config.fulfillmentMode;
+    this.activeFiles = { ...target.files };
+    for (const [relPath, content] of Object.entries(this.activeFiles)) {
+      this.writeSafe(relPath, content);
     }
-    this.state.architecture = proposeJourneyArchitecture(
-      this.state.domain,
-      this.state.unknowns,
-      this.state.activeCandidateId,
-    );
+    if (target.activeCandidateId) {
+      this.state.activeCandidateId = target.activeCandidateId;
+    }
+    const booted = await this.spawnAndVerify(this.appRoot);
     this.state.revision += 1;
+    this.state.stage = "running";
+    this.state.app = {
+      ...this.state.app,
+      status: "running",
+      url: booted.url,
+      port: booted.port,
+      health: booted.healthy ? "healthy" : "unhealthy",
+      lastUpdatedAt: new Date().toISOString(),
+    };
+    this.state.statusLine = `Rewound "${this.state.title}" to version ${target.revision}.`;
     this.recordDecision(this.state, {
       actor: "human",
-      layer: "human",
-      summary: `Rewound project to Rev ${target.revision} (${target.id})`,
-      detail: `Restored candidate ${target.config.candidateId}, auth=${target.config.authMode}, edits=${target.config.extraFeatures.length}.`,
-      coordinate: { ...defaultCoordinate(DEFAULT_DIMENSION_AXES), time: "past" },
+      summary: `Rewound to version ${target.revision}`,
+      detail: `Restored files from ${target.id}`,
       reversible: true,
+      captureFiles: true,
     });
-    this.refreshDerived(this.state);
     this.emit();
     return this.state;
   }
 
-  requestIrreversibleAction(input: {
-    title: string;
-    detail: string;
-    command: string;
+  requestFinish(input?: {
+    title?: string;
+    detail?: string;
+    command?: string;
     scope?: "sandbox" | "outside";
   }): JourneyState {
-    if (!this.state) throw new Error("No active journey");
+    if (!this.state) throw new Error("No active journey.");
     const req: JourneyApprovalRequest = {
       id: `appr-${this.state.approvals.length + 1}`,
-      title: input.title,
-      detail: input.detail,
-      command: input.command,
+      title: input?.title?.trim() || `Export "${this.state.title}" outside the local sandbox`,
+      detail:
+        input?.detail?.trim() ||
+        `Packages ${this.state.artifacts.length} real files from ${this.state.app.sandboxRootLabel} for handoff.`,
+      command: input?.command?.trim() || `visualizer export --app ${this.state.slug}`,
       risk: "irreversible",
-      scope: input.scope ?? "outside",
+      scope: input?.scope ?? "outside",
       status: "pending",
       createdAt: new Date().toISOString(),
     };
     this.state.approvals = [req, ...this.state.approvals];
-    this.refreshDerived(this.state);
+    this.state.statusLine = "Ready to finish — confirm export when you are happy with the app.";
     this.emit();
     return this.state;
   }
 
   decideApproval(approvalId: string, allow: boolean): JourneyState {
-    if (!this.state) throw new Error("No active journey");
+    if (!this.state) throw new Error("No active journey.");
     const req = this.state.approvals.find((a) => a.id === approvalId);
-    if (!req) throw new Error(`Approval ${approvalId} not found`);
+    if (!req) throw new Error(`Approval ${approvalId} not found.`);
     req.status = allow ? "approved" : "declined";
     req.decidedAt = new Date().toISOString();
     this.state.revision += 1;
+    if (allow) {
+      this.state.finished = true;
+      this.state.statusLine = `Finished "${this.state.title}" — export approved and artifacts saved.`;
+    } else {
+      this.state.statusLine = "Export declined — your app stays running locally.";
+    }
     this.recordDecision(this.state, {
       actor: "human",
-      layer: "human",
-      summary: `${allow ? "Approved" : "Declined"} irreversible action: ${req.title}`,
+      summary: `${allow ? "Approved" : "Declined"}: ${req.title}`,
       detail: req.command,
-      coordinate: { ...defaultCoordinate(DEFAULT_DIMENSION_AXES), risk: "irreversible" },
       reversible: false,
     });
-    this.state.evidence.push({
-      id: `ev-appr-${req.id}`,
-      check: `Irreversible approval: ${req.title}`,
-      layer: "L5",
-      verdict: allow ? "pass" : "pending",
-      detail: allow ? "Signed by human operator" : "Declined by human operator — blocked safely",
-      at: new Date().toISOString(),
-    });
-    this.refreshDerived(this.state);
     this.emit();
     return this.state;
   }
 
+  async act(input: {
+    action: string;
+    prompt?: string;
+    choiceId?: string;
+    value?: string;
+    candidateId?: string;
+    text?: string;
+    decisionId?: string;
+    approvalId?: string;
+  }): Promise<JourneyState | null> {
+    switch (input.action) {
+      case "start":
+        return this.start(input.prompt ?? "");
+      case "advance":
+        return this.advance();
+      case "pause":
+        return this.setPaused(true);
+      case "resume":
+        return this.setPaused(false);
+      case "choose_option":
+        return this.resolveChoice(input.choiceId ?? "", input.value ?? "", "agent");
+      case "select_candidate":
+        return this.selectCandidate(input.candidateId ?? "");
+      case "change":
+        return this.mutate({ promptEdit: input.text ?? "" });
+      case "rewind":
+        return this.rewindToDecision(input.decisionId ?? "");
+      case "finish":
+        return this.requestFinish();
+      case "approve":
+        return this.decideApproval(input.approvalId ?? this.state?.approvals[0]?.id ?? "", true);
+      case "decline":
+        return this.decideApproval(input.approvalId ?? this.state?.approvals[0]?.id ?? "", false);
+      case "stop":
+        await this.dispose();
+        return null;
+      default:
+        throw new Error(`Unknown journey action: ${input.action}`);
+    }
+  }
+
   async dispose(): Promise<void> {
+    this.runToken += 1;
+    this.beatWake?.();
+    this.beatWake = null;
     await this.stopApp();
+    await this.acp?.stop();
+    this.acp = null;
     this.state = null;
     this.boundary = null;
+    this.appRoot = null;
+    this.activeFiles = {};
   }
 }

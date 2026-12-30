@@ -4,6 +4,7 @@ import {
   STAGE_LAYOUT_TOOL,
   applyOp,
   applySetItems,
+  computeAvailableJourneyActions,
   findStageLayoutRow,
   handoffOf,
   needsConfirm,
@@ -60,6 +61,17 @@ export type BoardBridge = {
     lens: ViewLens;
   };
   readJourney?: () => JourneyState | null;
+  startJourney?: (prompt: string) => Promise<JourneyState | null>;
+  actJourney?: (input: {
+    action: string;
+    prompt?: string;
+    choiceId?: string;
+    value?: string;
+    candidateId?: string;
+    text?: string;
+    decisionId?: string;
+    approvalId?: string;
+  }) => Promise<JourneyState | null>;
 };
 
 function isValidElyxPath(value: unknown): value is string {
@@ -440,13 +452,17 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
     {
       name: "board_dimension_travel",
       description:
-        "Move along any N-dimensional axis (time, layer, certainty, cost, risk, or custom) and/or switch between solid (solidus) and skeletal (vacuus) lens without losing coordinates.",
+        "Move along any dimension (time, layer, certainty, cost, risk, or custom) and/or switch between surface and structure view without losing your place.",
       inputSchema: {
         type: "object",
         properties: {
           axisId: { type: "string", description: "Dimension axis id (e.g. time, layer, certainty, cost, risk)." },
           value: { type: "string", description: "Target coordinate value on axisId." },
-          lens: { type: "string", enum: ["solid", "skeletal"], description: "Optional solid or skeletal lens." },
+          lens: {
+            type: "string",
+            enum: ["solid", "skeletal"],
+            description: "Optional surface (solid) or structure (skeletal) view.",
+          },
         },
         additionalProperties: false,
       },
@@ -463,14 +479,114 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
       },
     },
     {
-      name: "board_journey_status",
+      name: "board_journey_start",
+      description: "Start a real SI-driven journey from one prompt (Understanding -> Shaping -> Building -> Running).",
+      inputSchema: {
+        type: "object",
+        properties: {
+          prompt: { type: "string", description: "Plain description of the app to build." },
+        },
+        required: ["prompt"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+      execute: async (input) => {
+        const rec =
+          input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+        const prompt = typeof rec.prompt === "string" ? rec.prompt.trim() : "";
+        if (!prompt) return { ok: false, error: "prompt is required." };
+        if (!bridge.startJourney) return { ok: false, error: "Journey start is not mounted." };
+        const journey = await bridge.startJourney(prompt);
+        return {
+          ok: Boolean(journey),
+          stage: journey?.stage ?? "idle",
+          statusLine: journey?.statusLine ?? "Could not start journey.",
+          journey,
+          availableActions: computeAvailableJourneyActions(journey),
+        };
+      },
+    },
+    {
+      name: "board_journey_state",
       description:
-        "Read the live continuous journey state (running app URL, revision, open unknowns, candidate designs, and real artifacts). Changes nothing.",
+        "Read the active journey state, current stage, status line, path, and available next actions. Changes nothing.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
       execute: async () => {
         const current = bridge.readJourney?.() ?? null;
-        return { ok: true, journey: current };
+        return {
+          ok: true,
+          stage: current?.stage ?? "idle",
+          statusLine: current?.statusLine ?? "Ready for a prompt.",
+          path: current?.path ?? [],
+          availableActions: computeAvailableJourneyActions(current),
+          journey: current,
+        };
+      },
+    },
+    {
+      name: "board_journey_act",
+      description:
+        "Act on the active journey (advance, pause, resume, choose_option, select_candidate, change, rewind, finish, approve, decline, stop). Irreversible approval asks the person first.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          action: {
+            type: "string",
+            enum: [
+              "advance",
+              "pause",
+              "resume",
+              "choose_option",
+              "select_candidate",
+              "change",
+              "rewind",
+              "finish",
+              "approve",
+              "decline",
+              "stop",
+            ],
+          },
+          choiceId: { type: "string" },
+          value: { type: "string" },
+          candidateId: { type: "string" },
+          text: { type: "string" },
+          decisionId: { type: "string" },
+          approvalId: { type: "string" },
+        },
+        required: ["action"],
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, consequentialHint: true, untrustedContentHint: false },
+      execute: async (input, context) => {
+        const rec =
+          input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+        const action = typeof rec.action === "string" ? rec.action.trim() : "";
+        if (!action) return { ok: false, error: "action is required." };
+        if (!bridge.actJourney) return { ok: false, error: "Journey actions are not mounted." };
+        if (action === "approve") {
+          const yes = await bridge.ask(
+            "A browser agent asks to approve exporting this app outside the sandbox.",
+            context?.signal,
+          );
+          if (!yes) return { ok: false, error: "The person said no." };
+        }
+        const journey = await bridge.actJourney({
+          action,
+          choiceId: typeof rec.choiceId === "string" ? rec.choiceId : undefined,
+          value: typeof rec.value === "string" ? rec.value : undefined,
+          candidateId: typeof rec.candidateId === "string" ? rec.candidateId : undefined,
+          text: typeof rec.text === "string" ? rec.text : undefined,
+          decisionId: typeof rec.decisionId === "string" ? rec.decisionId : undefined,
+          approvalId: typeof rec.approvalId === "string" ? rec.approvalId : undefined,
+        });
+        return {
+          ok: true,
+          stage: journey?.stage ?? "idle",
+          statusLine: journey?.statusLine ?? "Journey stopped.",
+          availableActions: computeAvailableJourneyActions(journey),
+          journey,
+        };
       },
     },
     ...opSchemas().map(({ name, description, inputSchema }): BoardTool => {

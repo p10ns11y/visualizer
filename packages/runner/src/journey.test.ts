@@ -2,128 +2,241 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { JourneyManager } from "./journey";
+import { JourneyManager, type JourneyAcpClient } from "./journey";
 
-describe("JourneyManager — real sandboxed app builder", () => {
+function fakeAcpFactory(turns: string[]): (cwd: string) => JourneyAcpClient {
+  let idx = 0;
+  return () => ({
+    harness: "test-acp",
+    label: "Test SI",
+    sessionId: "ses-test-1",
+    async start() {},
+    async prompt(_text, callbacks) {
+      const reply = turns[idx++] ?? "";
+      callbacks?.onChunk?.(reply, reply.length);
+      return reply;
+    },
+    async stop() {},
+  });
+}
+
+const TURN_1_PLAN = `\`\`\`json
+{
+  "title": "Plant Care Log",
+  "slug": "plant-care-log",
+  "goalSummary": "Track houseplants, watering schedules, and sunlight notes in one local app.",
+  "plan": [
+    {"id": "step-1", "title": "List plants", "detail": "Store each plant with watering cadence and room."},
+    {"id": "step-2", "title": "Watering log", "detail": "Mark plants watered with one click."},
+    {"id": "step-3", "title": "Due alerts", "detail": "Highlight plants needing water today."},
+    {"id": "step-4", "title": "Notes", "detail": "Add soil or repotting notes per plant."}
+  ],
+  "choices": [
+    {
+      "id": "reminder-style",
+      "prompt": "How should overdue plants appear?",
+      "dimension": "certainty",
+      "options": [
+        {"value": "top-banner", "label": "Due today strip", "effect": "Groups overdue plants at the top."},
+        {"value": "inline-badge", "label": "Inline badge", "effect": "Marks each card in place."}
+      ]
+    }
+  ]
+}
+\`\`\``;
+
+const TURN_2_SHAPE = `\`\`\`json
+{
+  "architecture": {
+    "title": "Plant Care Log Architecture",
+    "groups": [
+      {"id": "ui", "label": "Interface", "role": "frontend"},
+      {"id": "srv", "label": "Local Server", "role": "backend"}
+    ],
+    "nodes": [
+      {"id": "plants_ui", "label": "Plant Shelf", "sublabel": "Browser UI", "role": "frontend", "group": "ui", "rank": 0},
+      {"id": "care_api", "label": "Care API", "sublabel": "Node HTTP", "role": "backend", "group": "srv", "rank": 1},
+      {"id": "care_db", "label": "Plant Ledger", "sublabel": "data.json", "role": "database", "group": "srv", "rank": 2}
+    ],
+    "edges": [
+      {"id": "e1", "from": "plants_ui", "to": "care_api", "label": "water / add", "kind": "emphasis"},
+      {"id": "e2", "from": "care_api", "to": "care_db", "label": "persist", "kind": "normal"}
+    ]
+  },
+  "flowNodes": [
+    {"id": "view", "label": "View shelf", "sublabel": "See due plants", "detail": "Load plant list", "dimensionLayer": "ui"},
+    {"id": "water", "label": "Log watering", "sublabel": "POST /api/water", "detail": "Reset due timer", "dimensionLayer": "runtime"}
+  ],
+  "flowEdges": [{"from": "view", "to": "water", "label": "click", "kind": "emphasis"}],
+  "candidates": [
+    {
+      "id": "calm-cards",
+      "name": "Greenhouse Cards",
+      "tagline": "Room-by-room plant cards with watering buttons",
+      "rationale": "Easy visual scan for home collections",
+      "accentGem": "topaz",
+      "layoutStyle": "cards",
+      "previewHtml": "<!doctype html><html><body><h1>Greenhouse Cards</h1></body></html>"
+    },
+    {
+      "id": "schedule-list",
+      "name": "Daily Schedule",
+      "tagline": "Compact checklist ordered by next watering date",
+      "rationale": "Best when watering many plants quickly",
+      "accentGem": "sapphire",
+      "layoutStyle": "list",
+      "previewHtml": "<!doctype html><html><body><h1>Daily Schedule</h1></body></html>"
+    }
+  ]
+}
+\`\`\``;
+
+function turnBuildServer(versionLabel: string): string {
+  return `\`\`\`js file=server.mjs
+import { createServer } from "node:http";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+
+const DATA = join(process.cwd(), "data.json");
+const HTML = join(process.cwd(), "public", "index.html");
+const load = () => existsSync(DATA) ? JSON.parse(readFileSync(DATA, "utf8")) : { version: "${versionLabel}", plants: [{ id: "p1", name: "Monstera", watered: 0 }] };
+const save = (d) => writeFileSync(DATA, JSON.stringify(d, null, 2));
+
+const server = createServer((req, res) => {
+  const url = new URL(req.url || "/", "http://127.0.0.1");
+  if (url.pathname === "/health") {
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify({ ok: true, version: "${versionLabel}" }));
+  }
+  if (url.pathname === "/api/plants" && req.method === "GET") {
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify(load()));
+  }
+  if (url.pathname === "/api/water" && req.method === "POST") {
+    const data = load();
+    data.plants[0].watered += 1;
+    save(data);
+    res.writeHead(200, { "content-type": "application/json" });
+    return res.end(JSON.stringify(data));
+  }
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  res.end(readFileSync(HTML, "utf8"));
+});
+
+server.listen(0, "127.0.0.1", () => {
+  const port = server.address().port;
+  process.stdout.write("READY http://127.0.0.1:" + port + "\\n");
+});
+process.on("SIGTERM", () => server.close(() => process.exit(0)));
+\`\`\`
+
+\`\`\`html file=public/index.html
+<!doctype html>
+<html lang="en"><body><h1>Plant Care Log ${versionLabel}</h1></body></html>
+\`\`\``;
+}
+
+describe("JourneyManager — real ACP multi-stage journey", () => {
   const dirs: string[] = [];
   const managers: JourneyManager[] = [];
 
   afterEach(async () => {
-    for (const manager of managers.splice(0)) {
-      await manager.dispose();
-    }
-    for (const dir of dirs.splice(0)) {
-      rmSync(dir, { recursive: true, force: true });
-    }
+    for (const m of managers.splice(0)) await m.dispose();
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
   });
 
-  it("scaffolds, runs, mutates, rewinds, and serves real orders from one prompt", async () => {
-    const dir = mkdtempSync(join(tmpdir(), "vis-journey-"));
+  it("unfolds through understanding, shaping, building, and running via ACP turns, supports real edits and rewind", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vis-journey-acp-"));
     dirs.push(dir);
-    const updates: number[] = [];
+    const seenStages: string[] = [];
     const manager = new JourneyManager({
       dataDir: dir,
-      onUpdate: (journey, surface) => {
-        if (surface) updates.push(journey.revision);
+      stageBeatMs: 0,
+      acpFactory: fakeAcpFactory([TURN_1_PLAN, TURN_2_SHAPE, turnBuildServer("v1"), turnBuildServer("v2")]),
+      onUpdate: (journey) => {
+        if (seenStages[seenStages.length - 1] !== journey.stage) seenStages.push(journey.stage);
       },
     });
     managers.push(manager);
 
-    const prompt =
-      "Build a neighborhood bakery pre-order web app with morning pickup slots, pastry inventory, and a kitchen ticket queue";
-    const started = await manager.start(prompt);
-    expect(started.stage).toBe("running");
-    expect(started.app.status).toBe("running");
-    expect(started.app.health).toBe("healthy");
-    expect(started.app.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
-    expect(started.siMode).toBe("simulated-local");
-    expect(started.artifacts.length).toBeGreaterThanOrEqual(8);
-    expect(updates.length).toBeGreaterThan(0);
+    await manager.start("Build a houseplant watering tracker", { waitForComplete: true });
+    const state = manager.current();
+    expect(state).not.toBeNull();
+    if (!state) return;
 
-    // 1. Place a REAL order against the live running application API
-    const stateRes = await fetch(`${started.app.url}/api/state`);
-    expect(stateRes.ok).toBe(true);
-    const initialApi = (await stateRes.json()) as { items: Array<{ id: string; stock: number }>; orders: unknown[] };
-    const firstItem = initialApi.items[0];
-    expect(firstItem).toBeDefined();
-    if (!firstItem) return;
-    const initialStock = firstItem.stock;
+    expect(seenStages).toEqual(["understanding", "shaping", "building", "running"]);
+    expect(state.stage).toBe("running");
+    expect(state.title).toBe("Plant Care Log");
+    expect(state.si.connected).toBe(true);
+    expect(state.si.turnsCompleted).toBe(3);
+    expect(state.app.status).toBe("running");
+    expect(state.app.health).toBe("healthy");
+    expect(state.candidates).toHaveLength(2);
+    expect(state.architecture?.nodes.length).toBe(3);
 
-    const orderRes = await fetch(`${started.app.url}/api/orders`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ itemId: firstItem.id, slot: "08:00 – 08:30", customer: "Maya", quantity: 2 }),
-    });
-    expect(orderRes.status).toBe(201);
-    const created = (await orderRes.json()) as {
-      order: { id: string; code: string; status: string };
-      items: Array<{ id: string; stock: number }>;
-    };
-    expect(created.order.status).toBe("queued");
-    expect(created.items[0]?.stock).toBe(initialStock - 2);
+    // Live API from SI-generated server works
+    const h1 = (await (await fetch(`${state.app.url}/health`)).json()) as { ok: boolean; version: string };
+    expect(h1).toEqual({ ok: true, version: "v1" });
 
-    // 2. Advance the ticket in the Kitchen Ticket Queue
-    const patchRes = await fetch(`${started.app.url}/api/orders/${created.order.id}`, {
-      method: "PATCH",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({}),
-    });
-    expect(patchRes.ok).toBe(true);
-    const patched = (await patchRes.json()) as { order: { status: string } };
-    expect(patched.order.status).toBe("baking");
+    // Edit via real ACP turn updates live server to v2
+    await manager.act({ action: "change", text: "Add fertilizer tracking" });
+    const afterEdit = manager.current();
+    expect(afterEdit?.revision).toBe(2);
+    expect(afterEdit?.si.turnsCompleted).toBe(4);
+    expect(afterEdit?.app.url).toBeTruthy();
+    if (!afterEdit) return;
+    const h2 = (await (await fetch(`${afterEdit.app.url}/health`)).json()) as { ok: boolean; version: string };
+    expect(h2).toEqual({ ok: true, version: "v2" });
 
-    // 3. Resolve a contextual unknown -> live app immediately enforces email sign-in
-    const resolved = manager.resolveUnknown("auth-policy", "email-account", "human");
-    expect(resolved.revision).toBe(2);
-    const badGuestRes = await fetch(`${started.app.url}/api/orders`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ itemId: firstItem.id, slot: "08:00 – 08:30", customer: "Guest" }),
-    });
-    expect(badGuestRes.status).toBe(400);
+    // Rewind restores v1 files on disk and reloads server
+    const v1Checkpoint = afterEdit.decisions.find((d) => d.revision === 1 && d.files);
+    expect(v1Checkpoint).toBeDefined();
+    if (v1Checkpoint) {
+      await manager.rewindToDecision(v1Checkpoint.id);
+      const afterRewind = manager.current();
+      expect(afterRewind?.app.url).toBeTruthy();
+      if (!afterRewind) return;
+      const hRewind = (await (await fetch(`${afterRewind.app.url}/health`)).json()) as {
+        ok: boolean;
+        version: string;
+      };
+      expect(hRewind).toEqual({ ok: true, version: "v1" });
+    }
 
-    // 4. Switch candidate design & apply a prompt edit -> new gluten-free item appears in live API
-    manager.selectCandidate("compact-ops-grid");
-    const mutated = manager.mutate({ promptEdit: "Add gluten-free pastry filter and buckwheat financier" });
-    const afterMutate = (await (await fetch(`${started.app.url}/api/state`)).json()) as {
-      config: { candidateId: string; revision: number };
-      items: Array<{ id: string; tags: string[] }>;
-      orders: Array<{ id: string }>;
-    };
-    expect(afterMutate.config.candidateId).toBe("compact-ops-grid");
-    expect(afterMutate.items.some((i) => i.tags.includes("gluten-free"))).toBe(true);
-    // Live orders survive edits!
-    expect(afterMutate.orders.some((o) => o.id === created.order.id)).toBe(true);
-
-    // 5. Rewind to Past Revision 1 -> restores editorial-counter and guest-code
-    const rev1 = mutated.decisions.find((d) => d.revision === 1);
-    expect(rev1).toBeDefined();
-    if (!rev1) return;
-    const rewound = manager.rewindToDecision(rev1.id);
-    expect(rewound.activeCandidateId).toBe("editorial-counter");
-    const afterRewind = (await (await fetch(`${started.app.url}/api/state`)).json()) as {
-      config: { candidateId: string; authMode: string };
-    };
-    expect(afterRewind.config.candidateId).toBe("editorial-counter");
-    expect(afterRewind.config.authMode).toBe("guest-code");
-
-    // 6. Irreversible approval request waits for explicit human decision
-    const withPending = manager.requestIrreversibleAction({
-      title: "Export release bundle outside sandbox",
-      detail: "Copies generated app outside Visualizer install folder.",
-      command: "export-release --target outside",
-      scope: "outside",
-    });
-    const pending = withPending.approvals[0];
+    // Finish stages irreversible approval and waits for decision
+    const staged = manager.requestFinish();
+    const pending = staged.approvals[0];
     expect(pending?.status).toBe("pending");
     if (!pending) return;
     const approved = manager.decideApproval(pending.id, true);
-    expect(approved.approvals[0]?.status).toBe("approved");
+    expect(approved.finished).toBe(true);
+  });
 
-    // 7. Artifacts are readable through the sandbox boundary
-    const mmd = manager.readArtifact("architecture.mmd");
-    expect(mmd?.content).toContain("flowchart");
-    const previewHtml = manager.renderCandidatePreview("compact-ops-grid");
-    expect(previewHtml).toContain("Compact Ops Grid");
+  it("stops honestly and reports why when SI cannot connect (never simulates)", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vis-journey-fail-"));
+    dirs.push(dir);
+    const manager = new JourneyManager({
+      dataDir: dir,
+      stageBeatMs: 0,
+      acpFactory: () => ({
+        harness: "broken",
+        label: "Broken SI",
+        sessionId: undefined,
+        async start() {
+          throw new Error("Sign-in required: no credentials found");
+        },
+        async prompt() {
+          return "";
+        },
+        async stop() {},
+      }),
+    });
+    managers.push(manager);
+
+    await manager.start("Build anything", { waitForComplete: true });
+    const state = manager.current();
+    expect(state?.stage).toBe("failed");
+    expect(state?.error).toContain("Sign-in required");
+    expect(state?.app.status).toBe("stopped");
   });
 });

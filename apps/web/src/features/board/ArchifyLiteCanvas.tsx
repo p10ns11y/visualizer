@@ -424,6 +424,7 @@ export type ArchifyLiteCanvasProps = {
   onProjectToExcalidraw?: (items: SheetItem[]) => void;
   onStatus?: (message: string) => void;
   readOnly?: boolean;
+  compact?: boolean;
 };
 
 export function ArchifyLiteCanvas({
@@ -441,6 +442,7 @@ export function ArchifyLiteCanvas({
   onProjectToExcalidraw,
   onStatus,
   readOnly = false,
+  compact = false,
 }: ArchifyLiteCanvasProps) {
   const activeSpec = useMemo(() => spec ?? proposeDiagramFromPrompt(prompt, appType), [spec, prompt, appType]);
   const layout = useMemo(() => layoutArchifyLite(activeSpec), [activeSpec]);
@@ -798,7 +800,7 @@ export function ArchifyLiteCanvas({
     >
       {/* Top floating HUD: Semantic Lens legend (left) | zoom + Export popover (right) */}
       <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2 max-sm:top-2 max-sm:right-2 max-sm:left-2">
-        {presentRoles.length > 1 && !htmlBlob ? (
+        {presentRoles.length > 1 && !htmlBlob && !compact ? (
           <div
             role="group"
             aria-label="Semantic role filter"
@@ -1001,7 +1003,7 @@ export function ArchifyLiteCanvas({
       </div>
 
       {/* Bottom floating HUD: depth + zoom% + Still|Live + Visual Identity + budget (left) | View|Edit separate container (right) */}
-      {!htmlBlob ? (
+      {!htmlBlob && !compact ? (
         <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2 max-sm:right-2 max-sm:bottom-2 max-sm:left-2">
           <div
             className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border px-2 py-1 shadow-soft backdrop-blur max-sm:p-1"
