@@ -70,6 +70,7 @@ export const SnapshotSchema = z.object({
   diagramSpecs: z.record(z.string(), z.unknown()).optional(),
   dataModels: z.unknown().optional(),
   folder: FolderSourceSchema.optional().catch(undefined),
+  predicted: z.array(z.string()).optional(),
 });
 
 export function diagramSpecsOf(raw: unknown): Record<string, ArchifyLiteSpec> {

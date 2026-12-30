@@ -52,24 +52,22 @@ describe("ops table", () => {
     expect(state.type).toBe("webApp");
     expect(state.suggestions.type).toBeUndefined();
 
-    state = run(state, "answer", { id: "who", choice: "users" }, "agent").state;
-    expect(state.answers.who).toBeUndefined();
-    expect(state.suggestions.who).toEqual({ choice: "users", by: "agent" });
-    expect(handoffOf(state).handoff.answers.who).toBeUndefined();
+    state = run(state, "answer", { id: "who", choice: "team" }, "agent").state;
+    expect(state.answers.who?.choice).toBe("users");
+    expect(state.suggestions.who).toEqual({ choice: "team", by: "agent" });
 
     state = run(state, "confirm", { card: "who" }, "human").state;
-    expect(state.answers.who).toEqual({ choice: "users", by: "human" });
+    expect(state.answers.who).toEqual({ choice: "team", by: "human" });
     expect(state.suggestions.who).toBeUndefined();
 
     state = run(state, "answer", { id: "hold", choice: "records" }, "human").state;
     state = run(state, "answer", { id: "reach", choice: "page" }, "human").state;
     state = run(state, "decide", { card: "auth", choice: "email" }, "agent").state;
-    expect(state.decisions).toEqual([]);
     expect(state.suggestions.auth).toEqual({ choice: "email", by: "agent" });
-    expect(handoffOf(state).open).toContain("auth");
+    expect(handoffOf(state).open).toEqual([]);
 
     state = run(state, "confirm", { card: "auth" }, "human").state;
-    expect(state.decisions).toEqual([{ card: "auth", choice: "email", by: "human", seq: 1 }]);
+    expect(state.decisions).toEqual([{ card: "auth", choice: "email", by: "human", seq: 2 }]);
     expect(state.suggestions.auth).toBeUndefined();
     expect(handoffOf(state).open).toEqual([]);
 

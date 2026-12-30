@@ -198,7 +198,7 @@ describe("AC-20 button actions", () => {
       (await call(port, "POST", "/runner/action", { surfaceId: "board", action: { event: { name: "hand_off" } } }))
         .body,
     );
-    expect(held.kind).toBe("confirm");
+    expect(held.kind).toBe("op");
     expect(held.call).toEqual({ name: "hand_off", input: {} });
 
     const reply = JSON.parse(

@@ -4,7 +4,9 @@ Commands that check formatting, builds, Elyx fixtures, UI geometry, and Mermaid 
 
 ```bash
 pnpm check:ui-architecture # CSS cascade layering, shadcn primitive boundary, zero raw controls/hex in every apps/web/src folder, ui-sdk agent and WebMCP wiring mounted
-pnpm check                 # UI architecture guard, Oxfmt, Oxlint, typecheck, Vitest, MBT, formal machine checks, and stage-layout drift
+pnpm check                 # UI architecture guard, CSS fit fallback, Oxfmt, Oxlint, typecheck, Vitest, MBT, formal machine checks, and stage-layout drift
+pnpm check:css-fit         # CSS grid, reserved boxes, and measured chrome still fit when a table row is missing
+pnpm test:ttv              # cold time-to-value on the start screen
 pnpm build                 # production web + CLI builds
 pnpm preflight             # Elyx CLI, worked-example screens, and preview assets
 pnpm test:parity           # `pnpm start` and `pnpm dev` serve the same six examples

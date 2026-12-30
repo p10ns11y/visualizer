@@ -79,6 +79,7 @@ export type Snapshot = {
   dataModels?: Record<string, Record<string, unknown>>;
   // Set when the board came from Open folder (#203). Basename and relative facts only, never a host path.
   folder?: FolderSource;
+  predicted?: string[];
 };
 
 export type BoardFile = { mimeType: string; dataURL: string };

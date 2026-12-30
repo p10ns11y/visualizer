@@ -17,6 +17,23 @@
     "tablet": 1,
     "mobile": 1
   },
+  "chrome": {
+    "pad": 12,
+    "gap": 12,
+    "mobileMax": 599,
+    "compactMax": 389,
+    "header": { "desktop": 36, "mobile": 44 },
+    "dock": { "desktop": 98, "mobile": 116, "compact": 112 },
+    "source": {
+      "pad": "AppShell p-3",
+      "gap": "AppShell gap-3",
+      "headerDesktop": "shell-header min-h-9",
+      "headerMobile": "touch role min-h-11 on header buttons",
+      "dockDesktop": "chips h-7 + gap-2 + dock-surface with size-11 send",
+      "dockMobile": "chips min-h-11 + pb-0.5 + gap-2 + dock-surface",
+      "dockCompact": "BoardDock compact max-width 389px with p-1.5"
+    }
+  },
   "stages": [
     {
       "id": "composing",
@@ -60,7 +77,7 @@
       "priority": 80,
       "kind": "static",
       "width": 0,
-      "height": 56
+      "height": 98
     },
     {
       "id": "review",

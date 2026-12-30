@@ -68,7 +68,7 @@ describe("blind TDD phase, parsers, and request checks", () => {
     assert.deepEqual(openIds(empty), ["type", "who", "hold", "reach"]);
     assert.equal(nextQuestion(empty), "who");
     const records = applyAnswer(applyPick(emptySnapshot(), "webApp", "human").state, "hold", "records", "human").state;
-    assert.ok(openIds(records).includes("auth"));
+    assert.equal(openIds(records).includes("auth"), false);
     const settled = {
       ...records,
       decisions: [{ card: "auth", choice: "email", by: "human", seq: 1 }],

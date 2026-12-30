@@ -104,7 +104,7 @@ describe("handoff", () => {
     });
   });
 
-  it("leaves an auth gap open until it is decided", () => {
+  it("fills a predicted auth default so a pick can hand off without waiting", () => {
     const result = runPrompt({
       text: "a bakery order web app",
       pick: "webApp",
@@ -115,8 +115,8 @@ describe("handoff", () => {
       ],
       decisions: [],
     });
-    expect(result.code).toBe(2);
-    expect(result.stdout).toContain("auth");
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain("later");
   });
 
   it("prints the handoff when nothing is open", () => {
@@ -144,8 +144,8 @@ describe("handoff", () => {
     visualizer.answer("hold", "records");
     visualizer.answer("reach", "page");
     const asked = handoffOf(visualizer.getState());
-    expect(asked.open).toContain("auth");
-    expect(asked.handoff.decisions).toBeUndefined();
+    expect(asked.open).toEqual([]);
+    expect(asked.handoff.decisions).toEqual([{ card: "auth", choice: "later", by: "human", seq: 1 }]);
   });
 
   it("does not call fetch while exporting", () => {
@@ -173,7 +173,7 @@ describe("handoff", () => {
     const visualizer = createVisualizer();
     visualizer.pick("webApp");
     visualizer.answer("who", "users");
-    expect(progress(visualizer.getState())).toEqual({ answered: 2, total: 4 });
+    expect(progress(visualizer.getState())).toEqual({ answered: 5, total: 5 });
   });
 
   it("reset keeps the chosen answers", () => {
@@ -204,7 +204,7 @@ describe("handoff", () => {
     const visualizer = createVisualizer();
     visualizer.pick("saas");
     visualizer.answer("hold", "records");
-    expect(openIds(visualizer.getState())).toContain("auth");
+    expect(openIds(visualizer.getState())).not.toContain("auth");
     visualizer.decide("auth", "email");
     expect(openIds(visualizer.getState())).not.toContain("auth");
   });

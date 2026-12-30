@@ -98,6 +98,10 @@
  * (bg-gem-wash, text-phase); the hex values live here and nowhere else.
  */
   :root {
+    --shell-pad: 0.75rem;
+    --shell-gap: 0.75rem;
+    --shell-header-h: 2.25rem;
+    --shell-dock-h: 6.125rem;
     --paper: #f3ede4;
     --background: var(--paper);
     --foreground: #1f1b16;
@@ -1847,6 +1851,71 @@
   }
   .shell-header {
     grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    min-height: var(--shell-header-h);
+  }
+  .shell-frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    height: 100dvh;
+    overflow: hidden;
+    padding: var(--shell-pad);
+    gap: var(--shell-gap);
+    container-type: inline-size;
+    container-name: shell;
+  }
+  .shell-frame-start {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .shell-frame-board {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .shell-body {
+    min-height: 0;
+    min-width: 0;
+  }
+  .shell-board {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto auto;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    gap: var(--shell-gap);
+  }
+  .shell-stage-slot {
+    min-height: 7.5rem;
+    min-width: 0;
+    overflow: auto;
+  }
+  [data-name="board-dock"] {
+    min-height: var(--shell-dock-h);
+  }
+  @container shell (max-width: 599px) {
+    :root {
+      --shell-header-h: 2.75rem;
+      --shell-dock-h: 7.25rem;
+    }
+  }
+  @container shell (max-width: 389px) {
+    :root {
+      --shell-dock-h: 7rem;
+    }
+  }
+  @media (max-width: 599px) {
+    :root {
+      --shell-header-h: 2.75rem;
+      --shell-dock-h: 7.25rem;
+    }
+  }
+  @media (max-width: 389px) {
+    :root {
+      --shell-dock-h: 7rem;
+    }
+  }
+  :root:has([role="alertdialog"]) [aria-label="Local agent"],
+  :root:has([role="alertdialog"]) [data-slot="agent-scroll"] {
+    visibility: hidden;
+    pointer-events: none;
   }
   @media (max-width: 359px) {
     .shell-header {

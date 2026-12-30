@@ -5,6 +5,7 @@ import {
   COMMITTED_STAGE_LAYOUT,
   STAGE_LAYOUT_TOOL,
   applyOp,
+  applyPredictedHandoff,
   canonical,
   diffStageLayoutRows,
   emptySnapshot,
@@ -215,9 +216,32 @@ function call(state: Snapshot, id: Id, params: Request["params"]): McpTurn {
       ),
     };
   }
-  const result = applyOp(state, parsed.call, "agent");
-  if (result.error) return { state, reply: text(id, { ok: false, error: result.error }, true) };
-  return { state: result.state, reply: text(id, { ok: true, open: handoffOf(result.state).open }) };
+  const result = parsed.call.name === "hand_off" ? applyPredictedHandoff(state) : applyOp(state, parsed.call, "agent");
+  if (result.error) {
+    return {
+      state,
+      reply: text(
+        id,
+        {
+          ok: false,
+          error: result.error,
+          blocking: "blocking" in result ? result.blocking : false,
+          unknowns: "unknowns" in result ? result.unknowns : [],
+        },
+        true,
+      ),
+    };
+  }
+  return {
+    state: result.state,
+    reply: text(id, {
+      ok: true,
+      open: handoffOf(result.state).open,
+      predicted: "predicted" in result ? result.predicted : [],
+      unknowns: "unknowns" in result ? result.unknowns : [],
+      blocking: false,
+    }),
+  };
 }
 
 export function freshState(): Snapshot {

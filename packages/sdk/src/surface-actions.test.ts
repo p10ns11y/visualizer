@@ -77,8 +77,8 @@ describe("routeSurfaceAction", () => {
     expect(routed).toEqual({ kind: "op", call: { name: "pick", input: { appType: "website" } } });
     const handoff = buttonSurface("hand_off");
     const held = routeSurfaceAction(handoff, action("hand_off"));
-    expect(held.kind).toBe("confirm");
-    if (held.kind === "confirm") expect(needsConfirm(held.call)).toBe(true);
+    expect(held.kind).toBe("op");
+    if (held.kind === "op") expect(needsConfirm(held.call)).toBe(false);
     const bad = buttonSurface("pick", { appType: "nope" });
     expect(routeSurfaceAction(bad, action("pick", { appType: "nope" }))).toEqual({
       kind: "rejected",

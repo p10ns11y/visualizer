@@ -7,6 +7,7 @@ import { FolderBar, useFolderRescan } from "@/features/folder/FolderBar";
 import { FolderPreview } from "@/features/folder/FolderPreview";
 import { OpenFolderButton } from "@/features/folder/OpenFolder";
 import { DraftFrame } from "@/features/runner/DraftFrame";
+import { StageSlot } from "@/features/stage/StageSlot";
 import { listDrafts, setCanvasDraftOwner, subscribeDrafts } from "@/lib/draftSurfaces";
 import { downloadText, useMedia } from "@/lib/media";
 import { onAgentReveal, revealAgent } from "@/lib/runner-link";
@@ -146,7 +147,7 @@ export function BoardView({
   if (isMobileCompanion) {
     const hasMobilePreview = Boolean(folderPreviewUrl) || Boolean(activePreviewSource);
     return (
-      <>
+      <div className="shell-board">
         <div
           className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden"
           data-surface-profile="mobile-companion"
@@ -331,8 +332,9 @@ export function BoardView({
             )}
           </div>
         </div>
+        <StageSlot stage={state.flow} openDrawers={0} />
         <BoardDock board={board} studio={false} onAdvance={startFlow.advanceIdea} />
-      </>
+      </div>
     );
   }
 
@@ -361,7 +363,7 @@ export function BoardView({
   };
 
   return (
-    <>
+    <div className={cn("shell-board", zen && "contents")}>
       <div
         className={cn(
           "relative flex min-h-0 flex-1 flex-col overflow-hidden",
@@ -851,7 +853,8 @@ export function BoardView({
           </>
         ) : null}
       </div>
+      <StageSlot stage={state.flow} openDrawers={(sidebarOpen ? 1 : 0) + (projectsOpen ? 1 : 0)} hidden={zen || full} />
       {!zen ? <BoardDock board={board} studio={false} onAdvance={startFlow.advanceIdea} /> : null}
-    </>
+    </div>
   );
 }

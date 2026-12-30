@@ -115,10 +115,12 @@ test("MCP proposal tools stay agent-attributed and refuse human confirmation", (
   }
   call("decide", { card: "auth", choice: "email" });
   assert.deepEqual(state.decisions, []);
-  for (const name of ["hand_off", "reset", "items_delete"] as const) {
+  for (const name of ["reset", "items_delete"] as const) {
     const turn = call(name, name === "items_delete" ? { ids: ["n1"] } : {});
     assert.match(JSON.stringify(turn.reply), /CONFIRM_HUMAN_ONLY/);
   }
+  const handOff = call("hand_off", {});
+  assert.doesNotMatch(JSON.stringify(handOff.reply), /CONFIRM_HUMAN_ONLY/);
 });
 
 test("built CLI rejects a missing --cwd with a non-zero exit", () => {

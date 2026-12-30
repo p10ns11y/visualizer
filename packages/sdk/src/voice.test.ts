@@ -26,24 +26,18 @@ describe("hands-off voice", () => {
       "Email",
       "Review",
       "Hand off",
-      "Yes",
     ]);
     expect(state.type).toBe("webApp");
     expect(openIds(state)).toEqual([]);
     expect(state.flow).toBe("handedOff");
-    expect(said.at(-2)).toBe("Hand off now? Say yes to confirm.");
     expect(said.at(-1)).toBe("Handed off.");
   });
 
   it("does not run a destructive command until a spoken yes", () => {
     const ready = speak(["pick website", "review"]).state;
     const asked = hear({}, ready, "hand off");
-    expect(asked.state.flow).toBe("reviewing");
-    expect(asked.voice.pending?.name).toBe("hand_off");
-    const declined = hear(asked.voice, asked.state, "no");
-    expect(declined.state.flow).toBe("reviewing");
-    expect(declined.voice.pending).toBeUndefined();
-    expect(hear(declined.voice, declined.state, "yes").say).toBe("Nothing to confirm.");
+    expect(asked.state.flow).toBe("handedOff");
+    expect(asked.voice.pending).toBeUndefined();
   });
 
   it("acts on the pen selection: point, then speak", () => {

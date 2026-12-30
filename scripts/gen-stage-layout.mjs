@@ -21,19 +21,23 @@ function surfaceProfile(width) {
   return "desktop";
 }
 
+export function chromeFor(viewport, chrome = manifest.chrome) {
+  const mobile = viewport.width <= chrome.mobileMax;
+  const compact = viewport.width <= chrome.compactMax;
+  const headerH = mobile ? chrome.header.mobile : chrome.header.desktop;
+  const dockH = compact ? chrome.dock.compact : mobile ? chrome.dock.mobile : chrome.dock.desktop;
+  return { pad: chrome.pad, gap: chrome.gap, headerH, dockH, mobile };
+}
+
 function slotsFor(viewport) {
-  const pad = 12;
-  const gap = 12;
-  const headerH = 36;
-  const bottomH = 56;
+  const { pad, gap, headerH, dockH, mobile } = chromeFor(viewport);
   const innerW = viewport.width - pad * 2;
-  const innerH = viewport.height - pad * 2;
-  const header = { x: pad, y: pad, w: innerW, h: headerH };
-  const bottom = { x: pad, y: pad + innerH - bottomH, w: innerW, h: bottomH };
-  const midY = header.y + header.h + gap;
+  const header = { x: pad, y: viewport.height - pad - headerH, w: innerW, h: headerH };
+  const bottom = { x: pad, y: header.y - gap - dockH, w: innerW, h: dockH };
+  const midY = pad;
   const midH = bottom.y - gap - midY;
-  if (viewport.width < 768) {
-    const stackH = Math.min(260, Math.max(240, Math.floor(midH * 0.42)));
+  if (mobile) {
+    const stackH = Math.min(260, Math.max(0, Math.min(Math.max(240, Math.floor(midH * 0.42)), midH - 120 - gap)));
     const canvasH = midH - stackH - gap;
     const canvas = { x: pad, y: midY, w: innerW, h: canvasH };
     const stack = { x: pad, y: midY + canvasH + gap, w: innerW, h: stackH };
@@ -68,17 +72,21 @@ function buildDzn(viewport) {
   const slots = slotsFor(viewport);
   const profile = surfaceProfile(viewport.width);
   const required = stages.map((stage) => components.map((component) => dznBool(stage.required.includes(component.id))));
-  const innerW = viewport.width - 24;
+  const innerW = viewport.width - chromeFor(viewport).pad * 2;
   const minW = components.map((component) => {
     if (component.sizeClass === "bar" || component.sizeClass === "dock") return innerW;
     if (component.sizeClass === "canvas") return Math.min(240, innerW);
-    if (viewport.width < 768) return Math.min(component.width, innerW);
+    if (viewport.width <= manifest.chrome.mobileMax) return Math.min(component.width, innerW);
     return component.width;
   });
+  const chrome = chromeFor(viewport);
+  const canvasSlotH = slots[2].h;
+  const stackSlotH = slots[1].h;
   const minH = components.map((component) => {
-    if (component.sizeClass === "canvas") return 120;
-    if (component.sizeClass === "bar") return 36;
-    if (component.sizeClass === "dock") return 56;
+    if (component.sizeClass === "canvas") return Math.min(120, canvasSlotH);
+    if (component.sizeClass === "bar") return chrome.headerH;
+    if (component.sizeClass === "dock") return chrome.dockH;
+    if (viewport.width <= manifest.chrome.mobileMax) return Math.min(Math.max(component.height, 120), stackSlotH);
     return Math.max(component.height, 120);
   });
   return [

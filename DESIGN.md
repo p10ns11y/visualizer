@@ -64,7 +64,7 @@ All UI controls, layout primitives, and `@ui-sdk/react` bindings sit behind a si
 
 ## 3. AppShell & Feature-Slice Contract
 
-`apps/web/src/shell/AppShell.tsx` renders the single canonical full-viewport frame (`flex h-dvh flex-col gap-3 overflow-hidden bg-background p-3 text-foreground`) with one shell chrome bar (`<header className="shell-header grid min-h-9 shrink-0 items-center gap-2">`) placed at the top on Surface 1 (`phase === "empty"`) and anchored cleanly below the multimodal input dock on active boards (`phase !== "empty"`).
+`apps/web/src/shell/AppShell.tsx` renders the single canonical full-viewport frame as a CSS grid (`shell-frame`, `100dvh`, `--shell-pad` 12 px, `--shell-gap` 12 px) with one shell chrome bar (`<header className="shell-header grid min-h-9 shrink-0 items-center gap-2">`) placed at the top on Surface 1 (`phase === "empty"`) and anchored cleanly below the multimodal input dock on active boards (`phase !== "empty"`). Header and dock heights come from measured tokens (`--shell-header-h`, `--shell-dock-h`). The solved `stage-layout.json` table is a hint for which slots mount; native grid, container queries, and reserved boxes keep the board fitted when a row is missing.
 
 - **`headerStart` (Left):** `Questions` toggle (Sapphire) followed by the board phase pill (`Drafting` / `Picked` / `Refining` / `Reviewing` / `Handed off`) on Desktop/Tablet; compact Home (`Start`) + phase pill on Mobile.
 - **`headerCenter` (Center):** `Start` (Home) pill paired with `Zen` (Onyx) on Desktop/Tablet.

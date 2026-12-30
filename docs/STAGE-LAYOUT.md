@@ -1,6 +1,6 @@
 # Stage layout
 
-`pnpm gen:stage-layout` writes `stage-layout.json` and `stage-layout.d.ts`. The generator reads the `@/ui` catalog manifest in `scripts/stage-layout-manifest.json`, the `boardMachine` stages `composing`, `reviewing`, and `handedOff`, and the viewports 1280, 1024, 390, 360, and 320.
+`pnpm gen:stage-layout` writes `stage-layout.json` and `stage-layout.d.ts`. The generator reads the `@/ui` catalog manifest in `scripts/stage-layout-manifest.json`, the `boardMachine` stages `composing`, `reviewing`, and `handedOff`, and the viewports 1280, 1024, 390, 360, and 320. Header and dock heights in that manifest are the measured AppShell chrome: 36 px / 98 px on desktop, 44 px / 116 px on mobile, and 112 px dock at 320–389 px. The live board reads the committed table through the generated type, mounts one dynamic slot per stage, and still fits from CSS grid and reserved boxes when a row is missing. `pnpm check:css-fit` proves that fallback.
 
 Each component has a mount flag and a slot. Hard constraints keep every required component mounted, keep every mounted rectangle inside the viewport, keep mounted rectangles from overlapping, keep visible dynamic elements under the calm-surface cap, and keep each static element in the same slot across stages. The objective maximises priority and subtracts a layout-shift penalty.
 
@@ -45,3 +45,6 @@ Each solve passes MiniZinc `--time-limit` and the host kills the solver process 
 | Solve timeout         | `--time-limit` plus a wall-clock kill in `scripts/minizinc-wasm.mjs`                                  |
 | Manifest ids          | `validateManifest` in `scripts/gen-stage-layout.mjs`                                                  |
 | Table proof           | `scripts/prove-stage-layout.mjs` requires exactly the stage × viewport rows from the manifest         |
+| CSS fit fallback      | `scripts/check-css-fit.mjs` and `apps/web/ui-check/css-fit.spec.ts`                                   |
+| Predicted hand-off    | `applyPredictedHandoff`; WebMCP and MCP return within 1500 ms without a confirm wait                  |
+| WebMCP tool list      | `apps/web/src/webmcp.test.tsx` asserts the required `board_*` names stay registered                   |

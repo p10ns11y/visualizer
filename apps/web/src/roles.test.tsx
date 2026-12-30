@@ -202,14 +202,12 @@ function media(matching: string[]) {
 describe("voice confirmation on screen", () => {
   beforeEach(() => sessionStorage.clear());
 
-  it("asks before a hand-off and offers Yes and No as touch targets", async () => {
+  it("hands off from a spoken command without waiting for Yes", async () => {
     sessionStorage.setItem(SESSION_KEY, JSON.stringify({ ...seeded(), flow: "reviewing" }));
     const user = userEvent.setup();
     render(<App />);
     await user.type(await screen.findByRole("textbox", { name: "Tell the board" }), "hand off{Enter}");
-    expect(screen.getAllByText(/Hand off now\? Say yes to confirm\./).length).toBeGreaterThan(0);
-    await user.click(await screen.findByRole("button", { name: "No", hidden: true }));
-    expect(screen.getByText(/Cancelled\./)).toBeTruthy();
+    expect(await screen.findByText("Handed off.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "No", hidden: true })).toBeNull();
   });
 
@@ -218,7 +216,7 @@ describe("voice confirmation on screen", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.type(await screen.findByRole("textbox", { name: "Tell the board" }), "hand off{Enter}");
-    expect(await screen.findByRole("button", { name: "Yes", hidden: true })).toBeTruthy();
+    expect(await screen.findByText("Handed off.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "System", hidden: true }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Yes", hidden: true })).toBeNull());
   });

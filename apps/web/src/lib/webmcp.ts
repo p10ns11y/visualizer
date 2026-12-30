@@ -3,6 +3,7 @@ import {
   OPS,
   STAGE_LAYOUT_TOOL,
   applyOp,
+  applyPredictedHandoff,
   applySetItems,
   findStageLayoutRow,
   handoffOf,
@@ -447,11 +448,25 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
             if (!yes) return { ok: false, error: "The person said no." };
           }
           const before = bridge.read();
-          const result = applyOp(before, parsed.call, "agent");
-          if (result.error) return { ok: false, error: result.error };
+          const result = name === "hand_off" ? applyPredictedHandoff(before) : applyOp(before, parsed.call, "agent");
+          if (result.error) {
+            return {
+              ok: false,
+              error: result.error,
+              blocking: "blocking" in result ? result.blocking : false,
+              unknowns: "unknowns" in result ? result.unknowns : [],
+            };
+          }
           const said = saidOf(parsed.call, "agent");
           bridge.apply(result.state, before, said);
-          return { ok: true, said, open: handoffOf(result.state).open };
+          return {
+            ok: true,
+            said,
+            open: handoffOf(result.state).open,
+            predicted: "predicted" in result ? result.predicted : [],
+            unknowns: "unknowns" in result ? result.unknowns : [],
+            blocking: false,
+          };
         },
       };
     }),

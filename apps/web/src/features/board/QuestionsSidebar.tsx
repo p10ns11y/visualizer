@@ -227,6 +227,19 @@ export function QuestionsSidebar({
             </Button>
           ) : null}
         </div>
+        {S.unknownsOf(state).length ? (
+          <p className="rounded-xl border border-border bg-muted/50 px-3 py-2 text-sm" data-unknown="true">
+            Unknown:{" "}
+            {S.unknownsOf(state)
+              .map((item) => item.reason)
+              .join(" ")}
+          </p>
+        ) : null}
+        {state.predicted?.length ? (
+          <p className="text-sm text-muted-foreground" data-predicted="true">
+            Predicted answers are filled in. Change any choice to override.
+          </p>
+        ) : null}
         {q ? (
           <section className="grid gap-4">
             <h2 className="type-display text-2xl" data-lcv="must-show">
@@ -439,7 +452,7 @@ export function QuestionsSidebar({
           <Button
             variant="outline"
             {...lcv("review", "composing", "reviewing")}
-            onClick={() => commit(S.applyFlow(state, "REVIEW"))}
+            onClick={() => commit(S.applyFlow(S.applyPredicted(state).state, "REVIEW"))}
           >
             Review
           </Button>
@@ -448,7 +461,7 @@ export function QuestionsSidebar({
           <Button
             {...lcv("handoff", "reviewing", "handedOff")}
             data-agent-confirm="Hands off this specification to build the app"
-            onClick={() => commit(S.applyFlow(state, "HANDOFF"))}
+            onClick={() => commit(S.applyPredictedHandoff(state))}
           >
             Hand off
           </Button>
