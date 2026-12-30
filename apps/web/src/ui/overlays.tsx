@@ -72,12 +72,6 @@ function HostConfirm({ entry }: { entry: ConfirmEntry<ConfirmAsk> }) {
   const finished = useRef(false);
   useEffect(() => {
     entry.open();
-    return () => {
-      if (!finished.current) {
-        finished.current = true;
-        entry.done();
-      }
-    };
   }, [entry]);
 
   const ask = entry.payload;
@@ -155,15 +149,12 @@ export function OverlayHost({ overlays: registry = overlays }: { overlays?: Over
     const shell = document.querySelector<HTMLElement>('[data-lcv-machine="board"]');
     if (!shell) return undefined;
     if (hasConfirm) {
-      shell.setAttribute("inert", "");
-      shell.setAttribute("aria-hidden", "true");
+      shell.dataset.confirmOpen = "true";
     } else {
-      shell.removeAttribute("inert");
-      shell.removeAttribute("aria-hidden");
+      delete shell.dataset.confirmOpen;
     }
     return () => {
-      shell.removeAttribute("inert");
-      shell.removeAttribute("aria-hidden");
+      delete shell.dataset.confirmOpen;
     };
   }, [hasConfirm]);
 

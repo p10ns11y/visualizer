@@ -1,6 +1,7 @@
 import { applyPick, applyPrompt, emptySnapshot } from "@p10ns11y/sdk";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 import { BoardCommandMenu } from "./features/board/BoardCommandMenu";
 import { BoardDock } from "./features/board/BoardDock";
@@ -17,7 +18,7 @@ afterEach(() => {
 });
 
 describe("non-blocking flow & stability properties (bugs as properties)", () => {
-  it("property: updating board state/status while agentAsk is pending never re-spawns confirm dialogs and marks shell inert", async () => {
+  it("property: StrictMode double-effect and board state/status updates while agentAsk is pending keep exactly one visible confirm dialog without hiding shell accessibility", async () => {
     const user = userEvent.setup();
     const answer = vi.fn();
     const ask = { sentence: "A browser agent asks to: Hand off the reviewed spec.", answer };
@@ -28,23 +29,25 @@ describe("non-blocking flow & stability properties (bugs as properties)", () => 
     });
 
     const view = render(
-      <>
+      <StrictMode>
         <div data-lcv-machine="board">
           <BoardDock board={baseBoard} studio={false} onAdvance={vi.fn()} />
         </div>
         <OverlayHost />
-      </>,
+      </StrictMode>,
     );
 
     await waitFor(() => expect(screen.getAllByRole("alertdialog", { hidden: true })).toHaveLength(1));
-    const shell = document.querySelector('[data-lcv-machine="board"]');
-    expect(shell?.hasAttribute("inert")).toBe(true);
-    expect(shell?.getAttribute("aria-hidden")).toBe("true");
+    const shell = document.querySelector<HTMLElement>('[data-lcv-machine="board"]');
+    expect(shell?.dataset.confirmOpen).toBe("true");
+    // Background shell stays in the accessibility tree (no inert/aria-hidden hiding background checks like preflight.spec.ts).
+    expect(shell?.hasAttribute("inert")).toBe(false);
+    expect(shell?.hasAttribute("aria-hidden")).toBe(false);
 
     // Simulate repeated state & status updates while the confirm is still open (the main-stress bug).
     for (let i = 1; i <= 5; i += 1) {
       view.rerender(
-        <>
+        <StrictMode>
           <div data-lcv-machine="board">
             <BoardDock
               board={{
@@ -58,7 +61,7 @@ describe("non-blocking flow & stability properties (bugs as properties)", () => 
             />
           </div>
           <OverlayHost />
-        </>,
+        </StrictMode>,
       );
     }
 
@@ -72,8 +75,16 @@ describe("non-blocking flow & stability properties (bugs as properties)", () => 
     view.unmount();
 
     await waitFor(() => {
-      expect(document.querySelector('[data-lcv-machine="board"]')?.hasAttribute("inert")).toBeFalsy();
+      expect(document.querySelector<HTMLElement>('[data-lcv-machine="board"]')?.dataset.confirmOpen).toBeUndefined();
     });
+  });
+
+  it("property: dock action chips wrap cleanly without horizontal clipping (no overflow-x-auto or flex-nowrap)", () => {
+    render(<BoardDock board={makeBoard()} studio={false} onAdvance={vi.fn()} />);
+    const fieldset = screen.getByRole("group", { name: "Suggestions" });
+    expect(fieldset.className).toContain("flex-wrap");
+    expect(fieldset.className).not.toContain("flex-nowrap");
+    expect(fieldset.className).not.toContain("overflow-x-auto");
   });
 
   it("property: active BoardDock reserves fixed dock-status height across empty, status, and undo states (zero CLS)", () => {

@@ -32,6 +32,9 @@ import {
   Badge,
   Button,
   FileInput,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
   Textarea,
   createConfirm,
   createTokenInputController,
@@ -350,6 +353,62 @@ export function BoardDock({
               : `Enter adds this as a note on ${routed ? sheetLabel(routed.sheet) : sheetName(state)}.`
       : "";
 
+  const filteredCommands = commands.filter(
+    (c) =>
+      !typed ||
+      c.command.startsWith(typed) ||
+      c.label.toLowerCase().startsWith(typed) ||
+      c.keywords?.some((k) => k.startsWith(typed)),
+  );
+  const enabledCommands = filteredCommands.filter((c) => !c.disabled);
+  const disabledCommands = filteredCommands.filter((c) => c.disabled);
+  // On ultra-narrow phones (< 390 px, e.g. 320x568), keep suggestions to 1 unclipped row (primary action + More)
+  // so Local agent and companion panels keep full vertical height without clipping.
+  // At 390-767 px, show all enabled action chips wrapped cleanly plus More for contextual disabled actions.
+  const inlineCommands =
+    compact && !typed ? enabledCommands.slice(0, 1) : narrow && !typed ? enabledCommands : filteredCommands;
+  const overflowCommands =
+    compact && !typed ? [...enabledCommands.slice(1), ...disabledCommands] : narrow && !typed ? disabledCommands : [];
+
+  const renderChip = (chip: BoardCommand, compactWrap = false) => (
+    <Button
+      key={chip.command}
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={chip.disabled}
+      title={chip.hint}
+      aria-description={chip.hint}
+      data-hint={chip.hint}
+      className={cn(
+        "h-7 shrink-0 rounded-full border-border/80 bg-card/95 px-2.5 text-xs transition-all duration-200 ease-(--ease-gem) not-disabled:hover:-translate-y-0.5 not-disabled:hover:border-phase/55 not-disabled:hover:bg-phase-wash/55",
+        compactWrap && "w-full justify-between rounded-lg px-3",
+      )}
+      data-agent-confirm={
+        chip.command === "delete this"
+          ? "Deletes the selected items from the board"
+          : chip.command === "start over"
+            ? "Resets the board and starts over"
+            : chip.command === "hand off"
+              ? "Hands off this specification to build the app"
+              : undefined
+      }
+      onClick={() => {
+        if (chip.disabled) return;
+        if (chip.fill) {
+          box.setValue([commandToken(chip), " "]);
+          box.focus({ at: "end" });
+          return;
+        }
+        voice.run(chip.command);
+        box.clear();
+      }}
+    >
+      <span>{chip.label}</span>
+      {compactWrap && chip.hint ? <span className="text-micro text-muted-foreground">{chip.hint}</span> : null}
+    </Button>
+  );
+
   return (
     <form
       data-name={studio ? "studio-dock" : "board-dock"}
@@ -363,52 +422,29 @@ export function BoardDock({
     >
       {/* Below 390 px, while the harness works (Stop shows), the board chips give their row to the conversation. */}
       {!studio && !voice.pending && !(compact && stoppable) ? (
-        <fieldset
-          className="flex h-7 min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto empty:hidden"
-          aria-label="Suggestions"
-        >
-          {commands
-            .filter(
-              (c) =>
-                !typed ||
-                c.command.startsWith(typed) ||
-                c.label.toLowerCase().startsWith(typed) ||
-                c.keywords?.some((k) => k.startsWith(typed)),
-            )
-            .map((chip) => (
-              <Button
-                key={chip.command}
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={chip.disabled}
-                title={chip.hint}
-                aria-description={chip.hint}
-                data-hint={chip.hint}
-                className="h-7 shrink-0 rounded-full border-border/80 bg-card/95 px-3 text-xs transition-all duration-200 ease-(--ease-gem) not-disabled:hover:-translate-y-0.5 not-disabled:hover:border-phase/55 not-disabled:hover:bg-phase-wash/55"
-                data-agent-confirm={
-                  chip.command === "delete this"
-                    ? "Deletes the selected items from the board"
-                    : chip.command === "start over"
-                      ? "Resets the board and starts over"
-                      : chip.command === "hand off"
-                        ? "Hands off this specification to build the app"
-                        : undefined
+        <fieldset className="flex min-h-7 min-w-0 flex-wrap items-center gap-1.5 empty:hidden" aria-label="Suggestions">
+          {inlineCommands.map((chip) => renderChip(chip))}
+          {overflowCommands.length > 0 ? (
+            <Popover>
+              <PopoverTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 shrink-0 rounded-full border border-dashed border-border/80 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+                    aria-label={`More actions (${overflowCommands.length})`}
+                  />
                 }
-                onClick={() => {
-                  if (chip.disabled) return;
-                  if (chip.fill) {
-                    box.setValue([commandToken(chip), " "]);
-                    box.focus({ at: "end" });
-                    return;
-                  }
-                  voice.run(chip.command);
-                  box.clear();
-                }}
               >
-                {chip.label}
-              </Button>
-            ))}
+                More ({overflowCommands.length})
+              </PopoverTrigger>
+              <PopoverContent side="top" align="end" className="grid w-64 gap-1.5 p-2">
+                <p className="px-1 text-xs font-medium text-muted-foreground">Contextual actions</p>
+                {overflowCommands.map((chip) => renderChip(chip, true))}
+              </PopoverContent>
+            </Popover>
+          ) : null}
         </fieldset>
       ) : null}
       <div className="flex flex-wrap gap-1.5 empty:hidden">
