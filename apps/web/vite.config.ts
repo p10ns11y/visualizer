@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import path from "node:path";
 import type { AdapterFactory, HarnessCard, HarnessProbe, RunnerRoutes } from "@p10ns11y/runner";
 import tailwindcss from "@tailwindcss/vite";
@@ -22,11 +23,14 @@ type RunnerModule = {
     facts: { method: string; host?: string; origin?: string; fetchSite?: string; contentType?: string },
     port: number,
   ) => { ok: true } | { ok: false; status: number; reason: string };
+  createRunnerToken: () => string;
   createRunnerRoutes: (
     agents: Record<string, AdapterFactory>,
     log?: (entry: { level: "debug" | "info" | "warn"; msg: string }) => void,
     catalog?: {
       harnesses?: () => Promise<readonly HarnessCard[]>;
+      mcpToken?: string;
+      journeyMcpServers?: readonly McpServerSpec[];
       elyxOptions?: { workspaceRoot?: string; binary?: string };
       store?: { dataDir?: string; examplesPath?: string; appsPath?: string };
     },
@@ -37,6 +41,33 @@ type RunnerModule = {
   resolveElyxBinary: (workspaceRoot?: string) => string;
 };
 
+type McpServerSpec = {
+  name: string;
+  command: string;
+  args: readonly string[];
+  env: readonly { name: string; value: string }[];
+};
+
+/**
+ * [SPIKE][journey] The visualizer MCP server for the journey's SI session, bridged to this dev runner with a
+ * fresh token. Uses the built CLI (`pnpm --filter @p10ns11y/visualizer build`); without it, no MCP server.
+ */
+function journeyMcp(repoRoot: string, port: number, token: string): McpServerSpec[] {
+  const entry = path.resolve(repoRoot, "packages/cli/dist/bin.js");
+  if (!existsSync(entry)) return [];
+  return [
+    {
+      name: "visualizer",
+      command: process.execPath,
+      args: [entry, "start", "mcp"],
+      env: [
+        { name: "VISUALIZER_RUNNER_URL", value: `http://127.0.0.1:${port}` },
+        { name: "VISUALIZER_RUNNER_TOKEN", value: token },
+      ],
+    },
+  ];
+}
+
 function runnerDev() {
   return {
     name: "visualizer-runner",
@@ -46,6 +77,11 @@ function runnerDev() {
       const probe = runner.processProbe();
       const harnesses = runner.harnessCatalog(probe);
       const repoRoot = path.resolve(import.meta.dirname, "../..");
+      // A caller that starts this server (the journey proof) may hand in the bridge token so its own MCP
+      // process can reach the same runner; otherwise a fresh random one is made.
+      const given = process.env.VISUALIZER_RUNNER_TOKEN;
+      const mcpToken = given && given.length >= 32 ? given : runner.createRunnerToken();
+      const port = server.config.server.port ?? 4317;
       const routes = runner.createRunnerRoutes(
         {
           claude: () => new runner.AcpAdapter(runner.ACP_AGENTS.claude, repoRoot),
@@ -56,6 +92,8 @@ function runnerDev() {
         () => {},
         {
           harnesses,
+          mcpToken,
+          journeyMcpServers: journeyMcp(repoRoot, port, mcpToken),
           elyxOptions: { workspaceRoot: repoRoot, binary: runner.resolveElyxBinary(repoRoot) },
           store: {
             examplesPath: path.resolve(repoRoot, "apps/web/src/features/board/data/examples.json"),

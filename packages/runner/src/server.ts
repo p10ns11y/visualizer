@@ -59,6 +59,8 @@ import {
 } from "./store";
 import { createStageRoutes } from "./stage/routes";
 import { createJourneyRoutes } from "./journey/routes";
+import { journeySiFromEnv, type JourneySiChoice } from "./journey/si";
+import { ACP_AGENTS, type McpServer } from "./acp";
 import { createRunnerVoiceBackend, SpeakBody, TranscribeBody, type RunnerVoiceBackend } from "./voice";
 
 export type AdapterFactory = () => Adapter;
@@ -243,6 +245,10 @@ export type RunnerCatalog = {
   mcpToken?: string;
   folder?: FolderSessionOptions;
   elyxFor?: (root: string) => ElyxAdapter;
+  /** The journey's own SI harness. Defaults to `VISUALIZER_JOURNEY_SI` (claude unless CI) over ACP. */
+  journeySi?: JourneySiChoice;
+  /** MCP servers the journey's SI session starts with (the visualizer server, from the CLI or dev server). */
+  journeyMcpServers?: readonly McpServer[];
 };
 
 const IDLE_MS = 10 * 60 * 1000;
@@ -303,16 +309,16 @@ export function createRunnerRoutes(
   ensureStore(store);
   const runs = catalog.runs ?? { dataDir: store.dataDir, env: store.env, home: store.home };
   const mcpToken = catalog.mcpToken ?? createRunnerToken();
-  // [SPIKE][journey] One prompt to a running app. When an ACP harness is connected, each step briefs it
-  // through the same prompt path the dock uses; otherwise the local decision model and templates do the work.
+  // [SPIKE][journey] One prompt to a running app. The journey runs its own SI session over ACP (in the journey
+  // folder, with the visualizer MCP server); without one, the templates do the work and every surface says so.
+  const journeySi =
+    catalog.journeySi ?? journeySiFromEnv(store.env ?? process.env, ACP_AGENTS, catalog.journeyMcpServers ?? []);
   const journey = createJourneyRoutes({
     dataDir: () => store.dataDir ?? resolveDataDir(store.env ?? process.env, process.platform, store.home),
     runs,
     tieBreak,
-    si: {
-      agent: () => (runner && runner.session.status !== "failed" ? (runner.label ?? agent) : undefined),
-      send: (text) => post("/runner/prompt", { text }),
-    },
+    ...(journeySi.factory ? { si: journeySi.factory } : {}),
+    ...(journeySi.off ? { siOff: journeySi.off } : {}),
   });
   const proposals: AgentProposal[] = [];
   const coordinator = createActor(coordinatorMachine).start();

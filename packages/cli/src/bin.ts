@@ -122,6 +122,8 @@ export function createWebServer(root: string, port: number, cwd = repoRoot()) {
     {
       harnesses,
       mcpToken: token,
+      // The journey's own SI session gets the same visualizer MCP server, bridged to this runner.
+      journeyMcpServers: mcpServers,
       elyxOptions: {
         workspaceRoot: cwd,
         binary: resolveElyxBinary(cwd),

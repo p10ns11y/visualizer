@@ -17,11 +17,8 @@ export const DIMENSIONS: readonly DimensionDef[] = [
   {
     id: "present",
     label: "Present",
-    hint: "The live work: the running app, or the newest diagram while it builds.",
-    coordinates: [
-      { id: "live", label: "Live" },
-      { id: "owner", label: "Counter view" },
-    ],
+    hint: "The live work: the running app, or what SI is making while it builds.",
+    coordinates: [{ id: "live", label: "Live" }],
     key: "1",
   },
   {
@@ -37,9 +34,9 @@ export const DIMENSIONS: readonly DimensionDef[] = [
   {
     id: "future",
     label: "Futures",
-    hint: "Candidate designs you can switch to, and architectures not built yet.",
+    hint: "The looks SI proposed, and architectures not built yet.",
     coordinates: [
-      { id: "designs", label: "Designs" },
+      { id: "designs", label: "Looks" },
       { id: "architectures", label: "Architectures" },
     ],
     key: "3",
@@ -64,9 +61,9 @@ export const DIMENSIONS: readonly DimensionDef[] = [
   {
     id: "risk",
     label: "Risk",
-    hint: "Assumptions not yet confirmed, actions that wait for a person, and sandbox crossings.",
+    hint: "What SI assumed or flagged, what waits for a person, and sandbox crossings.",
     coordinates: [
-      { id: "unknowns", label: "Unknowns" },
+      { id: "unknowns", label: "Assumed and flagged" },
       { id: "guards", label: "Guards" },
     ],
     key: "6",

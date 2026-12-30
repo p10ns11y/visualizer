@@ -4,7 +4,8 @@
 // view and the running app never disagree.
 import type { JourneyPlan, JourneyUnknownId } from "./plan";
 
-export type DesignId = "counter" | "market" | "night";
+/** A design slot. The templates use counter, market and night; SI-made candidates use d1, d2 and d3. */
+export type DesignId = string;
 
 export type DesignCandidate = {
   id: DesignId;
@@ -79,8 +80,14 @@ export const DESIGNS: readonly DesignCandidate[] = [
   },
 ];
 
-export function designById(id: string): DesignCandidate | undefined {
-  return DESIGNS.find((d) => d.id === id);
+export function designById(id: string, designs: readonly DesignCandidate[] = DESIGNS): DesignCandidate | undefined {
+  return designs.find((d) => d.id === id);
+}
+
+/** SI may rename the states of the flow; the shape stays the app contract, so labels are all it changes. */
+export function withFlowLabels(flow: FlowGraph, labels: Readonly<Record<string, string>> | undefined): FlowGraph {
+  if (!labels) return flow;
+  return { ...flow, states: flow.states.map((s) => (labels[s.id] ? { ...s, label: labels[s.id] ?? s.label } : s)) };
 }
 
 /** Rule lane: the first pick follows the domain's mood. The person can switch at any time. */

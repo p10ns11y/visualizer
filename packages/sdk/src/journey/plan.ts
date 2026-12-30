@@ -125,7 +125,7 @@ export function itemNounOf(prompt: string, domain: string): string {
   return seedFor(domain)?.noun ?? "items";
 }
 
-function slugOf(name: string): string {
+export function slugOf(name: string): string {
   return (
     name
       .toLowerCase()
@@ -145,17 +145,18 @@ function itemsFor(domain: string, noun: string): JourneyItem[] {
   return rows.map(([name, price], i) => ({ id: `i${i + 1}`, name, price }));
 }
 
-export function planJourney(prompt: string): JourneyPlan {
-  const text = prompt.replace(/\s+/g, " ").trim();
-  const domain = domainOf(text);
-  const itemNoun = itemNounOf(text, domain);
-  const appName = `${titleCase(domain)} Orders`;
-  const typed = predictType(text);
-  const predictions = predictBoard(text, typed && confident(typed) ? (typed.choice as never) : undefined);
-  const hay = text.toLowerCase();
-  const slots = /\b(pickup|pick-up|collect|time|slot|delivery|appointment|book)\b/.test(hay);
-  const owner = /\b(sees?|dashboard|admin|owner|staff|today'?s|kitchen|manage)\b/.test(hay);
-  const auth = predictions.auth;
+type Assumed = { assumed: string; why: string };
+
+/**
+ * The open questions the app is built around. Their options are fixed (the app contract), so a person can
+ * always change one later; which value is assumed and why comes from SI or, as a fallback, the rules here.
+ */
+export function unknownsFor(
+  slots: boolean,
+  accounts: Assumed,
+  slot: Assumed = { assumed: "30", why: 'Rule: "pickup time" with no length given, so a common 30-minute slot.' },
+  hours: Assumed = { assumed: "8-17", why: "Rule: opening hours not given, so ordinary shop hours." },
+): JourneyUnknown[] {
   const unknowns: JourneyUnknown[] = [
     {
       id: "accounts",
@@ -164,10 +165,7 @@ export function planJourney(prompt: string): JourneyPlan {
         { value: "none", label: "Name only" },
         { value: "email", label: "Email" },
       ],
-      assumed: confident(auth) && auth.choice === "email" ? "email" : "none",
-      why: confident(auth)
-        ? `Decision model: "${auth.cue.join(", ")}" -> ${auth.choice}.`
-        : "Decision model: the prompt says nothing about accounts, so the work assumes the smallest choice.",
+      ...accounts,
       touches: ["public/app.js", "public/index.html", "server.mjs", "public/owner.html"],
     },
   ];
@@ -181,8 +179,7 @@ export function planJourney(prompt: string): JourneyPlan {
           { value: "30", label: "30 minutes" },
           { value: "60", label: "1 hour" },
         ],
-        assumed: "30",
-        why: 'Rule: "pickup time" with no length given, so a common 30-minute slot.',
+        ...slot,
         touches: ["server.mjs"],
       },
       {
@@ -192,12 +189,31 @@ export function planJourney(prompt: string): JourneyPlan {
           { value: "8-17", label: "08:00 to 17:00" },
           { value: "7-19", label: "07:00 to 19:00" },
         ],
-        assumed: "8-17",
-        why: "Rule: opening hours not given, so ordinary shop hours.",
+        ...hours,
         touches: ["server.mjs"],
       },
     );
   }
+  return unknowns;
+}
+
+export function planJourney(prompt: string): JourneyPlan {
+  const text = prompt.replace(/\s+/g, " ").trim();
+  const domain = domainOf(text);
+  const itemNoun = itemNounOf(text, domain);
+  const appName = `${titleCase(domain)} Orders`;
+  const typed = predictType(text);
+  const predictions = predictBoard(text, typed && confident(typed) ? (typed.choice as never) : undefined);
+  const hay = text.toLowerCase();
+  const slots = /\b(pickup|pick-up|collect|time|slot|delivery|appointment|book)\b/.test(hay);
+  const owner = /\b(sees?|dashboard|admin|owner|staff|today'?s|kitchen|manage)\b/.test(hay);
+  const auth = predictions.auth;
+  const unknowns = unknownsFor(slots, {
+    assumed: confident(auth) && auth.choice === "email" ? "email" : "none",
+    why: confident(auth)
+      ? `Decision model: "${auth.cue.join(", ")}" -> ${auth.choice}.`
+      : "Decision model: the prompt says nothing about accounts, so the work assumes the smallest choice.",
+  });
   return {
     prompt: text,
     appName,

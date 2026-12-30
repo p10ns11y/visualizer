@@ -105,10 +105,15 @@ describe("generateApp", () => {
     expect(changedFiles(before, night)).toEqual(["README.md", "public/styles.css"]);
   });
 
-  it("writes an app whose own tests pass under node --test, for both account answers", () => {
+  it("writes an app whose own tests pass under node --test, for every account and opening-hours answer", () => {
     const plan = planJourney(PROOF_PROMPT);
-    for (const accounts of ["none", "email"]) {
-      const root = writeApp(generateApp(plan, { accounts, slotMinutes: "15" }, must(designById("market"))));
+    // 7-19 once failed: the test clock sat at 07:00, so the first slot was inside the lead time (found by SI).
+    for (const [accounts, hours] of [
+      ["none", "8-17"],
+      ["email", "8-17"],
+      ["none", "7-19"],
+    ] as const) {
+      const root = writeApp(generateApp(plan, { accounts, hours, slotMinutes: "15" }, must(designById("market"))));
       const out = execFileSync(process.execPath, ["--test", "test/flow.test.mjs", "test/api.test.mjs"], {
         cwd: root,
         encoding: "utf8",
@@ -145,13 +150,23 @@ describe("journeySurface", () => {
       prompt: PROOF_PROMPT,
       phase: "building",
       steps: { ...emptySteps(), understand: "done", build: "running" },
-      answers: {},
       decisions: [],
       revisions: [],
       files: [],
       cost: { startedAt: 0, buildMs: 0, checkMs: 0, bytes: 0, lines: 0, siTokens: 0 },
       sandbox: { allowed: 0, blocked: 0 },
-      si: { pipe: "local", briefed: 0, simulated: true },
+      made: {},
+      risks: [],
+      writes: [],
+      attempt: 0,
+      si: {
+        pipe: "local",
+        simulated: true,
+        state: "off",
+        turns: [],
+        tokens: { input: 0, output: 0, total: 0 },
+        mcp: [],
+      },
     });
     expect(surface.nodes.filter((n) => n.component === "Step")).toHaveLength(8);
   });

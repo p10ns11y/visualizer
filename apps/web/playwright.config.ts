@@ -39,6 +39,8 @@ export default defineConfig({
       VISUALIZER_DATA_DIR: dataDir,
       // Never open a native folder dialog from a test run; Open folder uses its manual path field.
       VISUALIZER_FOLDER_PICKER: "manual",
+      // UI checks never start a real SI session: the journey uses its labelled template fallback here.
+      VISUALIZER_JOURNEY_SI: "off",
     },
   },
 });

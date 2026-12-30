@@ -1,12 +1,165 @@
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { JourneySnapshot } from "@p10ns11y/sdk";
-import { JourneySession, type JourneyFrame } from "./session";
+import { journeyActions, journeyStage, journeyStatus, type JourneySnapshot } from "@p10ns11y/sdk";
+import type { AcpUsage } from "../acp";
+import type { Sink } from "../adapter";
+import { JourneySession } from "./session";
+import type { JourneyAdapter, JourneyAgentFactory } from "./si";
 
-const PROMPT = "A bakery order web app: customers pick cakes, choose a pickup time, and the bakery sees today's orders";
+const PROMPT = "A sign-up sheet for the street's tool library: neighbours lend tools and see who has what";
 
-function until(session: JourneySession, ok: (s: JourneySnapshot) => boolean, ms = 20_000): Promise<JourneySnapshot> {
+const json = (v: unknown) => `\`\`\`json\n${JSON.stringify(v)}\n\`\`\``;
+
+const SERVER = (title: string) => `import { createServer } from "node:http";
+import { pathToFileURL } from "node:url";
+export function createApp() {
+  return createServer((req, res) => {
+    if (req.url === "/api/tools") { res.writeHead(200, { "content-type": "application/json" }); return res.end("[]"); }
+    res.writeHead(200, { "content-type": "text/html" });
+    res.end(${JSON.stringify(title)});
+  });
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const port = Number(process.env.PORT ?? 0);
+  createApp().listen(port, "127.0.0.1", () => console.log("running at http://127.0.0.1:" + port + "/"));
+}
+`;
+
+const TESTS = `import assert from "node:assert/strict";
+import test from "node:test";
+import { createApp } from "../server.mjs";
+const up = async () => { const s = createApp(); await new Promise((r) => s.listen(0, "127.0.0.1", r)); return s; };
+test("lists tools", async () => { const s = await up(); const r = await fetch("http://127.0.0.1:" + s.address().port + "/api/tools"); assert.equal(r.status, 200); s.close(); });
+test("serves the page", async () => { const s = await up(); const r = await fetch("http://127.0.0.1:" + s.address().port + "/"); assert.equal(r.status, 200); s.close(); });
+test("one plus one", () => assert.equal(1 + 1, 2));
+`;
+
+/** Stands in for an ACP harness: answers each journey turn and, on build turns, writes files like SI would. */
+class FakeSi implements JourneyAdapter {
+  readonly capabilities = { label: "Fake SI", modes: ["full"] as const };
+  readonly modes = ["default", "acceptEdits"];
+  readonly asked: string[] = [];
+  readonly setModes: string[] = [];
+  private sink: Sink = () => undefined;
+  constructor(
+    private readonly cwd: string,
+    private readonly onUsage: (u: AcpUsage) => void,
+  ) {}
+  async start(sink: Sink) {
+    this.sink = sink;
+  }
+  async setMode(mode: string) {
+    this.setModes.push(mode);
+    return true;
+  }
+  private write(name: string, body: string) {
+    mkdirSync(join(this.cwd, name, ".."), { recursive: true });
+    writeFileSync(join(this.cwd, name), body);
+  }
+  private say(text: string) {
+    this.sink({ type: "TEXT_MESSAGE_CONTENT", delta: text });
+  }
+  async prompt(text: string) {
+    this.asked.push(text);
+    this.onUsage({ inputTokens: 100, outputTokens: 20, totalTokens: 120 });
+    // A write outside the folder is asked for once, and must be refused.
+    if (text.includes("Stage 3, build"))
+      this.sink({ type: "APPROVAL_REQUEST", requestId: "p1", kind: "edit", title: "Write /etc/hosts" });
+    if (text.includes("Stage 1, understand"))
+      return this.say(
+        json({
+          appName: "Tool Shelf",
+          goal: "You want neighbours to lend tools and see who has what.",
+          plan: ["List the tools", "Borrow one", "See who has it"],
+          assumptions: [{ question: "Accounts?", assumed: "Name only", why: "Smallest choice." }],
+          risks: [{ title: "Tools may not come back", why: "No reminders." }],
+        }),
+      );
+    if (text.includes("sketch the architecture"))
+      return this.say(
+        json({
+          nodes: [
+            { id: "pages", label: "Pages", layer: "ui", files: ["public/index.html"] },
+            {
+              id: "api",
+              label: "Server",
+              layer: "runtime",
+              files: ["server.mjs", "test/app.test.mjs", "package.json"],
+            },
+            { id: "store", label: "Tools file", layer: "infra", files: ["data/tools.json"] },
+          ],
+          edges: [{ from: "pages", to: "api", label: "fetch" }],
+          futures: [
+            { title: "Now", adds: [], cost: "nothing", risk: "one file" },
+            { title: "Reminders", adds: ["mail"], cost: "a mail account", risk: "spam" },
+            { title: "Deposits", adds: ["payments"], cost: "a provider", risk: "money moves" },
+          ],
+          note: "One process keeps it simple.",
+        }),
+      );
+    if (text.includes("draw the main flow"))
+      return this.say(
+        json({
+          initial: "browsing",
+          states: [
+            { id: "browsing", label: "Tools", screen: "#list" },
+            { id: "borrowing", label: "Borrow", screen: "#borrow" },
+            { id: "done", label: "Borrowed", screen: "#done", final: true },
+          ],
+          edges: [
+            { from: "browsing", to: "borrowing", event: "PICK" },
+            { from: "borrowing", to: "done", event: "CONFIRM" },
+          ],
+          gaps: [],
+        }),
+      );
+    if (text.includes("propose three visual looks")) {
+      const look = (name: string) => ({
+        name,
+        mood: "Plain and calm for a street.",
+        tokens: {
+          bg: "oklch(0.97 0.02 85)",
+          surface: "oklch(0.99 0.01 85)",
+          ink: "oklch(0.25 0.02 60)",
+          muted: "oklch(0.5 0.03 60)",
+          accent: "oklch(0.45 0.12 45)",
+          accentInk: "oklch(0.98 0.01 85)",
+          line: "oklch(0.88 0.03 80)",
+          radius: 10,
+          font: "sans",
+          display: "serif",
+        },
+      });
+      return this.say(json({ designs: [look("Shed"), look("Garden"), look("Night")], pick: 0, why: "Warm." }));
+    }
+    if (text.includes("Stage 3, build")) {
+      // First write forgets the <h1>: the runner's check must send it back.
+      this.write(
+        "package.json",
+        JSON.stringify({ type: "module", scripts: { start: "node server.mjs", test: "node --test" } }),
+      );
+      this.write("server.mjs", SERVER("<p>Tool Shelf</p>"));
+      this.write("test/app.test.mjs", TESTS);
+      return this.say("Wrote the app.");
+    }
+    if (text.startsWith("The runner's check failed")) {
+      this.write("server.mjs", SERVER("<h1>Tool Shelf</h1>"));
+      return this.say("Added the heading.");
+    }
+    if (text.includes("asks for a change")) {
+      this.write("server.mjs", SERVER("<h1>Tool Shelf for Elm Street</h1>"));
+      return this.say("Renamed it.");
+    }
+    if (text.startsWith("Review"))
+      return this.say(json({ verdict: "concern", notes: [{ title: "No return date", why: "Borrowers forget." }] }));
+    return this.say("Tools go back on the shelf when returned.");
+  }
+  answer() {}
+  async stop() {}
+}
+
+function until(session: JourneySession, ok: (s: JourneySnapshot) => boolean, ms = 30_000): Promise<JourneySnapshot> {
   return new Promise((resolve, reject) => {
     if (ok(session.snap)) return resolve(session.snap);
     const timer = setTimeout(() => {
@@ -30,78 +183,88 @@ describe("JourneySession", () => {
     session = undefined;
   });
 
-  it("goes from one prompt to a running app, edits change the real app, and only the irreversible step waits", async () => {
+  it("goes from one prompt to a running app SI wrote, fixes what the check finds, and only finishing waits", async () => {
     const data = mkdtempSync(join(tmpdir(), "journey-"));
-    session = new JourneySession({ root: join(data, "journeys"), runs: { dataDir: data }, paceMs: 0 });
-    const frames: JourneyFrame[] = [];
-    session.subscribe((f) => frames.push(f));
+    let fake: FakeSi | undefined;
+    const factory: JourneyAgentFactory = (cwd, onUsage) => {
+      fake = new FakeSi(cwd, onUsage);
+      return { adapter: fake, label: "Fake SI", mcp: ["visualizer"] };
+    };
+    session = new JourneySession({ root: join(data, "journeys"), runs: { dataDir: data }, paceMs: 0, si: factory });
     void session.start(PROMPT);
 
-    // No person event between the prompt and a live app with an approval waiting.
     const live = await until(session, (s) => Boolean(s.approval));
-    expect(live.phase).toBe("awaitingShip");
-    expect(live.steps.run).toBe("done");
-    expect(live.check).toMatchObject({ ok: true, passed: 7, failed: 0 });
-    expect(live.decisions.filter((d) => d.lane === "human" && d.verdict !== "ask")).toHaveLength(0);
-    expect(live.decisions.filter((d) => d.verdict === "ask")).toHaveLength(1);
-    expect(live.approval?.title).toMatch(/Remove the 2 discarded design candidates/);
-    expect(live.sandbox.blocked).toBe(0);
-    expect(frames.some((f) => f.type === "STEP_STARTED")).toBe(true);
-    expect(frames.some((f) => f.type === "CUSTOM" && f.name === "a2ui_surface")).toBe(true);
+    expect(live.brief?.appName).toBe("Tool Shelf");
+    expect(live.flow?.states.map((s) => s.id)).toEqual(["browsing", "borrowing", "done"]);
+    expect(live.designs?.map((d) => d.id)).toEqual(["d1", "d2", "d3"]);
+    expect(Object.values(live.made).every((m) => m.by === "si")).toBe(true);
+    expect(live.made.app?.note).toMatch(/1 fix round/);
+    expect(live.check).toMatchObject({ ok: true, passed: 3, failed: 0 });
+    expect(live.si.tokens.total).toBeGreaterThan(0);
+    expect(live.si.simulated).toBe(false);
+    expect(live.decisions.some((d) => d.title.includes("/etc/hosts") && d.verdict === "reject")).toBe(true);
+    expect(fake?.setModes).toContain("acceptEdits");
+    expect(journeyStage(live)).toBe("run");
+    expect(
+      journeyActions(live)
+        .filter((a) => a.primary)
+        .map((a) => a.id),
+    ).toEqual(["finish"]);
+    expect(journeyStatus(live)).toMatch(/running/);
+    const page = await (await fetch(live.app?.url ?? "")).text();
+    expect(page).toBe("<h1>Tool Shelf</h1>");
 
-    // The app really runs: place an order through its API.
-    const url = live.app?.url ?? "";
-    const catalog = (await (await fetch(`${url}api/catalog`)).json()) as { slots: { time: string }[] };
-    expect(catalog.slots.length).toBeGreaterThan(1);
-    const placed = await fetch(`${url}api/orders`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Ada", slot: catalog.slots[0]?.time, lines: [{ id: "i1", qty: 1 }] }),
-    });
-    expect(placed.status).toBe(201);
+    // SI's review lands later, beside the work.
+    await until(session, (s) => s.risks.some((r) => r.title === "No return date"));
 
-    // A person's answer rewrites the touched files, reruns the tests and relaunches on the same address.
-    const answered = await session.answer("accounts", "email");
-    expect(answered).toEqual({ ok: true });
-    const after = session.snap;
-    expect(after.revisions).toHaveLength(2);
-    expect(after.revisions[1]?.changed).toEqual(expect.arrayContaining(["server.mjs", "public/flow.js"]));
-    expect(after.app?.url).toBe(url);
-    expect(after.app?.restarts).toBe(1);
-    const refused = await fetch(`${url}api/orders`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Ada", slot: catalog.slots[1]?.time, lines: [{ id: "i1", qty: 1 }] }),
-    });
-    expect(refused.status).toBe(400);
-    const today = (await (await fetch(`${url}api/orders`)).json()) as { orders: unknown[] };
-    expect(today.orders).toHaveLength(1);
+    // A change: SI edits, the runner checks and restarts on the same address.
+    const before = session.snap.app;
+    expect(await session.act("change", "Name it for Elm Street")).toEqual({ ok: true });
+    expect(session.snap.app?.url).toBe(before?.url);
+    expect(await (await fetch(session.snap.app?.url ?? "")).text()).toMatch(/Elm Street/);
+    expect(session.snap.revisions.at(-1)?.changed).toEqual(["server.mjs"]);
+    expect(session.snap.app?.restarts).toBe((before?.restarts ?? 0) + 1);
 
-    // Switching design is a real CSS rewrite.
-    expect((await session.design("night")).ok).toBe(true);
-    expect(readFileSync(join(session.appRoot, "public/styles.css"), "utf8")).toMatch(/Night bake/);
-    expect(session.snap.approval?.title).toMatch(/Remove the 2/);
+    const asked = await session.act("ask", "What happens when a tool comes back?");
+    expect(asked).toMatchObject({ ok: true, reply: expect.stringMatching(/shelf/) });
 
-    // The irreversible step: removing candidates and committing waits for the person, then happens.
-    expect(existsSync(join(session.appRoot, "candidates/counter/styles.css"))).toBe(true);
-    const done = await session.approve(session.snap.approval?.requestId ?? "", true);
-    expect(done).toEqual({ ok: true });
+    expect(await session.act("finish", undefined)).toEqual({ ok: true });
     expect(session.snap.phase).toBe("shipped");
     expect(session.snap.shipped?.commit).toMatch(/^[0-9a-f]{7,}$/);
-    expect(existsSync(join(session.appRoot, "candidates/counter"))).toBe(false);
-    expect(existsSync(join(session.appRoot, "candidates/night/styles.css"))).toBe(true);
-    expect(session.snap.decisions.filter((d) => d.lane === "human" && d.verdict === "allow")).toHaveLength(3);
-    expect(existsSync(join(data, "runs", `journey-${session.id}`, "receipt.json"))).toBe(true);
-    expect(readFileSync(join(session.appRoot, "docs/decisions.md"), "utf8")).toMatch(/\| rule \|/);
+    expect(existsSync(join(data, "runs", `journey-${session.id}`, "si.json"))).toBe(true);
+    expect(readFileSync(join(data, "runs", `journey-${session.id}`, "brief.json"), "utf8")).toMatch(/Tool Shelf/);
   }, 60_000);
 
-  it("refuses an answer that is not an option and never writes outside its folder", async () => {
+  it("stops and says why when there is no SI, and makes nothing", async () => {
     const data = mkdtempSync(join(tmpdir(), "journey-"));
-    session = new JourneySession({ root: join(data, "journeys"), paceMs: 0, runs: { dataDir: data } });
-    void session.start(PROMPT);
-    await until(session, (s) => Boolean(s.approval));
-    expect(await session.answer("accounts", "facebook")).toMatchObject({ ok: false });
-    expect(session.read("../../../etc/passwd")).toBeUndefined();
-    expect(session.snap.sandbox.blocked).toBeGreaterThan(0);
-  }, 30_000);
+    session = new JourneySession({ root: join(data, "journeys"), paceMs: 0, siOff: "VISUALIZER_JOURNEY_SI=off" });
+    await session.start(PROMPT);
+    expect(session.snap.phase).toBe("failed");
+    expect(session.snap.error).toMatch(/SI is off \(VISUALIZER_JOURNEY_SI=off\)/);
+    expect(session.snap.brief).toBeUndefined();
+    expect(session.snap.files).toEqual([]);
+    expect(journeyStatus(session.snap)).toMatch(/^Stopped: SI is off/);
+    expect(journeyActions(session.snap)[0]).toMatchObject({ id: "retry", primary: true });
+  });
+
+  it("stops and says why when the harness cannot start a session", async () => {
+    const data = mkdtempSync(join(tmpdir(), "journey-"));
+    const factory: JourneyAgentFactory = () => ({
+      adapter: {
+        capabilities: { label: "Broken", modes: ["full"] },
+        start: async () => {
+          throw new Error("Authentication required");
+        },
+        prompt: async () => undefined,
+        answer: () => undefined,
+        stop: async () => undefined,
+      },
+      label: "Broken",
+      mcp: [],
+    });
+    session = new JourneySession({ root: join(data, "journeys"), paceMs: 0, si: factory });
+    await session.start(PROMPT);
+    expect(session.snap.error).toBe("SI could not connect: Authentication required");
+    expect(session.snap.si.state).toBe("unavailable");
+  });
 });

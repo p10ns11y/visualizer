@@ -7,6 +7,7 @@ import {
   architectureMermaid,
   flowGraph,
   flowMermaid,
+  type Architecture,
   type DesignCandidate,
   type FlowGraph,
 } from "./designs";
@@ -617,8 +618,9 @@ import test from "node:test";
 import { CONFIG, createApp, slotsFor } from "../server.mjs";
 
 async function withServer(run) {
-  // A fixed morning, so every slot is ahead and the test gives the same answer at any hour.
-  const server = createApp({ dataFile: join(mkdtempSync(join(tmpdir(), "orders-")), "orders.json"), now: () => new Date(2026, 0, 5, 7, 0) });
+  // A fixed early morning, before any opening hour the app allows (07:00 at the earliest) plus the lead time,
+  // so every slot is ahead and the test gives the same answer at any hour.
+  const server = createApp({ dataFile: join(mkdtempSync(join(tmpdir(), "orders-")), "orders.json"), now: () => new Date(2026, 0, 5, 5, 0) });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = \`http://127.0.0.1:\${server.address().port}\`;
   try {
@@ -688,10 +690,16 @@ See \`docs/architecture.md\`, \`docs/flow.md\` and \`docs/decisions.md\`.
 }
 
 /** Every file of the app. `docs/decisions.md` is written by the runner, which owns the decision log. */
-export function generateApp(plan: JourneyPlan, answers: JourneyAnswers, design: DesignCandidate): AppFiles {
+export function generateApp(
+  plan: JourneyPlan,
+  answers: JourneyAnswers,
+  design: DesignCandidate,
+  /** SI's architecture and flow labels, when it made them; the docs and flow.js then show SI's version. */
+  made: { architecture?: Architecture; flow?: FlowGraph } = {},
+): AppFiles {
   const config = appConfig(plan, answers);
-  const flow = flowGraph(plan, config.accounts);
-  const arch = architecture(plan);
+  const flow = made.flow ?? flowGraph(plan, config.accounts);
+  const arch = made.architecture ?? architecture(plan);
   const files: AppFiles = {
     "package.json": `${JSON.stringify(
       {
