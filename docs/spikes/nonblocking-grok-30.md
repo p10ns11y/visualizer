@@ -42,15 +42,15 @@ All 18 canary WebMCP tools stay registered, plus `board_stage_layout`. `board_ha
 
 Measured on this branch against main (`main-stress.json`):
 
-| Measure | Main | This spike |
-| --- | --- | --- |
-| CLS total | 0.1182 | 0.0003 |
-| Worst CLS stage | composing via MCP, 0.1169 | boot, 0.0003 |
-| Interactive overlaps | 36 | 0 |
-| WebMCP tools | 18 listed, plus later `board_stage_layout` | 19, including `board_stage_layout` |
-| Pick type → board dock | sequential cards | 261 ms |
-| Confirm header/dock shift | dock chip grew the dock | 0 px |
-| Sheet Design / System | main median 32 ms on in-board ops | 115 ms / 150 ms including the click |
+| Measure                   | Main                                       | This spike                          |
+| ------------------------- | ------------------------------------------ | ----------------------------------- |
+| CLS total                 | 0.1182                                     | 0.0003                              |
+| Worst CLS stage           | composing via MCP, 0.1169                  | boot, 0.0003                        |
+| Interactive overlaps      | 36                                         | 0                                   |
+| WebMCP tools              | 18 listed, plus later `board_stage_layout` | 19, including `board_stage_layout`  |
+| Pick type → board dock    | sequential cards                           | 261 ms                              |
+| Confirm header/dock shift | dock chip grew the dock                    | 0 px                                |
+| Sheet Design / System     | main median 32 ms on in-board ops          | 115 ms / 150 ms including the click |
 
 The person no longer waits on who / hold / reach when the prompt already implies them. Auth stays open when the type still needs an account decision.
 
@@ -72,16 +72,16 @@ The person no longer waits on who / hold / reach when the prompt already implies
 
 ### 4. Invariants and where each is enforced
 
-| Invariant | Enforcement |
-| --- | --- |
-| High-confidence predictions fill empty question cards and never overwrite existing answers | `applyPredictions` in `packages/sdk/src/predict.ts`; `predict.test.ts` |
-| Auth and other gap cards stay open until the person decides | `unknownQuestionIds`; composing sidebar renders `activeGaps` |
-| Live header/dock boxes match measured heights at the named viewports | CSS `--shell-header-h` / `--shell-dock-h` in `apps/web/src/index.css`; `css-fit.ts`; regenerated `stage-layout.json` |
-| Fit still holds if a table row is missing | `cssFitHolds`; `css-fit.test.ts` |
-| Confirm does not shift header or dock | Overlay confirm; dock chip removed; `html[data-confirm-open]` hides chrome in place |
-| Confirm controls do not overlap Agent or dock controls | Same confirm CSS, including the mobile companion and header |
-| All canary board tools stay registered, including `board_stage_layout` | `boardTools`; `webmcp-consent.test.ts` |
-| Consequential ops need the person | `consequentialHint` and `needsConfirm`; agent confirm returns false when the person says no |
+| Invariant                                                                                  | Enforcement                                                                                                          |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| High-confidence predictions fill empty question cards and never overwrite existing answers | `applyPredictions` in `packages/sdk/src/predict.ts`; `predict.test.ts`                                               |
+| Auth and other gap cards stay open until the person decides                                | `unknownQuestionIds`; composing sidebar renders `activeGaps`                                                         |
+| Live header/dock boxes match measured heights at the named viewports                       | CSS `--shell-header-h` / `--shell-dock-h` in `apps/web/src/index.css`; `css-fit.ts`; regenerated `stage-layout.json` |
+| Fit still holds if a table row is missing                                                  | `cssFitHolds`; `css-fit.test.ts`                                                                                     |
+| Confirm does not shift header or dock                                                      | Overlay confirm; dock chip removed; `html[data-confirm-open]` hides chrome in place                                  |
+| Confirm controls do not overlap Agent or dock controls                                     | Same confirm CSS, including the mobile companion and header                                                          |
+| All canary board tools stay registered, including `board_stage_layout`                     | `boardTools`; `webmcp-consent.test.ts`                                                                               |
+| Consequential ops need the person                                                          | `consequentialHint` and `needsConfirm`; agent confirm returns false when the person says no                          |
 
 ## Screenshots
 
