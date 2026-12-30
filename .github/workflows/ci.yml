@@ -163,6 +163,10 @@ jobs:
       - if: (steps.scope.outputs.run_ui == 'true' || steps.scope.outputs.run_e2e == 'true') && steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @p10ns11y/web exec playwright install --with-deps chromium
       - if: steps.scope.outputs.run_ui == 'true'
+        run: pnpm check:css-fit
+        env:
+          TZ: UTC
+      - if: steps.scope.outputs.run_ui == 'true'
         run: pnpm check:ui
         env:
           TZ: UTC

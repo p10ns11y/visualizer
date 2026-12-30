@@ -2,7 +2,7 @@ import type { ArchifyLiteSpec } from "./archify-lite";
 import type { AppType, QuestionId } from "./catalog";
 import type { FolderSource } from "./folder-source";
 
-export type Actor = "human" | "agent";
+export type Actor = "human" | "agent" | "predicted";
 
 export type Flow = "composing" | "reviewing" | "handedOff";
 

@@ -113,7 +113,7 @@ describe("mobile continues a flow started elsewhere", () => {
     render(<App />);
     expect(document.documentElement.dataset.role).toBe("mobile");
     await user.click(await screen.findByRole("button", { name: "Questions" }));
-    expect(screen.getByText("What will it hold?")).toBeTruthy();
+    expect(await screen.findByText("What will it hold?")).toBeTruthy();
     await user.type(screen.getByRole("textbox", { name: "Tell the board" }), "add note shorter checkout{Enter}");
     await waitFor(() => expect(screen.getByText(/Note added to App: shorter checkout\./)).toBeTruthy());
     const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;

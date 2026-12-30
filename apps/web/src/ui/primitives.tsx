@@ -4,7 +4,7 @@ import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } fro
 import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 
-export type By = "human" | "agent";
+export type By = "human" | "agent" | "predicted";
 export { Radio };
 
 export const ChoiceGroup = ({

@@ -145,7 +145,7 @@ describe("handoff", () => {
     visualizer.answer("reach", "page");
     const asked = handoffOf(visualizer.getState());
     expect(asked.open).toEqual([]);
-    expect(asked.handoff.decisions).toEqual([{ card: "auth", choice: "later", by: "human", seq: 1 }]);
+    expect(asked.handoff.decisions).toEqual([{ card: "auth", choice: "later", by: "predicted", seq: 1 }]);
   });
 
   it("does not call fetch while exporting", () => {

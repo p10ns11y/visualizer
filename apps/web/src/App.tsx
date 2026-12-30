@@ -47,6 +47,10 @@ function AppContent() {
   const phase = startPhase(board.state);
   const active = activeFeature(features, ctx);
 
+  if (board.storeHydrated === false && !board.state.type) {
+    return <div className="shell-frame bg-background text-foreground" data-hydrating="true" />;
+  }
+
   return (
     <>
       <AppShell

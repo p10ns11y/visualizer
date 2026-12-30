@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -37,4 +38,19 @@ if (!dock || dock.y !== 642 || dock.h !== 98) {
   process.exit(1);
 }
 
-console.log("css fit fallback: grid, reserved boxes, container queries, and measured chrome hold without the table");
+const port = process.env.UI_PORT || "4328";
+const result = spawnSync(
+  "pnpm",
+  ["--filter", "@p10ns11y/web", "exec", "playwright", "test", "ui-check/css-fit.spec.ts"],
+  {
+    cwd: root,
+    stdio: "inherit",
+    env: { ...process.env, UI_PORT: port, TZ: "UTC" },
+  },
+);
+if (result.status !== 0) {
+  console.error("css fit geometry failed in the browser");
+  process.exit(result.status ?? 1);
+}
+
+console.log("css fit fallback: browser geometry holds for missing and suboptimal rows");

@@ -1891,10 +1891,35 @@
   .shell-board:has(.shell-stage-slot) {
     grid-template-rows: minmax(0, 1fr) auto auto;
   }
+  .shell-board:has(.shell-stage-slot[data-stage-place="left"]) {
+    grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+  .shell-board:has(.shell-stage-slot[data-stage-place="left"]) > :first-child {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .shell-board:has(.shell-stage-slot[data-stage-place="left"]) > [data-name="board-dock"] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
   .shell-stage-slot {
-    min-height: 2.5rem;
+    min-height: 0;
     min-width: 0;
-    overflow: auto;
+    overflow: hidden;
+  }
+  .shell-stage-slot[data-stage-place="left"] {
+    grid-column: 1;
+    grid-row: 1;
+    display: flex;
+    min-height: 0;
+  }
+  .shell-stage-slot[data-stage-place="bottom"] {
+    max-height: 40%;
+  }
+  [data-overflow-clip] {
+    visibility: hidden;
+    pointer-events: none;
   }
   [data-name="board-dock"]:has([aria-label="Suggestions"]) {
     min-height: var(--shell-dock-h);
@@ -2359,6 +2384,11 @@
 }
 
 @layer utilities {
+  [data-overflow-clip] {
+    visibility: hidden;
+    pointer-events: none;
+    transition: none;
+  }
   @media (prefers-reduced-motion: reduce) {
     :root:root *,
     :root:root *::before,

@@ -19,9 +19,9 @@ export const SnapshotSchema = z.object({
   attachments: z.array(z.object({ name: z.string(), type: z.string(), size: z.number(), lost: z.boolean() })).max(10),
   type: z.enum(APP_TYPES).optional(),
   answers: z.object({
-    who: z.object({ choice: z.string(), by: z.enum(["human", "agent"]) }).optional(),
-    hold: z.object({ choice: z.string(), by: z.enum(["human", "agent"]) }).optional(),
-    reach: z.object({ choice: z.string(), by: z.enum(["human", "agent"]) }).optional(),
+    who: z.object({ choice: z.string(), by: z.enum(["human", "agent", "predicted"]) }).optional(),
+    hold: z.object({ choice: z.string(), by: z.enum(["human", "agent", "predicted"]) }).optional(),
+    reach: z.object({ choice: z.string(), by: z.enum(["human", "agent", "predicted"]) }).optional(),
   }),
   words: z.object({
     who: z.string().optional(),
@@ -33,7 +33,7 @@ export const SnapshotSchema = z.object({
       card: z.string(),
       choice: z.string(),
       note: z.string().optional(),
-      by: z.enum(["human", "agent"]),
+      by: z.enum(["human", "agent", "predicted"]),
       seq: z.number(),
     }),
   ),

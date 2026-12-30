@@ -29,6 +29,10 @@ export function setWorkspaceStoreNetworkForTests(enabled: boolean): void {
   allowNetwork = enabled;
 }
 
+export function workspaceNetworkEnabled(): boolean {
+  return allowNetwork;
+}
+
 async function request(path: string, init?: RequestInit): Promise<Response | undefined> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);

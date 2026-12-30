@@ -27,6 +27,7 @@ export {
   applyModel,
   applyPick,
   applyPredicted,
+  acceptPredicted,
   applyPrompt,
   applySetItems,
   applySheet,

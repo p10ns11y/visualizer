@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { applyPick } from "./apply";
+import { acceptPredicted, applyPick } from "./apply";
 import { applyOp, needsConfirm, parseOp } from "./ops";
 import { openIds } from "./phase";
 import { predictionsOf, unknownsOf } from "./predict";
@@ -8,7 +8,7 @@ import { emptySnapshot } from "./types";
 describe("predicted defaults", () => {
   it("prefills answers after a human pick so the person can override them", () => {
     const picked = applyPick(emptySnapshot(), "website", "human").state;
-    expect(picked.answers.who?.choice).toBe("public");
+    expect(picked.answers.who).toEqual({ choice: "public", by: "predicted" });
     expect(picked.predicted).toEqual(expect.arrayContaining(["who", "hold", "reach"]));
     expect(openIds(picked)).toEqual([]);
   });
@@ -37,7 +37,14 @@ describe("predicted defaults", () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     const next = applyOp(picked, parsed.call, "human").state;
-    expect(next.answers.who?.choice).toBe("users");
+    expect(next.answers.who).toEqual({ choice: "users", by: "human" });
     expect(next.predicted?.includes("who")).toBe(false);
+  });
+
+  it("promotes predicted answers to human when the person accepts them", () => {
+    const picked = applyPick(emptySnapshot(), "website", "human").state;
+    const accepted = acceptPredicted(picked);
+    expect(accepted.answers.who).toEqual({ choice: "public", by: "human" });
+    expect(accepted.predicted).toBeUndefined();
   });
 });

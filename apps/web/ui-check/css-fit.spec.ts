@@ -167,36 +167,38 @@ function expectUnshifted(
   }
 }
 
-for (const viewport of VIEWPORTS) {
-  test(`css fit holds at ${viewport.width} with a missing table hint`, async ({ page, request }) => {
-    await reset(page, request);
-    await page.addInitScript(() => {
-      document.documentElement.dataset.stageLayout = "missing";
+for (const hint of ["missing", "suboptimal"] as const) {
+  for (const viewport of VIEWPORTS) {
+    test(`css fit holds at ${viewport.width} with a ${hint} table hint`, async ({ page, request }) => {
+      await reset(page, request);
+      await page.addInitScript((value) => {
+        document.documentElement.dataset.stageLayout = value;
+      }, hint);
+      await page.setViewportSize(viewport);
+      await page.goto("/");
+      await pickWebsite(page);
+      await page.evaluate((value) => {
+        document.documentElement.dataset.stageLayout = value;
+      }, hint);
+      await assertFit(page, "composing");
+
+      const chips = page.getByRole("group", { name: "Suggestions" });
+      const review = chips.getByRole("button", { name: "Review", exact: true });
+      if (await review.isVisible()) await review.click();
+      await assertFit(page, "reviewing");
+
+      await openAgent(page);
+      await assertFit(page, "agent");
+
+      const handOff = chips.getByRole("button", { name: "Hand off", exact: true });
+      await expect(handOff).toBeEnabled();
+      const before = await chromeBoxes(page);
+      await handOff.click();
+      await expect(page.getByRole("alertdialog")).toBeVisible();
+      expectUnshifted(before, await chromeBoxes(page), "confirm");
+      await assertFit(page, "confirm");
+      await page.getByRole("button", { name: "No", exact: true }).click();
+      await expect(page.getByRole("alertdialog")).toHaveCount(0);
     });
-    await page.setViewportSize(viewport);
-    await page.goto("/");
-    await pickWebsite(page);
-    await page.evaluate(() => {
-      document.documentElement.dataset.stageLayout = "missing";
-    });
-    await assertFit(page, "composing");
-
-    const chips = page.getByRole("group", { name: "Suggestions" });
-    const review = chips.getByRole("button", { name: "Review", exact: true });
-    if (await review.isVisible()) await review.click();
-    await assertFit(page, "reviewing");
-
-    await openAgent(page);
-    await assertFit(page, "agent");
-
-    const handOff = chips.getByRole("button", { name: "Hand off", exact: true });
-    await expect(handOff).toBeEnabled();
-    const before = await chromeBoxes(page);
-    await handOff.click();
-    await expect(page.getByRole("alertdialog")).toBeVisible();
-    expectUnshifted(before, await chromeBoxes(page), "confirm");
-    await assertFit(page, "confirm");
-    await page.getByRole("button", { name: "No", exact: true }).click();
-    await expect(page.getByRole("alertdialog")).toHaveCount(0);
-  });
+  }
 }

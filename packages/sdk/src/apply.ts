@@ -117,11 +117,11 @@ export function applyPredicted(state: Snapshot): ApplyResult {
   for (const prediction of pending) {
     if (next.suggestions[prediction.card]) continue;
     if (prediction.card === "who" || prediction.card === "hold" || prediction.card === "reach") {
-      const answered = applyAnswer(next, prediction.card, prediction.choice, "human");
+      const answered = applyAnswer(next, prediction.card, prediction.choice, "predicted");
       if (answered.error) return answered;
       next = answered.state;
     } else {
-      const decided = applyDecide(next, prediction.card, prediction.choice, "human");
+      const decided = applyDecide(next, prediction.card, prediction.choice, "predicted");
       if (decided.error) return decided;
       next = decided.state;
     }
@@ -133,6 +133,21 @@ export function applyPredicted(state: Snapshot): ApplyResult {
     ]),
   ];
   return { state: predicted.length ? { ...next, predicted } : next };
+}
+
+export function acceptPredicted(state: Snapshot): Snapshot {
+  if (!state.predicted?.length) return state;
+  const answers = { ...state.answers };
+  for (const id of state.predicted) {
+    const current = answers[id as keyof typeof answers];
+    if (current?.by === "predicted") answers[id as keyof typeof answers] = { ...current, by: "human" };
+  }
+  const decisions = state.decisions.map((decision) =>
+    state.predicted?.includes(decision.card) && decision.by === "predicted"
+      ? { ...decision, by: "human" as const }
+      : decision,
+  );
+  return kept(state, { ...state, answers, decisions, predicted: undefined });
 }
 
 export function applyUnpick(state: Snapshot): ApplyResult {
@@ -179,7 +194,7 @@ export function applyAnswer(state: Snapshot, id: string, choice: string, by: Act
       ...state,
       suggestions,
       answers: { ...state.answers, [parsed.value.id]: { choice: parsed.value.choice, by } },
-      predicted: dropPredicted(state, parsed.value.id),
+      predicted: by === "predicted" ? state.predicted : dropPredicted(state, parsed.value.id),
     }),
   };
 }
@@ -214,7 +229,7 @@ export function applyDecide(state: Snapshot, card: string, choice: string, by: A
       seq,
       suggestions,
       decisions: [...decisions, { card, choice, by, seq }],
-      predicted: dropPredicted(state, card),
+      predicted: by === "predicted" ? state.predicted : dropPredicted(state, card),
     }),
   };
 }

@@ -10,7 +10,7 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
-import { useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { useWholeLines } from "@/lib/whole-lines";
 import {
   Button,
@@ -38,6 +38,7 @@ const labelFor = (card: string, choice: string) =>
 const Choices = (p: {
   label: string;
   value: string | null;
+  predicted?: boolean;
   options: { value: string; label: string }[];
   cols?: boolean;
   onChange: (v: string, by: By) => void;
@@ -49,12 +50,55 @@ const Choices = (p: {
     className={p.cols ? "grid-cols-2" : undefined}
   >
     {p.options.map((o) => (
-      <ChoiceItem key={o.value} value={o.value}>
+      <ChoiceItem
+        key={o.value}
+        value={o.value}
+        onClick={() => {
+          if (p.predicted && p.value === o.value) p.onChange(o.value, "human");
+        }}
+      >
         {o.label}
       </ChoiceItem>
     ))}
   </ChoiceGroup>
 );
+
+const CLIP_CONTROLS = 'button, a[href], textarea, input, select, [role="button"], [role="radio"]';
+
+function useClipOverflow(ref: { current: HTMLElement | null }, deps: readonly unknown[]) {
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const apply = () => {
+      const port = el.getBoundingClientRect();
+      for (const node of Array.from(el.querySelectorAll<HTMLElement>(CLIP_CONTROLS))) {
+        const box = node.getBoundingClientRect();
+        const tiny = box.width < 2 || box.height < 2;
+        const fully =
+          tiny ||
+          (box.top >= port.top - 1 &&
+            box.bottom <= port.bottom + 1 &&
+            box.left >= port.left - 1 &&
+            box.right <= port.right + 1);
+        node.toggleAttribute("data-overflow-clip", !fully);
+        // Button `transition-all` otherwise keeps visibility:visible for 150ms after the clip.
+        node.style.transition = fully ? "" : "none";
+        node.style.visibility = fully ? "" : "hidden";
+        node.style.pointerEvents = fully ? "" : "none";
+      }
+    };
+    apply();
+    const resize = new ResizeObserver(apply);
+    resize.observe(el);
+    el.addEventListener("scroll", apply, { passive: true });
+    window.addEventListener("resize", apply);
+    return () => {
+      resize.disconnect();
+      el.removeEventListener("scroll", apply);
+      window.removeEventListener("resize", apply);
+    };
+  }, deps);
+}
 
 const Words = (p: { value: string; onChange: (t: string) => void; onDone: (t: string) => void }) => (
   <Field>
@@ -167,6 +211,7 @@ export function QuestionsSidebar({
   // A line cut by the scroll edge or the icon footer shows whole or not at all (INV-023).
   const scroller = useRef<HTMLDivElement>(null);
   useWholeLines(scroller, [state.flow, qId, card, open.length, exported?.json]);
+  useClipOverflow(scroller, [state.flow, qId, card, open.length, exported?.json, state.predicted]);
   const iconBtns: [boolean, string, typeof XIcon, () => void, Record<string, string>?][] = [
     [Boolean(pending && card), "Dismiss", XIcon, () => card && commit(S.applyDismiss(state, card))],
     [
@@ -248,6 +293,7 @@ export function QuestionsSidebar({
             <Choices
               label={q.prompt}
               value={state.answers[q.id]?.choice ?? null}
+              predicted={state.answers[q.id]?.by === "predicted"}
               options={q.options}
               onChange={(v, by) => commit(S.applyAnswer(state, q.id, v, by))}
             />
@@ -268,6 +314,7 @@ export function QuestionsSidebar({
                   cols
                   label={S.QUESTIONS[id].prompt}
                   value={state.answers[id]?.choice ?? null}
+                  predicted={state.answers[id]?.by === "predicted"}
                   options={S.QUESTIONS[id].options}
                   onChange={(c, by) => commit(S.applyAnswer(state, id, c, by))}
                 />
@@ -280,6 +327,7 @@ export function QuestionsSidebar({
                   cols
                   label={g.prompt}
                   value={decisionOf(g.id)}
+                  predicted={state.decisions.find((d) => d.card === g.id)?.by === "predicted"}
                   options={g.options}
                   onChange={(c, by) => commit(S.applyDecide(state, g.id, c, by))}
                 />
@@ -311,6 +359,7 @@ export function QuestionsSidebar({
                 <Choices
                   label={g.prompt}
                   value={decisionOf(g.id)}
+                  predicted={state.decisions.find((d) => d.card === g.id)?.by === "predicted"}
                   options={g.options}
                   onChange={(v, by) => commit(S.applyDecide(state, g.id, v, by))}
                 />
@@ -403,7 +452,7 @@ export function QuestionsSidebar({
         ) : null}
       </div>
       <Separator />
-      <div className="flex flex-wrap items-center justify-end gap-2 p-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 p-3">
         {iconBtns.map(([show, label, Icon, onClick, extra]) =>
           show ? (
             <Button
@@ -452,7 +501,7 @@ export function QuestionsSidebar({
           <Button
             variant="outline"
             {...lcv("review", "composing", "reviewing")}
-            onClick={() => commit(S.applyFlow(S.applyPredicted(state).state, "REVIEW"))}
+            onClick={() => commit(S.applyFlow(S.acceptPredicted(S.applyPredicted(state).state), "REVIEW"))}
           >
             Review
           </Button>
