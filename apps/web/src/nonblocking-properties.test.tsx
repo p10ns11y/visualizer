@@ -1,11 +1,20 @@
 import { applyPick, applyPrompt, emptySnapshot } from "@p10ns11y/sdk";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vite-plus/test";
+import { afterEach, describe, expect, it, vi } from "vite-plus/test";
+import { BoardCommandMenu } from "./features/board/BoardCommandMenu";
 import { BoardDock } from "./features/board/BoardDock";
+import { BoardView } from "./features/board/BoardView";
 import { QuestionsSidebar } from "./features/board/QuestionsSidebar";
 import { makeBoard } from "./features/board/test-board";
+import { getRoleOverride, setRoleOverride, useDeviceRole } from "./lib/media";
 import { OverlayHost } from "./ui";
+
+vi.mock("./features/board/CanvasPane", () => ({ CanvasPane: () => <div data-testid="canvas" /> }));
+
+afterEach(() => {
+  setRoleOverride("auto");
+});
 
 describe("non-blocking flow & stability properties (bugs as properties)", () => {
   it("property: updating board state/status while agentAsk is pending never re-spawns confirm dialogs and marks shell inert", async () => {
@@ -116,5 +125,80 @@ describe("non-blocking flow & stability properties (bugs as properties)", () => 
     expect(current.answers.hold?.choice).toBe("records");
     expect(current.answers.reach?.choice).toBe("page");
     expect(current.decisions).toEqual([]);
+  });
+
+  it("property: progressive reveal shows real unknown and active question expanded, collapsing remaining inferable questions until Override is clicked", async () => {
+    const user = userEvent.setup();
+    const current = applyPick(applyPrompt(emptySnapshot(), "a bakery order web app").state, "webApp", "human").state;
+    render(
+      <QuestionsSidebar state={current} commit={vi.fn()} onClear={vi.fn()} onCopy={vi.fn()} onDownload={vi.fn()} />,
+    );
+
+    // Real unknown (auth) and active question (who) are immediately expanded; hold & reach stay collapsed.
+    expect(document.querySelector('[data-gap-id="auth"]')?.getAttribute("data-reveal")).toBe("unknown");
+    expect(document.querySelector('[data-question-id="who"]')?.getAttribute("data-reveal")).toBe("active");
+    expect(document.querySelector('[data-question-id="hold"]')?.getAttribute("data-reveal")).toBe("collapsed");
+    expect(document.querySelector('[data-question-id="reach"]')?.getAttribute("data-reveal")).toBe("collapsed");
+    expect(screen.queryByRole("radio", { name: "Records" })).toBeNull();
+
+    // Clicking Override progressively reveals that question's choices on demand.
+    await user.click(screen.getByRole("button", { name: "Override What will it hold?" }));
+    expect(document.querySelector('[data-question-id="hold"]')?.getAttribute("data-reveal")).toBe("expanded");
+    expect(screen.getByRole("radio", { name: "Records" })).toBeTruthy();
+  });
+
+  it("property: per-viewport role switch updates document dataset and adapts BoardView across desktop, tablet, and mobile roles", () => {
+    function RoleHarness() {
+      const role = useDeviceRole();
+      return (
+        <BoardView
+          board={makeBoard({
+            state: applyPick(applyPrompt(emptySnapshot(), "a bakery order web app").state, "webApp", "human").state,
+          })}
+          shell={{ role, appearance: "light", openHarness: vi.fn(), renderAgent: () => <div data-testid="agent" /> }}
+        />
+      );
+    }
+
+    render(<RoleHarness />);
+    expect(getRoleOverride()).toBe("auto");
+
+    act(() => setRoleOverride("tablet"));
+    expect(document.documentElement.dataset.role).toBe("tablet");
+    expect(document.querySelector('[data-role-bar="tablet"]')).toBeTruthy();
+
+    act(() => setRoleOverride("mobile"));
+    expect(document.documentElement.dataset.role).toBe("mobile");
+    expect(document.querySelector('[data-surface-profile="mobile-companion"]')).toBeTruthy();
+
+    act(() => setRoleOverride("desktop"));
+    expect(document.documentElement.dataset.role).toBe("desktop");
+    expect(document.querySelector('[data-role-surface="desktop"]')).toBeTruthy();
+    expect(document.querySelector('[data-role-bar="tablet"]')).toBeNull();
+
+    act(() => setRoleOverride("auto"));
+    expect(document.documentElement.dataset.roleOverride).toBeUndefined();
+  });
+
+  it("property: Cmd/Ctrl+K command menu runs reversible actions and never exposes unconfirmed consequential handoff/reset", async () => {
+    const user = userEvent.setup();
+    const openAgent = vi.fn();
+    const board = makeBoard({
+      state: applyPick(applyPrompt(emptySnapshot(), "a bakery order web app").state, "webApp", "human").state,
+      openAgent,
+    });
+
+    render(<BoardCommandMenu board={board} />);
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true });
+
+    const filter = await screen.findByRole("textbox", { name: "Filter commands", hidden: true });
+    expect(filter).toBeTruthy();
+    // Consequential ops are intentionally absent from the quick command menu.
+    expect(screen.queryByRole("button", { name: /Hand off/i, hidden: true })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Start over/i, hidden: true })).toBeNull();
+
+    await user.type(filter, "Local agent");
+    await user.click(screen.getByRole("button", { name: /Open Local agent drawer/i, hidden: true }));
+    expect(openAgent).toHaveBeenCalledTimes(1);
   });
 });

@@ -1,5 +1,14 @@
 import * as S from "@p10ns11y/sdk";
-import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
+import {
+  FileTextIcon,
+  MicIcon,
+  Minimize2Icon,
+  PanelRightIcon,
+  PenToolIcon,
+  PlusIcon,
+  TerminalIcon,
+  XIcon,
+} from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { DesignChoice, FigmaLinked } from "@/features/folder/DesignChoice";
@@ -18,6 +27,7 @@ import { DesktopStartScreen, MobileStartScreen } from "@/surfaces";
 import * as UI from "@/ui";
 import { AppPreview } from "./AppPreview";
 import { ArchifyLiteCanvas } from "./ArchifyLiteCanvas";
+import { BoardCommandMenu } from "./BoardCommandMenu";
 import { BoardDock } from "./BoardDock";
 import { CanvasPane } from "./CanvasPane";
 import * as C from "./catalog";
@@ -185,8 +195,12 @@ export function BoardView({
     return (
       <>
         <div
-          className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden"
+          className={cn(
+            "flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden",
+            viewport.width >= 768 && "mx-auto w-full max-w-[420px]",
+          )}
           data-surface-profile="mobile-companion"
+          data-role-surface="mobile"
           data-slot="primary-content"
         >
           <nav
@@ -369,6 +383,7 @@ export function BoardView({
           </div>
         </div>
         <BoardDock board={board} studio={false} onAdvance={startFlow.advanceIdea} />
+        <BoardCommandMenu board={board} />
       </>
     );
   }
@@ -402,13 +417,27 @@ export function BoardView({
       <div
         className={cn(
           "relative flex min-h-0 flex-1 flex-col overflow-hidden",
+          shell.role === "tablet" && !zen && "gap-1.5",
           zen && "fixed inset-0 z-50 bg-background",
         )}
         style={stageDrawerStyle}
         data-stage-layout-viewport={stagePlan.viewport}
         data-stage-layout-fallback={stagePlan.fallback ? "true" : "false"}
+        data-role-surface={shell.role}
         data-zen={zen ? "true" : undefined}
       >
+        {shell.role === "tablet" && !zen ? (
+          <div
+            data-role-bar="tablet"
+            data-gem="aquamarine"
+            className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-gem/45 bg-gem-wash/45 px-3 py-1 text-xs text-foreground"
+          >
+            <span className="flex min-w-0 items-center gap-1.5 truncate font-medium">
+              <PenToolIcon className="size-3.5 shrink-0 text-gem" aria-hidden="true" />
+              <span className="truncate">Tablet pen-first mode · 44 px off-pen targets</span>
+            </span>
+          </div>
+        ) : null}
         <section
           data-slot="primary-content"
           className={cn(
@@ -633,6 +662,17 @@ export function BoardView({
               title={caption}
               aria-description={caption}
             >
+              {state.text.trim() ? (
+                <div
+                  data-slot="pinned-prompt"
+                  data-gem="topaz"
+                  title={state.text}
+                  className="mr-auto hidden max-w-56 items-center gap-1.5 rounded-full border border-gem/35 bg-gem-wash/40 px-2.5 py-0.5 text-xs text-foreground xl:inline-flex"
+                >
+                  <span className="size-1.5 shrink-0 rounded-full bg-gem" aria-hidden="true" />
+                  <span className="truncate">{state.text}</span>
+                </div>
+              ) : null}
               <div className="flex min-w-0 flex-wrap items-center gap-1">
                 {sheets.map((sheet) => {
                   const freehandEntry = state.freehand.find((i) => i.id === sheet);
@@ -645,7 +685,10 @@ export function BoardView({
                         <UI.Button
                           variant="ghost"
                           size="sm"
-                          className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
+                          className={cn(
+                            "text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40",
+                            shell.role === "tablet" && "min-h-11 px-3",
+                          )}
                           aria-pressed={designPressed}
                           onClick={() => {
                             board.selectSheet(sheet);
@@ -660,7 +703,10 @@ export function BoardView({
                           <UI.Button
                             variant="ghost"
                             size="sm"
-                            className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
+                            className={cn(
+                              "text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40",
+                              shell.role === "tablet" && "min-h-11 px-3",
+                            )}
                             aria-pressed={isAppSheet && board.designFace === "preview"}
                             onClick={() => {
                               board.selectSheet("app");
@@ -754,7 +800,27 @@ export function BoardView({
                   Storage full
                 </UI.StatusPill>
               ) : (
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5" data-agent-hidden="">
+                <div
+                  className="flex shrink-0 flex-wrap items-center gap-1.5"
+                  data-agent-hidden=""
+                  data-save-phase={board.storePhase}
+                  data-gem={
+                    board.storePhase === "saving"
+                      ? "citrine"
+                      : board.storePhase === "unsaved"
+                        ? "garnet"
+                        : board.storePhase === "offline"
+                          ? "onyx"
+                          : "emerald"
+                  }
+                >
+                  <span
+                    className={cn(
+                      "size-1.5 shrink-0 rounded-full bg-gem",
+                      board.storePhase === "saving" && "anim-breathe",
+                    )}
+                    aria-hidden="true"
+                  />
                   <UI.MonoLabel as="span" className="text-muted-foreground">
                     {board.storePhase === "saving"
                       ? "Saving"
@@ -892,6 +958,7 @@ export function BoardView({
         ) : null}
       </div>
       {!zen ? <BoardDock board={board} studio={false} onAdvance={startFlow.advanceIdea} /> : null}
+      <BoardCommandMenu board={board} />
     </>
   );
 }
