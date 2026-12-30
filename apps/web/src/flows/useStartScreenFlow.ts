@@ -87,7 +87,8 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
 
   function pickTemplate(type: S.AppType, by: S.Actor) {
     const fresh = !state.type;
-    commit(S.applyPick(state, type, by));
+    const picked = S.applyPick(state, type, by);
+    commit(picked);
     setAwaitingPick(false);
     if (fresh) board.setDiagramSpec("system", S.proposeDiagramFromPrompt(state.text, type));
     if (fresh && by === "human") requestAnimationFrame(() => board.openQuestions());

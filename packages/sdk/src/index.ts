@@ -51,6 +51,7 @@ export {
 export { boardGraphEvents, boardGraphExport } from "./board.graph";
 export { boardMachine, restoreBoard, stepMachine } from "./machine";
 export { activeGaps, nextQuestion, openIds, progress, startPhase } from "./phase";
+export { applyPredictions, predictAnswers, unknownQuestionIds, type Prediction } from "./predict";
 export { dataModelOf, dataModelsOf, diagramSpecsOf, restoreSession, SESSION_KEY } from "./session";
 export {
   emptySnapshot,

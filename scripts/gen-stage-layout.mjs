@@ -21,19 +21,29 @@ function surfaceProfile(width) {
   return "desktop";
 }
 
+function headerHeight(viewport) {
+  return viewport.width < 768 ? 44 : 36;
+}
+
+function dockHeight(viewport) {
+  if (viewport.width >= 768) return 98;
+  if (viewport.width >= 390) return 116;
+  return 112;
+}
+
 function slotsFor(viewport) {
   const pad = 12;
   const gap = 12;
-  const headerH = 36;
-  const bottomH = 56;
+  const headerH = headerHeight(viewport);
+  const bottomH = dockHeight(viewport);
   const innerW = viewport.width - pad * 2;
-  const innerH = viewport.height - pad * 2;
-  const header = { x: pad, y: pad, w: innerW, h: headerH };
-  const bottom = { x: pad, y: pad + innerH - bottomH, w: innerW, h: bottomH };
-  const midY = header.y + header.h + gap;
+  const header = { x: pad, y: viewport.height - pad - headerH, w: innerW, h: headerH };
+  const bottom = { x: pad, y: header.y - gap - bottomH, w: innerW, h: bottomH };
+  const midY = pad;
   const midH = bottom.y - gap - midY;
   if (viewport.width < 768) {
-    const stackH = Math.min(260, Math.max(240, Math.floor(midH * 0.42)));
+    const canvasMin = viewport.height <= 568 ? 96 : 120;
+    const stackH = Math.min(260, Math.max(160, Math.min(240, midH - canvasMin - gap)));
     const canvasH = midH - stackH - gap;
     const canvas = { x: pad, y: midY, w: innerW, h: canvasH };
     const stack = { x: pad, y: midY + canvasH + gap, w: innerW, h: stackH };
@@ -76,9 +86,9 @@ function buildDzn(viewport) {
     return component.width;
   });
   const minH = components.map((component) => {
-    if (component.sizeClass === "canvas") return 120;
-    if (component.sizeClass === "bar") return 36;
-    if (component.sizeClass === "dock") return 56;
+    if (component.sizeClass === "canvas") return viewport.height <= 568 ? 96 : 120;
+    if (component.sizeClass === "bar") return headerHeight(viewport);
+    if (component.sizeClass === "dock") return dockHeight(viewport);
     return Math.max(component.height, 120);
   });
   return [

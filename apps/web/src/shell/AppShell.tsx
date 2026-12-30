@@ -13,7 +13,7 @@ type P = {
 
 export const AppShell = (p: P) => {
   const bar = (
-    <header className="shell-header grid min-h-9 shrink-0 items-center gap-2">
+    <header className="shell-header grid min-h-[var(--shell-header-h)] shrink-0 items-center gap-2">
       <div className="flex min-w-0 items-center justify-start gap-2">{p.headerStart}</div>
       <div className="flex shrink-0 items-center justify-center">{p.headerCenter}</div>
       <div className="flex shrink-0 items-center justify-end gap-1">{p.headerEnd}</div>

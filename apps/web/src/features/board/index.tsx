@@ -2,6 +2,7 @@ import {
   SESSION_KEY,
   TYPE_LABEL,
   applyOp,
+  applyPredictions,
   applySheet,
   confirmLine,
   emptySnapshot,
@@ -370,10 +371,11 @@ export function useBoardSlice() {
   const commit = (next: { state: Snapshot; error?: string }) => {
     noteLocalEdit();
     sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
+    const predicted = applyPredictions(next.state).state;
     setState({
-      ...next.state,
-      diagramSpecs: next.state.diagramSpecs ?? stateRef.current.diagramSpecs ?? {},
-      dataModels: next.state.dataModels ?? stateRef.current.dataModels ?? {},
+      ...predicted,
+      diagramSpecs: predicted.diagramSpecs ?? stateRef.current.diagramSpecs ?? {},
+      dataModels: predicted.dataModels ?? stateRef.current.dataModels ?? {},
     });
     setStatus(next.error ?? "");
   };
@@ -402,10 +404,11 @@ export function useBoardSlice() {
       noteLocalEdit();
       quietUndo.current = true;
       setUndo(before);
+      const predicted = applyPredictions(res.state).state;
       const kept = {
-        ...res.state,
-        diagramSpecs: res.state.diagramSpecs ?? before.diagramSpecs ?? {},
-        dataModels: res.state.dataModels ?? before.dataModels ?? {},
+        ...predicted,
+        diagramSpecs: predicted.diagramSpecs ?? before.diagramSpecs ?? {},
+        dataModels: predicted.dataModels ?? before.dataModels ?? {},
       };
       stateRef.current = kept;
       setState(kept);
@@ -507,10 +510,11 @@ export function useBoardSlice() {
         }),
         apply: (next, prev, said) => {
           noteLocalEdit();
+          const predicted = applyPredictions(next).state;
           const kept = {
-            ...next,
-            diagramSpecs: next.diagramSpecs ?? prev.diagramSpecs ?? {},
-            dataModels: next.dataModels ?? prev.dataModels ?? {},
+            ...predicted,
+            diagramSpecs: predicted.diagramSpecs ?? prev.diagramSpecs ?? {},
+            dataModels: predicted.dataModels ?? prev.dataModels ?? {},
           };
           stateRef.current = kept;
           quietUndo.current = true;

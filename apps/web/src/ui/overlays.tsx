@@ -142,6 +142,11 @@ export function OverlayHost({ overlays: registry = overlays }: { overlays?: Over
     () => registry.entries(),
   );
   useEffect(() => registry.attachHost(), [registry]);
+  const confirmOpen = entries.some((entry: OverlayEntry) => entry.type === "confirm");
+  useEffect(() => {
+    document.documentElement.toggleAttribute("data-confirm-open", confirmOpen);
+    return () => document.documentElement.removeAttribute("data-confirm-open");
+  }, [confirmOpen]);
 
   return (
     <>
