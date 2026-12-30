@@ -2,6 +2,7 @@ import {
   SESSION_KEY,
   TYPE_LABEL,
   applyOp,
+  applyPredictions,
   applySheet,
   confirmLine,
   emptySnapshot,
@@ -396,7 +397,8 @@ export function useBoardSlice() {
       return confirmLine(parsed.call);
     }
     const before = stateRef.current;
-    const res = applyOp(before, parsed.call, "human");
+    // [SPIKE] A person moving to review accepts the predictions still standing (never agent suggestions).
+    const res = applyOp(parsed.call.name === "review" ? applyPredictions(before) : before, parsed.call, "human");
     if (res.error) return (setStatus(res.error), res.error);
     if (res.state !== before) {
       noteLocalEdit();

@@ -21,19 +21,27 @@ function surfaceProfile(width) {
   return "desktop";
 }
 
+// Measured frame heights (the AppShell bar and the board dock), from a Playwright run of the real board.
+// The bar sits at the bottom of the shell, with the dock above it; the canvas takes what is left.
+// The table is a hint only: CSS grid rows still guarantee fit when a row is off or missing.
+function framesFor(viewport) {
+  const frames = manifest.frames ?? {};
+  const profile = viewport.width < 768 ? "mobile" : "desktop";
+  return { bar: frames[profile]?.bar ?? 36, dock: frames[profile]?.dock ?? 56 };
+}
+
 function slotsFor(viewport) {
   const pad = 12;
   const gap = 12;
-  const headerH = 36;
-  const bottomH = 56;
+  const { bar: headerH, dock: bottomH } = framesFor(viewport);
   const innerW = viewport.width - pad * 2;
   const innerH = viewport.height - pad * 2;
-  const header = { x: pad, y: pad, w: innerW, h: headerH };
-  const bottom = { x: pad, y: pad + innerH - bottomH, w: innerW, h: bottomH };
-  const midY = header.y + header.h + gap;
+  const header = { x: pad, y: pad + innerH - headerH, w: innerW, h: headerH };
+  const bottom = { x: pad, y: header.y - gap - bottomH, w: innerW, h: bottomH };
+  const midY = pad;
   const midH = bottom.y - gap - midY;
   if (viewport.width < 768) {
-    const stackH = Math.min(260, Math.max(240, Math.floor(midH * 0.42)));
+    const stackH = Math.max(120, Math.min(260, Math.max(240, Math.floor(midH * 0.42)), midH - gap - 120));
     const canvasH = midH - stackH - gap;
     const canvas = { x: pad, y: midY, w: innerW, h: canvasH };
     const stack = { x: pad, y: midY + canvasH + gap, w: innerW, h: stackH };
@@ -77,8 +85,8 @@ function buildDzn(viewport) {
   });
   const minH = components.map((component) => {
     if (component.sizeClass === "canvas") return 120;
-    if (component.sizeClass === "bar") return 36;
-    if (component.sizeClass === "dock") return 56;
+    if (component.sizeClass === "bar") return framesFor(viewport).bar;
+    if (component.sizeClass === "dock") return framesFor(viewport).dock;
     return Math.max(component.height, 120);
   });
   return [

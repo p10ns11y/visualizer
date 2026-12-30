@@ -17,13 +17,13 @@ No idea, wording, flow, code or asset was taken from Kody, T3 Code or Orca, so t
 
 The prototype under `apps/web/src/spike/` uses primitives adapted from the free, MIT-licensed [Knowns UI](https://knowns-ui.com) registry (`https://knowns-ui.com/r/<name>.json`). Each was rewritten onto ui-sdk `Button`, native HTML and the gem tokens. No Knowns Pro source was used; Pro items were not opened as code.
 
-| File in `apps/web/src/components/ui/` | Knowns UI components adapted |
-| --- | --- |
-| `knowns-status.tsx` | status-dot, live-activity, save-state, thinking-state, agent-loader |
-| `knowns-agent.tsx` | tool-call-card, approval-prompt, permission-request, agent-plan, clarify-choice, agent-handoff, agent-lanes |
-| `knowns-data.tsx` | code-block, json-inspector, trace-waterfall, context-window, activity-feed, stepper |
-| `knowns-input.tsx` | ghost-prompt-input, ai-autofill-field, magnet-chips, file-drop, file-result, hold-button, locked-action, onboarding-checklist |
-| `knowns-frame.tsx` | device-frame, comment, call-overlay, resizable, command-menu, toast, agent-cursors |
+| File in `apps/web/src/components/ui/` | Knowns UI components adapted                                                                                                  |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `knowns-status.tsx`                   | status-dot, live-activity, save-state, thinking-state, agent-loader                                                           |
+| `knowns-agent.tsx`                    | tool-call-card, approval-prompt, permission-request, agent-plan, clarify-choice, agent-handoff, agent-lanes                   |
+| `knowns-data.tsx`                     | code-block, json-inspector, trace-waterfall, context-window, activity-feed, stepper                                           |
+| `knowns-input.tsx`                    | ghost-prompt-input, ai-autofill-field, magnet-chips, file-drop, file-result, hold-button, locked-action, onboarding-checklist |
+| `knowns-frame.tsx`                    | device-frame, comment, call-overlay, resizable, command-menu, toast, agent-cursors                                            |
 
 Knowns UI is MIT licensed. Copyright (c) Knowns UI authors.
 

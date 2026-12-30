@@ -87,13 +87,13 @@ describe("first paint", () => {
     expect(stored.type).toBeUndefined();
   });
 
-  it("Enter on a named type waits for a pick and keeps the typed prompt", async () => {
+  it("[SPIKE] Enter on a named type picks it without waiting on the grid and keeps the typed prompt", async () => {
     const user = userEvent.setup();
     render(<App />);
     const field = screen.getByRole("textbox", { name: "Describe the idea" });
     await user.type(field, "a bakery order web app{Enter}");
-    expect(document.querySelector("[data-chrome]")).toBeNull();
-    await user.click(screen.getByRole("radio", { name: "Web app" }));
+    await waitFor(() => expect(document.querySelector("[data-chrome]")).not.toBeNull());
+    expect(screen.queryByRole("radio", { name: "Web app" })).toBeNull();
     const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;
     expect(stored.type).toBe("webApp");
     expect(stored.text).toBe("a bakery order web app");
@@ -157,8 +157,8 @@ describe("first paint", () => {
     expect(within(menu).queryByRole("button", { name: "From a link" })).toBeNull();
     expect(within(menu).queryByRole("button", { name: "Web app" })).toBeNull();
     await user.keyboard("{Escape}");
+    // [SPIKE] A named type no longer waits on the pick grid.
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a web app for tracking plants{Enter}");
-    await user.click(screen.getByRole("radio", { name: "Web app" }));
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
     expect(screen.queryByRole("dialog", { name: "Add" })).toBeNull();
     expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).type).toBe("webApp");
@@ -223,8 +223,8 @@ describe("first paint", () => {
   it("returns to the opening screen from the board", async () => {
     const user = userEvent.setup();
     render(<App />);
+    // [SPIKE] A named type no longer waits on the pick grid.
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a bakery order web app{Enter}");
-    await user.click(screen.getByRole("radio", { name: "Web app" }));
     expect(await screen.findByRole("button", { name: "Add" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Attach" })).toBeNull();

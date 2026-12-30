@@ -1974,8 +1974,10 @@
   .studio-start {
     padding-block: 0.5rem;
   }
+  /* [SPIKE] Anchor the start column near the top instead of centering it. A centered column moves every line
+     when the prompt grows by a line; a top-anchored one only pushes what is below (no layout shift). */
   .studio-center {
-    margin-block: auto;
+    margin-block: clamp(0.5rem, 14vh, 9rem) auto;
   }
   .studio-types .aspect-card {
     max-height: 3.75rem;
@@ -2302,7 +2304,13 @@
 /* Knowns UI (Free MIT) adaptation helpers for the prototype sweep. */
 @layer components {
   .kn-shimmer {
-    background: linear-gradient(90deg, currentColor 30%, color-mix(in oklch, currentColor 30%, transparent) 50%, currentColor 70%) 0 0 / 200% 100%;
+    background: linear-gradient(
+        90deg,
+        currentColor 30%,
+        color-mix(in oklch, currentColor 30%, transparent) 50%,
+        currentColor 70%
+      )
+      0 0 / 200% 100%;
     -webkit-background-clip: text;
     background-clip: text;
     color: transparent;
