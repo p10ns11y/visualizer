@@ -5,6 +5,7 @@ import { withExampleKey } from "@/features/board/exampleBind";
 import type { BoardState } from "@/features/board";
 import { findWorkedExampleProject } from "@/lib/boardPersistence";
 import type { Project } from "@/lib/storage";
+import { startJourney } from "@/features/journey/journeyClient";
 
 const noEx = (s: S.Snapshot): S.Snapshot => ({ ...s, items: s.items.filter((i) => !i.id.startsWith("ex-")) });
 
@@ -81,20 +82,15 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
       }
       return enterSystemDiagram(keyed, known.idea, known.type);
     }
-    // [SPIKE] A confidently predicted type does not wait on the pick grid. The type chip on the board
-    // still changes it in one click; an unknown type shows the grid with the best guess first.
+    // [SPIKE][journey] No questionnaire: a custom prompt starts real work at once (#270 journey step 1).
+    // The runner plans, draws, builds, tests and starts the app; unknowns become assumptions the person can
+    // change later. The board still gets the predicted type and System diagram, so "Board" opens on the same work.
     const guess = S.predictType(trimmed);
-    if (S.confident(guess) && S.isAppType(guess.choice)) {
-      const picked = S.applyPick(prompted.state, guess.choice, "human");
-      if (!picked.error) {
-        commit(picked);
-        board.setDiagramSpec("system", S.proposeDiagramFromPrompt(trimmed, guess.choice));
-        requestAnimationFrame(() => board.openQuestions());
-        return;
-      }
-    }
-    commit(prompted);
-    setAwaitingPick(true);
+    const type: S.AppType = guess && S.isAppType(guess.choice) ? guess.choice : "webApp";
+    const picked = S.applyPick(prompted.state, type, "human");
+    commit(picked.error ? prompted : picked);
+    board.setDiagramSpec("system", S.proposeDiagramFromPrompt(trimmed, type));
+    void startJourney(trimmed);
   }
 
   function pickTemplate(type: S.AppType, by: S.Actor) {

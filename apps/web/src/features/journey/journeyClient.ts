@@ -1,0 +1,178 @@
+// [SPIKE][journey] The browser side of /runner/journey. One store, fed by AG-UI frames over SSE, read by the
+// journey view, the WebMCP tools and the board header. The runner owns the journey, so a reload lands back
+// in the same place.
+import type { JourneySnapshot, Surface } from "@p10ns11y/sdk";
+import { useSyncExternalStore } from "react";
+
+export type JourneyView = "journey" | "board";
+
+export type JourneyState = {
+  snap: JourneySnapshot | null;
+  surface: Surface | null;
+  view: JourneyView;
+  /** The state the running app reports through postMessage: what the person is doing inside it now. */
+  liveState: string;
+  /** What the person last asked for, while the runner works on it. */
+  pending: string;
+  error: string;
+};
+
+let state: JourneyState = { snap: null, surface: null, view: "board", liveState: "", pending: "", error: "" };
+const listeners = new Set<() => void>();
+let source: EventSource | undefined;
+let messageBound = false;
+
+function set(patch: Partial<JourneyState>) {
+  state = { ...state, ...patch };
+  for (const fn of listeners) fn();
+}
+
+export function journeyState(): JourneyState {
+  return state;
+}
+
+export function subscribeJourney(fn: () => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+export function useJourney(): JourneyState {
+  return useSyncExternalStore(subscribeJourney, journeyState, journeyState);
+}
+
+type Frame =
+  | { type: "STATE_SNAPSHOT"; snapshot: { journey?: JourneySnapshot } }
+  | { type: "CUSTOM"; name: string; value: unknown }
+  | { type: string };
+
+function onFrame(frame: Frame) {
+  if (frame.type === "STATE_SNAPSHOT" && "snapshot" in frame && frame.snapshot.journey) {
+    const snap = frame.snapshot.journey;
+    const restarted = state.snap?.app?.restarts !== snap.app?.restarts;
+    set({ snap, ...(restarted ? { liveState: "" } : {}), ...(snap.phase === "live" || snap.phase === "awaitingShip" || snap.phase === "shipped" ? { pending: "" } : {}) });
+  } else if (frame.type === "CUSTOM" && "name" in frame && frame.name === "a2ui_surface") {
+    set({ surface: frame.value as Surface });
+  }
+}
+
+function bindAppMessages() {
+  if (messageBound || typeof window === "undefined") return;
+  messageBound = true;
+  window.addEventListener("message", (event: MessageEvent) => {
+    const url = state.snap?.app?.url;
+    if (!url) return;
+    let origin = "";
+    try {
+      origin = new URL(url).origin;
+    } catch {
+      return;
+    }
+    if (event.origin !== origin) return;
+    const data = event.data as { type?: unknown; state?: unknown };
+    if (data?.type === "visualizer-app-state" && typeof data.state === "string" && data.state.length < 40) {
+      set({ liveState: data.state });
+    }
+  });
+}
+
+/** Open the event stream once and pick up a journey the runner already holds (reload keeps the place). */
+export function connectJourney(): void {
+  bindAppMessages();
+  if (source || typeof EventSource === "undefined") return;
+  source = new EventSource("/runner/journey/events");
+  source.onmessage = (event) => {
+    try {
+      onFrame(JSON.parse(String(event.data)) as Frame);
+    } catch {
+      // Ignore a malformed frame; the next snapshot carries the whole state.
+    }
+  };
+  void fetch("/runner/journey")
+    .then((r) => (r.ok ? r.json() : null))
+    .then((body: { journey?: JourneySnapshot | null } | null) => {
+      if (body?.journey && !state.snap) set({ snap: body.journey, view: "journey" });
+    })
+    .catch(() => undefined);
+}
+
+async function post(path: string, body: unknown): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }> {
+  try {
+    const res = await fetch(path, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const parsed = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+    return { ok: res.ok, status: res.status, body: parsed };
+  } catch {
+    return { ok: false, status: 0, body: { error: "The local runner is not reachable." } };
+  }
+}
+
+export async function startJourney(prompt: string) {
+  connectJourney();
+  set({ view: "journey", pending: "Starting", error: "", liveState: "", surface: null, snap: null });
+  const res = await post("/runner/journey/start", { prompt });
+  if (!res.ok) set({ error: String(res.body.error ?? "The journey did not start."), pending: "" });
+  return res;
+}
+
+export async function answerJourney(id: string, value: string) {
+  set({ pending: "Rebuilding with your answer", error: "" });
+  const res = await post("/runner/journey/answer", { id, value });
+  if (!res.ok) set({ error: String(res.body.error ?? "That change did not apply."), pending: "" });
+  return res;
+}
+
+export async function designJourney(id: string) {
+  set({ pending: "Switching the design", error: "" });
+  const res = await post("/runner/journey/design", { id });
+  if (!res.ok) set({ error: String(res.body.error ?? "That design did not apply."), pending: "" });
+  return res;
+}
+
+export async function approveJourney(requestId: string, allow: boolean) {
+  set({ pending: allow ? "Tidying and committing" : "", error: "" });
+  const res = await post("/runner/journey/approve", { requestId, allow });
+  if (!res.ok) set({ error: String(res.body.error ?? "That did not go through."), pending: "" });
+  else set({ pending: "" });
+  return res;
+}
+
+export async function readJourneyFile(name: string): Promise<string | undefined> {
+  try {
+    const res = await fetch(`/runner/journey/file?name=${encodeURIComponent(name)}`);
+    if (!res.ok) return undefined;
+    return ((await res.json()) as { body?: string }).body;
+  } catch {
+    return undefined;
+  }
+}
+
+export function setJourneyView(view: JourneyView) {
+  set({ view });
+}
+
+/** Tests only. */
+export function resetJourneyForTests(next: Partial<JourneyState> = {}) {
+  source?.close();
+  source = undefined;
+  state = { snap: null, surface: null, view: "board", liveState: "", pending: "", error: "", ...next };
+  for (const fn of listeners) fn();
+}
+
+type TravelRequest = { dimension: string; coordinate?: string; lens?: "solid" | "skeletal" };
+const travelers = new Set<(req: TravelRequest) => void>();
+
+/** A tool or another surface asks the open journey view to move. Returns false when no view is open. */
+export function requestTravel(req: TravelRequest): boolean {
+  if (travelers.size === 0) return false;
+  set({ view: "journey" });
+  for (const fn of travelers) fn(req);
+  return true;
+}
+
+export function onTravelRequest(fn: (req: TravelRequest) => void): () => void {
+  travelers.add(fn);
+  return () => travelers.delete(fn);
+}

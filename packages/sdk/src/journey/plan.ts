@@ -161,8 +161,8 @@ export function planJourney(prompt: string): JourneyPlan {
       id: "accounts",
       question: "Do customers need an account?",
       options: [
-        { value: "none", label: "No account, name only" },
-        { value: "email", label: "Email at checkout" },
+        { value: "none", label: "Name only" },
+        { value: "email", label: "Email" },
       ],
       assumed: confident(auth) && auth.choice === "email" ? "email" : "none",
       why: confident(auth)

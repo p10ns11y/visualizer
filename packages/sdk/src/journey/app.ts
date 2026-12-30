@@ -333,7 +333,7 @@ function render() {
         })),
   );
   const total = lines.reduce((sum, [id, qty]) => sum + qty * (catalog.items.find((i) => i.id === id)?.price ?? 0), 0);
-  $("#total").textContent = money(total);
+  $("#total").textContent = total.toLocaleString(undefined, { style: "currency", currency: "EUR" });
   $("#checkout").hidden = !(flow.state === "cart");
   $("#checkout").disabled = lines.length === 0;
   $("#more").hidden = flow.state !== "slot";

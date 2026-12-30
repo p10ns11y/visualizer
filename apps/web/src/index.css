@@ -2500,3 +2500,110 @@
     opacity: 1;
   }
 }
+
+/* [SPIKE][journey] One prompt to a running app. Native CSS grid fits every width; the side column takes the
+   solved stage-layout panel width as a hint (--journey-side) and clamps it. Motion is one calm arrival. */
+@layer components {
+  .journey {
+    grid-template-columns: 9.5rem minmax(0, 1fr) clamp(16rem, var(--journey-side, 320px), 24rem);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      "top top top"
+      "rail stage side";
+  }
+  .journey-top {
+    grid-area: top;
+  }
+  .journey-rail {
+    grid-area: rail;
+    flex-direction: column;
+  }
+  .journey-lens {
+    margin-top: auto;
+  }
+  .journey-stage {
+    grid-area: stage;
+  }
+  .journey-side {
+    grid-area: side;
+  }
+  .journey-pip {
+    background: var(--muted);
+    transition:
+      background-color 0.2s var(--ease-gem),
+      transform 0.2s var(--ease-gem);
+  }
+  .journey-step[data-status="running"] .journey-pip,
+  .journey-step[data-status="waiting"] .journey-pip {
+    background: var(--primary);
+    transform: scale(1.35);
+  }
+  .journey-step[data-status="waiting"] .journey-pip {
+    background: var(--gem-garnet);
+  }
+  .journey-step[data-status="done"] .journey-pip {
+    background: color-mix(in oklch, var(--primary) 55%, var(--muted));
+  }
+  .journey-step[data-status="failed"] .journey-pip {
+    background: var(--destructive);
+  }
+  .journey-frame {
+    transition:
+      opacity 0.2s var(--ease-gem),
+      filter 0.2s var(--ease-gem);
+  }
+  .journey-frame[data-lens="skeletal"] {
+    filter: grayscale(1) contrast(0.85);
+    opacity: 0.45;
+  }
+  .journey-arrive {
+    animation: journey-arrive 0.24s var(--ease-gem) both;
+  }
+  @keyframes journey-arrive {
+    from {
+      opacity: 0;
+      transform: translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @media (max-width: 1023px) {
+    .journey {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto auto minmax(22rem, 1fr) auto;
+      grid-template-areas:
+        "top"
+        "rail"
+        "stage"
+        "side";
+      overflow-y: auto;
+    }
+    .journey-rail {
+      flex-direction: row;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .journey-dim {
+      flex: 0 0 auto;
+    }
+    .journey-lens {
+      margin-top: 0;
+      margin-left: auto;
+      flex: 0 0 auto;
+    }
+    .journey-side {
+      overflow: visible;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .journey-arrive {
+      animation: none;
+    }
+    .journey-pip,
+    .journey-frame {
+      transition: none;
+    }
+  }
+}
