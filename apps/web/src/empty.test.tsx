@@ -27,7 +27,7 @@ describe("first paint", () => {
     expect(screen.getByRole("button", { name: /Monthbook/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Deskline/ })).toBeNull();
     expect(screen.getByRole("textbox", { name: "Describe the idea" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "How it works" })).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "How it works" })).toBeNull();
     expect(screen.queryByRole("region", { name: "Easy to miss" })).toBeNull();
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(document.querySelector("[data-chrome]")).toBeNull();

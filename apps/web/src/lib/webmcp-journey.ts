@@ -1,16 +1,16 @@
 // [SPIKE][journey] WebMCP tools for the journey: a browser agent reads and drives the same journey a person
 // sees, through the same /runner/journey routes. The one irreversible action, approve, asks the person in
-// the page first and never resolves without them.
+// the page first and never resolves without them. State carries the same next actions the page shows.
 import { DIMENSIONS } from "@p10ns11y/sdk";
 import type { BoardTool } from "./webmcp";
 
 export type JourneyBridge = {
+  /** The snapshot plus the stage, the status line, the path and the next actions, as the page shows them. */
   read: () => unknown;
   start: (prompt: string) => Promise<unknown>;
-  answer: (id: string, value: string) => Promise<unknown>;
-  design: (id: string) => Promise<unknown>;
+  /** Take one next action by id. Finish asks the person in the page first. */
+  act: (action: string, input?: string) => Promise<unknown>;
   travel: (dimension: string, coordinate?: string, lens?: "solid" | "skeletal") => unknown;
-  approve: (requestId: string) => Promise<unknown>;
 };
 
 type ModelContext = {
@@ -29,19 +29,22 @@ function str(input: unknown, key: string): string | undefined {
   return typeof v === "string" && v.length > 0 && v.length <= 2000 ? v : undefined;
 }
 
+const ACTIONS = ["pick_design", "change", "ask", "finish", "retry", "stop"] as const;
+
 export function journeyTools(bridge: JourneyBridge): BoardTool[] {
   return [
     {
       name: "board_journey_state",
       description:
-        "Read the running journey: steps, plan, assumptions, decisions, revisions, the live app address. Changes nothing.",
+        "Read the journey as the person sees it: stage, one status line, the path, what SI made, the running app, and `actions` (the next actions, at most one primary). Changes nothing.",
       inputSchema: obj({}),
       annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
-      execute: async () => ({ ok: true, journey: bridge.read() }),
+      execute: async () => ({ ok: true, ...(bridge.read() as object) }),
     },
     {
       name: "board_journey_start",
-      description: "Start a journey from one prompt. Work begins at once and ends with a running app.",
+      description:
+        "Start a journey from one prompt. SI understands it, shapes it and builds a running app; nothing asks first.",
       inputSchema: obj({ prompt: { type: "string", minLength: 3, maxLength: 2000 } }, ["prompt"]),
       annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
       execute: async (input) => {
@@ -50,31 +53,23 @@ export function journeyTools(bridge: JourneyBridge): BoardTool[] {
       },
     },
     {
-      name: "board_journey_answer",
+      name: "board_journey_act",
       description:
-        "Change one assumption (accounts, slotMinutes, hours). The app's files are rewritten, tested and relaunched.",
-      inputSchema: obj({ id: { type: "string" }, value: { type: "string" } }, ["id", "value"]),
-      annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+        "Take one of the journey's next actions (ids from board_journey_state.actions): pick_design (input: a look id), change (input: what to change), ask (input: a question), finish (the person confirms in the page), retry or stop.",
+      inputSchema: obj({ action: { type: "string", enum: [...ACTIONS] }, input: { type: "string", maxLength: 2000 } }, [
+        "action",
+      ]),
+      annotations: { readOnlyHint: false, consequentialHint: true, untrustedContentHint: false },
       execute: async (input) => {
-        const id = str(input, "id");
-        const value = str(input, "value");
-        return id && value ? bridge.answer(id, value) : { ok: false, error: "id and value are required" };
-      },
-    },
-    {
-      name: "board_journey_design",
-      description: "Switch the app to another candidate design (counter, market, night). Rewrites its stylesheet.",
-      inputSchema: obj({ id: { type: "string", enum: ["counter", "market", "night"] } }, ["id"]),
-      annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
-      execute: async (input) => {
-        const id = str(input, "id");
-        return id ? bridge.design(id) : { ok: false, error: "id is required" };
+        const action = str(input, "action");
+        if (!action || !(ACTIONS as readonly string[]).includes(action)) return { ok: false, error: "unknown action" };
+        return bridge.act(action, str(input, "input"));
       },
     },
     {
       name: "board_journey_travel",
       description:
-        "Move the person's view to a dimension and coordinate, and optionally set the lens. Changes no files.",
+        "Open the person's views at a dimension and coordinate, and optionally set the lens. Changes no files.",
       inputSchema: obj(
         {
           dimension: { type: "string", enum: DIMENSIONS.map((d) => d.id) },
@@ -93,17 +88,6 @@ export function journeyTools(bridge: JourneyBridge): BoardTool[] {
           str(input, "coordinate"),
           lens === "solid" || lens === "skeletal" ? lens : undefined,
         );
-      },
-    },
-    {
-      name: "board_journey_approve",
-      description:
-        "Ask the person to allow the waiting irreversible step (remove discarded candidates and commit). The person decides in the page.",
-      inputSchema: obj({ requestId: { type: "string" } }, ["requestId"]),
-      annotations: { readOnlyHint: false, consequentialHint: true, untrustedContentHint: false },
-      execute: async (input) => {
-        const requestId = str(input, "requestId");
-        return requestId ? bridge.approve(requestId) : { ok: false, error: "requestId is required" };
       },
     },
   ];

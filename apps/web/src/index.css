@@ -2501,18 +2501,31 @@
   }
 }
 
-/* [SPIKE][journey] One prompt to a running app. Native CSS grid fits every width; the side column takes the
-   solved stage-layout panel width as a hint (--journey-side) and clamps it. Motion is one calm arrival. */
+/* [SPIKE][journey] One journey, five stages. The body's grid changes with the stage (data-stage) and with the
+   views (data-views); the side column takes the solved stage-layout panel width as a hint (--journey-side).
+   Under 1024 px everything is one column, and the path shows only the current stage's label. Motion is one
+   calm arrival per new thing, never a loop, and none at all for people who ask for reduced motion. */
 @layer components {
   .journey {
-    grid-template-columns: 9.5rem minmax(0, 1fr) clamp(16rem, var(--journey-side, 320px), 24rem);
     grid-template-rows: auto minmax(0, 1fr);
-    grid-template-areas:
-      "top top top"
-      "rail stage side";
   }
-  .journey-top {
-    grid-area: top;
+  .journey-body {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "main";
+  }
+  .journey-body[data-side] {
+    grid-template-columns: minmax(0, 1fr) clamp(16rem, var(--journey-side, 320px), 24rem);
+    grid-template-areas: "main side";
+  }
+  .journey-body[data-views] {
+    grid-template-columns: 12.5rem minmax(0, 1fr);
+    grid-template-areas: "rail main";
+  }
+  .journey-main {
+    grid-area: main;
+  }
+  .journey-side {
+    grid-area: side;
   }
   .journey-rail {
     grid-area: rail;
@@ -2521,11 +2534,24 @@
   .journey-lens {
     margin-top: auto;
   }
-  .journey-stage {
-    grid-area: stage;
+  .journey-shape {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .journey-side {
-    grid-area: side;
+  .journey-span {
+    grid-column: 1 / -1;
+  }
+  .journey-path-line {
+    display: block;
+    width: 1.25rem;
+    height: 1px;
+    background: var(--border);
+  }
+  .journey-path-label {
+    color: var(--muted-foreground);
+  }
+  .journey-path-step[data-state="current"] .journey-path-label {
+    color: var(--foreground);
+    font-weight: 600;
   }
   .journey-pip {
     background: var(--muted);
@@ -2533,19 +2559,44 @@
       background-color 0.2s var(--ease-gem),
       transform 0.2s var(--ease-gem);
   }
-  .journey-step[data-status="running"] .journey-pip,
-  .journey-step[data-status="waiting"] .journey-pip {
+  .journey-path-step[data-state="current"] .journey-pip {
     background: var(--primary);
     transform: scale(1.35);
   }
-  .journey-step[data-status="waiting"] .journey-pip {
-    background: var(--gem-garnet);
-  }
-  .journey-step[data-status="done"] .journey-pip {
+  .journey-path-step[data-state="done"] .journey-pip {
     background: color-mix(in oklch, var(--primary) 55%, var(--muted));
   }
-  .journey-step[data-status="failed"] .journey-pip {
+  .journey-path-step[data-state="failed"] .journey-pip {
     background: var(--destructive);
+  }
+  .journey-part {
+    animation: journey-arrive 0.24s var(--ease-gem) both;
+    transition:
+      border-color 0.3s var(--ease-gem),
+      background-color 0.3s var(--ease-gem);
+  }
+  .journey-part[data-built="no"] {
+    opacity: 0.55;
+    border-style: dashed;
+  }
+  .journey-part[data-built="part"] {
+    border-color: color-mix(in oklch, var(--primary) 40%, var(--border));
+  }
+  .journey-part[data-built="yes"] {
+    border-color: var(--primary);
+    background: color-mix(in oklch, var(--primary) 7%, var(--card));
+  }
+  .journey-node,
+  .journey-edge {
+    animation: journey-arrive 0.3s var(--ease-gem) both;
+  }
+  .journey-shimmer {
+    background: linear-gradient(90deg, var(--muted) 0%, var(--accent) 50%, var(--muted) 100%);
+    background-size: 200% 100%;
+    animation: journey-shimmer 1.6s ease-in-out infinite;
+  }
+  .journey-thinking {
+    animation: journey-pulse 1.4s ease-in-out infinite;
   }
   .journey-frame {
     transition:
@@ -2569,16 +2620,32 @@
       transform: none;
     }
   }
+  @keyframes journey-shimmer {
+    from {
+      background-position: 100% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+  @keyframes journey-pulse {
+    50% {
+      opacity: 0.35;
+    }
+  }
   @media (max-width: 1023px) {
     .journey {
-      grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: auto auto minmax(22rem, 1fr) auto;
-      grid-template-areas:
-        "top"
-        "rail"
-        "stage"
-        "side";
       overflow-y: auto;
+    }
+    .journey-body,
+    .journey-body[data-side],
+    .journey-body[data-views] {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: auto minmax(24rem, 1fr) auto;
+      grid-template-areas:
+        "rail"
+        "main"
+        "side";
     }
     .journey-rail {
       flex-direction: row;
@@ -2596,13 +2663,34 @@
     .journey-side {
       overflow: visible;
     }
+    .journey-shape {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @media (max-width: 639px) {
+    .journey-path-step:not([data-state="current"]) .journey-path-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .journey-path-line {
+      width: 0.75rem;
+    }
   }
   @media (prefers-reduced-motion: reduce) {
-    .journey-arrive {
+    .journey-arrive,
+    .journey-part,
+    .journey-node,
+    .journey-edge,
+    .journey-shimmer,
+    .journey-thinking {
       animation: none;
     }
     .journey-pip,
-    .journey-frame {
+    .journey-frame,
+    .journey-part {
       transition: none;
     }
   }

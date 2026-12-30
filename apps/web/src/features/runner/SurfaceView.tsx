@@ -101,6 +101,7 @@ export function SurfaceView({
   onDataModelChange,
   source = "agent",
   receivedAt,
+  trace: showTrace = true,
 }: {
   surface: unknown;
   deviceRole?: S.DeviceRole;
@@ -110,6 +111,8 @@ export function SurfaceView({
   onDataModelChange?: (path: string, value: unknown, nextModel: S.DataModel) => void;
   source?: string;
   receivedAt?: number;
+  /** The validation trace under the surface. A person-facing surface (the journey) leaves it out. */
+  trace?: boolean;
 }) {
   const admitted = useMemo(() => admitSurfaceView(surface), [surface]);
   const surfaceId = admitted.ok
@@ -118,7 +121,7 @@ export function SurfaceView({
       ? surface.surfaceId
       : "rejected-surface";
   const stamp = useMemo(() => receivedAt ?? Date.now(), [receivedAt, surfaceId]);
-  const trace = (
+  const trace = !showTrace ? null : (
     <TraceCard
       facts={traceFactsOf({
         surfaceId,

@@ -1,24 +1,25 @@
 #!/usr/bin/env node
-// [SPIKE][journey] Proof run: one fixed prompt through the whole journey, in Chromium, against the real app.
+// [SPIKE][journey] Proof run: one prompt through the whole journey with a real SI session over ACP.
 //
-//   pnpm proof:journey                 # starts its own dev server on a free port with a fresh data folder
-//   pnpm proof:journey -- --url http://127.0.0.1:4417/   # attach to a server you started
+//   pnpm proof:journey                         # own dev server, fresh data folder, Claude over ACP
+//   pnpm proof:journey -- --si grok            # another signed-in harness
+//   pnpm proof:journey -- --prompt "…"         # another prompt
 //
-// It types one prompt and never answers a question first. It then checks, with real reads:
-// the app is live and its tests passed; an order placed inside the iframe reaches the counter view;
-// the basket survives travel; skeletal shows the live flow state; an assumption and a design change rewrite
-// files and relaunch; WebMCP tools read and move the same journey; the irreversible step waits, then
-// removes files and makes a real git commit. Writes a JSON report and screenshots. Spends nothing.
+// It types one prompt and never answers a question. It then checks, with real reads: each stage shows one
+// status line, the path with the current stage marked, and at most one primary action; SI's own plan, flow,
+// looks and app files arrive; the runner's checks pass on the files SI wrote; the app runs inside the page;
+// a change in plain words goes to SI and relaunches the same address; the views open one step away and give
+// the place back; a browser agent (WebMCP) and an outside agent (MCP over stdio) read the same state and its
+// next actions; 390 px has no sideways scroll; Finish commits the app. Writes a JSON report and one
+// screenshot per stage. Spends nothing beyond the signed-in plan.
 import { chromium } from "@playwright/test";
 import { spawn, execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { randomBytes } from "node:crypto";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-
-export const PROMPT =
-  "A bakery order web app: customers pick cakes, choose a pickup time, and the bakery sees today's orders";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const web = resolve(here, "..");
@@ -28,20 +29,37 @@ const flag = (name) => {
   const i = args.indexOf(name);
   return i >= 0 ? args[i + 1] : undefined;
 };
+
+/** Picked after the code was written; nothing in the runner, prompts or tests names it. */
+export const PROMPT =
+  flag("--prompt") ??
+  "A plant swap board for our office: people post cuttings they can give away, a colleague claims one, and the giver sees who claimed what";
+const CHANGE = flag("--change") ?? "Let the giver mark a cutting as handed over, and show handed-over ones greyed out";
+const SI = flag("--si") ?? "claude";
+
 const shotsDir = resolve(repo, flag("--shots") ?? "docs/spikes/img");
 const reportPath = resolve(repo, flag("--report") ?? "docs/spikes/journey-claude-30.proof.json");
 mkdirSync(shotsDir, { recursive: true });
 
-const report = { prompt: PROMPT, startedAt: new Date().toISOString(), machine: "mac-mini", steps: [], ok: false };
+const report = {
+  prompt: PROMPT,
+  change: CHANGE,
+  si: SI,
+  startedAt: new Date().toISOString(),
+  machine: "mac-mini",
+  steps: [],
+  ok: false,
+};
 const t0 = performance.now();
 const ms = () => Math.round(performance.now() - t0);
+const MIN = 60_000;
 
 function step(name, ok, detail = {}) {
   report.steps.push({ name, ok, atMs: ms(), ...detail });
   console.log(
-    `${ok ? "PASS" : "FAIL"} ${String(ms()).padStart(6)}ms  ${name}${detail.note ? `  (${detail.note})` : ""}`,
+    `${ok ? "PASS" : "FAIL"} ${String(ms()).padStart(7)}ms  ${name}${detail.note ? `  (${detail.note})` : ""}`,
   );
-  if (!ok) throw new Error(`${name} failed: ${JSON.stringify(detail)}`);
+  if (!ok) throw new Error(`${name} failed: ${JSON.stringify(detail).slice(0, 1500)}`);
 }
 
 function freePort() {
@@ -55,7 +73,7 @@ function freePort() {
   });
 }
 
-async function startServer() {
+async function startServer(token) {
   const port = await freePort();
   const dataDir = mkdtempSync(join(tmpdir(), "journey-proof-"));
   const child = spawn(
@@ -72,7 +90,14 @@ async function startServer() {
     ],
     {
       cwd: web,
-      env: { ...process.env, VISUALIZER_DATA_DIR: dataDir, VISUALIZER_FOLDER_PICKER: "manual" },
+      env: {
+        ...process.env,
+        CI: "",
+        VISUALIZER_DATA_DIR: dataDir,
+        VISUALIZER_FOLDER_PICKER: "manual",
+        VISUALIZER_JOURNEY_SI: SI,
+        VISUALIZER_RUNNER_TOKEN: token,
+      },
       stdio: ["ignore", "pipe", "pipe"],
     },
   );
@@ -80,9 +105,9 @@ async function startServer() {
   let log = "";
   child.stdout.on("data", (c) => (log += c));
   child.stderr.on("data", (c) => (log += c));
-  for (let i = 0; i < 120; i += 1) {
+  for (let i = 0; i < 160; i += 1) {
     try {
-      if ((await fetch(url)).ok) return { url, child, dataDir };
+      if ((await fetch(url)).ok) return { url, child, dataDir, log: () => log };
     } catch {
       // not up yet
     }
@@ -92,302 +117,326 @@ async function startServer() {
   throw new Error(`The dev server did not start.\n${log.slice(-1500)}`);
 }
 
-async function journey(page) {
-  return page.evaluate(async () => (await (await fetch("/runner/journey")).json()).journey);
-}
+const read = (page) => page.evaluate(async () => await (await fetch("/runner/journey")).json());
 
-async function waitJourney(page, ok, timeout = 30_000, label = "journey") {
+async function waitFor(page, ok, timeout, label) {
   const start = Date.now();
   for (;;) {
-    const j = await journey(page);
-    if (j && ok(j)) return j;
-    if (j?.error) throw new Error(`${label}: ${j.error}`);
-    if (Date.now() - start > timeout) throw new Error(`${label} timed out in ${j?.phase}`);
-    await page.waitForTimeout(150);
+    const r = await read(page);
+    const j = r.journey;
+    if (j && ok(j, r)) return r;
+    if (j?.phase === "failed") throw new Error(`${label}: stopped: ${j.error}`);
+    if (Date.now() - start > timeout) throw new Error(`${label} timed out at stage ${r.stage}: ${r.status}`);
+    await page.waitForTimeout(400);
   }
 }
 
-const travel = (page, label) =>
-  page
-    .getByRole("navigation", { name: "Dimensions" })
-    .getByRole("button", { name: new RegExp(`^${label}`) })
-    .click();
-const lens = (page, name) => page.getByRole("radiogroup", { name: "Lens" }).getByRole("radio", { name }).click();
-// Let the 0.24 s arrive and lens transitions settle so the picture shows the resting state.
+/** The three things every stage must show: one status line, the path with the current stage, ≤ 1 primary. */
+async function stageCheck(page, want) {
+  const status = (await page.getByTestId("journey-status").innerText()).trim();
+  const current = (await page.locator('[aria-label="Journey path"] [aria-current="step"]').innerText()).trim();
+  const primaries = await page.locator("[data-journey-primary]").count();
+  const ok = status.length > 0 && current.toLowerCase().includes(want.toLowerCase()) && primaries <= 1;
+  return { ok, note: `status "${status}" · current "${current}" · primary actions ${primaries}` };
+}
+
 const shot = async (page, name) => {
-  await page.waitForTimeout(400);
-  await page.screenshot({ path: join(shotsDir, `journey-${name}.png`) });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: join(shotsDir, `journey-stage-${name}.png`) });
+  report.shots = [...(report.shots ?? []), `docs/spikes/img/journey-stage-${name}.png`];
 };
 
+/** An outside agent: the CLI's MCP server over stdio, bridged to this runner. */
+async function mcpCall(url, token, calls) {
+  const child = spawn(process.execPath, [resolve(repo, "packages/cli/dist/bin.js"), "start", "mcp"], {
+    env: { ...process.env, VISUALIZER_RUNNER_URL: url.replace(/\/$/, ""), VISUALIZER_RUNNER_TOKEN: token },
+    stdio: ["pipe", "pipe", "pipe"],
+  });
+  let buf = "";
+  const waiting = new Map();
+  child.stdout.on("data", (c) => {
+    buf += c;
+    let nl;
+    while ((nl = buf.indexOf("\n")) >= 0) {
+      const line = buf.slice(0, nl).trim();
+      buf = buf.slice(nl + 1);
+      if (!line) continue;
+      try {
+        const msg = JSON.parse(line);
+        waiting.get(msg.id)?.(msg);
+      } catch {
+        // not a JSON-RPC line
+      }
+    }
+  });
+  let id = 0;
+  const rpc = (method, params) =>
+    new Promise((res, rej) => {
+      const n = ++id;
+      const t = setTimeout(() => rej(new Error(`MCP ${method} timed out`)), 240_000);
+      waiting.set(n, (m) => (clearTimeout(t), res(m)));
+      child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", id: n, method, params })}\n`);
+    });
+  try {
+    await rpc("initialize", {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: { name: "journey-proof", version: "0" },
+    });
+    child.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })}\n`);
+    const list = await rpc("tools/list", {});
+    const out = { tools: (list.result?.tools ?? []).map((t) => t.name), results: [] };
+    for (const [name, a] of calls) {
+      const r = await rpc("tools/call", { name, arguments: a });
+      const text = r.result?.content?.[0]?.text ?? JSON.stringify(r.error ?? r.result);
+      out.results.push({ name, text });
+    }
+    return out;
+  } finally {
+    child.kill("SIGTERM");
+  }
+}
+
 async function main() {
-  const attach = flag("--url");
-  const server = attach ? { url: attach, child: undefined, dataDir: undefined } : await startServer();
-  report.server = attach ? "attached" : "own dev server, fresh VISUALIZER_DATA_DIR";
+  const token = randomBytes(24).toString("hex");
+  const server = await startServer(token);
+  report.server = "own dev server, fresh VISUALIZER_DATA_DIR";
   const browser = await chromium.launch();
   const errors = [];
   try {
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 } });
     const page = await ctx.newPage();
     page.on("pageerror", (e) => errors.push(String(e)));
 
-    // 1. One prompt. Work starts at once; nothing asks first.
+    // 1. Start: one prompt box.
     await page.goto(server.url);
     const box = page.getByRole("textbox", { name: "Describe the idea" });
     await box.waitFor();
+    step(
+      "start shows one prompt box and no step-by-step instructions",
+      (await page.getByRole("region", { name: "How it works" }).count()) === 0,
+    );
     await box.fill(PROMPT);
+    await shot(page, "1-start");
     const typedAt = ms();
     await box.press("Enter");
-    await page.locator("[data-journey-phase]").waitFor({ timeout: 10_000 });
-    step("prompt opens the journey, not a question form", (await page.getByText("One thing needs you").count()) === 0, {
-      note: `${ms() - typedAt} ms to the journey surface`,
-    });
-    await page.getByText("Architecture", { exact: true }).first().waitFor({ timeout: 10_000 });
-    step("architecture appears while work continues", true, { note: `${ms() - typedAt} ms after Enter` });
-    await shot(page, "1-unfolding");
-    await page.getByTestId("flow-graph").first().waitFor({ timeout: 10_000 });
-    step("flow graph appears", true, { note: `${ms() - typedAt} ms after Enter` });
-    await page.getByText("Three designs", { exact: true }).waitFor({ timeout: 10_000 });
-    step("three candidate designs appear", true, { note: `${ms() - typedAt} ms after Enter` });
+    await page.locator("[data-journey-phase]").waitFor({ timeout: 15_000 });
 
-    // 2. A running app, built and tested with no person event in between.
-    const live = await waitJourney(page, (j) => Boolean(j.approval), 30_000, "first build");
-    const liveMs = ms() - typedAt;
-    const humanBefore = live.decisions.filter((d) => d.lane === "human" && d.verdict !== "ask").length;
-    step("app built, tested and running with zero answers from the person", humanBefore === 0 && live.check.ok, {
-      note: `${liveMs} ms; ${live.check.passed} tests pass; ${live.files.length} files; ${live.app.url}`,
-      appUrl: live.app.url,
-      folder: live.folder,
-      liveMs,
+    // 2. Understanding: SI connects and restates the goal with a short plan.
+    await page.waitForTimeout(1500);
+    const u = await stageCheck(page, "Understand");
+    step("understanding: status line, path at Understand, no more than one primary action", u.ok, { note: u.note });
+    await shot(page, "2-understand-working");
+    const briefed = await waitFor(page, (j) => Boolean(j.brief) && j.steps.understand === "done", 6 * MIN, "brief");
+    step("SI restated the goal and made the plan", briefed.journey.steps.understand === "done", {
+      note: `${ms() - typedAt} ms; "${briefed.journey.brief.goal}"; plan: ${briefed.journey.brief.plan.join(" → ")}`,
+      brief: briefed.journey.brief,
+      si: { agent: briefed.journey.si.agent, simulated: briefed.journey.si.simulated, state: briefed.journey.si.state },
     });
-    const appFrame = page.frameLocator('iframe[title="The running app"]');
-    await appFrame.getByRole("heading", { name: "Bakery Orders" }).waitFor({ timeout: 10_000 });
-    step("the live app shows inside the journey", true);
-    await shot(page, "2-live");
+    step(
+      "the SI session is real, not simulated",
+      briefed.journey.si.simulated === false && briefed.journey.si.turns.length >= 1,
+      {
+        note: `${briefed.journey.si.agent}; ${briefed.journey.si.turns.length} turn(s); ${briefed.journey.si.tokens.total} tokens`,
+      },
+    );
+    await page
+      .getByTestId("brief")
+      .first()
+      .waitFor({ timeout: 10_000 })
+      .catch(() => undefined);
+    await shot(page, "2-understand");
 
-    // 3. Use the real app: basket, then travel away and back. The place is kept.
-    await appFrame.getByRole("button", { name: "Add Chocolate fudge cake" }).click();
-    await travel(page, "Past");
-    await page.getByRole("list", { name: "Decisions, oldest first" }).waitFor();
+    // 3. Shaping: architecture and flow grow in place; then three looks.
+    const shaped = await waitFor(page, (j) => j.steps.flow === "done", 8 * MIN, "flow");
+    const sh = await stageCheck(page, "Shape");
+    step(
+      "shaping: architecture and flow from SI appear while work continues",
+      Boolean(shaped.journey.architecture && shaped.journey.flow),
+      {
+        note: `${ms() - typedAt} ms; ${shaped.journey.architecture.nodes.length} parts, ${shaped.journey.flow.states.length} flow states · ${sh.note}`,
+        architecture: shaped.journey.architecture.nodes.map((n) => `${n.label} (${n.files.join(", ")})`),
+        flow: shaped.journey.flow.states.map((s) => s.label),
+      },
+    );
+    await shot(page, "3-shape");
+    const looked = await waitFor(page, (j) => j.steps.designs === "done", 6 * MIN, "designs");
+    step("SI proposed three looks and picked one", looked.journey.designs?.length === 3, {
+      note: looked.journey.designs
+        .map((d) => `${d.name}${d.id === looked.journey.siDesign ? " (SI's pick)" : ""}`)
+        .join(", "),
+      designs: looked.journey.designs.map((d) => ({ id: d.id, name: d.name, mood: d.mood })),
+    });
+
+    // 4. Building: SI writes the files; the path shows Build.
+    await waitFor(page, (j) => j.writes.length >= 1 || j.steps.check !== "pending", 10 * MIN, "first write");
+    await page.waitForTimeout(2500);
+    const b = await stageCheck(page, "Build");
+    step("building: SI's file writes show in place, path at Build", b.ok, { note: b.note });
+    await shot(page, "4-build");
+
+    // 5. Running: checks pass on the files SI wrote; the app runs inside the page.
+    const live = await waitFor(page, (j) => Boolean(j.approval && j.app), 15 * MIN, "first build");
+    const lj = live.journey;
+    step("the app SI wrote passes the runner's checks and runs", lj.check.ok && lj.check.passed >= 3, {
+      note: `${ms() - typedAt} ms from Enter; ${lj.check.passed} tests pass; ${lj.files.length} files; ${lj.attempt} fix round(s)`,
+      files: lj.files,
+      made: lj.made,
+    });
+    const r = await stageCheck(page, "Run");
+    const actions = live.actions.map((a) => `${a.id}${a.primary ? "*" : ""}`);
+    step(
+      "running: one primary action (Finish), one way to change it",
+      r.ok &&
+        live.actions.filter((a) => a.primary).length === 1 &&
+        actions.includes("finish*") &&
+        actions.includes("change"),
+      {
+        note: `${r.note} · actions ${actions.join(", ")}`,
+      },
+    );
+    const frame = page.frameLocator('iframe[title="The running app"]');
+    const h1 = (await frame.locator("h1").first().innerText({ timeout: 15_000 })).trim();
+    step("the live app shows inside the journey", h1.length > 0, { note: `h1 "${h1}"` });
+    await shot(page, "5-run");
+
+    // 6. Change it in plain words: SI edits, checks rerun, the same address relaunches.
+    const before = lj;
+    await page.getByRole("textbox", { name: "What should change?" }).fill(CHANGE);
+    await page.getByRole("button", { name: "Change it" }).click();
+    await page.waitForTimeout(2000);
+    await shot(page, "6-changing");
+    const changed = await waitFor(
+      page,
+      (j) => j.revisions.length > before.revisions.length && Boolean(j.approval) && !j.change,
+      15 * MIN,
+      "change",
+    );
+    const cj = changed.journey;
+    step(
+      "a change in plain words goes to SI and relaunches the same address",
+      cj.check.ok && cj.app.url === before.app.url && cj.app.restarts > before.app.restarts,
+      {
+        note: `changed: ${cj.revisions.at(-1).changed.join(", ")}; ${cj.check.passed} tests pass`,
+      },
+    );
+    await shot(page, "6-changed");
+
+    // 7. Views stay one step away and give the place back.
+    await page.getByRole("button", { name: "More views" }).click();
+    await page.keyboard.press("2");
+    await page.getByRole("list", { name: "Decisions, oldest first" }).waitFor({ timeout: 5_000 });
     const lanes = await page
       .locator("[data-lane]")
       .evaluateAll((els) => [...new Set(els.map((e) => e.getAttribute("data-lane")))]);
-    step("Past shows each decision with the layer that made it", lanes.includes("rule") && lanes.includes("si"), {
+    step("views open one step away: decisions show which layer made each", lanes.includes("si"), {
       note: `layers: ${lanes.join(", ")}`,
     });
-    await shot(page, "3-past");
-    await page.keyboard.press("1"); // focus is on the page now, so the number key travels
-    const kept = await appFrame.locator("#basket-lines").innerText();
-    step("travel away and back keeps the basket in the live app", /1 × Chocolate fudge cake/.test(kept), {
-      note: kept.trim(),
-    });
+    await shot(page, "7-views");
+    await page.keyboard.press("Escape");
+    const back = await stageCheck(page, "Run");
+    step("returning from the views keeps the journey in place", back.ok, { note: back.note });
 
-    // 4. Place a real order through the app's own flow.
-    await appFrame.getByRole("button", { name: "Choose pickup time" }).click();
-    await lens(page, "Skeletal");
-    await page.getByText("you are in: slot").waitFor({ timeout: 5_000 });
-    step("skeletal lens shows the flow under the page, lit at the live state", true, { note: "you are in: slot" });
-    await shot(page, "4-skeletal");
-    await page.keyboard.press("s");
-    await appFrame.locator("#slots button").first().click();
-    await appFrame.getByLabel("Name").fill("Proof customer");
-    await appFrame.getByRole("button", { name: "Place order" }).click();
-    await appFrame.getByRole("heading", { name: "Thank you" }).waitFor({ timeout: 5_000 });
-    const summary = await appFrame.locator("#done-summary").innerText();
-    step("an order placed in the live app is accepted", /Order o/.test(summary), { note: summary });
-
-    // 5. Counter view: the owner sees today's orders from the same running server.
-    await page.getByRole("radio", { name: "Counter view" }).click();
-    const ownerFrame = page.frameLocator('iframe[title="The running app"]');
-    await ownerFrame.getByText("Proof customer").waitFor({ timeout: 8_000 });
-    step("the counter view lists the order", true);
-    await shot(page, "5-counter");
-    await page.getByRole("radio", { name: "Live" }).click();
-
-    // 6. An assumption changes the real work: Email at checkout.
-    const before = await journey(page);
-    await page.locator('[data-unknown="accounts"]').getByRole("radio", { name: "Email" }).click();
-    const afterEmail = await waitJourney(
-      page,
-      (j) =>
-        j.revisions.length === before.revisions.length + 1 &&
-        Boolean(j.approval) &&
-        j.app?.restarts === before.app.restarts + 1,
-      20_000,
-      "email rebuild",
-    );
-    const changed = afterEmail.revisions.at(-1).changed;
-    step(
-      "answering an assumption rewrites files, reruns tests and relaunches",
-      changed.includes("server.mjs") && afterEmail.check.ok,
-      {
-        note: `changed: ${changed.join(", ")}`,
-      },
-    );
-    const emailFrame = page.frameLocator('iframe[title="The running app"]');
-    await emailFrame.getByRole("button", { name: "Add Lemon drizzle" }).click();
-    await emailFrame.getByRole("button", { name: "Choose pickup time" }).click();
-    await emailFrame.locator("#slots button").nth(2).click();
-    await emailFrame.getByLabel("Email").waitFor({ timeout: 5_000 });
-    step("the relaunched app now asks for an email", true);
-
-    // 7. A future becomes the present: switch to another candidate design.
-    await travel(page, "Futures");
-    await page.getByRole("button", { name: "Use Night bake" }).click();
-    const night = await waitJourney(
-      page,
-      (j) => j.design === "night" && j.revisions.length === afterEmail.revisions.length + 1 && Boolean(j.approval),
-      20_000,
-      "design",
-    );
-    step(
-      "picking a candidate design rewrites the stylesheet",
-      night.revisions.at(-1).changed.includes("public/styles.css"),
-      {
-        note: night.revisions.at(-1).changed.join(", "),
-      },
-    );
-    await shot(page, "6-futures");
-    await page.keyboard.press("1");
-    const bg = await page
-      .frameLocator('iframe[title="The running app"]')
-      .locator("body")
-      .evaluate((b) => getComputedStyle(b).backgroundColor);
-    step("the live app now wears the new design", Boolean(bg), { note: bg });
-    await shot(page, "7-night");
-
-    // 8. System, cost and risk read the same work.
-    await page.keyboard.press("4");
-    await page.getByRole("link", { name: "server.mjs" }).click();
-    await page.getByText("zero-dependency Node server").waitFor({ timeout: 5_000 });
-    step("System opens the real server code by layer", true);
-    await shot(page, "8-system");
-    await page.keyboard.press("5");
-    await page.getByText("Money", { exact: true }).waitFor();
-    step("Cost shows measured time, files and bytes, and zero money", true);
-    await page.keyboard.press("6");
-    await page.getByText("Do customers need an account?").first().waitFor();
-    step(
-      "Risk lists assumptions and which are now known",
-      (await page.getByText("Known", { exact: true }).count()) >= 1,
-    );
-
-    // 9. WebMCP: a browser agent reads and moves the same journey through the polyfilled modelContext.
-    const tools = await page.evaluate(async () => (await document.modelContext.getTools()).map((t) => t.name));
-    const want = [
-      "board_journey_state",
-      "board_journey_travel",
-      "board_journey_answer",
-      "board_journey_approve",
-      "board_handoff",
-    ];
-    step(
-      "WebMCP registers the journey tools beside the board tools",
-      want.every((n) => tools.includes(n)),
-      {
-        note: `${tools.length} tools`,
-      },
-    );
-    const viaAgent = await page.evaluate(async () => {
-      const ctx = document.modelContext;
+    // 8. A browser agent through WebMCP, an outside agent through MCP.
+    const viaWebMcp = await page.evaluate(async () => {
+      const ctx = document.modelContext ?? navigator.modelContext;
       const all = await ctx.getTools();
-      const travel = all.find((t) => t.name === "board_journey_travel");
-      const read = all.find((t) => t.name === "board_journey_state");
-      await ctx.executeTool(travel, { dimension: "past", coordinate: "revisions", lens: "skeletal" });
-      const state = await ctx.executeTool(read, {});
-      return JSON.stringify(state).slice(0, 4000);
+      const state = all.find((t) => t.name === "board_journey_state");
+      const got = state ? await ctx.executeTool(state, {}) : null;
+      return {
+        names: all.map((t) => t.name).filter((n) => n.startsWith("board_journey")),
+        state: JSON.stringify(got).slice(0, 3000),
+      };
     });
-    await page.getByRole("list", { name: "Revisions, newest first" }).waitFor({ timeout: 5_000 });
-    step("an agent's travel moves the person's view; its read sees the same journey", /awaitingShip/.test(viaAgent), {
-      note: "board_journey_travel -> Past / Revisions, skeletal",
-    });
-    await shot(page, "9-agent-travel");
-    await page.keyboard.press("s");
-    await page.keyboard.press("1");
-
-    // 10. The only wait: removing files and committing. The person allows it.
-    const waiting = await journey(page);
     step(
-      "only the irreversible step waits for the person",
-      waiting.phase === "awaitingShip" && /Remove the 2/.test(waiting.approval.title),
+      "WebMCP: a browser agent reads the stage and the next actions",
+      ["board_journey_state", "board_journey_start", "board_journey_act", "board_journey_travel"].every((n) =>
+        viaWebMcp.names.includes(n),
+      ) &&
+        /finish/.test(viaWebMcp.state) &&
+        /run/.test(viaWebMcp.state),
+      { note: `${viaWebMcp.names.join(", ")} · ${viaWebMcp.state.slice(0, 160)}` },
+    );
+    const mcp = await mcpCall(server.url, token, [
+      ["journey_state", {}],
+      ["journey_act", { action: "ask", input: "In one sentence, what does this app do?" }],
+    ]);
+    const stateText = mcp.results[0]?.text ?? "";
+    step(
+      "MCP: an outside agent reads the same journey and its next actions",
+      mcp.tools.includes("journey_act") && /"stage":\s*"run"/.test(stateText),
       {
-        note: waiting.approval.reason,
+        note: `${mcp.tools.filter((t) => t.startsWith("journey")).join(", ")}`,
       },
     );
-    await page.getByRole("button", { name: "Remove and commit" }).click();
-    const shipped = await waitJourney(page, (j) => Boolean(j.shipped), 15_000, "ship");
-    await page.getByRole("region", { name: "Finished" }).waitFor();
-    const log = execFileSync("git", ["log", "--oneline"], { cwd: shipped.folder, encoding: "utf8" }).trim();
-    const removed = shipped.shipped.removed.every((c) => !existsSync(join(shipped.folder, c)));
-    step(
-      "after the person allows it: candidates removed and a real git commit",
-      removed && log.startsWith(shipped.shipped.commit),
-      {
-        note: log,
-      },
-    );
-    await shot(page, "10-finished");
-
-    // 11. The finished app runs on its own, with its artifacts.
-    const res = await fetch(`${shipped.app.url}api/orders`);
-    const orders = (await res.json()).orders;
-    const runDir = server.dataDir ? join(server.dataDir, "runs", `journey-${shipped.id}`) : undefined;
-    const artifacts =
-      runDir && existsSync(runDir) ? execFileSync("ls", [runDir], { encoding: "utf8" }).trim().split("\n") : [];
-    step("the finished app answers on its own address with the orders placed", res.ok && orders.length >= 1, {
-      note: `${orders.length} orders; artifacts: ${artifacts.join(", ")}`,
+    const answer = mcp.results[1]?.text ?? "";
+    step("MCP journey_act ask: SI answers through the same session", /"ok":\s*true/.test(answer), {
+      note: answer.slice(0, 240),
     });
-    const decisions = readFileSync(join(shipped.folder, "docs/decisions.md"), "utf8");
-    report.finished = {
-      folder: shipped.folder,
-      commit: shipped.shipped.commit,
-      appUrl: shipped.app.url,
-      files: shipped.files,
-      revisions: shipped.revisions.map((r) => ({ rev: r.rev, cause: r.cause, changed: r.changed })),
-      decisions: shipped.decisions.map((d) => ({ step: d.step, title: d.title, lane: d.lane, verdict: d.verdict })),
-      check: { passed: shipped.check.passed, failed: shipped.check.failed, ms: shipped.check.ms },
-      cost: shipped.cost,
-      sandbox: shipped.sandbox,
-      si: shipped.si,
-      artifacts,
-      decisionsMdLines: decisions.split("\n").length,
-    };
 
-    // 12. Narrow screens: the same journey fits 390 px with no sideways scroll.
+    // 9. 390 px: same journey, no sideways scroll.
     const phone = await browser.newPage({ viewport: { width: 390, height: 844 } });
     await phone.goto(server.url);
     await phone.locator("[data-journey-phase]").waitFor({ timeout: 10_000 });
+    await phone.waitForTimeout(800);
     const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-    step("390 px: the journey reopens in place after a reload, with no horizontal overflow", overflow <= 0, {
-      note: `overflow ${overflow}px`,
+    const pr = await stageCheck(phone, "Run");
+    step("390 px: the journey reopens in place with no horizontal overflow", overflow <= 0 && pr.ok, {
+      note: `overflow ${overflow}px · ${pr.note}`,
     });
-    await shot(phone, "11-390");
+    await shot(phone, "8-run-390");
     await phone.close();
 
+    // 10. Finish: the person's one primary action saves the app as a commit in its own folder.
+    await page.getByRole("button", { name: "Finish" }).click();
+    const done = await waitFor(page, (j) => Boolean(j.shipped), 2 * MIN, "finish");
+    const log = execFileSync("git", ["log", "--oneline"], { cwd: done.journey.folder, encoding: "utf8" }).trim();
+    step("Finish commits the app SI wrote", log.startsWith(done.journey.shipped.commit), { note: log.split("\n")[0] });
+    await page
+      .getByTestId("finished")
+      .waitFor({ timeout: 5_000 })
+      .catch(() => undefined);
+    await shot(page, "9-finished");
+
+    const fj = done.journey;
+    report.finished = {
+      commit: fj.shipped.commit,
+      files: fj.files,
+      revisions: fj.revisions.map((x) => ({ rev: x.rev, cause: x.cause, changed: x.changed })),
+      decisions: fj.decisions.map((d) => ({ step: d.step, title: d.title, lane: d.lane, verdict: d.verdict })),
+      check: { passed: fj.check.passed, failed: fj.check.failed, ms: fj.check.ms },
+      made: fj.made,
+      risks: fj.risks,
+      sandbox: fj.sandbox,
+      si: {
+        agent: fj.si.agent,
+        simulated: fj.si.simulated,
+        mcp: fj.si.mcp,
+        tokens: fj.si.tokens,
+        turns: fj.si.turns.map((t) => ({ step: t.step, ok: t.ok, ms: t.ms, tokens: t.tokens, tools: t.tools })),
+      },
+    };
+    step("no page errors during the run", errors.length === 0, { note: errors.slice(0, 3).join(" | ") || "none" });
     await page.evaluate(() => fetch("/runner/journey/stop", { method: "POST" }));
-    step("page errors during the run", errors.length === 0, { note: errors.slice(0, 3).join(" | ") || "none" });
     report.ok = true;
   } finally {
     report.totalMs = ms();
     // Keep machine paths out of a committed report.
-    const text = JSON.stringify(report, null, 2).replace(
-      /"[^"]*\/journeys\/([^"/]+)\/app"/g,
-      '"<data dir>/journeys/$1/app"',
-    );
+    const text = JSON.stringify(report, null, 2)
+      .replace(/"\/[^"]*\/journeys\/([^"/]+)\/app"/g, '"<data dir>/journeys/$1/app"')
+      .replace(/\/(?:Users|home|private|var|tmp)\/[^\s"']*/g, "<path>");
     writeFileSync(reportPath, `${text}\n`);
+    if (!report.ok) writeFileSync(join(tmpdir(), "journey-proof-server.log"), server.log());
     await browser.close();
-    if (server.child) {
-      server.child.kill("SIGTERM");
-      await new Promise((r) => setTimeout(r, 500));
-    }
+    server.child.kill("SIGTERM");
+    await new Promise((r) => setTimeout(r, 800));
   }
 }
 
 main().then(
-  () => {
-    console.log(`\nJourney proof passed in ${report.totalMs} ms. Report: ${reportPath}`);
-  },
+  () => console.log(`\nJourney proof passed in ${report.totalMs} ms.`),
   (error) => {
-    console.error(`\nJourney proof stopped: ${error.message}\nReport: ${reportPath}`);
+    console.error(`\nJourney proof stopped: ${error.message}`);
     process.exitCode = 1;
   },
 );

@@ -1,42 +1,71 @@
 // [SPIKE][journey] Pieces the dimensions share: the flow graph, the architecture by layer, design candidates,
 // and the file reader. Native SVG and CSS grid, semantic tokens only; the design candidates' own colours are
 // data from the plan (they style the built app, not Visualizer).
-import type { Architecture, DesignCandidate, FlowGraph, JourneyUnknown } from "@p10ns11y/sdk";
+import type { Architecture, DesignCandidate, FlowGraph } from "@p10ns11y/sdk";
 import { useEffect, useState, type CSSProperties } from "react";
 import { Badge, MonoLabel } from "@/ui";
 import { readJourneyFile } from "./journeyClient";
 
-const NODE_W = 116;
-const NODE_H = 46;
-const GAP = 34;
-const ROW = 70;
+const NODE_W = 124;
+const NODE_H = 44;
+const COL_GAP = 46;
+const ROW_GAP = 22;
+const PAD = 14;
+
+/** Columns by distance from the initial state, so any flow SI draws reads left to right (or top to bottom). */
+function layout(flow: FlowGraph, vertical: boolean) {
+  const depth = new Map<string, number>([[flow.initial, 0]]);
+  const queue = [flow.initial];
+  while (queue.length > 0) {
+    const at = queue.shift() ?? "";
+    for (const e of flow.edges)
+      if (e.from === at && !depth.has(e.to)) {
+        depth.set(e.to, (depth.get(at) ?? 0) + 1);
+        queue.push(e.to);
+      }
+  }
+  for (const s of flow.states) if (!depth.has(s.id)) depth.set(s.id, (Math.max(0, ...depth.values()) || 0) + 1);
+  const cols = new Map<number, string[]>();
+  for (const s of flow.states) {
+    const d = depth.get(s.id) ?? 0;
+    cols.set(d, [...(cols.get(d) ?? []), s.id]);
+  }
+  const pos = new Map<string, { x: number; y: number }>();
+  let rows = 1;
+  for (const [d, ids] of cols) {
+    rows = Math.max(rows, ids.length);
+    ids.forEach((id, i) => {
+      const main = PAD + d * (NODE_W + COL_GAP);
+      const cross = PAD + 18 + i * (NODE_H + ROW_GAP);
+      pos.set(
+        id,
+        vertical ? { x: PAD + i * (NODE_W + ROW_GAP), y: PAD + d * (NODE_H + COL_GAP) } : { x: main, y: cross },
+      );
+    });
+  }
+  const n = cols.size;
+  const width = vertical ? PAD * 2 + rows * (NODE_W + ROW_GAP) - ROW_GAP : PAD * 2 + n * (NODE_W + COL_GAP) - COL_GAP;
+  const height = vertical ? PAD * 2 + n * (NODE_H + COL_GAP) - COL_GAP : PAD * 2 + 18 + rows * (NODE_H + ROW_GAP);
+  return { pos, depth, width, height };
+}
 
 export function FlowGraphView(p: {
   flow: FlowGraph;
   live?: string;
   skeletal?: boolean;
-  unknowns?: readonly JourneyUnknown[];
-  answers?: Partial<Record<string, string>>;
   compact?: boolean;
+  vertical?: boolean;
 }) {
-  const main = p.flow.states.filter((s) => s.id !== "failed");
-  const failed = p.flow.states.find((s) => s.id === "failed");
-  const x = new Map<string, number>(main.map((s, i) => [s.id, 12 + i * (NODE_W + GAP)]));
-  const y = new Map<string, number>(main.map((s) => [s.id, ROW]));
-  if (failed) {
-    x.set(failed.id, x.get("placing") ?? 12);
-    y.set(failed.id, ROW + NODE_H + 54);
-  }
-  const width = 24 + main.length * (NODE_W + GAP) - GAP;
-  const height = ROW + NODE_H * 2 + 70;
-  const index = new Map(main.map((s, i) => [s.id, i]));
-  const assumed = (id?: string) => (id ? !p.answers?.[id] : false);
+  const vertical = Boolean(p.vertical);
+  const { pos, depth, width, height } = layout(p.flow, vertical);
+  const label = (s: string) => (s.length > 18 ? `${s.slice(0, 17)}…` : s);
   return (
     <svg
       role="img"
-      aria-label={`Order flow: ${main.map((s) => s.label).join(", then ")}`}
+      aria-label={`Flow: ${p.flow.states.map((s) => s.label).join(", then ")}`}
       viewBox={`0 0 ${width} ${height}`}
       className="h-auto w-full max-w-full"
+      style={{ maxHeight: vertical ? undefined : "18rem" }}
       data-testid="flow-graph"
     >
       <defs>
@@ -44,75 +73,54 @@ export function FlowGraphView(p: {
           <path d="M0,0 L8,4 L0,8 z" className="fill-muted-foreground" />
         </marker>
       </defs>
-      {p.flow.edges.map((e) => {
-        const x1 = x.get(e.from) ?? 0;
-        const x2 = x.get(e.to) ?? 0;
-        const y1 = y.get(e.from) ?? 0;
-        const y2 = y.get(e.to) ?? 0;
-        const back = (index.get(e.to) ?? 99) < (index.get(e.from) ?? 0) && y1 === y2;
-        const key = `${e.from}-${e.event}-${e.to}`;
-        if (y1 !== y2) {
-          const down = y2 > y1;
-          const xs = x1 + NODE_W / 2 + (down ? -14 : 14);
-          return (
-            <g key={key}>
-              <line
-                x1={xs}
-                y1={down ? y1 + NODE_H : y1}
-                x2={xs}
-                y2={down ? y2 : y2 + NODE_H}
-                className="stroke-muted-foreground"
-                strokeWidth="1.25"
-                markerEnd="url(#jf-arrow)"
-              />
-              {p.compact ? null : (
-                <text
-                  x={xs + (down ? -6 : 6)}
-                  y={(y1 + y2 + NODE_H) / 2 + 4}
-                  textAnchor={down ? "end" : "start"}
-                  className="journey-svg-note"
-                >
-                  {e.event}
-                </text>
-              )}
-            </g>
-          );
-        }
-        if (back) {
-          const sx = x1 + NODE_W / 2;
-          const ex = x2 + NODE_W / 2;
-          const lift = 26 + Math.min(4, (index.get(e.from) ?? 0) - (index.get(e.to) ?? 0)) * 6;
-          return (
-            <g key={key}>
-              <path
-                d={`M${sx},${y1} C${sx},${y1 - lift} ${ex},${y1 - lift} ${ex},${y2}`}
-                fill="none"
-                className="stroke-muted-foreground"
-                strokeDasharray="3 3"
-                strokeWidth="1"
-                markerEnd="url(#jf-arrow)"
-              />
-              {p.compact ? null : (
-                <text x={(sx + ex) / 2} y={y1 - lift + 8} textAnchor="middle" className="journey-svg-note">
-                  {e.event}
-                </text>
-              )}
-            </g>
-          );
+      {p.flow.edges.map((e, i) => {
+        const a = pos.get(e.from);
+        const b = pos.get(e.to);
+        if (!a || !b) return null;
+        const forward = (depth.get(e.to) ?? 0) > (depth.get(e.from) ?? 0);
+        const key = `${e.from}-${e.event}-${e.to}-${i}`;
+        let d: string;
+        let lx: number;
+        let ly: number;
+        if (vertical) {
+          const x1 = a.x + NODE_W / 2;
+          const x2 = b.x + NODE_W / 2;
+          if (forward) {
+            d = `M${x1},${a.y + NODE_H} C${x1},${a.y + NODE_H + 20} ${x2},${b.y - 20} ${x2},${b.y - 2}`;
+            lx = (x1 + x2) / 2 + 6;
+            ly = (a.y + NODE_H + b.y) / 2;
+          } else {
+            const side = Math.max(a.x, b.x) + NODE_W + 10;
+            d = `M${a.x + NODE_W},${a.y + NODE_H / 2} C${side},${a.y} ${side},${b.y + NODE_H} ${b.x + NODE_W},${b.y + NODE_H / 2}`;
+            lx = side;
+            ly = (a.y + b.y + NODE_H) / 2;
+          }
+        } else if (forward) {
+          const y1 = a.y + NODE_H / 2;
+          const y2 = b.y + NODE_H / 2;
+          d = `M${a.x + NODE_W},${y1} C${a.x + NODE_W + 22},${y1} ${b.x - 22},${y2} ${b.x - 2},${y2}`;
+          lx = (a.x + NODE_W + b.x) / 2;
+          ly = (y1 + y2) / 2 - 5;
+        } else {
+          const lift = Math.min(a.y, b.y) - 14;
+          const sx = a.x + NODE_W / 2;
+          const ex = b.x + NODE_W / 2;
+          d = `M${sx},${a.y} C${sx},${lift} ${ex},${lift} ${ex},${b.y - 1}`;
+          lx = (sx + ex) / 2;
+          ly = lift + 6;
         }
         return (
-          <g key={key}>
-            <line
-              x1={x1 + NODE_W}
-              y1={y1 + NODE_H / 2}
-              x2={x2 - 2}
-              y2={y2 + NODE_H / 2}
+          <g key={key} className="journey-edge" style={{ animationDelay: `${(depth.get(e.to) ?? 0) * 70}ms` }}>
+            <path
+              d={d}
+              fill="none"
               className="stroke-muted-foreground"
               strokeWidth="1.25"
+              strokeDasharray={forward ? undefined : "3 3"}
               markerEnd="url(#jf-arrow)"
             />
-            {p.compact ? null : (
-              <text x={(x1 + NODE_W + x2) / 2} y={y1 + NODE_H / 2 - 6} textAnchor="middle" className="journey-svg-note">
+            {p.compact || !p.skeletal ? null : (
+              <text x={lx} y={ly} textAnchor="middle" className="journey-svg-note">
                 {e.event}
               </text>
             )}
@@ -120,38 +128,35 @@ export function FlowGraphView(p: {
         );
       })}
       {p.flow.states.map((s) => {
-        const nx = x.get(s.id) ?? 0;
-        const ny = y.get(s.id) ?? 0;
+        const at = pos.get(s.id) ?? { x: 0, y: 0 };
         const live = p.live === s.id;
-        const shaped = p.skeletal && s.shapedBy;
         return (
-          <g key={s.id} data-state={s.id} data-live={live || undefined} data-gem={shaped ? "amethyst" : undefined}>
+          <g
+            key={s.id}
+            data-state={s.id}
+            data-live={live || undefined}
+            className="journey-node"
+            style={{ animationDelay: `${(depth.get(s.id) ?? 0) * 70}ms` }}
+          >
             <rect
-              x={nx}
-              y={ny}
+              x={at.x}
+              y={at.y}
               width={NODE_W}
               height={NODE_H}
               rx="10"
-              className={
-                live
-                  ? "fill-accent stroke-primary"
-                  : shaped
-                    ? "fill-card stroke-current text-gem"
-                    : "fill-card stroke-border"
-              }
+              className={live ? "fill-accent stroke-primary" : "fill-card stroke-border"}
               strokeWidth={live ? 2.5 : 1.25}
-              strokeDasharray={shaped && assumed(s.shapedBy) ? "4 3" : undefined}
+              strokeDasharray={s.final ? "5 3" : undefined}
             />
-            <text x={nx + NODE_W / 2} y={ny + (p.skeletal ? 19 : 28)} textAnchor="middle" className="journey-svg-label">
-              {s.label.length > 17 ? `${s.label.slice(0, 16)}…` : s.label}
+            <text
+              x={at.x + NODE_W / 2}
+              y={at.y + (p.skeletal ? 19 : 27)}
+              textAnchor="middle"
+              className="journey-svg-label"
+            >
+              {label(s.label)}
             </text>
-            {p.skeletal ? (
-              <NodeNote
-                x={nx}
-                y={ny}
-                text={shaped ? `${s.shapedBy}${assumed(s.shapedBy) ? " (assumed)" : ""}` : s.screen}
-              />
-            ) : null}
+            {p.skeletal ? <NodeNote x={at.x} y={at.y} text={`${s.id} · ${s.screen}`} /> : null}
           </g>
         );
       })}
@@ -177,10 +182,10 @@ function NodeNote(p: { x: number; y: number; text: string }) {
 }
 
 const LAYERS = [
-  { id: "ui", label: "UI" },
-  { id: "state", label: "State" },
-  { id: "runtime", label: "Runtime" },
-  { id: "infra", label: "Infra" },
+  { id: "ui", label: "What people see" },
+  { id: "state", label: "Rules" },
+  { id: "runtime", label: "Server" },
+  { id: "infra", label: "Storage and checks" },
 ] as const;
 
 export function ArchitectureView(p: {
@@ -188,10 +193,14 @@ export function ArchitectureView(p: {
   skeletal?: boolean;
   onFile?: (name: string) => void;
   selected?: string;
+  /** Files that exist now: a part lights up once SI has written its files (Building). */
+  present?: readonly string[];
 }) {
+  const present = p.present ? new Set(p.present) : undefined;
+  let order = 0;
   return (
     <div className="grid min-w-0 gap-3" data-testid="architecture">
-      <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-2 gap-2 xl:grid-cols-4">
         {LAYERS.map((layer) => (
           <div
             key={layer.id}
@@ -200,22 +209,33 @@ export function ArchitectureView(p: {
             <MonoLabel>{layer.label}</MonoLabel>
             {p.arch.nodes
               .filter((n) => n.layer === layer.id)
-              .map((n) => (
-                <div key={n.id} className="grid min-w-0 gap-1 rounded-lg border border-border bg-card px-3 py-2">
-                  <span className="text-sm font-medium break-words">{n.label}</span>
-                  {p.skeletal || p.onFile
-                    ? n.files.map((f) =>
-                        p.onFile ? (
-                          <FileChip key={f} name={f} selected={p.selected === f} onOpen={p.onFile} />
-                        ) : (
-                          <span key={f} className="type-log break-all text-muted-foreground">
-                            {f}
-                          </span>
-                        ),
-                      )
-                    : null}
-                </div>
-              ))}
+              .map((n) => {
+                const own = n.files.filter((f) => !f.startsWith("data/"));
+                const built = present ? own.length > 0 && own.every((f) => present.has(f)) : undefined;
+                const some = present ? own.some((f) => present.has(f)) : false;
+                order += 1;
+                return (
+                  <div
+                    key={n.id}
+                    data-built={built === undefined ? undefined : built ? "yes" : some ? "part" : "no"}
+                    style={{ animationDelay: `${order * 60}ms` }}
+                    className="journey-part grid min-w-0 gap-1 rounded-lg border border-border bg-card px-3 py-2"
+                  >
+                    <span className="text-sm font-medium break-words">{n.label}</span>
+                    {p.skeletal || p.onFile
+                      ? n.files.map((f) =>
+                          p.onFile ? (
+                            <FileChip key={f} name={f} selected={p.selected === f} onOpen={p.onFile} />
+                          ) : (
+                            <span key={f} className="type-log break-all text-muted-foreground">
+                              {f}
+                            </span>
+                          ),
+                        )
+                      : null}
+                  </div>
+                );
+              })}
           </div>
         ))}
       </div>
@@ -248,7 +268,7 @@ function FileChip(p: { name: string; selected: boolean; onOpen: (name: string) =
   );
 }
 
-export function DesignPreview(p: { design: DesignCandidate; appName: string; items: readonly { name: string }[] }) {
+export function DesignPreview(p: { design: DesignCandidate; appName: string; lines: readonly string[] }) {
   const t = p.design.tokens;
   const frame: CSSProperties = {
     background: t.bg,
@@ -259,24 +279,23 @@ export function DesignPreview(p: { design: DesignCandidate; appName: string; ite
   };
   return (
     <div style={frame} className="grid gap-2 p-3" aria-hidden="true">
-      <div style={{ fontFamily: t.display }} className="text-base leading-tight">
+      <div style={{ fontFamily: t.display }} className="truncate text-base leading-tight">
         {p.appName}
       </div>
-      {p.items.slice(0, 2).map((item) => (
+      {p.lines.slice(0, 2).map((line) => (
         <div
-          key={item.name}
-          style={{ background: t.surface, borderRadius: t.radius, border: `1px solid ${t.line}` }}
-          className="flex items-center justify-between gap-2 px-2 py-1.5 text-xs"
+          key={line}
+          style={{ background: t.surface, borderRadius: t.radius, border: `1px solid ${t.line}`, color: t.ink }}
+          className="truncate px-2 py-1.5 text-xs"
         >
-          <span className="truncate">{item.name}</span>
-          <span style={{ color: t.muted }}>Add</span>
+          {line}
         </div>
       ))}
       <div
         style={{ background: t.accent, color: t.accentInk, borderRadius: t.radius }}
         className="w-fit px-2 py-1 text-xs"
       >
-        Choose pickup time
+        Get started
       </div>
     </div>
   );

@@ -1,7 +1,7 @@
 // [SPIKE][journey] The browser side of /runner/journey. One store, fed by AG-UI frames over SSE, read by the
 // journey view, the WebMCP tools and the board header. The runner owns the journey, so a reload lands back
 // in the same place.
-import type { JourneySnapshot, Surface } from "@p10ns11y/sdk";
+import type { JourneyActionId, JourneySnapshot, Surface } from "@p10ns11y/sdk";
 import { useSyncExternalStore } from "react";
 
 export type JourneyView = "journey" | "board";
@@ -45,8 +45,14 @@ type Frame =
   | { type: "CUSTOM"; name: string; value: unknown }
   | { type: string };
 
+/** A journey snapshot always carries its prompt and steps; anything else (another stream's frame, a stub) is ignored. */
+function isJourney(value: unknown): value is JourneySnapshot {
+  const v = value as Partial<JourneySnapshot> | null | undefined;
+  return Boolean(v && typeof v.prompt === "string" && v.steps && typeof v.steps === "object");
+}
+
 function onFrame(frame: Frame) {
-  if (frame.type === "STATE_SNAPSHOT" && "snapshot" in frame && frame.snapshot.journey) {
+  if (frame.type === "STATE_SNAPSHOT" && "snapshot" in frame && isJourney(frame.snapshot.journey)) {
     const snap = frame.snapshot.journey;
     const restarted = state.snap?.app?.restarts !== snap.app?.restarts;
     set({
@@ -56,7 +62,10 @@ function onFrame(frame: Frame) {
       ...(snap.phase === "live" ||
       snap.phase === "awaitingShip" ||
       snap.phase === "shipped" ||
-      (state.pending === "Starting" && snap.phase !== "idle")
+      // SI has taken the change or the new look: its own status line says so from here.
+      Boolean(snap.change) ||
+      snap.phase === "building" ||
+      ((state.pending === "Starting" || state.pending === "Starting again") && snap.phase !== "idle")
         ? { pending: "" }
         : {}),
     });
@@ -100,7 +109,7 @@ export function connectJourney(): void {
   void fetch("/runner/journey")
     .then((r) => (r.ok ? r.json() : null))
     .then((body: { journey?: JourneySnapshot | null } | null) => {
-      if (body?.journey) set({ snap: state.snap ?? body.journey, view: "journey" });
+      if (isJourney(body?.journey)) set({ snap: state.snap ?? body.journey, view: "journey" });
     })
     .catch(() => undefined);
 }
@@ -134,25 +143,27 @@ export async function startJourney(prompt: string) {
   return res;
 }
 
-export async function answerJourney(id: string, value: string) {
-  set({ pending: "Rebuilding with your answer", error: "" });
-  const res = await post("/runner/journey/answer", { id, value });
-  if (!res.ok) set({ error: errorText(res.body, "That change did not apply."), pending: "" });
-  return res;
-}
+const PENDING: Partial<Record<JourneyActionId, string>> = {
+  pick_design: "Switching the look",
+  change: "Sending your change to SI",
+  finish: "Saving",
+  retry: "Starting again",
+  start: "Starting",
+  stop: "Stopping",
+};
 
-export async function designJourney(id: string) {
-  set({ pending: "Switching the design", error: "" });
-  const res = await post("/runner/journey/design", { id });
-  if (!res.ok) set({ error: errorText(res.body, "That design did not apply."), pending: "" });
-  return res;
-}
-
-export async function approveJourney(requestId: string, allow: boolean) {
-  set({ pending: allow ? "Tidying and committing" : "", error: "" });
-  const res = await post("/runner/journey/approve", { requestId, allow });
+/**
+ * Take one of the journey's next actions (`journeyActions(snapshot)`), the same entry an agent uses through
+ * WebMCP or MCP. Start and retry begin a fresh journey.
+ */
+export async function actJourney(action: JourneyActionId, input?: string) {
+  const label = PENDING[action];
+  if (action === "start" || action === "retry")
+    set({ view: "journey", pending: label ?? "", error: "", liveState: "", surface: null, snap: null });
+  else if (label) set({ pending: label, error: "" });
+  const res = await post("/runner/journey/act", { action, ...(input ? { input } : {}) });
   if (!res.ok) set({ error: errorText(res.body, "That did not go through."), pending: "" });
-  else set({ pending: "" });
+  else if (action !== "start" && action !== "retry") set({ pending: "" });
   return res;
 }
 
