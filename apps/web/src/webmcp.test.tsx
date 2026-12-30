@@ -332,17 +332,19 @@ describe("WebMCP in the app", () => {
     expect(await askAndClick("board_confirm", { card: "type" }, "Yes")).toMatchObject({ ok: true });
     expect(storedSnapshot().type).toBe("webApp");
     expect(storedSnapshot().suggestions.type).toBeUndefined();
+    expect(storedSnapshot().answers.who).toEqual({ choice: "public", by: "agent" });
+    expect(storedSnapshot().answers.hold).toEqual({ choice: "records", by: "agent" });
+    expect(storedSnapshot().answers.reach).toEqual({ choice: "page", by: "agent" });
 
     for (const [id, choice] of [
       ["who", "users"],
       ["hold", "records"],
       ["reach", "page"],
     ] as const) {
+      const predicted = storedSnapshot().answers[id];
       await act(() => run("board_answer", { id, choice }));
-      expect(storedSnapshot().answers[id]).toBeUndefined();
+      expect(storedSnapshot().answers[id]).toEqual(predicted);
       expect(storedSnapshot().suggestions[id]).toEqual({ choice, by: "agent" });
-      const beforeAnswer = (await run("board_handoff")) as { handoff: Handoff };
-      expect(beforeAnswer.handoff.answers[id]).toBeUndefined();
 
       expect(await askAndClick("board_confirm", { card: id }, "Yes")).toMatchObject({ ok: true });
       expect(storedSnapshot().answers[id]).toEqual({ choice, by: "human" });

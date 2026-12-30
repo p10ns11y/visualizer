@@ -150,10 +150,8 @@ export function QuestionsSidebar({
 }: Props) {
   const count = S.progress(state);
   const open = S.openIds(state);
-  const qId = state.flow === "composing" ? S.nextQuestion(state) : undefined;
-  const q = qId ? S.QUESTIONS[qId] : undefined;
+  const unknowns = S.unknownQuestionIds(state);
   const card =
-    (qId && state.suggestions[qId] ? qId : undefined) ??
     S.QUESTION_IDS.find((id) => state.suggestions[id]) ??
     (state.suggestions.auth ? "auth" : Object.keys(state.suggestions)[0]);
   const pending = card ? state.suggestions[card] : undefined;
@@ -166,7 +164,7 @@ export function QuestionsSidebar({
   };
   // A line cut by the scroll edge or the icon footer shows whole or not at all (INV-023).
   const scroller = useRef<HTMLDivElement>(null);
-  useWholeLines(scroller, [state.flow, qId, card, open.length, exported?.json]);
+  useWholeLines(scroller, [state.flow, card, open.length, exported?.json]);
   const iconBtns: [boolean, string, typeof XIcon, () => void, Record<string, string>?][] = [
     [Boolean(pending && card), "Dismiss", XIcon, () => card && commit(S.applyDismiss(state, card))],
     [
@@ -227,48 +225,30 @@ export function QuestionsSidebar({
             </Button>
           ) : null}
         </div>
-        {q ? (
+        {state.type && state.flow === "composing" ? (
           <section className="grid gap-4">
             <h2 className="type-display text-2xl" data-lcv="must-show">
-              {q.prompt}
+              {unknowns.length ? "A few things only you know" : "Predicted from your idea"}
             </h2>
-            <Choices
-              label={q.prompt}
-              value={state.answers[q.id]?.choice ?? null}
-              options={q.options}
-              onChange={(v, by) => commit(S.applyAnswer(state, q.id, v, by))}
-            />
-            <Words
-              value={state.words[q.id] ?? ""}
-              onChange={(t) => commit(S.applyWords(state, q.id, t))}
-              onDone={(t) => wordsDone(q.id, t)}
-            />
-          </section>
-        ) : null}
-        {!q && state.type && state.flow === "composing" ? (
-          <section className="grid gap-4">
-            <h2 className="type-display text-2xl">Settled</h2>
+            <p className="text-sm text-muted-foreground">
+              {unknowns.length
+                ? "Predicted answers are already filled. Change any of them, and settle what is still open."
+                : "Every card is filled from the idea. Override any choice that is wrong."}
+            </p>
             {S.QUESTION_IDS.map((id) => (
               <div key={id} className="grid gap-2">
-                <h3 className="text-sm font-medium">{S.QUESTIONS[id].prompt}</h3>
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-medium">{S.QUESTIONS[id].prompt}</h3>
+                  {state.answers[id]?.by === "agent" ? (
+                    <span className="font-mono text-xs text-muted-foreground">Predicted</span>
+                  ) : null}
+                </div>
                 <Choices
                   cols
                   label={S.QUESTIONS[id].prompt}
-                  value={state.answers[id]?.choice ?? null}
+                  value={state.answers[id]?.choice ?? state.suggestions[id]?.choice ?? null}
                   options={S.QUESTIONS[id].options}
                   onChange={(c, by) => commit(S.applyAnswer(state, id, c, by))}
-                />
-              </div>
-            ))}
-            {S.GAP_RULES.filter((g) => S.activeGaps(state).some((og) => og.id === g.id)).map((g) => (
-              <div key={g.id} className="grid gap-2">
-                <h3 className="text-sm font-medium">{g.prompt}</h3>
-                <Choices
-                  cols
-                  label={g.prompt}
-                  value={decisionOf(g.id)}
-                  options={g.options}
-                  onChange={(c, by) => commit(S.applyDecide(state, g.id, c, by))}
                 />
               </div>
             ))}
@@ -279,38 +259,49 @@ export function QuestionsSidebar({
             />
           </section>
         ) : null}
-        {state.flow === "composing" && q
-          ? S.GAP_RULES.filter((g) => open.includes(g.id)).map((g) => (
-              <section
-                key={g.id}
-                data-gem="peridot"
-                className="grid gap-2.5 rounded-xl border border-dashed border-gem/60 bg-gem-wash/35 p-3.5 transition-colors duration-200 ease-(--ease-gem)"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-medium text-foreground" data-lcv="must-show">
-                    {g.prompt}
-                  </h3>
-                  <span className="inline-flex items-center gap-1.5 font-mono text-xs text-foreground">
-                    <span className="size-1.5 rounded-full bg-gem" aria-hidden="true" />
-                    Open
-                  </span>
-                </div>
-                <Choices
-                  label={g.prompt}
-                  value={decisionOf(g.id)}
-                  options={g.options}
-                  onChange={(v, by) => commit(S.applyDecide(state, g.id, v, by))}
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="justify-self-start"
-                  onClick={() => commit(S.applyAsk(state, g.id))}
+        {state.flow === "composing"
+          ? S.activeGaps(state).map((g) => {
+              const isOpen = open.includes(g.id);
+              return (
+                <section
+                  key={g.id}
+                  data-gem={isOpen ? "peridot" : undefined}
+                  className={
+                    isOpen
+                      ? "grid gap-2.5 rounded-xl border border-dashed border-gem/60 bg-gem-wash/35 p-3.5 transition-colors duration-200 ease-(--ease-gem)"
+                      : "grid gap-2"
+                  }
                 >
-                  Ask
-                </Button>
-              </section>
-            ))
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-medium text-foreground" data-lcv="must-show">
+                      {g.prompt}
+                    </h3>
+                    {isOpen ? (
+                      <span className="inline-flex items-center gap-1.5 font-mono text-xs text-foreground">
+                        <span className="size-1.5 rounded-full bg-gem" aria-hidden="true" />
+                        Open
+                      </span>
+                    ) : null}
+                  </div>
+                  <Choices
+                    label={g.prompt}
+                    value={decisionOf(g.id)}
+                    options={g.options}
+                    onChange={(v, by) => commit(S.applyDecide(state, g.id, v, by))}
+                  />
+                  {isOpen ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="justify-self-start"
+                      onClick={() => commit(S.applyAsk(state, g.id))}
+                    >
+                      Ask
+                    </Button>
+                  ) : null}
+                </section>
+              );
+            })
           : null}
         {pending && card ? (
           <p
