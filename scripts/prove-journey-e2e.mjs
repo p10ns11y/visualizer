@@ -123,6 +123,8 @@ async function main() {
     goalSummary: "",
     planSteps: [],
     architectureNodes: 0,
+    architecturePreset: "",
+    architectureBytes: 0,
     candidates: [],
     artifacts: [],
     liveAppUrl: "",
@@ -231,6 +233,18 @@ async function main() {
     await page.screenshot({ path: join(shotDir, "stage-3-shaping-1280.png") });
     report.stagesCaptured.push("stage-3-shaping-1280.png");
     report.architectureNodes = shaped.architecture?.nodes.length ?? 0;
+    report.architecturePreset = shaped.architecture?.preset ?? "editorial";
+    report.architectureBytes = Buffer.byteLength(JSON.stringify(shaped.architecture ?? {}), "utf8");
+    assert.ok(shaped.architecture?.version === 1, "SI architecture must be an archify-lite v1 spec");
+    assert.ok(report.architectureBytes <= 6144, `archify-lite spec exceeded 6 KB (${report.architectureBytes} B)`);
+    const archSvgRes = await fetch(`${baseUrl}/runner/journey/artifacts/architecture.svg`);
+    assert.equal(archSvgRes.ok, true, "architecture.svg artifact must be served");
+    const archSvg = await archSvgRes.text();
+    assert.ok(
+      archSvg.includes("<svg ") && archSvg.includes("data-archify-id="),
+      "architecture.svg must come from archify-lite",
+    );
+    writeFileSync(join(shotDir, "stage-3-architecture.svg"), archSvg, "utf8");
     report.candidates = shaped.candidates.map((c) => c.name);
 
     // Advance into Stage 4 Building
@@ -283,10 +297,16 @@ async function main() {
     await page.screenshot({ path: join(shotDir, "stage-5-running-1280-light.png") });
     report.stagesCaptured.push("stage-5-running-1280-light.png");
 
-    // Verify Explore -> Structure view -> Return to Running keeps exact place
+    // Verify Explore -> Structure view (ArchifyLiteCanvas, zero hand-drawn SVG) -> Return to Running keeps exact place
     await page.getByRole("button", { name: "Explore", exact: true }).click();
     await page.getByRole("button", { name: "Structure & flow view", exact: true }).click();
     await page.locator('[data-slot="skeletal-view"]').waitFor({ state: "visible", timeout: 5_000 });
+    await page
+      .locator('[data-slot="skeletal-view"] [data-archify-canvas="true"]')
+      .waitFor({ state: "visible", timeout: 5_000 });
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: join(shotDir, "stage-explore-structure-1280.png") });
+    report.stagesCaptured.push("stage-explore-structure-1280.png");
     await page.getByRole("button", { name: /^Return to / }).click();
     await page.locator('[data-slot="live-journey-app"]').waitFor({ state: "visible", timeout: 5_000 });
 

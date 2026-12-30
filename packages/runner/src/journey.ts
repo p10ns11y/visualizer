@@ -9,6 +9,7 @@ import {
   computeAvailableJourneyActions,
   normalizeSiArchitecture,
   projectToMermaid,
+  projectToSvg,
   slugifyPrompt,
   validateArchifyLiteSpec,
   type ArchifyLiteSpec,
@@ -549,9 +550,11 @@ export class JourneyManager {
     const content = readFileSync(checked.resolvedPath, "utf8");
     const contentType = found.name.endsWith(".json")
       ? "application/json; charset=utf-8"
-      : found.name.endsWith(".html")
-        ? "text/html; charset=utf-8"
-        : "text/plain; charset=utf-8";
+      : found.name.endsWith(".svg")
+        ? "image/svg+xml; charset=utf-8"
+        : found.name.endsWith(".html")
+          ? "text/html; charset=utf-8"
+          : "text/plain; charset=utf-8";
     return { content, contentType };
   }
 
@@ -617,18 +620,29 @@ export class JourneyManager {
     }
     if (state.architecture) {
       add(
+        "architecture.svg",
+        "diagram",
+        "artifacts/architecture.svg",
+        projectToSvg(state.architecture, {
+          preset: state.architecture.preset ?? "editorial",
+          appearance: "light",
+          standalone: true,
+        }) + "\n",
+        "Archify-Lite SVG architecture diagram",
+      );
+      add(
         "architecture.mmd",
         "diagram",
         "artifacts/architecture.mmd",
         projectToMermaid(state.architecture) + "\n",
-        "Mermaid architecture diagram",
+        "Archify-Lite Mermaid projection",
       );
       add(
         "system-spec.json",
         "diagram",
         "artifacts/system-spec.json",
         JSON.stringify(state.architecture, null, 2) + "\n",
-        "System architecture structure",
+        "Archify-Lite v1 IR spec (<= 6 KB)",
       );
     }
     if (state.flowNodes.length > 0) {
@@ -1116,18 +1130,27 @@ Do NOT use any tools on this turn.
 Goal: ${state.goalSummary}
 ${settledChoices ? `User choices so far:\n${settledChoices}` : ""}${steerBlock}
 
+Follow the archify-lite IR contract for "architecture":
+- Emit a complete ArchifyLiteSpec v1 JSON object (<= 6144 bytes) with "version": 1, "id", "title", "type": "architecture", and "preset" (choose one of: editorial, classic, signal-flow, blueprint, sketch, pastel, playbook, notebook).
+- Use semantic "groups" (boundaries) and 4-6 "nodes" with roles from: frontend, backend, database, cloud, security, messagebus, external, each with a concise "sublabel" and plain "summary".
+- Use directed "edges" with concise labels and kinds from: normal, emphasis, security, dashed, return.
+
 Reply with ONLY a single fenced \`\`\`json block matching this exact shape:
 {
   "architecture": {
+    "version": 1,
+    "id": "${state.slug || "app"}-architecture",
     "title": "${state.title} Architecture",
+    "type": "architecture",
+    "preset": "editorial",
     "groups": [
       {"id": "client", "label": "Interface", "role": "frontend"},
       {"id": "server", "label": "Local App Server", "role": "backend"}
     ],
     "nodes": [
-      {"id": "main_ui", "label": "Main View", "sublabel": "short role", "role": "frontend", "group": "client", "rank": 0},
-      {"id": "api", "label": "App API", "sublabel": "Node HTTP", "role": "backend", "group": "server", "rank": 1},
-      {"id": "store", "label": "Local Data", "sublabel": "data.json", "role": "database", "group": "server", "rank": 2}
+      {"id": "main_ui", "label": "Main View", "sublabel": "short role", "role": "frontend", "group": "client", "summary": "what this surface owns", "rank": 0},
+      {"id": "api", "label": "App API", "sublabel": "Node HTTP", "role": "backend", "group": "server", "summary": "handles actions and validation", "rank": 1},
+      {"id": "store", "label": "Local Data", "sublabel": "data.json", "role": "database", "group": "server", "summary": "persists local state", "rank": 2}
     ],
     "edges": [
       {"id": "e1", "from": "main_ui", "to": "api", "label": "actions", "kind": "emphasis"},
@@ -1159,7 +1182,7 @@ Reply with ONLY a single fenced \`\`\`json block matching this exact shape:
     }
   ]
 }
-Keep architecture nodes between 4 and 6 (roles must be from: frontend, backend, database, cloud, security, messagebus, external). Keep flowNodes between 4 and 5. Make the two candidate previewHtml strings concise (< 1600 chars each), specific to "${state.title}", and use block-level elements (<div>/<p>) with clear spacing so text never runs together.`,
+Keep architecture nodes between 4 and 6, total architecture IR under 6 KB, and flowNodes between 4 and 5. Make the two candidate previewHtml strings concise (< 1600 chars each), specific to "${state.title}", and use block-level elements (<div>/<p>) with clear spacing so text never runs together.`,
         {
           onThought: () => throttleEmit("Designing system components and layout choices…"),
           onChunk: (_chunk, total) => throttleEmit(`Shaping architecture and designs (${total} chars)…`),
@@ -1181,11 +1204,12 @@ Keep architecture nodes between 4 and 6 (roles must be from: frontend, backend, 
       this.failJourney(
         state,
         "shaping",
-        "SI did not return a valid architecture layout. Try again or refine the prompt.",
+        "SI did not return a valid archify-lite specification. Try again or refine the prompt.",
       );
       return;
     }
 
+    const archCheck = validateArchifyLiteSpec(arch);
     state.architecture = arch;
     state.flowNodes = flow.nodes;
     state.flowEdges = flow.edges;
@@ -1200,9 +1224,9 @@ Keep architecture nodes between 4 and 6 (roles must be from: frontend, backend, 
         : "Architecture and flow are ready. Building starts next…";
     state.evidence.push({
       id: "ev-arch",
-      check: "Architecture structure checked",
-      verdict: validateArchifyLiteSpec(arch).ok ? "pass" : "fail",
-      detail: `${arch.nodes.length} components and ${arch.edges.length} connections`,
+      check: "Archify-Lite IR checked",
+      verdict: archCheck.ok ? "pass" : "fail",
+      detail: `${arch.nodes.length} components, ${arch.edges.length} connections, ${archCheck.bytes} B / 6144 B (${arch.preset ?? "editorial"})`,
       at: new Date().toISOString(),
     });
     this.recordDecision(state, {

@@ -48,15 +48,19 @@ const TURN_1_PLAN = `\`\`\`json
 const TURN_2_SHAPE = `\`\`\`json
 {
   "architecture": {
+    "version": 1,
+    "id": "plant-care-log-architecture",
     "title": "Plant Care Log Architecture",
+    "type": "architecture",
+    "preset": "blueprint",
     "groups": [
       {"id": "ui", "label": "Interface", "role": "frontend"},
       {"id": "srv", "label": "Local Server", "role": "backend"}
     ],
     "nodes": [
-      {"id": "plants_ui", "label": "Plant Shelf", "sublabel": "Browser UI", "role": "frontend", "group": "ui", "rank": 0},
-      {"id": "care_api", "label": "Care API", "sublabel": "Node HTTP", "role": "backend", "group": "srv", "rank": 1},
-      {"id": "care_db", "label": "Plant Ledger", "sublabel": "data.json", "role": "database", "group": "srv", "rank": 2}
+      {"id": "plants_ui", "label": "Plant Shelf", "sublabel": "Browser UI", "role": "frontend", "group": "ui", "summary": "Displays watering schedule", "rank": 0},
+      {"id": "care_api", "label": "Care API", "sublabel": "Node HTTP", "role": "backend", "group": "srv", "summary": "Handles watering actions", "rank": 1},
+      {"id": "care_db", "label": "Plant Ledger", "sublabel": "data.json", "role": "database", "group": "srv", "summary": "Stores local plant records", "rank": 2}
     ],
     "edges": [
       {"id": "e1", "from": "plants_ui", "to": "care_api", "label": "water / add", "kind": "emphasis"},
@@ -173,6 +177,11 @@ describe("JourneyManager — real ACP multi-stage journey", () => {
     expect(state.app.health).toBe("healthy");
     expect(state.candidates).toHaveLength(2);
     expect(state.architecture?.nodes.length).toBe(3);
+    expect(state.architecture?.preset).toBe("blueprint");
+    const archSvg = manager.readArtifact("architecture.svg");
+    expect(archSvg?.contentType).toBe("image/svg+xml; charset=utf-8");
+    expect(archSvg?.content).toContain("<svg ");
+    expect(archSvg?.content).toContain('data-archify-preset="blueprint"');
 
     // Live API from SI-generated server works
     const h1 = (await (await fetch(`${state.app.url}/health`)).json()) as { ok: boolean; version: string };

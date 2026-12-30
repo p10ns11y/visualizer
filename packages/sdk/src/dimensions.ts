@@ -2,15 +2,21 @@
 // Coordinates are N-dimensional and extensible; surface and structure views switch in place
 // without losing the person's position.
 import {
+  ARCHIFY_DIAGRAM_TYPES,
   ARCHIFY_EDGE_KINDS,
+  ARCHIFY_PRESETS,
   ARCHIFY_ROLES,
   validateArchifyLiteSpec,
+  type ArchifyCitation,
+  type ArchifyDiagramType,
   type ArchifyEdge,
   type ArchifyEdgeKind,
   type ArchifyGroup,
   type ArchifyLiteSpec,
   type ArchifyNode,
+  type ArchifyPreset,
   type ArchifyRole,
+  type ArchifySpecCitation,
 } from "./archify-lite";
 import { validateSurface, type Surface } from "./surfaces";
 
@@ -501,14 +507,41 @@ function isArchifyEdgeKind(value: unknown): value is ArchifyEdgeKind {
   return typeof value === "string" && (ARCHIFY_EDGE_KINDS as readonly string[]).includes(value);
 }
 
+function isArchifyDiagramType(value: unknown): value is ArchifyDiagramType {
+  return typeof value === "string" && (ARCHIFY_DIAGRAM_TYPES as readonly string[]).includes(value);
+}
+
+function isArchifyPreset(value: unknown): value is ArchifyPreset {
+  return typeof value === "string" && (ARCHIFY_PRESETS as readonly string[]).includes(value);
+}
+
 function cleanId(raw: unknown, fallback: string): string {
   const cleaned = typeof raw === "string" ? raw.toLowerCase().replace(/[^a-z0-9_-]+/g, "_") : "";
   return cleaned.replace(/^_+|_+$/g, "").slice(0, 40) || fallback;
 }
 
-/** Validate and normalize an architecture spec produced by real SI so it always fits ArchifyLiteSpec v1. */
+function cleanCitation(raw: unknown): ArchifyCitation | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const rec = raw as Record<string, unknown>;
+  const path = typeof rec.path === "string" ? rec.path.trim().slice(0, 120) : "";
+  if (!path) return undefined;
+  const lines = typeof rec.lines === "string" && rec.lines.trim() ? rec.lines.trim().slice(0, 24) : undefined;
+  return lines ? { path, lines } : { path };
+}
+
+/** Validate and normalize an Archify-Lite v1 IR spec produced by real SI (strictly <= 6144 bytes). */
 export function normalizeSiArchitecture(raw: unknown, title: string, slug: string): ArchifyLiteSpec | null {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+
+  // If SI emitted a complete, valid Archify-Lite v1 spec directly, preserve it verbatim.
+  const direct = validateArchifyLiteSpec(raw);
+  if (direct.ok) {
+    const valid = raw as ArchifyLiteSpec;
+    if (valid.nodes.length > 0 && valid.edges.length > 0) {
+      return valid.preset ? valid : { ...valid, preset: "editorial" };
+    }
+  }
+
   const rec = raw as Record<string, unknown>;
   const rawNodes = Array.isArray(rec.nodes) ? rec.nodes : [];
   if (rawNodes.length === 0) return null;
@@ -524,11 +557,12 @@ export function normalizeSiArchitecture(raw: unknown, title: string, slug: strin
     seenNodeIds.add(id);
     const label = typeof n.label === "string" && n.label.trim() ? n.label.trim().slice(0, 48) : `Part ${i + 1}`;
     const sublabel = typeof n.sublabel === "string" && n.sublabel.trim() ? n.sublabel.trim().slice(0, 64) : undefined;
-    const summary = typeof n.summary === "string" && n.summary.trim() ? n.summary.trim().slice(0, 120) : undefined;
+    const summary = typeof n.summary === "string" && n.summary.trim() ? n.summary.trim().slice(0, 140) : undefined;
+    const cite = cleanCitation(n.cite);
     const role: ArchifyRole = isArchifyRole(n.role) ? n.role : i === 0 ? "frontend" : i === 1 ? "backend" : "database";
     const group = typeof n.group === "string" && n.group.trim() ? cleanId(n.group, "core") : undefined;
     const rank =
-      typeof n.rank === "number" && Number.isFinite(n.rank) ? Math.max(0, Math.min(3, Math.round(n.rank))) : undefined;
+      typeof n.rank === "number" && Number.isFinite(n.rank) ? Math.max(0, Math.min(4, Math.round(n.rank))) : undefined;
     nodes.push({
       id,
       label,
@@ -536,6 +570,7 @@ export function normalizeSiArchitecture(raw: unknown, title: string, slug: strin
       role,
       ...(group ? { group } : {}),
       ...(summary ? { summary } : {}),
+      ...(cite ? { cite } : {}),
       ...(rank !== undefined ? { rank } : {}),
     });
   }
@@ -578,21 +613,91 @@ export function normalizeSiArchitecture(raw: unknown, title: string, slug: strin
     seenEdges.add(id);
     const label = typeof e.label === "string" && e.label.trim() ? e.label.trim().slice(0, 32) : undefined;
     const kind: ArchifyEdgeKind = isArchifyEdgeKind(e.kind) ? e.kind : "normal";
-    edges.push({ id, from, to, ...(label ? { label } : {}), kind });
+    const cite = cleanCitation(e.cite);
+    edges.push({ id, from, to, ...(label ? { label } : {}), kind, ...(cite ? { cite } : {}) });
+  }
+
+  const citations: ArchifySpecCitation[] = [];
+  if (Array.isArray(rec.citations)) {
+    for (let i = 0; i < Math.min(rec.citations.length, 12); i++) {
+      const item = rec.citations[i];
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const c = item as Record<string, unknown>;
+      const path = typeof c.path === "string" ? c.path.trim().slice(0, 120) : "";
+      if (!path) continue;
+      const id = cleanId(c.id, `c${i + 1}`);
+      const lines = typeof c.lines === "string" && c.lines.trim() ? c.lines.trim().slice(0, 24) : undefined;
+      citations.push(lines ? { id, path, lines } : { id, path });
+    }
   }
 
   const spec: ArchifyLiteSpec = {
     version: 1,
-    id: `journey-${cleanId(slug, "app")}`,
+    id: cleanId(rec.id, `journey-${cleanId(slug, "app")}`),
     title: typeof rec.title === "string" && rec.title.trim() ? rec.title.trim().slice(0, 64) : `${title} Architecture`,
-    type: "architecture",
-    preset: "editorial",
+    type: isArchifyDiagramType(rec.type) ? rec.type : "architecture",
+    preset: isArchifyPreset(rec.preset) ? rec.preset : "editorial",
     ...(groups.length > 0 ? { groups } : {}),
     nodes,
     edges,
+    ...(citations.length > 0 ? { citations } : {}),
   };
   const checked = validateArchifyLiteSpec(spec);
   return checked.ok ? spec : null;
+}
+
+function flowLayerToArchifyRole(node: JourneyFlowNode): ArchifyRole {
+  if (node.risk === "irreversible") return "security";
+  switch (node.dimensionLayer) {
+    case "ui":
+      return "frontend";
+    case "state":
+      return "messagebus";
+    case "runtime":
+      return "backend";
+    case "architecture":
+    default:
+      return "cloud";
+  }
+}
+
+/** Project dimension-filtered journey flow steps into a valid Archify-Lite workflow spec (<= 6144 bytes). */
+export function flowToArchifyLiteSpec(
+  title: string,
+  slug: string,
+  flowNodes: readonly JourneyFlowNode[],
+  flowEdges: readonly JourneyFlowEdge[],
+  preset: ArchifyPreset = "editorial",
+): ArchifyLiteSpec | null {
+  if (flowNodes.length === 0) return null;
+  const visibleIds = new Set(flowNodes.map((n) => n.id));
+  const nodes: ArchifyNode[] = flowNodes.map((n, idx) => ({
+    id: n.id,
+    label: n.label,
+    ...(n.sublabel ? { sublabel: n.sublabel } : {}),
+    role: flowLayerToArchifyRole(n),
+    summary: n.detail,
+    rank: idx,
+  }));
+  const edges: ArchifyEdge[] = flowEdges
+    .filter((e) => visibleIds.has(e.from) && visibleIds.has(e.to) && e.from !== e.to)
+    .map((e) => ({
+      id: e.id,
+      from: e.from,
+      to: e.to,
+      ...(e.label ? { label: e.label } : {}),
+      kind: e.kind,
+    }));
+  const spec: ArchifyLiteSpec = {
+    version: 1,
+    id: `journey-flow-${cleanId(slug, "app")}`,
+    title: `${title || "Application"} Flow`,
+    type: "workflow",
+    preset,
+    nodes,
+    edges,
+  };
+  return validateArchifyLiteSpec(spec).ok ? spec : null;
 }
 
 /** Build a strictly schema-valid A2UI surface driven by SI output for the active stage. */

@@ -484,7 +484,8 @@ export function ArchifyLiteCanvas({
   const routeFrom = snap.matches("routePicking") || snap.matches("routeActive") ? snap.context.routeFrom : null;
   const routeTo = snap.matches("routeActive") ? snap.context.routeTo : null;
 
-  const [activePreset, setActivePreset] = useState<CanvasPreset>(() => loadPreset());
+  const [storedPreset, setStoredPreset] = useState<CanvasPreset>(() => loadPreset());
+  const activePreset: CanvasPreset = compact && activeSpec.preset ? activeSpec.preset : storedPreset;
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -531,7 +532,7 @@ export function ArchifyLiteCanvas({
 
   const selectPreset = useCallback(
     (next: CanvasPreset) => {
-      setActivePreset(next);
+      setStoredPreset(next);
       savePreset(next);
       actor.send({ type: "CLOSE_PRESET_MENU" });
     },
@@ -539,7 +540,7 @@ export function ArchifyLiteCanvas({
   );
 
   const cyclePreset = useCallback(() => {
-    setActivePreset((prev) => {
+    setStoredPreset((prev) => {
       const idx = CANVAS_PRESETS.findIndex((p) => p.value === prev);
       const next = CANVAS_PRESETS[(idx + 1) % CANVAS_PRESETS.length]?.value ?? "editorial";
       savePreset(next);

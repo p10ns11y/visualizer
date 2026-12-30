@@ -6,12 +6,14 @@ import {
   computeAvailableJourneyActions,
   defaultCoordinate,
   filterNodesByCoordinate,
+  flowToArchifyLiteSpec,
   moveCoordinate,
   normalizeSiArchitecture,
   registerCustomAxis,
   type JourneyFlowNode,
   type JourneyState,
 } from "./dimensions";
+import { validateArchifyLiteSpec } from "./archify-lite";
 
 function sampleJourney(stage: JourneyState["stage"]): JourneyState {
   const path = buildJourneyPath(stage);
@@ -208,5 +210,58 @@ describe("dimensions & five-stage journey kernel", () => {
     });
     expect(extended.added).toBe(true);
     expect(extended.axes.at(-1)?.id).toBe("neighborhood");
+  });
+
+  it("preserves valid SI-emitted archify-lite specs and projects flow nodes to a valid workflow spec", () => {
+    const rawSiSpec = {
+      version: 1,
+      id: "tool-shed-arch",
+      title: "Tool Shed Architecture",
+      type: "architecture",
+      preset: "blueprint",
+      groups: [
+        { id: "ui", label: "Interface", role: "frontend" },
+        { id: "srv", label: "Local Server", role: "backend" },
+      ],
+      nodes: [
+        {
+          id: "catalog",
+          label: "Tool Catalog",
+          sublabel: "Browser UI",
+          role: "frontend",
+          group: "ui",
+          summary: "Browse and borrow tools",
+          rank: 0,
+        },
+        {
+          id: "api",
+          label: "Lending API",
+          sublabel: "Node HTTP",
+          role: "backend",
+          group: "srv",
+          summary: "Persists reservations",
+          rank: 1,
+        },
+      ],
+      edges: [{ id: "e1", from: "catalog", to: "api", label: "borrow", kind: "emphasis" }],
+    };
+    const normalized = normalizeSiArchitecture(rawSiSpec, "Tool Shed", "tool-shed");
+    expect(normalized).not.toBeNull();
+    expect(normalized?.preset).toBe("blueprint");
+    expect(normalized?.id).toBe("tool-shed-arch");
+    expect(validateArchifyLiteSpec(normalized).ok).toBe(true);
+
+    const journey = sampleJourney("shaping");
+    const flowSpec = flowToArchifyLiteSpec(
+      journey.title,
+      journey.slug,
+      journey.flowNodes,
+      journey.flowEdges,
+      "blueprint",
+    );
+    expect(flowSpec).not.toBeNull();
+    expect(flowSpec?.type).toBe("workflow");
+    expect(flowSpec?.preset).toBe("blueprint");
+    expect(validateArchifyLiteSpec(flowSpec).ok).toBe(true);
   });
 });

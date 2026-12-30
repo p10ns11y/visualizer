@@ -36,7 +36,6 @@ import {
   stopJourney,
 } from "@/lib/journeyClient";
 import { downloadText } from "@/lib/media";
-import { wrapSvgLabel } from "@/lib/pretextLayout";
 import { cn } from "@/lib/utils";
 import * as UI from "@/ui";
 import { ArchifyLiteCanvas } from "./ArchifyLiteCanvas";
@@ -600,7 +599,14 @@ export function JourneySurface({
       {/* 3. Dynamic stage-adaptive work surface */}
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {structureActive ? (
-          <StructureSubView journey={journey} surface={surface} coordinate={coord} role={role} />
+          <StructureSubView
+            board={board}
+            journey={journey}
+            surface={surface}
+            coordinate={coord}
+            role={role}
+            appearance={appearance}
+          />
         ) : historyActive ? (
           <HistorySubView journey={journey} onRewound={returnToLivePlace} />
         ) : filesActive ? (
@@ -1080,50 +1086,52 @@ function FailedStageView({ journey, onBack }: { journey: S.JourneyState; onBack:
 }
 
 function StructureSubView({
+  board,
   journey,
   surface,
   coordinate,
   role,
+  appearance,
 }: {
+  board: BoardState;
   journey: S.JourneyState;
   surface: S.Surface | null;
   coordinate: S.DimensionCoordinate;
   role: S.DeviceRole;
+  appearance: "light" | "dark";
 }) {
+  const [diagramMode, setDiagramMode] = useState<"architecture" | "flow">("architecture");
   const nodes = useMemo(
     () => S.filterNodesByCoordinate(journey.flowNodes, coordinate),
     [journey.flowNodes, coordinate],
   );
-  const visibleIds = useMemo(() => new Set(nodes.map((n) => n.id)), [nodes]);
-  const edges = useMemo(
-    () => journey.flowEdges.filter((e) => visibleIds.has(e.from) && visibleIds.has(e.to)),
-    [journey.flowEdges, visibleIds],
+  const flowSpec = useMemo(
+    () =>
+      S.flowToArchifyLiteSpec(
+        journey.title || "Application",
+        journey.slug || "app",
+        nodes,
+        journey.flowEdges,
+        journey.architecture?.preset ?? "editorial",
+      ),
+    [journey.title, journey.slug, journey.flowEdges, journey.architecture?.preset, nodes],
   );
 
-  const laidOut = useMemo(() => {
-    const colW = 224;
-    const rowH = 122;
-    return nodes.map((node, idx) => {
-      const col = idx % 3;
-      const row = Math.floor(idx / 3);
-      const x = 16 + col * colW;
-      const y = 16 + row * rowH;
-      const wrapped = wrapSvgLabel(node.label, 174, '500 12px "Inter Variable", sans-serif', 16);
-      const subWrapped = wrapSvgLabel(node.sublabel || node.detail, 174, '400 11px "Inter Variable", sans-serif', 14);
-      return { node, x, y, w: 204, h: Math.max(84, 30 + wrapped.height + subWrapped.height), wrapped, subWrapped };
-    });
-  }, [nodes]);
+  const hasDimensionFilter =
+    (coordinate.layer && coordinate.layer !== "all" && coordinate.layer !== "architecture") ||
+    (coordinate.certainty && coordinate.certainty !== "all") ||
+    (coordinate.cost && coordinate.cost !== "all") ||
+    (coordinate.risk && coordinate.risk !== "all");
 
-  const byId = useMemo(() => new Map(laidOut.map((item) => [item.node.id, item])), [laidOut]);
-  const svgW = Math.max(460, Math.min(3, Math.max(1, laidOut.length)) * 224 + 24);
-  const svgH = Math.max(132, (Math.floor(Math.max(0, laidOut.length - 1) / 3) + 1) * 122 + 20);
+  const activeMode: "architecture" | "flow" = hasDimensionFilter || !journey.architecture ? "flow" : diagramMode;
+  const activeSpec = activeMode === "architecture" ? journey.architecture : flowSpec;
 
   return (
     <div
       data-slot="skeletal-view"
       className="grid min-h-0 flex-1 gap-4 overflow-y-auto bg-background/50 p-4 lg:grid-cols-3"
     >
-      <div className="grid content-start gap-3 lg:col-span-2">
+      <div className="flex min-h-0 flex-col gap-3 lg:col-span-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="grid gap-0.5">
             <UI.MonoLabel as="span" className="text-muted-foreground">
@@ -1132,6 +1140,36 @@ function StructureSubView({
             <h2 className="type-display text-lg text-foreground">{journey.title || "Application structure"}</h2>
           </div>
           <div className="flex flex-wrap items-center gap-1.5">
+            {journey.architecture && flowSpec ? (
+              <div role="group" aria-label="Structure diagram view" className="flex items-center gap-1">
+                <UI.Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={activeMode === "architecture"}
+                  className={cn(
+                    "h-7 rounded-full px-2.5 text-xs",
+                    activeMode === "architecture" && "border-ring bg-accent text-foreground",
+                  )}
+                  onClick={() => setDiagramMode("architecture")}
+                >
+                  Architecture
+                </UI.Button>
+                <UI.Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={activeMode === "flow"}
+                  className={cn(
+                    "h-7 rounded-full px-2.5 text-xs",
+                    activeMode === "flow" && "border-ring bg-accent text-foreground",
+                  )}
+                  onClick={() => setDiagramMode("flow")}
+                >
+                  Flow ({nodes.length})
+                </UI.Button>
+              </div>
+            ) : null}
             <UI.Badge variant="outline" className="font-mono text-xs">
               layer: {coordinate.layer ?? "all"}
             </UI.Badge>
@@ -1141,55 +1179,19 @@ function StructureSubView({
           </div>
         </div>
 
-        {laidOut.length > 0 ? (
-          <div className="overflow-x-auto rounded-xl border border-dashed border-border bg-card p-3">
-            <svg
-              width={svgW}
-              height={svgH}
-              viewBox={`0 0 ${svgW} ${svgH}`}
-              role="img"
-              aria-label="Application flow structure"
-              className="block max-w-full"
-            >
-              {edges.map((edge) => {
-                const from = byId.get(edge.from);
-                const to = byId.get(edge.to);
-                if (!from || !to) return null;
-                return (
-                  <line
-                    key={edge.id}
-                    x1={from.x + from.w / 2}
-                    y1={from.y + from.h / 2}
-                    x2={to.x + to.w / 2}
-                    y2={to.y + to.h / 2}
-                    stroke="currentColor"
-                    strokeOpacity={0.35}
-                    strokeDasharray={edge.kind === "dashed" ? "4 4" : undefined}
-                    strokeWidth={1.5}
-                  />
-                );
-              })}
-              {laidOut.map(({ node, x, y, w, h, wrapped, subWrapped }) => (
-                <g key={node.id} transform={`translate(${x}, ${y})`}>
-                  <rect width={w} height={h} rx={12} className="fill-card stroke-border" strokeWidth={1.25} />
-                  {wrapped.lines.map((line, i) => (
-                    <text key={i} x={12} y={24 + i * 16} className="fill-foreground text-xs font-medium">
-                      {line}
-                    </text>
-                  ))}
-                  {subWrapped.lines.map((line, i) => (
-                    <text
-                      key={i}
-                      x={12}
-                      y={28 + wrapped.lines.length * 16 + i * 14}
-                      className="fill-muted-foreground text-xs"
-                    >
-                      {line}
-                    </text>
-                  ))}
-                </g>
-              ))}
-            </svg>
+        {activeSpec ? (
+          <div className="flex min-h-80 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-card">
+            <ArchifyLiteCanvas
+              spec={activeSpec}
+              prompt={journey.prompt}
+              appType="webApp"
+              appearance={appearance}
+              sheetId={activeMode === "architecture" ? "system" : "flow"}
+              diagramActor={board.diagramActor}
+              onStatus={board.setStatus}
+              readOnly
+              compact
+            />
           </div>
         ) : (
           <UI.Empty className="rounded-xl border border-dashed border-border bg-card py-6">

@@ -420,6 +420,7 @@ export {
   computeAvailableJourneyActions,
   defaultCoordinate,
   filterNodesByCoordinate,
+  flowToArchifyLiteSpec,
   moveCoordinate,
   normalizeSiArchitecture,
   registerCustomAxis,
