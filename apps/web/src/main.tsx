@@ -23,19 +23,11 @@ async function loadWebMcpPolyfill(): Promise<void> {
 
 const root = document.getElementById("root");
 if (root) {
-<<<<<<< HEAD
   void loadWebMcpPolyfill().then(() => {
     createRoot(root).render(
       <StrictMode>
-        <App />
+        {new URLSearchParams(window.location.search).has("classic") ? <App /> : <SpikeApp />}
       </StrictMode>,
     );
   });
-=======
-  createRoot(root).render(
-    <StrictMode>
-      {new URLSearchParams(window.location.search).has("classic") ? <App /> : <SpikeApp />}
-    </StrictMode>,
-  );
->>>>>>> 7bafb8b (feat(web): [SPIKE] 25-issue UI prototype sweep in one product shell)
 }
