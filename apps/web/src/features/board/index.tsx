@@ -11,6 +11,7 @@ import {
   folderSourceOf,
   snapshotFromFolder,
   startPhase,
+  applyPredictions,
   type ArchifyLiteSpec,
   type FolderInspection,
   type FolderSource,
@@ -370,10 +371,11 @@ export function useBoardSlice() {
   const commit = (next: { state: Snapshot; error?: string }) => {
     noteLocalEdit();
     sessionActor.current.send({ type: "COMMIT_SNAPSHOT" });
+    const predicted = !stateRef.current.type && next.state.type ? applyPredictions(next.state).state : next.state;
     setState({
-      ...next.state,
-      diagramSpecs: next.state.diagramSpecs ?? stateRef.current.diagramSpecs ?? {},
-      dataModels: next.state.dataModels ?? stateRef.current.dataModels ?? {},
+      ...predicted,
+      diagramSpecs: predicted.diagramSpecs ?? stateRef.current.diagramSpecs ?? {},
+      dataModels: predicted.dataModels ?? stateRef.current.dataModels ?? {},
     });
     setStatus(next.error ?? "");
   };

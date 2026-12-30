@@ -21,22 +21,33 @@ function surfaceProfile(width) {
   return "desktop";
 }
 
+function chromeFor(viewport) {
+  const mobile = viewport.width < 768;
+  return {
+    pad: 12,
+    gap: 12,
+    headerH: mobile ? 44 : 36,
+    dockH: mobile ? 114 : 98,
+  };
+}
+
 function slotsFor(viewport) {
-  const pad = 12;
-  const gap = 12;
-  const headerH = 36;
-  const bottomH = 56;
+  const { pad, gap, headerH, dockH } = chromeFor(viewport);
   const innerW = viewport.width - pad * 2;
   const innerH = viewport.height - pad * 2;
-  const header = { x: pad, y: pad, w: innerW, h: headerH };
-  const bottom = { x: pad, y: pad + innerH - bottomH, w: innerW, h: bottomH };
-  const midY = header.y + header.h + gap;
-  const midH = bottom.y - gap - midY;
+  // Active boards put the header under the dock. Canvas starts at the top pad.
+  const header = { x: pad, y: pad + innerH - headerH, w: innerW, h: headerH };
+  const bottom = { x: pad, y: header.y - gap - dockH, w: innerW, h: dockH };
+  const midY = pad;
+  const midH = Math.max(120, bottom.y - gap - midY);
   if (viewport.width < 768) {
-    const stackH = Math.min(260, Math.max(240, Math.floor(midH * 0.42)));
-    const canvasH = midH - stackH - gap;
+    const stackMin = 240;
+    const canvasMin = Math.min(120, Math.max(80, midH - stackMin - gap));
+    const stackH = Math.min(260, Math.max(stackMin, Math.min(Math.floor(midH * 0.42), midH - canvasMin - gap)));
+    const canvasH = Math.max(canvasMin, midH - stackH - gap);
     const canvas = { x: pad, y: midY, w: innerW, h: canvasH };
-    const stack = { x: pad, y: midY + canvasH + gap, w: innerW, h: stackH };
+    const stackY = midY + canvasH + gap;
+    const stack = { x: pad, y: stackY, w: innerW, h: Math.max(stackMin, bottom.y - gap - stackY) };
     return [header, stack, canvas, stack, bottom];
   }
   const drawerW = innerW - 240 - gap * 2 >= 640 ? 320 : Math.min(320, Math.floor((innerW - 240 - gap * 2) / 2));
@@ -76,9 +87,14 @@ function buildDzn(viewport) {
     return component.width;
   });
   const minH = components.map((component) => {
-    if (component.sizeClass === "canvas") return 120;
-    if (component.sizeClass === "bar") return 36;
-    if (component.sizeClass === "dock") return 56;
+    if (component.sizeClass === "canvas") {
+      if (viewport.width >= 768) return 120;
+      const { gap, headerH, dockH, pad } = chromeFor(viewport);
+      const midH = viewport.height - pad * 2 - headerH - dockH - gap * 2;
+      return Math.min(120, Math.max(80, midH - 240 - gap));
+    }
+    if (component.sizeClass === "bar") return viewport.width < 768 ? 44 : 36;
+    if (component.sizeClass === "dock") return viewport.width < 768 ? 114 : 98;
     return Math.max(component.height, 120);
   });
   return [

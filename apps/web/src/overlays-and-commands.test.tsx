@@ -162,6 +162,7 @@ describe("Step 10: OverlayHost in App.tsx for createConfirm() and toast()", () =
 
     const dialog = await screen.findByRole("alertdialog", { hidden: true });
     expect(within(dialog).getByText("Discard draft notes?")).toBeTruthy();
+    expect(document.documentElement.dataset.confirmOpen).toBe("true");
     expect(within(dialog).getByText("Unsaved notes on this board will be cleared.")).toBeTruthy();
 
     await user.click(within(dialog).getByRole("button", { name: "Keep notes", hidden: true }));

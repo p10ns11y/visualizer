@@ -49,7 +49,7 @@ const Choices = (p: {
     className={p.cols ? "grid-cols-2" : undefined}
   >
     {p.options.map((o) => (
-      <ChoiceItem key={o.value} value={o.value}>
+      <ChoiceItem key={o.value} value={o.value} onClick={() => p.onChange(o.value, "human")}>
         {o.label}
       </ChoiceItem>
     ))}
@@ -150,23 +150,22 @@ export function QuestionsSidebar({
 }: Props) {
   const count = S.progress(state);
   const open = S.openIds(state);
-  const qId = state.flow === "composing" ? S.nextQuestion(state) : undefined;
-  const q = qId ? S.QUESTIONS[qId] : undefined;
+  const composing = state.flow === "composing" && Boolean(state.type);
   const card =
-    (qId && state.suggestions[qId] ? qId : undefined) ??
     S.QUESTION_IDS.find((id) => state.suggestions[id]) ??
     (state.suggestions.auth ? "auth" : Object.keys(state.suggestions)[0]);
   const pending = card ? state.suggestions[card] : undefined;
   const exported =
     state.flow === "reviewing" || state.flow === "handedOff" ? S.handoffOf(state, handoffExtras) : undefined;
-  const decisionOf = (id: string) => state.decisions.find((d) => d.card === id)?.choice ?? null;
+  const decisionOf = (id: string) =>
+    state.decisions.find((d) => d.card === id)?.choice ?? state.suggestions[id]?.choice ?? null;
   const wordsDone = (id: S.QuestionId, t: string) => {
     const w = S.applyWords(state, id, t);
     commit(!w.state.answers[id] && t.trim() ? S.applyAnswer(w.state, id, "words", "human") : w);
   };
   // A line cut by the scroll edge or the icon footer shows whole or not at all (INV-023).
   const scroller = useRef<HTMLDivElement>(null);
-  useWholeLines(scroller, [state.flow, qId, card, open.length, exported?.json]);
+  useWholeLines(scroller, [state.flow, composing, card, open.length, exported?.json]);
   const iconBtns: [boolean, string, typeof XIcon, () => void, Record<string, string>?][] = [
     [Boolean(pending && card), "Dismiss", XIcon, () => card && commit(S.applyDismiss(state, card))],
     [
@@ -227,30 +226,17 @@ export function QuestionsSidebar({
             </Button>
           ) : null}
         </div>
-        {q ? (
-          <section className="grid gap-4">
-            <h2 className="type-display text-2xl" data-lcv="must-show">
-              {q.prompt}
-            </h2>
-            <Choices
-              label={q.prompt}
-              value={state.answers[q.id]?.choice ?? null}
-              options={q.options}
-              onChange={(v, by) => commit(S.applyAnswer(state, q.id, v, by))}
-            />
-            <Words
-              value={state.words[q.id] ?? ""}
-              onChange={(t) => commit(S.applyWords(state, q.id, t))}
-              onDone={(t) => wordsDone(q.id, t)}
-            />
-          </section>
-        ) : null}
-        {!q && state.type && state.flow === "composing" ? (
-          <section className="grid gap-4">
-            <h2 className="type-display text-2xl">Settled</h2>
+        {composing ? (
+          <section className="grid gap-3">
+            <h2 className="type-display text-xl">{open.length ? "Questions" : "Settled"}</h2>
+            {S.QUESTION_IDS.some((id) => state.answers[id]?.by === "agent") ? (
+              <p className="text-xs text-muted-foreground">Predicted. Change any answer that is wrong.</p>
+            ) : null}
             {S.QUESTION_IDS.map((id) => (
-              <div key={id} className="grid gap-2">
-                <h3 className="text-sm font-medium">{S.QUESTIONS[id].prompt}</h3>
+              <div key={id} className="grid gap-1.5">
+                <h3 className="text-sm font-medium" data-lcv="must-show">
+                  {S.QUESTIONS[id].prompt}
+                </h3>
                 <Choices
                   cols
                   label={S.QUESTIONS[id].prompt}
@@ -261,8 +247,11 @@ export function QuestionsSidebar({
               </div>
             ))}
             {S.GAP_RULES.filter((g) => S.activeGaps(state).some((og) => og.id === g.id)).map((g) => (
-              <div key={g.id} className="grid gap-2">
+              <div key={g.id} className="grid gap-1.5">
                 <h3 className="text-sm font-medium">{g.prompt}</h3>
+                {!state.decisions.some((d) => d.card === g.id) && state.suggestions[g.id] ? (
+                  <p className="text-xs text-muted-foreground">Predicted. Change it if this is wrong.</p>
+                ) : null}
                 <Choices
                   cols
                   label={g.prompt}
@@ -270,6 +259,16 @@ export function QuestionsSidebar({
                   options={g.options}
                   onChange={(c, by) => commit(S.applyDecide(state, g.id, c, by))}
                 />
+                {open.includes(g.id) ? (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="justify-self-start"
+                    onClick={() => commit(S.applyAsk(state, g.id))}
+                  >
+                    Ask
+                  </Button>
+                ) : null}
               </div>
             ))}
             <Words
@@ -279,39 +278,6 @@ export function QuestionsSidebar({
             />
           </section>
         ) : null}
-        {state.flow === "composing" && q
-          ? S.GAP_RULES.filter((g) => open.includes(g.id)).map((g) => (
-              <section
-                key={g.id}
-                data-gem="peridot"
-                className="grid gap-2.5 rounded-xl border border-dashed border-gem/60 bg-gem-wash/35 p-3.5 transition-colors duration-200 ease-(--ease-gem)"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-medium text-foreground" data-lcv="must-show">
-                    {g.prompt}
-                  </h3>
-                  <span className="inline-flex items-center gap-1.5 font-mono text-xs text-foreground">
-                    <span className="size-1.5 rounded-full bg-gem" aria-hidden="true" />
-                    Open
-                  </span>
-                </div>
-                <Choices
-                  label={g.prompt}
-                  value={decisionOf(g.id)}
-                  options={g.options}
-                  onChange={(v, by) => commit(S.applyDecide(state, g.id, v, by))}
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="justify-self-start"
-                  onClick={() => commit(S.applyAsk(state, g.id))}
-                >
-                  Ask
-                </Button>
-              </section>
-            ))
-          : null}
         {pending && card ? (
           <p
             data-gem="amethyst"
