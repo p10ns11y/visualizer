@@ -190,6 +190,21 @@ Inspection reads `package.json`, lockfiles, `.visualizer/project.json`, top-leve
 
 ![Agent connect sidebar with Grok, Claude Code, Claude Agent, Gemini, the command to run, and Connect](screenshots/agent-connect-light-1280.png)
 
+## Journey (spike)
+
+One prompt becomes a running app ([spike doc](spikes/journey-claude-30.md)). `JourneySession` writes into `<data dir>/journeys/<id>/app` through `createSandboxBoundary`, runs `node --test`, and launches the app on a free loopback port. Only a step that `classify` marks irreversible waits for the person.
+
+| Route                            | Does                                                                   |
+| :------------------------------- | :--------------------------------------------------------------------- |
+| `GET /runner/journey`            | The current journey snapshot, or `null`                                |
+| `GET /runner/journey/events`     | AG-UI SSE: `STATE_SNAPSHOT` and the A2UI work-log surface              |
+| `GET /runner/journey/file?name=` | One generated file, read through the sandbox                           |
+| `POST /runner/journey/start`     | `{ prompt }`: start a journey (one at a time)                          |
+| `POST /runner/journey/answer`    | `{ id, value }`: change an assumption; rebuild, test, relaunch         |
+| `POST /runner/journey/design`    | `{ id }`: pick a candidate design; rewrite the stylesheet              |
+| `POST /runner/journey/approve`   | `{ requestId, allow }`: allow or decline the waiting irreversible step |
+| `POST /runner/journey/stop`      | Stop the app and forget the journey                                    |
+
 ## Session Lifecycle & Follow-Ups
 
 After a turn finishes, the ACP process stays open for follow-up `session/prompt` turns (closing after 10 minutes of idle time). A failed screenshot leaves the thread open, and the server accepts that follow-up. The state snapshot carries the current turn's `prompt` beside its messages and the archived `turns`. If the process exits and advertised `session/load`, the runner resumes that `sessionId`; a refused reload emits `session ended, start new` and a terminal finish. When the last `GET /runner/events` client disconnects, the same idle window stops the runner if no turn is running. Stop drops later in-flight errors, including `session ended, start new`.

@@ -1,0 +1,389 @@
+{
+  "prompt": "A bakery order web app: customers pick cakes, choose a pickup time, and the bakery sees today's orders",
+  "startedAt": "2026-12-30T10:09:49.194Z",
+  "machine": "mac-mini",
+  "steps": [
+    {
+      "name": "prompt opens the journey, not a question form",
+      "ok": true,
+      "atMs": 1982,
+      "note": "47 ms to the journey surface"
+    },
+    {
+      "name": "architecture appears while work continues",
+      "ok": true,
+      "atMs": 2840,
+      "note": "905 ms after Enter"
+    },
+    {
+      "name": "flow graph appears",
+      "ok": true,
+      "atMs": 3493,
+      "note": "1558 ms after Enter"
+    },
+    {
+      "name": "three candidate designs appear",
+      "ok": true,
+      "atMs": 4290,
+      "note": "2355 ms after Enter"
+    },
+    {
+      "name": "app built, tested and running with zero answers from the person",
+      "ok": true,
+      "atMs": 4781,
+      "note": "2846 ms; 7 tests pass; 15 files; http://127.0.0.1:63028/",
+      "appUrl": "http://127.0.0.1:63028/",
+      "folder": "<data dir>/journeys/jmy9z49yid2d7/app",
+      "liveMs": 2846
+    },
+    {
+      "name": "the live app shows inside the journey",
+      "ok": true,
+      "atMs": 4799
+    },
+    {
+      "name": "Past shows each decision with the layer that made it",
+      "ok": true,
+      "atMs": 5433,
+      "note": "layers: si, rule, human"
+    },
+    {
+      "name": "travel away and back keeps the basket in the live app",
+      "ok": true,
+      "atMs": 5929,
+      "note": "1 × Chocolate fudge cake"
+    },
+    {
+      "name": "skeletal lens shows the flow under the page, lit at the live state",
+      "ok": true,
+      "atMs": 6035,
+      "note": "you are in: slot"
+    },
+    {
+      "name": "an order placed in the live app is accepted",
+      "ok": true,
+      "atMs": 6634,
+      "note": "Order omy9z4dho8lje for Proof customer, pickup at 11:30. Total €24.00."
+    },
+    {
+      "name": "the counter view lists the order",
+      "ok": true,
+      "atMs": 6708
+    },
+    {
+      "name": "answering an assumption rewrites files, reruns tests and relaunches",
+      "ok": true,
+      "atMs": 8192,
+      "note": "changed: README.md, docs/decisions.md, public/flow.js, public/owner.html, public/owner.js, server.mjs, test/api.test.mjs"
+    },
+    {
+      "name": "the relaunched app now asks for an email",
+      "ok": true,
+      "atMs": 8311
+    },
+    {
+      "name": "picking a candidate design rewrites the stylesheet",
+      "ok": true,
+      "atMs": 9276,
+      "note": "README.md, docs/decisions.md, public/styles.css"
+    },
+    {
+      "name": "the live app now wears the new design",
+      "ok": true,
+      "atMs": 9787,
+      "note": "oklch(0.2 0.02 60)"
+    },
+    {
+      "name": "System opens the real server code by layer",
+      "ok": true,
+      "atMs": 10526
+    },
+    {
+      "name": "Cost shows measured time, files and bytes, and zero money",
+      "ok": true,
+      "atMs": 11030
+    },
+    {
+      "name": "Risk lists assumptions and which are now known",
+      "ok": true,
+      "atMs": 11052
+    },
+    {
+      "name": "WebMCP registers the journey tools beside the board tools",
+      "ok": true,
+      "atMs": 11055,
+      "note": "27 tools"
+    },
+    {
+      "name": "an agent's travel moves the person's view; its read sees the same journey",
+      "ok": true,
+      "atMs": 11080,
+      "note": "board_journey_travel -> Past / Revisions, skeletal"
+    },
+    {
+      "name": "only the irreversible step waits for the person",
+      "ok": true,
+      "atMs": 11588,
+      "note": "This can delete, remove, or move something, so a person has to allow it."
+    },
+    {
+      "name": "after the person allows it: candidates removed and a real git commit",
+      "ok": true,
+      "atMs": 11836,
+      "note": "6268832 Bakery Orders: A bakery order web app: customers pick cakes, choose a picku"
+    },
+    {
+      "name": "the finished app answers on its own address with the orders placed",
+      "ok": true,
+      "atMs": 12306,
+      "note": "1 orders; artifacts: architecture.md, checks.txt, decisions.json, flow.md, receipt.json, ship.json"
+    },
+    {
+      "name": "390 px: the journey reopens in place after a reload, with no horizontal overflow",
+      "ok": true,
+      "atMs": 12807,
+      "note": "overflow 0px"
+    },
+    {
+      "name": "page errors during the run",
+      "ok": true,
+      "atMs": 13270,
+      "note": "none"
+    }
+  ],
+  "ok": true,
+  "server": "own dev server, fresh VISUALIZER_DATA_DIR",
+  "finished": {
+    "folder": "<data dir>/journeys/jmy9z49yid2d7/app",
+    "commit": "6268832",
+    "appUrl": "http://127.0.0.1:63028/",
+    "files": [
+      ".gitignore",
+      "README.md",
+      "docs/architecture.md",
+      "docs/decisions.md",
+      "docs/flow.md",
+      "package.json",
+      "public/app.js",
+      "public/flow.js",
+      "public/index.html",
+      "public/owner.html",
+      "public/owner.js",
+      "public/styles.css",
+      "server.mjs",
+      "test/api.test.mjs",
+      "test/flow.test.mjs"
+    ],
+    "revisions": [
+      {
+        "rev": 1,
+        "cause": "First build",
+        "changed": [
+          ".gitignore",
+          "README.md",
+          "docs/architecture.md",
+          "docs/decisions.md",
+          "docs/flow.md",
+          "package.json",
+          "public/app.js",
+          "public/flow.js",
+          "public/index.html",
+          "public/owner.html",
+          "public/owner.js",
+          "public/styles.css",
+          "server.mjs",
+          "test/api.test.mjs",
+          "test/flow.test.mjs"
+        ]
+      },
+      {
+        "rev": 2,
+        "cause": "Answer: Do customers need an account? email",
+        "changed": [
+          "README.md",
+          "docs/decisions.md",
+          "public/flow.js",
+          "public/owner.html",
+          "public/owner.js",
+          "server.mjs",
+          "test/api.test.mjs"
+        ]
+      },
+      {
+        "rev": 3,
+        "cause": "Design: Night bake",
+        "changed": [
+          "README.md",
+          "docs/decisions.md",
+          "public/styles.css"
+        ]
+      }
+    ],
+    "decisions": [
+      {
+        "step": "understand",
+        "title": "Type: webApp",
+        "lane": "si",
+        "verdict": "allow"
+      },
+      {
+        "step": "understand",
+        "title": "Assumed: Do customers need an account? Name only",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "understand",
+        "title": "Assumed: How long is each pickup slot? 30 minutes",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "understand",
+        "title": "Assumed: When is the counter open? 08:00 to 17:00",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "architecture",
+        "title": "One Node server and a JSON file",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "designs",
+        "title": "Design: Warm counter",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "designs",
+        "title": "Write three design candidates inside the journey folder",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "build",
+        "title": "Write 14 app files inside the journey folder",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "check",
+        "title": "Run node --test inside the journey folder",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "run",
+        "title": "Start node server.mjs on a loopback port",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "ship",
+        "title": "Remove the 2 discarded design candidates and commit the app",
+        "lane": "human",
+        "verdict": "ask"
+      },
+      {
+        "step": "edit",
+        "title": "Answer: Do customers need an account? email",
+        "lane": "human",
+        "verdict": "allow"
+      },
+      {
+        "step": "build",
+        "title": "Write 14 app files inside the journey folder",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "check",
+        "title": "Run node --test inside the journey folder",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "run",
+        "title": "Start node server.mjs on a loopback port",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "ship",
+        "title": "Remove the 2 discarded design candidates and commit the app",
+        "lane": "human",
+        "verdict": "ask"
+      },
+      {
+        "step": "edit",
+        "title": "Design: Night bake",
+        "lane": "human",
+        "verdict": "allow"
+      },
+      {
+        "step": "build",
+        "title": "Write 14 app files inside the journey folder",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "check",
+        "title": "Run node --test inside the journey folder",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "run",
+        "title": "Start node server.mjs on a loopback port",
+        "lane": "rule",
+        "verdict": "allow"
+      },
+      {
+        "step": "ship",
+        "title": "Remove the 2 discarded design candidates and commit the app",
+        "lane": "human",
+        "verdict": "ask"
+      },
+      {
+        "step": "ship",
+        "title": "Remove the 2 discarded design candidates and commit the app",
+        "lane": "human",
+        "verdict": "allow"
+      }
+    ],
+    "check": {
+      "passed": 7,
+      "failed": 0,
+      "ms": 274
+    },
+    "cost": {
+      "startedAt": 1798625391211,
+      "buildMs": 9,
+      "checkMs": 816,
+      "bytes": 29574,
+      "lines": 787,
+      "siTokens": 0
+    },
+    "sandbox": {
+      "allowed": 37,
+      "blocked": 0
+    },
+    "si": {
+      "pipe": "Local decision model and templates (no SI harness connected)",
+      "briefed": 0,
+      "simulated": true
+    },
+    "artifacts": [
+      "architecture.md",
+      "checks.txt",
+      "decisions.json",
+      "flow.md",
+      "receipt.json",
+      "ship.json"
+    ],
+    "decisionsMdLines": 25
+  },
+  "totalMs": 13270
+}

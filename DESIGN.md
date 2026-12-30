@@ -136,6 +136,10 @@ export type FeatureDef = {
 
 Adding, updating, or removing a feature touches only its folder under `src/features/<name>/` and its entry in `FEATURES` inside `src/App.tsx`.
 
+### Journey surface (spike)
+
+`features/journey` takes the whole stage while a journey runs: dimension rail, live work, and a side column whose width comes from the `composing` row of `stage-layout.json` (`--journey-side`). Below 1024 px it stacks and the rail becomes a row. The live app keeps one iframe for the whole journey, so travelling never loses its state. The skeletal lens greys the page and draws the flow under it. Motion is 0.24 s and turns off for reduced motion.
+
 ### Layout & Spacing Rules
 
 - Allowed spacing scale (parent-owned only): `4, 8, 12, 16, 20, 24, 32 px` (`gap-1` through `gap-8`).
