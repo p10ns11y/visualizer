@@ -21,6 +21,7 @@ import {
   promptConnectedAgent,
   stopConnectedAgent,
 } from "@/lib/layer-router";
+import { getJourneySnapshot, mutateJourney } from "@/lib/journeyClient";
 import { useMedia, useNarrow } from "@/lib/media";
 import { publishRunnerLink, revealAgent, useRunnerLink } from "@/lib/runner-link";
 import { cn } from "@/lib/utils";
@@ -262,12 +263,23 @@ export function BoardDock({
     const err = await stopConnectedAgent();
     setStatus(err || `Stopped ${name}.`);
   };
-  /** Rules first: commands and notes stay on the board; free text goes to the connected harness. */
+  /** Rules first: commands and notes stay on the board; free text goes to the connected harness or active journey. */
   const sendText = (t: string) => {
     const route = routeFor(t);
     if (route === "agent") void askAgent(t.trim());
     else if (route === "ended") holdForReconnect(t, agentName);
-    else voice.send(t);
+    else {
+      voice.send(t);
+      const clean = t.trim();
+      if (clean && !voice.recognises(t) && !routeOf(t) && getJourneySnapshot().journey) {
+        void mutateJourney({ promptEdit: clean }).then((updated) => {
+          if (updated) {
+            board.setDiagramSpec("system", updated.architecture);
+            setStatus(`Applied edit to live app (Rev ${updated.revision}).`);
+          }
+        });
+      }
+    }
   };
   const sendDraft = (t: string) => {
     setDraft("");

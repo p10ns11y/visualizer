@@ -187,7 +187,18 @@ export function serveWeb(root = webRoot(), port = 4317, cwd = repoRoot()): void 
     process.stdout.write("Build the web app first: pnpm build\n");
     process.exit(1);
   }
-  const { server } = createWebServer(root, port, cwd);
+  const { server, routes } = createWebServer(root, port, cwd);
+  let shuttingDown = false;
+  const shutdown = () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    void routes.close().finally(() => {
+      server.close(() => process.exit(0));
+      setTimeout(() => process.exit(0), 2000).unref();
+    });
+  };
+  process.on("SIGTERM", shutdown);
+  process.on("SIGINT", shutdown);
   server.listen(port, "127.0.0.1", () => {
     process.stdout.write(`Visualizer is on http://127.0.0.1:${port}\n`);
   });

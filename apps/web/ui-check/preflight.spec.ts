@@ -441,7 +441,6 @@ async function openAgentBoard(page: Page, theme: "light" | "dark", viewport: { w
   await idea.click();
   await page.keyboard.type("A website for a neighborhood bakery");
   await page.keyboard.press("Enter");
-  await page.getByRole("radio", { name: "Website" }).click();
   await expect(page.locator("[data-lcv-machine='board']")).toBeVisible();
   const hide = page.getByRole("button", { name: "Hide projects" }).first();
   if (await hide.isVisible()) await hide.click();

@@ -15,8 +15,11 @@ import {
   sheetIds,
   validateArchifyLiteSpec,
   type ArchifyLiteSpec,
+  type DimensionCoordinate,
   type HandoffExtras,
+  type JourneyState,
   type Snapshot,
+  type ViewLens,
 } from "@p10ns11y/sdk";
 import { fetchElyxDiagnostics, fetchElyxTokens, fetchElyxTree, findElyxLayers } from "./elyxClient";
 import { decisionSurfaceOf, evaluateDecision } from "./layer-router";
@@ -52,6 +55,11 @@ export type BoardBridge = {
   renderElyx?: (request: ElyxRenderRequest) => void;
   inspectElyx?: (request: ElyxInspectRequest, signal?: AbortSignal) => Promise<unknown>;
   diagnoseElyx?: (request: { file?: string }, signal?: AbortSignal) => Promise<unknown>;
+  travelDimension?: (input: { axisId?: string; value?: string; lens?: ViewLens }) => {
+    coordinate: DimensionCoordinate;
+    lens: ViewLens;
+  };
+  readJourney?: () => JourneyState | null;
 };
 
 function isValidElyxPath(value: unknown): value is string {
@@ -427,6 +435,42 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
           return bridge.diagnoseElyx({ file }, context?.signal);
         }
         return fetchElyxDiagnostics({ file }, { signal: context?.signal });
+      },
+    },
+    {
+      name: "board_dimension_travel",
+      description:
+        "Move along any N-dimensional axis (time, layer, certainty, cost, risk, or custom) and/or switch between solid (solidus) and skeletal (vacuus) lens without losing coordinates.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          axisId: { type: "string", description: "Dimension axis id (e.g. time, layer, certainty, cost, risk)." },
+          value: { type: "string", description: "Target coordinate value on axisId." },
+          lens: { type: "string", enum: ["solid", "skeletal"], description: "Optional solid or skeletal lens." },
+        },
+        additionalProperties: false,
+      },
+      annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+      execute: async (input) => {
+        const rec =
+          input && typeof input === "object" && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+        const axisId = typeof rec.axisId === "string" ? rec.axisId : undefined;
+        const value = typeof rec.value === "string" ? rec.value : undefined;
+        const lens = rec.lens === "solid" || rec.lens === "skeletal" ? rec.lens : undefined;
+        if (!bridge.travelDimension) return { ok: false, error: "Dimension travel is not mounted." };
+        const result = bridge.travelDimension({ axisId, value, lens });
+        return { ok: true, ...result };
+      },
+    },
+    {
+      name: "board_journey_status",
+      description:
+        "Read the live continuous journey state (running app URL, revision, open unknowns, candidate designs, and real artifacts). Changes nothing.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
+      execute: async () => {
+        const current = bridge.readJourney?.() ?? null;
+        return { ok: true, journey: current };
       },
     },
     ...opSchemas().map(({ name, description, inputSchema }): BoardTool => {

@@ -91,6 +91,40 @@ export function BoardCommandMenu({ board }: { board: BoardState }) {
         label: board.zen ? "Exit Zen mode" : "Enter Zen mode",
         run: () => (board.zen ? board.exitZen() : board.enterZen()),
       },
+      {
+        id: "dim-lens",
+        group: "Dimensions",
+        label:
+          board.dimensionLens === "skeletal" ? "Switch to Solid (solidus) view" : "Switch to Skeletal (vacuus) view",
+        run: () => board.toggleDimensionLens(),
+      },
+      {
+        id: "dim-past",
+        group: "Dimensions",
+        label: "Travel to Past decisions",
+        run: () => board.moveDimension("time", "past"),
+      },
+      {
+        id: "dim-present",
+        group: "Dimensions",
+        label: "Travel to Live Present",
+        run: () => board.moveDimension("time", "present"),
+      },
+      {
+        id: "dim-future",
+        group: "Dimensions",
+        label: "Travel to Future & approvals",
+        run: () => board.moveDimension("time", "future"),
+      },
+      {
+        id: "dim-unknowns",
+        group: "Dimensions",
+        label: "Surface unknowns lens",
+        run: () => {
+          board.toggleDimensionUnknowns();
+          board.setDimensionLens("skeletal");
+        },
+      },
     ];
 
     if (board.previewPath) {

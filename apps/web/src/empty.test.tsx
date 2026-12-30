@@ -75,25 +75,24 @@ describe("first paint", () => {
     expect(screen.getByRole("region", { name: "In progress" })).toBeTruthy();
   });
 
-  it("Enter keeps the idea and waits for an explicit type pick", async () => {
+  it("Enter starts immediately from one prompt without an upfront type-pick form", async () => {
     const user = userEvent.setup();
     render(<App />);
     const field = screen.getByRole("textbox", { name: "Describe the idea" });
     await user.type(field, "personal finance app{Enter}");
-    expect(document.querySelector("[data-chrome]")).toBeNull();
-    expect(screen.getByRole("radio", { name: "Web app" })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: "Back to the start" })).toBeTruthy();
+    expect(document.querySelector("[data-chrome]")).not.toBeNull();
     const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;
     expect(stored.text).toBe("personal finance app");
-    expect(stored.type).toBeUndefined();
+    expect(stored.type).toBe("webApp");
   });
 
-  it("Enter on a named type waits for a pick and keeps the typed prompt", async () => {
+  it("Enter on a named type starts immediately and keeps the typed prompt", async () => {
     const user = userEvent.setup();
     render(<App />);
     const field = screen.getByRole("textbox", { name: "Describe the idea" });
     await user.type(field, "a bakery order web app{Enter}");
-    expect(document.querySelector("[data-chrome]")).toBeNull();
-    await user.click(screen.getByRole("radio", { name: "Web app" }));
+    expect(await screen.findByRole("button", { name: "Back to the start" })).toBeTruthy();
     const stored = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot;
     expect(stored.type).toBe("webApp");
     expect(stored.text).toBe("a bakery order web app");
@@ -158,7 +157,7 @@ describe("first paint", () => {
     expect(within(menu).queryByRole("button", { name: "Web app" })).toBeNull();
     await user.keyboard("{Escape}");
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a web app for tracking plants{Enter}");
-    await user.click(screen.getByRole("radio", { name: "Web app" }));
+    expect(await screen.findByRole("button", { name: "Back to the start" })).toBeTruthy();
     expect(document.querySelector("[data-chrome]")).not.toBeNull();
     expect(screen.queryByRole("dialog", { name: "Add" })).toBeNull();
     expect((JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? "{}") as Snapshot).type).toBe("webApp");
@@ -224,7 +223,6 @@ describe("first paint", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a bakery order web app{Enter}");
-    await user.click(screen.getByRole("radio", { name: "Web app" }));
     expect(await screen.findByRole("button", { name: "Add" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Attach" })).toBeNull();

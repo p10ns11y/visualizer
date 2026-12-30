@@ -22,7 +22,8 @@ export type AgUiFrame =
         | "a2ui_surface_patch"
         | "a2ui_data_model_update"
         | "decision"
-        | "mcp_proposal";
+        | "mcp_proposal"
+        | "journey_state";
       value: unknown;
     };
 

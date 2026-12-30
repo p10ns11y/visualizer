@@ -769,8 +769,8 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, 
                 </p>
                 <p>{CLAUDE_ADAPTER_LINE}</p>
               </div>
-              {/* With a staged card on a short screen, the note's cue gives its 20 px to the harness row. */}
-              {showStaged && short ? null : <MoreCue peer="note" />}
+              {/* On short screens (<= 600 px), the note's cue gives its 20 px back so the Claude adapter line stays unclipped. */}
+              {short ? null : <MoreCue peer="note" />}
             </>
           ) : null}
           <div

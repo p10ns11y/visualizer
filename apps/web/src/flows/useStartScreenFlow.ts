@@ -4,6 +4,7 @@ import * as C from "@/features/board/catalog";
 import { withExampleKey } from "@/features/board/exampleBind";
 import type { BoardState } from "@/features/board";
 import { findWorkedExampleProject } from "@/lib/boardPersistence";
+import { getJourneySnapshot, mutateJourney, startJourney } from "@/lib/journeyClient";
 import type { Project } from "@/lib/storage";
 
 const noEx = (s: S.Snapshot): S.Snapshot => ({ ...s, items: s.items.filter((i) => !i.id.startsWith("ex-")) });
@@ -53,7 +54,17 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
   function advanceIdea(text: string) {
     const trimmed = text.replace(/\s+/g, " ").trim();
     if (state.type) {
-      if (trimmed) commit(S.applyPrompt(state, text));
+      if (trimmed) {
+        commit(S.applyPrompt(state, text));
+        if (getJourneySnapshot().journey) {
+          void mutateJourney({ promptEdit: trimmed }).then((updated) => {
+            if (updated) {
+              board.setDiagramSpec("system", updated.architecture);
+              board.setStatus(`Applied edit to live app (Rev ${updated.revision}).`);
+            }
+          });
+        }
+      }
       document.querySelector<HTMLElement>(".sidebar .choice, .sidebar .actions .primary")?.focus();
       return;
     }
@@ -81,8 +92,33 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
       }
       return enterSystemDiagram(keyed, known.idea, known.type);
     }
-    commit(prompted);
-    setAwaitingPick(true);
+    // Vision 270: start immediately from one prompt with zero upfront questionnaire.
+    const plan = S.predictBoardAnswers(prompted.state);
+    const inferredType: S.AppType = S.isAppType(plan.type.choice) ? plan.type.choice : "webApp";
+    const picked = S.applyPick(prompted.state, inferredType, "human");
+    const domain = S.buildDomainSpecFromPrompt(trimmed);
+    const unknowns = S.buildInitialUnknowns(domain, trimmed);
+    const arch = S.proposeJourneyArchitecture(domain, unknowns, "editorial-counter");
+    board.setDiagramSpec("system", arch);
+    board.setDesignFace("preview");
+    setAwaitingPick(false);
+    commit({
+      state: {
+        ...picked.state,
+        activeSheet: "app",
+        diagramSpecs: { ...picked.state.diagramSpecs, system: arch },
+      },
+    });
+    setStatus(`Starting "${domain.title}" — scaffolding live app and artifacts…`);
+    void startJourney(trimmed).then((started) => {
+      if (started) {
+        board.setDiagramSpec("system", started.architecture);
+        if (started.app.status === "running") {
+          board.setDesignFace("preview");
+          board.setStatus(`Live app running at ${started.app.url} (${started.siLabel}).`);
+        }
+      }
+    });
   }
 
   function pickTemplate(type: S.AppType, by: S.Actor) {

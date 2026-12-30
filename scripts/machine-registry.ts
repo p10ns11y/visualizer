@@ -14,6 +14,7 @@ import { designFaceMachine } from "../apps/web/src/features/board/designFaceMach
 import { openFolderMachine } from "../apps/web/src/flows/openFolderMachine.ts";
 import { folderPreviewMachine } from "../apps/web/src/features/folder/folderPreviewMachine.ts";
 import { handoffStageMachine } from "../apps/web/src/features/runner/handoffStageMachine.ts";
+import { dimensionTravelMachine } from "../packages/sdk/src/dimensionTravelMachine.ts";
 
 export type MachineRegistration = {
   id: string;
@@ -118,5 +119,11 @@ export const machineRegistry: MachineRegistration[] = [
     config: handoffStageMachine,
     rulesPath: "apps/web/src/features/runner/handoffStageMachine.rules.json",
     testPath: "apps/web/src/features/runner/handoffStageMachine.test.ts",
+  },
+  {
+    id: "dimensionTravel",
+    config: dimensionTravelMachine,
+    rulesPath: "packages/sdk/src/dimensionTravelMachine.rules.json",
+    testPath: "packages/sdk/src/dimensionTravelMachine.test.ts",
   },
 ];

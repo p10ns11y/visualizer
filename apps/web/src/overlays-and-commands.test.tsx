@@ -1,4 +1,12 @@
-import { SESSION_KEY, applyAddSheet, applyFlow, emptySnapshot, type Snapshot } from "@p10ns11y/sdk";
+import {
+  DEFAULT_DIMENSION_AXES,
+  SESSION_KEY,
+  applyAddSheet,
+  applyFlow,
+  defaultCoordinate,
+  emptySnapshot,
+  type Snapshot,
+} from "@p10ns11y/sdk";
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -82,6 +90,22 @@ function makeBoard(overrides: Partial<BoardState> = {}): BoardState {
     folderLive: false,
     folderPreview: { status: "stopped", url: "", error: "", start: vi.fn(), stop: vi.fn() },
     storePhase: "ready",
+    dimensionLens: "solid",
+    dimensionCoordinate: defaultCoordinate(DEFAULT_DIMENSION_AXES),
+    dimensionAxes: [...DEFAULT_DIMENSION_AXES],
+    dimensionBookmarks: [],
+    dimensionCanBack: false,
+    dimensionCanForward: false,
+    dimensionFocusUnknowns: false,
+    moveDimension: vi.fn(),
+    toggleDimensionLens: vi.fn(),
+    setDimensionLens: vi.fn(),
+    addCustomDimensionAxis: vi.fn(),
+    bookmarkDimension: vi.fn(),
+    jumpDimensionBookmark: vi.fn(),
+    jumpDimensionBack: vi.fn(),
+    jumpDimensionForward: vi.fn(),
+    toggleDimensionUnknowns: vi.fn(),
     ...overrides,
   };
 }

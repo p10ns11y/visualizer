@@ -4,6 +4,7 @@ import {
   applyOp,
   applySheet,
   confirmLine,
+  dimensionTravelMachine,
   emptySnapshot,
   needsConfirm,
   parseOp,
@@ -12,6 +13,9 @@ import {
   snapshotFromFolder,
   startPhase,
   type ArchifyLiteSpec,
+  type DimensionAxis,
+  type DimensionBookmark,
+  type DimensionCoordinate,
   type FolderInspection,
   type FolderSource,
   type DataModel,
@@ -20,6 +24,7 @@ import {
   type OpCall,
   type Phase,
   type Snapshot,
+  type ViewLens,
 } from "@p10ns11y/sdk";
 import { HomeIcon, Maximize2Icon, PanelLeftCloseIcon, PanelLeftIcon, PanelRightIcon, TerminalIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
@@ -39,6 +44,7 @@ import { useMachineActor } from "@/lib/actor";
 import { adoptedDiskCopyIsStale, resolveAutosaveProjectId } from "@/lib/boardPersistence";
 import { fetchElyxStatus } from "@/lib/elyxClient";
 import { closeFolder, currentFolder, startFolderPreview, stopFolderPreview } from "@/lib/folderClient";
+import { fetchJourney, getJourneySnapshot, mutateJourney, stopJourney } from "@/lib/journeyClient";
 import { folderPreviewMachine } from "@/features/folder/folderPreviewMachine";
 import {
   forgetWorkspaceProject,
@@ -131,6 +137,22 @@ export type BoardState = {
   folderLive: boolean;
   folderPreview: FolderPreviewView;
   storePhase: "loading" | "ready" | "saving" | "unsaved" | "offline";
+  dimensionLens: ViewLens;
+  dimensionCoordinate: DimensionCoordinate;
+  dimensionAxes: DimensionAxis[];
+  dimensionBookmarks: DimensionBookmark[];
+  dimensionCanBack: boolean;
+  dimensionCanForward: boolean;
+  dimensionFocusUnknowns: boolean;
+  moveDimension: (axisId: string, value: string) => void;
+  toggleDimensionLens: () => void;
+  setDimensionLens: (lens: ViewLens) => void;
+  addCustomDimensionAxis: (axis: DimensionAxis) => void;
+  bookmarkDimension: (label: string) => void;
+  jumpDimensionBookmark: (id: string) => void;
+  jumpDimensionBack: () => void;
+  jumpDimensionForward: () => void;
+  toggleDimensionUnknowns: () => void;
 };
 
 export type FolderPreviewView = {
@@ -250,6 +272,7 @@ export function useBoardSlice() {
   const diagramActor = useMachineActor(diagramCanvasMachine);
   const designFaceActor = useMachineActor(designFaceMachine);
   const previewActor = useMachineActor(folderPreviewMachine);
+  const dimensionActor = useMachineActor(dimensionTravelMachine);
   const [folderLive, setFolderLive] = useState(false);
   const folderLiveRef = useRef(folderLive);
   folderLiveRef.current = folderLive;
@@ -285,6 +308,13 @@ export function useBoardSlice() {
     const sub = previewActor.current.subscribe(() => setUiTick((n) => n + 1));
     return () => sub.unsubscribe();
   }, [previewActor]);
+  useEffect(() => {
+    const sub = dimensionActor.current.subscribe(() => setUiTick((n) => n + 1));
+    return () => sub.unsubscribe();
+  }, [dimensionActor]);
+  useEffect(() => {
+    void fetchJourney();
+  }, []);
   useEffect(() => {
     if (diagramActor.current.getSnapshot().context.sheet !== state.activeSheet) {
       diagramActor.current.send({ type: "SELECT_SHEET", sheet: state.activeSheet });
@@ -419,6 +449,9 @@ export function useBoardSlice() {
     noteLocalEdit();
     setDiagramSpecs((cur) => ({ ...cur, [sheet]: spec }));
     setState((snap) => ({ ...snap, diagramSpecs: { ...snap.diagramSpecs, [sheet]: spec } }));
+    if (sheet === "system" && getJourneySnapshot().journey) {
+      void mutateJourney({ architecture: spec });
+    }
   };
   const selectSheet = (sheet: string) => {
     diagramActor.current.send({ type: "SELECT_SHEET", sheet });
@@ -567,6 +600,16 @@ export function useBoardSlice() {
           designFaceActor.current.send({ type: "SHOW_DESIGN" });
           setStatus(`Browser agent: Rendered Elyx ${file}${ref ? ` (#${ref})` : ""}.`);
         },
+        travelDimension: ({ axisId, value, lens }) => {
+          if (axisId && value) dimensionActor.current.send({ type: "MOVE_AXIS", axisId, value });
+          if (lens) dimensionActor.current.send({ type: "SET_LENS", lens });
+          const snap = dimensionActor.current.getSnapshot();
+          return {
+            coordinate: snap.context.coordinate,
+            lens: snap.matches("skeletal") ? "skeletal" : "solid",
+          };
+        },
+        readJourney: () => getJourneySnapshot().journey,
       }),
     [],
   );
@@ -865,12 +908,14 @@ export function useBoardSlice() {
     elyxChosenRef.current = false;
     setElyxFile("");
     designFaceActor.current.send({ type: "RESET" });
+    dimensionActor.current.send({ type: "RESET" });
     saveCurrentId(undefined);
     saveSessionRev(0);
     knownUpdatedAt.current = 0;
   };
   const leaveProject = () => {
     releaseFolder();
+    void stopJourney();
     resetBoard();
     void runSessionWrite(() => saveWorkspaceSession(null, emptySnapshot()));
   };
@@ -947,6 +992,15 @@ export function useBoardSlice() {
     void runStoreWrite(storeActor.current, () => forgetWorkspaceProject(p.id));
     if (projectIdRef.current === p.id) leaveProject();
   };
+  const dimSnap = dimensionActor.current.getSnapshot();
+  const dimensionLens: ViewLens = dimSnap.matches("skeletal") ? "skeletal" : "solid";
+  const dimensionCoordinate = dimSnap.context.coordinate;
+  const dimensionAxes = dimSnap.context.axes;
+  const dimensionBookmarks = dimSnap.context.bookmarks;
+  const dimensionCanBack = dimSnap.context.historyIndex > 0;
+  const dimensionCanForward = dimSnap.context.historyIndex < dimSnap.context.history.length - 1;
+  const dimensionFocusUnknowns = dimSnap.context.focusUnknowns;
+
   const board: BoardState = {
     state: persisted,
     setState: editState,
@@ -1009,6 +1063,23 @@ export function useBoardSlice() {
     folderLive,
     folderPreview,
     storePhase,
+    dimensionLens,
+    dimensionCoordinate,
+    dimensionAxes,
+    dimensionBookmarks,
+    dimensionCanBack,
+    dimensionCanForward,
+    dimensionFocusUnknowns,
+    moveDimension: (axisId, value) => dimensionActor.current.send({ type: "MOVE_AXIS", axisId, value }),
+    toggleDimensionLens: () => dimensionActor.current.send({ type: "TOGGLE_LENS" }),
+    setDimensionLens: (lens) => dimensionActor.current.send({ type: "SET_LENS", lens }),
+    addCustomDimensionAxis: (axis) => dimensionActor.current.send({ type: "ADD_AXIS", axis }),
+    bookmarkDimension: (label) =>
+      dimensionActor.current.send({ type: "BOOKMARK", label, sheet: stateRef.current.activeSheet }),
+    jumpDimensionBookmark: (id) => dimensionActor.current.send({ type: "JUMP_BOOKMARK", id }),
+    jumpDimensionBack: () => dimensionActor.current.send({ type: "JUMP_BACK" }),
+    jumpDimensionForward: () => dimensionActor.current.send({ type: "JUMP_FORWARD" }),
+    toggleDimensionUnknowns: () => dimensionActor.current.send({ type: "TOGGLE_FOCUS_UNKNOWNS" }),
   };
 
   const feature: FeatureDef = {
