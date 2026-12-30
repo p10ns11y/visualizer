@@ -16,7 +16,7 @@ pnpm test:e2e              # Playwright journey plus the WebMCP tool registratio
 pnpm review:ref [ref]      # serve one ref on a free port with a fresh temporary VISUALIZER_DATA_DIR
 pnpm verify:layout         # public DOM layout checks on apps/web/dist, plus optional private layout-prover proof
 pnpm gen:stage-layout      # regenerate stage-layout.json with MiniZinc WASM and --solver gecode
-pnpm check:stage-layout    # drift check, Gecode pin, Pumpkin subset scan, and table property tests
+pnpm check:stage-layout    # drift check, Gecode pin, Pumpkin subset scan, table property tests, and exact stage × viewport proof
 ```
 
 `apps/web/src/shell/geometry-kernel.ts` interval-proves AppShell RoleContract geometry (`INV-048`), locks zero Jacobian shift on static must-show controls (`INV-049`), and backs the Playwright 1 px DOM parity suite (`INV-050`). Unit, BDD, and property checks live in `apps/web/src/shell/geometry-kernel.test.ts`.
@@ -40,7 +40,7 @@ The default mode is report-only: findings are printed and the command exits 0. `
 
 External contributors need no GitHub Packages access. `@p10ns11y/layout-prover` and `@p10ns11y/layout-prover-core` are not dependencies in any `package.json`, and no `.npmrc` is committed. `pnpm install --frozen-lockfile`, `pnpm build`, and `pnpm test` work with no token.
 
-The `.github/workflows/layout-prover.yml` workflow runs on pull requests, pushes to `main`, and manual dispatch, only when the repository is `p10ns11y/visualizer` and the pull request branch is not from a fork. It installs `@p10ns11y/layout-prover@0.1.0` into `$RUNNER_TEMP/layout-prover` with a temporary `.npmrc` written from the workflow token, runs `layout-prover verify` on `layout-specs/`, then runs `pnpm verify:layout`. If the install fails with 401 or 403, the package settings for `@p10ns11y/layout-prover` and `@p10ns11y/layout-prover-core` need `p10ns11y/visualizer` added under Manage Actions access with the Read role.
+The `.github/workflows/layout-prover.yml` workflow runs on pull requests, pushes to `main`, and manual dispatch, only when the repository is `p10ns11y/visualizer` and the pull request branch is not from a fork. It installs `@p10ns11y/layout-prover@0.1.0` into `$RUNNER_TEMP/layout-prover` with a temporary `.npmrc` written from the workflow token, runs `layout-prover verify` on `layout-specs/`, proves every `stage-layout.json` row fits with no overlap and that the table has exactly the stage × viewport rows from the manifest, then runs `pnpm verify:layout`. If the install fails with 401 or 403, the package settings for `@p10ns11y/layout-prover` and `@p10ns11y/layout-prover-core` need `p10ns11y/visualizer` added under Manage Actions access with the Read role.
 
 ## Reviewing one ref (`pnpm review:ref`)
 
