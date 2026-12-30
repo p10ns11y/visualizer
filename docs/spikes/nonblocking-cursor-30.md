@@ -42,12 +42,12 @@ Earlier spikes that replaced `App` with a prototype shell were left alone.
 
 ### 1. Speed
 
-| Measure | Main | This spike |
-| --- | --- | --- |
-| CLS | 0.1182 | 0.0366 |
-| Interactive overlaps | 36 | 0 |
-| WebMCP tools | 18 listed | 19 (listed 18 plus `board_stage_layout`) |
-| Website click → questions | one unanswered question | 248 ms, all three filled |
+| Measure                   | Main                    | This spike                               |
+| ------------------------- | ----------------------- | ---------------------------------------- |
+| CLS                       | 0.1182                  | 0.0366                                   |
+| Interactive overlaps      | 36                      | 0                                        |
+| WebMCP tools              | 18 listed               | 19 (listed 18 plus `board_stage_layout`) |
+| Website click → questions | one unanswered question | 248 ms, all three filled                 |
 
 The person no longer waits through three empty questions. Review via WebMCP stayed under the CLS budget.
 
@@ -68,15 +68,15 @@ The person no longer waits through three empty questions. Review via WebMCP stay
 
 ### 4. Invariants and where they are enforced
 
-| Invariant | Enforcement |
-| --- | --- |
-| Human answers win over predictions | `applyPredictions` skips filled answers; `predict.test.ts` |
-| Agent gap guesses stay suggestions until confirm | `applyPredictions` writes `suggestions`, not `decisions` |
-| WebMCP pick does not auto-answer | `commit` in `features/board/index.tsx` predicts only when the previous snapshot had no type, on the human commit path |
-| Person confirms `board_hand_off` and `board_confirm` | `needsConfirm` + `consequentialHint` in `lib/webmcp.ts`; OverlayHost Yes / No |
-| Confirm does not shift layout | fixed overlay; shell opacity, not `display: none`; measured header/dock y unchanged |
-| Confirm controls do not overlap board controls | `:root[data-confirm-open] [data-app-shell] { opacity: 0; pointer-events: none }` |
-| Table is a hint; CSS still fits | `fitStage` / `chromeFallback` in `lib/stageHint.ts`; min-heights in `index.css` |
-| Solver uses real chrome | `scripts/gen-stage-layout.mjs` + `check:stage-layout` |
-| All canary WebMCP tools stay registered | `registerBoardTools`; live list of 19 names |
-| Live app stays the real board | `main.tsx` → `App` → `useBoardSlice`; `check:ui-architecture` |
+| Invariant                                            | Enforcement                                                                                                           |
+| ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Human answers win over predictions                   | `applyPredictions` skips filled answers; `predict.test.ts`                                                            |
+| Agent gap guesses stay suggestions until confirm     | `applyPredictions` writes `suggestions`, not `decisions`                                                              |
+| WebMCP pick does not auto-answer                     | `commit` in `features/board/index.tsx` predicts only when the previous snapshot had no type, on the human commit path |
+| Person confirms `board_hand_off` and `board_confirm` | `needsConfirm` + `consequentialHint` in `lib/webmcp.ts`; OverlayHost Yes / No                                         |
+| Confirm does not shift layout                        | fixed overlay; shell opacity, not `display: none`; measured header/dock y unchanged                                   |
+| Confirm controls do not overlap board controls       | `:root[data-confirm-open] [data-app-shell] { opacity: 0; pointer-events: none }`                                      |
+| Table is a hint; CSS still fits                      | `fitStage` / `chromeFallback` in `lib/stageHint.ts`; min-heights in `index.css`                                       |
+| Solver uses real chrome                              | `scripts/gen-stage-layout.mjs` + `check:stage-layout`                                                                 |
+| All canary WebMCP tools stay registered              | `registerBoardTools`; live list of 19 names                                                                           |
+| Live app stays the real board                        | `main.tsx` → `App` → `useBoardSlice`; `check:ui-architecture`                                                         |
