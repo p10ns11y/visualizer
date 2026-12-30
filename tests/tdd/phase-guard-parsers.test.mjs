@@ -21,9 +21,11 @@ describe("blind TDD phase, parsers, and request checks", () => {
     assert.equal(startPhase(attached), "drafting");
   });
 
-  it("moves from picked to refining after an answer or a decision", () => {
+  it("enters refining after a human pick prefills answers, and stays refining after an override", () => {
+    const typedOnly = { ...emptySnapshot(), type: "website" };
+    assert.equal(startPhase(typedOnly), "picked");
     const picked = applyPick(emptySnapshot(), "website", "human").state;
-    assert.equal(startPhase(picked), "picked");
+    assert.equal(startPhase(picked), "refining");
     const answered = applyAnswer(picked, "who", "users", "human").state;
     assert.equal(startPhase(answered), "refining");
     const decided = { ...picked, decisions: [{ card: "auth", choice: "later", by: "human", seq: 1 }] };
@@ -69,13 +71,22 @@ describe("blind TDD phase, parsers, and request checks", () => {
     assert.equal(nextQuestion(empty), "who");
     const records = applyAnswer(applyPick(emptySnapshot(), "webApp", "human").state, "hold", "records", "human").state;
     assert.equal(openIds(records).includes("auth"), false);
+    const unsettled = {
+      ...records,
+      decisions: records.decisions.filter((decision) => decision.card !== "auth"),
+    };
+    assert.equal(openIds(unsettled).includes("auth"), true);
     const settled = {
       ...records,
       decisions: [{ card: "auth", choice: "email", by: "human", seq: 1 }],
     };
     assert.equal(openIds(settled).includes("auth"), false);
-    const openCounts = progress(records);
+    const openCounts = progress(unsettled);
     const counts = progress(settled);
+    assert.equal(
+      records.decisions.some((d) => d.card === "auth" && d.choice === "later"),
+      true,
+    );
     assert.equal(counts.answered, openCounts.answered + 1);
     assert.equal(counts.total, openCounts.total);
     assert.ok(counts.answered <= counts.total);

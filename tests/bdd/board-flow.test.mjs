@@ -20,7 +20,7 @@ describe("BDD board flow", () => {
 
   it("Given a picked type When the person reviews Then the board enters reviewing", () => {
     const picked = applyPick(emptySnapshot(), "website", "human").state;
-    assert.equal(startPhase(picked), "picked");
+    assert.equal(startPhase(picked), "refining");
     const reviewing = applyFlow(picked, "REVIEW").state;
     assert.equal(reviewing.flow, "reviewing");
   });
