@@ -168,3 +168,60 @@ export {
 export { ErrorFallbackCard, MetricReadout, MonoLabel, StatusPill, SurfaceCard } from "./observatory";
 export { OverlayHost, createConfirm, type ConfirmAsk } from "./overlays";
 export { ChoiceGroup, ChoiceItem, FileInput, Segmented, SwitchField, type By } from "./primitives";
+// Knowns UI (Free MIT) adaptations for the 25-issue prototype sweep; see CREDITS.md.
+export {
+  AgentLoader,
+  LiveActivity,
+  SaveState,
+  StatusDot,
+  ThinkingState,
+  type SaveStateValue,
+  type StatusDotState,
+} from "@/components/ui/knowns-status";
+export {
+  AgentHandoff,
+  AgentLanes,
+  AgentPlan,
+  ApprovalPrompt,
+  ClarifyChoice,
+  PermissionRequest,
+  ToolCallCard,
+  type Lane,
+  type PermissionScope,
+  type PlanStep,
+  type ToolCallStatus,
+} from "@/components/ui/knowns-agent";
+export {
+  ActivityFeed,
+  CodeBlock,
+  ContextWindow,
+  JsonInspector,
+  Stepper,
+  TraceWaterfall,
+  type Span,
+} from "@/components/ui/knowns-data";
+export {
+  AutofillField,
+  FileDrop,
+  FileResult,
+  GhostPromptInput,
+  HoldButton,
+  LockedAction,
+  MagnetChips,
+  NativeSelect,
+  OnboardingChecklist,
+} from "@/components/ui/knowns-input";
+export {
+  AgentCursor,
+  CallOverlay,
+  CommandMenu,
+  CommentPin,
+  CommentThread,
+  DeviceFrame,
+  ResizeHandle,
+  ToastStack,
+  type Command,
+  type CommentNote,
+  type Device,
+  type ToastNote,
+} from "@/components/ui/knowns-frame";

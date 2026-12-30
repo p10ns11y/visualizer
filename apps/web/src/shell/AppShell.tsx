@@ -29,9 +29,10 @@ export const AppShell = (p: P) => {
       data-phase={p.phase}
       data-flow={p.flow}
     >
-      {p.phase === "empty" ? bar : null}
+      {/* [SPIKE] The bar keeps one place in every phase. It used to jump from top to bottom on the first typed
+          character, which moved the whole start screen (layout shift). */}
       {p.children}
-      {p.phase !== "empty" ? bar : null}
+      {bar}
     </div>
   );
 };

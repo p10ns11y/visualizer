@@ -3,7 +3,9 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   COMMITTED_STAGE_LAYOUT,
+  STAGE_CATALOG_TOOL,
   STAGE_LAYOUT_TOOL,
+  STAGE_RENDER_TOOL,
   applyOp,
   canonical,
   diffStageLayoutRows,
@@ -47,10 +49,109 @@ const ROUTE_DECISION_TOOL = {
   },
 };
 
+// [SPIKE][journey] An agent drives the same journey a person sees: read it (status, path, next actions), start
+// one, and take any of its next actions. All three go through the runner's /runner/journey routes.
+const JOURNEY_STATE_TOOL = {
+  name: "journey_state",
+  description:
+    "Read the live Visualizer journey: the stage, one status line, the path, what SI made so far, the running app, and the next actions you can take with journey_act. Changes nothing.",
+  inputSchema: { type: "object", properties: {}, additionalProperties: false },
+};
+
+const JOURNEY_START_TOOL = {
+  name: "journey_start",
+  description:
+    "Start a Visualizer journey from one prompt. SI understands it, shapes it and builds a running app; nothing asks first. Stops any journey already running.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      prompt: { type: "string", minLength: 3, maxLength: 2000, description: "What to make, in a sentence." },
+    },
+    required: ["prompt"],
+    additionalProperties: false,
+  },
+};
+
+const JOURNEY_ACT_TOOL = {
+  name: "journey_act",
+  description:
+    "Take one of the journey's next actions (ids from journey_state.actions): pick_design, change, ask, finish, retry or stop. Pass `input` when the action names one.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      action: { type: "string", enum: ["pick_design", "change", "ask", "finish", "retry", "stop"] },
+      input: { type: "string", maxLength: 2000 },
+    },
+    required: ["action"],
+    additionalProperties: false,
+  },
+};
+
+const JOURNEY_TOOLS = new Set([JOURNEY_STATE_TOOL.name, JOURNEY_START_TOOL.name, JOURNEY_ACT_TOOL.name]);
+
+type JourneyRead = {
+  journey?: {
+    id?: string;
+    phase?: string;
+    prompt?: string;
+    brief?: unknown;
+    design?: string;
+    designs?: { id: string; name: string }[];
+    check?: { passed?: number; failed?: number };
+    app?: { url?: string };
+    approval?: { title?: string };
+    made?: unknown;
+    risks?: unknown[];
+    files?: string[];
+    error?: string;
+  } | null;
+  stage?: string;
+  status?: string;
+  path?: unknown;
+  actions?: unknown;
+};
+
+/** A compact read of the journey: the facts and the next actions, not the whole snapshot. */
+export function journeySummary(read: JourneyRead | null | undefined) {
+  const j = read?.journey;
+  return {
+    stage: read?.stage ?? "start",
+    status: read?.status ?? "",
+    path: read?.path ?? [],
+    actions: read?.actions ?? [],
+    journey: j
+      ? {
+          id: j.id,
+          prompt: j.prompt,
+          brief: j.brief,
+          look: j.designs?.find((d) => d.id === j.design)?.name,
+          looks: j.designs?.map((d) => ({ id: d.id, name: d.name })),
+          tests: j.check,
+          running: j.app?.url,
+          waitsForPerson: j.approval?.title,
+          made: j.made,
+          risks: j.risks,
+          files: j.files,
+          error: j.error,
+        }
+      : null,
+  };
+}
+
 const IRREVERSIBLE_RE = /\b(?:delete|remove|rm|reset|force push|drop|wipe|destroy)\b/i;
 
 export function mcpTools() {
-  return [HANDOFF_TOOL, ROUTE_DECISION_TOOL, STAGE_LAYOUT_TOOL, ...opSchemas()];
+  return [
+    HANDOFF_TOOL,
+    ROUTE_DECISION_TOOL,
+    JOURNEY_STATE_TOOL,
+    JOURNEY_START_TOOL,
+    JOURNEY_ACT_TOOL,
+    STAGE_LAYOUT_TOOL,
+    STAGE_CATALOG_TOOL,
+    STAGE_RENDER_TOOL,
+    ...opSchemas(),
+  ];
 }
 
 function repoRootFrom(start: string): string {
@@ -169,6 +270,20 @@ function call(state: Snapshot, id: Id, params: Request["params"]): McpTurn {
     const { handoff, open } = handoffOf(state);
     return { state, reply: text(id, { handoff, open }) };
   }
+  if (name === STAGE_CATALOG_TOOL.name || name === STAGE_RENDER_TOOL.name || JOURNEY_TOOLS.has(name)) {
+    return {
+      state,
+      reply: text(
+        id,
+        {
+          ok: false,
+          error: "RUNNER_UNAVAILABLE",
+          detail: `${JOURNEY_TOOLS.has(name) ? "journey tools need" : "stage tools need"} a running board (pnpm dev or pnpm start).`,
+        },
+        true,
+      ),
+    };
+  }
   if (name === STAGE_LAYOUT_TOOL.name) {
     const parsed = parseStageLayoutQuery(params?.arguments ?? {});
     if (!parsed.ok) return { state, reply: fail(id, INVALID_PARAMS, parsed.error) };
@@ -270,6 +385,18 @@ async function liveCall(bridge: RunnerBridge, state: Snapshot, id: Id, params: R
   }
   if (name === ROUTE_DECISION_TOOL.name) return call(state, id, params);
   if (name === STAGE_LAYOUT_TOOL.name) return callStageLayout(state, id, params);
+  if (JOURNEY_TOOLS.has(name)) return journeyCall(bridge, state, id, name, params?.arguments);
+  if (name === STAGE_CATALOG_TOOL.name || name === STAGE_RENDER_TOOL.name) {
+    // The runner owns the catalog and the admit-then-render step; MCP only carries the call there.
+    const reply =
+      name === STAGE_CATALOG_TOOL.name
+        ? await runnerFetch(bridge, "/runner/stage/catalog", { method: "GET" })
+        : await runnerFetch(bridge, "/runner/stage/spec", {
+            method: "POST",
+            body: JSON.stringify(params?.arguments ?? {}),
+          });
+    return { state, reply: text(id, reply.json, reply.status !== 200) };
+  }
   const parsed = parseOp(name, params?.arguments ?? {});
   if (!parsed.ok) return { state, reply: fail(id, INVALID_PARAMS, parsed.error) };
   const body = JSON.stringify({ name: parsed.call.name, arguments: parsed.call.input });
@@ -286,6 +413,37 @@ async function liveCall(bridge: RunnerBridge, state: Snapshot, id: Id, params: R
     state,
     reply: text(id, { ok: true, pending: true, proposal: (posted.json as { proposal?: unknown }).proposal }),
   };
+}
+
+async function journeyCall(
+  bridge: RunnerBridge,
+  state: Snapshot,
+  id: Id,
+  name: string,
+  args: unknown,
+): Promise<McpTurn> {
+  const input = (typeof args === "object" && args !== null ? args : {}) as Record<string, unknown>;
+  if (name === JOURNEY_START_TOOL.name) {
+    if (typeof input.prompt !== "string" || input.prompt.trim().length < 3)
+      return { state, reply: fail(id, INVALID_PARAMS, "prompt is required") };
+    const started = await runnerFetch(bridge, "/runner/journey/start", {
+      method: "POST",
+      body: JSON.stringify({ prompt: input.prompt }),
+    });
+    return { state, reply: text(id, started.json, started.status >= 300) };
+  }
+  if (name === JOURNEY_ACT_TOOL.name) {
+    if (typeof input.action !== "string") return { state, reply: fail(id, INVALID_PARAMS, "action is required") };
+    const body = {
+      action: input.action,
+      ...(typeof input.input === "string" && input.input ? { input: input.input } : {}),
+    };
+    const acted = await runnerFetch(bridge, "/runner/journey/act", { method: "POST", body: JSON.stringify(body) });
+    return { state, reply: text(id, acted.json, acted.status >= 300) };
+  }
+  const reply = await runnerFetch(bridge, "/runner/journey", { method: "GET" });
+  if (reply.status !== 200) return { state, reply: text(id, { ok: false, error: "RUNNER_UNAVAILABLE" }, true) };
+  return { state, reply: text(id, journeySummary(reply.json as JourneyRead)) };
 }
 
 async function callStageLayout(state: Snapshot, id: Id, params: Request["params"]): Promise<McpTurn> {

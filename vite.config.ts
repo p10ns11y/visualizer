@@ -10,6 +10,7 @@ export default defineConfig({
       "apps/web/src/components/ui/**",
       "apps/web/src/features/board/data/**",
       "scripts/vendor/**",
+      "docs/spikes/*.proof.json",
     ],
   },
   lint: {

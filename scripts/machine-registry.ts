@@ -1,5 +1,6 @@
 import { acpProcessMachine } from "../packages/runner/src/acpProcessMachine.ts";
 import { coordinatorMachine } from "../packages/runner/src/coordinatorMachine.ts";
+import { journeyMachine } from "../packages/runner/src/journey/journeyMachine.ts";
 import { boardMachine } from "../packages/sdk/src/machine.ts";
 import { boardSessionMachine } from "../apps/web/src/features/board/boardSessionMachine.ts";
 import { diagramCanvasMachine } from "../apps/web/src/features/board/diagramCanvasMachine.ts";
@@ -14,6 +15,7 @@ import { designFaceMachine } from "../apps/web/src/features/board/designFaceMach
 import { openFolderMachine } from "../apps/web/src/flows/openFolderMachine.ts";
 import { folderPreviewMachine } from "../apps/web/src/features/folder/folderPreviewMachine.ts";
 import { handoffStageMachine } from "../apps/web/src/features/runner/handoffStageMachine.ts";
+import { travelMachine } from "../apps/web/src/features/journey/journeyTravelMachine.ts";
 
 export type MachineRegistration = {
   id: string;
@@ -40,6 +42,12 @@ export const machineRegistry: MachineRegistration[] = [
     config: coordinatorMachine,
     rulesPath: "packages/runner/src/coordinatorMachine.rules.json",
     testPath: "packages/runner/src/coordinatorMachine.test.ts",
+  },
+  {
+    id: "journey",
+    config: journeyMachine,
+    rulesPath: "packages/runner/src/journey/journeyMachine.rules.json",
+    testPath: "packages/runner/src/journey/journeyMachine.test.ts",
   },
   {
     id: "acpProcess",
@@ -118,5 +126,11 @@ export const machineRegistry: MachineRegistration[] = [
     config: handoffStageMachine,
     rulesPath: "apps/web/src/features/runner/handoffStageMachine.rules.json",
     testPath: "apps/web/src/features/runner/handoffStageMachine.test.ts",
+  },
+  {
+    id: "journeyTravel",
+    config: travelMachine,
+    rulesPath: "apps/web/src/features/journey/journeyTravelMachine.rules.json",
+    testPath: "apps/web/src/features/journey/journeyTravelMachine.test.ts",
   },
 ];

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +10,7 @@ import { cliCwd, mcpEntryPath, repoRoot, runnerAgents, visualizerMcpServers } fr
 import { mcpLine } from "./mcp";
 
 function scratch(): string {
-  return mkdtempSync(join(tmpdir(), "cli-cwd-"));
+  return realpathSync(mkdtempSync(join(tmpdir(), "cli-cwd-")));
 }
 
 test("cliCwd defaults to the repository root instead of process.cwd()", () => {

@@ -42,7 +42,8 @@
     "liturgy:rc": "bash scripts/liturgy-guard-rc.sh",
     "liturgy:guard": "bash scripts/liturgy-guard.sh",
     "check:skills": "node scripts/check-skills.mjs",
-    "check:oss-boundary": "node scripts/check-oss-boundary.mjs"
+    "check:oss-boundary": "node scripts/check-oss-boundary.mjs",
+    "proof:journey": "pnpm --filter @p10ns11y/web exec node scripts/journey-proof.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.17.2",

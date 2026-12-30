@@ -20,10 +20,24 @@ export type McpServer = {
   env: readonly McpEnvVar[];
 };
 
+/** Token counts an ACP agent reports at the end of a turn (`session/prompt` result `usage`). */
+export type AcpUsage = { inputTokens: number; outputTokens: number; totalTokens: number };
+
 export type AcpAdapterOptions = {
   setupTimeoutMs?: number;
   mcpServers?: readonly McpServer[];
+  /** Called once per finished turn when the agent reports usage. */
+  onUsage?: (usage: AcpUsage) => void;
 };
+
+function readUsage(result: unknown): AcpUsage | undefined {
+  const usage = (result as { usage?: Record<string, unknown> } | undefined)?.usage;
+  if (!usage || typeof usage !== "object") return undefined;
+  const n = (v: unknown) => (typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : 0);
+  const inputTokens = n(usage.inputTokens) + n(usage.cachedReadTokens) + n(usage.cachedWriteTokens);
+  const outputTokens = n(usage.outputTokens);
+  return { inputTokens, outputTokens, totalTokens: n(usage.totalTokens) || inputTokens + outputTokens };
+}
 
 export const ACP_AGENTS = {
   claude: { label: "Claude (ACP)", command: "npx", args: ["-y", "@agentclientprotocol/claude-agent-acp@0.114.0"] },
@@ -80,6 +94,8 @@ export class AcpAdapter implements Adapter {
   #generation = 0;
   readonly #setupTimeoutMs: number;
   readonly #mcpServers: readonly McpServer[];
+  readonly #onUsage: ((usage: AcpUsage) => void) | undefined;
+  #modes: string[] = [];
   readonly #process = createActor(acpProcessMachine).start();
 
   constructor(agent: AcpAgent, cwd: string, options: AcpAdapterOptions = {}) {
@@ -87,6 +103,7 @@ export class AcpAdapter implements Adapter {
     this.#cwd = cwd;
     this.#setupTimeoutMs = options.setupTimeoutMs ?? SETUP_TIMEOUT_MS;
     this.#mcpServers = options.mcpServers ?? [];
+    this.#onUsage = options.onUsage;
     this.capabilities = { label: agent.label, modes: ["supervised", "autoEdits", "full"] };
   }
 
@@ -119,7 +136,25 @@ export class AcpAdapter implements Adapter {
     const sessionId = (session as { sessionId?: unknown })?.sessionId;
     if (typeof sessionId !== "string") throw new Error(`${this.#agent.label} returned no session.`);
     this.#sessionId = sessionId;
+    const modes = (session as { modes?: { availableModes?: { id?: unknown }[] } }).modes?.availableModes ?? [];
+    this.#modes = modes.map((m) => m.id).filter((id): id is string => typeof id === "string");
     this.#process.send({ type: "READY", pid: this.#child?.pid });
+  }
+
+  /** The session modes the agent offered at `session/new` (for example `default`, `plan`, `auto`). */
+  get modes(): readonly string[] {
+    return this.#modes;
+  }
+
+  /** Switch the session mode when the agent offers it. Resolves false when it does not. */
+  async setMode(modeId: string): Promise<boolean> {
+    if (!this.#sessionId || !this.#modes.includes(modeId)) return false;
+    try {
+      await this.#call("session/set_mode", { sessionId: this.#sessionId, modeId }, this.#setupTimeoutMs);
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   get checksSignIn(): boolean {
@@ -142,6 +177,8 @@ export class AcpAdapter implements Adapter {
         sessionId: this.#sessionId,
         prompt: this.#blocks(text, images),
       });
+      const usage = readUsage(result);
+      if (usage) this.#onUsage?.(usage);
       const reason = (result as { stopReason?: unknown })?.stopReason;
       this.#emit(this.#translator.finished(typeof reason === "string" ? (STOP_REASON[reason] ?? "done") : "done"));
       if (this.#process.getSnapshot().matches("prompting")) this.#process.send({ type: "TURN_DONE" });

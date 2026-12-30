@@ -1,7 +1,9 @@
 import {
   COMMITTED_STAGE_LAYOUT,
   OPS,
+  STAGE_CATALOG_TOOL,
   STAGE_LAYOUT_TOOL,
+  STAGE_RENDER_TOOL,
   applyOp,
   applySetItems,
   findStageLayoutRow,
@@ -97,6 +99,17 @@ export type BoardTool = {
   execute: (input: unknown, context?: { signal?: AbortSignal }) => Promise<unknown>;
 };
 
+async function stageFetch(path: string, init: RequestInit): Promise<unknown> {
+  try {
+    const response = await fetch(path, init);
+    const body = (await response.json()) as Record<string, unknown>;
+    // The slot re-renders from the runner's version stream; the tool returns what the runner said.
+    return { status: response.status, ...body };
+  } catch {
+    return { ok: false, error: "RUNNER_UNAVAILABLE" };
+  }
+}
+
 export function boardTools(bridge: BoardBridge): BoardTool[] {
   return [
     {
@@ -130,6 +143,26 @@ export function boardTools(bridge: BoardBridge): BoardTool[] {
           row,
         };
       },
+    },
+    {
+      name: "board_stage_catalog",
+      description: STAGE_CATALOG_TOOL.description,
+      inputSchema: STAGE_CATALOG_TOOL.inputSchema,
+      annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: false },
+      execute: async () => stageFetch("/runner/stage/catalog", { method: "GET" }),
+    },
+    {
+      name: "board_stage_render",
+      description: STAGE_RENDER_TOOL.description,
+      inputSchema: STAGE_RENDER_TOOL.inputSchema,
+      // Changes what the person sees, but only inside a reserved slot and only with catalog parts; it is reversible.
+      annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
+      execute: async (input) =>
+        stageFetch("/runner/stage/spec", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify(input ?? {}),
+        }),
     },
     {
       name: "board_route_decision",

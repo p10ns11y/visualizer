@@ -5,6 +5,7 @@ import { withExampleKey } from "@/features/board/exampleBind";
 import type { BoardState } from "@/features/board";
 import { findWorkedExampleProject } from "@/lib/boardPersistence";
 import type { Project } from "@/lib/storage";
+import { startJourney } from "@/features/journey/journeyClient";
 
 const noEx = (s: S.Snapshot): S.Snapshot => ({ ...s, items: s.items.filter((i) => !i.id.startsWith("ex-")) });
 
@@ -81,8 +82,14 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
       }
       return enterSystemDiagram(keyed, known.idea, known.type);
     }
+    // [SPIKE][journey] No questionnaire: a custom prompt starts real work at once (issue 270, journey step 1).
+    // The runner plans, draws, builds, tests and starts the app; unknowns become assumptions the person can
+    // change later. The board itself keeps AC-02: free text never sets its type with the person's name on it,
+    // so its start screen still waits for an explicit pick. The journey records its inferred type as the
+    // decision model's (SI lane). If the runner is down, the person lands here on the original start flow.
     commit(prompted);
     setAwaitingPick(true);
+    void startJourney(trimmed);
   }
 
   function pickTemplate(type: S.AppType, by: S.Actor) {

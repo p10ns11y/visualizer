@@ -380,3 +380,34 @@ export {
   type StageLayoutRow,
   type StageLayoutTable,
 } from "./stageLayout";
+export {
+  CONFIDENT,
+  applyPredictions,
+  confident,
+  predictBoard,
+  predictType,
+  unknownCards,
+  type Prediction,
+} from "./predict";
+export {
+  COMPONENT_PRIORITY,
+  DYNAMIC_CAP,
+  STAGE_CATALOG_TOOL,
+  STAGE_RENDER_TOOL,
+  STAGE_IDS,
+  STAGE_NEXT,
+  STAGE_REQUIRED,
+  TABLE_VIEWPORTS,
+  isStageId,
+  mountPlan,
+  prefetchQueue,
+  reserveBox,
+  viewportBucket,
+  visibleDynamic,
+  type MountPlan,
+  type MountedSlot,
+  type PrefetchItem,
+  type SlotBox,
+  type StageId,
+} from "./stageMount";
+export * from "./journey";

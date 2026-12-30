@@ -1,0 +1,22 @@
+{
+  "id": "journey",
+  "rules": [
+    {
+      "id": "NoQuestionnaire",
+      "require": "from START, live is reachable through NEXT events only; no work state waits on a person (#270 journey step 1)"
+    },
+    {
+      "id": "OnlyIrreversibleWaits",
+      "require": "shipping is reachable only through APPROVE from awaitingShip, the single state that waits on a person"
+    },
+    {
+      "id": "EditsChangeRealWork",
+      "require": "EDIT from live, awaitingShip or shipped always enters building, so a change rewrites files, reruns checks and relaunches"
+    },
+    {
+      "id": "FailureIsReadable",
+      "require": "failed carries a non-empty error and RETRY starts again from understanding"
+    },
+    { "id": "StopAlwaysWorks", "require": "STOP from every non-idle state returns to idle" }
+  ]
+}

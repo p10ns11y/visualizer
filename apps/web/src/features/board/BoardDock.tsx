@@ -333,6 +333,23 @@ export function BoardDock({
   const linked = !studio && runnerLink.connected;
   const stoppable = linked && runnerLink.working;
 
+  const undoButton = undo ? (
+    <Button
+      ref={undoRef}
+      variant="ghost"
+      size="sm"
+      data-gem="garnet"
+      className="h-7 shrink-0 rounded-full transition-colors duration-200 ease-(--ease-gem) hover:bg-gem-wash/70"
+      onClick={() => {
+        setState(undo);
+        setUndo(null);
+        setStatus("");
+      }}
+    >
+      Undo
+    </Button>
+  ) : null;
+
   return (
     <form
       data-name={studio ? "studio-dock" : "board-dock"}
@@ -344,55 +361,104 @@ export function BoardDock({
         addFiles(e.dataTransfer.files);
       }}
     >
-      {/* Below 390 px, while the harness works (Stop shows), the board chips give their row to the conversation. */}
-      {!studio && !voice.pending && !(compact && stoppable) ? (
-        <fieldset
-          className="flex min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 empty:hidden lg:flex-wrap lg:overflow-visible lg:pb-0"
-          aria-label="Suggestions"
-        >
-          {commands
-            .filter(
-              (c) =>
-                !typed ||
-                c.command.startsWith(typed) ||
-                c.label.toLowerCase().startsWith(typed) ||
-                c.keywords?.some((k) => k.startsWith(typed)),
-            )
-            .map((chip) => (
-              <Button
-                key={chip.command}
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={chip.disabled}
-                title={chip.hint}
-                aria-description={chip.hint}
-                data-hint={chip.hint}
-                className="h-7 shrink-0 rounded-full border-border/80 bg-card/95 px-3 text-xs transition-all duration-200 ease-(--ease-gem) not-disabled:hover:-translate-y-0.5 not-disabled:hover:border-phase/55 not-disabled:hover:bg-phase-wash/55"
-                data-agent-confirm={
-                  chip.command === "delete this"
-                    ? "Deletes the selected items from the board"
-                    : chip.command === "start over"
-                      ? "Resets the board and starts over"
-                      : chip.command === "hand off"
-                        ? "Hands off this specification to build the app"
-                        : undefined
-                }
-                onClick={() => {
-                  if (chip.disabled) return;
-                  if (chip.fill) {
-                    box.setValue([commandToken(chip), " "]);
-                    box.focus({ at: "end" });
-                    return;
-                  }
-                  voice.run(chip.command);
-                  box.clear();
-                }}
+      {/* [SPIKE] One fixed 32 px row holds the chips, the hint, the status, the agent ask and Undo. Nothing in it can grow
+          the dock, and a confirm keeps the chips' space (invisible and inert), so the dock never moves (CLS).
+          Below 390 px, while the harness works (Stop shows), the chips give their space to the status. */}
+      {!studio ? (
+        <div className="flex h-8 min-w-0 items-center gap-2" data-slot="dock-row">
+          {!(compact && stoppable) ? (
+            <fieldset
+              className={cn(
+                "flex h-8 min-w-0 flex-1 flex-nowrap items-center gap-1.5 overflow-x-auto overflow-y-hidden",
+                confirmOpen && "invisible",
+              )}
+              aria-label="Suggestions"
+              aria-hidden={confirmOpen || undefined}
+              inert={confirmOpen || undefined}
+            >
+              {commands
+                .filter(
+                  (c) =>
+                    !typed ||
+                    c.command.startsWith(typed) ||
+                    c.label.toLowerCase().startsWith(typed) ||
+                    c.keywords?.some((k) => k.startsWith(typed)),
+                )
+                .map((chip) => (
+                  <Button
+                    key={chip.command}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={chip.disabled}
+                    title={chip.hint}
+                    aria-description={chip.hint}
+                    data-hint={chip.hint}
+                    className="h-7 shrink-0 rounded-full border-border/80 bg-card/95 px-3 text-xs transition-all duration-200 ease-(--ease-gem) not-disabled:hover:-translate-y-0.5 not-disabled:hover:border-phase/55 not-disabled:hover:bg-phase-wash/55"
+                    data-agent-confirm={
+                      chip.command === "delete this"
+                        ? "Deletes the selected items from the board"
+                        : chip.command === "start over"
+                          ? "Resets the board and starts over"
+                          : chip.command === "hand off"
+                            ? "Hands off this specification to build the app"
+                            : undefined
+                    }
+                    onClick={() => {
+                      if (chip.disabled) return;
+                      if (chip.fill) {
+                        box.setValue([commandToken(chip), " "]);
+                        box.focus({ at: "end" });
+                        return;
+                      }
+                      voice.run(chip.command);
+                      box.clear();
+                    }}
+                  >
+                    {chip.label}
+                  </Button>
+                ))}
+            </fieldset>
+          ) : (
+            <span className="flex-1" />
+          )}
+          <p
+            className="flex max-w-[60%] min-w-0 shrink items-center gap-2 overflow-hidden px-1 text-sm whitespace-nowrap text-muted-foreground empty:hidden"
+            role="status"
+            data-slot="dock-status"
+          >
+            {!studio && trimmed && !confirmOpen ? (
+              <span className="min-w-0 truncate text-xs" data-name="dock-hint">
+                {routeFor(trimmed) === "agent"
+                  ? `Enter sends this to ${runnerLink.label || "the connected agent"}.`
+                  : routeFor(trimmed) === "ended"
+                    ? `The ${agentName} session ended. Connect again to send this.`
+                    : /^note to (app|system|connections)\b/i.test(trimmed)
+                      ? `Enter adds this as a note on ${sheetLabel(trimmed.split(/\s+/)[2]?.toLowerCase() ?? "app")}.`
+                      : voice.recognises(trimmed)
+                        ? "Enter runs this."
+                        : `Enter adds this as a note on ${routed ? sheetLabel(routed.sheet) : sheetName(state)}.`}
+              </span>
+            ) : confirmOpen ? (
+              <span className="sr-only">{status}</span>
+            ) : (
+              <span className="min-w-0 truncate" title={status || undefined}>
+                {status}
+              </span>
+            )}
+            {agentAsk ? (
+              <span
+                data-gem="peridot"
+                className="inline-flex min-w-0 items-center gap-2 rounded-lg border border-gem/50 bg-gem-wash/75 px-2 py-0.5 text-foreground"
+                data-name="agent-ask"
               >
-                {chip.label}
-              </Button>
-            ))}
-        </fieldset>
+                <span className="size-2 shrink-0 rounded-full bg-gem" aria-hidden="true" />
+                <span className="truncate">{agentAsk.sentence}</span>
+              </span>
+            ) : null}
+            {undoButton}
+          </p>
+        </div>
       ) : null}
       <div className="flex flex-wrap gap-1.5 empty:hidden">
         {state.attachments.map((f) => (
@@ -542,52 +608,16 @@ export function BoardDock({
           </Button>
         </div>
       </div>
-      {!studio && trimmed ? (
-        <p className="px-1 text-xs text-muted-foreground" data-name="dock-hint">
-          {routeFor(trimmed) === "agent"
-            ? `Enter sends this to ${runnerLink.label || "the connected agent"}.`
-            : routeFor(trimmed) === "ended"
-              ? `The ${agentName} session ended. Connect again to send this.`
-              : /^note to (app|system|connections)\b/i.test(trimmed)
-                ? `Enter adds this as a note on ${sheetLabel(trimmed.split(/\s+/)[2]?.toLowerCase() ?? "app")}.`
-                : voice.recognises(trimmed)
-                  ? "Enter runs this."
-                  : `Enter adds this as a note on ${routed ? sheetLabel(routed.sheet) : sheetName(state)}.`}
+      {studio ? (
+        <p
+          className="flex min-h-8 flex-wrap items-center gap-2 px-1 text-sm text-muted-foreground empty:hidden"
+          role="status"
+          data-slot="dock-status"
+        >
+          {confirmOpen ? <span className="sr-only">{status}</span> : status}
+          {undoButton}
         </p>
       ) : null}
-      <p
-        className="flex min-h-8 flex-wrap items-center gap-2 px-1 text-sm text-muted-foreground empty:hidden"
-        role="status"
-        data-slot="dock-status"
-      >
-        {confirmOpen ? <span className="sr-only">{status}</span> : status}
-        {agentAsk ? (
-          <span
-            data-gem="peridot"
-            className="gem-halo inline-flex flex-wrap items-center gap-2 rounded-xl border border-gem/50 bg-gem-wash/75 px-3 py-1.5 text-foreground"
-            data-name="agent-ask"
-          >
-            <span className="size-2 shrink-0 rounded-full bg-gem" aria-hidden="true" />
-            <span>{agentAsk.sentence}</span>
-          </span>
-        ) : null}
-        {undo ? (
-          <Button
-            ref={undoRef}
-            variant="ghost"
-            size="sm"
-            data-gem="garnet"
-            className="rounded-full transition-colors duration-200 ease-(--ease-gem) hover:bg-gem-wash/70"
-            onClick={() => {
-              setState(undo);
-              setUndo(null);
-              setStatus("");
-            }}
-          >
-            Undo
-          </Button>
-        ) : null}
-      </p>
       {addOpen
         ? createPortal(
             <div

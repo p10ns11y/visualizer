@@ -12,3 +12,19 @@ Patterns learned from the pinned `@ui-sdk/react@0.1.0-beta.24` examples (commit 
 The credits for the single-shot handoff pack are in [docs/handoff/00-credits.md](docs/handoff/00-credits.md).
 
 No idea, wording, flow, code or asset was taken from Kody, T3 Code or Orca, so they have no entry.
+
+## Knowns UI (Free MIT) — `[SPIKE]` 25-issue prototype sweep
+
+The prototype under `apps/web/src/spike/` uses primitives adapted from the free, MIT-licensed [Knowns UI](https://knowns-ui.com) registry (`https://knowns-ui.com/r/<name>.json`). Each was rewritten onto ui-sdk `Button`, native HTML and the gem tokens. No Knowns Pro source was used; Pro items were not opened as code.
+
+| File in `apps/web/src/components/ui/` | Knowns UI components adapted                                                                                                  |
+| ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `knowns-status.tsx`                   | status-dot, live-activity, save-state, thinking-state, agent-loader                                                           |
+| `knowns-agent.tsx`                    | tool-call-card, approval-prompt, permission-request, agent-plan, clarify-choice, agent-handoff, agent-lanes                   |
+| `knowns-data.tsx`                     | code-block, json-inspector, trace-waterfall, context-window, activity-feed, stepper                                           |
+| `knowns-input.tsx`                    | ghost-prompt-input, ai-autofill-field, magnet-chips, file-drop, file-result, hold-button, locked-action, onboarding-checklist |
+| `knowns-frame.tsx`                    | device-frame, comment, call-overlay, resizable, command-menu, toast, agent-cursors                                            |
+
+Knowns UI is MIT licensed. Copyright (c) Knowns UI authors.
+
+- [`@chenglou/pretext`](https://github.com/chenglou/pretext) (MIT) measures and wraps text for the SVG flow-graph labels and the virtualized agent log (`apps/web/src/spike/pretext.ts`).

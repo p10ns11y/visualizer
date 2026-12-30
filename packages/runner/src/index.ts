@@ -3,6 +3,7 @@ export {
   ACP_AGENTS,
   spawnCommand,
   type AcpAdapterOptions,
+  type AcpUsage,
   type AcpAgent,
   type McpEnvVar,
   type McpServer,
@@ -158,3 +159,8 @@ export {
   type PreviewSpawn,
   type PreviewState,
 } from "./projectFolder";
+export { createStageRoutes, type StageRoutes } from "./stage/routes";
+
+export { createJourneyRoutes, type JourneyRoutes, type JourneyRoutesOptions } from "./journey/routes";
+export { JourneySession, type JourneyFrame, type JourneyAgentFactory } from "./journey/session";
+export { journeyMachine } from "./journey/journeyMachine";

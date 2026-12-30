@@ -57,6 +57,10 @@ import {
   writeSession,
   type StoreOptions,
 } from "./store";
+import { createStageRoutes } from "./stage/routes";
+import { createJourneyRoutes } from "./journey/routes";
+import { journeySiFromEnv, type JourneySiChoice } from "./journey/si";
+import { ACP_AGENTS, type McpServer } from "./acp";
 import { createRunnerVoiceBackend, SpeakBody, TranscribeBody, type RunnerVoiceBackend } from "./voice";
 
 export type AdapterFactory = () => Adapter;
@@ -241,6 +245,10 @@ export type RunnerCatalog = {
   mcpToken?: string;
   folder?: FolderSessionOptions;
   elyxFor?: (root: string) => ElyxAdapter;
+  /** The journey's own SI harness. Defaults to `VISUALIZER_JOURNEY_SI` (claude unless CI) over ACP. */
+  journeySi?: JourneySiChoice;
+  /** MCP servers the journey's SI session starts with (the visualizer server, from the CLI or dev server). */
+  journeyMcpServers?: readonly McpServer[];
 };
 
 const IDLE_MS = 10 * 60 * 1000;
@@ -276,6 +284,7 @@ export function createRunnerRoutes(
   let clientIdle: ReturnType<typeof setTimeout> | undefined;
   const idleMs = catalog.idleMs ?? IDLE_MS;
   const streams = new Set<ServerResponse>();
+  const stage = createStageRoutes(() => liveSnapshot());
   const history = new HistoryLog(catalog.history ?? {}, log);
   const homeElyx = catalog.elyx ?? new ElyxAdapter(catalog.elyxOptions ?? { workspaceRoot: process.cwd() });
   let elyx = homeElyx;
@@ -300,6 +309,17 @@ export function createRunnerRoutes(
   ensureStore(store);
   const runs = catalog.runs ?? { dataDir: store.dataDir, env: store.env, home: store.home };
   const mcpToken = catalog.mcpToken ?? createRunnerToken();
+  // [SPIKE][journey] One prompt to a running app. The journey runs its own SI session over ACP (in the journey
+  // folder, with the visualizer MCP server); without one, the templates do the work and every surface says so.
+  const journeySi =
+    catalog.journeySi ?? journeySiFromEnv(store.env ?? process.env, ACP_AGENTS, catalog.journeyMcpServers ?? []);
+  const journey = createJourneyRoutes({
+    dataDir: () => store.dataDir ?? resolveDataDir(store.env ?? process.env, process.platform, store.home),
+    runs,
+    tieBreak,
+    ...(journeySi.factory ? { si: journeySi.factory } : {}),
+    ...(journeySi.off ? { siOff: journeySi.off } : {}),
+  });
   const proposals: AgentProposal[] = [];
   const coordinator = createActor(coordinatorMachine).start();
   let chain = Promise.resolve();
@@ -707,6 +727,8 @@ export function createRunnerRoutes(
         send(response, status, payload);
         return true;
       }
+      if (await stage.handle(request, response, path)) return true;
+      if (await journey.handle(request, response, path)) return true;
       if (request.method === "GET" && path === "/runner/events") {
         response.writeHead(200, {
           "content-type": "text/event-stream",
@@ -1077,6 +1099,8 @@ export function createRunnerRoutes(
       coordinator.stop();
       await history.flush();
       for (const stream of streams) stream.end();
+      stage.close();
+      await journey.close();
       streams.clear();
     },
   };

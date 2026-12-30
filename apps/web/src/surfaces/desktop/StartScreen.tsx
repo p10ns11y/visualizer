@@ -4,7 +4,7 @@ import type { BoardState } from "@/features/board";
 import { BoardDock } from "@/features/board/BoardDock";
 import { OpenFolderButton } from "@/features/folder/OpenFolder";
 import * as C from "@/features/board/catalog";
-import { GemDust, ProductFlow } from "@/features/board/Showcase";
+import { GemDust } from "@/features/board/Showcase";
 import type { StartScreenFlow } from "@/flows/useStartScreenFlow";
 import { TypePickBar } from "@/surfaces/TypePickBar";
 import * as UI from "@/ui";
@@ -29,7 +29,7 @@ export function DesktopStartScreen({ board, flow }: { board: BoardState; flow: S
             <div className="grid gap-1.5 text-center">
               <h1 className="type-display text-2xl text-balance sm:text-4xl">What are you making?</h1>
               <p className="studio-lead hidden text-sm text-muted-foreground sm:block">
-                Describe it in a sentence, or start from an example.
+                Describe it in a sentence. SI starts on it right away.
               </p>
             </div>
             <div data-slot="primary-content" className="flex w-full flex-col items-center gap-2 sm:gap-3">
@@ -72,7 +72,9 @@ export function DesktopStartScreen({ board, flow }: { board: BoardState; flow: S
               ) : null}
             </div>
           </div>
-          {flow.awaitingPick ? <TypePickBar board={board} flow={flow} /> : <ProductFlow />}
+          {/* [SPIKE][journey] Start is one prompt box. The old "how it works" steps are gone; examples and
+              Continue stay as quiet secondary links for the board. */}
+          {flow.awaitingPick ? <TypePickBar board={board} flow={flow} /> : null}
           {sug ? (
             <div
               data-gem="amethyst"

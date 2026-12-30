@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import type { Role } from "@/lib/media";
 import type { Project } from "@/lib/storage";
 
-export type FeatureId = "board" | "history" | "runner" | "settings";
+export type FeatureId = "board" | "history" | "journey" | "runner" | "settings";
 export type AgentSlot = (p: {
   full: boolean;
   onFull: (v: boolean) => void;
