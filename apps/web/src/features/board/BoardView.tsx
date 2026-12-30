@@ -1,6 +1,6 @@
 import * as S from "@p10ns11y/sdk";
 import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { DesignChoice, FigmaLinked } from "@/features/folder/DesignChoice";
 import { FolderBar, useFolderRescan } from "@/features/folder/FolderBar";
@@ -33,6 +33,32 @@ const pruneFiles = (s: S.Snapshot): S.Snapshot => {
 };
 const SHEET_NAMES: Record<string, string> = { app: "Design", system: "System", connections: "Connections" };
 
+type ViewportSize = { width: number; height: number };
+let viewportSnapshot: ViewportSize =
+  typeof window === "undefined"
+    ? { width: 1280, height: 800 }
+    : { width: window.innerWidth, height: window.innerHeight };
+
+function subscribeViewport(onChange: () => void): () => void {
+  const read = () => {
+    const nextW = window.innerWidth;
+    const nextH = window.innerHeight;
+    if (viewportSnapshot.width === nextW && viewportSnapshot.height === nextH) return;
+    viewportSnapshot = { width: nextW, height: nextH };
+    onChange();
+  };
+  window.addEventListener("resize", read);
+  return () => window.removeEventListener("resize", read);
+}
+
+function useViewportSize(): ViewportSize {
+  return useSyncExternalStore(
+    subscribeViewport,
+    () => viewportSnapshot,
+    () => viewportSnapshot,
+  );
+}
+
 export function BoardView({
   board,
   shell,
@@ -42,6 +68,17 @@ export function BoardView({
 }) {
   const { state, setState, commit, panel, agentFull, setAgentFull, zen, zenListening } = board;
   const startFlow = useStartScreenFlow(board, shell.role);
+  const viewport = useViewportSize();
+  const stagePlan = useMemo(() => S.mountPlan(state.flow, viewport.width), [state.flow, viewport.width]);
+  const stageDrawerStyle = useMemo<CSSProperties>(() => {
+    const slot = stagePlan.dynamic[0];
+    if (!slot) return {};
+    const box = S.reserveBox(slot, stagePlan, viewport);
+    return {
+      "--stage-drawer-w": `${Math.max(280, Math.min(460, box.width))}px`,
+      "--stage-drawer-max-h": `${Math.max(180, box.height)}px`,
+    } as CSSProperties;
+  }, [stagePlan, viewport]);
   const narrow = useMedia("(max-width: 720px)");
   const [mobileTab, setMobileTab] = useState<"agent" | "questions" | "preview" | "notes">(() =>
     board.designFace === "preview" && Boolean(board.previewPath) ? "preview" : "agent",
@@ -367,6 +404,9 @@ export function BoardView({
           "relative flex min-h-0 flex-1 flex-col overflow-hidden",
           zen && "fixed inset-0 z-50 bg-background",
         )}
+        style={stageDrawerStyle}
+        data-stage-layout-viewport={stagePlan.viewport}
+        data-stage-layout-fallback={stagePlan.fallback ? "true" : "false"}
         data-zen={zen ? "true" : undefined}
       >
         <section

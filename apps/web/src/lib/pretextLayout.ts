@@ -8,12 +8,24 @@ export type WrappedSvgText = {
   maxWidth: number;
 };
 
+let canvasMeasurementSupported: boolean | undefined;
+
 function canUseCanvasMeasurement(): boolean {
-  if (typeof document === "undefined") return false;
+  if (canvasMeasurementSupported !== undefined) return canvasMeasurementSupported;
+  if (typeof document === "undefined") {
+    canvasMeasurementSupported = false;
+    return false;
+  }
+  if (typeof navigator !== "undefined" && /jsdom/i.test(navigator.userAgent)) {
+    canvasMeasurementSupported = false;
+    return false;
+  }
   try {
     const canvas = document.createElement("canvas");
-    return Boolean(canvas.getContext("2d"));
+    canvasMeasurementSupported = Boolean(canvas.getContext("2d"));
+    return canvasMeasurementSupported;
   } catch {
+    canvasMeasurementSupported = false;
     return false;
   }
 }

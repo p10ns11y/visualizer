@@ -151,6 +151,8 @@ export function BoardDock({
   const askYesNo = useMemo(() => createConfirm(), []);
   const answering = useRef(false);
   const confirmOpen = Boolean(voice.pending) || Boolean(agentAsk);
+  const confirmRef = useRef({ agentAsk, voiceAnswer: voice.answer, status });
+  confirmRef.current = { agentAsk, voiceAnswer: voice.answer, status };
 
   useEffect(() => {
     if (!addOpen) return undefined;
@@ -308,23 +310,25 @@ export function BoardDock({
     if (state.type) submitDraft();
     else onAdvance(e.currentTarget.value);
   };
+  // Trigger the confirm dialog strictly on pending-ask identity changes, never on board `state` or `status`
+  // updates, so background saves or MCP status updates never re-spawn or stick a confirm prompt.
+  const voicePending = voice.pending;
   useEffect(() => {
-    const pending = Boolean(voice.pending) || Boolean(agentAsk);
-    if (!pending) return undefined;
+    if (!agentAsk && !voicePending) return undefined;
     const ac = new AbortController();
-    const title = agentAsk?.sentence ?? (status || "Confirm?");
+    const title = agentAsk?.sentence ?? (confirmRef.current.status || "Confirm?");
     void askYesNo({ title, confirmLabel: "Yes", cancelLabel: "No" }, { signal: ac.signal }).then((yes) => {
       if (ac.signal.aborted || answering.current) return;
       answering.current = true;
       try {
-        if (agentAsk) agentAsk.answer(yes);
-        else voice.answer(yes);
+        if (confirmRef.current.agentAsk) confirmRef.current.agentAsk.answer(yes);
+        else confirmRef.current.voiceAnswer(yes);
       } finally {
         answering.current = false;
       }
     });
     return () => ac.abort();
-  }, [agentAsk, askYesNo, state, status, voice]);
+  }, [agentAsk, voicePending, askYesNo]);
 
   const commands = suggestionsFor(state, selection.length > 0);
   const typed = draft.trim().toLowerCase();
@@ -333,10 +337,23 @@ export function BoardDock({
   const linked = !studio && runnerLink.connected;
   const stoppable = linked && runnerLink.working;
 
+  const dockHintText =
+    !studio && trimmed
+      ? routeFor(trimmed) === "agent"
+        ? `Enter sends this to ${runnerLink.label || "the connected agent"}.`
+        : routeFor(trimmed) === "ended"
+          ? `The ${agentName} session ended. Connect again to send this.`
+          : /^note to (app|system|connections)\b/i.test(trimmed)
+            ? `Enter adds this as a note on ${sheetLabel(trimmed.split(/\s+/)[2]?.toLowerCase() ?? "app")}.`
+            : voice.recognises(trimmed)
+              ? "Enter runs this."
+              : `Enter adds this as a note on ${routed ? sheetLabel(routed.sheet) : sheetName(state)}.`
+      : "";
+
   return (
     <form
       data-name={studio ? "studio-dock" : "board-dock"}
-      className={cn("flex w-full flex-col gap-2", studio && "max-w-2xl")}
+      className={cn("board-dock-root flex w-full shrink-0 flex-col gap-1", studio && "max-w-2xl gap-2")}
       onSubmit={(e) => e.preventDefault()}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -347,7 +364,7 @@ export function BoardDock({
       {/* Below 390 px, while the harness works (Stop shows), the board chips give their row to the conversation. */}
       {!studio && !voice.pending && !(compact && stoppable) ? (
         <fieldset
-          className="flex min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 empty:hidden lg:flex-wrap lg:overflow-visible lg:pb-0"
+          className="flex h-7 min-w-0 flex-nowrap items-center gap-1.5 overflow-x-auto empty:hidden"
           aria-label="Suggestions"
         >
           {commands
@@ -456,7 +473,8 @@ export function BoardDock({
       <div
         className={cn(
           "dock-surface flex items-center rounded-xl border border-border/90 bg-card shadow-xs focus-within:border-ring",
-          compact && "gap-1 p-1.5",
+          !studio && "px-1.5 py-1",
+          compact && "gap-1",
           studio && "rounded-2xl p-2.5",
         )}
       >
@@ -542,33 +560,33 @@ export function BoardDock({
           </Button>
         </div>
       </div>
-      {!studio && trimmed ? (
-        <p className="px-1 text-xs text-muted-foreground" data-name="dock-hint">
-          {routeFor(trimmed) === "agent"
-            ? `Enter sends this to ${runnerLink.label || "the connected agent"}.`
-            : routeFor(trimmed) === "ended"
-              ? `The ${agentName} session ended. Connect again to send this.`
-              : /^note to (app|system|connections)\b/i.test(trimmed)
-                ? `Enter adds this as a note on ${sheetLabel(trimmed.split(/\s+/)[2]?.toLowerCase() ?? "app")}.`
-                : voice.recognises(trimmed)
-                  ? "Enter runs this."
-                  : `Enter adds this as a note on ${routed ? sheetLabel(routed.sheet) : sheetName(state)}.`}
-        </p>
-      ) : null}
+      {/* Reserve a fixed 1-line status/hint strip on active boards so MCP updates, typing hints,
+          and Undo pills never change dock height or trigger CLS. */}
       <p
-        className="flex min-h-8 flex-wrap items-center gap-2 px-1 text-sm text-muted-foreground empty:hidden"
+        className={cn(
+          "flex flex-nowrap items-center gap-2 overflow-hidden px-1 text-xs text-muted-foreground",
+          studio ? "min-h-8 flex-wrap text-sm empty:hidden" : "h-5 min-h-5",
+        )}
         role="status"
         data-slot="dock-status"
       >
-        {confirmOpen ? <span className="sr-only">{status}</span> : status}
+        {confirmOpen ? (
+          <span className="sr-only">{status}</span>
+        ) : status ? (
+          <span className="min-w-0 truncate">{status}</span>
+        ) : dockHintText ? (
+          <span className="min-w-0 truncate" data-name="dock-hint">
+            {dockHintText}
+          </span>
+        ) : null}
         {agentAsk ? (
           <span
             data-gem="peridot"
-            className="gem-halo inline-flex flex-wrap items-center gap-2 rounded-xl border border-gem/50 bg-gem-wash/75 px-3 py-1.5 text-foreground"
+            className="gem-halo inline-flex min-w-0 items-center gap-1.5 truncate rounded-lg border border-gem/50 bg-gem-wash/75 px-2 py-0.5 text-foreground"
             data-name="agent-ask"
           >
-            <span className="size-2 shrink-0 rounded-full bg-gem" aria-hidden="true" />
-            <span>{agentAsk.sentence}</span>
+            <span className="size-1.5 shrink-0 rounded-full bg-gem" aria-hidden="true" />
+            <span className="truncate">{agentAsk.sentence}</span>
           </span>
         ) : null}
         {undo ? (
@@ -577,7 +595,7 @@ export function BoardDock({
             variant="ghost"
             size="sm"
             data-gem="garnet"
-            className="rounded-full transition-colors duration-200 ease-(--ease-gem) hover:bg-gem-wash/70"
+            className="h-5 shrink-0 rounded-full px-2 text-xs transition-colors duration-200 ease-(--ease-gem) hover:bg-gem-wash/70"
             onClick={() => {
               setState(undo);
               setUndo(null);

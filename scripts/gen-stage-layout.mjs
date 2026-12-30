@@ -21,19 +21,31 @@ function surfaceProfile(width) {
   return "desktop";
 }
 
+function frameHeightsFor(viewport) {
+  // Real measured AppShell + BoardDock chrome on active boards with the reserved 1-line status strip:
+  // Desktop (>= 768): 36 px bottom shell bar, 110 px zero-CLS dock sitting directly above it (y = 630 at 1280x800).
+  // Mobile (< 768): 44 px touch shell bar, 110 px zero-CLS dock sitting directly above it.
+  if (viewport.width < 768) {
+    return { headerH: 44, bottomH: 110 };
+  }
+  return { headerH: 36, bottomH: 110 };
+}
+
 function slotsFor(viewport) {
   const pad = 12;
   const gap = 12;
-  const headerH = 36;
-  const bottomH = 56;
+  const { headerH, bottomH } = frameHeightsFor(viewport);
   const innerW = viewport.width - pad * 2;
   const innerH = viewport.height - pad * 2;
-  const header = { x: pad, y: pad, w: innerW, h: headerH };
-  const bottom = { x: pad, y: pad + innerH - bottomH, w: innerW, h: bottomH };
-  const midY = header.y + header.h + gap;
+  // On active boards (composing / reviewing / handedOff), AppShell places the shell header bar
+  // along the bottom edge and BoardDock directly above it, leaving the top region for the canvas
+  // and side drawer.
+  const header = { x: pad, y: pad + innerH - headerH, w: innerW, h: headerH };
+  const bottom = { x: pad, y: header.y - gap - bottomH, w: innerW, h: bottomH };
+  const midY = pad;
   const midH = bottom.y - gap - midY;
   if (viewport.width < 768) {
-    const stackH = Math.min(260, Math.max(240, Math.floor(midH * 0.42)));
+    const stackH = Math.min(260, Math.max(220, Math.floor(midH * 0.42)));
     const canvasH = midH - stackH - gap;
     const canvas = { x: pad, y: midY, w: innerW, h: canvasH };
     const stack = { x: pad, y: midY + canvasH + gap, w: innerW, h: stackH };
@@ -75,10 +87,11 @@ function buildDzn(viewport) {
     if (viewport.width < 768) return Math.min(component.width, innerW);
     return component.width;
   });
+  const { headerH, bottomH } = frameHeightsFor(viewport);
   const minH = components.map((component) => {
     if (component.sizeClass === "canvas") return 120;
-    if (component.sizeClass === "bar") return 36;
-    if (component.sizeClass === "dock") return 56;
+    if (component.sizeClass === "bar") return headerH;
+    if (component.sizeClass === "dock") return bottomH;
     return Math.max(component.height, 120);
   });
   return [

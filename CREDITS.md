@@ -9,18 +9,9 @@ Patterns learned from the pinned `@ui-sdk/react@0.1.0-beta.24` examples (commit 
 - The start screen layout: Google's Gemini studio (<https://aistudio.google.com>). Prompt first, examples under it, and past projects in a side list grouped by state. Layout idea only; no code, asset or wording was taken.
 - The remix of the Grok Build board (#95) and the Gemini Hydrogen app (#94) is described in [docs/REMIX.md](docs/REMIX.md).
 
-## Free MIT Knowns UI Components Adapted (`apps/web/src/components/ui/knowns-*.tsx`)
-
-Adapted strictly from the Free MIT registry at [knowns-ui.com](https://knowns-ui.com) (MIT License) onto Visualizer's semantic token system and `@/ui` swap boundary. Zero Knowns Pro source was copied.
-
-- **Input & Safety (`knowns-input.tsx`):** `ghost-prompt-input`, `ai-autofill-field` (named `SiAutofillField`), `magnet-chips`, `chat-composer`, `hold-button`, `locked-action`.
-- **Agent & Approval (`knowns-agent.tsx`):** `status-dot`, `save-state`, `live-activity`, `thinking-state`, `agent-loader`, `tool-call-card`, `permission-request`, `approval-prompt` (and the `approve-a-tool-call` flow pattern), `clarify-choice`, `question-card`, `agent-plan`, `agent-handoff`, `file-result`.
-- **Observability & Runtime (`knowns-observability.tsx`):** `code-block`, `agent-cli` / `agent-cli-grok-session` / `agent-cli-claude-session` / `agent-cli-codex-session` / `run`, `trace-waterfall`, `json-inspector`, `context-window`, `activity-feed`, `stepper`.
-- **Surfaces, Canvas & Review (`knowns-surfaces.tsx`):** `command-menu`, `device-frame`, `comment`, `call-overlay`, `agent-cursors`, `file-drop`, `setup-wizard`, `onboarding-checklist`, `resizable`, `agent-lanes`, `agent-fleet`, `agent-monitor`, `agent-graph`.
-
 ## Text Measurement
 
-- **`@chenglou/pretext` (MIT License):** Used in `apps/web/src/lib/pretextLayout.ts` for reflow-free multiline SVG label wrapping in `AgentGraph` and virtualized height estimation of streaming ACP log entries in `AgentCli`.
+- **`@chenglou/pretext` (MIT License):** Used in `apps/web/src/lib/pretextLayout.ts` for reflow-free multiline text and height estimation (prefilled question cards, streaming agent logs, and diagram labels) without DOM layout reads.
 
 The credits for the single-shot handoff pack are in [docs/handoff/00-credits.md](docs/handoff/00-credits.md).
 

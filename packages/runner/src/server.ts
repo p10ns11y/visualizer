@@ -4,11 +4,15 @@ import {
   admitAction,
   admitJson,
   emptySnapshot,
+  isAppType,
   parseOp,
   pendingAgentProposal,
+  predictBoardAnswers,
   replyPrompt,
   routeSurfaceAction,
   type AgentProposal,
+  type ExternalPredictionHint,
+  type Snapshot,
 } from "@p10ns11y/sdk";
 import { z } from "zod";
 import { MODES, type Adapter, type Mode, type PromptImage } from "./adapter";
@@ -128,6 +132,23 @@ const DecideBody = z.object({
   mode: z.enum(MODES).default("supervised"),
   agent: z.string().min(1).max(80).default("board"),
   acpKind: z.string().min(1).max(40).optional(),
+});
+
+const PredictBody = z.object({
+  text: z.string().max(4_000).default(""),
+  type: z.string().max(32).optional(),
+  answers: z.record(z.string(), z.object({ choice: z.string().max(64), by: z.enum(["human", "agent"]) })).optional(),
+  decisions: z
+    .array(
+      z.object({
+        card: z.string().max(64),
+        choice: z.string().max(64),
+        by: z.enum(["human", "agent"]),
+        seq: z.number(),
+      }),
+    )
+    .optional(),
+  suggestions: z.record(z.string(), z.object({ choice: z.string().max(64), by: z.literal("agent") })).optional(),
 });
 
 const ElyxSafeArg = z
@@ -1019,6 +1040,57 @@ export function createRunnerRoutes(
         }
         const decision = await classify(parsed.data, tieBreak);
         send(response, 200, { decision });
+        return true;
+      }
+      if (path === "/runner/predict") {
+        const parsed = PredictBody.safeParse(body);
+        if (!parsed.success) {
+          send(response, 400, { error: "Invalid prediction request." });
+          return true;
+        }
+        const baseSnap: Snapshot = {
+          ...emptySnapshot(),
+          text: parsed.data.text,
+          ...(parsed.data.type && isAppType(parsed.data.type) ? { type: parsed.data.type } : {}),
+          answers: (parsed.data.answers as Snapshot["answers"]) ?? {},
+          decisions: parsed.data.decisions ?? [],
+          suggestions: parsed.data.suggestions ?? {},
+        };
+        const initial = predictBoardAnswers(baseSnap);
+        const hints: Partial<Record<string, ExternalPredictionHint>> = {};
+        const activeAgent = runner ? (runner.label ?? agent ?? null) : null;
+        // Consult the runner's decision model / tie-break on real unknowns only; never auto-approve consequential ops.
+        for (const unknownCard of initial.unknownCards) {
+          const decision = await classify(
+            {
+              agent: activeAgent ?? "board",
+              kind: "edit",
+              title: `Predict ${unknownCard}`,
+              detail: parsed.data.text,
+              mode: "supervised",
+            },
+            tieBreak,
+          );
+          if (decision.lane === "si" && decision.verdict === "allow") {
+            const candidate =
+              unknownCard === "type"
+                ? initial.type
+                : (initial.gaps.find((g) => g.card === unknownCard) ??
+                  (unknownCard === "who" || unknownCard === "hold" || unknownCard === "reach"
+                    ? initial.questions[unknownCard]
+                    : undefined));
+            if (candidate) {
+              hints[unknownCard] = {
+                choice: candidate.choice,
+                confidence: Math.max(candidate.confidence, 0.78),
+                source: activeAgent ? "si-acp" : "decision-model",
+                reason: decision.reason,
+              };
+            }
+          }
+        }
+        const plan = predictBoardAnswers(baseSnap, hints);
+        send(response, 200, { ok: true, plan, hints, activeAgent });
         return true;
       }
       if (path === "/runner/voice/transcribe") {

@@ -1,6 +1,6 @@
 import { overlays, type OverlayEntry, type Overlays } from "@ui-sdk/react/overlays";
 import { XIcon } from "lucide-react";
-import { useEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore, type ReactNode } from "react";
 import {
   AlertDialog,
   AlertDialogBackdrop,
@@ -72,6 +72,12 @@ function HostConfirm({ entry }: { entry: ConfirmEntry<ConfirmAsk> }) {
   const finished = useRef(false);
   useEffect(() => {
     entry.open();
+    return () => {
+      if (!finished.current) {
+        finished.current = true;
+        entry.done();
+      }
+    };
   }, [entry]);
 
   const ask = entry.payload;
@@ -142,6 +148,24 @@ export function OverlayHost({ overlays: registry = overlays }: { overlays?: Over
     () => registry.entries(),
   );
   useEffect(() => registry.attachHost(), [registry]);
+
+  const hasConfirm = entries.some((entry) => entry.type === "confirm");
+  useLayoutEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    const shell = document.querySelector<HTMLElement>('[data-lcv-machine="board"]');
+    if (!shell) return undefined;
+    if (hasConfirm) {
+      shell.setAttribute("inert", "");
+      shell.setAttribute("aria-hidden", "true");
+    } else {
+      shell.removeAttribute("inert");
+      shell.removeAttribute("aria-hidden");
+    }
+    return () => {
+      shell.removeAttribute("inert");
+      shell.removeAttribute("aria-hidden");
+    };
+  }, [hasConfirm]);
 
   return (
     <>
