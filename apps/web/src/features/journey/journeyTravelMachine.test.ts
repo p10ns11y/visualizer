@@ -2,7 +2,7 @@ import { DIMENSIONS } from "@p10ns11y/sdk";
 import { createActor } from "xstate";
 import { travelMachine } from "./journeyTravelMachine";
 
-const coordinates = Object.fromEntries(DIMENSIONS.map((d) => [d.id, d.coordinates[0]!.id]));
+const coordinates = Object.fromEntries(DIMENSIONS.map((d) => [d.id, d.coordinates[0]?.id ?? ""]));
 const start = () => createActor(travelMachine, { input: { dimension: "present", coordinates } }).start();
 
 describe("journeyTravelMachine", () => {

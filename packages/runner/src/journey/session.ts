@@ -102,6 +102,19 @@ function freePort(): Promise<number> {
 
 const APP_URL = /running at (http:\/\/127\.0\.0\.1:\d+\/)/;
 
+// Apps a journey started. They never outlive the runner: the exit hook stops any still running.
+const liveApps = new Set<ChildProcess>();
+let exitHooked = false;
+function track(proc: ChildProcess) {
+  liveApps.add(proc);
+  proc.once("exit", () => liveApps.delete(proc));
+  if (exitHooked) return;
+  exitHooked = true;
+  process.once("exit", () => {
+    for (const p of liveApps) p.kill("SIGTERM");
+  });
+}
+
 export class JourneySession {
   readonly id: string;
   readonly root: string;
@@ -167,7 +180,12 @@ export class JourneySession {
     this.publish();
   }
 
-  private async decide(step: JourneyDecision["step"], kind: "read" | "edit" | "write" | "command", title: string, detail = "") {
+  private async decide(
+    step: JourneyDecision["step"],
+    kind: "read" | "edit" | "write" | "command",
+    title: string,
+    detail = "",
+  ) {
     const decision = await classify(
       { agent: "journey", kind, title, detail, mode: "full" },
       this.options.tieBreak ?? noTieBreak,
@@ -215,7 +233,8 @@ export class JourneySession {
 
   private fail(error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
-    if (this.actor.getSnapshot().can({ type: "FAIL", error: message })) this.actor.send({ type: "FAIL", error: message });
+    if (this.actor.getSnapshot().can({ type: "FAIL", error: message }))
+      this.actor.send({ type: "FAIL", error: message });
     for (const [id, status] of Object.entries(this.snap.steps))
       if (status === "running") this.snap.steps[id as JourneyStepId] = "failed";
     this.snap = { ...this.snap, error: message };
@@ -251,7 +270,9 @@ export class JourneySession {
         const label = u.options.find((o) => o.value === u.assumed)?.label ?? u.assumed;
         this.note("understand", `Assumed: ${u.question} ${label}`, u.why);
       }
-      await this.brief(`Visualizer journey started for: ${prompt}\nPlan: ${plan.appName}, ${plan.items.length} ${plan.itemNoun}. Reply with any risk you see; the work continues meanwhile.`);
+      await this.brief(
+        `Visualizer journey started for: ${prompt}\nPlan: ${plan.appName}, ${plan.items.length} ${plan.itemNoun}. Reply with any risk you see; the work continues meanwhile.`,
+      );
       await this.pace();
       this.setStep("understand", "done");
       this.actor.send({ type: "NEXT" });
@@ -260,7 +281,11 @@ export class JourneySession {
       this.setStep("architecture", "running");
       const arch = architecture(plan);
       this.snap = { ...this.snap, architecture: arch, futures: architectureFutures(plan) };
-      this.note("architecture", "One Node server and a JSON file", "Rule: no dependencies, so it runs with nothing to install or pay for.");
+      this.note(
+        "architecture",
+        "One Node server and a JSON file",
+        "Rule: no dependencies, so it runs with nothing to install or pay for.",
+      );
       await this.pace();
       this.setStep("architecture", "done");
       this.actor.send({ type: "NEXT" });
@@ -319,7 +344,8 @@ export class JourneySession {
 
   private decisionsMd(): string {
     const rows = this.snap.decisions.map(
-      (d) => `| ${new Date(d.at).toISOString()} | ${d.step} | ${d.title.replace(/\|/g, "/")} | ${d.verdict} | ${d.lane} | ${d.reason.replace(/\|/g, "/")} |`,
+      (d) =>
+        `| ${new Date(d.at).toISOString()} | ${d.step} | ${d.title.replace(/\|/g, "/")} | ${d.verdict} | ${d.lane} | ${d.reason.replace(/\|/g, "/")} |`,
     );
     return `# Decisions\n\nEvery decision, the layer that made it (rule, si, human) and why.\n\n| When | Step | Decision | Verdict | Layer | Why |\n| --- | --- | --- | --- | --- | --- |\n${rows.join("\n")}\n`;
   }
@@ -333,7 +359,11 @@ export class JourneySession {
     this.setStep("build", "running");
     const started = performance.now();
     const next = generateApp(plan, this.snap.answers, design);
-    const verdict = await this.decide("build", "edit", `Write ${Object.keys(next).length} app files inside the journey folder`);
+    const verdict = await this.decide(
+      "build",
+      "edit",
+      `Write ${Object.keys(next).length} app files inside the journey folder`,
+    );
     if (verdict.verdict !== "allow") throw new Error(verdict.reason);
     next["docs/decisions.md"] = this.decisionsMd();
     const changed = changedFiles(this.files, next);
@@ -369,7 +399,11 @@ export class JourneySession {
     this.setStep("check", "running");
     const allowTests = await this.decide("check", "command", "Run node --test inside the journey folder");
     if (allowTests.verdict !== "allow") throw new Error(allowTests.reason);
-    const tests = await run(this.options.node ?? process.execPath, ["--test", "test/flow.test.mjs", "test/api.test.mjs"], this.appRoot);
+    const tests = await run(
+      this.options.node ?? process.execPath,
+      ["--test", "test/flow.test.mjs", "test/api.test.mjs"],
+      this.appRoot,
+    );
     const passed = Number(/(?:ℹ|#) pass (\d+)/.exec(tests.out)?.[1] ?? 0);
     const failed = Number(/(?:ℹ|#) fail (\d+)/.exec(tests.out)?.[1] ?? (tests.code === 0 ? 0 : 1));
     this.snap = {
@@ -378,7 +412,9 @@ export class JourneySession {
       cost: { ...this.snap.cost, checkMs: this.snap.cost.checkMs + tests.ms },
     };
     if (tests.code !== 0 || failed > 0) throw new Error(`The app's tests failed: ${failed} of ${passed + failed}.`);
-    await this.brief(`Visualizer journey: ${cause}. ${changed.length} files changed, tests ${passed}/${passed + failed} pass. Anything to review?`);
+    await this.brief(
+      `Visualizer journey: ${cause}. ${changed.length} files changed, tests ${passed}/${passed + failed} pass. Anything to review?`,
+    );
     this.setStep("check", "done");
     this.actor.send({ type: "NEXT" });
 
@@ -419,6 +455,7 @@ export class JourneySession {
       stdio: ["ignore", "pipe", "pipe"],
     });
     this.proc = proc;
+    track(proc);
     const url = await new Promise<string>((resolve, reject) => {
       let text = "";
       const timer = setTimeout(() => reject(new Error("The app did not start within 10 seconds.")), 10_000);
@@ -454,7 +491,12 @@ export class JourneySession {
     writeRunArtifact(
       runId,
       "receipt.json",
-      JSON.stringify({ prompt: this.snap.prompt, rev: last?.rev, hashes: last?.hashes, check: this.snap.check && { ...this.snap.check, output: undefined } }),
+      JSON.stringify({
+        prompt: this.snap.prompt,
+        rev: last?.rev,
+        hashes: last?.hashes,
+        check: this.snap.check && { ...this.snap.check, output: undefined },
+      }),
       opts,
     );
     writeRunArtifact(runId, "decisions.json", JSON.stringify(this.snap.decisions), opts);
@@ -483,7 +525,8 @@ export class JourneySession {
   /** A person's answer to an assumption. Rewrites the files it touches, reruns the tests, relaunches. */
   answer(id: string, value: string): Promise<{ ok: boolean; error?: string }> {
     const plan = this.snap.plan;
-    if (!plan || !isAnswer(plan, id, value)) return Promise.resolve({ ok: false, error: "That is not an answer to an open assumption." });
+    if (!plan || !isAnswer(plan, id, value))
+      return Promise.resolve({ ok: false, error: "That is not an answer to an open assumption." });
     return this.edit(`Answer: ${plan.unknowns.find((u) => u.id === id)?.question} ${value}`, () => {
       this.snap = { ...this.snap, answers: { ...this.snap.answers, [id]: value } };
     });
@@ -508,7 +551,11 @@ export class JourneySession {
         apply();
         this.note("edit", title, "The person chose this.", "human");
         this.actor.send({ type: "EDIT" });
-        this.snap = { ...this.snap, approval: undefined, steps: { ...this.snap.steps, ship: this.snap.shipped ? "done" : "pending" } };
+        this.snap = {
+          ...this.snap,
+          approval: undefined,
+          steps: { ...this.snap.steps, ship: this.snap.shipped ? "done" : "pending" },
+        };
         this.publish();
         try {
           // Rebuild starts at build: the plan and graphs stay, the files and the running app change.
@@ -550,22 +597,40 @@ export class JourneySession {
             if (c.includes(`/${this.snap.design}/`)) continue;
             const checked = this.boundary.checkPath(c, { origin: "journey.ship", rejectSymlinks: true });
             if (!checked.ok) throw new Error(`The sandbox blocked removing ${c}.`);
-            if (existsSync(checked.resolvedPath)) rmSync(dirname(checked.resolvedPath), { recursive: true, force: true });
+            if (existsSync(checked.resolvedPath))
+              rmSync(dirname(checked.resolvedPath), { recursive: true, force: true });
             removed.push(c);
           }
           this.candidates = this.candidates.filter((c) => !removed.includes(c));
           const git = this.options.git ?? "git";
-          const cfg = ["-c", "user.name=Visualizer journey", "-c", "user.email=journey@visualizer.invalid", "-c", "commit.gpgsign=false"];
+          const cfg = [
+            "-c",
+            "user.name=Visualizer journey",
+            "-c",
+            "user.email=journey@visualizer.invalid",
+            "-c",
+            "commit.gpgsign=false",
+          ];
           if (!existsSync(join(this.appRoot, ".git"))) {
             const init = await run(git, ["init", "-q", "-b", "main"], this.appRoot);
             if (init.code !== 0) throw new Error(`git init failed: ${init.out.slice(0, 200)}`);
           }
           await run(git, ["add", "-A"], this.appRoot);
-          const commit = await run(git, [...cfg, "commit", "-q", "-m", `${this.snap.plan?.appName}: ${this.snap.prompt.slice(0, 60)}`], this.appRoot);
-          if (commit.code !== 0 && !/nothing to commit/.test(commit.out)) throw new Error(`git commit failed: ${commit.out.slice(0, 200)}`);
+          const commit = await run(
+            git,
+            [...cfg, "commit", "-q", "-m", `${this.snap.plan?.appName}: ${this.snap.prompt.slice(0, 60)}`],
+            this.appRoot,
+          );
+          if (commit.code !== 0 && !/nothing to commit/.test(commit.out))
+            throw new Error(`git commit failed: ${commit.out.slice(0, 200)}`);
           const head = await run(git, ["rev-parse", "--short", "HEAD"], this.appRoot);
           this.snap = { ...this.snap, shipped: { commit: head.out.trim(), removed } };
-          writeRunArtifact(`journey-${this.id}`, "ship.json", JSON.stringify(this.snap.shipped), this.options.runs ?? {});
+          writeRunArtifact(
+            `journey-${this.id}`,
+            "ship.json",
+            JSON.stringify(this.snap.shipped),
+            this.options.runs ?? {},
+          );
           this.actor.send({ type: "NEXT" });
           this.setStep("ship", "done");
           this.emit({ type: "RUN_FINISHED", threadId: this.id, runId: this.id, result: { reason: "shipped" } });

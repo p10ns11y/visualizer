@@ -66,7 +66,12 @@ export function FlowGraphView(p: {
                 markerEnd="url(#jf-arrow)"
               />
               {p.compact ? null : (
-                <text x={xs + (down ? -6 : 6)} y={(y1 + y2 + NODE_H) / 2 + 4} textAnchor={down ? "end" : "start"} className="fill-muted-foreground font-mono text-[10px]">
+                <text
+                  x={xs + (down ? -6 : 6)}
+                  y={(y1 + y2 + NODE_H) / 2 + 4}
+                  textAnchor={down ? "end" : "start"}
+                  className="journey-svg-note"
+                >
                   {e.event}
                 </text>
               )}
@@ -88,7 +93,7 @@ export function FlowGraphView(p: {
                 markerEnd="url(#jf-arrow)"
               />
               {p.compact ? null : (
-                <text x={(sx + ex) / 2} y={y1 - lift + 8} textAnchor="middle" className="fill-muted-foreground font-mono text-[10px]">
+                <text x={(sx + ex) / 2} y={y1 - lift + 8} textAnchor="middle" className="journey-svg-note">
                   {e.event}
                 </text>
               )}
@@ -107,7 +112,7 @@ export function FlowGraphView(p: {
               markerEnd="url(#jf-arrow)"
             />
             {p.compact ? null : (
-              <text x={(x1 + NODE_W + x2) / 2} y={y1 + NODE_H / 2 - 6} textAnchor="middle" className="fill-muted-foreground font-mono text-[10px]">
+              <text x={(x1 + NODE_W + x2) / 2} y={y1 + NODE_H / 2 - 6} textAnchor="middle" className="journey-svg-note">
                 {e.event}
               </text>
             )}
@@ -127,22 +132,47 @@ export function FlowGraphView(p: {
               width={NODE_W}
               height={NODE_H}
               rx="10"
-              className={live ? "fill-accent stroke-primary" : shaped ? "fill-card stroke-current text-gem" : "fill-card stroke-border"}
+              className={
+                live
+                  ? "fill-accent stroke-primary"
+                  : shaped
+                    ? "fill-card stroke-current text-gem"
+                    : "fill-card stroke-border"
+              }
               strokeWidth={live ? 2.5 : 1.25}
               strokeDasharray={shaped && assumed(s.shapedBy) ? "4 3" : undefined}
             />
-            <text x={nx + NODE_W / 2} y={ny + (p.skeletal ? 19 : 28)} textAnchor="middle" className="fill-foreground text-[12px] font-medium">
+            <text x={nx + NODE_W / 2} y={ny + (p.skeletal ? 19 : 28)} textAnchor="middle" className="journey-svg-label">
               {s.label.length > 17 ? `${s.label.slice(0, 16)}…` : s.label}
             </text>
             {p.skeletal ? (
-              <text x={nx + NODE_W / 2} y={ny + 35} textAnchor="middle" className="fill-muted-foreground font-mono text-[10px]">
-                {shaped ? `${s.shapedBy}${assumed(s.shapedBy) ? " (assumed)" : ""}` : s.screen}
-              </text>
+              <NodeNote
+                x={nx}
+                y={ny}
+                text={shaped ? `${s.shapedBy}${assumed(s.shapedBy) ? " (assumed)" : ""}` : s.screen}
+              />
             ) : null}
           </g>
         );
       })}
     </svg>
+  );
+}
+
+/** The skeletal note under a node label; long notes are squeezed to the node width instead of spilling out. */
+function NodeNote(p: { x: number; y: number; text: string }) {
+  const squeeze = p.text.length > 20;
+  return (
+    <text
+      x={p.x + NODE_W / 2}
+      y={p.y + 35}
+      textAnchor="middle"
+      className="journey-svg-note"
+      textLength={squeeze ? NODE_W - 14 : undefined}
+      lengthAdjust={squeeze ? "spacingAndGlyphs" : undefined}
+    >
+      {p.text}
+    </text>
   );
 }
 
@@ -153,12 +183,20 @@ const LAYERS = [
   { id: "infra", label: "Infra" },
 ] as const;
 
-export function ArchitectureView(p: { arch: Architecture; skeletal?: boolean; onFile?: (name: string) => void; selected?: string }) {
+export function ArchitectureView(p: {
+  arch: Architecture;
+  skeletal?: boolean;
+  onFile?: (name: string) => void;
+  selected?: string;
+}) {
   return (
     <div className="grid min-w-0 gap-3" data-testid="architecture">
       <div className="grid min-w-0 grid-cols-2 gap-2 lg:grid-cols-4">
         {LAYERS.map((layer) => (
-          <div key={layer.id} className="grid min-w-0 content-start gap-2 rounded-xl border border-dashed border-border p-2">
+          <div
+            key={layer.id}
+            className="grid min-w-0 content-start gap-2 rounded-xl border border-dashed border-border p-2"
+          >
             <MonoLabel>{layer.label}</MonoLabel>
             {p.arch.nodes
               .filter((n) => n.layer === layer.id)
@@ -203,7 +241,7 @@ function FileChip(p: { name: string; selected: boolean; onOpen: (name: string) =
         p.onOpen(p.name);
       }}
       aria-current={p.selected || undefined}
-      className="type-log w-fit max-w-full break-all rounded px-1 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline aria-[current]:bg-accent aria-[current]:text-foreground"
+      className="type-log w-fit max-w-full break-all rounded px-1 text-muted-foreground underline-offset-2 hover:text-foreground hover:underline aria-current:bg-accent aria-current:text-foreground"
     >
       {p.name}
     </a>
@@ -234,7 +272,10 @@ export function DesignPreview(p: { design: DesignCandidate; appName: string; ite
           <span style={{ color: t.muted }}>Add</span>
         </div>
       ))}
-      <div style={{ background: t.accent, color: t.accentInk, borderRadius: t.radius }} className="w-fit px-2 py-1 text-xs">
+      <div
+        style={{ background: t.accent, color: t.accentInk, borderRadius: t.radius }}
+        className="w-fit px-2 py-1 text-xs"
+      >
         Choose pickup time
       </div>
     </div>

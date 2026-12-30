@@ -2607,3 +2607,16 @@
     }
   }
 }
+
+@layer components {
+  .journey-svg-note {
+    fill: var(--muted-foreground);
+    font-family: var(--font-mono);
+    font-size: 10px;
+  }
+  .journey-svg-label {
+    fill: var(--foreground);
+    font-size: 12px;
+    font-weight: 500;
+  }
+}

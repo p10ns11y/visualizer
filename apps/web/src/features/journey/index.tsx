@@ -35,7 +35,8 @@ export function useJourneySlice(board: { openAgent: () => void }) {
       }),
       approve: async (requestId) => {
         const waiting = journeyState().snap?.approval;
-        if (!waiting || waiting.requestId !== requestId) return { ok: false, error: "Nothing with that id is waiting." };
+        if (!waiting || waiting.requestId !== requestId)
+          return { ok: false, error: "Nothing with that id is waiting." };
         const yes = await askToApprove(waiting.title);
         if (!yes) return { ok: false, error: "The person declined." };
         return (await approveJourney(requestId, true)).body;
@@ -62,7 +63,13 @@ export function useJourneySlice(board: { openAgent: () => void }) {
     ),
     headerEnd: () =>
       !open ? null : j.view === "board" ? (
-        <Button variant="ghost" size="sm" data-gem="aquamarine" className={PILL} onClick={() => setJourneyView("journey")}>
+        <Button
+          variant="ghost"
+          size="sm"
+          data-gem="aquamarine"
+          className={PILL}
+          onClick={() => setJourneyView("journey")}
+        >
           Journey · {PHASE_LABEL[phase] ?? phase}
         </Button>
       ) : (

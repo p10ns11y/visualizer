@@ -1,9 +1,15 @@
 {
   "id": "journeyTravel",
   "rules": [
-    { "id": "PlacePerDimension", "require": "each dimension keeps its own coordinate; TRAVEL away and back returns to the same coordinate" },
+    {
+      "id": "PlacePerDimension",
+      "require": "each dimension keeps its own coordinate; TRAVEL away and back returns to the same coordinate"
+    },
     { "id": "LensSurvivesTravel", "require": "TRAVEL never changes the lens; only LENS and TOGGLE_LENS do" },
     { "id": "UnknownAxisIgnored", "require": "TRAVEL to a dimension that is not registered changes nothing" },
-    { "id": "BackReturns", "require": "BACK returns to the last visited dimension and coordinate, and does nothing with an empty history" }
+    {
+      "id": "BackReturns",
+      "require": "BACK returns to the last visited dimension and coordinate, and does nothing with an empty history"
+    }
   ]
 }

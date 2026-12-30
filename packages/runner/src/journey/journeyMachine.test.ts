@@ -74,7 +74,12 @@ describe("journeyMachine", () => {
       actor.send({ type: "STOP" });
       expect(actor.getSnapshot().value).toBe("idle");
     }
-    for (const extra of [[], ["SHIP_REQUEST"], ["SHIP_REQUEST", "APPROVE"], ["SHIP_REQUEST", "APPROVE", "NEXT"]] as const) {
+    for (const extra of [
+      [],
+      ["SHIP_REQUEST"],
+      ["SHIP_REQUEST", "APPROVE"],
+      ["SHIP_REQUEST", "APPROVE", "NEXT"],
+    ] as const) {
       const actor = toLive();
       for (const type of extra) actor.send({ type });
       actor.send({ type: "STOP" });

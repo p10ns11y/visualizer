@@ -1,11 +1,11 @@
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import fc from "fast-check";
 import { createWorkspaceFolder, resolveWorkspaceDir } from "./cwd";
 
 function scratch(): string {
-  return mkdtempSync(join(tmpdir(), "cwd-"));
+  return realpathSync(mkdtempSync(join(tmpdir(), "cwd-")));
 }
 
 describe("resolveWorkspaceDir", () => {

@@ -49,7 +49,17 @@ function onFrame(frame: Frame) {
   if (frame.type === "STATE_SNAPSHOT" && "snapshot" in frame && frame.snapshot.journey) {
     const snap = frame.snapshot.journey;
     const restarted = state.snap?.app?.restarts !== snap.app?.restarts;
-    set({ snap, ...(restarted ? { liveState: "" } : {}), ...(snap.phase === "live" || snap.phase === "awaitingShip" || snap.phase === "shipped" ? { pending: "" } : {}) });
+    set({
+      snap,
+      ...(restarted ? { liveState: "" } : {}),
+      // Once the work reports a real step, the step labels speak; a "Starting" placeholder must not linger.
+      ...(snap.phase === "live" ||
+      snap.phase === "awaitingShip" ||
+      snap.phase === "shipped" ||
+      (state.pending === "Starting" && snap.phase !== "idle")
+        ? { pending: "" }
+        : {}),
+    });
   } else if (frame.type === "CUSTOM" && "name" in frame && frame.name === "a2ui_surface") {
     set({ surface: frame.value as Surface });
   }
@@ -90,12 +100,15 @@ export function connectJourney(): void {
   void fetch("/runner/journey")
     .then((r) => (r.ok ? r.json() : null))
     .then((body: { journey?: JourneySnapshot | null } | null) => {
-      if (body?.journey && !state.snap) set({ snap: body.journey, view: "journey" });
+      if (body?.journey) set({ snap: state.snap ?? body.journey, view: "journey" });
     })
     .catch(() => undefined);
 }
 
-async function post(path: string, body: unknown): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }> {
+async function post(
+  path: string,
+  body: unknown,
+): Promise<{ ok: boolean; status: number; body: Record<string, unknown> }> {
   try {
     const res = await fetch(path, {
       method: "POST",
@@ -109,32 +122,36 @@ async function post(path: string, body: unknown): Promise<{ ok: boolean; status:
   }
 }
 
+function errorText(body: Record<string, unknown>, fallback: string): string {
+  return typeof body.error === "string" && body.error ? body.error : fallback;
+}
+
 export async function startJourney(prompt: string) {
   connectJourney();
   set({ view: "journey", pending: "Starting", error: "", liveState: "", surface: null, snap: null });
   const res = await post("/runner/journey/start", { prompt });
-  if (!res.ok) set({ error: String(res.body.error ?? "The journey did not start."), pending: "" });
+  if (!res.ok) set({ error: errorText(res.body, "The journey did not start."), pending: "" });
   return res;
 }
 
 export async function answerJourney(id: string, value: string) {
   set({ pending: "Rebuilding with your answer", error: "" });
   const res = await post("/runner/journey/answer", { id, value });
-  if (!res.ok) set({ error: String(res.body.error ?? "That change did not apply."), pending: "" });
+  if (!res.ok) set({ error: errorText(res.body, "That change did not apply."), pending: "" });
   return res;
 }
 
 export async function designJourney(id: string) {
   set({ pending: "Switching the design", error: "" });
   const res = await post("/runner/journey/design", { id });
-  if (!res.ok) set({ error: String(res.body.error ?? "That design did not apply."), pending: "" });
+  if (!res.ok) set({ error: errorText(res.body, "That design did not apply."), pending: "" });
   return res;
 }
 
 export async function approveJourney(requestId: string, allow: boolean) {
   set({ pending: allow ? "Tidying and committing" : "", error: "" });
   const res = await post("/runner/journey/approve", { requestId, allow });
-  if (!res.ok) set({ error: String(res.body.error ?? "That did not go through."), pending: "" });
+  if (!res.ok) set({ error: errorText(res.body, "That did not go through."), pending: "" });
   else set({ pending: "" });
   return res;
 }

@@ -90,7 +90,11 @@ const STEP_STATUS: Record<StepStatus, "pending" | "running" | "done" | "failed">
  */
 export function journeySurface(snap: JourneySnapshot): Surface {
   const nodes: unknown[] = [
-    { id: "root", component: "Column", props: { children: ["title", ...JOURNEY_STEPS.map((s) => `s-${s.id}`), "note"] } },
+    {
+      id: "root",
+      component: "Column",
+      props: { children: ["title", ...JOURNEY_STEPS.map((s) => `s-${s.id}`), "note"] },
+    },
     { id: "title", component: "Text", props: { text: { path: "/title" }, variant: "h3" } },
     ...JOURNEY_STEPS.map((s) => ({
       id: `s-${s.id}`,

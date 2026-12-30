@@ -25,6 +25,11 @@ import {
 export const PROOF_PROMPT =
   "A bakery order web app: customers pick cakes, choose a pickup time, and the bakery sees today's orders";
 
+function must<T>(v: T | undefined): T {
+  if (v === undefined) throw new Error("missing");
+  return v;
+}
+
 function writeApp(files: AppFiles): string {
   const root = mkdtempSync(join(tmpdir(), "journey-app-"));
   for (const [name, body] of Object.entries(files)) {
@@ -83,39 +88,35 @@ describe("designs and graphs", () => {
 describe("generateApp", () => {
   it("is byte-identical for the same inputs", () => {
     const plan = planJourney(PROOF_PROMPT);
-    const design = designById("counter")!;
+    const design = must(designById("counter"));
     expect(generateApp(plan, {}, design)).toEqual(generateApp(plan, {}, design));
   });
 
   it("an answer rewrites only the files it touches", () => {
     const plan = planJourney(PROOF_PROMPT);
-    const design = designById("counter")!;
+    const design = must(designById("counter"));
     const before = generateApp(plan, {}, design);
     const email = generateApp(plan, { accounts: "email" }, design);
     const changed = changedFiles(before, email);
     expect(changed).toContain("server.mjs");
     expect(changed).toContain("public/flow.js");
     expect(changed).not.toContain("public/styles.css");
-    const night = generateApp(plan, {}, designById("night")!);
+    const night = generateApp(plan, {}, must(designById("night")));
     expect(changedFiles(before, night)).toEqual(["README.md", "public/styles.css"]);
   });
 
-  it(
-    "writes an app whose own tests pass under node --test, for both account answers",
-    () => {
-      const plan = planJourney(PROOF_PROMPT);
-      for (const accounts of ["none", "email"]) {
-        const root = writeApp(generateApp(plan, { accounts, slotMinutes: "15" }, designById("market")!));
-        const out = execFileSync(process.execPath, ["--test", "test/flow.test.mjs", "test/api.test.mjs"], {
-          cwd: root,
-          encoding: "utf8",
-        });
-        expect(out).toMatch(/fail 0/);
-        expect(out).toMatch(/pass 7/);
-      }
-    },
-    30_000,
-  );
+  it("writes an app whose own tests pass under node --test, for both account answers", () => {
+    const plan = planJourney(PROOF_PROMPT);
+    for (const accounts of ["none", "email"]) {
+      const root = writeApp(generateApp(plan, { accounts, slotMinutes: "15" }, must(designById("market"))));
+      const out = execFileSync(process.execPath, ["--test", "test/flow.test.mjs", "test/api.test.mjs"], {
+        cwd: root,
+        encoding: "utf8",
+      });
+      expect(out).toMatch(/fail 0/);
+      expect(out).toMatch(/pass 7/);
+    }
+  }, 30_000);
 });
 
 describe("dimensions", () => {
@@ -125,7 +126,13 @@ describe("dimensions", () => {
   });
 
   it("adds an axis by configuration and refuses a duplicate", () => {
-    const extra = { id: "persona", label: "Persona", hint: "Who", coordinates: [{ id: "customer", label: "Customer" }], key: "7" };
+    const extra = {
+      id: "persona",
+      label: "Persona",
+      hint: "Who",
+      coordinates: [{ id: "customer", label: "Customer" }],
+      key: "7",
+    };
     expect(withDimension(DIMENSIONS, extra).map((d) => d.id)).toContain("persona");
     expect(withDimension(DIMENSIONS, { ...extra, id: "present" })).toBe(DIMENSIONS);
   });

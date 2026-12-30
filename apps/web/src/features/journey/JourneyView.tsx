@@ -51,7 +51,7 @@ function initialPlace(): Pick<TravelContext, "dimension" | "coordinates" | "lens
     if (saved && typeof saved.dimension === "string" && dimensionById(saved.dimension)) {
       return {
         dimension: saved.dimension,
-        coordinates: { ...coordinates, ...(saved.coordinates ?? {}) },
+        coordinates: { ...coordinates, ...saved.coordinates },
         lens: saved.lens === "skeletal" ? "skeletal" : "solid",
       };
     }
@@ -95,7 +95,10 @@ export function JourneyView(p: { appearance: "light" | "dark"; onBoard: () => vo
   const [hint, setHint] = useState(() => (typeof window === "undefined" ? 320 : sidePanelHint(window.innerWidth)));
 
   useEffect(() => {
-    sessionStorage.setItem(PLACE_KEY, JSON.stringify({ dimension: place.dimension, coordinates: place.coordinates, lens: place.lens }));
+    sessionStorage.setItem(
+      PLACE_KEY,
+      JSON.stringify({ dimension: place.dimension, coordinates: place.coordinates, lens: place.lens }),
+    );
   }, [place.dimension, place.coordinates, place.lens]);
 
   useEffect(() => {
@@ -148,7 +151,8 @@ export function JourneyView(p: { appearance: "light" | "dark"; onBoard: () => vo
     return () => window.clearTimeout(id);
   }, [revKey]);
 
-  const dim = dimensionById(place.dimension) ?? DIMENSIONS[0]!;
+  const dim = dimensionById(place.dimension) ?? DIMENSIONS[0];
+  if (!dim) return null;
   const coordinate = place.coordinates[dim.id] ?? dim.coordinates[0]?.id ?? "";
 
   return (
@@ -172,7 +176,7 @@ export function JourneyView(p: { appearance: "light" | "dark"; onBoard: () => vo
             className="journey-dim h-9 justify-between gap-2 rounded-lg border border-transparent px-3 text-sm aria-pressed:border-border aria-pressed:bg-card aria-pressed:shadow-xs"
           >
             <span>{d.label}</span>
-            <kbd className="type-mono-num text-[10px] text-muted-foreground max-md:hidden">{d.key}</kbd>
+            <kbd className="type-mono-num text-micro text-muted-foreground max-md:hidden">{d.key}</kbd>
           </Button>
         ))}
         <div className="journey-lens grid gap-1.5">
@@ -185,10 +189,13 @@ export function JourneyView(p: { appearance: "light" | "dark"; onBoard: () => vo
             ]}
             onChange={(lens) => send({ type: "LENS", lens })}
           />
-          <span className="text-[11px] text-muted-foreground max-md:hidden">S swaps · [ ] moves</span>
+          <span className="text-micro text-muted-foreground max-md:hidden">S swaps · [ ] moves</span>
         </div>
       </nav>
-      <section aria-label={`${dim.label}: ${dim.coordinates.find((c) => c.id === coordinate)?.label ?? ""}`} className="journey-stage flex min-h-0 min-w-0 flex-col gap-2">
+      <section
+        aria-label={`${dim.label}: ${dim.coordinates.find((c) => c.id === coordinate)?.label ?? ""}`}
+        className="journey-stage flex min-h-0 min-w-0 flex-col gap-2"
+      >
         <div className="flex min-w-0 items-center justify-between gap-2">
           {dim.coordinates.length > 1 ? (
             <Segmented
@@ -204,24 +211,40 @@ export function JourneyView(p: { appearance: "light" | "dark"; onBoard: () => vo
         </div>
         <div className="journey-viewport relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-2xl border border-border bg-card">
           {/* The live app stays mounted across travel so a half-filled basket is still there on return. */}
-          <LiveApp snap={snap} visible={dim.id === "present"} coordinate={coordinate} lens={place.lens} liveState={j.liveState} />
+          <LiveApp
+            snap={snap}
+            visible={dim.id === "present"}
+            coordinate={coordinate}
+            lens={place.lens}
+            liveState={j.liveState}
+          />
           {dim.id !== "present" ? (
-            <div key={`${dim.id}-${coordinate}-${place.lens}`} className="journey-arrive absolute inset-0 overflow-auto p-4">
+            <div
+              key={`${dim.id}-${coordinate}-${place.lens}`}
+              className="journey-arrive absolute inset-0 overflow-auto p-4"
+            >
               <Dimension id={dim.id} coordinate={coordinate} lens={place.lens} snap={snap} />
             </div>
           ) : null}
         </div>
       </section>
-      <aside aria-label="Needs you, assumptions and the work log" className="journey-side flex min-h-0 min-w-0 flex-col gap-3 overflow-auto">
+      <aside
+        aria-label="Needs you, assumptions and the work log"
+        className="journey-side flex min-h-0 min-w-0 flex-col gap-3 overflow-auto"
+      >
         <Approval snap={snap} pending={j.pending} />
-        <Assumptions snap={snap} pending={j.pending} onTravel={(dimension, c) => send({ type: "TRAVEL", dimension, coordinate: c })} />
+        <Assumptions
+          snap={snap}
+          pending={j.pending}
+          onTravel={(dimension, c) => send({ type: "TRAVEL", dimension, coordinate: c })}
+        />
         {j.surface ? (
           <div className="journey-log rounded-2xl border border-border bg-card p-3">
             <SurfaceView surface={j.surface} source="journey runner" onAction={() => undefined} deviceRole="desktop" />
           </div>
         ) : null}
         <Button variant="ghost" size="sm" className="w-fit text-xs" onClick={p.onBoard}>
-          Open this work on the board
+          Open the board
         </Button>
       </aside>
     </div>
@@ -244,7 +267,12 @@ function JourneyTop(p: { j: JourneyState }) {
         {JOURNEY_STEPS.map((s) => {
           const status = snap?.steps[s.id] ?? "pending";
           return (
-            <li key={s.id} title={`${s.label}: ${status}`} data-status={status} className="journey-step flex items-center">
+            <li
+              key={s.id}
+              title={`${s.label}: ${status}`}
+              data-status={status}
+              className="journey-step flex items-center"
+            >
               <span className="sr-only">
                 {s.label}: {status}
               </span>
@@ -277,31 +305,40 @@ function JourneyTop(p: { j: JourneyState }) {
   );
 }
 
-function LiveApp(p: { snap: JourneySnapshot | null; visible: boolean; coordinate: string; lens: Lens; liveState: string }) {
+function LiveApp(p: {
+  snap: JourneySnapshot | null;
+  visible: boolean;
+  coordinate: string;
+  lens: Lens;
+  liveState: string;
+}) {
   const url = p.snap?.app?.url;
   const [loaded, setLoaded] = useState("");
-  const src = url ? `${url}${p.coordinate === "owner" ? "owner" : ""}` : "";
-  const frameKey = `${src}#${p.snap?.app?.restarts ?? 0}`;
-  if (!p.visible) {
-    return url ? (
-      <iframe key={frameKey} title="The running app" src={src} className="hidden" sandbox="allow-scripts allow-same-origin allow-forms" />
-    ) : null;
-  }
-  if (!url || !p.snap) return <Workbench snap={p.snap} lens={p.lens} />;
+  if (!url || !p.snap) return p.visible ? <Workbench snap={p.snap} lens={p.lens} /> : null;
+  const src = `${url}${p.coordinate === "owner" ? "owner" : ""}`;
+  const frameKey = `${src}#${p.snap.app?.restarts ?? 0}`;
   const ready = loaded === frameKey;
+  // One tree whether visible or not: hiding keeps the iframe's document (and the person's basket) alive.
   return (
-    <div className="absolute inset-0 flex flex-col">
+    <div className={p.visible ? "absolute inset-0 flex flex-col" : "hidden"} data-live-app>
       <div className="flex min-w-0 items-center justify-between gap-2 border-b border-border px-3 py-1.5">
         <span className="type-log truncate text-muted-foreground">{src}</span>
         <div className="flex shrink-0 items-center gap-2">
           {p.snap.check ? <Badge variant="secondary">{p.snap.check.passed} tests pass</Badge> : null}
-          <a href={src} target="_blank" rel="noreferrer" className="text-xs text-primary underline-offset-2 hover:underline">
+          <a
+            href={src}
+            target="_blank"
+            rel="noreferrer"
+            className="text-xs text-primary underline-offset-2 hover:underline"
+          >
             Open in a tab
           </a>
         </div>
       </div>
       <div className="relative min-h-0 flex-1">
-        {!ready ? <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">Opening the app…</p> : null}
+        {!ready ? (
+          <p className="absolute inset-0 grid place-items-center text-sm text-muted-foreground">Opening the app…</p>
+        ) : null}
         <iframe
           key={frameKey}
           title="The running app"
@@ -319,7 +356,14 @@ function LiveApp(p: { snap: JourneySnapshot | null; visible: boolean; coordinate
                 {p.liveState ? `you are in: ${p.liveState}` : "use the app; the live state lights up"}
               </span>
             </div>
-            <FlowGraphView flow={p.snap.flow} live={p.liveState || p.snap.flow.initial} skeletal unknowns={p.snap.plan?.unknowns} answers={p.snap.answers} compact />
+            <FlowGraphView
+              flow={p.snap.flow}
+              live={p.liveState || p.snap.flow.initial}
+              skeletal
+              unknowns={p.snap.plan?.unknowns}
+              answers={p.snap.answers}
+              compact
+            />
             <p className="type-log text-muted-foreground">
               page → public/flow.js → POST /api/orders → server.mjs → data/orders.json
             </p>
@@ -349,9 +393,22 @@ function Workbench(p: { snap: JourneySnapshot | null; lens: Lens }) {
         </ul>
       ),
     });
-  if (s?.architecture) cards.push({ id: "arch", title: "Architecture", body: <ArchitectureView arch={s.architecture} skeletal={p.lens === "skeletal"} /> });
-  if (s?.flow) cards.push({ id: "flow", title: "Order flow", body: <FlowGraphView flow={s.flow} skeletal={p.lens === "skeletal"} unknowns={s.plan?.unknowns} answers={s.answers} /> });
-  if (s?.design && s.plan)
+  if (s?.architecture)
+    cards.push({
+      id: "arch",
+      title: "Architecture",
+      body: <ArchitectureView arch={s.architecture} skeletal={p.lens === "skeletal"} />,
+    });
+  if (s?.flow)
+    cards.push({
+      id: "flow",
+      title: "Order flow",
+      body: (
+        <FlowGraphView flow={s.flow} skeletal={p.lens === "skeletal"} unknowns={s.plan?.unknowns} answers={s.answers} />
+      ),
+    });
+  const plan = s?.plan;
+  if (s?.design && plan)
     cards.push({
       id: "designs",
       title: "Three designs",
@@ -359,7 +416,7 @@ function Workbench(p: { snap: JourneySnapshot | null; lens: Lens }) {
         <div className="grid grid-cols-3 gap-2">
           {DESIGNS.map((d) => (
             <div key={d.id} className="grid gap-1">
-              <DesignPreview design={d} appName={s.plan!.appName} items={s.plan!.items} />
+              <DesignPreview design={d} appName={plan.appName} items={plan.items} />
               <span className="text-xs text-muted-foreground">
                 {d.name}
                 {d.id === s.design ? " · picked" : ""}
@@ -372,7 +429,9 @@ function Workbench(p: { snap: JourneySnapshot | null; lens: Lens }) {
   if (s && s.files.length > 0)
     cards.push({
       id: "build",
-      title: s.check ? `${s.check.passed} of ${s.check.passed + s.check.failed} tests pass` : `${s.files.length} files written`,
+      title: s.check
+        ? `${s.check.passed} of ${s.check.passed + s.check.failed} tests pass`
+        : `${s.files.length} files written`,
       body: <p className="type-log break-words text-muted-foreground">{s.files.join("  ")}</p>,
     });
   if (cards.length === 0)
@@ -387,7 +446,11 @@ function Workbench(p: { snap: JourneySnapshot | null; lens: Lens }) {
   return (
     <div className="absolute inset-0 grid auto-rows-min gap-3 overflow-auto p-4 lg:grid-cols-2">
       {[...cards].reverse().map((c, i) => (
-        <section key={c.id} data-gem={i === 0 ? "aquamarine" : undefined} className={`journey-arrive grid min-w-0 content-start gap-2 rounded-xl border bg-background/60 p-3 ${i === 0 ? "gem-halo border-gem/40 lg:col-span-2" : "border-border"}`}>
+        <section
+          key={c.id}
+          data-gem={i === 0 ? "aquamarine" : undefined}
+          className={`journey-arrive grid min-w-0 content-start gap-2 rounded-xl border bg-background/60 p-3 ${i === 0 ? "gem-halo border-gem/40 lg:col-span-2" : "border-border"}`}
+        >
           <MonoLabel>{c.title}</MonoLabel>
           {c.body}
         </section>
@@ -412,7 +475,9 @@ function Dimension(p: { id: string; coordinate: string; lens: Lens; snap: Journe
                   {d.lane === "rule" ? "Rule" : d.lane === "si" ? "SI" : "You"}
                 </Badge>
                 <span className="text-sm font-medium">{d.title}</span>
-                {d.verdict === "ask" ? <Badge variant="outline">waits for you</Badge> : null}
+                {d.verdict === "ask" ? (
+                  <Badge variant="outline">{s.approval?.requestId === d.id ? "waits for you" : "asked you"}</Badge>
+                ) : null}
               </div>
               <span className="text-xs text-muted-foreground">{d.reason}</span>
               {skeletal ? (
@@ -456,17 +521,25 @@ function Dimension(p: { id: string; coordinate: string; lens: Lens; snap: Journe
       return (
         <ol className="grid gap-3">
           {(s.futures ?? []).map((f, i) => (
-            <li key={f.id} className="grid gap-1 rounded-xl border border-border bg-background/60 p-3" data-gem={i === 0 ? "emerald" : undefined}>
+            <li
+              key={f.id}
+              className="grid gap-1 rounded-xl border border-border bg-background/60 p-3"
+              data-gem={i === 0 ? "emerald" : undefined}
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-sm font-medium">{f.title}</span>
                 <Badge variant={i === 0 ? "secondary" : "outline"}>{i === 0 ? "Built" : "Not built"}</Badge>
               </div>
               <span className="text-xs text-muted-foreground">Cost: {f.cost}</span>
               <span className="text-xs text-muted-foreground">Risk: {f.risk}</span>
-              {skeletal && f.adds.length > 0 ? <span className="type-log text-muted-foreground">adds: {f.adds.join(", ")}</span> : null}
+              {skeletal && f.adds.length > 0 ? (
+                <span className="type-log text-muted-foreground">adds: {f.adds.join(", ")}</span>
+              ) : null}
             </li>
           ))}
-          <li className="text-xs text-muted-foreground">Futures are costed here and stay unbuilt until a later journey picks one.</li>
+          <li className="text-xs text-muted-foreground">
+            Futures are costed here and stay unbuilt until a later journey picks one.
+          </li>
         </ol>
       );
     case "system/layers":
@@ -500,13 +573,18 @@ function Dimension(p: { id: string; coordinate: string; lens: Lens; snap: Journe
 
 function Designs(p: { snap: JourneySnapshot; skeletal: boolean }) {
   const s = p.snap;
-  if (!s.plan) return null;
+  const plan = s.plan;
+  if (!plan) return null;
   return (
     <div className="grid gap-3 md:grid-cols-3">
       {DESIGNS.map((d) => {
         const current = s.design === d.id;
         return (
-          <div key={d.id} className="grid content-start gap-2 rounded-xl border border-border bg-background/60 p-3" aria-current={current || undefined}>
+          <div
+            key={d.id}
+            className="grid content-start gap-2 rounded-xl border border-border bg-background/60 p-3"
+            aria-current={current || undefined}
+          >
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm font-medium">{d.name}</span>
               {current ? <Badge variant="secondary">In the app</Badge> : null}
@@ -521,7 +599,7 @@ function Designs(p: { snap: JourneySnapshot; skeletal: boolean }) {
                 ))}
               </dl>
             ) : (
-              <DesignPreview design={d} appName={s.plan!.appName} items={s.plan!.items} />
+              <DesignPreview design={d} appName={plan.appName} items={plan.items} />
             )}
             <span className="text-xs text-muted-foreground">{d.mood}</span>
             {current ? null : (
@@ -544,7 +622,10 @@ function Cost(p: { snap: JourneySnapshot; skeletal: boolean }) {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [s.shipped]);
-  const elapsed = Math.max(0, Math.round(((s.shipped ? (s.decisions.at(-1)?.at ?? now) : now) - s.cost.startedAt) / 1000));
+  const elapsed = Math.max(
+    0,
+    Math.round(((s.shipped ? (s.decisions.at(-1)?.at ?? now) : now) - s.cost.startedAt) / 1000),
+  );
   const estimate = Math.round(s.cost.bytes / 4);
   return (
     <div className="grid gap-3">
@@ -556,12 +637,21 @@ function Cost(p: { snap: JourneySnapshot; skeletal: boolean }) {
         <MetricReadout label="Files" value={s.files.length} />
         <MetricReadout label="Lines" value={s.cost.lines} />
         <MetricReadout label="Bytes" value={s.cost.bytes} />
-        <MetricReadout label="SI tokens" value={s.cost.siTokens} caption={s.si.simulated ? "No SI pipe used" : `${s.si.briefed} briefs sent`} />
+        <MetricReadout
+          label="SI tokens"
+          value={s.cost.siTokens}
+          caption={s.si.simulated ? "No SI pipe used" : `${s.si.briefed} briefs sent`}
+        />
       </div>
       <p className="text-xs text-muted-foreground">
-        Estimate, not measured: writing these files through a frontier SI pipe would cost about {estimate.toLocaleString()} output tokens.
+        Estimate, not measured: writing these files through a frontier SI pipe would cost about{" "}
+        {estimate.toLocaleString()} output tokens.
       </p>
-      {p.skeletal ? <pre className="type-log overflow-auto rounded-lg border border-border p-2 text-muted-foreground">{JSON.stringify(s.cost, null, 2)}</pre> : null}
+      {p.skeletal ? (
+        <pre className="type-log overflow-auto rounded-lg border border-border p-2 text-muted-foreground">
+          {JSON.stringify(s.cost, null, 2)}
+        </pre>
+      ) : null}
     </div>
   );
 }
@@ -573,13 +663,19 @@ function Risk(p: { snap: JourneySnapshot; skeletal: boolean }) {
       {(s.plan?.unknowns ?? []).map((u) => {
         const answered = s.answers[u.id];
         return (
-          <li key={u.id} className="grid gap-1 rounded-xl border border-border bg-background/60 p-3" data-gem={answered ? undefined : "amethyst"}>
+          <li
+            key={u.id}
+            className="grid gap-1 rounded-xl border border-border bg-background/60 p-3"
+            data-gem={answered ? undefined : "amethyst"}
+          >
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-sm font-medium">{u.question}</span>
               <Badge variant={answered ? "secondary" : "outline"}>{answered ? "Known" : "Assumed"}</Badge>
             </div>
             <span className="text-xs text-muted-foreground">{u.why}</span>
-            {p.skeletal ? <span className="type-log text-muted-foreground">touches: {u.touches.join(", ")}</span> : null}
+            {p.skeletal ? (
+              <span className="type-log text-muted-foreground">touches: {u.touches.join(", ")}</span>
+            ) : null}
           </li>
         );
       })}
@@ -597,14 +693,30 @@ function Guards(p: { snap: JourneySnapshot }) {
         <MetricReadout label="By rule" value={lanes.rule} />
         <MetricReadout label="By SI" value={lanes.si} />
         <MetricReadout label="By you" value={lanes.human} />
-        <MetricReadout label="Sandbox" value={`${s.sandbox.allowed}/${s.sandbox.blocked}`} caption="allowed / blocked" />
+        <MetricReadout
+          label="Sandbox"
+          value={`${s.sandbox.allowed}/${s.sandbox.blocked}`}
+          caption="allowed / blocked"
+        />
       </div>
       <p className="text-sm">
         Only one kind of action waits for you: anything that deletes or moves files. Everything else happens inside the
         journey folder, checked by the sandbox.
       </p>
-      <p className="type-log break-all text-muted-foreground">{s.folder}</p>
+      <FolderPath folder={s.folder} />
     </div>
+  );
+}
+
+/** Shows the journey folder from its journeys/ segment; the full path stays in the tooltip. */
+function FolderPath(p: { folder?: string }) {
+  if (!p.folder) return null;
+  const at = p.folder.lastIndexOf("/journeys/");
+  const short = at >= 0 ? `…${p.folder.slice(at)}` : p.folder;
+  return (
+    <p className="type-log break-all text-muted-foreground" title={p.folder}>
+      {short}
+    </p>
   );
 }
 
@@ -612,28 +724,48 @@ function Approval(p: { snap: JourneySnapshot | null; pending: string }) {
   const s = p.snap;
   if (s?.shipped)
     return (
-      <section data-gem="emerald" className="grid gap-2 rounded-2xl border border-gem/40 bg-gem-wash/40 p-3" aria-label="Finished">
+      <section
+        data-gem="emerald"
+        className="grid gap-2 rounded-2xl border border-gem/40 bg-gem-wash/40 p-3"
+        aria-label="Finished"
+      >
         <MonoLabel>Finished</MonoLabel>
         <p className="text-sm">
-          Committed as <span className="type-mono-num">{s.shipped.commit}</span>. {s.shipped.removed.length} candidates removed.
-          The app keeps running.
+          Committed as <span className="type-mono-num">{s.shipped.commit}</span>. {s.shipped.removed.length} candidates
+          removed. The app keeps running.
         </p>
-        <p className="type-log break-all text-muted-foreground">{s.folder}</p>
+        <FolderPath folder={s.folder} />
       </section>
     );
   if (!s?.approval) return null;
   const a = s.approval;
   return (
-    <section data-gem="garnet" className="grid gap-2 rounded-2xl border border-gem/40 bg-gem-wash/40 p-3" aria-label="Needs you">
+    <section
+      data-gem="garnet"
+      className="grid gap-2 rounded-2xl border border-gem/40 bg-gem-wash/40 p-3"
+      aria-label="Needs you"
+    >
       <MonoLabel>Needs you</MonoLabel>
       <p className="text-sm font-medium">{a.title}</p>
       <p className="type-log break-words text-muted-foreground">{a.detail}</p>
-      <p className="text-xs text-muted-foreground">{a.reason} The app is already live; this only tidies and records it.</p>
+      <p className="text-xs text-muted-foreground">
+        {a.reason} The app is already live; this only tidies and records it.
+      </p>
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" disabled={Boolean(p.pending)} onClick={() => void approveJourney(a.requestId, true)} data-agent-confirm>
+        <Button
+          size="sm"
+          disabled={Boolean(p.pending)}
+          onClick={() => void approveJourney(a.requestId, true)}
+          data-agent-confirm
+        >
           Remove and commit
         </Button>
-        <Button size="sm" variant="outline" disabled={Boolean(p.pending)} onClick={() => void approveJourney(a.requestId, false)}>
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={Boolean(p.pending)}
+          onClick={() => void approveJourney(a.requestId, false)}
+        >
           Not now
         </Button>
       </div>
@@ -641,7 +773,11 @@ function Approval(p: { snap: JourneySnapshot | null; pending: string }) {
   );
 }
 
-function Assumptions(p: { snap: JourneySnapshot | null; pending: string; onTravel: (dimension: string, coordinate: string) => void }) {
+function Assumptions(p: {
+  snap: JourneySnapshot | null;
+  pending: string;
+  onTravel: (dimension: string, coordinate: string) => void;
+}) {
   const unknowns = p.snap?.plan?.unknowns ?? [];
   if (unknowns.length === 0) return null;
   return (
@@ -654,14 +790,23 @@ function Assumptions(p: { snap: JourneySnapshot | null; pending: string; onTrave
       </div>
       <p className="text-xs text-muted-foreground">The work did not wait on these. Change one and the app rebuilds.</p>
       {unknowns.map((u) => (
-        <AssumptionRow key={u.id} u={u} value={p.snap?.answers[u.id] ?? u.assumed} answered={Boolean(p.snap?.answers[u.id])} busy={Boolean(p.pending)} />
+        <AssumptionRow
+          key={u.id}
+          u={u}
+          value={p.snap?.answers[u.id] ?? u.assumed}
+          answered={Boolean(p.snap?.answers[u.id])}
+          busy={Boolean(p.pending)}
+        />
       ))}
     </section>
   );
 }
 
 function AssumptionRow(p: { u: JourneyUnknown; value: string; answered: boolean; busy: boolean }) {
-  const short = useMemo(() => p.u.options.map((o) => ({ value: o.value, label: o.label.replace(/^(\d\d:00) to (\d\d:00)$/, "$1–$2") })), [p.u.options]);
+  const short = useMemo(
+    () => p.u.options.map((o) => ({ value: o.value, label: o.label.replace(/^(\d\d:00) to (\d\d:00)$/, "$1–$2") })),
+    [p.u.options],
+  );
   return (
     <div className="grid gap-1" data-unknown={p.u.id} data-answered={p.answered || undefined}>
       <span className="text-sm">

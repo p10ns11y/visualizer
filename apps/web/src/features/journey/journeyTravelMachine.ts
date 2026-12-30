@@ -2,7 +2,7 @@ import { setup, types } from "xstate";
 
 // [SPIKE][journey] Where the traveller is: one dimension, the coordinate inside each dimension, and the lens.
 // Each dimension remembers its own coordinate, and the lens survives travel, so moving to Past and back
-// returns to the same place (#263 §3.1 "bookmarks, jump history"; #270 "without losing their place").
+// returns to the same place (issue 263 §3.1 "bookmarks, jump history"; issue 270 "without losing their place").
 // The dimension list is data (DIMENSIONS in @p10ns11y/sdk); this machine never names one.
 
 export type Lens = "solid" | "skeletal";

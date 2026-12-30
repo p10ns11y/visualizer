@@ -2,7 +2,14 @@
 // Zero dependencies on purpose: Node's own http, fs and test runner. Nothing to install, nothing to pay for,
 // so the app runs on any machine with Node and the journey always ends with something live (#270 §5, #36).
 // Deterministic: the same inputs give byte-identical files, so a receipt hash means something.
-import { architecture, architectureMermaid, flowGraph, flowMermaid, type DesignCandidate, type FlowGraph } from "./designs";
+import {
+  architecture,
+  architectureMermaid,
+  flowGraph,
+  flowMermaid,
+  type DesignCandidate,
+  type FlowGraph,
+} from "./designs";
 import { resolvedAnswers, type JourneyAnswers, type JourneyPlan } from "./plan";
 
 export type AppFiles = Record<string, string>;
@@ -128,6 +135,23 @@ export function today(now = new Date()) {
   return \`\${now.getFullYear()}-\${pad(now.getMonth() + 1)}-\${pad(now.getDate())}\`;
 }
 
+const LEAD_MINUTES = 15;
+const toMinutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
+
+/** Today while a slot is still ahead (with a short lead time), otherwise tomorrow from opening. */
+export function pickupDay(now = new Date(), config = CONFIG) {
+  const minutes = now.getHours() * 60 + now.getMinutes() + LEAD_MINUTES;
+  if (minutes <= config.close * 60 - config.slotMinutes) return { day: today(now), after: minutes, tomorrow: false };
+  const next = new Date(now);
+  next.setDate(next.getDate() + 1);
+  return { day: today(next), after: 0, tomorrow: true };
+}
+
+export function openSlots(now = new Date(), config = CONFIG) {
+  const { after } = pickupDay(now, config);
+  return slotsFor(config).filter((time) => toMinutes(time) >= after);
+}
+
 export function slotsFor(config = CONFIG) {
   if (!config.slots) return [];
   const out = [];
@@ -153,7 +177,7 @@ async function readBody(req, cap = 16 * 1024) {
   return JSON.parse(Buffer.concat(chunks).toString("utf8") || "{}");
 }
 
-export function validateOrder(input, taken, config = CONFIG) {
+export function validateOrder(input, taken, config = CONFIG, open = slotsFor(config)) {
   const errors = [];
   const lines = Array.isArray(input?.lines) ? input.lines : [];
   if (lines.length === 0) errors.push("Add at least one item.");
@@ -177,7 +201,7 @@ export function validateOrder(input, taken, config = CONFIG) {
   let slot;
   if (config.slots) {
     slot = typeof input?.slot === "string" ? input.slot : "";
-    if (!slotsFor(config).includes(slot)) errors.push("Pick a pickup time.");
+    if (!open.includes(slot)) errors.push("Pick a pickup time that is still ahead.");
     else if ((taken.get(slot) ?? 0) >= config.capacity) errors.push("That pickup time is full.");
   }
   if (errors.length > 0) return { ok: false, errors };
@@ -185,7 +209,7 @@ export function validateOrder(input, taken, config = CONFIG) {
   return { ok: true, order: { name, ...(email ? { email } : {}), ...(slot ? { slot } : {}), lines: priced, total } };
 }
 
-export function createApp({ dataFile = process.env.DATA_FILE ?? join(ROOT, "data", "orders.json") } = {}) {
+export function createApp({ dataFile = process.env.DATA_FILE ?? join(ROOT, "data", "orders.json"), now = () => new Date() } = {}) {
   let chain = Promise.resolve();
   const load = async () => {
     try {
@@ -198,9 +222,9 @@ export function createApp({ dataFile = process.env.DATA_FILE ?? join(ROOT, "data
     await mkdir(dirname(dataFile), { recursive: true });
     await writeFile(dataFile, JSON.stringify(orders, null, 2));
   };
-  const takenToday = (orders) => {
+  const takenOn = (orders, day) => {
     const taken = new Map();
-    for (const o of orders) if (o.day === today() && o.slot) taken.set(o.slot, (taken.get(o.slot) ?? 0) + 1);
+    for (const o of orders) if (o.day === day && o.slot) taken.set(o.slot, (taken.get(o.slot) ?? 0) + 1);
     return taken;
   };
 
@@ -208,17 +232,20 @@ export function createApp({ dataFile = process.env.DATA_FILE ?? join(ROOT, "data
     const url = new URL(req.url ?? "/", "http://127.0.0.1");
     try {
       if (req.method === "GET" && url.pathname === "/api/catalog") {
-        const taken = takenToday(await load());
+        const pickup = pickupDay(now());
+        const taken = takenOn(await load(), pickup.day);
         return json(res, 200, {
           name: CONFIG.name,
           itemNoun: CONFIG.itemNoun,
           items: CONFIG.items,
           accounts: CONFIG.accounts,
-          slots: slotsFor().map((time) => ({ time, left: CONFIG.capacity - (taken.get(time) ?? 0) })),
+          day: pickup.day,
+          tomorrow: pickup.tomorrow,
+          slots: openSlots(now()).map((time) => ({ time, left: CONFIG.capacity - (taken.get(time) ?? 0) })),
         });
       }
       if (req.method === "GET" && url.pathname === "/api/orders") {
-        const day = url.searchParams.get("day") ?? today();
+        const day = url.searchParams.get("day") ?? pickupDay(now()).day;
         const orders = (await load()).filter((o) => o.day === day);
         return json(res, 200, { day, orders });
       }
@@ -226,11 +253,12 @@ export function createApp({ dataFile = process.env.DATA_FILE ?? join(ROOT, "data
         const input = await readBody(req);
         const result = await (chain = chain.then(async () => {
           const orders = await load();
-          const checked = validateOrder(input, takenToday(orders));
+          const pickup = pickupDay(now());
+          const checked = validateOrder(input, takenOn(orders, pickup.day), CONFIG, openSlots(now()));
           if (!checked.ok) return checked;
           const order = {
             id: \`o\${Date.now().toString(36)}\${Math.random().toString(36).slice(2, 6)}\`,
-            day: today(),
+            day: pickup.day,
             createdAt: new Date().toISOString(),
             ...checked.order,
           };
@@ -362,6 +390,11 @@ function renderMenu() {
 }
 
 function renderSlots() {
+  if ($("#slot-day")) $("#slot-day").textContent = catalog.tomorrow ? "tomorrow" : "today";
+  if (catalog.slots.length === 0) {
+    $("#slots").replaceChildren(Object.assign(document.createElement("p"), { className: "muted", textContent: "No pickup times left." }));
+    return;
+  }
   $("#slots").replaceChildren(
     ...catalog.slots.map(({ time, left }) => {
       const b = Object.assign(document.createElement("button"), { type: "button", textContent: \`\${time}\` });
@@ -455,7 +488,7 @@ function indexHtml(config: AppConfig): string {
       ${
         config.slots
           ? `<section id="slot" aria-labelledby="slot-h" hidden>
-        <h2 id="slot-h">Pickup time today</h2>
+        <h2 id="slot-h">Pickup time <span id="slot-day">today</span></h2>
         <p class="muted">Every ${config.slotMinutes} minutes, ${String(config.open).padStart(2, "0")}:00 to ${String(config.close).padStart(2, "0")}:00.</p>
         <div id="slots" class="slots"></div>
       </section>`
@@ -584,7 +617,8 @@ import test from "node:test";
 import { CONFIG, createApp, slotsFor } from "../server.mjs";
 
 async function withServer(run) {
-  const server = createApp({ dataFile: join(mkdtempSync(join(tmpdir(), "orders-")), "orders.json") });
+  // A fixed morning, so every slot is ahead and the test gives the same answer at any hour.
+  const server = createApp({ dataFile: join(mkdtempSync(join(tmpdir(), "orders-")), "orders.json"), now: () => new Date(2026, 0, 5, 7, 0) });
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   const base = \`http://127.0.0.1:\${server.address().port}\`;
   try {
@@ -664,7 +698,11 @@ export function generateApp(plan: JourneyPlan, answers: JourneyAnswers, design: 
         name: plan.slug,
         private: true,
         type: "module",
-        scripts: { dev: "node server.mjs", start: "node server.mjs", test: "node --test test/flow.test.mjs test/api.test.mjs" },
+        scripts: {
+          dev: "node server.mjs",
+          start: "node server.mjs",
+          test: "node --test test/flow.test.mjs test/api.test.mjs",
+        },
         engines: { node: ">=20" },
       },
       null,

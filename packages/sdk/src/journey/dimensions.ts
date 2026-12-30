@@ -79,7 +79,11 @@ export function dimensionById(id: string, dims: readonly DimensionDef[] = DIMENS
   return dims.find((d) => d.id === id);
 }
 
-export function isCoordinate(dimension: string, coordinate: string, dims: readonly DimensionDef[] = DIMENSIONS): boolean {
+export function isCoordinate(
+  dimension: string,
+  coordinate: string,
+  dims: readonly DimensionDef[] = DIMENSIONS,
+): boolean {
   return Boolean(dimensionById(dimension, dims)?.coordinates.some((c) => c.id === coordinate));
 }
 

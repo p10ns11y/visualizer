@@ -33,7 +33,8 @@ export function journeyTools(bridge: JourneyBridge): BoardTool[] {
   return [
     {
       name: "board_journey_state",
-      description: "Read the running journey: steps, plan, assumptions, decisions, revisions, the live app address. Changes nothing.",
+      description:
+        "Read the running journey: steps, plan, assumptions, decisions, revisions, the live app address. Changes nothing.",
       inputSchema: obj({}),
       annotations: { readOnlyHint: true, consequentialHint: false, untrustedContentHint: true },
       execute: async () => ({ ok: true, journey: bridge.read() }),
@@ -50,7 +51,8 @@ export function journeyTools(bridge: JourneyBridge): BoardTool[] {
     },
     {
       name: "board_journey_answer",
-      description: "Change one assumption (accounts, slotMinutes, hours). The app's files are rewritten, tested and relaunched.",
+      description:
+        "Change one assumption (accounts, slotMinutes, hours). The app's files are rewritten, tested and relaunched.",
       inputSchema: obj({ id: { type: "string" }, value: { type: "string" } }, ["id", "value"]),
       annotations: { readOnlyHint: false, consequentialHint: false, untrustedContentHint: false },
       execute: async (input) => {
@@ -71,7 +73,8 @@ export function journeyTools(bridge: JourneyBridge): BoardTool[] {
     },
     {
       name: "board_journey_travel",
-      description: "Move the person's view to a dimension and coordinate, and optionally set the lens. Changes no files.",
+      description:
+        "Move the person's view to a dimension and coordinate, and optionally set the lens. Changes no files.",
       inputSchema: obj(
         {
           dimension: { type: "string", enum: DIMENSIONS.map((d) => d.id) },
@@ -85,12 +88,17 @@ export function journeyTools(bridge: JourneyBridge): BoardTool[] {
         const dimension = str(input, "dimension");
         if (!dimension || !DIMENSIONS.some((d) => d.id === dimension)) return { ok: false, error: "unknown dimension" };
         const lens = str(input, "lens");
-        return bridge.travel(dimension, str(input, "coordinate"), lens === "solid" || lens === "skeletal" ? lens : undefined);
+        return bridge.travel(
+          dimension,
+          str(input, "coordinate"),
+          lens === "solid" || lens === "skeletal" ? lens : undefined,
+        );
       },
     },
     {
       name: "board_journey_approve",
-      description: "Ask the person to allow the waiting irreversible step (remove discarded candidates and commit). The person decides in the page.",
+      description:
+        "Ask the person to allow the waiting irreversible step (remove discarded candidates and commit). The person decides in the page.",
       inputSchema: obj({ requestId: { type: "string" } }, ["requestId"]),
       annotations: { readOnlyHint: false, consequentialHint: true, untrustedContentHint: false },
       execute: async (input) => {

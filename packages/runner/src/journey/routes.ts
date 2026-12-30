@@ -85,7 +85,10 @@ export function createJourneyRoutes(options: JourneyRoutesOptions): JourneyRoute
           connection: "keep-alive",
         });
         streams.add(response);
-        if (session) response.write(`data: ${JSON.stringify({ type: "STATE_SNAPSHOT", snapshot: { journey: session.snap } })}\n\n`);
+        if (session)
+          response.write(
+            `data: ${JSON.stringify({ type: "STATE_SNAPSHOT", snapshot: { journey: session.snap } })}\n\n`,
+          );
         request.on("close", () => streams.delete(response));
         return true;
       }
