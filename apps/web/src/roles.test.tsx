@@ -227,8 +227,8 @@ describe("voice confirmation on screen", () => {
     const user = userEvent.setup();
     render(<App />);
     sessionStorage.clear();
+    // [SPIKE] A named type no longer waits on the pick grid.
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a budget web app{Enter}");
-    await user.click(screen.getByRole("radio", { name: "Web app" }));
     const box = await screen.findByRole("textbox", { name: "Tell the board" });
     await user.type(box, "Totals at the top{Enter}");
     await waitFor(() => expect(box.textContent?.trim()).toBe(""));

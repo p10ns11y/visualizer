@@ -12,6 +12,10 @@
     { "width": 360, "height": 800 },
     { "width": 320, "height": 568 }
   ],
+  "frames": {
+    "desktop": { "bar": 36, "dock": 102 },
+    "mobile": { "bar": 44, "dock": 102 }
+  },
   "dynamicCap": {
     "desktop": 1,
     "tablet": 1,
@@ -60,7 +64,7 @@
       "priority": 80,
       "kind": "static",
       "width": 0,
-      "height": 56
+      "height": 102
     },
     {
       "id": "review",

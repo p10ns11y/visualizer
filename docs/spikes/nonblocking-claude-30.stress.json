@@ -1,0 +1,312 @@
+{
+  "canary-ade0895": {
+    "summary": {
+      "clsSumAllViewports": 0.3806,
+      "clsWorstViewport": 0.1273,
+      "clsWorstStage": ["prompt", 0.09442570918468557],
+      "interactiveOverlapsRaw": 99,
+      "interactiveOverlapsSeen": 0,
+      "horizontalOverflow": 0,
+      "transitions": {
+        "attempted": 50,
+        "failed": 0,
+        "ui": 25,
+        "webmcp": 25,
+        "medianMs": 46.89,
+        "p95Ms": 82.67
+      },
+      "webmcpTools": 19,
+      "promptToQuestionsMedianMs": 494,
+      "clicksToReady": [
+        {
+          "viewport": "1280",
+          "clicks": 12
+        },
+        {
+          "viewport": "1024",
+          "clicks": 12
+        },
+        {
+          "viewport": "390",
+          "clicks": 13
+        },
+        {
+          "viewport": "360",
+          "clicks": 13
+        },
+        {
+          "viewport": "320",
+          "clicks": 13
+        }
+      ],
+      "longTasks": {
+        "count": 19,
+        "maxMs": 93
+      },
+      "errors": 0
+    },
+    "promptToQuestionsMs": [
+      {
+        "viewport": "1280",
+        "ms": 445,
+        "path": "pick"
+      },
+      {
+        "viewport": "1024",
+        "ms": 453,
+        "path": "pick"
+      },
+      {
+        "viewport": "390",
+        "ms": 499,
+        "path": "pick"
+      },
+      {
+        "viewport": "360",
+        "ms": 494,
+        "path": "pick"
+      },
+      {
+        "viewport": "320",
+        "ms": 507,
+        "path": "pick"
+      }
+    ],
+    "consent": {
+      "320": {
+        "askedPerson": true,
+        "result": true
+      },
+      "360": {
+        "askedPerson": true,
+        "result": true
+      },
+      "390": {
+        "askedPerson": true,
+        "result": true
+      },
+      "1024": {
+        "askedPerson": true,
+        "result": true
+      },
+      "1280": {
+        "askedPerson": true,
+        "result": true
+      },
+      "1280-handoff-refused": {
+        "askedPerson": true,
+        "result": false,
+        "stillOpen": []
+      },
+      "1024-handoff-refused": {
+        "askedPerson": true,
+        "result": false,
+        "stillOpen": []
+      },
+      "390-handoff-refused": {
+        "askedPerson": true,
+        "result": false,
+        "stillOpen": []
+      },
+      "360-handoff-refused": {
+        "askedPerson": true,
+        "result": false,
+        "stillOpen": []
+      },
+      "320-handoff-refused": {
+        "askedPerson": true,
+        "result": false,
+        "stillOpen": []
+      }
+    },
+    "clsByViewport": {
+      "320": {
+        "total": 0.1273,
+        "byStage": {
+          "prompt": 0.0944,
+          "composing(mcp)": 0.0328
+        }
+      },
+      "360": {
+        "total": 0.0845,
+        "byStage": {
+          "prompt": 0.0679,
+          "composing(mcp)": 0.0166
+        }
+      },
+      "390": {
+        "total": 0.0863,
+        "byStage": {
+          "prompt": 0.0645,
+          "composing(mcp)": 0.0218
+        }
+      },
+      "1024": {
+        "total": 0.0459,
+        "byStage": {
+          "prompt": 0.0454,
+          "composing(mcp)": 0.0005
+        }
+      },
+      "1280": {
+        "total": 0.0367,
+        "byStage": {
+          "prompt": 0.0364,
+          "composing(mcp)": 0.0003
+        }
+      }
+    }
+  },
+  "spike": {
+    "summary": {
+      "clsSumAllViewports": 0.0041,
+      "clsWorstViewport": 0.0019,
+      "clsWorstStage": ["composing(mcp)", 0.001873625519995888],
+      "interactiveOverlapsRaw": 86,
+      "interactiveOverlapsSeen": 0,
+      "horizontalOverflow": 0,
+      "transitions": {
+        "attempted": 50,
+        "failed": 0,
+        "ui": 25,
+        "webmcp": 25,
+        "medianMs": 47.27,
+        "p95Ms": 90.62
+      },
+      "webmcpTools": 19,
+      "promptToQuestionsMedianMs": 276,
+      "clicksToReady": [
+        {
+          "viewport": "1280",
+          "clicks": 5
+        },
+        {
+          "viewport": "1024",
+          "clicks": 5
+        },
+        {
+          "viewport": "390",
+          "clicks": 6
+        },
+        {
+          "viewport": "360",
+          "clicks": 6
+        },
+        {
+          "viewport": "320",
+          "clicks": 6
+        }
+      ],
+      "longTasks": {
+        "count": 30,
+        "maxMs": 93
+      },
+      "errors": 0
+    },
+    "promptToQuestionsMs": [
+      {
+        "viewport": "1280",
+        "ms": 188,
+        "path": "questions"
+      },
+      {
+        "viewport": "1024",
+        "ms": 218,
+        "path": "questions"
+      },
+      {
+        "viewport": "390",
+        "ms": 282,
+        "path": "board"
+      },
+      {
+        "viewport": "360",
+        "ms": 345,
+        "path": "board"
+      },
+      {
+        "viewport": "320",
+        "ms": 276,
+        "path": "board"
+      }
+    ],
+    "consent": {
+      "320": {
+        "askedPerson": true,
+        "result": true
+      },
+      "360": {
+        "askedPerson": true,
+        "result": true
+      },
+      "390": {
+        "askedPerson": true,
+        "result": true
+      },
+      "1024": {
+        "askedPerson": true,
+        "result": true
+      },
+      "1280": {
+        "askedPerson": true,
+        "result": true
+      },
+      "1280-handoff-refused": {
+        "askedPerson": true,
+        "result": false,
+        "stillOpen": []
+      },
+      "1024-handoff-refused": {
+        "askedPerson": true,
+        "result": false,
+        "stillOpen": []
+      },
+      "390-handoff-refused": {
+        "askedPerson": true,
+        "result": false,
+        "stillOpen": []
+      },
+      "360-handoff-refused": {
+        "askedPerson": true,
+        "result": false,
+        "stillOpen": []
+      },
+      "320-handoff-refused": {
+        "askedPerson": true,
+        "result": false,
+        "stillOpen": []
+      }
+    },
+    "clsByViewport": {
+      "320": {
+        "total": 0.0007,
+        "byStage": {
+          "prompt": 0.0007
+        }
+      },
+      "360": {
+        "total": 0,
+        "byStage": {}
+      },
+      "390": {
+        "total": 0.0004,
+        "byStage": {
+          "prompt": 0.0004
+        }
+      },
+      "1024": {
+        "total": 0.0019,
+        "byStage": {
+          "composing(mcp)": 0.0019
+        }
+      },
+      "1280": {
+        "total": 0.0012,
+        "byStage": {
+          "composing(mcp)": 0.0012
+        }
+      }
+    }
+  },
+  "harness": "apps/web/scripts/stress-nonblocking.mjs, dev server, fresh data dir, viewports 1280/1024/390/360/320"
+}

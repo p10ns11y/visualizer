@@ -386,8 +386,8 @@ describe("WebMCP in the app", () => {
     await waitFor(() => expect(registered.some((t) => t.name === "board_pick")).toBe(true));
 
     // Drive the UI as a human: submit a SaaS prompt from the start screen, open Questions, answer questions, decide auth, review, hand off.
+    // [SPIKE] A named type no longer waits on the pick grid.
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a team inbox saas{Enter}");
-    await user.click(screen.getByRole("radio", { name: "SaaS" }));
     if (!screen.queryByRole("complementary", { name: "Questions" })) {
       await user.click(screen.getByRole("button", { name: "Questions" }));
     }

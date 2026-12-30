@@ -1974,8 +1974,10 @@
   .studio-start {
     padding-block: 0.5rem;
   }
+  /* [SPIKE] Anchor the start column near the top instead of centering it. A centered column moves every line
+     when the prompt grows by a line; a top-anchored one only pushes what is below (no layout shift). */
   .studio-center {
-    margin-block: auto;
+    margin-block: clamp(0.5rem, 14vh, 9rem) auto;
   }
   .studio-types .aspect-card {
     max-height: 3.75rem;
@@ -2295,6 +2297,75 @@
     }
     :root:root .archify-live .archify-node-pulse {
       animation: none;
+    }
+  }
+}
+
+/* Knowns UI (Free MIT) adaptation helpers for the prototype sweep. */
+@layer components {
+  .kn-shimmer {
+    background: linear-gradient(
+        90deg,
+        currentColor 30%,
+        color-mix(in oklch, currentColor 30%, transparent) 50%,
+        currentColor 70%
+      )
+      0 0 / 200% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: kn-shimmer 1.6s linear infinite;
+  }
+  .kn-bar {
+    height: 100%;
+    animation: kn-bar 0.9s ease-in-out infinite alternate;
+  }
+  .kn-progress {
+    appearance: none;
+    border: 0;
+    border-radius: 999px;
+    background: var(--muted);
+    overflow: hidden;
+  }
+  .kn-progress::-webkit-progress-bar {
+    background: var(--muted);
+  }
+  .kn-progress::-webkit-progress-value {
+    background: var(--primary);
+    border-radius: 999px;
+    transition: width 0.3s var(--ease-gem);
+  }
+  .kn-progress::-moz-progress-bar {
+    background: var(--primary);
+  }
+  .kn-toast {
+    animation: kn-rise 0.24s var(--ease-gem);
+  }
+  .kn-handoff-line {
+    background: linear-gradient(90deg, var(--border) 0 40%, var(--primary) 50%, var(--border) 60% 100%) 0 0 / 250% 100%;
+    animation: kn-shimmer 2.2s linear infinite;
+  }
+  .spike-grid-paper {
+    background-image: radial-gradient(color-mix(in oklch, var(--foreground) 12%, transparent) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+  @keyframes kn-shimmer {
+    to {
+      background-position: -200% 0;
+    }
+  }
+  @keyframes kn-bar {
+    from {
+      transform: scaleY(0.3);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
+  @keyframes kn-rise {
+    from {
+      opacity: 0;
+      transform: translateY(-6px);
     }
   }
 }

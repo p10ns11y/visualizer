@@ -81,6 +81,18 @@ export function useStartScreenFlow(board: BoardState, role: S.DeviceRole): Start
       }
       return enterSystemDiagram(keyed, known.idea, known.type);
     }
+    // [SPIKE] A confidently predicted type does not wait on the pick grid. The type chip on the board
+    // still changes it in one click; an unknown type shows the grid with the best guess first.
+    const guess = S.predictType(trimmed);
+    if (S.confident(guess) && S.isAppType(guess.choice)) {
+      const picked = S.applyPick(prompted.state, guess.choice, "human");
+      if (!picked.error) {
+        commit(picked);
+        board.setDiagramSpec("system", S.proposeDiagramFromPrompt(trimmed, guess.choice));
+        requestAnimationFrame(() => board.openQuestions());
+        return;
+      }
+    }
     commit(prompted);
     setAwaitingPick(true);
   }

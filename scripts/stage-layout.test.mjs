@@ -149,3 +149,21 @@ test("static components keep the same slot across stages", () => {
     }
   }
 });
+
+// [SPIKE] Bug: the solver put the dock at y=732 while the real dock sat near y=640, because the table assumed a
+// 36 px header on top and a 56 px dock. The real shell has the bar at the bottom and a taller dock. Property: in
+// every row the bar is flush with the bottom pad, the dock sits one gap above it, and both use the measured frames.
+test("every row puts the measured dock one gap above the measured bottom bar", () => {
+  for (const row of table.rows) {
+    const profile = row.viewport < 768 ? "mobile" : "desktop";
+    const frames = manifest.frames[profile];
+    const bar = row.components.find((c) => c.id === "header");
+    assert.ok(bar, `${row.stage}@${row.viewport}: no bar`);
+    assert.equal(bar.h, frames.bar, `${row.stage}@${row.viewport}: bar height`);
+    assert.equal(bar.y + bar.h, row.height - 12, `${row.stage}@${row.viewport}: bar flush with the bottom pad`);
+    const dock = row.components.find((c) => c.id === "prompt");
+    if (!dock) continue;
+    assert.equal(dock.h, frames.dock, `${row.stage}@${row.viewport}: dock height`);
+    assert.equal(dock.y + dock.h + 12, bar.y, `${row.stage}@${row.viewport}: dock one gap above the bar`);
+  }
+});

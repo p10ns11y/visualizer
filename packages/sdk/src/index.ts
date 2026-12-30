@@ -380,3 +380,12 @@ export {
   type StageLayoutRow,
   type StageLayoutTable,
 } from "./stageLayout";
+export {
+  CONFIDENT,
+  applyPredictions,
+  confident,
+  predictBoard,
+  predictType,
+  unknownCards,
+  type Prediction,
+} from "./predict";
