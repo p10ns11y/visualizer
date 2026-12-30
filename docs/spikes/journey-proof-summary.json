@@ -1,0 +1,45 @@
+{
+  "ok": true,
+  "prompt": "A community repair cafe intake desk where visitors log broken items like toasters and bikes, match with volunteer fixers, and track repair outcomes",
+  "stagesCaptured": [
+    "stage-1-start-1280.png",
+    "stage-2-understanding-1280.png",
+    "stage-3-shaping-1280.png",
+    "stage-4-building-1280.png",
+    "stage-5-running-1280-light.png",
+    "stage-5-running-1280-dark.png",
+    "stage-5-running-390-light.png"
+  ],
+  "primaryCtaCounts": {
+    "start": 0,
+    "understanding": 0,
+    "shaping": 0,
+    "building": 0,
+    "running": 0
+  },
+  "siHarness": "OpenCode",
+  "siTurns": 4,
+  "title": "Repair Cafe Desk",
+  "goalSummary": "We're building a simple local web app for your repair cafe to log broken items, match them with volunteer fixers, and track how each repair turns out. It will give visitors and volunteers one clear place to follow every item from drop-off to done.",
+  "planSteps": ["Build the intake form", "Add volunteer matching", "Track repair status", "Summarize outcomes"],
+  "architectureNodes": 4,
+  "candidates": ["Queue Cards", "Desk Split"],
+  "artifacts": [
+    "server.mjs (8967 B)",
+    "index.html (13354 B)",
+    "package.json (145 B)",
+    "plan.json (1159 B)",
+    "architecture.mmd (326 B)",
+    "system-spec.json (1563 B)",
+    "flow-graph.json (2241 B)",
+    "design-candidates.json (582 B)",
+    "decisions.jsonl (818 B)",
+    "handoff.json (897 B)"
+  ],
+  "liveAppUrl": "http://127.0.0.1:42781",
+  "liveHtmlTitle": "Repair Cafe Desk",
+  "changeApplied": true,
+  "webmcpTools": 23,
+  "overflow1280": 0,
+  "overflow390": 0
+}
