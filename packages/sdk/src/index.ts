@@ -389,6 +389,7 @@ export {
   unknownCards,
   type Prediction,
 } from "./predict";
+export {
   COMPONENT_PRIORITY,
   DYNAMIC_CAP,
   STAGE_CATALOG_TOOL,
