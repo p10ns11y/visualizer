@@ -94,6 +94,27 @@ const HOST_ABS_PATH_PREFIX =
 const SENSITIVE_PATH_PATTERN =
   /(?:^|\/)(?:\.ssh|\.gnupg|\.aws|\.kube|\.config\/gh|id_rsa|id_ed25519|shadow|passwd)(?:\/|$)/i;
 
+const SAFE_SYSTEM_BROWSER_PATHS = new Set([
+  "/usr/bin/chromium",
+  "/usr/bin/chromium-browser",
+  "/usr/bin/google-chrome",
+  "/usr/bin/google-chrome-stable",
+  "/usr/local/bin/chromium",
+  "/usr/lib/chromium/chromium",
+]);
+
+function isSafeSystemBrowserPath(targetPath: string): boolean {
+  if (!isAbsolute(targetPath) || targetPath.split(/[\\/]/).includes("..")) return false;
+  return SAFE_SYSTEM_BROWSER_PATHS.has(resolve(targetPath));
+}
+
+function isBrowserPathWriteSegment(seg: string, browserPath: string): boolean {
+  const escaped = browserPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  if (new RegExp(`>\\s*["']?${escaped}(?:["'\\s;&|]|$)`).test(seg)) return true;
+  if (new RegExp(`\\b(?:rm|mv|cp|truncate|tee|dd|install|ln)\\b[^\\n]*${escaped}`).test(seg)) return true;
+  return false;
+}
+
 export function redactHostPaths(text: string): string {
   let out = text;
   try {
@@ -431,6 +452,7 @@ function inspectShellCommand(
 
       if (HOST_ABS_PATH_PREFIX.test(candidate) || /^[A-Za-z]:[\\/]/.test(candidate)) {
         if (safeSystemPaths.has(candidate)) continue;
+        if (isSafeSystemBrowserPath(candidate) && !isBrowserPathWriteSegment(seg, candidate)) continue;
         // Allow harmless absolute paths inside the app sandbox or operator pre-allowed paths.
         const checked = boundary.checkPath(candidate, { origin: "journey.acp.bash.arg", rejectSymlinks: true });
         if (!checked.ok && !isWithinAllowedPaths(candidate, allowedPaths)) {
@@ -555,6 +577,9 @@ export function evaluateJourneyToolPermission(
     if (check.ok) continue;
     if (isWithinAllowedPaths(p, allowedPaths)) continue;
     if (isReadOnly && !isMutating && isWithinReadOnlySkillRoots(p, skillRoots)) {
+      continue;
+    }
+    if (isReadOnly && !isMutating && isSafeSystemBrowserPath(p)) {
       continue;
     }
     return {

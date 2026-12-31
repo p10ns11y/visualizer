@@ -308,4 +308,97 @@ describe("journeySandbox — tool confinement, design skills, and failure persis
       ).decision,
     ).toBe("consent");
   });
+
+  it("allows system Chromium paths for read and execute while requiring consent for writes or traversal", () => {
+    const appDir = mkdtempSync(join(tmpdir(), "vis-sb-chromium-"));
+    dirs.push(appDir);
+    const boundary = createSandboxBoundary(appDir, { origin: "test.chromium" });
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "execute",
+          title: "bash",
+          rawInput: {
+            command:
+              "cd apps/web && PLAYWRIGHT_PORT=4179 PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium npx playwright test --project=chromium",
+            workdir: appDir,
+          },
+        },
+        boundary,
+      ).decision,
+    ).toBe("allow");
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "execute",
+          title: "bash",
+          rawInput: {
+            command: "/usr/bin/chromium --version",
+            workdir: appDir,
+          },
+        },
+        boundary,
+      ).decision,
+    ).toBe("allow");
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "read",
+          title: "read",
+          rawInput: { filePath: "/usr/bin/chromium" },
+        },
+        boundary,
+        { readOnlySkillRoots: [] },
+      ).decision,
+    ).toBe("allow");
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "edit",
+          title: "write",
+          rawInput: { filePath: "/usr/bin/chromium" },
+        },
+        boundary,
+        { readOnlySkillRoots: [] },
+      ).decision,
+    ).toBe("consent");
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "execute",
+          title: "bash",
+          rawInput: { command: "echo bad > /usr/bin/chromium", workdir: appDir },
+        },
+        boundary,
+      ).decision,
+    ).toBe("consent");
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "execute",
+          title: "bash",
+          rawInput: { command: "rm -f /usr/bin/chromium", workdir: appDir },
+        },
+        boundary,
+      ).decision,
+    ).toBe("consent");
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "read",
+          title: "read",
+          rawInput: { filePath: "/usr/bin/chromium/../../etc/passwd" },
+        },
+        boundary,
+        { readOnlySkillRoots: [] },
+      ).decision,
+    ).toBe("consent");
+  });
 });
