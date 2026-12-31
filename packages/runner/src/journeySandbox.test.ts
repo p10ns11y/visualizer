@@ -258,4 +258,54 @@ describe("journeySandbox — tool confinement, design skills, and failure persis
       ).decision,
     ).toBe("consent");
   });
+
+  it("allows relative cd and .. paths that stay inside the app sandbox while blocking escapes", () => {
+    const appDir = mkdtempSync(join(tmpdir(), "vis-sb-cd-"));
+    dirs.push(appDir);
+    mkdirSync(join(appDir, "apps", "web"), { recursive: true });
+    mkdirSync(join(appDir, "scripts"), { recursive: true });
+    const boundary = createSandboxBoundary(appDir, { origin: "test.cd" });
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "execute",
+          title: "bash",
+          rawInput: {
+            command: "cd apps/web && npm run build && node --test check/*.test.ts && cd ../.. && bash scripts/liturgy-guard.sh",
+            workdir: appDir,
+          },
+        },
+        boundary,
+      ).decision,
+    ).toBe("allow");
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "execute",
+          title: "bash",
+          rawInput: {
+            command: "cd apps/web && bash ../../scripts/liturgy-guard.sh",
+            workdir: appDir,
+          },
+        },
+        boundary,
+      ).decision,
+    ).toBe("allow");
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "execute",
+          title: "bash",
+          rawInput: {
+            command: "cd apps/web && cd ../../.. && ls",
+            workdir: appDir,
+          },
+        },
+        boundary,
+      ).decision,
+    ).toBe("consent");
+  });
 });

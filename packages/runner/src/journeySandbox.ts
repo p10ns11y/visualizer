@@ -297,15 +297,54 @@ function splitShellTokens(command: string): string[] {
   return tokens;
 }
 
+function splitShellSegments(command: string): string[] {
+  const segments: string[] = [];
+  let current = "";
+  let quote: "'" | '"' | null = null;
+  for (let i = 0; i < command.length; i++) {
+    const ch = command[i] ?? "";
+    const next = command[i + 1] ?? "";
+    if (quote) {
+      if (ch === quote) quote = null;
+      current += ch;
+      continue;
+    }
+    if (ch === "'" || ch === '"') {
+      quote = ch;
+      current += ch;
+      continue;
+    }
+    if ((ch === "&" && next === "&") || (ch === "|" && next === "|")) {
+      if (current.trim()) segments.push(current.trim());
+      current = "";
+      i += 1;
+      continue;
+    }
+    if (ch === ";" || ch === "\n") {
+      if (current.trim()) segments.push(current.trim());
+      current = "";
+      continue;
+    }
+    current += ch;
+  }
+  if (current.trim()) segments.push(current.trim());
+  return segments;
+}
+
 function inspectShellCommand(
   command: string,
   workdir: string | undefined,
   boundary: SandboxBoundary,
   allowedPaths: readonly string[] = [],
 ): { ok: true } | { ok: false; scope: "outside" | "sandbox"; reason: string } {
+  let currentDir = boundary.root;
   if (workdir) {
     const wdCheck = boundary.checkPath(workdir, { origin: "journey.acp.bash.cwd", rejectSymlinks: true });
-    if (!wdCheck.ok && !isWithinAllowedPaths(workdir, allowedPaths)) {
+    if (wdCheck.ok) {
+      currentDir = wdCheck.resolvedPath;
+    } else if (isWithinAllowedPaths(workdir, allowedPaths)) {
+      currentDir = resolve(workdir);
+    } else {
       return {
         ok: false,
         scope: "outside",
@@ -320,64 +359,87 @@ function inspectShellCommand(
     }
   }
 
-  if (/\bcd\s+(?:\.\.|\/|~|\$HOME|\$\{HOME\})/i.test(command)) {
-    const cdMatch = command.match(/\bcd\s+([^\s;&|]+)/);
-    const cdTarget = cdMatch?.[1];
-    if (
-      !cdTarget ||
-      (!boundary.checkPath(cdTarget, { origin: "journey.acp.bash.cd", rejectSymlinks: true }).ok &&
-        !isWithinAllowedPaths(cdTarget, allowedPaths))
-    ) {
+  const safeSystemPaths = new Set(["/dev/null", "/usr/bin/env", "/bin/sh", "/bin/bash", "/usr/bin/node"]);
+  const segments = splitShellSegments(command);
+
+  for (const seg of segments) {
+    const tokens = splitShellTokens(seg);
+    if (tokens.length === 0) continue;
+
+    if (tokens[0] === "cd") {
+      const cdTarget = tokens[1];
+      if (
+        !cdTarget ||
+        cdTarget === "-" ||
+        cdTarget === "~" ||
+        cdTarget.startsWith("~/") ||
+        cdTarget.includes("$HOME") ||
+        cdTarget.includes("${HOME}")
+      ) {
+        return { ok: false, scope: "outside", reason: "Changing directory outside the app folder requires consent." };
+      }
+      const resolvedTarget = isAbsolute(cdTarget) ? resolve(cdTarget) : resolve(currentDir, cdTarget);
+      const cdCheck = boundary.checkPath(resolvedTarget, { origin: "journey.acp.bash.cd", rejectSymlinks: true });
+      if (cdCheck.ok) {
+        currentDir = cdCheck.resolvedPath;
+        continue;
+      }
+      if (isWithinAllowedPaths(resolvedTarget, allowedPaths)) {
+        currentDir = resolvedTarget;
+        continue;
+      }
       return { ok: false, scope: "outside", reason: "Changing directory outside the app folder requires consent." };
     }
-  }
 
-  const tokens = splitShellTokens(command);
-  const safeSystemPaths = new Set(["/dev/null", "/usr/bin/env", "/bin/sh", "/bin/bash", "/usr/bin/node"]);
+    for (const rawTok of tokens) {
+      // Strip leading flags like --out=/path or VAR=/path
+      const eqIdx = rawTok.indexOf("=");
+      const candidate = eqIdx > 0 && !rawTok.startsWith("http") ? rawTok.slice(eqIdx + 1) : rawTok;
+      if (!candidate) continue;
+      // Ignore URLs, npm scopes (@pkg/name), regexes, or short flags
+      if (/^https?:\/\//i.test(candidate) || candidate.startsWith("@") || candidate.startsWith("-")) continue;
 
-  for (const rawTok of tokens) {
-    // Strip leading flags like --out=/path or VAR=/path
-    const eqIdx = rawTok.indexOf("=");
-    const candidate = eqIdx > 0 && !rawTok.startsWith("http") ? rawTok.slice(eqIdx + 1) : rawTok;
-    if (!candidate) continue;
-    // Ignore URLs, npm scopes (@pkg/name), regexes, or short flags
-    if (/^https?:\/\//i.test(candidate) || candidate.startsWith("@") || candidate.startsWith("-")) continue;
-
-    if (
-      candidate === "~" ||
-      candidate.startsWith("~/") ||
-      candidate.includes("$HOME") ||
-      candidate.includes("${HOME}")
-    ) {
-      return {
-        ok: false,
-        scope: "outside",
-        reason: "Command references a home directory path outside the app sandbox.",
-      };
-    }
-
-    if (SENSITIVE_PATH_PATTERN.test(candidate)) {
-      return { ok: false, scope: "outside", reason: "Command references a sensitive host path." };
-    }
-
-    if (candidate.split(/[\\/]/).includes("..")) {
-      return {
-        ok: false,
-        scope: "outside",
-        reason: "Command contains parent-directory traversal (..) outside the sandbox.",
-      };
-    }
-
-    if (HOST_ABS_PATH_PREFIX.test(candidate) || /^[A-Za-z]:[\\/]/.test(candidate)) {
-      if (safeSystemPaths.has(candidate)) continue;
-      // Allow harmless absolute paths inside the app sandbox or operator pre-allowed paths.
-      const checked = boundary.checkPath(candidate, { origin: "journey.acp.bash.arg", rejectSymlinks: true });
-      if (!checked.ok && !isWithinAllowedPaths(candidate, allowedPaths)) {
+      if (
+        candidate === "~" ||
+        candidate.startsWith("~/") ||
+        candidate.includes("$HOME") ||
+        candidate.includes("${HOME}")
+      ) {
         return {
           ok: false,
           scope: "outside",
-          reason: `Command targets a path outside the app sandbox (${checked.reason}).`,
+          reason: "Command references a home directory path outside the app sandbox.",
         };
+      }
+
+      if (SENSITIVE_PATH_PATTERN.test(candidate)) {
+        return { ok: false, scope: "outside", reason: "Command references a sensitive host path." };
+      }
+
+      if (candidate.split(/[\\/]/).includes("..")) {
+        const resolvedRel = isAbsolute(candidate) ? resolve(candidate) : resolve(currentDir, candidate);
+        const relCheck = boundary.checkPath(resolvedRel, { origin: "journey.acp.bash.rel", rejectSymlinks: true });
+        if (!relCheck.ok && !isWithinAllowedPaths(resolvedRel, allowedPaths)) {
+          return {
+            ok: false,
+            scope: "outside",
+            reason: "Command contains parent-directory traversal (..) outside the sandbox.",
+          };
+        }
+        continue;
+      }
+
+      if (HOST_ABS_PATH_PREFIX.test(candidate) || /^[A-Za-z]:[\\/]/.test(candidate)) {
+        if (safeSystemPaths.has(candidate)) continue;
+        // Allow harmless absolute paths inside the app sandbox or operator pre-allowed paths.
+        const checked = boundary.checkPath(candidate, { origin: "journey.acp.bash.arg", rejectSymlinks: true });
+        if (!checked.ok && !isWithinAllowedPaths(candidate, allowedPaths)) {
+          return {
+            ok: false,
+            scope: "outside",
+            reason: `Command targets a path outside the app sandbox (${checked.reason}).`,
+          };
+        }
       }
     }
   }
