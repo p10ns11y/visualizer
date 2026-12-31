@@ -63,6 +63,10 @@ describe("board tools for WebMCP", () => {
       "board_elyx_render",
       "board_elyx_inspect",
       "board_elyx_diagnostics",
+      "board_dimension_travel",
+      "board_journey_start",
+      "board_journey_state",
+      "board_journey_act",
       ...OP_NAMES.map((name) => `board_${name}`),
     ]);
     const handOff = tool(boardTools(bridge(picked()).b), "board_hand_off");
@@ -387,11 +391,15 @@ describe("WebMCP in the app", () => {
 
     // Drive the UI as a human: submit a SaaS prompt from the start screen, open Questions, answer questions, decide auth, review, hand off.
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a team inbox saas{Enter}");
-    await user.click(screen.getByRole("radio", { name: "SaaS" }));
+    await screen.findByRole("button", { name: "Questions" });
     if (!screen.queryByRole("complementary", { name: "Questions" })) {
       await user.click(screen.getByRole("button", { name: "Questions" }));
     }
     const sidebar = within(screen.getByRole("complementary", { name: "Questions" }));
+    // Override any prefilled collapsed rows so exact human answers match the WebMCP path.
+    for (const btn of sidebar.queryAllByRole("button", { name: "Override" })) {
+      await user.click(btn);
+    }
     await user.click(sidebar.getByRole("radio", { name: "Users" }));
     await user.click(sidebar.getByRole("radio", { name: "Records" }));
     await user.click(sidebar.getByRole("radio", { name: "A page" }));

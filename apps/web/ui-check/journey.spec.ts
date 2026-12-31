@@ -100,7 +100,6 @@ async function typeInto(page: Page, name: string, text: string) {
 async function pickWebsite(page: Page) {
   await typeInto(page, "Describe the idea", IDEA);
   await page.keyboard.press("Enter");
-  await page.getByRole("radio", { name: "Website" }).click();
   await expect(page.locator("[data-lcv='preview']")).toBeVisible();
   await expect(page.locator("[data-lcv-machine='board']")).toBeVisible();
   await hideProjects(page);
@@ -384,7 +383,6 @@ test("keyboard path covers the journey pointer actions", async ({ page }) => {
   await backToStart(page);
   await typeInto(page, "Describe the idea", IDEA);
   await page.keyboard.press("Enter");
-  await page.getByRole("radio", { name: "Website" }).click();
   await expect(page.locator("[data-lcv='preview']")).toBeVisible();
   await hideProjects(page);
   await keyboardActivate(page, "Add a freehand sheet");

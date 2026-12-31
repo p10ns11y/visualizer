@@ -1,0 +1,172 @@
+{
+  "version": 1,
+  "id": "visualizer-nonblocking-architecture",
+  "title": "Non-Blocking Prediction & Calibrated Layout Architecture",
+  "type": "architecture",
+  "preset": "editorial",
+  "groups": [
+    {
+      "id": "sdk-layer",
+      "label": "Sync SDK Layer",
+      "role": "cloud"
+    },
+    {
+      "id": "runtime-layer",
+      "label": "Runner & Active Shell",
+      "role": "backend"
+    },
+    {
+      "id": "surface-layer",
+      "label": "Questions & Consent",
+      "role": "security"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "sdk_predict",
+      "label": "SDK predictBoardAnswers",
+      "sublabel": "0 ms sync Layer 1",
+      "role": "cloud",
+      "group": "sdk-layer",
+      "summary": "Prefills high-confidence board answers synchronously before any network round-trip.",
+      "cite": {
+        "path": "packages/sdk/src/predict.ts",
+        "lines": "301-420"
+      },
+      "rank": 0
+    },
+    {
+      "id": "stage_mount",
+      "label": "SDK stageMount",
+      "sublabel": "reserveBox + clamp",
+      "role": "cloud",
+      "group": "sdk-layer",
+      "summary": "Maps calibrated stage-layout rows into zero-CLS drawer and dock geometry.",
+      "cite": {
+        "path": "packages/sdk/src/stageMount.ts",
+        "lines": "159-240"
+      },
+      "rank": 0
+    },
+    {
+      "id": "runner_predict",
+      "label": "Runner /runner/predict",
+      "sublabel": "Async tie-break Layer 2",
+      "role": "backend",
+      "group": "runtime-layer",
+      "summary": "Refines real unknowns with the runner decision model and ACP context.",
+      "cite": {
+        "path": "packages/runner/src/server.ts",
+        "lines": "1320-1370"
+      },
+      "rank": 1
+    },
+    {
+      "id": "board_dock",
+      "label": "BoardDock & Shell",
+      "sublabel": "Fixed zero-CLS strip",
+      "role": "frontend",
+      "group": "runtime-layer",
+      "summary": "Renders active workspace controls with zero interactive overlap from 1280 to 320 px.",
+      "cite": {
+        "path": "apps/web/src/features/board/BoardDock.tsx",
+        "lines": "112-240"
+      },
+      "rank": 1
+    },
+    {
+      "id": "questions_ui",
+      "label": "QuestionsSidebar",
+      "sublabel": "Unknowns first",
+      "role": "frontend",
+      "group": "surface-layer",
+      "summary": "Expands real unknowns at the top while keeping confident prefills one click away.",
+      "cite": {
+        "path": "apps/web/src/features/board/QuestionsSidebar.tsx",
+        "lines": "161-260"
+      },
+      "rank": 2
+    },
+    {
+      "id": "host_confirm",
+      "label": "HostConfirm Overlay",
+      "sublabel": "Human-only approval",
+      "role": "security",
+      "group": "surface-layer",
+      "summary": "Blocks background interaction behind AlertDialogBackdrop for consequential operations.",
+      "cite": {
+        "path": "apps/web/src/ui/overlays.tsx",
+        "lines": "71-177"
+      },
+      "rank": 2
+    }
+  ],
+  "edges": [
+    {
+      "id": "nb1",
+      "from": "sdk_predict",
+      "to": "runner_predict",
+      "label": "0 ms + refine",
+      "kind": "emphasis",
+      "cite": {
+        "path": "packages/sdk/src/predict.ts",
+        "lines": "301-420"
+      }
+    },
+    {
+      "id": "nb2",
+      "from": "runner_predict",
+      "to": "questions_ui",
+      "label": "real unknowns",
+      "kind": "emphasis",
+      "cite": {
+        "path": "apps/web/src/features/board/QuestionsSidebar.tsx",
+        "lines": "161-260"
+      }
+    },
+    {
+      "id": "nb3",
+      "from": "stage_mount",
+      "to": "board_dock",
+      "label": "0 px delta",
+      "kind": "normal",
+      "cite": {
+        "path": "packages/sdk/src/stageMount.ts",
+        "lines": "159-240"
+      }
+    },
+    {
+      "id": "nb4",
+      "from": "board_dock",
+      "to": "host_confirm",
+      "label": "consequential",
+      "kind": "security",
+      "cite": {
+        "path": "apps/web/src/ui/overlays.tsx",
+        "lines": "71-177"
+      }
+    }
+  ],
+  "citations": [
+    {
+      "id": "nc1",
+      "path": "packages/sdk/src/predict.ts",
+      "lines": "301-420"
+    },
+    {
+      "id": "nc2",
+      "path": "packages/runner/src/server.ts",
+      "lines": "1320-1370"
+    },
+    {
+      "id": "nc3",
+      "path": "packages/sdk/src/stageMount.ts",
+      "lines": "159-240"
+    },
+    {
+      "id": "nc4",
+      "path": "apps/web/src/ui/overlays.tsx",
+      "lines": "71-177"
+    }
+  ]
+}

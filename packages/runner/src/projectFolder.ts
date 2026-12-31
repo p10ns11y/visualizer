@@ -91,12 +91,196 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 export type PackageManager = "pnpm" | "yarn" | "bun" | "npm";
 
+export type WorkspacePreviewTarget = {
+  /** Workspace-relative directory (empty string "" for repo root). */
+  relDir: string;
+  /** Absolute directory where the preview script should run. */
+  dir: string;
+  /** Preview script name ("dev" or "start"). */
+  script: PreviewScript;
+  /** Human-readable command label. */
+  command: string;
+  /** Package name declared in that workspace's package.json, if present. */
+  packageName?: string;
+};
+
 export function packageManagerOf(boundary: SandboxBoundary): PackageManager {
   const has = (file: string) => existsContained(boundary, file, "folder.lockfile", "file");
   if (has("pnpm-lock.yaml")) return "pnpm";
   if (has("yarn.lock")) return "yarn";
   if (has("bun.lockb") || has("bun.lock")) return "bun";
   return "npm";
+}
+
+function parseWorkspacePatterns(boundary: SandboxBoundary): string[] {
+  const patterns: string[] = [];
+  const pkg = parseJson(readContained(boundary, "package.json", PACKAGE_JSON_CAP, "folder.workspace.pkg"));
+  const pkgRecord = isRecord(pkg) ? pkg : undefined;
+  const ws = pkgRecord?.workspaces;
+  if (Array.isArray(ws)) {
+    for (const item of ws) if (typeof item === "string") patterns.push(item.trim());
+  } else if (isRecord(ws) && Array.isArray(ws.packages)) {
+    for (const item of ws.packages) if (typeof item === "string") patterns.push(item.trim());
+  }
+  const pnpmWs = readContained(boundary, "pnpm-workspace.yaml", 32 * 1024, "folder.workspace.pnpm");
+  if (pnpmWs) {
+    for (const line of pnpmWs.split(/\r?\n/)) {
+      const m = /^\s*-\s*["']?([^"'\s#]+)["']?/.exec(line);
+      if (m?.[1]) patterns.push(m[1].trim());
+    }
+  }
+  return [...new Set(patterns.filter((p) => p.length > 0 && !p.startsWith("!")))];
+}
+
+function discoverWorkspaceDirs(boundary: SandboxBoundary): string[] {
+  const patterns = parseWorkspacePatterns(boundary);
+  if (patterns.length === 0) return [];
+  const dirs = new Set<string>();
+  for (const raw of patterns) {
+    const clean = raw.replace(/^\.\//, "").replace(/\/+$/, "");
+    if (!clean || clean.includes("..")) continue;
+    if (clean.endsWith("/*")) {
+      const parent = clean.slice(0, -2);
+      const checked = boundary.checkPath(parent, { origin: "folder.workspace.parent", rejectSymlinks: true });
+      if (!checked.ok) continue;
+      let entries;
+      try {
+        entries = readdirSync(checked.resolvedPath, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        if (!entry.isDirectory() || entry.isSymbolicLink()) continue;
+        if (entry.name.startsWith(".") || SKIP_DIRS.has(entry.name)) continue;
+        const rel = `${parent}/${entry.name}`;
+        if (boundary.checkPath(rel, { origin: "folder.workspace.child", rejectSymlinks: true }).ok) {
+          dirs.add(rel);
+        }
+      }
+    } else if (!clean.includes("*")) {
+      if (existsContained(boundary, clean, "folder.workspace.direct", "dir")) {
+        dirs.add(clean);
+      }
+    }
+  }
+  return [...dirs].sort();
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function hasPositiveTargetMention(text: string | undefined, needle: string | undefined): boolean {
+  if (!text || !needle) return false;
+  const re = new RegExp(`(?<![A-Za-z0-9_@/-])${escapeRegExp(needle)}(?![A-Za-z0-9_/-])`, "gi");
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(text)) !== null) {
+    const beforeAll = text.slice(Math.max(0, match.index - 80), match.index);
+    const beforeClause = beforeAll.split(/[,.;!?\n]/).at(-1) ?? "";
+    const afterAll = text.slice(match.index + match[0].length, match.index + match[0].length + 60);
+    const afterClause = afterAll.split(/[,.;!?\n]/)[0] ?? "";
+    const negBefore = /\b(?:leave|don't|do not|never|avoid|skip|ignore|exclude|untouched)\b/i.test(beforeClause);
+    const negAfter = /^(?:\s+(?:and|or)\s+[A-Za-z0-9_./@-]+)?\s+(?:untouched|alone|unchanged)\b/i.test(afterClause);
+    if (!negBefore && !negAfter) return true;
+  }
+  return false;
+}
+
+function formatPreviewCommand(manager: PackageManager, script: PreviewScript, relDir: string): string {
+  if (!relDir) return `${manager} run ${script}`;
+  if (manager === "pnpm") return `pnpm --dir ${relDir} run ${script}`;
+  if (manager === "npm") return `npm --prefix ${relDir} run ${script}`;
+  return `${manager} --cwd ${relDir} run ${script}`;
+}
+
+/**
+ * Resolve the preview target inside a folder or monorepo.
+ * Prefers a workspace app whose files were changed or positively named in the request,
+ * falling back to root package.json when no workspace target applies.
+ */
+export function resolveWorkspacePreviewTarget(
+  boundary: SandboxBoundary,
+  options: { requestText?: string; changedPaths?: readonly string[] } = {},
+): WorkspacePreviewTarget | null {
+  const manager = packageManagerOf(boundary);
+  const changed = (options.changedPaths ?? []).map((p) => p.replace(/\\/g, "/").replace(/^\.\//, ""));
+  const workspaceDirs = discoverWorkspaceDirs(boundary);
+
+  type Candidate = WorkspacePreviewTarget & { changedHits: number; requestMatch: boolean };
+  const candidates: Candidate[] = [];
+
+  for (const relDir of workspaceDirs) {
+    const pkg = parseJson(readContained(boundary, `${relDir}/package.json`, PACKAGE_JSON_CAP, "folder.workspace.pkg"));
+    const pkgRecord = isRecord(pkg) ? pkg : undefined;
+    const script = pickPreviewScript(pkgRecord?.scripts);
+    if (!script) continue;
+    const checked = boundary.checkPath(relDir, { origin: "folder.workspace.target", rejectSymlinks: true });
+    if (!checked.ok) continue;
+    const packageName =
+      typeof pkgRecord?.name === "string" && pkgRecord.name.length <= 214 ? pkgRecord.name : undefined;
+    const prefix = `${relDir}/`;
+    const changedHits = changed.filter((p) => p.startsWith(prefix)).length;
+    const requestMatch =
+      hasPositiveTargetMention(options.requestText, relDir) ||
+      hasPositiveTargetMention(options.requestText, packageName);
+    candidates.push({
+      relDir,
+      dir: checked.resolvedPath,
+      script,
+      command: formatPreviewCommand(manager, script, relDir),
+      ...(packageName ? { packageName } : {}),
+      changedHits,
+      requestMatch,
+    });
+  }
+
+  const withChanged = candidates.filter((c) => c.changedHits > 0);
+  if (withChanged.length > 0) {
+    withChanged.sort(
+      (a, b) =>
+        b.changedHits - a.changedHits ||
+        Number(b.requestMatch) - Number(a.requestMatch) ||
+        a.relDir.localeCompare(b.relDir),
+    );
+    const chosen = withChanged[0]!;
+    return {
+      relDir: chosen.relDir,
+      dir: chosen.dir,
+      script: chosen.script,
+      command: chosen.command,
+      ...(chosen.packageName ? { packageName: chosen.packageName } : {}),
+    };
+  }
+
+  const withRequest = candidates.filter((c) => c.requestMatch);
+  if (withRequest.length > 0) {
+    withRequest.sort(
+      (a, b) =>
+        Number(b.relDir.startsWith("apps/")) - Number(a.relDir.startsWith("apps/")) ||
+        a.relDir.localeCompare(b.relDir),
+    );
+    const chosen = withRequest[0]!;
+    return {
+      relDir: chosen.relDir,
+      dir: chosen.dir,
+      script: chosen.script,
+      command: chosen.command,
+      ...(chosen.packageName ? { packageName: chosen.packageName } : {}),
+    };
+  }
+
+  const rootPkg = parseJson(readContained(boundary, "package.json", PACKAGE_JSON_CAP, "folder.package"));
+  const rootRecord = isRecord(rootPkg) ? rootPkg : undefined;
+  const rootScript = pickPreviewScript(rootRecord?.scripts);
+  if (!rootScript) return null;
+  const rootName = typeof rootRecord?.name === "string" && rootRecord.name.length <= 214 ? rootRecord.name : undefined;
+  return {
+    relDir: "",
+    dir: boundary.root,
+    script: rootScript,
+    command: formatPreviewCommand(manager, rootScript, ""),
+    ...(rootName ? { packageName: rootName } : {}),
+  };
 }
 
 function rankElyx(file: string): number {
@@ -329,6 +513,14 @@ export class FolderSession {
     this.#spawn = options.spawn ?? defaultPreviewSpawn;
     this.#timeoutMs = options.previewTimeoutMs ?? PREVIEW_URL_TIMEOUT_MS;
     this.#onRoot = options.onRoot ?? (() => {});
+  }
+
+  get root(): string | undefined {
+    return this.#root;
+  }
+
+  get inspection(): FolderInspection | undefined {
+    return this.#inspection;
   }
 
   get preview(): PreviewState {

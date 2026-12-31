@@ -60,7 +60,7 @@
       "priority": 80,
       "kind": "static",
       "width": 0,
-      "height": 56
+      "height": 110
     },
     {
       "id": "review",
@@ -69,7 +69,7 @@
       "priority": 70,
       "kind": "dynamic",
       "width": 320,
-      "height": 240
+      "height": 220
     },
     {
       "id": "handoff",

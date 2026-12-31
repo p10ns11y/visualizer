@@ -104,6 +104,43 @@ export {
 } from "./harness";
 export { Runner, type LogEntry } from "./runner";
 export {
+  buildFolderEditPrompt,
+  JourneyManager,
+  JOURNEY_ACP_CANDIDATES,
+  StdioJourneyAcpClient,
+  resolveJourneyAcpAgent,
+  type JourneyAcpClient,
+  type JourneyAcpFactory,
+  type JourneyAcpTurnCallbacks,
+  type JourneyAppVerifier,
+  type JourneyConsentHandler,
+  type JourneyOptions,
+  type JourneyPromptImage,
+  type JourneyToolEvent,
+} from "./journey";
+export {
+  defaultAllowedPaths,
+  defaultReadOnlySkillRoots,
+  discoverLocalDesignSkills,
+  ensureSandboxScratchDir,
+  evaluateJourneyToolPermission,
+  persistJourneyFailure,
+  redactHostPaths,
+  VISUALIZER_SCRATCH_DIR_NAME,
+  type JourneyPermissionPolicyOptions,
+  type JourneyToolCallPayload,
+  type JourneyToolPermissionDecision,
+  type PersistedJourneyFailure,
+  type SkillSummary,
+} from "./journeySandbox";
+export {
+  verifyRunningJourneyApp,
+  type JourneyCanvasCheck,
+  type JourneyInteractionCheck,
+  type JourneyVerificationResult,
+  type JourneyVerifyOptions,
+} from "./journeyVerify";
+export {
   CROSSING_LABELS,
   SANDBOX_MODE,
   createSandboxBoundary,
@@ -152,9 +189,11 @@ export {
   inspectProjectFolder,
   nativeFolderPicker,
   resolveOpenFolder,
+  resolveWorkspacePreviewTarget,
   type FolderPicker,
   type FolderSessionOptions,
   type PickOutcome,
   type PreviewSpawn,
   type PreviewState,
+  type WorkspacePreviewTarget,
 } from "./projectFolder";

@@ -1,0 +1,24 @@
+[
+  {
+    "id": "daylight-vellum",
+    "name": "Daylight Vellum",
+    "tagline": "Warm architectural desk with sunlit plan-making clarity.",
+    "rationale": "Best when the studio should feel approachable and tactile, emphasizing readable drafting, material choices, and calm daylight studies.",
+    "accentGem": "topaz",
+    "layoutStyle": "atelier",
+    "previewPath": "design/candidates/daylight-vellum/index.html",
+    "designBrief": "Palette #f6f1e8 paper bg, #fffaf2 panels, #2b2a27 ink, terracotta #b86a3c + sage #6f8a5f + steel #5b7c8f accents. Fraunces display with IBM Plex Sans/Mono. Soft-radius panels, grid-paper 2D canvas, light 3D massing, sun-path and comfort chips; same 3-column studio grammar collapses to stacked mobile.",
+    "designFiles": ["design/direction.md", "design/candidates/daylight-vellum/index.html"]
+  },
+  {
+    "id": "night-draft",
+    "name": "Night Draft",
+    "tagline": "Precision CAD-night workspace with luminous simulation data.",
+    "rationale": "Best when the studio should feel technical and performance-oriented, emphasizing measurement accuracy, simulation controls, and high-contrast environmental analysis.",
+    "accentGem": "sapphire",
+    "layoutStyle": "blueprint",
+    "previewPath": "design/candidates/night-draft/index.html",
+    "designBrief": "Palette #12161a bg, #1a2026 panels, #e6edf2 ink, cyan #4fd1c5 + amber #f2b86b + blue #7aa7ff accents. Sora UI with JetBrains Mono metrics. Crisp dark blueprint grid, glowing room outlines, 3D shadow/wind simulation HUD, telemetry inspector; shared 3-column structure adapts to mobile stack.",
+    "designFiles": ["design/direction.md", "design/candidates/night-draft/index.html"]
+  }
+]

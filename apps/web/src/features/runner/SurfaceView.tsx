@@ -101,6 +101,7 @@ export function SurfaceView({
   onDataModelChange,
   source = "agent",
   receivedAt,
+  hideTrace = false,
 }: {
   surface: unknown;
   deviceRole?: S.DeviceRole;
@@ -110,6 +111,7 @@ export function SurfaceView({
   onDataModelChange?: (path: string, value: unknown, nextModel: S.DataModel) => void;
   source?: string;
   receivedAt?: number;
+  hideTrace?: boolean;
 }) {
   const admitted = useMemo(() => admitSurfaceView(surface), [surface]);
   const surfaceId = admitted.ok
@@ -140,7 +142,7 @@ export function SurfaceView({
     return (
       <div className="grid min-w-0 gap-2">
         <AdaptateReject reason={admitted.reason} />
-        {trace}
+        {hideTrace ? null : trace}
       </div>
     );
   return (
@@ -153,7 +155,7 @@ export function SurfaceView({
         onAction={onAction}
         onDataModelChange={onDataModelChange}
       />
-      {trace}
+      {hideTrace ? null : trace}
     </div>
   );
 }

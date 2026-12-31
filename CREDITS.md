@@ -9,6 +9,10 @@ Patterns learned from the pinned `@ui-sdk/react@0.1.0-beta.24` examples (commit 
 - The start screen layout: Google's Gemini studio (<https://aistudio.google.com>). Prompt first, examples under it, and past projects in a side list grouped by state. Layout idea only; no code, asset or wording was taken.
 - The remix of the Grok Build board (#95) and the Gemini Hydrogen app (#94) is described in [docs/REMIX.md](docs/REMIX.md).
 
+## Text Measurement
+
+- **`@chenglou/pretext` (MIT License):** Used in `apps/web/src/lib/pretextLayout.ts` for reflow-free multiline text and height estimation (prefilled question cards, streaming agent logs, and diagram labels) without DOM layout reads.
+
 The credits for the single-shot handoff pack are in [docs/handoff/00-credits.md](docs/handoff/00-credits.md).
 
 No idea, wording, flow, code or asset was taken from Kody, T3 Code or Orca, so they have no entry.

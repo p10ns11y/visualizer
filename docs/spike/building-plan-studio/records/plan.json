@@ -1,0 +1,37 @@
+{
+  "title": "Building Plan Studio",
+  "goalSummary": "We are building an interactive studio for sketching building floor plans in 2D and exploring them in 3D. It will also simulate surrounding weather, seasonal light, wind, and key interior details so you can see how a design feels in context.",
+  "stack": {
+    "summary": "Vite + React + TypeScript + Tailwind CSS + Three.js for an interactive 2D/3D planning studio",
+    "framework": "Vite + React + TypeScript",
+    "styling": "Tailwind CSS + shadcn/ui components",
+    "libraries": ["three", "@react-three/fiber", "@react-three/drei", "lucide-react", "zustand", "date-fns"],
+    "serverKind": "vite"
+  },
+  "plan": [
+    {
+      "id": "step-1",
+      "title": "Lay out the studio workspace",
+      "detail": "Build the main app shell with a toolbar, plan canvas, 3D view, and an environment control panel.",
+      "status": "done"
+    },
+    {
+      "id": "step-2",
+      "title": "Create the 2D floor plan editor",
+      "detail": "Add drawing tools for walls, doors, windows, and rooms with snapping, measurements, and editable room labels.",
+      "status": "done"
+    },
+    {
+      "id": "step-3",
+      "title": "Generate the live 3D model",
+      "detail": "Convert the 2D plan into a 3D building view with camera controls and simple interior elements like floors and furnishings.",
+      "status": "done"
+    },
+    {
+      "id": "step-4",
+      "title": "Simulate environment and atmosphere",
+      "detail": "Add season, time-of-day lighting, weather, wind indicators, and interior comfort cues tied to the current plan.",
+      "status": "done"
+    }
+  ]
+}

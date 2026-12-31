@@ -1,0 +1,197 @@
+{
+  "harness": "opencode",
+  "model": "opencode/iceman-free",
+  "machine": "laptop-1",
+  "buildingPlanStudio": {
+    "prompt": "App that draws building plans, 2D and 3D with surrounding weather and seasonal light and wind and other environmental and interior details",
+    "directVerbatim": {
+      "elapsedSec": 19.7,
+      "filesCreated": 0,
+      "runs": false,
+      "outcome": "Stopped to ask whether to produce a product spec, technical architecture, or scaffolded prototype."
+    },
+    "directBuildNudged": {
+      "elapsedSec": 470.9,
+      "filesCreated": 3,
+      "stack": "Static HTML + CSS + 1,582-line vanilla app.js with remote Three.js CDN import (no package.json, no TypeScript, no local build)",
+      "runs": true,
+      "requiresManualServer": true,
+      "requiresInternetAtRuntime": true,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "overflowDesktop": 0,
+      "overflowMobile": 0,
+      "visualDefects": [
+        "2D floor plan clipped off the right edge of the split viewport; oversized sofa and bed rectangles protrude outside exterior walls",
+        "3D camera cuts off the building in the bottom-left corner with a solid flat roof hiding all interior rooms and furniture",
+        "Mobile 390px pushes both 2D and 3D canvases completely below the fold under the tools panel"
+      ]
+    },
+    "visualizer": {
+      "title": "Building Plan Studio",
+      "totalElapsedSec": 1033.6,
+      "siTurns": 6,
+      "codeFilesCount": 26,
+      "designFilesCount": 3,
+      "stack": "Vite + React + TypeScript + Tailwind CSS + Three.js + Zustand + lucide-react (bundled offline)",
+      "runs": true,
+      "requiresManualServer": false,
+      "requiresInternetAtRuntime": false,
+      "architectureNodes": 5,
+      "architecturePreset": "blueprint",
+      "candidates": [
+        {
+          "id": "daylight-vellum",
+          "name": "Daylight Vellum",
+          "previewPath": "design/candidates/daylight-vellum/index.html"
+        },
+        { "id": "night-draft", "name": "Night Draft", "previewPath": "design/candidates/night-draft/index.html" }
+      ],
+      "verification": {
+        "passed": true,
+        "desktopScreenshot": "verify-desktop-v1-p3.png",
+        "mobileScreenshot": "verify-mobile-v1-p3.png",
+        "interactionsChecked": 7,
+        "interactionsPassed": 7,
+        "consoleErrors": 0,
+        "pageErrors": 0,
+        "overflowDesktop": 0,
+        "overflowMobile": 0,
+        "revisionPasses": 2
+      },
+      "acpTurnBreakdown": [
+        {
+          "turn": 1,
+          "stage": "understanding",
+          "durationSec": 14.0,
+          "promptChars": 2101,
+          "replyChars": 2220,
+          "imagesAttached": 0,
+          "toolCallsCount": 0
+        },
+        {
+          "turn": 2,
+          "stage": "shaping",
+          "durationSec": 38.4,
+          "promptChars": 2886,
+          "replyChars": 5088,
+          "imagesAttached": 0,
+          "toolCallsCount": 0
+        },
+        {
+          "turn": 3,
+          "stage": "designing",
+          "durationSec": 225.0,
+          "promptChars": 4658,
+          "replyChars": 1847,
+          "imagesAttached": 0,
+          "toolCallsCount": 27
+        },
+        {
+          "turn": 4,
+          "stage": "building",
+          "durationSec": 568.8,
+          "promptChars": 11960,
+          "replyChars": 266,
+          "imagesAttached": 0,
+          "toolCallsCount": 127
+        },
+        {
+          "turn": 5,
+          "stage": "verify-revise",
+          "durationSec": 75.8,
+          "promptChars": 1827,
+          "replyChars": 0,
+          "imagesAttached": 2,
+          "toolCallsCount": 3
+        },
+        {
+          "turn": 6,
+          "stage": "verify-revise",
+          "durationSec": 79.2,
+          "promptChars": 1833,
+          "replyChars": 520,
+          "imagesAttached": 2,
+          "toolCallsCount": 25
+        }
+      ]
+    }
+  },
+  "collabFinder": {
+    "repo": "p10ns11y/collab-finder",
+    "baseline": {
+      "mainHead": "9bc8314c6d700ddb878f92ad5b9998893f9eaf76",
+      "mainSubject": "Add /compare page (#152)",
+      "openPrs": [
+        { "number": 149, "title": "ci: pin tla2tools to commit bc1b506", "headRefName": "ci/tla2tools-stable-pin" }
+      ],
+      "builds": true,
+      "desktopBuildSec": 2.73,
+      "webBuildSec": 2.51,
+      "typeCheck": "pass",
+      "coreTests": "199/199 pass",
+      "devServerRuns": true,
+      "devServerErrors": 0,
+      "overflowMobile": 0
+    },
+    "changeRequest": "On the Discover screen, add a Quick Intake card above the opportunity empty state where you can enter a role title or URL, choose a priority (High, Normal, Watch), and click Stage Role to add it to a local staged-roles list with remove buttons so the browser preview is immediately useful offline, keeping desktop 1280px and mobile 390px clean with zero horizontal overflow.",
+    "direct": {
+      "elapsedSec": 170.2,
+      "runs": true,
+      "typeCheck": "pass",
+      "build": "pass",
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "overflowDesktop": 0,
+      "overflowMobile": 0,
+      "survivedReload": false,
+      "browserVerified": false
+    },
+    "visualizer": {
+      "openToRunningSec": 100.2,
+      "editElapsedSec": 164.9,
+      "siTurns": 3,
+      "architectureNodes": 5,
+      "architecturePreset": "editorial",
+      "runs": true,
+      "consoleErrors": 0,
+      "pageErrors": 0,
+      "overflowDesktop": 0,
+      "overflowMobile": 0,
+      "interactionsChecked": 4,
+      "interactionsPassed": 4,
+      "survivedReload": true,
+      "browserVerified": true,
+      "noArtifactsInFolder": true,
+      "acpTurnBreakdown": [
+        {
+          "turn": 1,
+          "stage": "folder-understanding",
+          "durationSec": 30.6,
+          "promptChars": 39978,
+          "replyChars": 2062,
+          "imagesAttached": 0,
+          "toolCallsCount": 0
+        },
+        {
+          "turn": 2,
+          "stage": "folder-shaping",
+          "durationSec": 63.0,
+          "promptChars": 2279,
+          "replyChars": 4590,
+          "imagesAttached": 0,
+          "toolCallsCount": 0
+        },
+        {
+          "turn": 3,
+          "stage": "folder-edit",
+          "durationSec": 157.9,
+          "promptChars": 3579,
+          "replyChars": 459,
+          "imagesAttached": 0,
+          "toolCallsCount": 81
+        }
+      ]
+    }
+  }
+}

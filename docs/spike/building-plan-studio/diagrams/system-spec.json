@@ -1,0 +1,110 @@
+{
+  "version": 1,
+  "id": "building-plan-studio-architecture",
+  "title": "Building Plan Studio Architecture",
+  "type": "architecture",
+  "preset": "blueprint",
+  "groups": [
+    {
+      "id": "workspace",
+      "label": "Studio Workspace",
+      "role": "frontend"
+    },
+    {
+      "id": "core",
+      "label": "Model & Simulation Core",
+      "role": "backend"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "plan_editor",
+      "label": "2D Plan Editor",
+      "sublabel": "SVG/Canvas drafting",
+      "role": "frontend",
+      "group": "workspace",
+      "summary": "Draws walls, doors, windows, and labeled rooms with snapping.",
+      "rank": 0
+    },
+    {
+      "id": "view_3d",
+      "label": "3D Scene View",
+      "sublabel": "React Three Fiber",
+      "role": "frontend",
+      "group": "workspace",
+      "summary": "Renders the live building model, camera, and atmosphere.",
+      "rank": 1
+    },
+    {
+      "id": "plan_store",
+      "label": "Plan State Store",
+      "sublabel": "Zustand + app state",
+      "role": "database",
+      "group": "core",
+      "summary": "Holds geometry, room data, materials, and environment settings.",
+      "rank": 0
+    },
+    {
+      "id": "env_sim",
+      "label": "Environment Simulator",
+      "sublabel": "Sun, weather, wind",
+      "role": "backend",
+      "group": "core",
+      "summary": "Computes seasonal light, weather effects, and wind indicators.",
+      "rank": 1
+    },
+    {
+      "id": "interior_lib",
+      "label": "Interior Details",
+      "sublabel": "Fixtures & materials",
+      "role": "backend",
+      "group": "core",
+      "summary": "Provides furnishings, finishes, and interior comfort cues.",
+      "rank": 2
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "plan_editor",
+      "to": "plan_store",
+      "label": "update geometry",
+      "kind": "emphasis"
+    },
+    {
+      "id": "e2",
+      "from": "plan_store",
+      "to": "view_3d",
+      "label": "sync model",
+      "kind": "emphasis"
+    },
+    {
+      "id": "e3",
+      "from": "plan_store",
+      "to": "env_sim",
+      "label": "plan context",
+      "kind": "normal"
+    },
+    {
+      "id": "e4",
+      "from": "env_sim",
+      "to": "view_3d",
+      "label": "light & wind",
+      "kind": "emphasis"
+    },
+    {
+      "id": "e5",
+      "from": "interior_lib",
+      "to": "plan_store",
+      "label": "place details",
+      "kind": "normal"
+    },
+    {
+      "id": "e6",
+      "from": "plan_store",
+      "to": "plan_editor",
+      "label": "reflect edits",
+      "kind": "return"
+    }
+  ]
+}

@@ -9,8 +9,10 @@ import {
   inspectProjectFolder,
   nativeFolderPicker,
   resolveOpenFolder,
+  resolveWorkspacePreviewTarget,
   type PreviewProcess,
 } from "./projectFolder";
+import { createSandboxBoundary } from "./sandboxBoundary";
 import { createRunnerRoutes, type RunnerRoutes } from "./server";
 
 const dirs: string[] = [];
@@ -227,5 +229,61 @@ describe("Open folder inspection", () => {
     expect(body).toMatchObject({ preview: { status: "failed" } });
     expect(session.preview.status).toBe("failed");
     session.dispose();
+  });
+
+  it("resolves target workspace app in a monorepo from request text or changed files, ignoring untouched exclusions", () => {
+    const root = scratch("of-mono-");
+    writeFileSync(
+      join(root, "package.json"),
+      JSON.stringify({
+        name: "collab-finder",
+        workspaces: ["apps/*", "packages/*"],
+        scripts: { dev: "pnpm --filter @app/desktop dev" },
+      }),
+    );
+    writeFileSync(join(root, "pnpm-lock.yaml"), "");
+    mkdirSync(join(root, "apps", "desktop"), { recursive: true });
+    mkdirSync(join(root, "apps", "web"), { recursive: true });
+    mkdirSync(join(root, "packages", "core"), { recursive: true });
+    writeFileSync(
+      join(root, "apps", "desktop", "package.json"),
+      JSON.stringify({ name: "@app/desktop", scripts: { dev: "vite" } }),
+    );
+    writeFileSync(
+      join(root, "apps", "web", "package.json"),
+      JSON.stringify({ name: "@app/web", scripts: { dev: "vite" } }),
+    );
+    writeFileSync(join(root, "packages", "core", "package.json"), JSON.stringify({ name: "@app/core" }));
+
+    const boundary = createSandboxBoundary(root, { origin: "test.mono" });
+
+    // Request targets apps/web while explicitly excluding apps/desktop
+    const fromRequest = resolveWorkspacePreviewTarget(boundary, {
+      requestText: "Fix the direction screen (web app, apps/web). Leave apps/desktop and src-tauri untouched.",
+    });
+    expect(fromRequest).toMatchObject({
+      relDir: "apps/web",
+      script: "dev",
+      command: "pnpm --dir apps/web run dev",
+      packageName: "@app/web",
+    });
+
+    // Changed files inside apps/web pick apps/web over root desktop dev script
+    const fromChanged = resolveWorkspacePreviewTarget(boundary, {
+      changedPaths: ["apps/web/src/App.tsx", "packages/core/src/direction.ts"],
+    });
+    expect(fromChanged).toMatchObject({
+      relDir: "apps/web",
+      script: "dev",
+      command: "pnpm --dir apps/web run dev",
+    });
+
+    // No target signal falls back to root dev script
+    const fallback = resolveWorkspacePreviewTarget(boundary, {});
+    expect(fallback).toMatchObject({
+      relDir: "",
+      script: "dev",
+      command: "pnpm run dev",
+    });
   });
 });

@@ -6,14 +6,31 @@ import { OpenFolderButton } from "@/features/folder/OpenFolder";
 import * as C from "@/features/board/catalog";
 import { GemDust } from "@/features/board/Showcase";
 import type { StartScreenFlow } from "@/flows/useStartScreenFlow";
+import { useJourneyState } from "@/lib/journeyClient";
 import { ago } from "@/lib/storage";
 import { TypePickBar } from "@/surfaces/TypePickBar";
 import * as UI from "@/ui";
 
+const MOBILE_STAGE: Record<S.JourneyStage, string> = {
+  idle: "Start",
+  understanding: "Understanding",
+  shaping: "Shaping",
+  designing: "Design",
+  building: "Building",
+  running: "Running",
+  failed: "Stopped",
+};
+
 export function MobileStartScreen({ board, flow }: { board: BoardState; flow: StartScreenFlow }) {
   const latest = flow.latestSession;
+  const { journeys } = useJourneyState();
+  const latestJourney = latest ? journeys[latest.id] : undefined;
   const gem = latest ? (C.TYPE_GEM[latest.type as S.AppType] ?? "pearl") : "pearl";
-  const typeLabel = latest ? (S.TYPE_LABEL[latest.type as S.AppType] ?? latest.type) : "";
+  const typeLabel = latestJourney
+    ? MOBILE_STAGE[latestJourney.stage]
+    : latest
+      ? (S.TYPE_LABEL[latest.type as S.AppType] ?? latest.type)
+      : "";
 
   return (
     <div
@@ -40,8 +57,8 @@ export function MobileStartScreen({ board, flow }: { board: BoardState; flow: St
               <UI.SurfaceCard
                 gem={gem}
                 className="gem-halo"
-                eyebrow={`${latest.done ? "Done" : "In progress"} · ${ago(latest.updatedAt, Date.now())}`}
-                title={latest.title}
+                eyebrow={`${latestJourney ? MOBILE_STAGE[latestJourney.stage] : latest.done ? "Done" : "In progress"} · ${ago(latest.updatedAt, Date.now())}`}
+                title={latestJourney?.title || latest.title}
                 description="Check agent progress, review decisions, and send quick tweaks from your phone."
                 badge={
                   <UI.StatusPill gem={gem} dot>

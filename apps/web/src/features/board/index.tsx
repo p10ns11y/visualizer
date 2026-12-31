@@ -4,6 +4,7 @@ import {
   applyOp,
   applySheet,
   confirmLine,
+  dimensionTravelMachine,
   emptySnapshot,
   needsConfirm,
   parseOp,
@@ -12,6 +13,9 @@ import {
   snapshotFromFolder,
   startPhase,
   type ArchifyLiteSpec,
+  type DimensionAxis,
+  type DimensionBookmark,
+  type DimensionCoordinate,
   type FolderInspection,
   type FolderSource,
   type DataModel,
@@ -20,6 +24,7 @@ import {
   type OpCall,
   type Phase,
   type Snapshot,
+  type ViewLens,
 } from "@p10ns11y/sdk";
 import { HomeIcon, Maximize2Icon, PanelLeftCloseIcon, PanelLeftIcon, PanelRightIcon, TerminalIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from "react";
@@ -38,7 +43,20 @@ import {
 import { useMachineActor } from "@/lib/actor";
 import { adoptedDiskCopyIsStale, resolveAutosaveProjectId } from "@/lib/boardPersistence";
 import { fetchElyxStatus } from "@/lib/elyxClient";
-import { closeFolder, currentFolder, startFolderPreview, stopFolderPreview } from "@/lib/folderClient";
+import { currentFolder, startFolderPreview, stopFolderPreview } from "@/lib/folderClient";
+import {
+  actOnJourney,
+  fetchJourney,
+  focusJourney,
+  getJourneyForProject,
+  listJourneysSnapshot,
+  mutateJourney,
+  openSessionJourney,
+  startFolderJourney,
+  startJourney,
+  stopJourney,
+  useJourneyState,
+} from "@/lib/journeyClient";
 import { folderPreviewMachine } from "@/features/folder/folderPreviewMachine";
 import {
   forgetWorkspaceProject,
@@ -126,11 +144,28 @@ export type BoardState = {
   setDesignFace: (face: "design" | "preview") => void;
   previewPath: string | undefined;
   openFolderProject: (inspection: FolderInspection) => void;
+  bindProjectForJourney?: (snapshot: Snapshot) => string;
   refreshFolder: (inspection: FolderInspection) => void;
   setFolderDesign: (patch: Partial<FolderSource>) => void;
   folderLive: boolean;
   folderPreview: FolderPreviewView;
   storePhase: "loading" | "ready" | "saving" | "unsaved" | "offline";
+  dimensionLens: ViewLens;
+  dimensionCoordinate: DimensionCoordinate;
+  dimensionAxes: DimensionAxis[];
+  dimensionBookmarks: DimensionBookmark[];
+  dimensionCanBack: boolean;
+  dimensionCanForward: boolean;
+  dimensionFocusUnknowns: boolean;
+  moveDimension: (axisId: string, value: string) => void;
+  toggleDimensionLens: () => void;
+  setDimensionLens: (lens: ViewLens) => void;
+  addCustomDimensionAxis: (axis: DimensionAxis) => void;
+  bookmarkDimension: (label: string) => void;
+  jumpDimensionBookmark: (id: string) => void;
+  jumpDimensionBack: () => void;
+  jumpDimensionForward: () => void;
+  toggleDimensionUnknowns: () => void;
 };
 
 export type FolderPreviewView = {
@@ -167,6 +202,7 @@ const PILL =
 
 export function useBoardSlice() {
   const [boot] = useState(loadBootState);
+  const journeySnap = useJourneyState();
   const [state, setState] = useState<Snapshot>(() => withExampleKey(boot.state));
   const [status, setStatus] = useState("");
   const [undo, setUndo] = useState<Snapshot | null>(null);
@@ -250,6 +286,7 @@ export function useBoardSlice() {
   const diagramActor = useMachineActor(diagramCanvasMachine);
   const designFaceActor = useMachineActor(designFaceMachine);
   const previewActor = useMachineActor(folderPreviewMachine);
+  const dimensionActor = useMachineActor(dimensionTravelMachine);
   const [folderLive, setFolderLive] = useState(false);
   const folderLiveRef = useRef(folderLive);
   folderLiveRef.current = folderLive;
@@ -285,6 +322,44 @@ export function useBoardSlice() {
     const sub = previewActor.current.subscribe(() => setUiTick((n) => n + 1));
     return () => sub.unsubscribe();
   }, [previewActor]);
+  useEffect(() => {
+    const sub = dimensionActor.current.subscribe(() => setUiTick((n) => n + 1));
+    return () => sub.unsubscribe();
+  }, [dimensionActor]);
+  const journeyHydratedRef = useRef<string | null>(null);
+  const hydratedSavedProjectRef = useRef(Boolean(boot.projectId));
+  useEffect(() => {
+    void fetchJourney();
+  }, []);
+  useEffect(() => {
+    if (!state.type || state.exampleKey || !projectId) {
+      journeyHydratedRef.current = null;
+      return;
+    }
+    const existing = getJourneyForProject(projectId);
+    if (existing) {
+      journeyHydratedRef.current = projectId;
+      return;
+    }
+    if (journeyHydratedRef.current === projectId) return;
+    journeyHydratedRef.current = projectId;
+    let cancelled = false;
+    void fetchJourney(projectId).then((found) => {
+      if (cancelled) return;
+      if (found && (!found.projectId || found.projectId === projectId)) {
+        if (found.stage === "running" && found.app.status !== "running") {
+          void focusJourney(projectId);
+        }
+        return;
+      }
+      if (hydratedSavedProjectRef.current || stateRef.current.folder) {
+        void openSessionJourney(projectId, stateRef.current);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [state.type, state.exampleKey, projectId]);
   useEffect(() => {
     if (diagramActor.current.getSnapshot().context.sheet !== state.activeSheet) {
       diagramActor.current.send({ type: "SELECT_SHEET", sheet: state.activeSheet });
@@ -419,6 +494,11 @@ export function useBoardSlice() {
     noteLocalEdit();
     setDiagramSpecs((cur) => ({ ...cur, [sheet]: spec }));
     setState((snap) => ({ ...snap, diagramSpecs: { ...snap.diagramSpecs, [sheet]: spec } }));
+    const activePid = projectIdRef.current;
+    const currentJourney = getJourneyForProject(activePid);
+    if (sheet === "system" && currentJourney && JSON.stringify(currentJourney.architecture) !== JSON.stringify(spec)) {
+      void mutateJourney({ architecture: spec, ...(activePid ? { projectId: activePid } : {}) });
+    }
   };
   const selectSheet = (sheet: string) => {
     diagramActor.current.send({ type: "SELECT_SHEET", sheet });
@@ -567,6 +647,59 @@ export function useBoardSlice() {
           designFaceActor.current.send({ type: "SHOW_DESIGN" });
           setStatus(`Browser agent: Rendered Elyx ${file}${ref ? ` (#${ref})` : ""}.`);
         },
+        travelDimension: ({ axisId, value, lens }) => {
+          if (axisId && value) dimensionActor.current.send({ type: "MOVE_AXIS", axisId, value });
+          if (lens) dimensionActor.current.send({ type: "SET_LENS", lens });
+          const snap = dimensionActor.current.getSnapshot();
+          return {
+            coordinate: snap.context.coordinate,
+            lens: snap.matches("skeletal") ? "skeletal" : "solid",
+          };
+        },
+        readJourney: (pid) => getJourneyForProject(pid ?? projectIdRef.current),
+        listJourneys: () => listJourneysSnapshot(),
+        startJourney: async (input) => {
+          if (input.folderPath) {
+            const targetPid = input.projectId ?? crypto.randomUUID();
+            journeyHydratedRef.current = targetPid;
+            const started = await startFolderJourney({ folderPath: input.folderPath, projectId: targetPid });
+            if (started) {
+              const folderSnap: Snapshot = {
+                ...emptySnapshot(),
+                type: "webApp",
+                text: started.prompt,
+                activeSheet: "app",
+                ...(started.architecture ? { diagramSpecs: { system: started.architecture } } : {}),
+              };
+              bindProjectWithId(targetPid, folderSnap);
+            }
+            return started;
+          }
+          const clean = (input.prompt ?? "").replace(/\s+/g, " ").trim();
+          if (!clean) return null;
+          const before = stateRef.current;
+          const prompted = applyOp(before, { name: "prompt", input: { text: clean } }, "agent");
+          const nextSnap: Snapshot = {
+            ...prompted.state,
+            type: prompted.state.type ?? "webApp",
+            activeSheet: "app",
+          };
+          const pid = input.projectId ? bindProjectWithId(input.projectId, nextSnap) : bindProjectForJourney(nextSnap);
+          const started = await startJourney(clean, { projectId: pid });
+          if (started?.architecture) setDiagramSpec("system", started.architecture);
+          return started;
+        },
+        actJourney: async (input) => {
+          const targetPid = input.projectId ?? projectIdRef.current;
+          const updated = await actOnJourney({ ...input, ...(targetPid ? { projectId: targetPid } : {}) });
+          if (input.action === "focus" && targetPid) {
+            const proj = projectsRef.current.find((item) => item.id === targetPid);
+            if (proj) openProject(proj);
+          }
+          if (updated?.architecture) setDiagramSpec("system", updated.architecture);
+          if (input.action === "stop" && (!targetPid || targetPid === projectIdRef.current)) resetBoard();
+          return updated;
+        },
       }),
     [],
   );
@@ -620,6 +753,7 @@ export function useBoardSlice() {
           return;
         }
         if (disk.currentId) {
+          hydratedSavedProjectRef.current = true;
           sessionActor.current.send({ type: "BIND_PROJECT", projectId: disk.currentId });
           setProjectId(disk.currentId);
         }
@@ -842,12 +976,6 @@ export function useBoardSlice() {
       setElyxStatus(next);
     });
   };
-  const releaseFolder = () => {
-    if (!stateRef.current.folder) return;
-    previewActor.current.send({ type: "RESET" });
-    setFolderLive(false);
-    void closeFolder().then(refreshElyxStatus);
-  };
   const resetBoard = () => {
     noteLocalEdit();
     diskEpoch.current += 1;
@@ -860,31 +988,64 @@ export function useBoardSlice() {
     if (askActor.current.getSnapshot().matches("asking")) askActor.current.send({ type: "ABORT" });
     uiActor.current.send({ type: "RESET" });
     diagramActor.current.send({ type: "RESET" });
+    hydratedSavedProjectRef.current = false;
     setProjectId(undefined);
     setState(emptySnapshot());
     elyxChosenRef.current = false;
     setElyxFile("");
     designFaceActor.current.send({ type: "RESET" });
+    dimensionActor.current.send({ type: "RESET" });
     saveCurrentId(undefined);
     saveSessionRev(0);
     knownUpdatedAt.current = 0;
   };
   const leaveProject = () => {
-    releaseFolder();
+    // Journeys live in the runner and survive leaving to Start, returning, reloading, and switching projects.
     resetBoard();
     void runSessionWrite(() => saveWorkspaceSession(null, emptySnapshot()));
   };
+  const bindProjectWithId = (id: string, nextSnap: Snapshot): string => {
+    const updatedAt = Date.now();
+    journeyHydratedRef.current = id;
+    hydratedSavedProjectRef.current = true;
+    noteLocalEdit();
+    sessionActor.current.send({ type: "BIND_PROJECT", projectId: id });
+    setProjectId(id);
+    projectIdRef.current = id;
+    saveCurrentId(id);
+    stateRef.current = nextSnap;
+    setState(nextSnap);
+    setDiagramSpecs(nextSnap.diagramSpecs ?? {});
+    const label = TYPE_LABEL[nextSnap.type as keyof typeof TYPE_LABEL] ?? "App";
+    const title = nextSnap.folder?.name || titleOf(nextSnap, label);
+    const nextList = upsertProject(projectsRef.current, id, nextSnap, title, updatedAt);
+    projectsRef.current = nextList;
+    setProjects(nextList);
+    saveProjects(localStorage, nextList);
+    saveSessionRev(updatedAt);
+    knownUpdatedAt.current = updatedAt;
+    try {
+      sessionStorage.setItem(SESSION_KEY, JSON.stringify(nextSnap));
+    } catch {
+      // ignore storage quota errors
+    }
+    return id;
+  };
+  const bindProjectForJourney = (nextSnap: Snapshot): string => bindProjectWithId(crypto.randomUUID(), nextSnap);
   const openFolderProject = (inspection: FolderInspection) => {
     previewActor.current.send({ type: "RESET" });
     resetBoard();
     const next = snapshotFromFolder(inspection);
-    noteLocalEdit();
-    stateRef.current = next;
-    setState(next);
-    setDiagramSpecs(next.diagramSpecs ?? {});
+    const id = bindProjectForJourney(next);
     setFolderLive(true);
-    setStatus(`Opened ${inspection.name}.`);
+    setStatus(`Connecting to SI and reading ${inspection.name}…`);
     refreshElyxStatus();
+    void startFolderJourney({ projectId: id, useOpenFolder: true }).then((started) => {
+      if (started) {
+        if (started.architecture) setDiagramSpec("system", started.architecture);
+        setStatus(started.statusLine);
+      }
+    });
   };
   const refreshFolder = (inspection: FolderInspection) => {
     noteLocalEdit();
@@ -923,20 +1084,37 @@ export function useBoardSlice() {
   };
   const openProject = (p: Project) => {
     noteLocalEdit();
-    if (p.id !== projectIdRef.current) releaseFolder();
     diskEpoch.current += 1;
     setUndo(null);
     setStatus("");
     setHtmlBlobs({});
+    journeyHydratedRef.current = p.id;
+    hydratedSavedProjectRef.current = true;
     sessionActor.current.send({ type: "BIND_PROJECT", projectId: p.id });
     diagramActor.current.send({ type: "SELECT_SHEET", sheet: p.snapshot.activeSheet });
     setProjectId(p.id);
+    projectIdRef.current = p.id;
     knownUpdatedAt.current = p.updatedAt;
     saveSessionRev(p.updatedAt);
     const restored = withExampleKey(p.snapshot);
+    stateRef.current = restored;
     setState(restored);
     setDiagramSpecs(restored.diagramSpecs ?? {});
     designFaceActor.current.send({ type: "RESET" });
+    if (!restored.exampleKey) {
+      const existing = getJourneyForProject(p.id);
+      if (existing) {
+        void focusJourney(p.id);
+      } else {
+        void fetchJourney(p.id).then((found) => {
+          if (found && (!found.projectId || found.projectId === p.id)) {
+            void focusJourney(p.id);
+          } else {
+            void openSessionJourney(p.id, restored);
+          }
+        });
+      }
+    }
   };
   const forgetProject = (p: Project) => {
     forgotten.current.add(p.id);
@@ -944,9 +1122,19 @@ export function useBoardSlice() {
     const next = removeProject(projects, p.id);
     setProjects(next);
     saveProjects(localStorage, next);
+    void stopJourney(p.id);
     void runStoreWrite(storeActor.current, () => forgetWorkspaceProject(p.id));
     if (projectIdRef.current === p.id) leaveProject();
   };
+  const dimSnap = dimensionActor.current.getSnapshot();
+  const dimensionLens: ViewLens = dimSnap.matches("skeletal") ? "skeletal" : "solid";
+  const dimensionCoordinate = dimSnap.context.coordinate;
+  const dimensionAxes = dimSnap.context.axes;
+  const dimensionBookmarks = dimSnap.context.bookmarks;
+  const dimensionCanBack = dimSnap.context.historyIndex > 0;
+  const dimensionCanForward = dimSnap.context.historyIndex < dimSnap.context.history.length - 1;
+  const dimensionFocusUnknowns = dimSnap.context.focusUnknowns;
+
   const board: BoardState = {
     state: persisted,
     setState: editState,
@@ -1004,12 +1192,40 @@ export function useBoardSlice() {
     },
     previewPath: (folderPreview.status === "running" && folderPreview.url) || examplePreviewPath(state),
     openFolderProject,
+    bindProjectForJourney,
     refreshFolder,
     setFolderDesign,
     folderLive,
     folderPreview,
     storePhase,
+    dimensionLens,
+    dimensionCoordinate,
+    dimensionAxes,
+    dimensionBookmarks,
+    dimensionCanBack,
+    dimensionCanForward,
+    dimensionFocusUnknowns,
+    moveDimension: (axisId, value) => dimensionActor.current.send({ type: "MOVE_AXIS", axisId, value }),
+    toggleDimensionLens: () => dimensionActor.current.send({ type: "TOGGLE_LENS" }),
+    setDimensionLens: (lens) => dimensionActor.current.send({ type: "SET_LENS", lens }),
+    addCustomDimensionAxis: (axis) => dimensionActor.current.send({ type: "ADD_AXIS", axis }),
+    bookmarkDimension: (label) =>
+      dimensionActor.current.send({ type: "BOOKMARK", label, sheet: stateRef.current.activeSheet }),
+    jumpDimensionBookmark: (id) => dimensionActor.current.send({ type: "JUMP_BOOKMARK", id }),
+    jumpDimensionBack: () => dimensionActor.current.send({ type: "JUMP_BACK" }),
+    jumpDimensionForward: () => dimensionActor.current.send({ type: "JUMP_FORWARD" }),
+    toggleDimensionUnknowns: () => dimensionActor.current.send({ type: "TOGGLE_FOCUS_UNKNOWNS" }),
   };
+
+  const activeJourney =
+    !state.exampleKey && state.type
+      ? ((projectId ? journeySnap.journeys[projectId] : undefined) ??
+        (journeySnap.journey &&
+        (!projectId || !journeySnap.journey.projectId || journeySnap.journey.projectId === projectId)
+          ? journeySnap.journey
+          : null))
+      : null;
+  const inActiveJourney = Boolean(activeJourney);
 
   const feature: FeatureDef = {
     id: "board",
@@ -1017,6 +1233,21 @@ export function useBoardSlice() {
     matches: () => true,
     headerStart: (ctx) => {
       if (!state.type || zen) return null;
+      if (inActiveJourney) {
+        return (
+          <Button
+            variant="ghost"
+            size="sm"
+            className="h-8 gap-1.5 rounded-full border border-border/80 bg-card/85 px-3 text-xs text-foreground shadow-xs transition-colors hover:bg-muted"
+            aria-label="Back to the start"
+            title="Start page"
+            onClick={leaveProject}
+          >
+            <HomeIcon className="size-3.5 text-muted-foreground" />
+            <span>Home</span>
+          </Button>
+        );
+      }
       const uiState = state.flow === "composing" ? startPhase(state) : state.flow;
       const last = state.log.at(-1)?.event;
       const mobile = ctx.role === "mobile";
@@ -1060,7 +1291,7 @@ export function useBoardSlice() {
       );
     },
     headerCenter: (ctx) => {
-      if (!state.type || zen || ctx.role === "mobile") return null;
+      if (!state.type || zen || ctx.role === "mobile" || inActiveJourney) return null;
       return (
         <div className="flex items-center gap-1.5">
           <Button
@@ -1090,7 +1321,7 @@ export function useBoardSlice() {
       );
     },
     headerEnd: (ctx) => {
-      if (!state.type || zen || ctx.role === "mobile") return null;
+      if (!state.type || zen || ctx.role === "mobile" || inActiveJourney) return null;
       return (
         <div className="flex items-center gap-1.5">
           <Button

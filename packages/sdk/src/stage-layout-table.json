@@ -16,7 +16,7 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 752,
           "w": 1256,
           "h": 36
         },
@@ -26,9 +26,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 344,
-          "y": 60,
+          "y": 12,
           "w": 592,
-          "h": 660
+          "h": 606
         },
         {
           "id": "prompt",
@@ -36,9 +36,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 732,
+          "y": 630,
           "w": 1256,
-          "h": 56
+          "h": 110
         },
         {
           "id": "review",
@@ -46,9 +46,9 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 320,
-          "h": 660
+          "h": 606
         }
       ]
     },
@@ -64,7 +64,7 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 752,
           "w": 1256,
           "h": 36
         },
@@ -74,9 +74,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 344,
-          "y": 60,
+          "y": 12,
           "w": 592,
-          "h": 660
+          "h": 606
         },
         {
           "id": "prompt",
@@ -84,9 +84,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 732,
+          "y": 630,
           "w": 1256,
-          "h": 56
+          "h": 110
         },
         {
           "id": "review",
@@ -94,9 +94,9 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 320,
-          "h": 660
+          "h": 606
         }
       ]
     },
@@ -112,7 +112,7 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 752,
           "w": 1256,
           "h": 36
         },
@@ -122,9 +122,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 344,
-          "y": 60,
+          "y": 12,
           "w": 592,
-          "h": 660
+          "h": 606
         },
         {
           "id": "prompt",
@@ -132,9 +132,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 732,
+          "y": 630,
           "w": 1256,
-          "h": 56
+          "h": 110
         },
         {
           "id": "handoff",
@@ -142,9 +142,9 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 320,
-          "h": 660
+          "h": 606
         }
       ]
     },
@@ -160,7 +160,7 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 720,
           "w": 1000,
           "h": 36
         },
@@ -170,9 +170,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 344,
-          "y": 60,
+          "y": 12,
           "w": 336,
-          "h": 628
+          "h": 574
         },
         {
           "id": "prompt",
@@ -180,9 +180,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 700,
+          "y": 598,
           "w": 1000,
-          "h": 56
+          "h": 110
         },
         {
           "id": "review",
@@ -190,9 +190,9 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 320,
-          "h": 628
+          "h": 574
         }
       ]
     },
@@ -208,7 +208,7 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 720,
           "w": 1000,
           "h": 36
         },
@@ -218,9 +218,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 344,
-          "y": 60,
+          "y": 12,
           "w": 336,
-          "h": 628
+          "h": 574
         },
         {
           "id": "prompt",
@@ -228,9 +228,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 700,
+          "y": 598,
           "w": 1000,
-          "h": 56
+          "h": 110
         },
         {
           "id": "review",
@@ -238,9 +238,9 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 320,
-          "h": 628
+          "h": 574
         }
       ]
     },
@@ -256,7 +256,7 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 720,
           "w": 1000,
           "h": 36
         },
@@ -266,9 +266,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 344,
-          "y": 60,
+          "y": 12,
           "w": 336,
-          "h": 628
+          "h": 574
         },
         {
           "id": "prompt",
@@ -276,9 +276,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 700,
+          "y": 598,
           "w": 1000,
-          "h": 56
+          "h": 110
         },
         {
           "id": "handoff",
@@ -286,9 +286,9 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 320,
-          "h": 628
+          "h": 574
         }
       ]
     },
@@ -304,9 +304,9 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 788,
           "w": 366,
-          "h": 36
+          "h": 44
         },
         {
           "id": "canvas",
@@ -314,9 +314,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 366,
-          "h": 432
+          "h": 370
         },
         {
           "id": "prompt",
@@ -324,9 +324,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 776,
+          "y": 666,
           "w": 366,
-          "h": 56
+          "h": 110
         },
         {
           "id": "review",
@@ -334,7 +334,7 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 504,
+          "y": 394,
           "w": 366,
           "h": 260
         }
@@ -352,9 +352,9 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 788,
           "w": 366,
-          "h": 36
+          "h": 44
         },
         {
           "id": "canvas",
@@ -362,9 +362,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 366,
-          "h": 432
+          "h": 370
         },
         {
           "id": "prompt",
@@ -372,9 +372,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 776,
+          "y": 666,
           "w": 366,
-          "h": 56
+          "h": 110
         },
         {
           "id": "review",
@@ -382,7 +382,7 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 504,
+          "y": 394,
           "w": 366,
           "h": 260
         }
@@ -400,9 +400,9 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 788,
           "w": 366,
-          "h": 36
+          "h": 44
         },
         {
           "id": "canvas",
@@ -410,9 +410,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 366,
-          "h": 432
+          "h": 370
         },
         {
           "id": "prompt",
@@ -420,9 +420,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 776,
+          "y": 666,
           "w": 366,
-          "h": 56
+          "h": 110
         },
         {
           "id": "handoff",
@@ -430,7 +430,7 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 504,
+          "y": 394,
           "w": 366,
           "h": 260
         }
@@ -448,9 +448,9 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 744,
           "w": 336,
-          "h": 36
+          "h": 44
         },
         {
           "id": "canvas",
@@ -458,9 +458,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 336,
-          "h": 388
+          "h": 335
         },
         {
           "id": "prompt",
@@ -468,9 +468,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 732,
+          "y": 622,
           "w": 336,
-          "h": 56
+          "h": 110
         },
         {
           "id": "review",
@@ -478,9 +478,9 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 460,
+          "y": 359,
           "w": 336,
-          "h": 260
+          "h": 251
         }
       ]
     },
@@ -496,9 +496,9 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 744,
           "w": 336,
-          "h": 36
+          "h": 44
         },
         {
           "id": "canvas",
@@ -506,9 +506,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 336,
-          "h": 388
+          "h": 335
         },
         {
           "id": "prompt",
@@ -516,9 +516,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 732,
+          "y": 622,
           "w": 336,
-          "h": 56
+          "h": 110
         },
         {
           "id": "review",
@@ -526,9 +526,9 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 460,
+          "y": 359,
           "w": 336,
-          "h": 260
+          "h": 251
         }
       ]
     },
@@ -544,9 +544,9 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 744,
           "w": 336,
-          "h": 36
+          "h": 44
         },
         {
           "id": "canvas",
@@ -554,9 +554,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 336,
-          "h": 388
+          "h": 335
         },
         {
           "id": "prompt",
@@ -564,9 +564,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 732,
+          "y": 622,
           "w": 336,
-          "h": 56
+          "h": 110
         },
         {
           "id": "handoff",
@@ -574,9 +574,9 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 460,
+          "y": 359,
           "w": 336,
-          "h": 260
+          "h": 251
         }
       ]
     },
@@ -592,9 +592,9 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 512,
           "w": 296,
-          "h": 36
+          "h": 44
         },
         {
           "id": "canvas",
@@ -602,9 +602,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 296,
-          "h": 176
+          "h": 134
         },
         {
           "id": "prompt",
@@ -612,9 +612,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 500,
+          "y": 390,
           "w": 296,
-          "h": 56
+          "h": 110
         },
         {
           "id": "review",
@@ -622,9 +622,9 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 248,
+          "y": 158,
           "w": 296,
-          "h": 240
+          "h": 220
         }
       ]
     },
@@ -640,9 +640,9 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 512,
           "w": 296,
-          "h": 36
+          "h": 44
         },
         {
           "id": "canvas",
@@ -650,9 +650,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 296,
-          "h": 176
+          "h": 134
         },
         {
           "id": "prompt",
@@ -660,9 +660,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 500,
+          "y": 390,
           "w": 296,
-          "h": 56
+          "h": 110
         },
         {
           "id": "review",
@@ -670,9 +670,9 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 248,
+          "y": 158,
           "w": 296,
-          "h": 240
+          "h": 220
         }
       ]
     },
@@ -688,9 +688,9 @@
           "sizeClass": "bar",
           "kind": "static",
           "x": 12,
-          "y": 12,
+          "y": 512,
           "w": 296,
-          "h": 36
+          "h": 44
         },
         {
           "id": "canvas",
@@ -698,9 +698,9 @@
           "sizeClass": "canvas",
           "kind": "static",
           "x": 12,
-          "y": 60,
+          "y": 12,
           "w": 296,
-          "h": 176
+          "h": 134
         },
         {
           "id": "prompt",
@@ -708,9 +708,9 @@
           "sizeClass": "dock",
           "kind": "static",
           "x": 12,
-          "y": 500,
+          "y": 390,
           "w": 296,
-          "h": 56
+          "h": 110
         },
         {
           "id": "handoff",
@@ -718,9 +718,9 @@
           "sizeClass": "panel",
           "kind": "dynamic",
           "x": 12,
-          "y": 248,
+          "y": 158,
           "w": 296,
-          "h": 240
+          "h": 220
         }
       ]
     }

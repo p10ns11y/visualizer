@@ -424,6 +424,7 @@ export type ArchifyLiteCanvasProps = {
   onProjectToExcalidraw?: (items: SheetItem[]) => void;
   onStatus?: (message: string) => void;
   readOnly?: boolean;
+  compact?: boolean;
 };
 
 export function ArchifyLiteCanvas({
@@ -441,6 +442,7 @@ export function ArchifyLiteCanvas({
   onProjectToExcalidraw,
   onStatus,
   readOnly = false,
+  compact = false,
 }: ArchifyLiteCanvasProps) {
   const activeSpec = useMemo(() => spec ?? proposeDiagramFromPrompt(prompt, appType), [spec, prompt, appType]);
   const layout = useMemo(() => layoutArchifyLite(activeSpec), [activeSpec]);
@@ -482,7 +484,8 @@ export function ArchifyLiteCanvas({
   const routeFrom = snap.matches("routePicking") || snap.matches("routeActive") ? snap.context.routeFrom : null;
   const routeTo = snap.matches("routeActive") ? snap.context.routeTo : null;
 
-  const [activePreset, setActivePreset] = useState<CanvasPreset>(() => loadPreset());
+  const [storedPreset, setStoredPreset] = useState<CanvasPreset>(() => loadPreset());
+  const activePreset: CanvasPreset = compact && activeSpec.preset ? activeSpec.preset : storedPreset;
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -529,7 +532,7 @@ export function ArchifyLiteCanvas({
 
   const selectPreset = useCallback(
     (next: CanvasPreset) => {
-      setActivePreset(next);
+      setStoredPreset(next);
       savePreset(next);
       actor.send({ type: "CLOSE_PRESET_MENU" });
     },
@@ -537,7 +540,7 @@ export function ArchifyLiteCanvas({
   );
 
   const cyclePreset = useCallback(() => {
-    setActivePreset((prev) => {
+    setStoredPreset((prev) => {
       const idx = CANVAS_PRESETS.findIndex((p) => p.value === prev);
       const next = CANVAS_PRESETS[(idx + 1) % CANVAS_PRESETS.length]?.value ?? "editorial";
       savePreset(next);
@@ -798,7 +801,7 @@ export function ArchifyLiteCanvas({
     >
       {/* Top floating HUD: Semantic Lens legend (left) | zoom + Export popover (right) */}
       <div className="pointer-events-none absolute top-3 right-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2 max-sm:top-2 max-sm:right-2 max-sm:left-2">
-        {presentRoles.length > 1 && !htmlBlob ? (
+        {presentRoles.length > 1 && !htmlBlob && !compact ? (
           <div
             role="group"
             aria-label="Semantic role filter"
@@ -1001,7 +1004,7 @@ export function ArchifyLiteCanvas({
       </div>
 
       {/* Bottom floating HUD: depth + zoom% + Still|Live + Visual Identity + budget (left) | View|Edit separate container (right) */}
-      {!htmlBlob ? (
+      {!htmlBlob && !compact ? (
         <div className="pointer-events-none absolute right-3 bottom-3 left-3 z-20 flex flex-wrap items-center justify-between gap-2 max-sm:right-2 max-sm:bottom-2 max-sm:left-2">
           <div
             className="pointer-events-auto flex max-w-full flex-wrap items-center gap-1.5 rounded-xl border px-2 py-1 shadow-soft backdrop-blur max-sm:p-1"

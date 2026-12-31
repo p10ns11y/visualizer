@@ -1,6 +1,15 @@
 import * as S from "@p10ns11y/sdk";
-import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  FileTextIcon,
+  MicIcon,
+  Minimize2Icon,
+  PanelRightIcon,
+  PenToolIcon,
+  PlusIcon,
+  TerminalIcon,
+  XIcon,
+} from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { DesignChoice, FigmaLinked } from "@/features/folder/DesignChoice";
 import { FolderBar, useFolderRescan } from "@/features/folder/FolderBar";
@@ -8,6 +17,7 @@ import { FolderPreview } from "@/features/folder/FolderPreview";
 import { OpenFolderButton } from "@/features/folder/OpenFolder";
 import { DraftFrame } from "@/features/runner/DraftFrame";
 import { listDrafts, setCanvasDraftOwner, subscribeDrafts } from "@/lib/draftSurfaces";
+import { useJourneyState } from "@/lib/journeyClient";
 import { downloadText, useMedia } from "@/lib/media";
 import { onAgentReveal, revealAgent } from "@/lib/runner-link";
 import { stageHandoff } from "@/features/runner/stagedHandoff";
@@ -18,10 +28,12 @@ import { DesktopStartScreen, MobileStartScreen } from "@/surfaces";
 import * as UI from "@/ui";
 import { AppPreview } from "./AppPreview";
 import { ArchifyLiteCanvas } from "./ArchifyLiteCanvas";
+import { BoardCommandMenu } from "./BoardCommandMenu";
 import { BoardDock } from "./BoardDock";
 import { CanvasPane } from "./CanvasPane";
 import * as C from "./catalog";
 import { ElyxCanvas } from "./ElyxCanvas";
+import { JourneySurface } from "./JourneyViews";
 import { ProjectsSidebar } from "./ProjectsSidebar";
 import type { BoardState } from "./index";
 import { QuestionsSidebar } from "./QuestionsSidebar";
@@ -33,6 +45,32 @@ const pruneFiles = (s: S.Snapshot): S.Snapshot => {
 };
 const SHEET_NAMES: Record<string, string> = { app: "Design", system: "System", connections: "Connections" };
 
+type ViewportSize = { width: number; height: number };
+let viewportSnapshot: ViewportSize =
+  typeof window === "undefined"
+    ? { width: 1280, height: 800 }
+    : { width: window.innerWidth, height: window.innerHeight };
+
+function subscribeViewport(onChange: () => void): () => void {
+  const read = () => {
+    const nextW = window.innerWidth;
+    const nextH = window.innerHeight;
+    if (viewportSnapshot.width === nextW && viewportSnapshot.height === nextH) return;
+    viewportSnapshot = { width: nextW, height: nextH };
+    onChange();
+  };
+  window.addEventListener("resize", read);
+  return () => window.removeEventListener("resize", read);
+}
+
+function useViewportSize(): ViewportSize {
+  return useSyncExternalStore(
+    subscribeViewport,
+    () => viewportSnapshot,
+    () => viewportSnapshot,
+  );
+}
+
 export function BoardView({
   board,
   shell,
@@ -42,6 +80,31 @@ export function BoardView({
 }) {
   const { state, setState, commit, panel, agentFull, setAgentFull, zen, zenListening } = board;
   const startFlow = useStartScreenFlow(board, shell.role);
+  const journeySnap = useJourneyState();
+  // One consistent staged journey for new prompts, opened folders, and saved older sessions (worked examples stay on the example board).
+  const journey =
+    !state.exampleKey && state.type
+      ? ((board.projectId ? journeySnap.journeys[board.projectId] : undefined) ??
+        (journeySnap.journey &&
+        (!board.projectId || !journeySnap.journey.projectId || journeySnap.journey.projectId === board.projectId)
+          ? journeySnap.journey
+          : null))
+      : null;
+  const journeySurface = journey
+    ? (journeySnap.surfaces[`journey-${journey.id}`] ??
+      (journeySnap.surface?.surfaceId === `journey-${journey.id}` ? journeySnap.surface : null))
+    : null;
+  const viewport = useViewportSize();
+  const stagePlan = useMemo(() => S.mountPlan(state.flow, viewport.width), [state.flow, viewport.width]);
+  const stageDrawerStyle = useMemo<CSSProperties>(() => {
+    const slot = stagePlan.dynamic[0];
+    if (!slot) return {};
+    const box = S.reserveBox(slot, stagePlan, viewport);
+    return {
+      "--stage-drawer-w": `${Math.max(280, Math.min(460, box.width))}px`,
+      "--stage-drawer-max-h": `${Math.max(180, box.height)}px`,
+    } as CSSProperties;
+  }, [stagePlan, viewport]);
   const narrow = useMedia("(max-width: 720px)");
   const [mobileTab, setMobileTab] = useState<"agent" | "questions" | "preview" | "notes">(() =>
     board.designFace === "preview" && Boolean(board.previewPath) ? "preview" : "agent",
@@ -82,8 +145,8 @@ export function BoardView({
     setCanvasPalette((cur) => (cur[0] === nextInk && cur[1] === nextPaper ? cur : [nextInk, nextPaper]));
   }, [shell.appearance]);
 
-  const previewPath = board.previewPath;
-  // An opened folder's own dev server frames in FolderPreview on its loopback origin, never as an example tier.
+  const previewPath = (journey && journey.app.status === "running" && journey.app.url) || board.previewPath;
+  // An opened folder's own dev server frames in FolderPreview on its own loopback origin, never as an example tier.
   const folderPreviewUrl = previewPath && S.isLoopbackPreviewUrl(previewPath) ? previewPath : undefined;
   const examplePath = folderPreviewUrl ? undefined : previewPath;
   const previewSources = useMemo<readonly S.PreviewSource[]>(() => {
@@ -124,6 +187,23 @@ export function BoardView({
     );
   }
 
+  // Active real-SI journey: one calm, stage-adaptive continuous surface on every screen size (1280 & 390 px).
+  if (journey && !zen) {
+    return (
+      <>
+        <JourneySurface
+          board={board}
+          journey={journey}
+          surface={journeySurface}
+          revisionTick={journeySnap.revisionTick}
+          role={shell.role}
+          appearance={shell.appearance}
+        />
+        <BoardCommandMenu board={board} />
+      </>
+    );
+  }
+
   const isMobileCompanion = shell.role === "mobile";
   const handoffExtras = {
     system: board.diagramSpecs.system,
@@ -148,8 +228,12 @@ export function BoardView({
     return (
       <>
         <div
-          className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden"
+          className={cn(
+            "flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden",
+            viewport.width >= 768 && "mx-auto w-full max-w-[420px]",
+          )}
           data-surface-profile="mobile-companion"
+          data-role-surface="mobile"
           data-slot="primary-content"
         >
           <nav
@@ -332,6 +416,7 @@ export function BoardView({
           </div>
         </div>
         <BoardDock board={board} studio={false} onAdvance={startFlow.advanceIdea} />
+        <BoardCommandMenu board={board} />
       </>
     );
   }
@@ -365,10 +450,27 @@ export function BoardView({
       <div
         className={cn(
           "relative flex min-h-0 flex-1 flex-col overflow-hidden",
+          shell.role === "tablet" && !zen && "gap-1.5",
           zen && "fixed inset-0 z-50 bg-background",
         )}
+        style={stageDrawerStyle}
+        data-stage-layout-viewport={stagePlan.viewport}
+        data-stage-layout-fallback={stagePlan.fallback ? "true" : "false"}
+        data-role-surface={shell.role}
         data-zen={zen ? "true" : undefined}
       >
+        {shell.role === "tablet" && !zen ? (
+          <div
+            data-role-bar="tablet"
+            data-gem="aquamarine"
+            className="flex shrink-0 items-center justify-between gap-2 rounded-xl border border-gem/45 bg-gem-wash/45 px-3 py-1 text-xs text-foreground"
+          >
+            <span className="flex min-w-0 items-center gap-1.5 truncate font-medium">
+              <PenToolIcon className="size-3.5 shrink-0 text-gem" aria-hidden="true" />
+              <span className="truncate">Tablet pen-first mode · 44 px off-pen targets</span>
+            </span>
+          </div>
+        ) : null}
         <section
           data-slot="primary-content"
           className={cn(
@@ -593,6 +695,17 @@ export function BoardView({
               title={caption}
               aria-description={caption}
             >
+              {state.text.trim() ? (
+                <div
+                  data-slot="pinned-prompt"
+                  data-gem="topaz"
+                  title={state.text}
+                  className="mr-auto hidden max-w-56 items-center gap-1.5 rounded-full border border-gem/35 bg-gem-wash/40 px-2.5 py-0.5 text-xs text-foreground xl:inline-flex"
+                >
+                  <span className="size-1.5 shrink-0 rounded-full bg-gem" aria-hidden="true" />
+                  <span className="truncate">{state.text}</span>
+                </div>
+              ) : null}
               <div className="flex min-w-0 flex-wrap items-center gap-1">
                 {sheets.map((sheet) => {
                   const freehandEntry = state.freehand.find((i) => i.id === sheet);
@@ -605,7 +718,10 @@ export function BoardView({
                         <UI.Button
                           variant="ghost"
                           size="sm"
-                          className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
+                          className={cn(
+                            "text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40",
+                            shell.role === "tablet" && "min-h-11 px-3",
+                          )}
                           aria-pressed={designPressed}
                           onClick={() => {
                             board.selectSheet(sheet);
@@ -620,7 +736,10 @@ export function BoardView({
                           <UI.Button
                             variant="ghost"
                             size="sm"
-                            className="text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40"
+                            className={cn(
+                              "text-muted-foreground transition-colors duration-200 ease-(--ease-gem) aria-pressed:bg-phase-wash aria-pressed:text-foreground aria-pressed:ring-1 aria-pressed:ring-phase/40",
+                              shell.role === "tablet" && "min-h-11 px-3",
+                            )}
                             aria-pressed={isAppSheet && board.designFace === "preview"}
                             onClick={() => {
                               board.selectSheet("app");
@@ -714,7 +833,27 @@ export function BoardView({
                   Storage full
                 </UI.StatusPill>
               ) : (
-                <div className="flex shrink-0 flex-wrap items-center gap-1.5" data-agent-hidden="">
+                <div
+                  className="flex shrink-0 flex-wrap items-center gap-1.5"
+                  data-agent-hidden=""
+                  data-save-phase={board.storePhase}
+                  data-gem={
+                    board.storePhase === "saving"
+                      ? "citrine"
+                      : board.storePhase === "unsaved"
+                        ? "garnet"
+                        : board.storePhase === "offline"
+                          ? "onyx"
+                          : "emerald"
+                  }
+                >
+                  <span
+                    className={cn(
+                      "size-1.5 shrink-0 rounded-full bg-gem",
+                      board.storePhase === "saving" && "anim-breathe",
+                    )}
+                    aria-hidden="true"
+                  />
                   <UI.MonoLabel as="span" className="text-muted-foreground">
                     {board.storePhase === "saving"
                       ? "Saving"
@@ -852,6 +991,7 @@ export function BoardView({
         ) : null}
       </div>
       {!zen ? <BoardDock board={board} studio={false} onAdvance={startFlow.advanceIdea} /> : null}
+      <BoardCommandMenu board={board} />
     </>
   );
 }

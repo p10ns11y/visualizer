@@ -31,11 +31,11 @@
     [5, 69, 16, 22], [94, 68, 15, 21], [11, 83, 14, 23], [88, 84, 16, 19]
   ],
   "steps": [
-    ["Say it", "One sentence is enough.", "topaz"],
-    ["Sketch it", "Boxes on a board, by hand or pen.", "aquamarine"],
-    ["Answer four", "Who, what it holds, how they reach it.", "sapphire"],
-    ["Hand off", "An agent on your machine builds it. It asks first.", "emerald"],
-    ["See it", "The app shows up next to your sketch.", "amethyst"]
+    ["Start", "Describe what you want in one sentence.", "topaz"],
+    ["Understanding", "SI restates your goal and maps a short path.", "aquamarine"],
+    ["Shaping", "Architecture, flow, and design choices appear live.", "sapphire"],
+    ["Building", "Your app takes shape right in place.", "emerald"],
+    ["Running", "Use the live app, change it, or finish.", "amethyst"]
   ],
   "floats": [
     ["Talk to it", "Say “note to System, cache” and it lands there.", "topaz", null, [

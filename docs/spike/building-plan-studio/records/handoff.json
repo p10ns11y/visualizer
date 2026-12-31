@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "id": "j-1-mybh8zxt",
+  "projectId": "cd851d0e-c66b-4863-9f72-0dc16db46a8b",
+  "source": {
+    "kind": "prompt"
+  },
+  "title": "Building Plan Studio",
+  "prompt": "App that draws building plans, 2D and 3D with surrounding weather and seasonal light and wind and other environmental and interior details",
+  "goalSummary": "We are building an interactive studio for sketching building floor plans in 2D and exploring them in 3D. It will also simulate surrounding weather, seasonal light, wind, and key interior details so you can see how a design feels in context.",
+  "stack": {
+    "summary": "Vite + React + TypeScript + Tailwind CSS + Three.js for an interactive 2D/3D planning studio",
+    "framework": "Vite + React + TypeScript",
+    "styling": "Tailwind CSS + shadcn/ui components",
+    "libraries": ["three", "@react-three/fiber", "@react-three/drei", "lucide-react", "zustand", "date-fns"],
+    "serverKind": "vite"
+  },
+  "stage": "running",
+  "revision": 1,
+  "siHarness": "OpenCode",
+  "siTurns": 6,
+  "activeCandidateId": "daylight-vellum",
+  "designSkillsUsed": [
+    "impeccable",
+    "design-principles",
+    "semantic-markup-css",
+    "ui-sdk",
+    "elyx",
+    "elyx-code",
+    "layout-content-view"
+  ],
+  "verification": {
+    "passed": true,
+    "desktopScreenshot": "verify-desktop-v1-p3.png",
+    "mobileScreenshot": "verify-mobile-v1-p3.png",
+    "interactionsChecked": 7,
+    "interactionsPassed": 7,
+    "consoleErrors": 0,
+    "pageErrors": 0,
+    "overflowDesktop": 0,
+    "overflowMobile": 0,
+    "revisionPasses": 2,
+    "summary": "Desktop 1280px and mobile 390px verified: 0 errors, 0 overflow, 7/7 interactions passed, 1/1 visible canvas(es), 1 actively rendered."
+  },
+  "choices": [
+    {
+      "id": "choice-1",
+      "prompt": "Which planning focus should the first version emphasize most?",
+      "resolvedChoice": null
+    }
+  ],
+  "sandboxRoot": ".visualizer/journey-apps/that-draws-building-plans",
+  "liveUrl": "http://127.0.0.1:44677",
+  "error": null
+}

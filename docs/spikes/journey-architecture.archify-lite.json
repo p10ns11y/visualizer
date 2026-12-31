@@ -1,0 +1,199 @@
+{
+  "version": 1,
+  "id": "visualizer-journey-architecture",
+  "title": "Visualizer Multi-Stage Real-SI Journey Architecture",
+  "type": "architecture",
+  "preset": "editorial",
+  "groups": [
+    {
+      "id": "surfaces",
+      "label": "Human & Agent Surfaces",
+      "role": "frontend"
+    },
+    {
+      "id": "orchestration",
+      "label": "Runner, ACP Tools & Verifier",
+      "role": "backend"
+    },
+    {
+      "id": "outputs",
+      "label": "App Sandbox & Archify-Lite",
+      "role": "security"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "journey_ui",
+      "label": "JourneySurface UI",
+      "sublabel": "6 stages + Explore",
+      "role": "frontend",
+      "group": "surfaces",
+      "summary": "Continuous surface across Start, Understanding, Shaping, Design, Building, and Running.",
+      "cite": {
+        "path": "apps/web/src/features/board/JourneyViews.tsx",
+        "lines": "60-480"
+      },
+      "rank": 0
+    },
+    {
+      "id": "agent_tools",
+      "label": "MCP & WebMCP Tools",
+      "sublabel": "start / state / act",
+      "role": "external",
+      "group": "surfaces",
+      "summary": "Symmetric browser and CLI tools for prompts, folders, switching, and human-confirmed actions.",
+      "cite": {
+        "path": "apps/web/src/lib/webmcp.ts",
+        "lines": "482-620"
+      },
+      "rank": 0
+    },
+    {
+      "id": "journey_mgr",
+      "label": "JourneyManager",
+      "sublabel": "Multi-project + failure logs",
+      "role": "backend",
+      "group": "orchestration",
+      "summary": "Persists journeys and failures to disk; orchestrates Design skills, multi-file builds, and folders.",
+      "cite": {
+        "path": "packages/runner/src/journey.ts",
+        "lines": "800-1450"
+      },
+      "rank": 1
+    },
+    {
+      "id": "acp_client",
+      "label": "Sandboxed ACP Client",
+      "sublabel": "Inactivity timer + tool policy",
+      "role": "messagebus",
+      "group": "orchestration",
+      "summary": "Allows in-folder tools and read-only design skills; requires consent outside or for irreversible commands.",
+      "cite": {
+        "path": "packages/runner/src/journeySandbox.ts",
+        "lines": "260-405"
+      },
+      "rank": 1
+    },
+    {
+      "id": "pw_verify",
+      "label": "Browser Verifier",
+      "sublabel": "1280px & 390px + interactions",
+      "role": "cloud",
+      "group": "orchestration",
+      "summary": "Captures desktop and mobile screenshots, tests controls and WebGL canvases, and feeds revisions before Running.",
+      "cite": {
+        "path": "packages/runner/src/journeyVerify.ts",
+        "lines": "285-415"
+      },
+      "rank": 2
+    },
+    {
+      "id": "sandbox_app",
+      "label": "App Sandbox & Archify",
+      "sublabel": "Multi-file app + Archify SVG",
+      "role": "security",
+      "group": "outputs",
+      "summary": "Confines generated Vite/React/Three.js files, design references, dev server, and archify-lite specs.",
+      "cite": {
+        "path": "packages/runner/src/sandboxBoundary.ts",
+        "lines": "429-520"
+      },
+      "rank": 2
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "from": "journey_ui",
+      "to": "journey_mgr",
+      "label": "prompt / steer",
+      "kind": "emphasis",
+      "cite": {
+        "path": "packages/runner/src/server.ts",
+        "lines": "855-920"
+      }
+    },
+    {
+      "id": "e2",
+      "from": "agent_tools",
+      "to": "journey_mgr",
+      "label": "journey_act",
+      "kind": "normal",
+      "cite": {
+        "path": "packages/cli/src/mcp.ts",
+        "lines": "52-95"
+      }
+    },
+    {
+      "id": "e3",
+      "from": "journey_mgr",
+      "to": "acp_client",
+      "label": "ACP turns + skills",
+      "kind": "emphasis",
+      "cite": {
+        "path": "packages/runner/src/journey.ts",
+        "lines": "240-480"
+      }
+    },
+    {
+      "id": "e4",
+      "from": "acp_client",
+      "to": "sandbox_app",
+      "label": "confined tools",
+      "kind": "security",
+      "cite": {
+        "path": "packages/runner/src/journeySandbox.ts",
+        "lines": "260-405"
+      }
+    },
+    {
+      "id": "e5",
+      "from": "journey_mgr",
+      "to": "pw_verify",
+      "label": "verify & revise",
+      "kind": "emphasis",
+      "cite": {
+        "path": "packages/runner/src/journeyVerify.ts",
+        "lines": "285-415"
+      }
+    },
+    {
+      "id": "e6",
+      "from": "pw_verify",
+      "to": "sandbox_app",
+      "label": "loopback check",
+      "kind": "dashed",
+      "cite": {
+        "path": "packages/runner/src/journeyVerify.ts",
+        "lines": "325-390"
+      }
+    }
+  ],
+  "citations": [
+    {
+      "id": "c1",
+      "path": "apps/web/src/features/board/JourneyViews.tsx",
+      "lines": "60-1560"
+    },
+    {
+      "id": "c2",
+      "path": "packages/runner/src/journey.ts",
+      "lines": "1-2150"
+    },
+    {
+      "id": "c3",
+      "path": "packages/runner/src/journeySandbox.ts",
+      "lines": "1-495"
+    },
+    {
+      "id": "c4",
+      "path": "packages/runner/src/journeyVerify.ts",
+      "lines": "1-420"
+    },
+    {
+      "id": "c5",
+      "path": "packages/sdk/src/archify-lite.ts",
+      "lines": "208-1190"
+    }
+  ]
+}

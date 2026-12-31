@@ -358,8 +358,7 @@ describe("Wave 2b live overlays and fail-closed Adaptate", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.type(screen.getByRole("textbox", { name: "Describe the idea" }), "a neighborhood bakery{Enter}");
-    await user.click(screen.getByRole("radio", { name: "Web app" }));
-    await user.click(screen.getByRole("button", { name: "Design" }));
+    await user.click(await screen.findByRole("button", { name: "Design" }));
     await user.click(await screen.findByRole("button", { name: "Open Local agent" }));
     const agent = screen.getByRole("button", { name: "Local agent" });
     const questions = screen.getByRole("button", { name: "Questions" });

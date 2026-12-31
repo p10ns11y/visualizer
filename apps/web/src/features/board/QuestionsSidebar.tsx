@@ -1,18 +1,23 @@
 import * as S from "@p10ns11y/sdk";
 import {
   BotIcon,
+  CheckIcon,
   ChevronDownIcon,
   CopyIcon,
   DownloadIcon,
   FileCodeIcon,
   FileTextIcon,
   PackageIcon,
+  SparklesIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react";
-import { useRef } from "react";
+import { useMemo, useRef, useState } from "react";
+import { useBoardPredictions } from "@/lib/predictClient";
+import { measureLogBlockHeight } from "@/lib/pretextLayout";
 import { useWholeLines } from "@/lib/whole-lines";
 import {
+  Badge,
   Button,
   ChoiceGroup,
   ChoiceItem,
@@ -35,9 +40,17 @@ const labelFor = (card: string, choice: string) =>
         : (S.GAP_RULES.find((g) => g.id === card)?.options ?? [])
       ).find((o) => o.value === choice)?.label ?? choice);
 
+const SOURCE_LABEL: Record<S.PredictionSource, string> = {
+  rule: "Rule",
+  "decision-model": "Decision model",
+  "si-acp": "SI · ACP",
+  mcp: "MCP",
+};
+
 const Choices = (p: {
   label: string;
   value: string | null;
+  predictedChoice?: string;
   options: { value: string; label: string }[];
   cols?: boolean;
   onChange: (v: string, by: By) => void;
@@ -48,11 +61,18 @@ const Choices = (p: {
     aria-label={p.label}
     className={p.cols ? "grid-cols-2" : undefined}
   >
-    {p.options.map((o) => (
-      <ChoiceItem key={o.value} value={o.value}>
-        {o.label}
-      </ChoiceItem>
-    ))}
+    {p.options.map((o) => {
+      const isPredicted = !p.value && p.predictedChoice === o.value;
+      return (
+        <ChoiceItem
+          key={o.value}
+          value={o.value}
+          className={isPredicted ? "border-dashed border-gem/65 bg-gem-wash/30" : undefined}
+        >
+          {o.label}
+        </ChoiceItem>
+      );
+    })}
   </ChoiceGroup>
 );
 
@@ -151,7 +171,18 @@ export function QuestionsSidebar({
   const count = S.progress(state);
   const open = S.openIds(state);
   const qId = state.flow === "composing" ? S.nextQuestion(state) : undefined;
-  const q = qId ? S.QUESTIONS[qId] : undefined;
+  const [expandedIds, setExpandedIds] = useState<string[]>([]);
+  const toggleReveal = (id: string) =>
+    setExpandedIds((cur) => (cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]));
+  const predictions = useBoardPredictions(state);
+  // Reflow-free height estimate via @chenglou/pretext for the prediction summary note.
+  const prefillNoteMinHeight = useMemo(() => {
+    const sample =
+      predictions.unknownCards.length > 0
+        ? `${predictions.prefilledCount} prefilled · ${predictions.unknownCards.length} real unknown awaiting your choice`
+        : "Every open question is prefilled — override any choice or review right away.";
+    return measureLogBlockHeight(sample, 280, '400 12px "Inter Variable", sans-serif', 16, 12).height;
+  }, [predictions.prefilledCount, predictions.unknownCards.length]);
   const card =
     (qId && state.suggestions[qId] ? qId : undefined) ??
     S.QUESTION_IDS.find((id) => state.suggestions[id]) ??
@@ -166,7 +197,15 @@ export function QuestionsSidebar({
   };
   // A line cut by the scroll edge or the icon footer shows whole or not at all (INV-023).
   const scroller = useRef<HTMLDivElement>(null);
-  useWholeLines(scroller, [state.flow, qId, card, open.length, exported?.json]);
+  useWholeLines(scroller, [
+    state.flow,
+    qId,
+    card,
+    open.length,
+    exported?.json,
+    predictions.prefilledCount,
+    expandedIds.length,
+  ]);
   const iconBtns: [boolean, string, typeof XIcon, () => void, Record<string, string>?][] = [
     [Boolean(pending && card), "Dismiss", XIcon, () => card && commit(S.applyDismiss(state, card))],
     [
@@ -227,91 +266,173 @@ export function QuestionsSidebar({
             </Button>
           ) : null}
         </div>
-        {q ? (
-          <section className="grid gap-4">
-            <h2 className="type-display text-2xl" data-lcv="must-show">
-              {q.prompt}
-            </h2>
-            <Choices
-              label={q.prompt}
-              value={state.answers[q.id]?.choice ?? null}
-              options={q.options}
-              onChange={(v, by) => commit(S.applyAnswer(state, q.id, v, by))}
-            />
-            <Words
-              value={state.words[q.id] ?? ""}
-              onChange={(t) => commit(S.applyWords(state, q.id, t))}
-              onDone={(t) => wordsDone(q.id, t)}
-            />
-          </section>
-        ) : null}
-        {!q && state.type && state.flow === "composing" ? (
-          <section className="grid gap-4">
-            <h2 className="type-display text-2xl">Settled</h2>
-            {S.QUESTION_IDS.map((id) => (
-              <div key={id} className="grid gap-2">
-                <h3 className="text-sm font-medium">{S.QUESTIONS[id].prompt}</h3>
-                <Choices
-                  cols
-                  label={S.QUESTIONS[id].prompt}
-                  value={state.answers[id]?.choice ?? null}
-                  options={S.QUESTIONS[id].options}
-                  onChange={(c, by) => commit(S.applyAnswer(state, id, c, by))}
-                />
-              </div>
-            ))}
-            {S.GAP_RULES.filter((g) => S.activeGaps(state).some((og) => og.id === g.id)).map((g) => (
-              <div key={g.id} className="grid gap-2">
-                <h3 className="text-sm font-medium">{g.prompt}</h3>
-                <Choices
-                  cols
-                  label={g.prompt}
-                  value={decisionOf(g.id)}
-                  options={g.options}
-                  onChange={(c, by) => commit(S.applyDecide(state, g.id, c, by))}
-                />
-              </div>
-            ))}
-            <Words
-              value={state.words.who ?? ""}
-              onChange={(t) => commit(S.applyWords(state, "who", t))}
-              onDone={(t) => wordsDone("who", t)}
-            />
-          </section>
-        ) : null}
-        {state.flow === "composing" && q
-          ? S.GAP_RULES.filter((g) => open.includes(g.id)).map((g) => (
-              <section
-                key={g.id}
-                data-gem="peridot"
-                className="grid gap-2.5 rounded-xl border border-dashed border-gem/60 bg-gem-wash/35 p-3.5 transition-colors duration-200 ease-(--ease-gem)"
+        {state.type && state.flow === "composing" ? (
+          <section className="grid gap-4" data-slot="prefilled-questions">
+            {predictions.prefilledCount > 0 || predictions.unknownCards.length > 0 ? (
+              <div
+                data-gem={predictions.unknownCards.length > 0 ? "peridot" : "aquamarine"}
+                data-slot="prefill-summary"
+                style={{ minHeight: prefillNoteMinHeight }}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gem/45 bg-gem-wash/40 px-3 py-2 text-xs text-foreground"
               >
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="text-sm font-medium text-foreground" data-lcv="must-show">
-                    {g.prompt}
-                  </h3>
-                  <span className="inline-flex items-center gap-1.5 font-mono text-xs text-foreground">
-                    <span className="size-1.5 rounded-full bg-gem" aria-hidden="true" />
-                    Open
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <SparklesIcon className="size-3.5 shrink-0 text-gem" aria-hidden="true" />
+                  <span className="truncate">
+                    {predictions.prefilledCount > 0
+                      ? `${predictions.prefilledCount} prefilled`
+                      : "All inferable answers settled"}
+                    {predictions.unknownCards.length > 0
+                      ? ` · ${predictions.unknownCards.length} real unknown`
+                      : " · no waits"}
                   </span>
-                </div>
-                <Choices
-                  label={g.prompt}
-                  value={decisionOf(g.id)}
-                  options={g.options}
-                  onChange={(v, by) => commit(S.applyDecide(state, g.id, v, by))}
-                />
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="justify-self-start"
-                  onClick={() => commit(S.applyAsk(state, g.id))}
+                </span>
+                {predictions.prefilledCount > 0 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1 rounded-lg px-2 text-xs"
+                    onClick={() => {
+                      const applied = S.applyHighConfidencePredictions(state, predictions);
+                      if (applied.applied.length > 0) commit({ state: applied.state });
+                    }}
+                  >
+                    <CheckIcon className="size-3" aria-hidden="true" />
+                    Accept predicted
+                  </Button>
+                ) : null}
+              </div>
+            ) : null}
+            <h2 className="type-display text-2xl" data-lcv="must-show">
+              {qId ? "Prefilled questions" : "Settled"}
+            </h2>
+            {predictions.gaps.map((gapField) => {
+              const g = S.gapById(gapField.card);
+              if (!g) return null;
+              const settledDecision = decisionOf(g.id);
+              const isOpen = open.includes(g.id) || !settledDecision;
+              const revealed = !qId || gapField.needsHuman || isOpen || expandedIds.includes(g.id);
+              if (!revealed) return null;
+              return (
+                <section
+                  key={g.id}
+                  data-gem={gapField.needsHuman && isOpen ? "peridot" : "aquamarine"}
+                  data-gap-id={g.id}
+                  data-reveal={gapField.needsHuman && isOpen ? "unknown" : "expanded"}
+                  data-needs-human={gapField.needsHuman && isOpen ? "true" : "false"}
+                  className="grid gap-2.5 rounded-xl border border-dashed border-gem/60 bg-gem-wash/35 p-3.5 transition-colors duration-200 ease-(--ease-gem)"
                 >
-                  Ask
-                </Button>
-              </section>
-            ))
-          : null}
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <h3 className="text-sm font-medium text-foreground" data-lcv="must-show">
+                      {g.prompt}
+                    </h3>
+                    <span className="inline-flex items-center gap-1.5 font-mono text-xs text-foreground">
+                      <span className="size-1.5 rounded-full bg-gem" aria-hidden="true" />
+                      {settledDecision
+                        ? "Settled"
+                        : gapField.needsHuman
+                          ? "Needs input"
+                          : `${gapField.choiceLabel} · ${SOURCE_LABEL[gapField.source]}`}
+                    </span>
+                  </div>
+                  {!settledDecision ? <p className="text-xs text-muted-foreground">{gapField.reason}</p> : null}
+                  <Choices
+                    cols
+                    label={g.prompt}
+                    value={settledDecision}
+                    predictedChoice={!gapField.needsHuman ? gapField.choice : undefined}
+                    options={g.options}
+                    onChange={(v, by) => commit(S.applyDecide(state, g.id, v, by))}
+                  />
+                  {isOpen && open.includes(g.id) ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="justify-self-start"
+                      onClick={() => commit(S.applyAsk(state, g.id))}
+                    >
+                      Ask
+                    </Button>
+                  ) : null}
+                </section>
+              );
+            })}
+            {/* Progressive reveal (from PR 259): expand the active/unknown question immediately and keep
+                remaining inferable or settled questions collapsed to calm 1-line override rows until needed. */}
+            {S.QUESTION_IDS.map((id) => {
+              const field = predictions.questions[id];
+              const settledValue = state.answers[id]?.choice ?? null;
+              const isActive = qId === id;
+              const isExpanded = !qId || isActive || field.needsHuman || expandedIds.includes(id);
+
+              if (!isExpanded) {
+                return (
+                  <div
+                    key={id}
+                    data-gem={settledValue ? "emerald" : "aquamarine"}
+                    data-question-id={id}
+                    data-reveal="collapsed"
+                    data-needs-human="false"
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border/80 bg-background/60 px-3 py-2 text-xs"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate font-medium text-foreground">{S.QUESTIONS[id].prompt}</p>
+                      <p className="truncate text-muted-foreground">
+                        {settledValue
+                          ? labelFor(id, settledValue)
+                          : `${field.choiceLabel} · ${SOURCE_LABEL[field.source]}`}
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 shrink-0 px-2 text-xs text-muted-foreground hover:text-foreground"
+                      aria-expanded="false"
+                      aria-label={`Override ${S.QUESTIONS[id].prompt}`}
+                      onClick={() => toggleReveal(id)}
+                    >
+                      {settledValue ? "Edit" : "Override"}
+                    </Button>
+                  </div>
+                );
+              }
+
+              return (
+                <div
+                  key={id}
+                  data-gem={field.needsHuman ? "peridot" : "aquamarine"}
+                  data-question-id={id}
+                  data-reveal={isActive ? "active" : "expanded"}
+                  data-needs-human={field.needsHuman ? "true" : "false"}
+                  className="grid gap-2"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-1.5">
+                    <h3 className="text-sm font-medium">{S.QUESTIONS[id].prompt}</h3>
+                    {!settledValue ? (
+                      <Badge variant="secondary" className="text-micro h-5 gap-1 px-1.5 font-mono" title={field.reason}>
+                        {field.needsHuman ? "Needs input" : `${field.choiceLabel} · ${SOURCE_LABEL[field.source]}`}
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <Choices
+                    cols
+                    label={S.QUESTIONS[id].prompt}
+                    value={settledValue}
+                    predictedChoice={!field.needsHuman ? field.choice : undefined}
+                    options={S.QUESTIONS[id].options}
+                    onChange={(c, by) => commit(S.applyAnswer(state, id, c, by))}
+                  />
+                </div>
+              );
+            })}
+            <Words
+              value={state.words[qId ?? "who"] ?? ""}
+              onChange={(t) => commit(S.applyWords(state, qId ?? "who", t))}
+              onDone={(t) => wordsDone(qId ?? "who", t)}
+            />
+          </section>
+        ) : null}
         {pending && card ? (
           <p
             data-gem="amethyst"

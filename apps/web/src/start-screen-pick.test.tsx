@@ -22,62 +22,54 @@ describe("start screen explicit type pick", () => {
     localStorage.removeItem("visualizer:current:v1");
   });
 
-  it("AC-02 keeps free text from setting a type or human pick provenance", async () => {
+  it("starts immediately from free text without blocking on an upfront type-pick form", async () => {
     const user = userEvent.setup();
     render(<App />);
     await user.type(
       screen.getByRole("textbox", { name: "Describe the idea" }),
       "a neighborhood bakery for weekend cakes{Enter}",
     );
-    expect(screen.getByRole("radiogroup", { name: "What are you making?" })).toBeTruthy();
-    const pickHeading = screen.getByRole("heading", { name: "Pick a type" });
-    expect(pickHeading.getAttribute("tabindex")).toBe("-1");
-    await waitFor(() => expect(document.activeElement).toBe(pickHeading));
-    expect(screen.getByRole("radio", { name: "Website" })).not.toBe(document.activeElement);
-    await user.tab();
-    expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Website" }));
-    expect(screen.queryByRole("region", { name: "How it works" })).toBeNull();
-    expect(document.querySelector("[data-chrome]")).toBeNull();
-    expect(stored().type).toBeUndefined();
+    expect(await screen.findByRole("button", { name: "Back to the start" })).toBeTruthy();
+    expect(screen.queryByRole("radiogroup", { name: "What are you making?" })).toBeNull();
+    expect(document.querySelector("[data-chrome]")).not.toBeNull();
+    expect(stored().type).toBe("webApp");
     expect(stored().text).toBe("a neighborhood bakery for weekend cakes");
-    expect(JSON.stringify(stored())).not.toMatch(/"by":"human"/);
-    const rail = screen.getByRole("radiogroup", { name: "What are you making?" });
-    expect(rail.className).toContain("grid-cols-3");
-    expect(rail.className).toContain("max-w-3xl");
-    expect(rail.className).toContain("mx-auto");
-    expect(screen.getAllByRole("radio")).toHaveLength(6);
   });
 
-  it("AC-02 never picks a type from generated free-text prompts", async () => {
+  it("never blocks on a type-pick form for generated free-text prompts", async () => {
     await fc.assert(
       fc.asyncProperty(fc.string({ minLength: 4, maxLength: 48 }), async (raw) => {
         const prompt = raw.replace(/\s+/g, " ").trim();
         fc.pre(prompt.length >= 4 && !exampleIdeas.has(prompt) && !/[{}[\]]/.test(prompt));
         sessionStorage.clear();
+        localStorage.clear();
         const user = userEvent.setup();
         const view = render(<App />);
-        await user.click(screen.getByRole("textbox", { name: "Describe the idea" }));
-        await user.paste(prompt);
-        await user.keyboard("{Enter}");
-        expect(stored().type).toBeUndefined();
-        expect(document.querySelector("[data-chrome]")).toBeNull();
-        view.unmount();
+        try {
+          await user.click(screen.getByRole("textbox", { name: "Describe the idea" }));
+          await user.paste(prompt);
+          await user.keyboard("{Enter}");
+          expect(stored().type).toBeTruthy();
+          expect(document.querySelector("[data-chrome]")).not.toBeNull();
+        } finally {
+          view.unmount();
+        }
       }),
       { numRuns: 8 },
     );
   });
 
-  it("sets the type from an explicit radio pick, opens Questions once, and keeps Questions closed after reload", async () => {
+  it("enters the workspace immediately without opening Questions and stays closed after reload", async () => {
     const user = userEvent.setup();
     const first = render(<App />);
     await user.type(
       screen.getByRole("textbox", { name: "Describe the idea" }),
       "a neighborhood bakery for weekend cakes{Enter}",
     );
-    await user.click(screen.getByRole("radio", { name: "Web app" }));
+    expect(await screen.findByRole("button", { name: "Back to the start" })).toBeTruthy();
     expect(stored().type).toBe("webApp");
     expect(stored().text).toBe("a neighborhood bakery for weekend cakes");
-    await waitFor(() => expect(screen.getByRole("complementary", { name: "Questions" })).toBeTruthy());
+    expect(screen.queryByRole("complementary", { name: "Questions" })).toBeNull();
     first.unmount();
 
     render(<App />);
@@ -123,8 +115,7 @@ describe("design empty state", () => {
         screen.getByRole("textbox", { name: "Describe the idea" }),
         "a neighborhood bakery for weekend cakes{Enter}",
       );
-      await user.click(screen.getByRole("radio", { name: "Web app" }));
-      await user.click(screen.getByRole("button", { name: "Design" }));
+      await user.click(await screen.findByRole("button", { name: "Design" }));
       expect(await screen.findByText("No Design screen yet")).toBeTruthy();
       expect(
         screen.getByText(

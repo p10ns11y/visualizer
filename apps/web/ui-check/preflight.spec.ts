@@ -184,7 +184,7 @@ async function expectInFirstViewport(page: Page, selector: string, maxRatio: num
   ).toBeLessThan(maxRatio * height);
 }
 
-async function expectStartScreenFits(page: Page, options?: { sidebarOpen?: boolean }) {
+async function expectStartScreenFits(page: Page, _options?: { sidebarOpen?: boolean }) {
   const measured = await page.evaluate(() => {
     const main = document.querySelector<HTMLElement>(".studio-start");
     const mainBox = main?.getBoundingClientRect() ?? null;
@@ -435,16 +435,13 @@ async function openAgentBoard(page: Page, theme: "light" | "dark", viewport: { w
     speechWindow.webkitSpeechRecognition = FakeRec;
   }, theme);
   await page.emulateMedia({ colorScheme: theme, reducedMotion: "no-preference" });
-  await page.setViewportSize(viewport);
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  const idea = page.getByRole("textbox", { name: "Describe the idea" });
-  await idea.click();
-  await page.keyboard.type("A website for a neighborhood bakery");
-  await page.keyboard.press("Enter");
-  await page.getByRole("radio", { name: "Website" }).click();
+  await page.getByRole("button", { name: "Monthbook" }).click();
   await expect(page.locator("[data-lcv-machine='board']")).toBeVisible();
-  const hide = page.getByRole("button", { name: "Hide projects" }).first();
+  const hide = page.getByRole("button", { name: /Hide projects|Esc, hide projects/ }).first();
   if (await hide.isVisible()) await hide.click();
+  if (viewport.width < 1280) await page.setViewportSize(viewport);
   const agent = page.getByRole("button", { name: viewport.width >= 1024 ? "Local agent" : "Agent", exact: true });
   await agent.click();
   await expect(page.getByRole("region", { name: "Local agent" })).toBeVisible();

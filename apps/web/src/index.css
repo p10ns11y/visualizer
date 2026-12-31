@@ -1828,11 +1828,16 @@
     white-space: nowrap;
   }
   .workspace-overlay-drawer {
-    width: min(clamp(320px, 34vw, 460px), calc(100% - 1.5rem));
+    width: min(clamp(280px, var(--stage-drawer-w, 34vw), 460px), calc(100% - 1.5rem));
+    max-height: min(var(--stage-drawer-max-h, calc(100% - 4.25rem)), calc(100% - 4.25rem));
+    contain: layout style;
   }
   .workspace-overlay-drawer > aside,
   .workspace-overlay-drawer > section {
     width: 100%;
+  }
+  .board-dock-root {
+    contain: layout style;
   }
   .segmented-indicator {
     transition:

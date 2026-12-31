@@ -1,5 +1,6 @@
 import { SettingsIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { setRoleOverride, useRoleOverride, type RoleOverride } from "@/lib/media";
 import { THEME_KEY, applyTheme, loadTheme, resolvedAppearance, type ThemeChoice } from "@/lib/storage";
 import {
   CANVAS_PRESETS,
@@ -18,6 +19,13 @@ const THEMES = [
   { value: "dark", label: "Dark" },
 ] as const;
 
+const SURFACE_ROLES = [
+  { value: "auto", label: "Auto" },
+  { value: "desktop", label: "Desktop" },
+  { value: "tablet", label: "Tablet" },
+  { value: "mobile", label: "Mobile" },
+] as const;
+
 const PRESET_GROUPS = [
   { id: "engineering", label: "Engineering", items: CANVAS_PRESETS.filter((p) => p.group === "engineering") },
   { id: "illustrated", label: "Illustrated", items: CANVAS_PRESETS.filter((p) => p.group === "illustrated") },
@@ -26,6 +34,8 @@ const PRESET_GROUPS = [
 type SettingsProps = {
   theme: ThemeChoice;
   onTheme: (t: ThemeChoice) => void;
+  roleOverride: RoleOverride;
+  onRoleOverride: (r: RoleOverride) => void;
   preset: CanvasPreset;
   onPreset: (p: CanvasPreset) => void;
 };
@@ -44,6 +54,16 @@ export const Settings = (p: SettingsProps) => (
         <div className="grid gap-2">
           <span className="type-ui-label text-sm">Theme</span>
           <UI.Segmented label="Theme" value={p.theme} options={THEMES} onChange={p.onTheme} className="w-full" />
+        </div>
+        <div className="grid gap-2">
+          <span className="type-ui-label text-sm">Surface role</span>
+          <UI.Segmented
+            label="Surface role"
+            value={p.roleOverride}
+            options={SURFACE_ROLES}
+            onChange={p.onRoleOverride}
+            className="w-full"
+          />
         </div>
         <div className="grid gap-2">
           <span className="type-ui-label text-sm">Canvas preset</span>
@@ -81,6 +101,7 @@ export function useSettingsSlice() {
     return t;
   });
   const [preset, setPreset] = useState<CanvasPreset>(() => applyStoredPreset());
+  const roleOverride = useRoleOverride();
   const [appearance, setAppearance] = useState<"light" | "dark">(resolvedAppearance);
   useEffect(() => {
     applyTheme(theme);
@@ -112,7 +133,16 @@ export function useSettingsSlice() {
   const feature: FeatureDef = {
     id: "settings",
     order: 90,
-    headerEnd: () => <Settings theme={theme} onTheme={choose} preset={preset} onPreset={choosePreset} />,
+    headerEnd: () => (
+      <Settings
+        theme={theme}
+        onTheme={choose}
+        roleOverride={roleOverride}
+        onRoleOverride={setRoleOverride}
+        preset={preset}
+        onPreset={choosePreset}
+      />
+    ),
   };
   return { appearance, preset, feature };
 }

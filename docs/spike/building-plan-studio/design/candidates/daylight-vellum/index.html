@@ -1,0 +1,684 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Daylight Vellum — Building Plan Studio</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #f6f1e8;
+        --bg-panel: #fffaf2;
+        --bg-canvas: #f3ede2;
+        --ink: #2b2a27;
+        --ink-muted: #6a665f;
+        --line: #d8d1c4;
+        --line-strong: #bfb6a5;
+        --accent: #b86a3c;
+        --accent-2: #6f8a5f;
+        --accent-cool: #5b7c8f;
+        --sun: #e7b35a;
+        --paper-shadow: 0 8px 24px rgba(43, 42, 39, 0.08);
+        --radius: 14px;
+        --font-display: "Fraunces", "Iowan Old Style", Georgia, serif;
+        --font-ui: "IBM Plex Sans", "Avenir Next", "Segoe UI", sans-serif;
+        --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font-family: var(--font-ui);
+        line-height: 1.3;
+      }
+      .app {
+        min-height: 100vh;
+        display: grid;
+        grid-template-rows: 64px 1fr 28px;
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 20px;
+        border-bottom: 1px solid var(--line);
+        background: rgba(255, 250, 242, 0.8);
+        backdrop-filter: blur(4px);
+      }
+      .brand {
+        display: flex;
+        gap: 12px;
+        align-items: baseline;
+      }
+      .brand h1 {
+        font-family: var(--font-display);
+        font-size: 28px;
+        margin: 0;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+      }
+      .brand span {
+        color: var(--ink-muted);
+        font-size: 13px;
+      }
+      .meta {
+        display: flex;
+        gap: 18px;
+        font-size: 12px;
+        color: var(--ink-muted);
+        align-items: center;
+      }
+      .pill {
+        padding: 6px 10px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--bg-panel);
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--ink);
+      }
+      .main {
+        display: grid;
+        grid-template-columns: 84px 1.25fr 1fr;
+        gap: 16px;
+        padding: 16px;
+        min-height: 0;
+      }
+      .panel {
+        background: var(--bg-panel);
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--paper-shadow);
+      }
+      .rail {
+        padding: 12px 10px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        align-items: center;
+      }
+      .rail .label {
+        font-size: 10px;
+        letter-spacing: 0.12em;
+        color: var(--ink-muted);
+        text-transform: uppercase;
+        margin: 4px 0 6px;
+      }
+      .tool {
+        width: 48px;
+        height: 48px;
+        border-radius: 12px;
+        border: 1px solid var(--line);
+        background: #fff;
+        display: grid;
+        place-items: center;
+        color: var(--ink-muted);
+        cursor: pointer;
+      }
+      .tool.active {
+        background: var(--accent);
+        color: #fff;
+        border-color: var(--accent);
+        box-shadow: 0 4px 10px rgba(184, 106, 60, 0.25);
+      }
+      .tool svg {
+        width: 20px;
+        height: 20px;
+        stroke: currentColor;
+        fill: none;
+        stroke-width: 1.8;
+      }
+      .canvas-wrap {
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      .panel-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 10px;
+        padding: 2px 4px;
+      }
+      .panel-head h2 {
+        margin: 0;
+        font-size: 12px;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+        color: var(--ink-muted);
+        font-weight: 600;
+      }
+      .panel-head .right {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--ink-muted);
+      }
+      .plan {
+        flex: 1;
+        min-height: 520px;
+        border: 1px solid var(--line-strong);
+        border-radius: 10px;
+        background:
+          linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px),
+          linear-gradient(rgba(184, 106, 60, 0.06) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(184, 106, 60, 0.06) 1px, transparent 1px), var(--bg-canvas);
+        background-size:
+          20px 20px,
+          20px 20px,
+          100px 100px,
+          100px 100px,
+          auto;
+        position: relative;
+        overflow: hidden;
+      }
+      .plan::before {
+        content: "N";
+        position: absolute;
+        top: 14px;
+        right: 18px;
+        font-family: var(--font-mono);
+        font-size: 12px;
+        color: var(--accent-cool);
+      }
+      .plan::after {
+        content: "";
+        position: absolute;
+        top: 28px;
+        right: 21px;
+        width: 1px;
+        height: 28px;
+        background: var(--accent-cool);
+      }
+      .room {
+        position: absolute;
+        border: 2px solid #7a746a;
+        background: rgba(255, 250, 242, 0.55);
+      }
+      .room .name {
+        position: absolute;
+        top: 10px;
+        left: 10px;
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .room .dim {
+        position: absolute;
+        bottom: 10px;
+        right: 10px;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--ink-muted);
+      }
+      .r-living {
+        left: 80px;
+        top: 90px;
+        width: 340px;
+        height: 240px;
+        border-color: var(--accent);
+      }
+      .r-kitchen {
+        left: 420px;
+        top: 90px;
+        width: 220px;
+        height: 160px;
+      }
+      .r-bed {
+        left: 420px;
+        top: 250px;
+        width: 220px;
+        height: 180px;
+      }
+      .r-bath {
+        left: 260px;
+        top: 330px;
+        width: 160px;
+        height: 100px;
+        background: rgba(91, 124, 143, 0.06);
+      }
+      .door {
+        position: absolute;
+        width: 44px;
+        height: 10px;
+        background: var(--bg-canvas);
+        border-top: 2px solid var(--accent-2);
+      }
+      .d1 {
+        left: 320px;
+        top: 325px;
+      }
+      .d2 {
+        left: 430px;
+        top: 245px;
+        transform: rotate(90deg);
+      }
+      .win {
+        position: absolute;
+        height: 6px;
+        background: #dce8ef;
+        border: 1px solid var(--accent-cool);
+        border-radius: 2px;
+      }
+      .w1 {
+        left: 140px;
+        top: 87px;
+        width: 90px;
+      }
+      .w2 {
+        left: 500px;
+        top: 87px;
+        width: 70px;
+      }
+      .w3 {
+        left: 634px;
+        top: 310px;
+        width: 6px;
+        height: 70px;
+      }
+      .dimline {
+        position: absolute;
+        font-family: var(--font-mono);
+        font-size: 10px;
+        color: var(--accent);
+        background: var(--bg-canvas);
+        padding: 0 4px;
+      }
+      .dim-h {
+        left: 210px;
+        top: 68px;
+      }
+      .dim-v {
+        left: 54px;
+        top: 200px;
+        transform: rotate(-90deg);
+      }
+      .sunpath {
+        position: absolute;
+        right: 40px;
+        bottom: 40px;
+        width: 120px;
+        height: 70px;
+        border-top: 1px dashed #caa06a;
+        border-radius: 120px 120px 0 0;
+      }
+      .sun-dot {
+        position: absolute;
+        right: 70px;
+        bottom: 86px;
+        width: 18px;
+        height: 18px;
+        background: var(--sun);
+        border-radius: 50%;
+        box-shadow: 0 0 0 6px rgba(231, 179, 90, 0.2);
+      }
+      .rightcol {
+        display: grid;
+        grid-template-rows: 1.1fr 0.9fr;
+        gap: 16px;
+        min-width: 0;
+      }
+      .viewport {
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+      }
+      .scene {
+        flex: 1;
+        min-height: 240px;
+        border-radius: 10px;
+        border: 1px solid #c9d3d8;
+        background: linear-gradient(180deg, #dceaf2 0%, #eef3ea 55%, #d9d3c6 55%, #cfc7b7 100%);
+        position: relative;
+        overflow: hidden;
+      }
+      .ground {
+        position: absolute;
+        left: 10%;
+        right: 10%;
+        bottom: 18%;
+        height: 26%;
+        background: linear-gradient(180deg, #c8bea8, #b8ab93);
+        transform: skewX(-18deg);
+        border: 1px solid #aa9f89;
+      }
+      .mass {
+        position: absolute;
+        background: linear-gradient(180deg, #f7f2e8, #dcd2bf);
+        border: 1px solid #9f9686;
+        box-shadow: 8px 10px 0 rgba(80, 70, 55, 0.08);
+      }
+      .m1 {
+        left: 28%;
+        bottom: 28%;
+        width: 34%;
+        height: 28%;
+      }
+      .m2 {
+        left: 52%;
+        bottom: 28%;
+        width: 16%;
+        height: 20%;
+        background: #efe8d9;
+      }
+      .roof {
+        position: absolute;
+        left: 26%;
+        bottom: 54%;
+        width: 44%;
+        height: 10%;
+        background: #b97a5a;
+        transform: skewX(-18deg);
+        border: 1px solid #9a6147;
+      }
+      .tree {
+        position: absolute;
+        left: 12%;
+        bottom: 28%;
+        width: 10px;
+        height: 50px;
+        background: #8a7a63;
+      }
+      .tree::before {
+        content: "";
+        position: absolute;
+        left: -18px;
+        top: -28px;
+        width: 46px;
+        height: 46px;
+        background: #7f9a72;
+        border-radius: 50%;
+      }
+      .wind {
+        position: absolute;
+        right: 14%;
+        top: 22%;
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--accent-cool);
+      }
+      .wind i {
+        display: block;
+        height: 2px;
+        background: var(--accent-cool);
+        margin: 6px 0;
+        border-radius: 2px;
+      }
+      .wind i:nth-child(1) {
+        width: 54px;
+      }
+      .wind i:nth-child(2) {
+        width: 40px;
+        margin-left: 10px;
+      }
+      .wind i:nth-child(3) {
+        width: 28px;
+        margin-left: 18px;
+      }
+      .badge {
+        position: absolute;
+        left: 14px;
+        top: 14px;
+        background: rgba(255, 250, 242, 0.9);
+        border: 1px solid var(--line);
+        padding: 6px 10px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-family: var(--font-mono);
+      }
+      .inspector {
+        padding: 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+      }
+      .section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .section h3 {
+        margin: 0;
+        font-size: 11px;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--ink-muted);
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        font-size: 13px;
+        gap: 12px;
+      }
+      .row .val {
+        font-family: var(--font-mono);
+        font-size: 11px;
+        color: var(--ink-muted);
+      }
+      .slider {
+        width: 100%;
+        accent-color: var(--accent);
+        height: 4px;
+      }
+      .chips {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+      }
+      .chip {
+        padding: 7px 10px;
+        border-radius: 999px;
+        border: 1px solid var(--line);
+        background: #fff;
+        font-size: 12px;
+        color: var(--ink-muted);
+      }
+      .chip.on {
+        background: #f2e6da;
+        border-color: #dfc2ad;
+        color: var(--accent);
+        font-weight: 500;
+      }
+      .swatches {
+        display: flex;
+        gap: 8px;
+      }
+      .swatch {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 2px solid #fff;
+        outline: 1px solid var(--line);
+      }
+      .s1 {
+        background: #d8c9a8;
+      }
+      .s2 {
+        background: #aebda3;
+      }
+      .s3 {
+        background: #c9b7a3;
+      }
+      .s4 {
+        background: #b7c8d4;
+      }
+      .status {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0 20px;
+        font-size: 11px;
+        color: var(--ink-muted);
+        border-top: 1px solid var(--line);
+        font-family: var(--font-mono);
+        background: #fbf7ef;
+      }
+      @media (max-width: 900px) {
+        .main {
+          grid-template-columns: 1fr;
+        }
+        .rail {
+          flex-direction: row;
+          overflow: auto;
+          justify-content: flex-start;
+        }
+        .rightcol {
+          grid-template-rows: auto auto;
+        }
+        .plan {
+          min-height: 360px;
+        }
+      }
+      @media (max-width: 390px) {
+        .top {
+          padding: 0 12px;
+        }
+        .brand h1 {
+          font-size: 22px;
+        }
+        .meta span.hide {
+          display: none;
+        }
+        .main {
+          padding: 10px;
+          gap: 10px;
+        }
+        .panel-head {
+          flex-wrap: wrap;
+          gap: 6px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <header class="top">
+        <div class="brand">
+          <h1>Building Plan Studio</h1>
+          <span>daylight study</span>
+        </div>
+        <div class="meta"><span class="hide">Oak Lane Residence</span><span class="pill">2D + 3D LIVE</span></div>
+      </header>
+      <main class="main">
+        <aside class="panel rail">
+          <div class="label">Tools</div>
+          <button class="tool active" title="Select">
+            <svg viewBox="0 0 24 24"><path d="M5 4l10 7-5 1 2 6-2 1-2-6-3 3z" /></svg>
+          </button>
+          <button class="tool" title="Wall">
+            <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16M8 7v10M16 7v10" /></svg>
+          </button>
+          <button class="tool" title="Door">
+            <svg viewBox="0 0 24 24"><path d="M7 4h8v16H7zM13 12h1" /></svg>
+          </button>
+          <button class="tool" title="Window">
+            <svg viewBox="0 0 24 24">
+              <rect x="4" y="6" width="16" height="12" />
+              <path d="M12 6v12M4 12h16" />
+            </svg>
+          </button>
+          <button class="tool" title="Furniture">
+            <svg viewBox="0 0 24 24">
+              <path d="M5 10h14v5H5zM7 15v3M17 15v3M7 10V8a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v2" />
+            </svg>
+          </button>
+          <button class="tool" title="Sun study">
+            <svg viewBox="0 0 24 24">
+              <circle cx="12" cy="12" r="3.5" />
+              <path
+                d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"
+              />
+            </svg>
+          </button>
+        </aside>
+        <section class="panel canvas-wrap">
+          <div class="panel-head">
+            <h2>Ground Floor Plan</h2>
+            <div class="right">SCALE 1:100 · 12.4m × 8.2m</div>
+          </div>
+          <div class="plan">
+            <div class="room r-living">
+              <div class="name">Living Room</div>
+              <div class="dim">6.2 × 4.8 m</div>
+            </div>
+            <div class="room r-kitchen">
+              <div class="name">Kitchen</div>
+              <div class="dim">4.0 × 3.2 m</div>
+            </div>
+            <div class="room r-bed">
+              <div class="name">Bedroom</div>
+              <div class="dim">4.0 × 3.6 m</div>
+            </div>
+            <div class="room r-bath">
+              <div class="name">Bath</div>
+              <div class="dim">2.8 × 2.0 m</div>
+            </div>
+            <div class="door d1"></div>
+            <div class="door d2"></div>
+            <div class="win w1"></div>
+            <div class="win w2"></div>
+            <div class="win w3"></div>
+            <div class="dimline dim-h">6.2 m</div>
+            <div class="dimline dim-v">4.8 m</div>
+            <div class="sunpath"></div>
+            <div class="sun-dot"></div>
+          </div>
+        </section>
+        <section class="rightcol">
+          <div class="panel viewport">
+            <div class="panel-head">
+              <h2>3D View & Atmosphere</h2>
+              <div class="right">ORBIT · 45°</div>
+            </div>
+            <div class="scene">
+              <div class="badge">Spring · 16:30 · 18°C</div>
+              <div class="wind">SW WIND 12 km/h<i></i><i></i><i></i></div>
+              <div class="tree"></div>
+              <div class="ground"></div>
+              <div class="mass m1"></div>
+              <div class="mass m2"></div>
+              <div class="roof"></div>
+            </div>
+          </div>
+          <div class="panel inspector">
+            <div class="section">
+              <h3>Environment</h3>
+              <div class="row"><span>Time of day</span><span class="val">16:30</span></div>
+              <input class="slider" type="range" min="0" max="100" value="68" />
+              <div class="row"><span>Season</span><span class="val">Spring (Equinox)</span></div>
+              <input class="slider" type="range" min="0" max="3" value="1" />
+              <div class="chips">
+                <span class="chip on">Clear</span><span class="chip">Overcast</span><span class="chip">Rain</span
+                ><span class="chip">Breeze</span>
+              </div>
+            </div>
+            <div class="section">
+              <h3>Interior Detail</h3>
+              <div class="row"><span>Selected room</span><span class="val">Living Room</span></div>
+              <div class="row"><span>Floor finish</span><span class="val">Oak plank</span></div>
+              <div class="swatches">
+                <span class="swatch s1"></span><span class="swatch s2"></span><span class="swatch s3"></span
+                ><span class="swatch s4"></span>
+              </div>
+              <div class="row">
+                <span>Comfort note</span
+                ><span class="val" style="color: var(--accent-2)">Good daylight · cross-vent</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+      <footer class="status">
+        <span>x: 4.20 m · y: 2.80 m</span><span>Zoom 100% · Units: meters</span><span>All changes saved</span>
+      </footer>
+    </div>
+  </body>
+</html>

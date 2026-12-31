@@ -1,0 +1,17 @@
+{
+  "id": "dimensionTravel",
+  "rules": [
+    {
+      "id": "LensSwitchPreservesCoordinate",
+      "require": "Switching between solid and skeletal lens never loses or alters the active N-dimensional coordinate"
+    },
+    {
+      "id": "DeclarativeAxisExtension",
+      "require": "ADD_AXIS registers a new custom dimension declaratively without modifying kernel state transitions"
+    },
+    {
+      "id": "ResetReturnsSolidPresent",
+      "require": "RESET from either solid or skeletal returns to solid at default present coordinate"
+    }
+  ]
+}
