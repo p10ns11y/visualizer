@@ -43,6 +43,7 @@ import {
   type Surface,
 } from "@p10ns11y/sdk";
 import { ACP_AGENTS, type AcpAgent } from "./acp";
+import { recordSessionUpdate } from "./acp-record";
 import { commandExists } from "./harness";
 import { resolveDataDir } from "./history";
 import {
@@ -140,6 +141,7 @@ export type JourneyOptions = {
 };
 
 export const JOURNEY_ACP_CANDIDATES: ReadonlyArray<AcpAgent & { id: string; checkBin: string }> = [
+  { id: "agy", label: "Antigravity", command: "agy", args: ["acp"], checkBin: "agy" },
   { id: "opencode", label: "OpenCode", command: "opencode", args: ["acp"], checkBin: "opencode" },
   {
     id: "grok",
@@ -390,6 +392,7 @@ export class StdioJourneyAcpClient implements JourneyAcpClient {
       return;
     }
     if (!msg || typeof msg !== "object") return;
+    recordSessionUpdate(msg);
     const rpc = msg as {
       id?: unknown;
       method?: unknown;
@@ -1752,7 +1755,7 @@ export class JourneyManager {
     const client = this.createAcpClient(rec);
     if (!client) {
       throw new Error(
-        "SI could not connect: no signed-in local harness (opencode, grok, claude, or gemini) was found on PATH.",
+        "SI could not connect: no signed-in local harness (agy, opencode, grok, claude, or gemini) was found on PATH.",
       );
     }
     rec.acp = client;
@@ -2326,7 +2329,7 @@ export class JourneyManager {
       this.failJourney(
         rec,
         "understanding",
-        "SI could not connect: no signed-in local harness (opencode, grok, claude, or gemini) was found on PATH.",
+        "SI could not connect: no signed-in local harness (agy, opencode, grok, claude, or gemini) was found on PATH.",
       );
       return nextState;
     }
@@ -2472,7 +2475,7 @@ export class JourneyManager {
       this.failJourney(
         rec,
         "understanding",
-        "SI could not connect: no signed-in local harness (opencode, grok, claude, or gemini) was found on PATH.",
+        "SI could not connect: no signed-in local harness (agy, opencode, grok, claude, or gemini) was found on PATH.",
       );
       return nextState;
     }

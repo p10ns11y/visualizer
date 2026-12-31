@@ -3,7 +3,14 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { emptySnapshot } from "@p10ns11y/sdk";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { JourneyManager, readCodebaseContext, StdioJourneyAcpClient, type JourneyAcpClient } from "./journey";
+import {
+  JOURNEY_ACP_CANDIDATES,
+  JourneyManager,
+  readCodebaseContext,
+  resolveJourneyAcpAgent,
+  StdioJourneyAcpClient,
+  type JourneyAcpClient,
+} from "./journey";
 import { createSandboxBoundary } from "./sandboxBoundary";
 
 function fakeAcpFactory(turns: string[]): (cwd: string) => JourneyAcpClient {
@@ -888,5 +895,100 @@ process.on("SIGTERM", () => s.close(() => process.exit(0)));
     expect(trace).not.toBeNull();
     const parsedTrace = JSON.parse(String(trace?.content)) as { turns: Array<{ stage: string }> };
     expect(parsedTrace.turns.map((t) => t.stage)).toEqual(["folder-understanding", "folder-shaping", "folder-edit"]);
+  });
+
+  it("includes agy in JOURNEY_ACP_CANDIDATES, resolves it via VISUALIZER_JOURNEY_ACP, and passes model via set_config_option", async () => {
+    const agyEntry = JOURNEY_ACP_CANDIDATES.find((c) => c.id === "agy");
+    expect(agyEntry).toEqual({
+      id: "agy",
+      label: "Antigravity",
+      command: "agy",
+      args: ["acp"],
+      checkBin: "agy",
+    });
+
+    // Create a temporary bin dir with an executable mock agy script that speaks minimal ACP and logs calls
+    const binDir = mkdtempSync(join(tmpdir(), "vis-agy-bin-"));
+    const appDir = mkdtempSync(join(tmpdir(), "vis-agy-app-"));
+    const logFile = join(appDir, "rpc.jsonl");
+    dirs.push(binDir, appDir);
+
+    const mockAgyPath = join(binDir, "agy");
+    writeFileSync(
+      mockAgyPath,
+      `#!${process.execPath}
+import { appendFileSync } from "node:fs";
+import { createInterface } from "node:readline";
+const logFile = process.env.MOCK_AGY_RPC_LOG;
+const rl = createInterface({ input: process.stdin });
+rl.on("line", (line) => {
+  const msg = JSON.parse(line);
+  if (logFile) appendFileSync(logFile, JSON.stringify({ args: process.argv.slice(2), method: msg.method, params: msg.params }) + "\\n");
+  if (msg.method === "initialize") {
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { protocolVersion: 1, agentCapabilities: { promptCapabilities: { image: true } } } }) + "\\n");
+  } else if (msg.method === "session/new") {
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { sessionId: "agy-ses-1" } }) + "\\n");
+  } else if (msg.method === "session/set_config_option") {
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { configOptions: [{ id: "model", currentValue: msg.params?.value }] } }) + "\\n");
+  } else if (msg.method === "session/prompt") {
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", method: "session/update", params: { sessionId: "agy-ses-1", update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "ok" } } } }) + "\\n");
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { stopReason: "end_turn" } }) + "\\n");
+  }
+});
+`,
+      { mode: 0o755 },
+    );
+
+    const env = {
+      ...process.env,
+      PATH: `${binDir}:${process.env.PATH ?? ""}`,
+      VISUALIZER_JOURNEY_ACP: "agy",
+    };
+    const resolved = resolveJourneyAcpAgent({ env });
+    expect(resolved).toEqual({
+      id: "agy",
+      label: "Antigravity",
+      command: "agy",
+      args: ["acp"],
+    });
+
+    const prevPath = process.env.PATH;
+    const prevLog = process.env.MOCK_AGY_RPC_LOG;
+    const prevRecord = process.env.VISUALIZER_ACP_RECORD;
+    const recordFile = join(appDir, "acp-record.jsonl");
+    process.env.PATH = `${binDir}:${prevPath ?? ""}`;
+    process.env.MOCK_AGY_RPC_LOG = logFile;
+    process.env.VISUALIZER_ACP_RECORD = recordFile;
+    const boundary = createSandboxBoundary(appDir, { origin: "test.agy" });
+    const client = new StdioJourneyAcpClient(resolved!, appDir, boundary, { model: "gemini-4-neon-high" });
+    try {
+      await client.start();
+      const reply = await client.prompt("ping");
+      expect(reply).toBe("ok");
+      expect(client.sessionId).toBe("agy-ses-1");
+      expect(client.supportsImages).toBe(true);
+    } finally {
+      await client.stop();
+      if (prevPath === undefined) delete process.env.PATH;
+      else process.env.PATH = prevPath;
+      if (prevLog === undefined) delete process.env.MOCK_AGY_RPC_LOG;
+      else process.env.MOCK_AGY_RPC_LOG = prevLog;
+      if (prevRecord === undefined) delete process.env.VISUALIZER_ACP_RECORD;
+      else process.env.VISUALIZER_ACP_RECORD = prevRecord;
+    }
+
+    const calls = readFileSync(logFile, "utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l) as { args: string[]; method: string; params?: Record<string, unknown> });
+    expect(calls[0]?.args).toEqual(["acp"]);
+    expect(calls.map((c) => c.method)).toEqual(["initialize", "session/new", "session/set_config_option", "session/prompt"]);
+    expect(calls[2]?.params).toEqual({
+      sessionId: "agy-ses-1",
+      configId: "model",
+      value: "gemini-4-neon-high",
+    });
+    expect(existsSync(recordFile)).toBe(true);
+    expect(readFileSync(recordFile, "utf8")).toContain("agent_message_chunk");
   });
 });
