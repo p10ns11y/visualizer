@@ -2,7 +2,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { discoverLocalDesignSkills, evaluateJourneyToolPermission, persistJourneyFailure } from "./journeySandbox";
+import {
+  discoverLocalDesignSkills,
+  evaluateJourneyToolPermission,
+  persistJourneyFailure,
+  redactHostPaths,
+} from "./journeySandbox";
 import { createSandboxBoundary } from "./sandboxBoundary";
 
 describe("journeySandbox — tool confinement, design skills, and failure persistence", () => {
@@ -94,6 +99,18 @@ describe("journeySandbox — tool confinement, design skills, and failure persis
     );
     expect(readSkill.decision).toBe("allow");
 
+    // OpenCode emits kind="other" for external_directory permission probes before reading skill references.
+    const externalDirSkillProbe = evaluateJourneyToolPermission(
+      {
+        kind: "other",
+        title: join(skillRoot, "impeccable", "SKILL.md"),
+        locations: [{ path: join(skillRoot, "impeccable", "SKILL.md") }],
+      },
+      boundary,
+      { readOnlySkillRoots: [skillRoot] },
+    );
+    expect(externalDirSkillProbe.decision).toBe("allow");
+
     const writeSkill = evaluateJourneyToolPermission(
       {
         kind: "edit",
@@ -170,6 +187,9 @@ describe("journeySandbox — tool confinement, design skills, and failure persis
     };
     expect(parsed.stage).toBe("building");
     expect(parsed.detail).not.toContain("/home/someone");
+    expect(redactHostPaths("tool:home/someone/tmp/visualizer-bench-abc/src/App.tsx")).toBe(
+      "tool:<home><sandbox-tmp>/src/App.tsx",
+    );
     expect(parsed.recentTools).toEqual(["edit:src/App.tsx", "execute:pnpm run build"]);
     expect(readFileSync(saved.failureLogPath, "utf8").trim().split("\n")).toHaveLength(1);
   });

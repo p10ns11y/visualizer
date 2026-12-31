@@ -98,11 +98,18 @@ export function redactHostPaths(text: string): string {
     const home = homedir().replace(/\\/g, "/").replace(/\/+$/, "");
     if (home && home.length > 2) {
       out = out.split(home).join("<home>");
+      const homeNoLead = home.replace(/^\/+/, "");
+      if (homeNoLead && homeNoLead.length > 2) {
+        out = out.split(homeNoLead).join("<home>");
+      }
     }
   } catch {
     // ignore
   }
-  return out.replace(/\/(?:Users|home)\/[^/\s"'`]+/g, "<home>").replace(/[A-Za-z]:\\Users\\[^\\\s"'`]+/g, "<home>");
+  return out
+    .replace(/\/?(?:Users|home)\/[^/\s"'`]+/g, "<home>")
+    .replace(/[A-Za-z]:\\Users\\[^\\\s"'`]+/g, "<home>")
+    .replace(/\/?tmp\/visualizer-[A-Za-z0-9._-]+/g, "<sandbox-tmp>");
 }
 
 export function defaultReadOnlySkillRoots(env: NodeJS.ProcessEnv = process.env, cwd = process.cwd()): string[] {
@@ -390,10 +397,25 @@ export function evaluateJourneyToolPermission(
   }
 
   const paths = extractCandidatePaths(toolCall);
-  const isReadOnly =
-    READ_ONLY_KINDS.has(kind) || titleLower === "read" || titleLower === "glob" || titleLower === "grep";
   const isMutating =
-    MUTATING_KINDS.has(kind) || titleLower === "write" || titleLower === "edit" || titleLower === "patch";
+    MUTATING_KINDS.has(kind) ||
+    titleLower === "write" ||
+    titleLower === "edit" ||
+    titleLower === "patch" ||
+    "content" in raw ||
+    "newString" in raw ||
+    "patch" in raw;
+  const isExternalSkillReadProbe =
+    kind === "other" &&
+    !isMutating &&
+    (titleLower === "external_directory" || titleLower === "read" || title.startsWith("/") || title.startsWith("~/"));
+  const isReadOnly =
+    !isMutating &&
+    (READ_ONLY_KINDS.has(kind) ||
+      titleLower === "read" ||
+      titleLower === "glob" ||
+      titleLower === "grep" ||
+      isExternalSkillReadProbe);
 
   if (kind === "fetch" || titleLower === "webfetch" || titleLower === "websearch") {
     return { decision: "allow", reason: "Read-only documentation/reference lookup" };

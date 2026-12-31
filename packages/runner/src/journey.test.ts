@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { emptySnapshot } from "@p10ns11y/sdk";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { JourneyManager, StdioJourneyAcpClient, type JourneyAcpClient } from "./journey";
+import { JourneyManager, readCodebaseContext, StdioJourneyAcpClient, type JourneyAcpClient } from "./journey";
 import { createSandboxBoundary } from "./sandboxBoundary";
 
 function fakeAcpFactory(turns: string[]): (cwd: string) => JourneyAcpClient {
@@ -776,5 +776,117 @@ process.on("SIGTERM", () => server.close(() => process.exit(0)));
     expect(revivedA?.stage).toBe("running");
     expect(revivedA?.app.status).toBe("running");
     expect(revivedA?.app.url).toMatch(/^http:\/\/127\.0\.0\.1:\d+$/);
+  });
+
+  it("scans monorepos breadth-first without sensitive paths, records redacted acp-trace.json, and tracks tool edits on deep files", async () => {
+    const repoDir = mkdtempSync(join(tmpdir(), "vis-monorepo-scan-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "vis-monorepo-data-"));
+    dirs.push(repoDir, dataDir);
+
+    // Create >130 files inside apps/desktop/src/noise/ so a DFS scanner would starve root package.json & packages/core.
+    mkdirSync(join(repoDir, "apps", "desktop", "src", "noise"), { recursive: true });
+    for (let i = 0; i < 135; i++) {
+      writeFileSync(
+        join(repoDir, "apps", "desktop", "src", "noise", `mod-${String(i).padStart(3, "0")}.ts`),
+        `export const n = ${i};\n`,
+      );
+    }
+    mkdirSync(join(repoDir, "apps", "desktop", "src", "view"), { recursive: true });
+    writeFileSync(
+      join(repoDir, "apps", "desktop", "src", "view", "discover.tsx"),
+      "export const Discover = () => 'v1';\n",
+    );
+    mkdirSync(join(repoDir, "packages", "core", "src"), { recursive: true });
+    writeFileSync(join(repoDir, "packages", "core", "package.json"), JSON.stringify({ name: "@app/core" }));
+    writeFileSync(join(repoDir, "packages", "core", "src", "index.ts"), "export const core = true;\n");
+    mkdirSync(join(repoDir, "data", "distillation"), { recursive: true });
+    writeFileSync(join(repoDir, "data", "distillation", "private-cv.txt"), "SHOULD NEVER BE SCANNED\n");
+    writeFileSync(
+      join(repoDir, "package.json"),
+      JSON.stringify({ name: "mono-test", scripts: { dev: "node server.mjs" } }),
+    );
+    writeFileSync(join(repoDir, "README.md"), "# Mono Test\n");
+    writeFileSync(
+      join(repoDir, "server.mjs"),
+      `import { createServer } from "node:http";
+const s = createServer((_req, res) => { res.writeHead(200, { "content-type": "text/html" }); res.end("<html><body><h1>Mono</h1></body></html>"); });
+s.listen(0, "127.0.0.1", () => process.stdout.write("http://127.0.0.1:" + s.address().port + "\\n"));
+process.on("SIGTERM", () => s.close(() => process.exit(0)));
+`,
+    );
+
+    const boundary = createSandboxBoundary(repoDir, { origin: "test.monorepo" });
+    const ctx = readCodebaseContext(boundary);
+    expect(ctx.tree).toContain("package.json");
+    expect(ctx.tree).toContain("README.md");
+    expect(ctx.tree).toContain("packages/core/package.json");
+    expect(ctx.tree.some((p) => p.includes("distillation"))).toBe(false);
+    expect(ctx.files.map((f) => f.path)).toContain("package.json");
+
+    // Verify tool-driven edit on deep file (>60 files) + acp-trace.json + browser verify hook
+    let turn = 0;
+    let verifyCalled = 0;
+    const manager = new JourneyManager({
+      dataDir,
+      stageBeatMs: 0,
+      acpFactory: () => ({
+        harness: "test-acp",
+        label: "Test SI",
+        sessionId: "ses-mono-1",
+        async start() {},
+        async prompt(_text, callbacks) {
+          turn += 1;
+          if (turn === 1) return TURN_1_PLAN;
+          if (turn === 2) return TURN_2_SHAPE;
+          const target = join(repoDir, "apps", "desktop", "src", "view", "discover.tsx");
+          callbacks?.onToolCall?.({
+            toolCallId: "tc-1",
+            title: "edit",
+            kind: "edit",
+            status: "in_progress",
+            path: target,
+          });
+          writeFileSync(target, "export const Discover = () => 'v2-updated';\n");
+          callbacks?.onToolCall?.({
+            toolCallId: "tc-1",
+            title: "edit",
+            kind: "edit",
+            status: "completed",
+            path: target,
+          });
+          return "Updated discover.tsx";
+        },
+        async stop() {},
+      }),
+      verifyApp: async () => {
+        verifyCalled += 1;
+        return {
+          passed: true,
+          consoleErrors: [],
+          pageErrors: [],
+          failedRequests: [],
+          overflowDesktop: 0,
+          overflowMobile: 0,
+          bodyTextLength: 40,
+          canvas: { count: 0, visibleCount: 0, nonBlankCount: 0, detail: "No canvas" },
+          interactions: [{ label: "Stage Role", kind: "button", ok: true, changed: true }],
+          issues: [],
+          summary: "Desktop 1280px and mobile 390px verified: 0 errors, 0 overflow.",
+        };
+      },
+    });
+    managers.push(manager);
+
+    await manager.startFolder(repoDir, { projectId: "mono-1", waitForComplete: true });
+    await manager.act({ action: "change", projectId: "mono-1", text: "Update discover view" });
+
+    const cur = manager.current("mono-1");
+    expect(cur?.revision).toBe(2);
+    expect(verifyCalled).toBe(1);
+    expect(cur?.verification?.passed).toBe(true);
+    const trace = manager.readArtifact("acp-trace.json", "mono-1");
+    expect(trace).not.toBeNull();
+    const parsedTrace = JSON.parse(String(trace?.content)) as { turns: Array<{ stage: string }> };
+    expect(parsedTrace.turns.map((t) => t.stage)).toEqual(["folder-understanding", "folder-shaping", "folder-edit"]);
   });
 });

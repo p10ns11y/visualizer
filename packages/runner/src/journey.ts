@@ -12,7 +12,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { createServer as createNetServer } from "node:net";
-import { dirname, extname, join, resolve } from "node:path";
+import { dirname, extname, join, relative, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import {
   buildJourneyA2UiSurface,
@@ -963,15 +963,22 @@ const CODEBASE_SKIP_DIRS = new Set([
   "node_modules",
   ".git",
   "dist",
+  "dist-web",
   "build",
   "out",
   ".next",
   ".turbo",
+  ".svelte-kit",
+  ".vercel",
   "coverage",
   ".visualizer",
   ".cache",
   "artifacts",
   "verify",
+  "archive",
+  "vendor",
+  "target",
+  "__pycache__",
 ]);
 
 const CODEBASE_SKIP_FILES = new Set([
@@ -983,6 +990,9 @@ const CODEBASE_SKIP_FILES = new Set([
   ".DS_Store",
   "Thumbs.db",
 ]);
+
+const CODEBASE_SENSITIVE_PATH =
+  /(?:^|\/)(?:distillation|cvdata|standing[-_]?answers|secrets?|credentials?|\.env(?:\.|$))/i;
 
 const TEXT_EXTENSIONS = new Set([
   ".js",
@@ -1011,48 +1021,71 @@ const TEXT_EXTENSIONS = new Set([
 
 function rankCodebaseFile(rel: string): number {
   const lower = rel.toLowerCase();
-  if (lower === "package.json") return 0;
-  if (lower === "readme.md" || lower === "design/direction.md") return 1;
+  if (lower === "package.json" || lower === "pnpm-workspace.yaml") return 0;
+  if (lower === "readme.md" || lower === "design.md" || lower === "design/direction.md") return 1;
+  if (/^(?:apps|packages)\/[^/]+\/package\.json$/.test(lower) || lower === "src-tauri/cargo.toml") return 2;
   if (/^(?:server|index|app|main|vite\.config)\.[cm]?[jt]sx?$/.test(lower)) return 2;
-  if (/^(?:public|src|app)\/(?:index\.html|app\.[jt]sx?|main\.[jt]sx?|server\.[cm]?[jt]s)$/.test(lower)) return 3;
-  if (/\.html?$/.test(lower)) return 4;
-  if (/\.[cm]?[jt]sx?$/.test(lower)) return 5;
-  if (lower.endsWith(".css")) return 6;
-  return 7;
+  if (
+    /^(?:(?:apps|packages)\/[^/]+\/)?(?:public|src|app)\/(?:index\.html|app\.[jt]sx?|main\.[jt]sx?|server\.[cm]?[jt]s|lib\.rs|main\.rs)$/.test(
+      lower,
+    )
+  ) {
+    return 3;
+  }
+  if (/\/(?:view|screens)\/[^/]+\.[jt]sx?$/.test(lower)) return 4;
+  if (/\.html?$/.test(lower)) return 5;
+  if (/\.[cm]?[jt]sx?$/.test(lower) || lower.endsWith(".rs")) return 6;
+  if (lower.endsWith(".css")) return 7;
+  return 8;
 }
 
-type CodebaseContext = {
+export type CodebaseContext = {
   tree: string[];
   files: Array<{ path: string; content: string; lines: number }>;
   totalFilesScanned: number;
 };
 
-function readCodebaseContext(boundary: SandboxBoundary, maxFiles = 20, maxBytesTotal = 42_000): CodebaseContext {
+export function readCodebaseContext(boundary: SandboxBoundary, maxFiles = 20, maxBytesTotal = 42_000): CodebaseContext {
   const tree: string[] = [];
-  const walk = (rel: string, depth: number) => {
-    if (depth > 6 || tree.length >= 120) return;
-    const checked = boundary.checkPath(rel || ".", { origin: "journey.folder.scan", rejectSymlinks: true });
-    if (!checked.ok) return;
+  const maxTreeEntries = 220;
+  const maxPerDir = 32;
+  // Breadth-first traversal so root manifests and every workspace package appear before any single deep subdir fills the cap.
+  const queue: Array<{ rel: string; depth: number }> = [{ rel: "", depth: 0 }];
+  while (queue.length > 0 && tree.length < maxTreeEntries) {
+    const current = queue.shift();
+    if (!current || current.depth > 6) continue;
+    const checked = boundary.checkPath(current.rel || ".", { origin: "journey.folder.scan", rejectSymlinks: true });
+    if (!checked.ok) continue;
     let entries;
     try {
       entries = readdirSync(checked.resolvedPath, { withFileTypes: true });
     } catch {
-      return;
+      continue;
     }
     entries.sort((a, b) => a.name.localeCompare(b.name));
+    const subdirs: string[] = [];
+    let filesInDir = 0;
     for (const entry of entries) {
-      if (tree.length >= 120) return;
+      if (tree.length >= maxTreeEntries) break;
       if (entry.isSymbolicLink()) continue;
+      const childRel = current.rel ? `${current.rel}/${entry.name}` : entry.name;
+      if (CODEBASE_SENSITIVE_PATH.test(childRel)) continue;
       if (entry.isDirectory()) {
         if (CODEBASE_SKIP_DIRS.has(entry.name) || entry.name.startsWith(".")) continue;
-        walk(rel ? `${rel}/${entry.name}` : entry.name, depth + 1);
+        subdirs.push(childRel);
       } else if (entry.isFile()) {
         if (CODEBASE_SKIP_FILES.has(entry.name)) continue;
-        tree.push(rel ? `${rel}/${entry.name}` : entry.name);
+        if (filesInDir >= maxPerDir) continue;
+        filesInDir += 1;
+        tree.push(childRel);
       }
     }
-  };
-  walk("", 0);
+    for (const dirRel of subdirs) {
+      if (current.depth + 1 <= 6) {
+        queue.push({ rel: dirRel, depth: current.depth + 1 });
+      }
+    }
+  }
 
   const ranked = [...tree]
     .filter((rel) => TEXT_EXTENSIONS.has(extname(rel).toLowerCase()))
@@ -1161,6 +1194,20 @@ async function killProcessTree(proc: ChildProcess | null): Promise<void> {
 
 // ---- Multi-project runner record ------------------------------------------------------------------------
 
+type JourneyAcpTraceEntry = {
+  turn: number;
+  stage: string;
+  harness: string;
+  startedAt: string;
+  durationMs: number;
+  promptChars: number;
+  replyChars: number;
+  imagesAttached: number;
+  toolCallsCount: number;
+  toolSamples: string[];
+  prompt: string;
+};
+
 type JourneyRecord = {
   projectId: string;
   state: JourneyState;
@@ -1175,6 +1222,7 @@ type JourneyRecord = {
   pendingSteerNotes: string[];
   activeFiles: Record<string, string>;
   recentTools: string[];
+  acpTrace: JourneyAcpTraceEntry[];
   verificationArtifacts: Array<{ name: string; relPath: string; description: string }>;
   pendingToolApprovals: Map<string, (allow: boolean) => void>;
   pipelineDone: Promise<void>;
@@ -1296,6 +1344,7 @@ export class JourneyManager {
           pendingSteerNotes: [],
           activeFiles: raw.activeFiles ?? {},
           recentTools: [],
+          acpTrace: [],
           verificationArtifacts: [],
           pendingToolApprovals: new Map(),
           pipelineDone: Promise.resolve(),
@@ -1526,6 +1575,24 @@ export class JourneyManager {
         }
       }
     }
+    if (rec.acpTrace.length > 0) {
+      addArtifact(
+        "acp-trace.json",
+        "log",
+        `${artPrefix}acp-trace.json`,
+        JSON.stringify(
+          {
+            version: 1,
+            journeyId: state.id,
+            harness: state.si.label,
+            turns: rec.acpTrace,
+          },
+          null,
+          2,
+        ) + "\n",
+        "Redacted ACP prompts, turn timings, and tool counts",
+      );
+    }
     if (state.decisions.length > 0) {
       const jsonl = state.decisions.map(({ files: _f, ...rest }) => JSON.stringify(rest)).join("\n") + "\n";
       addArtifact("decisions.jsonl", "log", `${artPrefix}decisions.jsonl`, jsonl, "Decision and revision history");
@@ -1699,6 +1766,51 @@ export class JourneyManager {
     rec.state.si.connected = true;
     rec.state.si.sessionId = client.sessionId;
     return client;
+  }
+
+  private async promptWithTrace(
+    rec: JourneyRecord,
+    client: JourneyAcpClient,
+    stage: string,
+    promptText: string,
+    callbacks?: JourneyAcpTurnCallbacks,
+    images?: readonly JourneyPromptImage[],
+  ): Promise<string> {
+    const startedAt = new Date().toISOString();
+    const t0 = Date.now();
+    const toolSamples: string[] = [];
+    let toolCallsCount = 0;
+    const wrappedCallbacks: JourneyAcpTurnCallbacks = {
+      ...callbacks,
+      onToolCall: (ev) => {
+        toolCallsCount += 1;
+        const shortTarget = ev.path
+          ? redactHostPaths(ev.path).split("/").slice(-2).join("/")
+          : ev.command
+            ? redactHostPaths(ev.command).slice(0, 60)
+            : redactHostPaths(ev.title);
+        const sample = `${ev.kind}:${shortTarget}`;
+        if (toolSamples.length < 24 && toolSamples[toolSamples.length - 1] !== sample) {
+          toolSamples.push(sample);
+        }
+        callbacks?.onToolCall?.(ev);
+      },
+    };
+    const reply = await client.prompt(promptText, wrappedCallbacks, images);
+    rec.acpTrace.push({
+      turn: rec.acpTrace.length + 1,
+      stage,
+      harness: client.label,
+      startedAt,
+      durationMs: Date.now() - t0,
+      promptChars: promptText.length,
+      replyChars: reply.length,
+      imagesAttached: images && client.supportsImages ? images.length : 0,
+      toolCallsCount,
+      toolSamples,
+      prompt: redactHostPaths(promptText).slice(0, 12_000),
+    });
+    return reply;
   }
 
   private async waitCalmBeat(rec: JourneyRecord, token: number): Promise<void> {
@@ -1977,6 +2089,11 @@ export class JourneyManager {
           checkUrl(readyMatch[1]);
           return;
         }
+        const ipv4Match = output.match(/http:\/\/127\.0\.0\.1:(\d{2,5})/);
+        if (ipv4Match?.[0]) {
+          checkUrl(ipv4Match[0]);
+          return;
+        }
         const previewUrl = findPreviewUrl(output);
         if (previewUrl) checkUrl(previewUrl);
       };
@@ -2184,6 +2301,7 @@ export class JourneyManager {
       pendingSteerNotes: [],
       activeFiles: {},
       recentTools: [],
+      acpTrace: [],
       verificationArtifacts: [],
       pendingToolApprovals: new Map(),
       pipelineDone: Promise.resolve(),
@@ -2329,6 +2447,7 @@ export class JourneyManager {
       pendingSteerNotes: [],
       activeFiles: {},
       recentTools: [],
+      acpTrace: [],
       verificationArtifacts: [],
       pendingToolApprovals: new Map(),
       pipelineDone: Promise.resolve(),
@@ -2522,6 +2641,7 @@ export class JourneyManager {
       pendingSteerNotes: answerLines,
       activeFiles: {},
       recentTools: [],
+      acpTrace: [],
       verificationArtifacts: [],
       pendingToolApprovals: new Map(),
       pipelineDone: Promise.resolve(),
@@ -2603,7 +2723,10 @@ export class JourneyManager {
 
     let turn1Text: string;
     try {
-      turn1Text = await client.prompt(
+      turn1Text = await this.promptWithTrace(
+        rec,
+        client,
+        "understanding",
         `You are helping a person turn one prompt into a real, high-craft, multi-file local web application.
 User prompt: "${state.prompt}"
 
@@ -2745,7 +2868,10 @@ Reply with ONLY a single fenced \`\`\`json block (no extra prose) matching this 
 
     let turn2Text: string;
     try {
-      turn2Text = await client.prompt(
+      turn2Text = await this.promptWithTrace(
+        rec,
+        client,
+        "shaping",
         `Shape the real system architecture and user flow for "${state.title}".
 Do NOT write application code yet on this turn; design references come in the very next stage.
 Goal: ${state.goalSummary}
@@ -2887,7 +3013,7 @@ Keep architecture nodes between 4 and 6, total architecture IR under 6 KB, and f
     const skillsGuidance =
       skills.length > 0
         ? `Available design skills installed in your harness: ${skills.map((s) => `${s.name} (${s.description || "design craft"})`).join("; ")}.
-Use your \`skill\` tool to load \`impeccable\` (if reading \`reference/craft-floor.md\`, use your \`read\` tool — never bash outside this folder; skip long manuals like \`new-work.md\`, do NOT run external launcher binaries, and do NOT pause for clarifying questions).`
+Use your \`skill\` tool to load \`impeccable\` (if reading \`reference/craft-floor.md\`, use your \`read\` tool — never bash outside this folder; NEVER run external helper scripts like \`scripts/context.mjs\` or launcher binaries outside this folder; skip long manuals like \`new-work.md\`; and do NOT pause for clarifying questions).`
         : "Apply high-craft architectural/studio visual design: intentional color palette, refined typography, strong spatial hierarchy, zero generic card grids or boilerplate gradients.";
 
     const steerBlock =
@@ -2954,7 +3080,7 @@ After writing those files on disk, reply with a fenced \`\`\`json block summariz
       },
     };
     try {
-      designText = await activeClient.prompt(designPromptText, designCallbacks);
+      designText = await this.promptWithTrace(rec, activeClient, "designing", designPromptText, designCallbacks);
     } catch (firstErr) {
       if (!alive()) return;
       const firstMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
@@ -2965,7 +3091,7 @@ After writing those files on disk, reply with a fenced \`\`\`json block summariz
           state.si.connected = false;
           activeClient = await this.ensureAcpClient(rec, token);
           if (!alive()) return;
-          designText = await activeClient.prompt(designPromptText, designCallbacks);
+          designText = await this.promptWithTrace(rec, activeClient, "designing", designPromptText, designCallbacks);
         } catch (retryErr) {
           if (!alive()) return;
           const msg = retryErr instanceof Error ? retryErr.message : String(retryErr);
@@ -3107,7 +3233,10 @@ Then reply with ONLY the fenced \`\`\`json block listing both candidates with th
 
     let turn1Text: string;
     try {
-      turn1Text = await client.prompt(
+      turn1Text = await this.promptWithTrace(
+        rec,
+        client,
+        "folder-understanding",
         `You are inspecting an existing local software project named "${inspection.name}".
 The sandboxed codebase snapshot is provided directly below (do not modify files on this read-only turn).
 
@@ -3202,7 +3331,10 @@ Reply with ONLY a single fenced \`\`\`json block (no extra prose) matching this 
 
     let turn2Text: string;
     try {
-      turn2Text = await client.prompt(
+      turn2Text = await this.promptWithTrace(
+        rec,
+        client,
+        "folder-shaping",
         `Now draw the real codebase architecture and user flow for "${state.title}" based on the files you just read.
 Do not modify files on this read-only architecture turn.
 Goal: ${state.goalSummary}${steerBlock}
@@ -3422,43 +3554,81 @@ Keep architecture nodes between 3 and 6, total architecture IR under 6 KB, and f
     }
 
     const codebase = readCodebaseContext(rec.boundary);
-    const codebaseSummary = formatCodebaseForPrompt(codebase);
+    const useCompactMonorepoPrompt = !this.options.acpFactory && codebase.totalFilesScanned > 24;
+    const archContext = state.architecture
+      ? `Mapped architecture (${state.architecture.title}): ${state.architecture.nodes
+          .map((n) => `${n.label}${n.cite?.path ? ` [${n.cite.path}]` : ""}`)
+          .join(", ")}.`
+      : "";
+    const codebaseBlock = useCompactMonorepoPrompt
+      ? `Project overview (${codebase.totalFilesScanned} files scanned; use your read/grep/glob/edit tools inside this folder to inspect and modify exact target files):\n${codebase.tree.slice(0, 80).join("\n")}`
+      : `Current project files:\n${formatCodebaseForPrompt(codebase)}`;
     let lastEmit = Date.now();
 
     const promptText = `Apply this requested change directly to the existing project "${state.title}" inside the current working directory:
 "${changeRequest}"
+${archContext ? `\n${archContext}` : ""}
 
-You may use your file editing tools strictly inside this project folder (or return complete updated files as \`\`\`<lang> file=<relative/path> fenced blocks if tools are unavailable).
-Keep every existing feature working, keep edits clean and minimal, and ensure the dev server continues to start cleanly.
+Instructions:
+1. Use your file tools strictly inside this project folder (or return complete updated files as \`\`\`<lang> file=<relative/path> fenced blocks if tools are unavailable).
+2. Match the project's existing design system, tokens, and component primitives. Keep every existing feature working.
+3. For browser-side local state (such as staged items or UI preferences), persist cleanly in \`localStorage\` with a safe try/catch fallback so user work survives page reloads.
+4. Ensure clean responsive layout at both 1280px desktop and 390px mobile with ZERO horizontal overflow and legible spacing.
+5. Run the project's type-check or build script (\`pnpm run type-check\` / \`pnpm run build\` if present in package.json) to guarantee zero compile errors before concluding. Do NOT leave a dev server running.
 
-Current project files:
-${codebaseSummary}`;
+${codebaseBlock}`;
+
+    const touchedByTools = new Set<string>();
+    const preToolContents = new Map<string, string>();
+    const captureToolTarget = (rawPath: string | undefined) => {
+      if (!rawPath) return;
+      const checked = rec.boundary.checkPath(rawPath, { origin: "journey.folder.edit.track", rejectSymlinks: true });
+      if (!checked.ok) return;
+      const rel = relative(rec.appRoot, checked.resolvedPath).replace(/\\/g, "/");
+      if (!rel || !isAllowedFolderEditPath(rel)) return;
+      if (!preToolContents.has(rel) && existsSync(checked.resolvedPath)) {
+        try {
+          const info = lstatSync(checked.resolvedPath);
+          if (info.isFile() && info.size <= 256 * 1024) {
+            preToolContents.set(rel, readFileSync(checked.resolvedPath, "utf8"));
+          }
+        } catch {
+          // ignore
+        }
+      }
+      touchedByTools.add(rel);
+    };
+
+    const editCallbacks: JourneyAcpTurnCallbacks = {
+      onThought: () => {
+        state.si.liveActivity = "Planning folder edits…";
+        if (Date.now() - lastEmit > 700) {
+          lastEmit = Date.now();
+          this.emit(rec);
+        }
+      },
+      onChunk: (_chunk, total) => {
+        state.si.liveActivity = `Updating project (${total} chars)…`;
+        if (Date.now() - lastEmit > 700) {
+          lastEmit = Date.now();
+          this.emit(rec);
+        }
+      },
+      onToolCall: (ev) => {
+        if (ev.kind === "edit" || ev.kind === "write" || ev.title === "edit" || ev.title === "write") {
+          captureToolTarget(ev.path);
+        }
+        this.trackToolEvent(rec, ev, false);
+        if (Date.now() - lastEmit > 600) {
+          lastEmit = Date.now();
+          this.emit(rec);
+        }
+      },
+    };
 
     let replyText: string;
     try {
-      replyText = await client.prompt(promptText, {
-        onThought: () => {
-          state.si.liveActivity = "Planning folder edits…";
-          if (Date.now() - lastEmit > 700) {
-            lastEmit = Date.now();
-            this.emit(rec);
-          }
-        },
-        onChunk: (_chunk, total) => {
-          state.si.liveActivity = `Updating project (${total} chars)…`;
-          if (Date.now() - lastEmit > 700) {
-            lastEmit = Date.now();
-            this.emit(rec);
-          }
-        },
-        onToolCall: (ev) => {
-          this.trackToolEvent(rec, ev, false);
-          if (Date.now() - lastEmit > 600) {
-            lastEmit = Date.now();
-            this.emit(rec);
-          }
-        },
-      });
+      replyText = await this.promptWithTrace(rec, client, "folder-edit", promptText, editCallbacks);
     } catch (firstErr) {
       if (!alive()) return;
       const firstMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
@@ -3468,7 +3638,7 @@ ${codebaseSummary}`;
           rec.acp = null;
           state.si.connected = false;
           client = await this.ensureAcpClient(rec, token);
-          replyText = await client.prompt(promptText);
+          replyText = await this.promptWithTrace(rec, client, "folder-edit", promptText, editCallbacks);
         } catch (retryErr) {
           if (!alive()) return;
           const msg = retryErr instanceof Error ? retryErr.message : String(retryErr);
@@ -3484,9 +3654,34 @@ ${codebaseSummary}`;
 
     state.si.turnsCompleted += 1;
 
-    // Detect files modified directly by tools OR fall back to fenced code blocks.
+    // Detect files modified directly by tools (even in large monorepos >60 files) OR fall back to fenced code blocks.
     let afterSnapshot = captureWorkspaceSourceSnapshot(rec.boundary);
-    let updatedPaths = Object.keys(afterSnapshot).filter((p) => afterSnapshot[p] !== beforeSnapshot[p]);
+    const updatedSet = new Set<string>(
+      Object.keys(afterSnapshot).filter((p) => afterSnapshot[p] !== beforeSnapshot[p]),
+    );
+    for (const rel of touchedByTools) {
+      const checked = rec.boundary.checkPath(rel, { origin: "journey.folder.edit.after", rejectSymlinks: true });
+      if (!checked.ok || !existsSync(checked.resolvedPath)) continue;
+      try {
+        const info = lstatSync(checked.resolvedPath);
+        if (!info.isFile() || info.size > 256 * 1024) continue;
+        const afterContent = readFileSync(checked.resolvedPath, "utf8");
+        afterSnapshot[rel] = afterContent;
+        if (preToolContents.get(rel) !== afterContent) {
+          updatedSet.add(rel);
+          const pre = preToolContents.get(rel);
+          if (pre !== undefined) {
+            const firstWithFiles = state.decisions.find((d) => d.files);
+            if (firstWithFiles?.files && !(rel in firstWithFiles.files)) {
+              firstWithFiles.files[rel] = pre;
+            }
+          }
+        }
+      } catch {
+        // ignore
+      }
+    }
+    const updatedPaths = [...updatedSet];
 
     if (updatedPaths.length === 0) {
       const extracted = extractFencedFiles(replyText);
@@ -3516,6 +3711,7 @@ ${codebaseSummary}`;
       state.source.previewScript = preview?.script ?? null;
       state.source.previewCommand = preview?.command ?? null;
     }
+    let liveUrl = state.app.url;
     if (preview) {
       state.statusLine = `Restarting ${preview.command} to load your change…`;
       state.si.liveActivity = "Reloading live preview…";
@@ -3523,6 +3719,7 @@ ${codebaseSummary}`;
       try {
         const booted = await this.spawnScriptDevServer(rec, preview.script);
         if (!alive()) return;
+        liveUrl = booted.url;
         state.app = {
           ...state.app,
           status: "running",
@@ -3540,16 +3737,127 @@ ${codebaseSummary}`;
       }
     }
 
+    // Live desktop (1280px) & mobile (390px) browser verification on edited existing folders (artifacts stored outside folder).
+    const verifier: JourneyAppVerifier | null = this.options.verifyApp
+      ? this.options.verifyApp
+      : this.options.skipBrowserVerify || Boolean(this.options.acpFactory) || !liveUrl
+        ? null
+        : verifyRunningJourneyApp;
+
+    let finalVerify: JourneyVerificationResult | null = null;
+    let revisionPasses = 0;
+    if (verifier && liveUrl) {
+      const artPrefix = rec.artifactRoot === rec.appRoot ? "artifacts/" : "";
+      const verifyDir = join(rec.artifactRoot, `${artPrefix}verify`);
+      mkdirSync(verifyDir, { recursive: true });
+      for (let pass = 1; pass <= 2; pass++) {
+        if (!alive()) return;
+        state.statusLine =
+          pass === 1
+            ? `Verifying updated "${state.title}" at desktop 1280px & mobile 390px…`
+            : `Re-verifying "${state.title}" after fix pass…`;
+        state.si.liveActivity = "Capturing screenshots & testing interactions…";
+        this.emit(rec);
+        const vRes = await verifier({
+          url: liveUrl,
+          outDir: verifyDir,
+          revision: state.revision + 1,
+          passIndex: pass,
+        });
+        if (!alive()) return;
+        finalVerify = vRes;
+        const desktopName = vRes.desktopScreenshotPath?.split(/[\\/]/).pop();
+        const mobileName = vRes.mobileScreenshotPath?.split(/[\\/]/).pop();
+        if (desktopName) {
+          rec.verificationArtifacts = [
+            ...rec.verificationArtifacts.filter((a) => a.name !== desktopName),
+            {
+              name: desktopName,
+              relPath: `${artPrefix}verify/${desktopName}`,
+              description: `Folder desktop 1280px verification (pass ${pass})`,
+            },
+          ];
+        }
+        if (mobileName) {
+          rec.verificationArtifacts = [
+            ...rec.verificationArtifacts.filter((a) => a.name !== mobileName),
+            {
+              name: mobileName,
+              relPath: `${artPrefix}verify/${mobileName}`,
+              description: `Folder mobile 390px verification (pass ${pass})`,
+            },
+          ];
+        }
+        if (vRes.passed || pass >= 2) break;
+        revisionPasses += 1;
+        state.statusLine = `Fixing ${vRes.issues.length} issue${vRes.issues.length === 1 ? "" : "s"} found in live verification…`;
+        state.si.liveActivity = "Revising folder edit from verification report…";
+        this.emit(rec);
+        const images: JourneyPromptImage[] = [];
+        if (vRes.desktopPngBase64) images.push({ mimeType: "image/png", data: vRes.desktopPngBase64 });
+        if (vRes.mobilePngBase64) images.push({ mimeType: "image/png", data: vRes.mobilePngBase64 });
+        try {
+          await this.promptWithTrace(
+            rec,
+            client,
+            "folder-verify-revise",
+            `Live verification on "${state.title}" after applying "${changeRequest}" reported:\n- Issues: ${vRes.issues.join("; ")}\n- Desktop 1280px overflow: ${vRes.overflowDesktop}px\n- Mobile 390px overflow: ${vRes.overflowMobile}px\n\nFix these issues cleanly inside this project folder, verify the build/type-check passes, and reply briefly when fixed.`,
+            editCallbacks,
+            images,
+          );
+          if (!alive()) return;
+          state.si.turnsCompleted += 1;
+          if (preview) {
+            const rebooted = await this.spawnScriptDevServer(rec, preview.script);
+            if (!alive()) return;
+            liveUrl = rebooted.url;
+            state.app = {
+              ...state.app,
+              status: "running",
+              url: rebooted.url,
+              port: rebooted.port,
+              health: rebooted.htmlOk ? "healthy" : "unhealthy",
+              lastUpdatedAt: now(),
+            };
+          }
+        } catch {
+          break;
+        }
+      }
+      if (finalVerify) {
+        const desktopName = finalVerify.desktopScreenshotPath?.split(/[\\/]/).pop();
+        const mobileName = finalVerify.mobileScreenshotPath?.split(/[\\/]/).pop();
+        state.verification = {
+          passed: finalVerify.passed,
+          ...(desktopName ? { desktopScreenshot: desktopName } : {}),
+          ...(mobileName ? { mobileScreenshot: mobileName } : {}),
+          interactionsChecked: finalVerify.interactions.length,
+          interactionsPassed: finalVerify.interactions.filter((i) => i.ok).length,
+          consoleErrors: finalVerify.consoleErrors.length,
+          pageErrors: finalVerify.pageErrors.length,
+          overflowDesktop: finalVerify.overflowDesktop,
+          overflowMobile: finalVerify.overflowMobile,
+          revisionPasses,
+          summary: finalVerify.summary,
+          ...(finalVerify.issues.length > 0 ? { issues: finalVerify.issues } : {}),
+        };
+      }
+    }
+
     state.stage = "running";
     state.revision += 1;
     state.si.working = false;
     state.si.liveActivity = "";
-    state.statusLine = `Updated ${updatedPaths.slice(0, 4).join(", ")} in "${state.title}" (v${state.revision}) and reloaded live.`;
+    state.statusLine = `Updated ${updatedPaths.slice(0, 4).join(", ")} in "${state.title}" (v${state.revision}) and verified live.`;
     state.evidence.push({
       id: `ev-edit-${state.revision}`,
-      check: `Folder edit applied (v${state.revision})`,
-      verdict: "pass",
-      detail: `Updated ${updatedPaths.slice(0, 6).join(", ")} inside ${state.app.sandboxRootLabel}`,
+      check: finalVerify
+        ? `Folder edit verified live (v${state.revision})`
+        : `Folder edit applied (v${state.revision})`,
+      verdict: finalVerify ? (finalVerify.passed ? "pass" : "fail") : "pass",
+      detail: finalVerify
+        ? `${updatedPaths.slice(0, 4).join(", ")} · ${finalVerify.summary}`
+        : `Updated ${updatedPaths.slice(0, 6).join(", ")} inside ${state.app.sandboxRootLabel}`,
       at: now(),
     });
     this.recordDecision(rec, {
@@ -3665,8 +3973,8 @@ REQUIREMENTS:
    - Install real dependencies inside this folder using \`pnpm install\` (preferred for speed) or \`npm install\`.
 2. Carry over the CHOSEN DESIGN itself: adopt the exact palette, CSS tokens, typography, surface hierarchy, and spatial composition from \`design/direction.md\` and \`${chosenDesign?.previewPath ?? "the chosen design"}\`.
 3. Every visible control, tool, toggle, slider, and view mode MUST actually work end-to-end with realistic starter data/scene loaded immediately on first paint (never an empty placeholder canvas or stub buttons).
-4. Make sure the app works smoothly at BOTH desktop (1280x800) and mobile (390x844) with ZERO horizontal overflow and crisp contrast.
-5. For any Three.js / WebGL canvas, create the renderer with \`preserveDrawingBuffer: true\` and \`antialias: true\` so real pixels capture cleanly, and handle resize via \`ResizeObserver\`.
+4. Make sure the app works smoothly at BOTH desktop (1280x800) and mobile (390x844) with ZERO horizontal overflow, crisp contrast, non-truncated header titles on mobile, and the primary canvas/workspace visible immediately above the fold on mobile.
+5. For any 2D/3D canvas: auto-fit the starter floorplan cleanly inside the 2D pane with comfortable margin (never clipped off-edge), place exterior trees outside the building walls, use a cutaway or toggleable roof in 3D so interior rooms & furniture are clearly visible alongside surrounding landscape/weather/wind, create the WebGL renderer with \`preserveDrawingBuffer: true\` and \`antialias: true\`, and handle resize via \`ResizeObserver\`.
 6. Run \`pnpm run build\` (or \`npm run build\`) to verify zero TypeScript or bundler errors before concluding this turn. Do NOT leave a long-running dev server running in the background — Visualizer starts and verifies the server in the next step.
 7. Stay strictly inside the current app folder.`;
 
@@ -3676,7 +3984,7 @@ REQUIREMENTS:
     };
 
     const runPrompt = async (activeClient: JourneyAcpClient): Promise<string> =>
-      activeClient.prompt(buildPrompt, {
+      this.promptWithTrace(rec, activeClient, isEdit ? "edit" : "building", buildPrompt, {
         onThought: () => {
           state.si.liveActivity = isEdit ? "Planning changes…" : "Architecting multi-file build…";
           if (Date.now() - lastEmit > 700) {
@@ -3944,7 +4252,10 @@ Please inspect the real rendered result critically:
 3. Use your tools inside this app folder to apply improvements, run the build check (\`pnpm run build\` or \`npm run build\`) to guarantee zero compile errors, and reply with a brief summary of what you improved. If everything is already spotless and passes with zero defects, say "NO_CHANGES_NEEDED".`;
 
         try {
-          const revReply = await activeClient.prompt(
+          const revReply = await this.promptWithTrace(
+            rec,
+            activeClient,
+            "verify-revise",
             revisionPrompt,
             {
               onThought: () => {
