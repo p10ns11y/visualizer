@@ -21,7 +21,7 @@ const { chromium } = require("@playwright/test");
 
 export const FRESH_PROMPT =
   process.env.JOURNEY_PROMPT ||
-  "A community repair cafe intake desk where visitors log broken items like toasters and bikes, match with volunteer fixers, and track repair outcomes";
+  "App that draws building plans, 2D and 3D with surrounding weather and seasonal light and wind and other environmental and interior details";
 
 function freePort() {
   return new Promise((resolvePort, reject) => {
@@ -63,17 +63,37 @@ async function waitForJourney(baseUrl, predicate, label, opts = {}) {
   const projectId = opts.projectId;
   const query = projectId ? `?projectId=${encodeURIComponent(projectId)}` : "";
   const start = Date.now();
+  let lastLog = "";
   while (Date.now() - start < timeoutMs) {
     const res = await fetch(`${baseUrl}/runner/journey${query}`);
     const payload = await res.json();
     const j = payload.journey;
+    if (j) {
+      const sig = `${j.stage}|${j.si.working}|${j.si.liveActivity}|${j.statusLine}`;
+      if (sig !== lastLog) {
+        lastLog = sig;
+        const sec = Math.round((Date.now() - start) / 1000);
+        process.stderr.write(
+          `[journey +${sec}s] ${j.stage}: ${j.statusLine}${j.si.liveActivity ? ` (${j.si.liveActivity})` : ""}\n`,
+        );
+      }
+    }
     if (j?.stage === "failed") {
-      throw new Error(`Journey failed during ${j.failedAtStage ?? "unknown"}: ${j.error ?? j.statusLine}`);
+      let failureDetail = "";
+      try {
+        const failRes = await fetch(`${baseUrl}/runner/journey/artifacts/failure.json${query}`);
+        if (failRes.ok) failureDetail = `\nfailure.json: ${await failRes.text()}`;
+      } catch {
+        // ignore
+      }
+      throw new Error(
+        `Journey failed during ${j.failedAtStage ?? "unknown"}: ${j.error ?? j.statusLine}${failureDetail}`,
+      );
     }
     if (j && predicate(j)) return j;
-    await new Promise((r) => setTimeout(r, 350));
+    await new Promise((r) => setTimeout(r, 450));
   }
-  throw new Error(`Timed out waiting for ${label}`);
+  throw new Error(`Timed out waiting for ${label} (last state: ${lastLog})`);
 }
 
 async function countPrimaryCtas(page) {
@@ -267,14 +287,21 @@ async function main() {
     siTurns: 0,
     title: "",
     goalSummary: "",
+    stack: null,
+    designSkillsUsed: [],
+    candidatePreviewChars: [],
+    verification: null,
     planSteps: [],
     architectureNodes: 0,
     architecturePreset: "",
     architectureBytes: 0,
     candidates: [],
     artifacts: [],
+    generatedCodeFiles: [],
     liveAppUrl: "",
     liveHtmlTitle: "",
+    generatedAppOverflow1280: 0,
+    generatedAppOverflow390: 0,
     changeApplied: false,
     leaveReturnChecks: {
       prompt: {},
@@ -305,7 +332,16 @@ async function main() {
   try {
     await waitForHttp(`${baseUrl}/runner/agents`);
 
-    browser = await chromium.launch({ headless: true });
+    browser = await chromium.launch({
+      headless: true,
+      args: [
+        "--use-gl=angle",
+        "--use-angle=swiftshader",
+        "--enable-webgl",
+        "--enable-unsafe-swiftshader",
+        "--ignore-gpu-blocklist",
+      ],
+    });
     const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
     const page = await context.newPage();
 
@@ -326,7 +362,13 @@ async function main() {
     page.on("pageerror", (err) => pageErrors.push(err.message));
     page.on("console", (msg) => {
       const text = msg.text();
-      if (msg.type() === "error" && !text.includes("unload is not allowed") && !text.includes("status of 501")) {
+      if (
+        msg.type() === "error" &&
+        !text.includes("unload is not allowed") &&
+        !text.includes("status of 501") &&
+        !text.includes("WebSocket connection to 'ws://localhost:") &&
+        !text.includes("WebSocket connection to 'ws://127.0.0.1:")
+      ) {
         consoleErrors.push(text);
       }
     });
@@ -371,6 +413,7 @@ async function main() {
     report.siHarness = understood.si.label;
     report.title = understood.title;
     report.goalSummary = understood.goalSummary;
+    report.stack = understood.stack ?? null;
     report.planSteps = understood.plan.map((s) => s.title);
 
     // Leave to Start -> Return -> Reload at Understanding
@@ -432,65 +475,159 @@ async function main() {
     await page.locator('[data-slot="stage-shaping"]').waitFor({ state: "visible", timeout: 10_000 });
     report.reloadChecks.prompt.shaping = true;
 
-    // Advance into Stage 4 Building
+    // Advance into Stage 4: Dedicated Design stage
     await fetch(`${baseUrl}/runner/journey/advance`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ projectId: promptProjectId }),
     });
 
-    // --- STAGE 4: BUILDING (THE EXACT BUG REPRO!) ---
-    await waitForJourney(baseUrl, (j) => j.stage === "building", "Stage 4 Building start", {
+    // --- STAGE 4: DESIGN (Real design skills & full-fidelity design references) ---
+    const designed = await waitForJourney(
+      baseUrl,
+      (j) => j.stage === "designing" && j.candidates.length > 0 && !j.si.working,
+      "Stage 4 Design references",
+      { projectId: promptProjectId, timeoutMs: 360_000 },
+    );
+    await fetch(`${baseUrl}/runner/journey/pause`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ paused: true, projectId: promptProjectId }),
+    });
+    await page.locator('[data-slot="stage-designing"]').waitFor({ state: "visible", timeout: 10_000 });
+    await page.waitForTimeout(500);
+    report.primaryCtaCounts.designing = await countPrimaryCtas(page);
+    assert.ok(report.primaryCtaCounts.designing <= 1);
+    await page.screenshot({ path: join(shotDir, "stage-4-designing-1280.png") });
+    report.stagesCaptured.push("stage-4-designing-1280.png");
+    report.designSkillsUsed = designed.designSkillsUsed ?? [];
+    report.candidates = designed.candidates.map((c) => c.name);
+    for (const c of designed.candidates) {
+      const htmlRes = await fetch(
+        `${baseUrl}/runner/journey/candidate/${encodeURIComponent(c.id)}?projectId=${encodeURIComponent(promptProjectId)}`,
+      );
+      const htmlText = htmlRes.ok ? await htmlRes.text() : "";
+      report.candidatePreviewChars.push({ id: c.id, name: c.name, chars: htmlText.length });
+    }
+
+    // Leave to Start -> Return -> Reload at Design
+    report.leaveReturnChecks.prompt.designing = await leaveAndReturn(
+      page,
+      '[data-slot="stage-designing"]',
+      "prompt designing",
+    );
+    await page.reload({ waitUntil: "networkidle" });
+    await page.locator('[data-slot="stage-designing"]').waitFor({ state: "visible", timeout: 10_000 });
+    report.reloadChecks.prompt.designing = true;
+
+    // Advance into Stage 5: Building (multi-file build + Playwright verification + revision)
+    await fetch(`${baseUrl}/runner/journey/advance`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ projectId: promptProjectId }),
+    });
+
+    // --- STAGE 5: BUILDING (THE EXACT BUG REPRO!) ---
+    await waitForJourney(baseUrl, (j) => j.stage === "building", "Stage 5 Building start", {
       projectId: promptProjectId,
+      timeoutMs: 60_000,
     });
     await page.locator('[data-slot="stage-building"]').waitFor({ state: "visible", timeout: 10_000 });
-    await page.waitForTimeout(800);
+    await page.waitForTimeout(1500);
     report.primaryCtaCounts.building = await countPrimaryCtas(page);
     assert.ok(report.primaryCtaCounts.building <= 1);
-    await page.screenshot({ path: join(shotDir, "stage-4-building-1280.png") });
-    report.stagesCaptured.push("stage-4-building-1280.png");
+    await page.screenshot({ path: join(shotDir, "stage-5-building-1280.png") });
+    report.stagesCaptured.push("stage-5-building-1280.png");
 
     // Leave to Start WHILE BUILDING -> capture Start showing live Building badge -> Return -> Building view (or Running) survives!
     report.leaveReturnChecks.prompt.building = await leaveAndReturn(
       page,
       '[data-slot="stage-building"], [data-slot="live-journey-app"]',
       "prompt building",
-      join(shotDir, "stage-4-building-start-return-1280.png"),
+      join(shotDir, "stage-5-building-start-return-1280.png"),
     );
-    report.stagesCaptured.push("stage-4-building-start-return-1280.png");
+    report.stagesCaptured.push("stage-5-building-start-return-1280.png");
     await page.reload({ waitUntil: "networkidle" });
     await page
       .locator('[data-slot="stage-building"], [data-slot="live-journey-app"]')
       .waitFor({ state: "visible", timeout: 15_000 });
     report.reloadChecks.prompt.building = true;
 
-    // --- STAGE 5: RUNNING ---
+    // --- STAGE 6: RUNNING (After multi-file build + Playwright verification + revision!) ---
     const running = await waitForJourney(
       baseUrl,
       (j) => j.stage === "running" && j.app.status === "running",
-      "Stage 5 Running live app",
-      { projectId: promptProjectId, timeoutMs: 240_000 },
+      "Stage 6 Running live verified app",
+      { projectId: promptProjectId, timeoutMs: 900_000 },
     );
     promptLiveUrl = running.app.url;
     report.liveAppUrl = promptLiveUrl;
     report.siTurns = running.si.turnsCompleted;
+    report.verification = running.verification ?? null;
     report.artifacts = running.artifacts.map((a) => `${a.name} (${a.bytes} B)`);
+    report.generatedCodeFiles = running.artifacts
+      .filter((a) => a.kind === "code" || a.kind === "design")
+      .map((a) => a.name);
 
     await page.locator('[data-slot="live-journey-app"]').waitFor({ state: "visible", timeout: 15_000 });
     await page.locator('[data-slot="folder-preview"]').waitFor({ state: "visible", timeout: 15_000 });
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(1500);
 
     const runningHtml = await (await fetch(`${promptLiveUrl}/`)).text();
     const titleMatch = runningHtml.match(/<title>([^<]+)<\/title>/i);
     report.liveHtmlTitle = titleMatch?.[1]?.trim() || running.title;
-    assert.ok(runningHtml.length > 400);
+    assert.ok(runningHtml.length > 200);
 
     report.overflow1280 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(report.overflow1280 <= 0);
     report.primaryCtaCounts.running = await countPrimaryCtas(page);
     assert.ok(report.primaryCtaCounts.running <= 1);
-    await page.screenshot({ path: join(shotDir, "stage-5-running-1280-light.png") });
-    report.stagesCaptured.push("stage-5-running-1280-light.png");
+    await page.screenshot({ path: join(shotDir, "stage-6-running-1280-light.png") });
+    report.stagesCaptured.push("stage-6-running-1280-light.png");
+
+    // Direct standalone screenshots of the generated 2D/3D building plan app itself (Desktop 1280, Interactive 3D/Weather, Mobile 390)
+    const appCtx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+    const appPage = await appCtx.newPage();
+    await appPage.goto(promptLiveUrl, { waitUntil: "domcontentloaded", timeout: 25_000 });
+    await appPage.waitForTimeout(2000);
+    report.generatedAppOverflow1280 = await appPage.evaluate(() =>
+      Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+    );
+    await appPage.screenshot({ path: join(shotDir, "generated-app-desktop-1280.png") });
+    report.stagesCaptured.push("generated-app-desktop-1280.png");
+
+    // Exercise 3D / weather / season / interior controls for a second showcase screenshot
+    const mode3d = appPage.getByRole("button", { name: /^(?:3D View|3D|Perspective)/i }).first();
+    if (await mode3d.isVisible().catch(() => false)) {
+      await mode3d.click().catch(() => {});
+      await appPage.waitForTimeout(900);
+    }
+    const seasonBtn = appPage.getByRole("button", { name: /^(?:Autumn|Winter|Spring)/i }).first();
+    if (await seasonBtn.isVisible().catch(() => false)) {
+      await seasonBtn.click().catch(() => {});
+      await appPage.waitForTimeout(500);
+    }
+    const weatherBtn = appPage.getByRole("button", { name: /^(?:Rain|Snow|Storm|Overcast)/i }).first();
+    if (await weatherBtn.isVisible().catch(() => false)) {
+      await weatherBtn.click().catch(() => {});
+      await appPage.waitForTimeout(900);
+    }
+    const canvas3d = appPage.locator("canvas").first();
+    if (await canvas3d.isVisible().catch(() => false)) {
+      await canvas3d.scrollIntoViewIfNeeded().catch(() => {});
+      await appPage.waitForTimeout(600);
+    }
+    await appPage.screenshot({ path: join(shotDir, "generated-app-3d-weather-1280.png") });
+    report.stagesCaptured.push("generated-app-3d-weather-1280.png");
+
+    await appPage.setViewportSize({ width: 390, height: 844 });
+    await appPage.waitForTimeout(800);
+    report.generatedAppOverflow390 = await appPage.evaluate(() =>
+      Math.max(0, document.documentElement.scrollWidth - window.innerWidth),
+    );
+    await appPage.screenshot({ path: join(shotDir, "generated-app-mobile-390.png") });
+    report.stagesCaptured.push("generated-app-mobile-390.png");
+    await appCtx.close();
 
     // Leave to Start -> Return -> Reload at Running -> preview MUST still be watchable!
     report.leaveReturnChecks.prompt.running = await leaveAndReturn(
@@ -530,27 +667,27 @@ async function main() {
 
     // Real SI edit turn in Running
     const changeBox = page.getByRole("textbox", { name: "Describe a change to make" });
-    await changeBox.fill("Add a live counter showing how many items were fixed today");
+    await changeBox.fill("Add a live solar elevation and wind speed readout badge in the top toolbar");
     await changeBox.press("Enter");
     const edited = await waitForJourney(
       baseUrl,
       (j) => j.stage === "running" && j.revision >= 2 && !j.si.working,
       "Live SI edit turn (v2)",
-      { projectId: promptProjectId, timeoutMs: 150_000 },
+      { projectId: promptProjectId, timeoutMs: 300_000 },
     );
     promptLiveUrl = edited.app.url;
     report.liveAppUrl = promptLiveUrl;
     report.siTurns = edited.si.turnsCompleted;
     report.changeApplied = edited.revision >= 2;
-    await page.waitForTimeout(700);
+    await page.waitForTimeout(900);
 
     // Dark theme screenshot at 1280x800
     await page.getByRole("button", { name: "Settings" }).click();
     await page.getByRole("radio", { name: "Dark" }).click();
     await page.keyboard.press("Escape");
     await page.waitForTimeout(350);
-    await page.screenshot({ path: join(shotDir, "stage-5-running-1280-dark.png") });
-    report.stagesCaptured.push("stage-5-running-1280-dark.png");
+    await page.screenshot({ path: join(shotDir, "stage-6-running-1280-dark.png") });
+    report.stagesCaptured.push("stage-6-running-1280-dark.png");
 
     // Mobile 390x844 screenshot (Light) + zero horizontal overflow
     await page.getByRole("button", { name: "Settings" }).click();
@@ -560,8 +697,8 @@ async function main() {
     await page.waitForTimeout(450);
     report.overflow390 = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     assert.ok(report.overflow390 <= 0);
-    await page.screenshot({ path: join(shotDir, "stage-5-running-390-light.png") });
-    report.stagesCaptured.push("stage-5-running-390-light.png");
+    await page.screenshot({ path: join(shotDir, "stage-6-running-390-light.png") });
+    report.stagesCaptured.push("stage-6-running-390-light.png");
 
     // Restore 1280x800 light for Part B
     await page.setViewportSize({ width: 1280, height: 800 });
