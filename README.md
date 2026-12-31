@@ -1,6 +1,6 @@
 # Visualizer
 
-![Odysseus draws the bow on a bronze ship with an astronaut beside him; the arrow threads the eyes of the bronze axes through a black hole to a treasure chest, while Penelope works a loom glowing with a tesseract, Argos sleeps, and ghostly Sirens drift nearby.](docs/assets/tagline-hero.jpg)
+![Odysseus draws the bow from a bronze ship with an astronaut beside him; the arrow enters a black hole and threads the eyes of twelve bronze axes along a curved path that loops through the interior, then leaves as a golden trail to a treasure chest; Penelope weaves at a loom showing the cosmos, with Argos asleep and ghostly figures behind.](docs/assets/tagline-hero.jpg)
 
 In interstellar vastness, with Odyssean grit, it finishes the task swiftly and with agility, like the arrow that strikes precisely through every axe's eye.
 
