@@ -1,0 +1,17 @@
+flowchart LR
+  subgraph workspace["Studio Workspace"]
+    plan_editor["2D Plan Editor"]
+    view_3d["3D Scene View"]
+  end
+  subgraph core["Model & Simulation Core"]
+    plan_store["Plan State Store"]
+    env_sim["Environment Simulator"]
+    interior_lib["Interior Details"]
+  end
+  plan_editor ==>|"update geometry"| plan_store
+  plan_store ==>|"sync model"| view_3d
+  plan_store -->|"plan context"| env_sim
+  env_sim ==>|"light & wind"| view_3d
+  interior_lib -->|"place details"| plan_store
+  plan_store -.->|"reflect edits"| plan_editor
+
