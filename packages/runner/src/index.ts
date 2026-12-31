@@ -104,6 +104,7 @@ export {
 } from "./harness";
 export { Runner, type LogEntry } from "./runner";
 export {
+  buildFolderEditPrompt,
   JourneyManager,
   JOURNEY_ACP_CANDIDATES,
   StdioJourneyAcpClient,
@@ -118,6 +119,7 @@ export {
   type JourneyToolEvent,
 } from "./journey";
 export {
+  defaultAllowedPaths,
   defaultReadOnlySkillRoots,
   discoverLocalDesignSkills,
   evaluateJourneyToolPermission,
@@ -185,9 +187,11 @@ export {
   inspectProjectFolder,
   nativeFolderPicker,
   resolveOpenFolder,
+  resolveWorkspacePreviewTarget,
   type FolderPicker,
   type FolderSessionOptions,
   type PickOutcome,
   type PreviewSpawn,
   type PreviewState,
+  type WorkspacePreviewTarget,
 } from "./projectFolder";

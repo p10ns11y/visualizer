@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { emptySnapshot } from "@p10ns11y/sdk";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
+  buildFolderEditPrompt,
   JOURNEY_ACP_CANDIDATES,
   JourneyManager,
   readCodebaseContext,
@@ -990,5 +991,221 @@ rl.on("line", (line) => {
     });
     expect(existsSync(recordFile)).toBe(true);
     expect(readFileSync(recordFile, "utf8")).toContain("agent_message_chunk");
+  });
+
+  it("boots and verifies the target workspace app in a monorepo and omits opinionated localStorage/root build instructions from folder-edit prompts", async () => {
+    const repoDir = mkdtempSync(join(tmpdir(), "vis-mono-target-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "vis-mono-target-data-"));
+    dirs.push(repoDir, dataDir);
+
+    writeFileSync(
+      join(repoDir, "package.json"),
+      JSON.stringify({
+        name: "mono-study",
+        workspaces: ["apps/*"],
+        scripts: { dev: "node desktop-server.mjs" },
+      }),
+    );
+    writeFileSync(
+      join(repoDir, "desktop-server.mjs"),
+      `import { createServer } from "node:http";
+const s = createServer((_req, res) => { res.writeHead(200, { "content-type": "text/html" }); res.end("<html><body><h1>Desktop Shell</h1></body></html>"); });
+s.listen(0, "127.0.0.1", () => process.stdout.write("READY http://127.0.0.1:" + s.address().port + "\\n"));
+process.on("SIGTERM", () => s.close(() => process.exit(0)));
+`,
+    );
+    mkdirSync(join(repoDir, "apps", "desktop"), { recursive: true });
+    writeFileSync(
+      join(repoDir, "apps", "desktop", "package.json"),
+      JSON.stringify({ name: "@study/desktop", scripts: { dev: "node ../../desktop-server.mjs" } }),
+    );
+    mkdirSync(join(repoDir, "apps", "web", "src"), { recursive: true });
+    writeFileSync(
+      join(repoDir, "apps", "web", "package.json"),
+      JSON.stringify({ name: "@study/web", scripts: { dev: "node web-server.mjs" } }),
+    );
+    writeFileSync(join(repoDir, "apps", "web", "src", "App.tsx"), "export const App = () => 'v1';\n");
+    writeFileSync(
+      join(repoDir, "apps", "web", "web-server.mjs"),
+      `import { createServer } from "node:http";
+const s = createServer((_req, res) => { res.writeHead(200, { "content-type": "text/html" }); res.end("<html><body><h1>Web Direction Screen</h1></body></html>"); });
+s.listen(0, "127.0.0.1", () => process.stdout.write("READY http://127.0.0.1:" + s.address().port + "\\n"));
+process.on("SIGTERM", () => s.close(() => process.exit(0)));
+`,
+    );
+
+    const staticPrompt = buildFolderEditPrompt({
+      title: "mono-study",
+      changeRequest: "Fix apps/web without storing anything unless opted in.",
+      codebaseBlock: "apps/web/src/App.tsx",
+    });
+    expect(staticPrompt).not.toMatch(/localStorage/i);
+    expect(staticPrompt).not.toContain("pnpm run type-check");
+    expect(staticPrompt).not.toContain("pnpm run build");
+
+    let turn = 0;
+    let editPromptSeen = "";
+    const verifiedHtmls: string[] = [];
+
+    const manager = new JourneyManager({
+      dataDir,
+      stageBeatMs: 0,
+      acpFactory: () => ({
+        harness: "test-acp",
+        label: "Test SI",
+        sessionId: "ses-mono-target",
+        async start() {},
+        async prompt(text, callbacks) {
+          turn += 1;
+          if (turn === 1) return TURN_1_PLAN;
+          if (turn === 2) return TURN_2_SHAPE;
+          editPromptSeen = text;
+          const target = join(repoDir, "apps", "web", "src", "App.tsx");
+          callbacks?.onToolCall?.({
+            toolCallId: "tc-web",
+            title: "edit",
+            kind: "edit",
+            status: "completed",
+            path: target,
+          });
+          writeFileSync(target, "export const App = () => 'v2-web';\n");
+          return "Updated apps/web/src/App.tsx";
+        },
+        async stop() {},
+      }),
+      verifyApp: async ({ url }) => {
+        const html = await (await fetch(`${url}/`)).text();
+        verifiedHtmls.push(html);
+        return {
+          passed: true,
+          consoleErrors: [],
+          pageErrors: [],
+          failedRequests: [],
+          overflowDesktop: 0,
+          overflowMobile: 0,
+          bodyTextLength: html.length,
+          canvas: { count: 0, visibleCount: 0, nonBlankCount: 0, detail: "No canvas" },
+          interactions: [],
+          issues: [],
+          summary: "Verified apps/web live.",
+        };
+      },
+    });
+    managers.push(manager);
+
+    await manager.startFolder(repoDir, { projectId: "mono-web", waitForComplete: true });
+    await manager.act({
+      action: "change",
+      projectId: "mono-web",
+      text: "Fix direction screen in apps/web. Leave apps/desktop untouched.",
+    });
+
+    const cur = manager.current("mono-web");
+    expect(editPromptSeen).not.toMatch(/localStorage/i);
+    expect(editPromptSeen).not.toContain("pnpm run type-check");
+    expect(editPromptSeen).not.toContain("pnpm run build");
+    expect(cur?.source?.kind === "folder" ? cur.source.previewCommand : "").toContain("apps/web");
+    expect(verifiedHtmls).toHaveLength(1);
+    expect(verifiedHtmls[0]).toContain("Web Direction Screen");
+    expect(verifiedHtmls[0]).not.toContain("Desktop Shell");
+    const liveHtml = await (await fetch(`${cur?.app.url}/`)).text();
+    expect(liveHtml).toContain("Web Direction Screen");
+  });
+
+  it("shows waiting on person and not verified when an unanswered consent prompt ends the SI turn", async () => {
+    const repoDir = mkdtempSync(join(tmpdir(), "vis-consent-wait-"));
+    const dataDir = mkdtempSync(join(tmpdir(), "vis-consent-wait-data-"));
+    dirs.push(repoDir, dataDir);
+
+    writeFileSync(
+      join(repoDir, "package.json"),
+      JSON.stringify({ name: "consent-app", scripts: { dev: "node server.mjs" } }),
+    );
+    writeFileSync(
+      join(repoDir, "server.mjs"),
+      `import { createServer } from "node:http";
+const s = createServer((_req, res) => { res.writeHead(200, { "content-type": "text/html" }); res.end("<html><body><h1>Consent App</h1></body></html>"); });
+s.listen(0, "127.0.0.1", () => process.stdout.write("READY http://127.0.0.1:" + s.address().port + "\\n"));
+process.on("SIGTERM", () => s.close(() => process.exit(0)));
+`,
+    );
+    writeFileSync(join(repoDir, "index.ts"), "export const v = 1;\n");
+
+    let turn = 0;
+    let verifyCalled = 0;
+
+    const manager = new JourneyManager({
+      dataDir,
+      stageBeatMs: 0,
+      consentTimeoutMs: 40,
+      acpFactory: (_cwd, ctx) => ({
+        harness: "test-acp",
+        label: "Test SI",
+        sessionId: "ses-consent-1",
+        async start() {},
+        async prompt(_text, callbacks) {
+          turn += 1;
+          if (turn === 1) return TURN_1_PLAN;
+          if (turn === 2) return TURN_2_SHAPE;
+          const file = join(repoDir, "index.ts");
+          callbacks?.onToolCall?.({
+            toolCallId: "tc-edit-1",
+            title: "edit",
+            kind: "edit",
+            status: "completed",
+            path: file,
+          });
+          writeFileSync(file, "export const v = 2;\n");
+          // Request consent for an outside path and never answer it; after timeout SI ends the turn
+          const allowed = await ctx?.onConsent(
+            {
+              decision: "consent",
+              reason: "Command targets a path outside the app sandbox.",
+              scope: "outside",
+              risk: "irreversible",
+              title: "Consent required for shell command",
+              detail: "Command targets a path outside the app sandbox.",
+              command: "KD_SHOT_DIR=/outside/shots pnpm test:e2e",
+            },
+            { toolCallId: "tc-consent-1", kind: "execute", title: "bash" },
+          );
+          expect(allowed).toBe(false);
+          return "Stopped after consent was not answered.";
+        },
+        async stop() {},
+      }),
+      verifyApp: async () => {
+        verifyCalled += 1;
+        return {
+          passed: true,
+          consoleErrors: [],
+          pageErrors: [],
+          failedRequests: [],
+          overflowDesktop: 0,
+          overflowMobile: 0,
+          bodyTextLength: 40,
+          canvas: { count: 0, visibleCount: 0, nonBlankCount: 0, detail: "No canvas" },
+          interactions: [],
+          issues: [],
+          summary: "Should not run",
+        };
+      },
+    });
+    managers.push(manager);
+
+    await manager.startFolder(repoDir, { projectId: "consent-1", waitForComplete: true });
+    await manager.act({ action: "change", projectId: "consent-1", text: "Apply edit and capture shots" });
+
+    const cur = manager.current("consent-1");
+    expect(cur?.stage).not.toBe("running");
+    expect(cur?.stage).toBe("building");
+    expect(cur?.paused).toBe(true);
+    expect(cur?.si.working).toBe(false);
+    expect(cur?.verification).toBeUndefined();
+    expect(verifyCalled).toBe(0);
+    expect(cur?.statusLine).toMatch(/Waiting on you/i);
+    expect(cur?.statusLine).toMatch(/Not verified/i);
+    expect(cur?.approvals.some((a) => a.status === "pending" && a.toolCallId === "tc-consent-1")).toBe(true);
+    expect(cur?.evidence.some((e) => e.verdict === "pending" && /Waiting on person/i.test(e.check))).toBe(true);
   });
 });

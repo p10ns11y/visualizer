@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
+  defaultAllowedPaths,
   discoverLocalDesignSkills,
   evaluateJourneyToolPermission,
   persistJourneyFailure,
@@ -192,5 +193,69 @@ describe("journeySandbox — tool confinement, design skills, and failure persis
     );
     expect(parsed.recentTools).toEqual(["edit:src/App.tsx", "execute:pnpm run build"]);
     expect(readFileSync(saved.failureLogPath, "utf8").trim().split("\n")).toHaveLength(1);
+  });
+
+  it("allows operator pre-allowed paths (e.g. study folder screenshots) while still requiring consent outside them and for irreversible commands", () => {
+    const appDir = mkdtempSync(join(tmpdir(), "vis-sb-app-"));
+    const studyDir = mkdtempSync(join(tmpdir(), "vis-sb-study-"));
+    const otherDir = mkdtempSync(join(tmpdir(), "vis-sb-other-"));
+    dirs.push(appDir, studyDir, otherDir);
+
+    writeFileSync(join(studyDir, "SPEC.canvas.tsx"), "export const spec = true;\n", "utf8");
+    const shotPath = join(studyDir, "report-fix", "screenshots", "direction-1280.png");
+
+    const parsed = defaultAllowedPaths({ VISUALIZER_ALLOWED_PATHS: `${studyDir}:/:${join(studyDir, "..", "bad")}` });
+    expect(parsed).toEqual([studyDir]);
+
+    const boundary = createSandboxBoundary(appDir, { origin: "test.allowed" });
+
+    // Reading spec and writing screenshots inside pre-allowed study folder are permitted
+    expect(
+      evaluateJourneyToolPermission(
+        { kind: "read", title: "read", rawInput: { filePath: join(studyDir, "SPEC.canvas.tsx") } },
+        boundary,
+        { readOnlySkillRoots: [], allowedPaths: parsed },
+      ).decision,
+    ).toBe("allow");
+
+    expect(
+      evaluateJourneyToolPermission(
+        { kind: "edit", title: "write", rawInput: { filePath: shotPath } },
+        boundary,
+        { readOnlySkillRoots: [], allowedPaths: parsed },
+      ).decision,
+    ).toBe("allow");
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "execute",
+          title: "bash",
+          rawInput: {
+            command: `KD_SHOT_DIR=${join(studyDir, "report-fix", "screenshots")} pnpm test:e2e`,
+            workdir: appDir,
+          },
+        },
+        boundary,
+        { readOnlySkillRoots: [], allowedPaths: parsed },
+      ).decision,
+    ).toBe("allow");
+
+    // Unrelated paths outside app and study folder, plus irreversible commands, still require consent
+    expect(
+      evaluateJourneyToolPermission(
+        { kind: "edit", title: "write", rawInput: { filePath: join(otherDir, "secret.txt") } },
+        boundary,
+        { readOnlySkillRoots: [], allowedPaths: parsed },
+      ).decision,
+    ).toBe("consent");
+
+    expect(
+      evaluateJourneyToolPermission(
+        { kind: "execute", title: "bash", rawInput: { command: "git push origin main", workdir: appDir } },
+        boundary,
+        { readOnlySkillRoots: [], allowedPaths: parsed },
+      ).decision,
+    ).toBe("consent");
   });
 });

@@ -47,6 +47,7 @@ import { recordSessionUpdate } from "./acp-record";
 import { commandExists } from "./harness";
 import { resolveDataDir } from "./history";
 import {
+  defaultAllowedPaths,
   defaultReadOnlySkillRoots,
   discoverLocalDesignSkills,
   evaluateJourneyToolPermission,
@@ -56,7 +57,13 @@ import {
   type JourneyToolPermissionDecision,
 } from "./journeySandbox";
 import { verifyRunningJourneyApp, type JourneyVerificationResult, type JourneyVerifyOptions } from "./journeyVerify";
-import { findPreviewUrl, inspectProjectFolder, packageManagerOf, resolveOpenFolder } from "./projectFolder";
+import {
+  findPreviewUrl,
+  inspectProjectFolder,
+  packageManagerOf,
+  resolveOpenFolder,
+  resolveWorkspacePreviewTarget,
+} from "./projectFolder";
 import { createSandboxBoundary, type SandboxBoundary } from "./sandboxBoundary";
 
 // Real ACP-driven continuous journey engine (Start -> Understanding -> Shaping -> Design -> Building -> Running).
@@ -136,6 +143,10 @@ export type JourneyOptions = {
   maxVerifyPasses?: number;
   /** Read-only skill roots allowed for design skills. */
   readOnlySkillRoots?: readonly string[];
+  /** Operator pre-allowed paths (defaults to VISUALIZER_ALLOWED_PATHS env var). */
+  allowedPaths?: readonly string[];
+  /** Consent prompt wait timeout in ms before pausing for the person (default 30_000). */
+  consentTimeoutMs?: number;
   getLiveAgentLabel?: () => string | null;
   onUpdate?: (journey: JourneyState, surface: Surface | null) => void;
 };
@@ -193,6 +204,7 @@ export class StdioJourneyAcpClient implements JourneyAcpClient {
   readonly #model?: string;
   readonly #onConsent?: JourneyConsentHandler;
   readonly #readOnlySkillRoots: readonly string[];
+  readonly #allowedPaths: readonly string[];
   #child?: ChildProcessWithoutNullStreams;
   #nextId = 1;
   #sessionId?: string;
@@ -213,6 +225,7 @@ export class StdioJourneyAcpClient implements JourneyAcpClient {
       model?: string;
       onConsent?: JourneyConsentHandler;
       readOnlySkillRoots?: readonly string[];
+      allowedPaths?: readonly string[];
     } = {},
   ) {
     this.harness = agent.id;
@@ -224,6 +237,7 @@ export class StdioJourneyAcpClient implements JourneyAcpClient {
     this.#model = options.model?.trim() || undefined;
     this.#onConsent = options.onConsent;
     this.#readOnlySkillRoots = options.readOnlySkillRoots ?? defaultReadOnlySkillRoots();
+    this.#allowedPaths = options.allowedPaths ?? defaultAllowedPaths();
   }
 
   get sessionId(): string | undefined {
@@ -420,6 +434,7 @@ export class StdioJourneyAcpClient implements JourneyAcpClient {
       const toolCall = (rpc.params?.toolCall ?? {}) as JourneyToolCallPayload;
       const decision = evaluateJourneyToolPermission(toolCall, this.#boundary, {
         readOnlySkillRoots: this.#readOnlySkillRoots,
+        allowedPaths: this.#allowedPaths,
       });
 
       if (decision.decision === "allow") {
@@ -1150,8 +1165,28 @@ function isAllowedFolderEditPath(relPath: string): boolean {
   return true;
 }
 
-function packageScriptUsesVite(boundary: SandboxBoundary, script: PreviewScript): boolean {
-  const checked = boundary.checkPath("package.json", { origin: "journey.pkg.check", rejectSymlinks: true });
+export function buildFolderEditPrompt(params: {
+  title: string;
+  changeRequest: string;
+  archContext?: string;
+  codebaseBlock: string;
+}): string {
+  return `Apply this requested change directly to the existing project "${params.title}" inside the current working directory:
+"${params.changeRequest}"
+${params.archContext ? `\n${params.archContext}` : ""}
+
+Instructions:
+1. Use your file tools strictly inside this project folder (or return complete updated files as \`\`\`<lang> file=<relative/path> fenced blocks if tools are unavailable).
+2. Match the project's existing design system, tokens, and component primitives. Keep every existing feature working.
+3. Ensure clean responsive layout at both 1280px desktop and 390px mobile with ZERO horizontal overflow and legible spacing.
+4. Follow the person's request and the repository's own scripts for storage, checks, tests, and builds. Do NOT leave a dev server running.
+
+${params.codebaseBlock}`;
+}
+
+function packageScriptUsesVite(boundary: SandboxBoundary, script: PreviewScript, workspaceRelDir = ""): boolean {
+  const relPkg = workspaceRelDir ? `${workspaceRelDir}/package.json` : "package.json";
+  const checked = boundary.checkPath(relPkg, { origin: "journey.pkg.check", rejectSymlinks: true });
   if (!checked.ok || !existsSync(checked.resolvedPath)) return false;
   try {
     const pkg = JSON.parse(readFileSync(checked.resolvedPath, "utf8")) as { scripts?: Record<string, string> };
@@ -1228,6 +1263,8 @@ type JourneyRecord = {
   acpTrace: JourneyAcpTraceEntry[];
   verificationArtifacts: Array<{ name: string; relPath: string; description: string }>;
   pendingToolApprovals: Map<string, (allow: boolean) => void>;
+  unansweredConsentIds: Set<string>;
+  previewWorkspaceRelDir?: string;
   pipelineDone: Promise<void>;
   hydratedFromSnapshot?: boolean;
 };
@@ -1350,6 +1387,7 @@ export class JourneyManager {
           acpTrace: [],
           verificationArtifacts: [],
           pendingToolApprovals: new Map(),
+          unansweredConsentIds: new Set(),
           pipelineDone: Promise.resolve(),
         };
         this.refreshDerived(rec, false);
@@ -1697,18 +1735,19 @@ export class JourneyManager {
     rec.state.statusLine = `Waiting for your consent: ${decision.title} (${decision.command.slice(0, 64)})`;
     this.emit(rec);
 
+    const timeoutMs = this.options.consentTimeoutMs ?? 30_000;
     return new Promise<boolean>((resolveConsent) => {
       let settled = false;
       const timer = setTimeout(() => {
         if (settled) return;
         settled = true;
         rec.pendingToolApprovals.delete(id);
-        req.status = "declined";
-        req.decidedAt = new Date().toISOString();
-        rec.state.statusLine = `Declined (no confirmation): ${decision.title}. SI stays inside the app sandbox.`;
+        rec.unansweredConsentIds.add(id);
+        rec.state.paused = true;
+        rec.state.statusLine = `Waiting on you: ${decision.title} (${decision.command.slice(0, 64)}). Not verified.`;
         this.emit(rec);
         resolveConsent(false);
-      }, 30_000);
+      }, timeoutMs);
       const done = (allow: boolean) => {
         if (settled) return;
         settled = true;
@@ -1723,6 +1762,7 @@ export class JourneyManager {
   private clearPendingToolApprovals(rec: JourneyRecord): void {
     for (const [id, resolveConsent] of rec.pendingToolApprovals.entries()) {
       resolveConsent(false);
+      if (rec.unansweredConsentIds.has(id)) continue;
       const req = rec.state.approvals.find((a) => a.id === id && a.status === "pending");
       if (req) {
         req.status = "declined";
@@ -1747,6 +1787,7 @@ export class JourneyManager {
       model,
       onConsent,
       readOnlySkillRoots: this.options.readOnlySkillRoots ?? defaultReadOnlySkillRoots(env),
+      allowedPaths: this.options.allowedPaths ?? defaultAllowedPaths(env),
     });
   }
 
@@ -2033,11 +2074,23 @@ export class JourneyManager {
   private async spawnScriptDevServer(
     rec: JourneyRecord,
     script: PreviewScript,
+    workspaceRelDir = "",
   ): Promise<{ url: string; port: number; healthy: boolean; htmlOk: boolean }> {
     await this.stopRecordApp(rec);
     const manager = packageManagerOf(rec.boundary);
     const timeoutMs = this.options.previewTimeoutMs ?? 45_000;
-    const isVite = packageScriptUsesVite(rec.boundary, script);
+    const isVite = packageScriptUsesVite(rec.boundary, script, workspaceRelDir);
+    let spawnCwd = rec.appRoot;
+    if (workspaceRelDir) {
+      const checked = rec.boundary.checkPath(workspaceRelDir, {
+        origin: "journey.preview.workspace",
+        rejectSymlinks: true,
+      });
+      if (!checked.ok) {
+        throw new Error(`Workspace preview folder "${workspaceRelDir}" is outside the app sandbox.`);
+      }
+      spawnCwd = checked.resolvedPath;
+    }
     const freePort = await allocateLoopbackPort();
     const args = isVite
       ? ["run", script, ...(manager === "npm" ? ["--"] : []), "--host", "127.0.0.1", "--port", String(freePort)]
@@ -2045,7 +2098,7 @@ export class JourneyManager {
 
     return new Promise((resolveStart, rejectStart) => {
       const child = spawn(manager, args, {
-        cwd: rec.appRoot,
+        cwd: spawnCwd,
         detached: process.platform !== "win32",
         stdio: ["ignore", "pipe", "pipe"],
         env: {
@@ -2141,16 +2194,18 @@ export class JourneyManager {
   private async spawnAnyAppServer(
     rec: JourneyRecord,
   ): Promise<{ url: string; port: number; healthy: boolean; htmlOk: boolean } | null> {
-    const fresh = inspectProjectFolder(rec.appRoot);
-    const preview = fresh.ok ? fresh.value.preview : null;
+    const target = resolveWorkspacePreviewTarget(rec.boundary, {
+      requestText: rec.state.prompt,
+      ...(rec.previewWorkspaceRelDir ? { changedPaths: [`${rec.previewWorkspaceRelDir}/package.json`] } : {}),
+    });
     if (rec.state.source?.kind === "folder") {
-      rec.state.source.previewScript = preview?.script ?? null;
-      rec.state.source.previewCommand = preview?.command ?? null;
+      rec.state.source.previewScript = target?.script ?? null;
+      rec.state.source.previewCommand = target?.command ?? null;
     }
 
     // Prefer package.json `dev` script for modern multi-file apps (Vite/React/etc.).
-    if (preview?.script === "dev") {
-      return this.spawnScriptDevServer(rec, "dev");
+    if (target?.script === "dev") {
+      return this.spawnScriptDevServer(rec, "dev", target.relDir);
     }
     // Check if standalone server.mjs prints READY (zero-dependency Node server).
     const serverPath = join(rec.appRoot, "server.mjs");
@@ -2160,8 +2215,8 @@ export class JourneyManager {
         return this.spawnPromptServer(rec);
       }
     }
-    if (preview?.script) {
-      return this.spawnScriptDevServer(rec, preview.script);
+    if (target?.script) {
+      return this.spawnScriptDevServer(rec, target.script, target.relDir);
     }
     if (existsSync(serverPath)) {
       return this.spawnPromptServer(rec);
@@ -2307,6 +2362,7 @@ export class JourneyManager {
       acpTrace: [],
       verificationArtifacts: [],
       pendingToolApprovals: new Map(),
+      unansweredConsentIds: new Set(),
       pipelineDone: Promise.resolve(),
     };
 
@@ -2453,6 +2509,7 @@ export class JourneyManager {
       acpTrace: [],
       verificationArtifacts: [],
       pendingToolApprovals: new Map(),
+      unansweredConsentIds: new Set(),
       pipelineDone: Promise.resolve(),
     };
 
@@ -2647,6 +2704,7 @@ export class JourneyManager {
       acpTrace: [],
       verificationArtifacts: [],
       pendingToolApprovals: new Map(),
+      unansweredConsentIds: new Set(),
       pipelineDone: Promise.resolve(),
       hydratedFromSnapshot: true,
     };
@@ -3443,18 +3501,21 @@ Keep architecture nodes between 3 and 6, total architecture IR under 6 KB, and f
     for (const step of state.plan) step.status = "done";
     state.si.working = true;
 
-    const fresh = inspectProjectFolder(rec.appRoot);
-    const preview = fresh.ok ? fresh.value.preview : null;
+    const previewTarget = resolveWorkspacePreviewTarget(rec.boundary, {
+      requestText: state.prompt,
+      ...(rec.previewWorkspaceRelDir ? { changedPaths: [`${rec.previewWorkspaceRelDir}/package.json`] } : {}),
+    });
+    if (previewTarget) rec.previewWorkspaceRelDir = previewTarget.relDir;
     if (state.source?.kind === "folder") {
-      state.source.previewScript = preview?.script ?? null;
-      state.source.previewCommand = preview?.command ?? null;
+      state.source.previewScript = previewTarget?.script ?? null;
+      state.source.previewCommand = previewTarget?.command ?? null;
     }
 
     const updateStep = (id: string, patch: Partial<JourneyBuildStep>) => {
       state.buildSteps = state.buildSteps.map((s) => (s.id === id ? { ...s, ...patch, at: now() } : s));
     };
 
-    if (!preview) {
+    if (!previewTarget) {
       state.buildSteps = [
         { id: "scan", file: "package.json", label: "Read codebase files", status: "written", at: now() },
         { id: "srv", file: "package.json", label: "No dev or start script found", status: "verified", at: now() },
@@ -3467,17 +3528,23 @@ Keep architecture nodes between 3 and 6, total architecture IR under 6 KB, and f
       return;
     }
 
-    state.si.liveActivity = `Running ${preview.command}…`;
-    state.statusLine = `Starting "${state.title}" with ${preview.command}…`;
+    state.si.liveActivity = `Running ${previewTarget.command}…`;
+    state.statusLine = `Starting "${state.title}" with ${previewTarget.command}…`;
     state.buildSteps = [
       { id: "scan", file: "package.json", label: "Inspect project & package.json", status: "written", at: now() },
-      { id: "srv", file: preview.script, label: `Start dev server (${preview.command})`, status: "writing", at: now() },
+      {
+        id: "srv",
+        file: previewTarget.relDir ? `${previewTarget.relDir}/package.json` : previewTarget.script,
+        label: `Start dev server (${previewTarget.command})`,
+        status: "writing",
+        at: now(),
+      },
       { id: "run", file: "preview", label: "Verify live preview response", status: "pending", at: now() },
     ];
     this.emit(rec);
 
     try {
-      const booted = await this.spawnScriptDevServer(rec, preview.script);
+      const booted = await this.spawnScriptDevServer(rec, previewTarget.script, previewTarget.relDir);
       if (!alive()) {
         await this.stopRecordApp(rec);
         return;
@@ -3487,7 +3554,7 @@ Keep architecture nodes between 3 and 6, total architecture IR under 6 KB, and f
       state.stage = "running";
       state.si.working = false;
       state.si.liveActivity = "";
-      state.statusLine = `"${state.title}" is running from your folder (${preview.command}).`;
+      state.statusLine = `"${state.title}" is running from your folder (${previewTarget.command}).`;
       state.app = {
         ...state.app,
         status: "running",
@@ -3501,12 +3568,12 @@ Keep architecture nodes between 3 and 6, total architecture IR under 6 KB, and f
         id: `ev-preview-${state.revision}`,
         check: `Folder dev server (v${state.revision})`,
         verdict: booted.htmlOk ? "pass" : "pending",
-        detail: `${preview.command} serving live at ${booted.url}`,
+        detail: `${previewTarget.command} serving live at ${booted.url}`,
         at: now(),
       });
       this.recordDecision(rec, {
         actor: "system",
-        summary: `Started folder preview (${preview.command})`,
+        summary: `Started folder preview (${previewTarget.command})`,
         detail: `Live at ${booted.url}`,
         reversible: true,
         captureFiles: true,
@@ -3527,6 +3594,8 @@ Keep architecture nodes between 3 and 6, total architecture IR under 6 KB, and f
     const alive = () => rec.runToken === token && this.records.get(rec.projectId) === rec;
     const now = () => new Date().toISOString();
 
+    rec.unansweredConsentIds.clear();
+    state.verification = undefined;
     state.si.working = true;
     state.si.liveActivity = "Reading folder files and applying your change…";
     state.statusLine = `Updating "${state.title}" in your folder…`;
@@ -3568,18 +3637,12 @@ Keep architecture nodes between 3 and 6, total architecture IR under 6 KB, and f
       : `Current project files:\n${formatCodebaseForPrompt(codebase)}`;
     let lastEmit = Date.now();
 
-    const promptText = `Apply this requested change directly to the existing project "${state.title}" inside the current working directory:
-"${changeRequest}"
-${archContext ? `\n${archContext}` : ""}
-
-Instructions:
-1. Use your file tools strictly inside this project folder (or return complete updated files as \`\`\`<lang> file=<relative/path> fenced blocks if tools are unavailable).
-2. Match the project's existing design system, tokens, and component primitives. Keep every existing feature working.
-3. For browser-side local state (such as staged items or UI preferences), persist cleanly in \`localStorage\` with a safe try/catch fallback so user work survives page reloads.
-4. Ensure clean responsive layout at both 1280px desktop and 390px mobile with ZERO horizontal overflow and legible spacing.
-5. Run the project's type-check or build script (\`pnpm run type-check\` / \`pnpm run build\` if present in package.json) to guarantee zero compile errors before concluding. Do NOT leave a dev server running.
-
-${codebaseBlock}`;
+    const promptText = buildFolderEditPrompt({
+      title: state.title,
+      changeRequest,
+      archContext,
+      codebaseBlock,
+    });
 
     const touchedByTools = new Set<string>();
     const preToolContents = new Map<string, string>();
@@ -3657,6 +3720,38 @@ ${codebaseBlock}`;
 
     state.si.turnsCompleted += 1;
 
+    if (rec.unansweredConsentIds.size > 0) {
+      const unansweredIds = [...rec.unansweredConsentIds];
+      const waitingApproval =
+        state.approvals.find((a) => unansweredIds.includes(a.id)) ??
+        state.approvals.find((a) => a.status === "pending");
+      state.stage = "building";
+      state.paused = true;
+      state.si.working = false;
+      state.si.liveActivity = "";
+      state.verification = undefined;
+      state.statusLine = waitingApproval
+        ? `Waiting on you: ${waitingApproval.title} (${waitingApproval.command.slice(0, 64)}). Not verified.`
+        : "Waiting on you for consent before finishing. Not verified.";
+      state.evidence.push({
+        id: `ev-waiting-consent-${Date.now()}`,
+        check: "Waiting on person (consent required)",
+        verdict: "pending",
+        detail: waitingApproval
+          ? `SI turn ended while waiting on your consent for "${waitingApproval.title}". Live verification was not run.`
+          : "SI turn ended while waiting on an unanswered consent prompt. Live verification was not run.",
+        at: now(),
+      });
+      this.recordDecision(rec, {
+        actor: "system",
+        summary: "Waiting on person for consent (not verified)",
+        detail: waitingApproval ? `${waitingApproval.title}: ${waitingApproval.command}` : "Unanswered consent prompt",
+        reversible: true,
+      });
+      this.emit(rec);
+      return;
+    }
+
     // Detect files modified directly by tools (even in large monorepos >60 files) OR fall back to fenced code blocks.
     let afterSnapshot = captureWorkspaceSourceSnapshot(rec.boundary);
     const updatedSet = new Set<string>(
@@ -3708,19 +3803,22 @@ ${codebaseBlock}`;
     rec.activeFiles = afterSnapshot;
     this.clearPendingToolApprovals(rec);
 
-    const fresh = inspectProjectFolder(rec.appRoot);
-    const preview = fresh.ok ? fresh.value.preview : null;
+    const previewTarget = resolveWorkspacePreviewTarget(rec.boundary, {
+      requestText: changeRequest,
+      changedPaths: updatedPaths,
+    });
+    if (previewTarget) rec.previewWorkspaceRelDir = previewTarget.relDir;
     if (state.source?.kind === "folder") {
-      state.source.previewScript = preview?.script ?? null;
-      state.source.previewCommand = preview?.command ?? null;
+      state.source.previewScript = previewTarget?.script ?? null;
+      state.source.previewCommand = previewTarget?.command ?? null;
     }
     let liveUrl = state.app.url;
-    if (preview) {
-      state.statusLine = `Restarting ${preview.command} to load your change…`;
+    if (previewTarget) {
+      state.statusLine = `Restarting ${previewTarget.command} to load your change…`;
       state.si.liveActivity = "Reloading live preview…";
       this.emit(rec);
       try {
-        const booted = await this.spawnScriptDevServer(rec, preview.script);
+        const booted = await this.spawnScriptDevServer(rec, previewTarget.script, previewTarget.relDir);
         if (!alive()) return;
         liveUrl = booted.url;
         state.app = {
@@ -3804,14 +3902,27 @@ ${codebaseBlock}`;
             rec,
             client,
             "folder-verify-revise",
-            `Live verification on "${state.title}" after applying "${changeRequest}" reported:\n- Issues: ${vRes.issues.join("; ")}\n- Desktop 1280px overflow: ${vRes.overflowDesktop}px\n- Mobile 390px overflow: ${vRes.overflowMobile}px\n\nFix these issues cleanly inside this project folder, verify the build/type-check passes, and reply briefly when fixed.`,
+            `Live verification on "${state.title}" after applying "${changeRequest}" reported:\n- Issues: ${vRes.issues.join("; ")}\n- Desktop 1280px overflow: ${vRes.overflowDesktop}px\n- Mobile 390px overflow: ${vRes.overflowMobile}px\n\nFix these issues cleanly inside this project folder, run the relevant checks for the target app, and reply briefly when fixed.`,
             editCallbacks,
             images,
           );
           if (!alive()) return;
           state.si.turnsCompleted += 1;
-          if (preview) {
-            const rebooted = await this.spawnScriptDevServer(rec, preview.script);
+          if (rec.unansweredConsentIds.size > 0) {
+            const waitingApproval = state.approvals.find((a) => rec.unansweredConsentIds.has(a.id));
+            state.stage = "building";
+            state.paused = true;
+            state.si.working = false;
+            state.si.liveActivity = "";
+            state.verification = undefined;
+            state.statusLine = waitingApproval
+              ? `Waiting on you: ${waitingApproval.title} (${waitingApproval.command.slice(0, 64)}). Not verified.`
+              : "Waiting on you for consent before finishing. Not verified.";
+            this.emit(rec);
+            return;
+          }
+          if (previewTarget) {
+            const rebooted = await this.spawnScriptDevServer(rec, previewTarget.script, previewTarget.relDir);
             if (!alive()) return;
             liveUrl = rebooted.url;
             state.app = {
@@ -4565,6 +4676,11 @@ Please inspect the real rendered result critically:
       toolResolver(allow);
       rec.state.statusLine = allow
         ? `Allowed: ${req.title}. Continuing…`
+        : `Declined: ${req.title}. SI stays confined to the app sandbox.`;
+    } else if (req.toolCallId || rec.unansweredConsentIds.has(approvalId)) {
+      rec.unansweredConsentIds.delete(approvalId);
+      rec.state.statusLine = allow
+        ? `Allowed: ${req.title}. Send your change again to continue.`
         : `Declined: ${req.title}. SI stays confined to the app sandbox.`;
     } else if (allow) {
       rec.state.finished = true;

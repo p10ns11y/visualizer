@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { delimiter, dirname, isAbsolute, join, parse as parsePath, resolve } from "node:path";
 import type { JourneyPathStepId } from "@p10ns11y/sdk";
 import { createSandboxBoundary, type SandboxBoundary } from "./sandboxBoundary";
 
@@ -38,6 +38,8 @@ export type SkillSummary = {
 export type JourneyPermissionPolicyOptions = {
   /** Read-only directories where installed agent skills live (e.g. ~/.agents/skills, ~/.opencode/skills). */
   readOnlySkillRoots?: readonly string[];
+  /** Operator-configured additional allowed directories (e.g. via VISUALIZER_ALLOWED_PATHS). */
+  allowedPaths?: readonly string[];
 };
 
 const READ_ONLY_KINDS = new Set(["read", "search", "think", "list", "glob", "grep"]);
@@ -176,6 +178,41 @@ export function discoverLocalDesignSkills(
   return preferredNames.map((n) => found.get(n)).filter((s): s is SkillSummary => Boolean(s));
 }
 
+export function defaultAllowedPaths(env: NodeJS.ProcessEnv = process.env): string[] {
+  const raw = env.VISUALIZER_ALLOWED_PATHS;
+  if (!raw || typeof raw !== "string") return [];
+  const allowed: string[] = [];
+  for (const part of raw.split(delimiter)) {
+    const trimmed = part.trim();
+    if (!trimmed || !isAbsolute(trimmed)) continue;
+    if (trimmed.split(/[\\/]/).includes("..")) continue;
+    const resolved = resolve(trimmed);
+    if (parsePath(resolved).root === resolved) continue;
+    if (SENSITIVE_PATH_PATTERN.test(resolved)) continue;
+    try {
+      if (existsSync(resolved)) allowed.push(resolved);
+    } catch {
+      // ignore invalid path
+    }
+  }
+  return [...new Set(allowed)];
+}
+
+function isWithinAllowedPaths(targetPath: string, allowedPaths: readonly string[]): boolean {
+  if (allowedPaths.length === 0 || SENSITIVE_PATH_PATTERN.test(targetPath)) return false;
+  for (const root of allowedPaths) {
+    try {
+      const allowedBoundary = createSandboxBoundary(root, { origin: "journey.allowed.path" });
+      if (allowedBoundary.checkPath(targetPath, { origin: "journey.allowed.path", rejectSymlinks: true }).ok) {
+        return true;
+      }
+    } catch {
+      // skip invalid root
+    }
+  }
+  return false;
+}
+
 function isWithinReadOnlySkillRoots(targetPath: string, roots: readonly string[]): boolean {
   for (const root of roots) {
     try {
@@ -264,10 +301,11 @@ function inspectShellCommand(
   command: string,
   workdir: string | undefined,
   boundary: SandboxBoundary,
+  allowedPaths: readonly string[] = [],
 ): { ok: true } | { ok: false; scope: "outside" | "sandbox"; reason: string } {
   if (workdir) {
     const wdCheck = boundary.checkPath(workdir, { origin: "journey.acp.bash.cwd", rejectSymlinks: true });
-    if (!wdCheck.ok) {
+    if (!wdCheck.ok && !isWithinAllowedPaths(workdir, allowedPaths)) {
       return {
         ok: false,
         scope: "outside",
@@ -285,7 +323,11 @@ function inspectShellCommand(
   if (/\bcd\s+(?:\.\.|\/|~|\$HOME|\$\{HOME\})/i.test(command)) {
     const cdMatch = command.match(/\bcd\s+([^\s;&|]+)/);
     const cdTarget = cdMatch?.[1];
-    if (!cdTarget || !boundary.checkPath(cdTarget, { origin: "journey.acp.bash.cd", rejectSymlinks: true }).ok) {
+    if (
+      !cdTarget ||
+      (!boundary.checkPath(cdTarget, { origin: "journey.acp.bash.cd", rejectSymlinks: true }).ok &&
+        !isWithinAllowedPaths(cdTarget, allowedPaths))
+    ) {
       return { ok: false, scope: "outside", reason: "Changing directory outside the app folder requires consent." };
     }
   }
@@ -328,9 +370,9 @@ function inspectShellCommand(
 
     if (HOST_ABS_PATH_PREFIX.test(candidate) || /^[A-Za-z]:[\\/]/.test(candidate)) {
       if (safeSystemPaths.has(candidate)) continue;
-      // Allow harmless absolute paths inside the app sandbox (e.g. tools passing full path inside appRoot).
+      // Allow harmless absolute paths inside the app sandbox or operator pre-allowed paths.
       const checked = boundary.checkPath(candidate, { origin: "journey.acp.bash.arg", rejectSymlinks: true });
-      if (!checked.ok) {
+      if (!checked.ok && !isWithinAllowedPaths(candidate, allowedPaths)) {
         return {
           ok: false,
           scope: "outside",
@@ -359,6 +401,7 @@ export function evaluateJourneyToolPermission(
   const titleLower = title.toLowerCase();
   const raw = toolCall.rawInput ?? {};
   const skillRoots = options.readOnlySkillRoots ?? defaultReadOnlySkillRoots();
+  const allowedPaths = options.allowedPaths ?? defaultAllowedPaths();
 
   if (NON_FS_SAFE_TOOLS.has(titleLower) || kind === "think") {
     return { decision: "allow", reason: `Safe non-destructive tool (${title || kind})` };
@@ -380,7 +423,7 @@ export function evaluateJourneyToolPermission(
         command: title || "shell",
       };
     }
-    const inspected = inspectShellCommand(command, workdir, boundary);
+    const inspected = inspectShellCommand(command, workdir, boundary, allowedPaths);
     if (inspected.ok) {
       return { decision: "allow", reason: "Shell command confined to app sandbox" };
     }
@@ -448,6 +491,7 @@ export function evaluateJourneyToolPermission(
     }
     const check = boundary.checkPath(p, { origin: "journey.acp.tool", rejectSymlinks: true });
     if (check.ok) continue;
+    if (isWithinAllowedPaths(p, allowedPaths)) continue;
     if (isReadOnly && !isMutating && isWithinReadOnlySkillRoots(p, skillRoots)) {
       continue;
     }
