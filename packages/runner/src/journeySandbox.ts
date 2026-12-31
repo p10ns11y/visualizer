@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, dirname, isAbsolute, join, parse as parsePath, resolve } from "node:path";
 import type { JourneyPathStepId } from "@p10ns11y/sdk";
@@ -262,6 +262,83 @@ export function discoverLocalDesignSkills(
   return preferredNames.map((n) => found.get(n)).filter((s): s is SkillSummary => Boolean(s));
 }
 
+export const VISUALIZER_SCRATCH_DIR_NAME = ".visualizer-scratch";
+
+function resolveGitExcludeFile(startDir: string): string | null {
+  let dir = resolve(startDir);
+  while (true) {
+    const dotGit = join(dir, ".git");
+    if (existsSync(dotGit)) {
+      try {
+        const st = lstatSync(dotGit);
+        let gitDir = dotGit;
+        if (st.isFile()) {
+          const raw = readFileSync(dotGit, "utf8");
+          const match = raw.match(/^\s*gitdir:\s*(.+?)\s*$/m);
+          if (!match?.[1]) return null;
+          gitDir = resolve(dir, match[1]);
+        }
+        if (!existsSync(gitDir)) return null;
+        const commonDirPath = join(gitDir, "commondir");
+        if (existsSync(commonDirPath)) {
+          const commonRel = readFileSync(commonDirPath, "utf8").trim();
+          if (commonRel) {
+            const commonResolved = resolve(gitDir, commonRel);
+            if (existsSync(commonResolved)) gitDir = commonResolved;
+          }
+        }
+        return join(gitDir, "info", "exclude");
+      } catch {
+        return null;
+      }
+    }
+    const parent = dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
+
+export function ensureSandboxScratchDir(appRoot: string): string {
+  const scratchDir = resolve(appRoot, VISUALIZER_SCRATCH_DIR_NAME);
+  mkdirSync(scratchDir, { recursive: true });
+  const excludeFile = resolveGitExcludeFile(appRoot);
+  if (excludeFile) {
+    try {
+      mkdirSync(dirname(excludeFile), { recursive: true });
+      const existing = existsSync(excludeFile) ? readFileSync(excludeFile, "utf8") : "";
+      const lines = existing.split(/\r?\n/).map((line) => line.trim());
+      const alreadyIgnored = lines.some(
+        (line) =>
+          line === VISUALIZER_SCRATCH_DIR_NAME ||
+          line === `${VISUALIZER_SCRATCH_DIR_NAME}/` ||
+          line === `/${VISUALIZER_SCRATCH_DIR_NAME}` ||
+          line === `/${VISUALIZER_SCRATCH_DIR_NAME}/`,
+      );
+      if (!alreadyIgnored) {
+        const prefix = existing.length > 0 && !existing.endsWith("\n") ? "\n" : "";
+        appendFileSync(excludeFile, `${prefix}${VISUALIZER_SCRATCH_DIR_NAME}/\n`, "utf8");
+      }
+    } catch {
+      // Non-fatal if git info/exclude is read-only.
+    }
+  }
+  return scratchDir;
+}
+
+function expandScratchDirVar(token: string, boundaryRoot: string): string {
+  const scratchRoot = join(boundaryRoot, VISUALIZER_SCRATCH_DIR_NAME);
+  if (token === "$VISUALIZER_SCRATCH_DIR" || token === "${VISUALIZER_SCRATCH_DIR}") {
+    return scratchRoot;
+  }
+  if (token.startsWith("$VISUALIZER_SCRATCH_DIR/")) {
+    return `${scratchRoot}${token.slice("$VISUALIZER_SCRATCH_DIR".length)}`;
+  }
+  if (token.startsWith("${VISUALIZER_SCRATCH_DIR}/")) {
+    return `${scratchRoot}${token.slice("${VISUALIZER_SCRATCH_DIR}".length)}`;
+  }
+  return token;
+}
+
 export function defaultAllowedPaths(env: NodeJS.ProcessEnv = process.env): string[] {
   const raw = env.VISUALIZER_ALLOWED_PATHS;
   if (!raw || typeof raw !== "string") return [];
@@ -452,17 +529,18 @@ function inspectShellCommand(
     if (tokens.length === 0) continue;
 
     if (tokens[0] === "cd") {
-      const cdTarget = tokens[1];
+      const rawCdTarget = tokens[1];
       if (
-        !cdTarget ||
-        cdTarget === "-" ||
-        cdTarget === "~" ||
-        cdTarget.startsWith("~/") ||
-        cdTarget.includes("$HOME") ||
-        cdTarget.includes("${HOME}")
+        !rawCdTarget ||
+        rawCdTarget === "-" ||
+        rawCdTarget === "~" ||
+        rawCdTarget.startsWith("~/") ||
+        rawCdTarget.includes("$HOME") ||
+        rawCdTarget.includes("${HOME}")
       ) {
         return { ok: false, scope: "outside", reason: "Changing directory outside the app folder requires consent." };
       }
+      const cdTarget = expandScratchDirVar(rawCdTarget, boundary.root);
       const resolvedTarget = isAbsolute(cdTarget) ? resolve(cdTarget) : resolve(currentDir, cdTarget);
       const cdCheck = boundary.checkPath(resolvedTarget, { origin: "journey.acp.bash.cd", rejectSymlinks: true });
       if (cdCheck.ok) {
@@ -479,8 +557,9 @@ function inspectShellCommand(
     for (const rawTok of tokens) {
       // Strip leading flags like --out=/path or VAR=/path
       const eqIdx = rawTok.indexOf("=");
-      const candidate = eqIdx > 0 && !rawTok.startsWith("http") ? rawTok.slice(eqIdx + 1) : rawTok;
-      if (!candidate) continue;
+      const rawCandidate = eqIdx > 0 && !rawTok.startsWith("http") ? rawTok.slice(eqIdx + 1) : rawTok;
+      if (!rawCandidate) continue;
+      const candidate = expandScratchDirVar(rawCandidate, boundary.root);
       // Ignore URLs, npm scopes (@pkg/name), regexes, or short flags
       if (/^https?:\/\//i.test(candidate) || candidate.startsWith("@") || candidate.startsWith("-")) continue;
 

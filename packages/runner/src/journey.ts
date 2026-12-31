@@ -50,9 +50,11 @@ import {
   defaultAllowedPaths,
   defaultReadOnlySkillRoots,
   discoverLocalDesignSkills,
+  ensureSandboxScratchDir,
   evaluateJourneyToolPermission,
   persistJourneyFailure,
   redactHostPaths,
+  VISUALIZER_SCRATCH_DIR_NAME,
   type JourneyToolCallPayload,
   type JourneyToolPermissionDecision,
 } from "./journeySandbox";
@@ -205,6 +207,7 @@ export class StdioJourneyAcpClient implements JourneyAcpClient {
   readonly #onConsent?: JourneyConsentHandler;
   readonly #readOnlySkillRoots: readonly string[];
   readonly #allowedPaths: readonly string[];
+  readonly #scratchDir?: string;
   #child?: ChildProcessWithoutNullStreams;
   #nextId = 1;
   #sessionId?: string;
@@ -226,6 +229,7 @@ export class StdioJourneyAcpClient implements JourneyAcpClient {
       onConsent?: JourneyConsentHandler;
       readOnlySkillRoots?: readonly string[];
       allowedPaths?: readonly string[];
+      scratchDir?: string;
     } = {},
   ) {
     this.harness = agent.id;
@@ -238,6 +242,7 @@ export class StdioJourneyAcpClient implements JourneyAcpClient {
     this.#onConsent = options.onConsent;
     this.#readOnlySkillRoots = options.readOnlySkillRoots ?? defaultReadOnlySkillRoots();
     this.#allowedPaths = options.allowedPaths ?? defaultAllowedPaths();
+    this.#scratchDir = options.scratchDir;
   }
 
   get sessionId(): string | undefined {
@@ -256,6 +261,9 @@ export class StdioJourneyAcpClient implements JourneyAcpClient {
     this.#stopped = false;
     this.#stderr = "";
     const env: NodeJS.ProcessEnv = { ...process.env };
+    if (this.#scratchDir) {
+      env.VISUALIZER_SCRATCH_DIR = this.#scratchDir;
+    }
     // Force every OpenCode tool call through session/request_permission so our sandbox policy mediates every call.
     if (this.#agent.id === "opencode") {
       env.OPENCODE_PERMISSION = JSON.stringify({ "*": "ask" });
@@ -990,6 +998,7 @@ const CODEBASE_SKIP_DIRS = new Set([
   ".vercel",
   "coverage",
   ".visualizer",
+  VISUALIZER_SCRATCH_DIR_NAME,
   ".cache",
   "artifacts",
   "verify",
@@ -1161,7 +1170,19 @@ function isAllowedFolderEditPath(relPath: string): boolean {
   const clean = cleanRelFilePath(relPath);
   if (!clean || clean.includes("\0") || clean.startsWith("/") || clean.startsWith("\\")) return false;
   const parts = clean.split("/");
-  if (parts.some((p) => p === "" || p === "." || p === ".." || p === ".git" || p === "node_modules")) return false;
+  if (
+    parts.some(
+      (p) =>
+        p === "" ||
+        p === "." ||
+        p === ".." ||
+        p === ".git" ||
+        p === "node_modules" ||
+        p === VISUALIZER_SCRATCH_DIR_NAME,
+    )
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -1170,7 +1191,11 @@ export function buildFolderEditPrompt(params: {
   changeRequest: string;
   archContext?: string;
   codebaseBlock: string;
+  scratchDir?: string;
 }): string {
+  const scratchLine = params.scratchDir
+    ? `\`${VISUALIZER_SCRATCH_DIR_NAME}\` (env \`$VISUALIZER_SCRATCH_DIR\`, path \`${params.scratchDir}\`)`
+    : `\`${VISUALIZER_SCRATCH_DIR_NAME}\` (env \`$VISUALIZER_SCRATCH_DIR\`)`;
   return `Apply this requested change directly to the existing project "${params.title}" inside the current working directory:
 "${params.changeRequest}"
 ${params.archContext ? `\n${params.archContext}` : ""}
@@ -1180,6 +1205,7 @@ Instructions:
 2. Match the project's existing design system, tokens, and component primitives. Keep every existing feature working.
 3. Ensure clean responsive layout at both 1280px desktop and 390px mobile with ZERO horizontal overflow and legible spacing.
 4. Follow the person's request and the repository's own scripts for storage, checks, tests, and builds. Do NOT leave a dev server running.
+5. Put any temporary files, screenshots, or scratch output (such as \`KD_SCREENSHOT_DIR\`) inside the git-ignored sandbox scratch folder ${scratchLine} rather than any external or host scratch directory outside the project (such as \`~/.gemini/...\` or \`/tmp\`).
 
 ${params.codebaseBlock}`;
 }
@@ -1782,12 +1808,14 @@ export class JourneyManager {
     const env = this.options.env ?? process.env;
     const model = env.VISUALIZER_JOURNEY_ACP_MODEL?.trim() || undefined;
     const inactivityTimeoutMs = this.options.inactivityTimeoutMs ?? this.options.turnTimeoutMs ?? 240_000;
+    const scratchDir = ensureSandboxScratchDir(rec.appRoot);
     return new StdioJourneyAcpClient(resolvedAgent, rec.appRoot, rec.boundary, {
       inactivityTimeoutMs,
       model,
       onConsent,
       readOnlySkillRoots: this.options.readOnlySkillRoots ?? defaultReadOnlySkillRoots(env),
       allowedPaths: this.options.allowedPaths ?? defaultAllowedPaths(env),
+      scratchDir,
     });
   }
 
@@ -3637,11 +3665,13 @@ Keep architecture nodes between 3 and 6, total architecture IR under 6 KB, and f
       : `Current project files:\n${formatCodebaseForPrompt(codebase)}`;
     let lastEmit = Date.now();
 
+    const scratchDir = ensureSandboxScratchDir(rec.appRoot);
     const promptText = buildFolderEditPrompt({
       title: state.title,
       changeRequest,
       archContext,
       codebaseBlock,
+      scratchDir,
     });
 
     const touchedByTools = new Set<string>();
@@ -4090,7 +4120,7 @@ REQUIREMENTS:
 4. Make sure the app works smoothly at BOTH desktop (1280x800) and mobile (390x844) with ZERO horizontal overflow, crisp contrast, non-truncated header titles on mobile, and the primary canvas/workspace visible immediately above the fold on mobile.
 5. For any 2D/3D canvas: auto-fit the starter floorplan cleanly inside the 2D pane with comfortable margin (never clipped off-edge), place exterior trees outside the building walls, use a cutaway or toggleable roof in 3D so interior rooms & furniture are clearly visible alongside surrounding landscape/weather/wind, create the WebGL renderer with \`preserveDrawingBuffer: true\` and \`antialias: true\`, and handle resize via \`ResizeObserver\`.
 6. Run \`pnpm run build\` (or \`npm run build\`) to verify zero TypeScript or bundler errors before concluding this turn. Do NOT leave a long-running dev server running in the background — Visualizer starts and verifies the server in the next step.
-7. Stay strictly inside the current app folder.`;
+7. Stay strictly inside the current app folder. Write any temporary files or screenshots inside the git-ignored sandbox scratch folder \`${VISUALIZER_SCRATCH_DIR_NAME}\` (env \`$VISUALIZER_SCRATCH_DIR\`, path \`${ensureSandboxScratchDir(rec.appRoot)}\`) rather than external host scratch directories.`;
 
     let lastEmit = Date.now();
     const updateBuildStep = (id: string, patch: Partial<JourneyBuildStep>) => {

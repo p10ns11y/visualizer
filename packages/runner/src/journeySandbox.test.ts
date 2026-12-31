@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,9 +7,11 @@ import {
   defaultAllowedPaths,
   defaultPlaywrightBrowserCacheRoots,
   discoverLocalDesignSkills,
+  ensureSandboxScratchDir,
   evaluateJourneyToolPermission,
   persistJourneyFailure,
   redactHostPaths,
+  VISUALIZER_SCRATCH_DIR_NAME,
 } from "./journeySandbox";
 import { createSandboxBoundary } from "./sandboxBoundary";
 
@@ -493,6 +496,85 @@ describe("journeySandbox — tool confinement, design skills, and failure persis
 
     for (const tc of consentCases) {
       expect(evaluateJourneyToolPermission(tc, boundary, cacheOpts).decision, JSON.stringify(tc)).toBe("consent");
+    }
+  });
+
+  it("creates a git-ignored sandbox-local scratch folder and allows commands targeting it while still requiring consent for host scratch dirs", () => {
+    const repoDir = mkdtempSync(join(tmpdir(), "vis-sb-scratch-"));
+    dirs.push(repoDir);
+    execFileSync("git", ["init", "-q"], { cwd: repoDir });
+
+    const scratchDir = ensureSandboxScratchDir(repoDir);
+    expect(scratchDir).toBe(join(repoDir, VISUALIZER_SCRATCH_DIR_NAME));
+    expect(existsSync(scratchDir)).toBe(true);
+
+    // Calling twice does not duplicate the git exclude entry
+    expect(ensureSandboxScratchDir(repoDir)).toBe(scratchDir);
+    const excludeContent = readFileSync(join(repoDir, ".git", "info", "exclude"), "utf8");
+    const matches = excludeContent.match(/\.visualizer-scratch\/?/g) ?? [];
+    expect(matches).toHaveLength(1);
+
+    // Files written inside .visualizer-scratch stay invisible to git status
+    writeFileSync(join(scratchDir, "shot.png"), "fake-png", "utf8");
+    const gitStatus = execFileSync("git", ["status", "--short"], { cwd: repoDir, encoding: "utf8" }).trim();
+    expect(gitStatus).toBe("");
+
+    const boundary = createSandboxBoundary(repoDir, { origin: "test.scratch" });
+    const allowCases = [
+      {
+        kind: "execute",
+        title: "bash",
+        rawInput: {
+          command: `cd apps/web && PLAYWRIGHT_PORT=4179 KD_SCREENSHOT_DIR="${scratchDir}/kd-shots" pnpm exec playwright test`,
+          workdir: repoDir,
+        },
+      },
+      {
+        kind: "execute",
+        title: "bash",
+        rawInput: {
+          command: 'cd apps/web && PLAYWRIGHT_PORT=4179 KD_SCREENSHOT_DIR="$VISUALIZER_SCRATCH_DIR/kd-shots" pnpm exec playwright test',
+          workdir: repoDir,
+        },
+      },
+      {
+        kind: "execute",
+        title: "bash",
+        rawInput: {
+          command: 'cd "$VISUALIZER_SCRATCH_DIR" && ls',
+          workdir: repoDir,
+        },
+      },
+      {
+        kind: "write",
+        title: "write",
+        rawInput: { filePath: join(scratchDir, "kd-shots", "shot.png") },
+      },
+    ];
+    for (const tc of allowCases) {
+      expect(evaluateJourneyToolPermission(tc, boundary).decision, JSON.stringify(tc)).toBe("allow");
+    }
+
+    const consentCases = [
+      {
+        kind: "execute",
+        title: "bash",
+        rawInput: {
+          command: "cd apps/web && PLAYWRIGHT_PORT=4179 KD_SCREENSHOT_DIR=~/.gemini/antigravity-cli/brain/id/scratch/kd-shots pnpm exec playwright test",
+          workdir: repoDir,
+        },
+      },
+      {
+        kind: "execute",
+        title: "bash",
+        rawInput: {
+          command: 'cat "$VISUALIZER_SCRATCH_DIR/../../etc/passwd"',
+          workdir: repoDir,
+        },
+      },
+    ];
+    for (const tc of consentCases) {
+      expect(evaluateJourneyToolPermission(tc, boundary).decision, JSON.stringify(tc)).toBe("consent");
     }
   });
 });
