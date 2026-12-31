@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { emptySnapshot } from "@p10ns11y/sdk";
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { JourneyManager, type JourneyAcpClient } from "./journey";
+import { JourneyManager, StdioJourneyAcpClient, type JourneyAcpClient } from "./journey";
+import { createSandboxBoundary } from "./sandboxBoundary";
 
 function fakeAcpFactory(turns: string[]): (cwd: string) => JourneyAcpClient {
   let idx = 0;
@@ -248,6 +249,332 @@ describe("JourneyManager — real ACP multi-stage journey", () => {
     expect(state?.stage).toBe("failed");
     expect(state?.error).toContain("Sign-in required");
     expect(state?.app.status).toBe("stopped");
+    expect(state?.failureArtifact).toBe("failure.json");
+
+    // Failure reason is persisted to disk both in failure.json and failures.jsonl
+    const failureArt = manager.readArtifact("failure.json");
+    expect(failureArt).not.toBeNull();
+    expect(String(failureArt?.content)).toContain("Sign-in required");
+    expect(existsSync(join(dir, "journeys", "failures.jsonl"))).toBe(true);
+    expect(readFileSync(join(dir, "journeys", "failures.jsonl"), "utf8")).toContain("Sign-in required");
+  });
+
+  it("runs a dedicated Design stage with real design files, carries chosen design into a multi-file build, and verifies + revises before Running", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vis-journey-design-verify-"));
+    dirs.push(dir);
+    const seenStages: string[] = [];
+    const seenPrompts: string[] = [];
+    let verifyCalls = 0;
+
+    const manager = new JourneyManager({
+      dataDir: dir,
+      stageBeatMs: 0,
+      maxVerifyPasses: 2,
+      verifyApp: async ({ outDir, revision, passIndex }) => {
+        verifyCalls += 1;
+        mkdirSync(outDir, { recursive: true });
+        const dPath = join(
+          outDir,
+          `verify-desktop-v${revision}${passIndex && passIndex > 1 ? `-p${passIndex}` : ""}.png`,
+        );
+        const mPath = join(
+          outDir,
+          `verify-mobile-v${revision}${passIndex && passIndex > 1 ? `-p${passIndex}` : ""}.png`,
+        );
+        // Minimal valid PNG header bytes
+        const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+        writeFileSync(dPath, fakePng);
+        writeFileSync(mPath, fakePng);
+        if (verifyCalls === 1) {
+          return {
+            passed: false,
+            desktopScreenshotPath: dPath,
+            mobileScreenshotPath: mPath,
+            desktopPngBase64: fakePng.toString("base64"),
+            mobilePngBase64: fakePng.toString("base64"),
+            consoleErrors: [],
+            pageErrors: [],
+            failedRequests: [],
+            overflowDesktop: 0,
+            overflowMobile: 24,
+            bodyTextLength: 420,
+            canvas: { count: 1, visibleCount: 1, nonBlankCount: 1, detail: "1/1 visible canvas, 1 rendered" },
+            interactions: [{ label: "3D View", kind: "button", ok: true, changed: true }],
+            issues: ["Mobile 390px has 24px horizontal overflow."],
+            summary: "Found 1 issue: Mobile 390px has 24px horizontal overflow.",
+          };
+        }
+        return {
+          passed: true,
+          desktopScreenshotPath: dPath,
+          mobileScreenshotPath: mPath,
+          desktopPngBase64: fakePng.toString("base64"),
+          mobilePngBase64: fakePng.toString("base64"),
+          consoleErrors: [],
+          pageErrors: [],
+          failedRequests: [],
+          overflowDesktop: 0,
+          overflowMobile: 0,
+          bodyTextLength: 480,
+          canvas: { count: 1, visibleCount: 1, nonBlankCount: 1, detail: "1/1 visible canvas, 1 rendered" },
+          interactions: [
+            { label: "2D Plan", kind: "button", ok: true, changed: true },
+            { label: "3D View", kind: "button", ok: true, changed: true },
+          ],
+          issues: [],
+          summary: "Desktop 1280px and mobile 390px verified: 0 errors, 0 overflow, 2/2 interactions passed.",
+        };
+      },
+      acpFactory: (cwd) => {
+        let turn = 0;
+        return {
+          harness: "test-tools",
+          label: "Test Tool SI",
+          sessionId: "ses-tools-1",
+          supportsImages: true,
+          async start() {},
+          async prompt(text, callbacks, images) {
+            seenPrompts.push(text);
+            turn += 1;
+            if (turn === 1) {
+              return `\`\`\`json
+{
+  "title": "Atelier Plan Studio",
+  "slug": "atelier-plan-studio",
+  "goalSummary": "Interactive 2D and 3D architectural planner with seasonal sunlight, wind, weather, and interior details.",
+  "stack": {
+    "summary": "Vite + React + TypeScript + Tailwind CSS + Three.js",
+    "framework": "Vite + React + TypeScript",
+    "styling": "Tailwind CSS + shadcn/ui",
+    "libraries": ["three", "lucide-react"],
+    "serverKind": "vite"
+  },
+  "plan": [
+    {"id": "step-1", "title": "2D Plan Editor", "detail": "Draw walls, rooms, and interior fixtures."},
+    {"id": "step-2", "title": "3D Scene", "detail": "Render live 3D structure with Three.js."},
+    {"id": "step-3", "title": "Environment", "detail": "Simulate seasonal sun, wind, and weather."},
+    {"id": "step-4", "title": "Verify & Polish", "detail": "Inspect 1280px and 390px screenshots."}
+  ]
+}
+\`\`\``;
+            }
+            if (turn === 2) {
+              return `\`\`\`json
+{
+  "architecture": {
+    "version": 1,
+    "id": "atelier-plan-arch",
+    "title": "Atelier Plan Studio Architecture",
+    "type": "architecture",
+    "preset": "blueprint",
+    "nodes": [
+      {"id": "plan2d", "label": "2D Plan Editor", "sublabel": "Canvas", "role": "frontend"},
+      {"id": "scene3d", "label": "3D Scene", "sublabel": "Three.js", "role": "frontend"},
+      {"id": "env", "label": "Weather & Sun Engine", "sublabel": "Physics", "role": "backend"}
+    ],
+    "edges": [
+      {"id": "e1", "from": "plan2d", "to": "scene3d", "label": "extrude", "kind": "emphasis"},
+      {"id": "e2", "from": "env", "to": "scene3d", "label": "light & wind", "kind": "normal"}
+    ]
+  },
+  "flowNodes": [
+    {"id": "draw", "label": "Draft walls", "sublabel": "2D canvas", "detail": "Draw rooms", "dimensionLayer": "ui"},
+    {"id": "sim", "label": "Simulate light", "sublabel": "3D WebGL", "detail": "Adjust season & wind", "dimensionLayer": "runtime"}
+  ],
+  "flowEdges": [{"from": "draw", "to": "sim", "label": "preview 3D", "kind": "emphasis"}]
+}
+\`\`\``;
+            }
+            if (turn === 3) {
+              // Dedicated Design stage writes real full-fidelity design references (> 1600 chars!) directly inside cwd/design/
+              mkdirSync(join(cwd, "design/candidates/daylight-drafting"), { recursive: true });
+              mkdirSync(join(cwd, "design/candidates/obsidian-cad"), { recursive: true });
+              writeFileSync(
+                join(cwd, "design/direction.md"),
+                "# Daylight Drafting\nTokens: --paper: #f6f2ea; --ink: #1a1917; --sun-gold: #d97706;\n",
+                "utf8",
+              );
+              const richHtml = `<!doctype html><html><head><title>Daylight Drafting</title><style>:root{--paper:#f6f2ea;--ink:#1a1917}</style></head><body><h1>Daylight Drafting Studio</h1>${"<!-- rich design tokens & layout reference -->\n".repeat(45)}</body></html>`;
+              writeFileSync(join(cwd, "design/candidates/daylight-drafting/index.html"), richHtml, "utf8");
+              writeFileSync(
+                join(cwd, "design/candidates/obsidian-cad/index.html"),
+                `<!doctype html><html><head><title>Obsidian CAD</title></head><body><h1>Obsidian CAD Atelier</h1></body></html>`,
+                "utf8",
+              );
+              callbacks?.onToolCall?.({
+                toolCallId: "tc-design-1",
+                title: "write",
+                kind: "edit",
+                status: "completed",
+                path: join(cwd, "design/candidates/daylight-drafting/index.html"),
+              });
+              return `\`\`\`json
+{
+  "skillsUsed": ["impeccable"],
+  "candidates": [
+    {
+      "id": "daylight-drafting",
+      "name": "Daylight Drafting",
+      "tagline": "Warm vellum 2D drafting paper paired with bright daylight 3D solar view",
+      "rationale": "Ideal for reading architectural annotations and shadow studies",
+      "accentGem": "topaz",
+      "layoutStyle": "atelier",
+      "previewPath": "design/candidates/daylight-drafting/index.html",
+      "designBrief": "Paper #f6f2ea, charcoal ink #1a1917, solar amber #d97706"
+    },
+    {
+      "id": "obsidian-cad",
+      "name": "Obsidian CAD",
+      "tagline": "High-contrast dark drafting viewport with glowing wind vectors",
+      "rationale": "Highlights wind particles and luminous seasonal sun arcs",
+      "accentGem": "sapphire",
+      "layoutStyle": "blueprint",
+      "previewPath": "design/candidates/obsidian-cad/index.html",
+      "designBrief": "Slate #0f172a, frost ink #f1f5f9, wind cyan #38bdf8"
+    }
+  ]
+}
+\`\`\``;
+            }
+            if (turn === 4) {
+              // Build turn writes a multi-file project inside cwd using its tools (with a dev script in package.json)
+              mkdirSync(join(cwd, "src"), { recursive: true });
+              writeFileSync(
+                join(cwd, "package.json"),
+                JSON.stringify({ name: "atelier-plan-studio", type: "module", scripts: { dev: "node src/dev.mjs" } }),
+                "utf8",
+              );
+              writeFileSync(
+                join(cwd, "src/app.html"),
+                "<!doctype html><html><body><h1>Atelier Plan Studio</h1><p>v1 initial</p></body></html>\n",
+                "utf8",
+              );
+              writeFileSync(
+                join(cwd, "src/dev.mjs"),
+                `import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+const server = createServer((_req, res) => {
+  res.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+  res.end(readFileSync(join(process.cwd(), "src/app.html"), "utf8"));
+});
+server.listen(0, "127.0.0.1", () => {
+  process.stdout.write("Local: http://127.0.0.1:" + server.address().port + "\\n");
+});
+process.on("SIGTERM", () => server.close(() => process.exit(0)));
+`,
+                "utf8",
+              );
+              callbacks?.onToolCall?.({
+                toolCallId: "tc-build-1",
+                title: "write",
+                kind: "edit",
+                status: "completed",
+                path: join(cwd, "src/app.html"),
+              });
+              return "Multi-file project built cleanly.";
+            }
+            // Turn 5: revision turn receives desktop + mobile screenshots and fixes mobile overflow!
+            expect(images?.length).toBe(2);
+            expect(text).toContain("Mobile 390px has 24px horizontal overflow");
+            writeFileSync(
+              join(cwd, "src/app.html"),
+              "<!doctype html><html><body><h1>Atelier Plan Studio</h1><p>v1 revised zero-overflow</p></body></html>\n",
+              "utf8",
+            );
+            return "Fixed mobile overflow and verified cleanly.";
+          },
+          async stop() {},
+        };
+      },
+      onUpdate: (journey) => {
+        if (seenStages[seenStages.length - 1] !== journey.stage) seenStages.push(journey.stage);
+      },
+    });
+    managers.push(manager);
+
+    await manager.start("App that draws building plans, 2D and 3D with weather and light", {
+      waitForComplete: true,
+    });
+    const state = manager.current();
+    expect(state).not.toBeNull();
+    if (!state) return;
+
+    expect(seenStages).toEqual(["understanding", "shaping", "designing", "building", "running"]);
+    expect(state.stage).toBe("running");
+    expect(state.stack?.libraries).toContain("three");
+    expect(state.designSkillsUsed).toContain("impeccable");
+    // Un-truncated full-fidelity candidate HTML (> 1600 chars!) served from disk
+    const preview = manager.renderCandidatePreview("daylight-drafting");
+    expect(preview && preview.length > 1800).toBe(true);
+    // Build prompt carried over the chosen design direction & preview file!
+    expect(seenPrompts[3]).toContain("design/candidates/daylight-drafting/index.html");
+    expect(seenPrompts[3]).toContain("Paper #f6f2ea");
+    // Verify + revise ran BEFORE Running!
+    expect(verifyCalls).toBe(2);
+    expect(state.verification?.passed).toBe(true);
+    expect(state.verification?.revisionPasses).toBe(1);
+    const liveHtml = await (await fetch(`${state.app.url}/`)).text();
+    expect(liveHtml).toContain("v1 revised zero-overflow");
+    // Binary PNG verification screenshot artifact is readable
+    const shotArt = state.verification?.desktopScreenshot
+      ? manager.readArtifact(state.verification.desktopScreenshot)
+      : null;
+    expect(shotArt?.contentType).toBe("image/png");
+    expect(Buffer.isBuffer(shotArt?.content)).toBe(true);
+  });
+
+  it("resets the inactivity timeout while ACP streams activity and times out cleanly when silent", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "vis-acp-inactivity-"));
+    dirs.push(dir);
+    const scriptPath = join(dir, "mock-acp.mjs");
+    writeFileSync(
+      scriptPath,
+      `import { createInterface } from "node:readline";
+createInterface({ input: process.stdin }).on("line", (line) => {
+  const msg = JSON.parse(line);
+  if (msg.method === "initialize") {
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { agentCapabilities: { promptCapabilities: { image: true } } } }) + "\\n");
+  } else if (msg.method === "session/new") {
+    process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { sessionId: "s-1" } }) + "\\n");
+  } else if (msg.method === "session/prompt") {
+    const txt = msg.params.prompt[0].text;
+    if (txt === "keep-alive") {
+      // Emit 4 chunks spaced 120ms apart (total 480ms > 300ms inactivityTimeoutMs!) then complete.
+      let count = 0;
+      const iv = setInterval(() => {
+        count += 1;
+        process.stdout.write(JSON.stringify({ jsonrpc: "2.0", method: "session/update", params: { update: { sessionUpdate: "agent_message_chunk", content: { type: "text", text: "ok-" + count + " " } } } }) + "\\n");
+        if (count >= 4) {
+          clearInterval(iv);
+          process.stdout.write(JSON.stringify({ jsonrpc: "2.0", id: msg.id, result: { stopReason: "end_turn" } }) + "\\n");
+        }
+      }, 120);
+    }
+    // For "stall", emit nothing so inactivity timeout fires.
+  }
+});
+`,
+      "utf8",
+    );
+
+    const boundary = createSandboxBoundary(dir, { origin: "test" });
+    const client = new StdioJourneyAcpClient(
+      { id: "mock", label: "Mock SI", command: process.execPath, args: [scriptPath] },
+      dir,
+      boundary,
+      { inactivityTimeoutMs: 300 },
+    );
+    await client.start();
+    expect(client.supportsImages).toBe(true);
+
+    // Active streaming longer than 300ms total succeeds because inactivity timer resets on each chunk!
+    const activeReply = await client.prompt("keep-alive");
+    expect(activeReply).toContain("ok-4");
+
+    // Genuine silence triggers inactivity timeout!
+    await expect(client.prompt("stall")).rejects.toThrow(/became inactive/i);
+    await client.stop();
   });
 
   it("keeps multiple journeys alive across switching and reloads, runs existing folders through the same staged flow, and opens saved older sessions", async () => {
@@ -326,7 +653,22 @@ process.on("SIGTERM", () => server.close(() => process.exit(0)));
     const acpQueues = [
       [TURN_1_PLAN, TURN_2_SHAPE, turnBuildServer("v1")],
       [FOLDER_TURN_1, FOLDER_TURN_2, FOLDER_TURN_3_EDIT],
-      [turnBuildServer("saved-v1")],
+      [
+        `\`\`\`json
+{
+  "candidates": [
+    {
+      "id": "shelf-clean",
+      "name": "Shelf Clean",
+      "tagline": "Warm wood shelf cards",
+      "rationale": "Easy browsing",
+      "previewHtml": "<!doctype html><html><body><h1>Shelf Clean</h1></body></html>"
+    }
+  ]
+}
+\`\`\``,
+        turnBuildServer("saved-v1"),
+      ],
     ];
     let factoryCall = 0;
     const manager = new JourneyManager({

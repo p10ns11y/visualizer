@@ -106,11 +106,36 @@ export { Runner, type LogEntry } from "./runner";
 export {
   JourneyManager,
   JOURNEY_ACP_CANDIDATES,
+  StdioJourneyAcpClient,
   resolveJourneyAcpAgent,
   type JourneyAcpClient,
   type JourneyAcpFactory,
+  type JourneyAcpTurnCallbacks,
+  type JourneyAppVerifier,
+  type JourneyConsentHandler,
   type JourneyOptions,
+  type JourneyPromptImage,
+  type JourneyToolEvent,
 } from "./journey";
+export {
+  defaultReadOnlySkillRoots,
+  discoverLocalDesignSkills,
+  evaluateJourneyToolPermission,
+  persistJourneyFailure,
+  redactHostPaths,
+  type JourneyPermissionPolicyOptions,
+  type JourneyToolCallPayload,
+  type JourneyToolPermissionDecision,
+  type PersistedJourneyFailure,
+  type SkillSummary,
+} from "./journeySandbox";
+export {
+  verifyRunningJourneyApp,
+  type JourneyCanvasCheck,
+  type JourneyInteractionCheck,
+  type JourneyVerificationResult,
+  type JourneyVerifyOptions,
+} from "./journeyVerify";
 export {
   CROSSING_LABELS,
   SANDBOX_MODE,

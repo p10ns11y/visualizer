@@ -16,6 +16,7 @@ const STAGE_BADGE: Record<S.JourneyStage, string> = {
   idle: "Start",
   understanding: "Understanding",
   shaping: "Shaping",
+  designing: "Design",
   building: "Building",
   running: "Running",
   failed: "Stopped",

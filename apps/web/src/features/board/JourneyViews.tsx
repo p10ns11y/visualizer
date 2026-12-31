@@ -50,6 +50,7 @@ const STAGE_LABELS: Record<S.JourneyStage, string> = {
   idle: "Start",
   understanding: "Understanding",
   shaping: "Shaping",
+  designing: "Design",
   building: "Building",
   running: "Running",
   failed: "Stopped",
@@ -65,7 +66,7 @@ export function JourneySurface({
   board,
   journey,
   surface,
-  revisionTick,
+  revisionTick: _revisionTick,
   role,
   appearance,
 }: {
@@ -109,6 +110,10 @@ export function JourneySurface({
       : (journey.artifacts[0]?.name ?? "");
     if (!firstAvailable) return;
     if (firstAvailable !== selectedFile) setSelectedFile(firstAvailable);
+    if (firstAvailable.endsWith(".png")) {
+      setFileContent("");
+      return;
+    }
     void fetchJourneyArtifact(firstAvailable, pid).then((text) => {
       if (alive) setFileContent(text ?? "Could not read file.");
     });
@@ -223,23 +228,43 @@ export function JourneySurface({
     }
     if (journey.stage === "understanding" && journey.plan.length > 0 && !journey.si.working) {
       return {
-        label: isFolderJourney ? "Shape architecture now" : "Shape design now",
+        label: isFolderJourney ? "Shape architecture now" : "Shape architecture",
         run: () => void advanceJourney(pid),
       };
     }
-    if (journey.stage === "shaping" && (journey.architecture || journey.candidates.length > 0) && !journey.si.working) {
+    if (journey.stage === "shaping" && journey.architecture && !journey.si.working) {
       const label = isFolderJourney
         ? journey.source?.kind === "folder" && journey.source.previewScript
           ? "Start live preview"
           : "Open live workspace"
-        : "Build this app";
+        : "Design this app";
       return {
         label,
         run: () => void advanceJourney(pid),
       };
     }
+    if (journey.stage === "designing" && journey.candidates.length > 0 && !journey.si.working) {
+      return {
+        label: "Build this design",
+        run: () => void advanceJourney(pid),
+      };
+    }
+    if (journey.stage === "building" && pendingApproval) {
+      return {
+        label: "Allow once",
+        confirm: `Allows ${pendingApproval.title}`,
+        run: () => void decideJourneyApproval(pendingApproval.id, true, pid),
+      };
+    }
     if (journey.stage === "running") {
       if (pendingApproval) {
+        if (pendingApproval.toolCallId) {
+          return {
+            label: "Allow once",
+            confirm: `Allows ${pendingApproval.title}`,
+            run: () => void decideJourneyApproval(pendingApproval.id, true, pid),
+          };
+        }
         return {
           label: "Confirm export",
           confirm: `Approves exporting ${journey.title} outside the local sandbox`,
@@ -259,7 +284,7 @@ export function JourneySurface({
   const showPauseButton =
     !inExploreOverlay &&
     !isRevisiting &&
-    (journey.stage === "understanding" || journey.stage === "shaping") &&
+    (journey.stage === "understanding" || journey.stage === "shaping" || journey.stage === "designing") &&
     !journey.si.working;
 
   return (
@@ -665,7 +690,7 @@ export function JourneySurface({
               className="min-h-9 rounded-full px-3 text-xs"
               onClick={() => void decideJourneyApproval(pendingApproval.id, false, pid)}
             >
-              Keep working
+              {pendingApproval.toolCallId ? "Decline" : "Keep working"}
             </UI.Button>
           ) : null}
           {primaryAction ? (
@@ -704,12 +729,19 @@ export function JourneySurface({
             onSelectFile={setSelectedFile}
           />
         ) : effectiveStage === "failed" ? (
-          <FailedStageView journey={journey} onBack={board.leaveProject} />
+          <FailedStageView journey={journey} onBack={board.leaveProject} onOpenFiles={openFilesView} />
         ) : effectiveStage === "understanding" ? (
           <UnderstandingStageView journey={journey} surface={surface} role={role} />
         ) : effectiveStage === "shaping" ? (
           <ShapingStageView
             board={board}
+            journey={journey}
+            appearance={appearance}
+            inspectCandidateId={inspectCandidateId}
+            onInspectCandidate={setInspectCandidateId}
+          />
+        ) : effectiveStage === "designing" ? (
+          <DesigningStageView
             journey={journey}
             appearance={appearance}
             inspectCandidateId={inspectCandidateId}
@@ -721,7 +753,6 @@ export function JourneySurface({
           <RunningStageView
             journey={journey}
             appearance={appearance}
-            revisionTick={revisionTick}
             reloadNonce={reloadNonce}
             onReload={() => setReloadNonce((n) => n + 1)}
             onOpenFiles={openFilesView}
@@ -799,8 +830,8 @@ function UnderstandingStageView({
       data-slot="stage-understanding"
       className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 py-4"
     >
-      <div className="grid w-full max-w-2xl gap-4">
-        <div className="grid gap-1.5">
+      <div className="grid w-full max-w-2xl min-w-0 gap-4">
+        <div className="grid min-w-0 gap-1.5">
           <UI.MonoLabel as="span" className="text-muted-foreground">
             Understanding · {journey.si.label}
           </UI.MonoLabel>
@@ -808,6 +839,21 @@ function UnderstandingStageView({
             {journey.title || "Reading your request…"}
           </h2>
           <p className="text-sm text-muted-foreground break-words">{journey.goalSummary || `“${journey.prompt}”`}</p>
+          {journey.stack ? (
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5 pt-1">
+              <UI.Badge
+                variant="secondary"
+                className="h-auto max-w-full whitespace-normal px-2.5 py-1 text-left font-mono text-xs break-words"
+              >
+                {journey.stack.summary}
+              </UI.Badge>
+              {journey.stack.libraries.slice(0, 4).map((lib) => (
+                <UI.Badge key={lib} variant="outline" className="font-mono text-xs">
+                  {lib}
+                </UI.Badge>
+              ))}
+            </div>
+          ) : null}
         </div>
 
         {journey.plan.length > 0 ? (
@@ -1027,6 +1073,101 @@ function ShapingStageView({
   );
 }
 
+function DesigningStageView({
+  journey,
+  appearance,
+  inspectCandidateId,
+  onInspectCandidate,
+}: {
+  journey: S.JourneyState;
+  appearance: "light" | "dark";
+  inspectCandidateId: string;
+  onInspectCandidate: (id: string) => void;
+}) {
+  const activeCandidate = journey.candidates.find((c) => c.id === inspectCandidateId) ?? journey.candidates[0] ?? null;
+
+  return (
+    <div data-slot="stage-designing" className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="grid gap-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <UI.MonoLabel as="span" className="text-muted-foreground">
+              Design stage · {journey.si.label}
+            </UI.MonoLabel>
+            {journey.designSkillsUsed && journey.designSkillsUsed.length > 0 ? (
+              <UI.Badge variant="outline" className="font-mono text-xs">
+                skills: {journey.designSkillsUsed.slice(0, 3).join(", ")}
+              </UI.Badge>
+            ) : null}
+          </div>
+          <h2 className="type-display text-xl text-foreground sm:text-2xl">
+            {activeCandidate?.name || journey.title || "Crafting visual directions"}
+          </h2>
+          {activeCandidate ? (
+            <p className="max-w-3xl text-xs text-muted-foreground break-words">
+              {activeCandidate.tagline} — {activeCandidate.rationale}
+            </p>
+          ) : null}
+        </div>
+
+        {journey.candidates.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Candidate design directions">
+            {journey.candidates.map((cand) => {
+              const selected = cand.id === activeCandidate?.id;
+              const chosen = cand.id === journey.activeCandidateId;
+              return (
+                <UI.Button
+                  key={cand.id}
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-pressed={selected}
+                  className={cn(
+                    "min-h-9 gap-1.5 rounded-full px-3 text-xs",
+                    selected && "border-ring bg-accent font-medium text-foreground",
+                  )}
+                  onClick={() => {
+                    onInspectCandidate(cand.id);
+                    if (!chosen) void selectJourneyCandidate(cand.id, journey.projectId);
+                  }}
+                >
+                  <span>{cand.name}</span>
+                  {chosen ? <CheckIcon className="size-3" aria-hidden="true" /> : null}
+                </UI.Button>
+              );
+            })}
+          </div>
+        ) : null}
+      </div>
+
+      {activeCandidate ? (
+        <div
+          data-slot="candidate-design-view"
+          className="flex min-h-96 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-background"
+        >
+          <iframe
+            key={`${activeCandidate.id}-${journey.revision}-${appearance}`}
+            title={`Design reference: ${activeCandidate.name}`}
+            src={`/runner/journey/candidate/${encodeURIComponent(activeCandidate.id)}?theme=${appearance}${journey.projectId ? `&projectId=${encodeURIComponent(journey.projectId)}` : ""}`}
+            sandbox="allow-scripts"
+            className="min-h-96 w-full flex-1 border-0 bg-background"
+          />
+        </div>
+      ) : (
+        <UI.Card className="flex min-h-64 items-center justify-center border-dashed p-6">
+          <div className="flex items-center gap-2.5 text-sm text-muted-foreground">
+            <LoaderCircleIcon
+              className="size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none"
+              aria-hidden="true"
+            />
+            <span>{journey.si.liveActivity || "Crafting real visual design references…"}</span>
+          </div>
+        </UI.Card>
+      )}
+    </div>
+  );
+}
+
 function BuildingStageView({
   journey,
   surface,
@@ -1036,6 +1177,8 @@ function BuildingStageView({
   surface: S.Surface | null;
   role: S.DeviceRole;
 }) {
+  const pendingApproval = journey.approvals.find((a) => a.status === "pending");
+
   return (
     <div data-slot="stage-building" className="flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 py-6">
       <div className="grid w-full max-w-2xl gap-4">
@@ -1044,7 +1187,18 @@ function BuildingStageView({
             Building in place · {journey.si.label}
           </UI.MonoLabel>
           <h2 className="type-display text-2xl text-foreground sm:text-3xl">{journey.title || "Building your app"}</h2>
+          {journey.stack ? <p className="font-mono text-xs text-muted-foreground">{journey.stack.summary}</p> : null}
         </div>
+
+        {pendingApproval ? (
+          <UI.Card data-slot="tool-consent-card" data-gem="ruby" className="gap-2 border-gem/45 bg-gem-wash/30 p-4">
+            <p className="text-sm font-medium text-foreground">{pendingApproval.title}</p>
+            <p className="text-xs text-muted-foreground break-words">{pendingApproval.detail}</p>
+            <pre className="type-log overflow-x-auto rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground">
+              {pendingApproval.command}
+            </pre>
+          </UI.Card>
+        ) : null}
 
         {surface ? (
           <SurfaceView
@@ -1073,22 +1227,21 @@ function BuildingStageView({
 function RunningStageView({
   journey,
   appearance,
-  revisionTick,
   reloadNonce,
   onReload,
   onOpenFiles,
 }: {
   journey: S.JourneyState;
   appearance: "light" | "dark";
-  revisionTick: number;
   reloadNonce: number;
   onReload: () => void;
   onOpenFiles: () => void;
 }) {
   const pendingApproval = journey.approvals.find((a) => a.status === "pending");
-  const liveUrl = journey.app.url
-    ? `${journey.app.url}/?theme=${appearance}&rev=${journey.revision}&r=${reloadNonce}&t=${revisionTick}`
-    : "";
+  const liveUrl =
+    journey.app.status === "running" && journey.app.url
+      ? `${journey.app.url}/?theme=${appearance}&rev=${journey.revision}&r=${reloadNonce}`
+      : "";
 
   return (
     <div data-slot="live-journey-app" className="flex min-h-0 flex-1 flex-col overflow-hidden bg-card">
@@ -1165,7 +1318,15 @@ function RunningStageView({
   );
 }
 
-function FailedStageView({ journey, onBack }: { journey: S.JourneyState; onBack: () => void }) {
+function FailedStageView({
+  journey,
+  onBack,
+  onOpenFiles,
+}: {
+  journey: S.JourneyState;
+  onBack: () => void;
+  onOpenFiles: () => void;
+}) {
   return (
     <div data-slot="stage-failed" className="flex min-h-0 flex-1 flex-col items-center justify-center p-6">
       <UI.Card className="w-full max-w-lg gap-4 p-5">
@@ -1173,15 +1334,29 @@ function FailedStageView({ journey, onBack }: { journey: S.JourneyState; onBack:
           <UI.MonoLabel as="span" className="text-destructive">
             SI could not finish
           </UI.MonoLabel>
-          <h2 className="type-display text-xl text-foreground">Journey paused</h2>
+          <h2 className="type-display text-xl text-foreground">Journey stopped</h2>
           <p className="text-sm text-muted-foreground break-words">
             {journey.error || "Could not connect to a signed-in local SI harness."}
           </p>
+          {journey.failureArtifact ? (
+            <p className="font-mono text-xs text-muted-foreground">Diagnostics saved to {journey.failureArtifact}</p>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <UI.Button type="button" variant="outline" size="sm" className="min-h-10 rounded-full px-4" onClick={onBack}>
             Back to start
           </UI.Button>
+          {journey.failureArtifact ? (
+            <UI.Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="min-h-10 rounded-full px-4 text-xs"
+              onClick={onOpenFiles}
+            >
+              Inspect failure log
+            </UI.Button>
+          ) : null}
         </div>
       </UI.Card>
     </div>
@@ -1422,9 +1597,19 @@ function FilesSubView({
           Download
         </UI.Button>
       </div>
-      <pre className="type-log min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-background p-3 text-xs whitespace-pre-wrap text-foreground">
-        {fileContent}
-      </pre>
+      {selectedFile.endsWith(".png") ? (
+        <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-xl border border-border bg-background p-3">
+          <img
+            src={`/runner/journey/artifacts/${encodeURIComponent(selectedFile)}${journey.projectId ? `?projectId=${encodeURIComponent(journey.projectId)}` : ""}`}
+            alt={selectedFile}
+            className="max-h-full max-w-full rounded-lg border border-border object-contain"
+          />
+        </div>
+      ) : (
+        <pre className="type-log min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-background p-3 text-xs whitespace-pre-wrap text-foreground">
+          {fileContent}
+        </pre>
+      )}
     </div>
   );
 }

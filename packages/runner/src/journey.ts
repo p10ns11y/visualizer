@@ -11,6 +11,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
+import { createServer as createNetServer } from "node:net";
 import { dirname, extname, join, resolve } from "node:path";
 import { createInterface } from "node:readline";
 import {
@@ -35,6 +36,7 @@ import {
   type JourneyPathStepId,
   type JourneyPlanStep,
   type JourneySource,
+  type JourneyStackPlan,
   type JourneyState,
   type PreviewScript,
   type Snapshot,
@@ -43,30 +45,73 @@ import {
 import { ACP_AGENTS, type AcpAgent } from "./acp";
 import { commandExists } from "./harness";
 import { resolveDataDir } from "./history";
+import {
+  defaultReadOnlySkillRoots,
+  discoverLocalDesignSkills,
+  evaluateJourneyToolPermission,
+  persistJourneyFailure,
+  redactHostPaths,
+  type JourneyToolCallPayload,
+  type JourneyToolPermissionDecision,
+} from "./journeySandbox";
+import { verifyRunningJourneyApp, type JourneyVerificationResult, type JourneyVerifyOptions } from "./journeyVerify";
 import { findPreviewUrl, inspectProjectFolder, packageManagerOf, resolveOpenFolder } from "./projectFolder";
 import { createSandboxBoundary, type SandboxBoundary } from "./sandboxBoundary";
 
-// Real ACP-driven five-stage continuous journey engine.
-// Every plan, architecture, candidate design, codebase edit, and runnable app file is produced by real ACP turns.
-// Journeys live in the runner keyed by projectId, persist to disk, and survive leaving to Start,
-// returning, reloading, and switching projects.
-// If SI cannot connect or fails, the journey stops cleanly and explains why — never simulates or templates.
+// Real ACP-driven continuous journey engine (Start -> Understanding -> Shaping -> Design -> Building -> Running).
+// - Builds real multi-file projects with the harness's own tools strictly inside the app folder sandbox.
+// - Allows tool calls within the app folder (and read-only design skills); requires human consent for anything
+//   outside the folder or irreversible.
+// - Picks the right stack per app (Vite + React + Tailwind + shadcn + domain libs like Three.js, or Node/fullstack).
+// - Gives Design its own stage using the harness's design skills and carries the chosen design files into Building.
+// - Runs Playwright verification (1280x800 desktop + 390x844 mobile screenshots + main interactions) and lets SI
+//   revise defects BEFORE showing Running.
+// - Uses a resettable inactivity timeout instead of a fixed turn timer and persists failure reasons to disk.
+// - Keeps all multi-project persistence, leave/return/reload survival, existing-folder, and saved-session fixes.
+
+export type JourneyPromptImage = {
+  mimeType: string;
+  data: string;
+};
+
+export type JourneyToolEvent = {
+  toolCallId: string;
+  title: string;
+  kind: string;
+  status: "pending" | "in_progress" | "completed" | "failed";
+  path?: string;
+  command?: string;
+};
 
 export type JourneyAcpTurnCallbacks = {
   onChunk?: (text: string, totalChars: number) => void;
   onThought?: (text: string) => void;
+  onToolCall?: (event: JourneyToolEvent) => void;
+  onActivity?: () => void;
 };
+
+export type JourneyConsentHandler = (
+  decision: Extract<JourneyToolPermissionDecision, { decision: "consent" }>,
+  toolCall: JourneyToolCallPayload,
+) => Promise<boolean>;
 
 export interface JourneyAcpClient {
   readonly harness: string;
   readonly label: string;
   readonly sessionId: string | undefined;
+  readonly supportsImages?: boolean;
+  readonly stderrTail?: string;
   start(): Promise<void>;
-  prompt(text: string, callbacks?: JourneyAcpTurnCallbacks): Promise<string>;
+  prompt(text: string, callbacks?: JourneyAcpTurnCallbacks, images?: readonly JourneyPromptImage[]): Promise<string>;
   stop(): Promise<void>;
 }
 
-export type JourneyAcpFactory = (cwd: string) => JourneyAcpClient;
+export type JourneyAcpFactory = (
+  cwd: string,
+  context?: { boundary: SandboxBoundary; onConsent: JourneyConsentHandler },
+) => JourneyAcpClient;
+
+export type JourneyAppVerifier = (options: JourneyVerifyOptions) => Promise<JourneyVerificationResult>;
 
 export type JourneyOptions = {
   dataDir?: string;
@@ -76,10 +121,20 @@ export type JourneyOptions = {
   acpFactory?: JourneyAcpFactory;
   /** Calm visible pause between completed stages so a person can read or step in (0 in unit tests). */
   stageBeatMs?: number;
-  /** Per-turn ACP timeout in ms (default 120_000). */
+  /** Inactivity timeout per ACP turn in ms: resets on every chunk, thought, tool call, or permission event (default 150_000). */
+  inactivityTimeoutMs?: number;
+  /** Alias for inactivityTimeoutMs kept for compatibility. */
   turnTimeoutMs?: number;
-  /** Dev server boot timeout for existing folders in ms (default 30_000). */
+  /** Dev server boot timeout in ms (default 45_000). */
   previewTimeoutMs?: number;
+  /** Custom app verifier (Playwright desktop/mobile screenshots + interaction check); injectable for unit tests. */
+  verifyApp?: JourneyAppVerifier;
+  /** Disable browser verification (useful in fast non-browser unit tests when verifyApp is not injected). */
+  skipBrowserVerify?: boolean;
+  /** Maximum verify-and-revise passes before marking Running (default 2). */
+  maxVerifyPasses?: number;
+  /** Read-only skill roots allowed for design skills. */
+  readOnlySkillRoots?: readonly string[];
   getLiveAgentLabel?: () => string | null;
   onUpdate?: (journey: JourneyState, surface: Surface | null) => void;
 };
@@ -118,48 +173,87 @@ export function resolveJourneyAcpAgent(
   return null;
 }
 
-type PendingRpc = { resolve: (value: unknown) => void; reject: (error: Error) => void };
+type PendingRpc = {
+  resolve: (value: unknown) => void;
+  reject: (error: Error) => void;
+  resetTimer?: () => void;
+  pauseTimer?: () => void;
+  resumeTimer?: () => void;
+};
 
-class StdioJourneyAcpClient implements JourneyAcpClient {
+export class StdioJourneyAcpClient implements JourneyAcpClient {
   readonly harness: string;
   readonly label: string;
   readonly #agent: AcpAgent & { id: string };
   readonly #cwd: string;
-  readonly #turnTimeoutMs: number;
+  readonly #boundary: SandboxBoundary;
+  readonly #inactivityTimeoutMs: number;
   readonly #model?: string;
+  readonly #onConsent?: JourneyConsentHandler;
+  readonly #readOnlySkillRoots: readonly string[];
   #child?: ChildProcessWithoutNullStreams;
   #nextId = 1;
   #sessionId?: string;
+  #supportsImages = false;
   #calls = new Map<number, PendingRpc>();
+  #activePromptCallId?: number;
   #turnText = "";
   #callbacks?: JourneyAcpTurnCallbacks;
   #stderr = "";
   #stopped = false;
 
-  constructor(agent: AcpAgent & { id: string }, cwd: string, turnTimeoutMs = 180_000, model?: string) {
+  constructor(
+    agent: AcpAgent & { id: string },
+    cwd: string,
+    boundary: SandboxBoundary,
+    options: {
+      inactivityTimeoutMs?: number;
+      model?: string;
+      onConsent?: JourneyConsentHandler;
+      readOnlySkillRoots?: readonly string[];
+    } = {},
+  ) {
     this.harness = agent.id;
     this.label = agent.label;
     this.#agent = agent;
     this.#cwd = cwd;
-    this.#turnTimeoutMs = turnTimeoutMs;
-    this.#model = model?.trim() || undefined;
+    this.#boundary = boundary;
+    this.#inactivityTimeoutMs = options.inactivityTimeoutMs ?? 240_000;
+    this.#model = options.model?.trim() || undefined;
+    this.#onConsent = options.onConsent;
+    this.#readOnlySkillRoots = options.readOnlySkillRoots ?? defaultReadOnlySkillRoots();
   }
 
   get sessionId(): string | undefined {
     return this.#sessionId;
   }
 
+  get supportsImages(): boolean {
+    return this.#supportsImages;
+  }
+
+  get stderrTail(): string {
+    return this.#stderr.trim();
+  }
+
   async start(): Promise<void> {
     this.#stopped = false;
     this.#stderr = "";
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    // Force every OpenCode tool call through session/request_permission so our sandbox policy mediates every call.
+    if (this.#agent.id === "opencode") {
+      env.OPENCODE_PERMISSION = JSON.stringify({ "*": "ask" });
+    }
     const child = spawn(this.#agent.command, [...this.#agent.args], {
       cwd: this.#cwd,
+      env,
       stdio: ["pipe", "pipe", "pipe"],
     });
     this.#child = child;
     child.stdin.on("error", () => {});
     child.stderr.on("data", (chunk: Buffer) => {
-      this.#stderr = (this.#stderr + chunk.toString("utf8")).slice(-2000);
+      this.#stderr = (this.#stderr + chunk.toString("utf8")).slice(-4000);
+      this.#touchPromptActivity();
     });
     createInterface({ input: child.stdout }).on("line", (line) => this.#onLine(line));
     child.once("error", (err) => {
@@ -167,22 +261,24 @@ class StdioJourneyAcpClient implements JourneyAcpClient {
     });
     child.once("exit", (code, signal) => {
       if (!this.#stopped) {
-        const detail = this.#stderr.trim().split("\n").slice(-2).join(" ").trim();
+        const detail = this.#stderr.trim().split("\n").slice(-3).join(" ").trim();
         const why = code !== null ? `code ${code}` : `signal ${signal ?? "unknown"}`;
         this.#rejectAll(new Error(`${this.#agent.label} exited unexpectedly (${why})${detail ? `: ${detail}` : ""}`));
       }
       this.#child = undefined;
     });
 
-    await this.#call(
+    const init = (await this.#call(
       "initialize",
       {
         protocolVersion: 1,
         clientCapabilities: { fs: { readTextFile: false, writeTextFile: false } },
       },
-      25_000,
-    );
-    const created = (await this.#call("session/new", { cwd: this.#cwd, mcpServers: [] }, 25_000)) as {
+      { timeoutMs: 30_000 },
+    )) as { agentCapabilities?: { promptCapabilities?: { image?: unknown } } } | undefined;
+    this.#supportsImages = init?.agentCapabilities?.promptCapabilities?.image === true;
+
+    const created = (await this.#call("session/new", { cwd: this.#cwd, mcpServers: [] }, { timeoutMs: 30_000 })) as {
       sessionId?: unknown;
     };
     if (typeof created?.sessionId !== "string" || !created.sessionId) {
@@ -193,29 +289,43 @@ class StdioJourneyAcpClient implements JourneyAcpClient {
       await this.#call(
         "session/set_config_option",
         { sessionId: this.#sessionId, configId: "model", value: this.#model },
-        15_000,
+        { timeoutMs: 20_000 },
       );
     }
   }
 
-  async prompt(text: string, callbacks?: JourneyAcpTurnCallbacks): Promise<string> {
+  async prompt(
+    text: string,
+    callbacks?: JourneyAcpTurnCallbacks,
+    images?: readonly JourneyPromptImage[],
+  ): Promise<string> {
     if (!this.#child || !this.#sessionId) {
       throw new Error(`${this.#agent.label} session is not connected.`);
     }
     this.#turnText = "";
     this.#callbacks = callbacks;
+    const blocks: unknown[] = [{ type: "text", text }];
+    if (images && images.length > 0 && this.#supportsImages) {
+      for (const img of images) {
+        blocks.push({ type: "image", mimeType: img.mimeType, data: img.data });
+      }
+    }
     try {
       await this.#call(
         "session/prompt",
         {
           sessionId: this.#sessionId,
-          prompt: [{ type: "text", text }],
+          prompt: blocks,
         },
-        this.#turnTimeoutMs,
+        {
+          inactivityTimeoutMs: this.#inactivityTimeoutMs,
+          isPrompt: true,
+        },
       );
       return this.#turnText;
     } finally {
       this.#callbacks = undefined;
+      this.#activePromptCallId = undefined;
     }
   }
 
@@ -238,6 +348,38 @@ class StdioJourneyAcpClient implements JourneyAcpClient {
         }
       }, 1500).unref();
     }
+  }
+
+  #touchPromptActivity(): void {
+    if (this.#activePromptCallId === undefined) return;
+    this.#calls.get(this.#activePromptCallId)?.resetTimer?.();
+    this.#callbacks?.onActivity?.();
+  }
+
+  #pausePromptInactivity(): void {
+    if (this.#activePromptCallId === undefined) return;
+    this.#calls.get(this.#activePromptCallId)?.pauseTimer?.();
+  }
+
+  #resumePromptInactivity(): void {
+    if (this.#activePromptCallId === undefined) return;
+    this.#calls.get(this.#activePromptCallId)?.resumeTimer?.();
+  }
+
+  #respondPermission(rpcId: unknown, options: Array<{ optionId?: string; kind?: string }>, allow: boolean): void {
+    // Always pick allow_once (never allow_always) so every future tool call is re-verified against the sandbox.
+    const allowOnce =
+      options.find((o) => o.kind === "allow_once")?.optionId ??
+      options.find((o) => typeof o.kind === "string" && o.kind.startsWith("allow"))?.optionId;
+    const rejectOpt =
+      options.find((o) => o.kind === "reject_once")?.optionId ??
+      options.find((o) => typeof o.kind === "string" && o.kind.startsWith("reject"))?.optionId;
+    const chosen = allow ? allowOnce : rejectOpt;
+    this.#send({
+      jsonrpc: "2.0",
+      id: rpcId,
+      result: { outcome: chosen ? { outcome: "selected", optionId: chosen } : { outcome: "cancelled" } },
+    });
   }
 
   #onLine(line: string): void {
@@ -268,49 +410,132 @@ class StdioJourneyAcpClient implements JourneyAcpClient {
       return;
     }
     if (rpc.method === "session/request_permission" && rpc.id !== undefined) {
-      // Journey turns synthesize text/code directly and write via createSandboxBoundary, so decline raw agent tool mutations.
+      this.#touchPromptActivity();
       const options = Array.isArray(rpc.params?.options)
         ? (rpc.params.options as Array<{ optionId?: string; kind?: string }>)
         : [];
-      const rejectOpt = options.find((o) => typeof o.kind === "string" && o.kind.startsWith("reject"))?.optionId;
-      this.#send({
-        jsonrpc: "2.0",
-        id: rpc.id,
-        result: { outcome: rejectOpt ? { outcome: "selected", optionId: rejectOpt } : { outcome: "cancelled" } },
+      const toolCall = (rpc.params?.toolCall ?? {}) as JourneyToolCallPayload;
+      const decision = evaluateJourneyToolPermission(toolCall, this.#boundary, {
+        readOnlySkillRoots: this.#readOnlySkillRoots,
       });
+
+      if (decision.decision === "allow") {
+        this.#respondPermission(rpc.id, options, true);
+        return;
+      }
+
+      if (!this.#onConsent) {
+        this.#respondPermission(rpc.id, options, false);
+        return;
+      }
+
+      this.#pausePromptInactivity();
+      void this.#onConsent(decision, toolCall)
+        .then((approved) => {
+          if (this.#stopped) return;
+          this.#respondPermission(rpc.id, options, approved);
+        })
+        .catch(() => {
+          if (!this.#stopped) this.#respondPermission(rpc.id, options, false);
+        })
+        .finally(() => {
+          if (!this.#stopped) this.#resumePromptInactivity();
+        });
       return;
     }
     if (rpc.method === "session/update") {
+      this.#touchPromptActivity();
       const update = (rpc.params?.update ?? null) as {
         sessionUpdate?: string;
         content?: { type?: string; text?: string };
+        toolCallId?: string;
+        title?: string;
+        kind?: string;
+        status?: string;
+        locations?: Array<{ path?: string }>;
+        rawInput?: Record<string, unknown>;
       } | null;
-      if (update?.sessionUpdate === "agent_message_chunk" && typeof update.content?.text === "string") {
+      if (!update?.sessionUpdate) return;
+      if (update.sessionUpdate === "agent_message_chunk" && typeof update.content?.text === "string") {
         this.#turnText += update.content.text;
         this.#callbacks?.onChunk?.(update.content.text, this.#turnText.length);
-      } else if (update?.sessionUpdate === "agent_thought_chunk" && typeof update.content?.text === "string") {
+      } else if (update.sessionUpdate === "agent_thought_chunk" && typeof update.content?.text === "string") {
         this.#callbacks?.onThought?.(update.content.text);
+      } else if (
+        (update.sessionUpdate === "tool_call" || update.sessionUpdate === "tool_call_update") &&
+        typeof update.toolCallId === "string"
+      ) {
+        const raw = update.rawInput ?? {};
+        const path =
+          update.locations?.[0]?.path ??
+          (typeof raw.filePath === "string"
+            ? raw.filePath
+            : typeof raw.filepath === "string"
+              ? raw.filepath
+              : typeof raw.path === "string"
+                ? raw.path
+                : undefined);
+        const command = typeof raw.command === "string" ? raw.command : undefined;
+        const status: JourneyToolEvent["status"] =
+          update.status === "completed" || update.status === "failed" || update.status === "in_progress"
+            ? update.status
+            : "pending";
+        this.#callbacks?.onToolCall?.({
+          toolCallId: update.toolCallId,
+          title: update.title || update.kind || "tool",
+          kind: update.kind || "tool",
+          status,
+          ...(path ? { path } : {}),
+          ...(command ? { command } : {}),
+        });
       }
     }
   }
 
-  #call(method: string, params: unknown, timeoutMs: number): Promise<unknown> {
+  #call(
+    method: string,
+    params: unknown,
+    opts: { timeoutMs?: number; inactivityTimeoutMs?: number; isPrompt?: boolean },
+  ): Promise<unknown> {
     const id = this.#nextId++;
+    if (opts.isPrompt) this.#activePromptCallId = id;
     return new Promise((resolveCall, rejectCall) => {
-      const timer = setTimeout(() => {
-        this.#calls.delete(id);
-        rejectCall(
-          new Error(`${this.#agent.label} did not respond to ${method} within ${Math.round(timeoutMs / 1000)}s.`),
-        );
-      }, timeoutMs);
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      let paused = false;
+      const duration = opts.inactivityTimeoutMs ?? opts.timeoutMs ?? 60_000;
+      const isInactivity = opts.inactivityTimeoutMs !== undefined;
+
+      const arm = () => {
+        if (timer) clearTimeout(timer);
+        if (paused) return;
+        timer = setTimeout(() => {
+          this.#calls.delete(id);
+          if (this.#activePromptCallId === id) this.#activePromptCallId = undefined;
+          const label = isInactivity
+            ? `${this.#agent.label} became inactive (no output or tool activity for ${Math.round(duration / 1000)}s).`
+            : `${this.#agent.label} did not respond to ${method} within ${Math.round(duration / 1000)}s.`;
+          rejectCall(new Error(label));
+        }, duration);
+      };
+
+      arm();
       this.#calls.set(id, {
         resolve: (value) => {
-          clearTimeout(timer);
+          if (timer) clearTimeout(timer);
           resolveCall(value);
         },
         reject: (err) => {
-          clearTimeout(timer);
+          if (timer) clearTimeout(timer);
           rejectCall(err);
+        },
+        resetTimer: isInactivity ? arm : undefined,
+        pauseTimer: () => {
+          paused = true;
+          if (timer) clearTimeout(timer);
+        },
+        resumeTimer: () => {
+          paused = false;
+          arm();
         },
       });
       this.#send({ jsonrpc: "2.0", id, method, params });
@@ -328,6 +553,8 @@ class StdioJourneyAcpClient implements JourneyAcpClient {
     this.#calls.clear();
   }
 }
+
+// ---- Helpers --------------------------------------------------------------------------------------------
 
 function digestJson(value: unknown): string {
   return createHash("sha256").update(JSON.stringify(value)).digest("hex").slice(0, 12);
@@ -348,10 +575,46 @@ function atomicWriteFile(file: string, content: string): void {
   renameSync(tmp, file);
 }
 
+function allocateLoopbackPort(): Promise<number> {
+  return new Promise((resolvePort, rejectPort) => {
+    const srv = createNetServer();
+    srv.listen(0, "127.0.0.1", () => {
+      const addr = srv.address();
+      const port = typeof addr === "object" && addr ? addr.port : 0;
+      srv.close(() => resolvePort(port));
+    });
+    srv.on("error", rejectPort);
+  });
+}
+
 function extractJsonObject(text: string): Record<string, unknown> | null {
-  const fenced = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  const fencedMatches = [...text.matchAll(/```(?:json)?\s*([\s\S]*?)```/gi)];
   const candidates: string[] = [];
-  if (fenced?.[1]) candidates.push(fenced[1].trim());
+  for (let i = fencedMatches.length - 1; i >= 0; i--) {
+    const body = fencedMatches[i]?.[1]?.trim();
+    if (body) candidates.push(body);
+  }
+  // Scan balanced top-level JSON objects from the end of the reply in case prose surrounds or follows JSON.
+  let depth = 0;
+  let end = -1;
+  let inString = false;
+  let escaped = false;
+  for (let i = text.length - 1; i >= 0; i--) {
+    const ch = text[i];
+    if (ch === '"' && !escaped) inString = !inString;
+    escaped = ch === "\\" && !escaped;
+    if (inString) continue;
+    if (ch === "}") {
+      if (depth === 0) end = i;
+      depth += 1;
+    } else if (ch === "{") {
+      depth -= 1;
+      if (depth === 0 && end !== -1) {
+        candidates.push(text.slice(i, end + 1));
+        end = -1;
+      }
+    }
+  }
   const firstBrace = text.indexOf("{");
   const lastBrace = text.lastIndexOf("}");
   if (firstBrace !== -1 && lastBrace > firstBrace) {
@@ -397,6 +660,30 @@ function extractFencedFiles(text: string): Record<string, string> {
   return files;
 }
 
+function normalizeStack(raw: unknown): JourneyStackPlan | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const summary = typeof r.summary === "string" ? r.summary.trim().slice(0, 240) : "";
+  const framework = typeof r.framework === "string" ? r.framework.trim().slice(0, 80) : "";
+  const styling = typeof r.styling === "string" ? r.styling.trim().slice(0, 80) : "";
+  const libraries = Array.isArray(r.libraries)
+    ? r.libraries
+        .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+        .map((s) => s.trim().slice(0, 48))
+        .slice(0, 12)
+    : [];
+  const serverKind: JourneyStackPlan["serverKind"] =
+    r.serverKind === "node" || r.serverKind === "fullstack" || r.serverKind === "static" ? r.serverKind : "vite";
+  if (!summary && !framework) return undefined;
+  return {
+    summary: summary || `${framework}${styling ? ` + ${styling}` : ""}`,
+    framework: framework || "Vite + React + TypeScript",
+    styling: styling || "Tailwind CSS + shadcn/ui",
+    libraries,
+    serverKind,
+  };
+}
+
 function normalizePlan(raw: unknown): JourneyPlanStep[] {
   if (!Array.isArray(raw)) return [];
   const steps: JourneyPlanStep[] = [];
@@ -405,7 +692,7 @@ function normalizePlan(raw: unknown): JourneyPlanStep[] {
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const rec = item as Record<string, unknown>;
     const title = typeof rec.title === "string" ? rec.title.trim().slice(0, 64) : "";
-    const detail = typeof rec.detail === "string" ? rec.detail.trim().slice(0, 160) : "";
+    const detail = typeof rec.detail === "string" ? rec.detail.trim().slice(0, 240) : "";
     if (!title) continue;
     steps.push({
       id: typeof rec.id === "string" && rec.id.trim() ? rec.id.trim().slice(0, 24) : `step-${i + 1}`,
@@ -535,38 +822,142 @@ function normalizeFlow(rawNodes: unknown, rawEdges: unknown): { nodes: JourneyFl
   return { nodes, edges };
 }
 
-function normalizeCandidates(raw: unknown): JourneyCandidateDesign[] {
+function readCandidateHtmlFromDisk(boundary: SandboxBoundary, relPath: string): string {
+  const clean = cleanRelFilePath(relPath);
+  if (!clean) return "";
+  const checked = boundary.checkPath(clean, { origin: "journey.design.preview", rejectSymlinks: true });
+  if (!checked.ok || !existsSync(checked.resolvedPath)) return "";
+  try {
+    const info = lstatSync(checked.resolvedPath);
+    if (!info.isFile() || info.size > 512 * 1024) return "";
+    return readFileSync(checked.resolvedPath, "utf8").trim();
+  } catch {
+    return "";
+  }
+}
+
+function normalizeCandidates(raw: unknown, boundary?: SandboxBoundary): JourneyCandidateDesign[] {
   if (!Array.isArray(raw)) return [];
   const gems = ["topaz", "sapphire", "aquamarine"];
   const out: JourneyCandidateDesign[] = [];
-  for (let i = 0; i < Math.min(raw.length, 2); i++) {
+  for (let i = 0; i < Math.min(raw.length, 3); i++) {
     const item = raw[i];
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const c = item as Record<string, unknown>;
-    const name = typeof c.name === "string" && c.name.trim() ? c.name.trim().slice(0, 48) : "";
-    const tagline = typeof c.tagline === "string" && c.tagline.trim() ? c.tagline.trim().slice(0, 120) : "";
-    const previewHtml = typeof c.previewHtml === "string" && c.previewHtml.trim() ? c.previewHtml.trim() : "";
+    const id =
+      typeof c.id === "string" && c.id.trim()
+        ? c.id
+            .trim()
+            .toLowerCase()
+            .replace(/[^a-z0-9_-]+/g, "-")
+        : `design-${i + 1}`;
+    const name = typeof c.name === "string" && c.name.trim() ? c.name.trim().slice(0, 60) : "";
+    const tagline = typeof c.tagline === "string" && c.tagline.trim() ? c.tagline.trim().slice(0, 160) : "";
+    const rawPreviewPath = typeof c.previewPath === "string" ? cleanRelFilePath(c.previewPath) : "";
+    let previewHtml = typeof c.previewHtml === "string" && c.previewHtml.trim() ? c.previewHtml.trim() : "";
+    let previewPath = rawPreviewPath || undefined;
+    if (boundary && rawPreviewPath) {
+      const diskHtml = readCandidateHtmlFromDisk(boundary, rawPreviewPath);
+      if (diskHtml) previewHtml = diskHtml;
+    }
+    if (!previewHtml && boundary) {
+      const autoCandidates = [
+        `design/candidates/${id}/index.html`,
+        `design/${id}.html`,
+        `design/candidate-${i + 1}.html`,
+      ];
+      for (const rel of autoCandidates) {
+        const diskHtml = readCandidateHtmlFromDisk(boundary, rel);
+        if (diskHtml) {
+          previewHtml = diskHtml;
+          previewPath = rel;
+          break;
+        }
+      }
+    }
     if (!name || !previewHtml) continue;
+    const designFiles = Array.isArray(c.designFiles)
+      ? c.designFiles
+          .filter((f): f is string => typeof f === "string" && f.trim().length > 0)
+          .map((f) => cleanRelFilePath(f))
+          .slice(0, 12)
+      : previewPath
+        ? [previewPath]
+        : undefined;
     out.push({
-      id:
-        typeof c.id === "string" && c.id.trim()
-          ? c.id
-              .trim()
-              .toLowerCase()
-              .replace(/[^a-z0-9_-]+/g, "-")
-          : `design-${i + 1}`,
+      id,
       name,
       tagline: tagline || name,
-      rationale: typeof c.rationale === "string" && c.rationale.trim() ? c.rationale.trim().slice(0, 160) : tagline,
+      rationale: typeof c.rationale === "string" && c.rationale.trim() ? c.rationale.trim().slice(0, 220) : tagline,
       accentGem: typeof c.accentGem === "string" && gems.includes(c.accentGem) ? c.accentGem : (gems[i] ?? "topaz"),
       layoutStyle: typeof c.layoutStyle === "string" && c.layoutStyle.trim() ? c.layoutStyle.trim() : "balanced",
       previewHtml,
+      ...(previewPath ? { previewPath } : {}),
+      ...(typeof c.designBrief === "string" && c.designBrief.trim()
+        ? { designBrief: c.designBrief.trim().slice(0, 2400) }
+        : {}),
+      ...(designFiles && designFiles.length > 0 ? { designFiles } : {}),
     });
   }
   return out;
 }
 
-// ---- Sandboxed existing-folder codebase reader -----------------------------------------------------------
+/** Discover candidate HTML files anywhere under `design/` on disk (supports both `<id>/index.html` and `<id>.html`). */
+function discoverDiskCandidates(boundary: SandboxBoundary): JourneyCandidateDesign[] {
+  const found: JourneyCandidateDesign[] = [];
+  const gems = ["topaz", "sapphire", "aquamarine"];
+  const htmlPaths: string[] = [];
+  const walk = (rel: string, depth: number) => {
+    if (depth > 3 || htmlPaths.length >= 6) return;
+    const checked = boundary.checkPath(rel, { origin: "journey.design.scan", rejectSymlinks: true });
+    if (!checked.ok || !existsSync(checked.resolvedPath)) return;
+    let entries;
+    try {
+      entries = readdirSync(checked.resolvedPath, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    entries.sort((a, b) => a.name.localeCompare(b.name));
+    for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
+      const child = `${rel}/${entry.name}`;
+      if (entry.isDirectory()) {
+        walk(child, depth + 1);
+      } else if (entry.isFile() && /\.html?$/i.test(entry.name)) {
+        htmlPaths.push(child);
+      }
+    }
+  };
+  walk("design", 0);
+  for (let i = 0; i < Math.min(htmlPaths.length, 3); i++) {
+    const rel = htmlPaths[i];
+    if (!rel) continue;
+    const html = readCandidateHtmlFromDisk(boundary, rel);
+    if (!html) continue;
+    const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
+    const segs = rel.split("/");
+    const rawId =
+      segs.at(-1)?.toLowerCase() === "index.html" && segs.length >= 2
+        ? (segs.at(-2) ?? `design-${i + 1}`)
+        : (segs.at(-1)?.replace(/\.html?$/i, "") ?? `design-${i + 1}`);
+    const id = rawId.toLowerCase().replace(/[^a-z0-9_-]+/g, "-");
+    const name = titleMatch?.[1]?.trim().slice(0, 60) || rawId.replace(/[-_]+/g, " ");
+    found.push({
+      id,
+      name,
+      tagline: `Design reference (${rel})`,
+      rationale: "Authored during the Design stage inside the app sandbox.",
+      accentGem: gems[i] ?? "topaz",
+      layoutStyle: "authored",
+      previewHtml: html,
+      previewPath: rel,
+      designFiles: [rel],
+    });
+  }
+  return found;
+}
+
+// ---- Sandboxed codebase & workspace scanner -------------------------------------------------------------
 
 const CODEBASE_SKIP_DIRS = new Set([
   "node_modules",
@@ -579,6 +970,8 @@ const CODEBASE_SKIP_DIRS = new Set([
   "coverage",
   ".visualizer",
   ".cache",
+  "artifacts",
+  "verify",
 ]);
 
 const CODEBASE_SKIP_FILES = new Set([
@@ -619,8 +1012,8 @@ const TEXT_EXTENSIONS = new Set([
 function rankCodebaseFile(rel: string): number {
   const lower = rel.toLowerCase();
   if (lower === "package.json") return 0;
-  if (lower === "readme.md") return 1;
-  if (/^(?:server|index|app|main)\.[cm]?[jt]sx?$/.test(lower)) return 2;
+  if (lower === "readme.md" || lower === "design/direction.md") return 1;
+  if (/^(?:server|index|app|main|vite\.config)\.[cm]?[jt]sx?$/.test(lower)) return 2;
   if (/^(?:public|src|app)\/(?:index\.html|app\.[jt]sx?|main\.[jt]sx?|server\.[cm]?[jt]s)$/.test(lower)) return 3;
   if (/\.html?$/.test(lower)) return 4;
   if (/\.[cm]?[jt]sx?$/.test(lower)) return 5;
@@ -634,10 +1027,10 @@ type CodebaseContext = {
   totalFilesScanned: number;
 };
 
-function readCodebaseContext(boundary: SandboxBoundary, maxFiles = 14, maxBytesTotal = 24_000): CodebaseContext {
+function readCodebaseContext(boundary: SandboxBoundary, maxFiles = 20, maxBytesTotal = 42_000): CodebaseContext {
   const tree: string[] = [];
   const walk = (rel: string, depth: number) => {
-    if (depth > 5 || tree.length >= 80) return;
+    if (depth > 6 || tree.length >= 120) return;
     const checked = boundary.checkPath(rel || ".", { origin: "journey.folder.scan", rejectSymlinks: true });
     if (!checked.ok) return;
     let entries;
@@ -648,7 +1041,7 @@ function readCodebaseContext(boundary: SandboxBoundary, maxFiles = 14, maxBytesT
     }
     entries.sort((a, b) => a.name.localeCompare(b.name));
     for (const entry of entries) {
-      if (tree.length >= 80) return;
+      if (tree.length >= 120) return;
       if (entry.isSymbolicLink()) continue;
       if (entry.isDirectory()) {
         if (CODEBASE_SKIP_DIRS.has(entry.name) || entry.name.startsWith(".")) continue;
@@ -673,10 +1066,10 @@ function readCodebaseContext(boundary: SandboxBoundary, maxFiles = 14, maxBytesT
     if (!checked.ok) continue;
     try {
       const info = lstatSync(checked.resolvedPath);
-      if (!info.isFile() || info.size > 64 * 1024) continue;
+      if (!info.isFile() || info.size > 128 * 1024) continue;
       const raw = readFileSync(checked.resolvedPath, "utf8");
       if (raw.includes("\0")) continue;
-      const slice = raw.slice(0, Math.min(4_500, maxBytesTotal - bytesUsed));
+      const slice = raw.slice(0, Math.min(6_000, maxBytesTotal - bytesUsed));
       bytesUsed += slice.length;
       files.push({ path: rel, content: slice, lines: raw.split("\n").length });
     } catch {
@@ -684,6 +1077,27 @@ function readCodebaseContext(boundary: SandboxBoundary, maxFiles = 14, maxBytesT
     }
   }
   return { tree, files, totalFilesScanned: tree.length };
+}
+
+function captureWorkspaceSourceSnapshot(boundary: SandboxBoundary, maxFiles = 60): Record<string, string> {
+  const ctx = readCodebaseContext(boundary, maxFiles, 480_000);
+  const snapshot: Record<string, string> = {};
+  for (const rel of ctx.tree) {
+    if (!TEXT_EXTENSIONS.has(extname(rel).toLowerCase())) continue;
+    if (Object.keys(snapshot).length >= maxFiles) break;
+    const checked = boundary.checkPath(rel, { origin: "journey.snapshot", rejectSymlinks: true });
+    if (!checked.ok) continue;
+    try {
+      const info = lstatSync(checked.resolvedPath);
+      if (!info.isFile() || info.size > 128 * 1024) continue;
+      const content = readFileSync(checked.resolvedPath, "utf8");
+      if (content.includes("\0")) continue;
+      snapshot[rel] = content;
+    } catch {
+      // skip
+    }
+  }
+  return snapshot;
 }
 
 function formatCodebaseForPrompt(ctx: CodebaseContext): string {
@@ -698,6 +1112,18 @@ function isAllowedFolderEditPath(relPath: string): boolean {
   const parts = clean.split("/");
   if (parts.some((p) => p === "" || p === "." || p === ".." || p === ".git" || p === "node_modules")) return false;
   return true;
+}
+
+function packageScriptUsesVite(boundary: SandboxBoundary, script: PreviewScript): boolean {
+  const checked = boundary.checkPath("package.json", { origin: "journey.pkg.check", rejectSymlinks: true });
+  if (!checked.ok || !existsSync(checked.resolvedPath)) return false;
+  try {
+    const pkg = JSON.parse(readFileSync(checked.resolvedPath, "utf8")) as { scripts?: Record<string, string> };
+    const cmd = pkg.scripts?.[script] ?? "";
+    return /\bvite\b/.test(cmd);
+  } catch {
+    return false;
+  }
 }
 
 // ---- Process-group clean shutdown helper ----------------------------------------------------------------
@@ -748,6 +1174,9 @@ type JourneyRecord = {
   beatWake: (() => void) | null;
   pendingSteerNotes: string[];
   activeFiles: Record<string, string>;
+  recentTools: string[];
+  verificationArtifacts: Array<{ name: string; relPath: string; description: string }>;
+  pendingToolApprovals: Map<string, (allow: boolean) => void>;
   pipelineDone: Promise<void>;
   hydratedFromSnapshot?: boolean;
 };
@@ -786,13 +1215,21 @@ export class JourneyManager {
 
   private persistRecord(rec: JourneyRecord): void {
     try {
+      // Keep persisted activeFiles bounded so large projects never bloat the journey JSON.
+      const compactFiles: Record<string, string> = {};
+      let bytes = 0;
+      for (const [k, v] of Object.entries(rec.activeFiles)) {
+        if (bytes + v.length > 260_000) continue;
+        compactFiles[k] = v;
+        bytes += v.length;
+      }
       const payload: PersistedJourneyRecord = {
         version: 1,
         projectId: rec.projectId,
         appRoot: rec.appRoot,
         artifactRoot: rec.artifactRoot,
         state: rec.state,
-        activeFiles: rec.activeFiles,
+        activeFiles: compactFiles,
       };
       atomicWriteFile(this.recordFilePath(rec.projectId), `${JSON.stringify(payload, null, 2)}\n`);
     } catch {
@@ -858,6 +1295,9 @@ export class JourneyManager {
           beatWake: null,
           pendingSteerNotes: [],
           activeFiles: raw.activeFiles ?? {},
+          recentTools: [],
+          verificationArtifacts: [],
+          pendingToolApprovals: new Map(),
           pipelineDone: Promise.resolve(),
         };
         this.refreshDerived(rec, false);
@@ -893,14 +1333,17 @@ export class JourneyManager {
     return rec ? rec.pipelineDone : Promise.resolve();
   }
 
-  readArtifact(name: string, projectId?: string): { content: string; contentType: string } | null {
+  readArtifact(name: string, projectId?: string): { content: string | Buffer; contentType: string } | null {
     const rec = this.resolveRecord(projectId);
     if (!rec) return null;
     const found = rec.state.artifacts.find((a) => a.name === name);
     if (!found) return null;
-    const boundary = found.kind === "code" ? rec.boundary : rec.artifactBoundary;
+    const boundary = found.kind === "code" || found.kind === "design" ? rec.boundary : rec.artifactBoundary;
     const checked = boundary.checkPath(found.path, { origin: "journey.artifact", rejectSymlinks: true });
     if (!checked.ok || !existsSync(checked.resolvedPath)) return null;
+    if (found.name.endsWith(".png")) {
+      return { content: readFileSync(checked.resolvedPath), contentType: "image/png" };
+    }
     const content = readFileSync(checked.resolvedPath, "utf8");
     const contentType = found.name.endsWith(".json")
       ? "application/json; charset=utf-8"
@@ -916,7 +1359,12 @@ export class JourneyManager {
     const rec = this.resolveRecord(projectId);
     if (!rec) return null;
     const cand = rec.state.candidates.find((c) => c.id === candidateId) ?? rec.state.candidates[0];
-    return cand?.previewHtml ?? null;
+    if (!cand) return null;
+    if (cand.previewPath) {
+      const fromDisk = readCandidateHtmlFromDisk(rec.boundary, cand.previewPath);
+      if (fromDisk) return fromDisk;
+    }
+    return cand.previewHtml || null;
   }
 
   private writeSafe(boundary: SandboxBoundary, relPath: string, content: string): number {
@@ -937,8 +1385,14 @@ export class JourneyManager {
 
   private syncArtifacts(rec: JourneyRecord): void {
     const state = rec.state;
-    const isFolder = state.source?.kind === "folder";
     const artifacts: JourneyArtifactInfo[] = [];
+    const seenNames = new Set<string>();
+
+    const pushUnique = (info: JourneyArtifactInfo) => {
+      if (seenNames.has(info.name)) return;
+      seenNames.add(info.name);
+      artifacts.push(info);
+    };
 
     const addArtifact = (
       name: string,
@@ -947,42 +1401,28 @@ export class JourneyManager {
       content: string,
       description: string,
     ) => {
-      const targetBoundary = kind === "code" ? rec.boundary : rec.artifactBoundary;
+      const targetBoundary = kind === "code" || kind === "design" ? rec.boundary : rec.artifactBoundary;
       const bytes = this.writeSafe(targetBoundary, path, content);
-      artifacts.push({ name, kind, path, bytes, description });
+      pushUnique({ name, kind, path, bytes, description });
     };
 
-    if (isFolder) {
-      for (const [relPath, content] of Object.entries(rec.activeFiles)) {
-        const checked = rec.boundary.checkPath(relPath, { origin: "journey.folder.stat", rejectSymlinks: true });
-        if (checked.ok && existsSync(checked.resolvedPath)) {
-          const bytes = statSync(checked.resolvedPath).size;
-          artifacts.push({ name: relPath, kind: "code", path: relPath, bytes, description: "Folder source file" });
-        } else {
-          artifacts.push({
-            name: relPath,
-            kind: "code",
-            path: relPath,
-            bytes: Buffer.byteLength(content, "utf8"),
-            description: "Folder source file",
-          });
-        }
-      }
-    } else {
-      if (rec.activeFiles["server.mjs"]) {
-        addArtifact("server.mjs", "code", "server.mjs", rec.activeFiles["server.mjs"], "Local application server");
-      }
-      if (rec.activeFiles["public/index.html"]) {
-        addArtifact(
-          "index.html",
-          "code",
-          "public/index.html",
-          rec.activeFiles["public/index.html"],
-          "Interactive app interface",
-        );
-      }
-      if (rec.activeFiles["package.json"]) {
-        addArtifact("package.json", "code", "package.json", rec.activeFiles["package.json"], "Package manifest");
+    // Index real multi-file project sources inside appRoot (works for both new projects and existing folders).
+    const scanned = readCodebaseContext(rec.boundary, 40, 200_000);
+    for (const relPath of scanned.tree.slice(0, 40)) {
+      const checked = rec.boundary.checkPath(relPath, { origin: "journey.code.stat", rejectSymlinks: true });
+      if (!checked.ok || !existsSync(checked.resolvedPath)) continue;
+      try {
+        const bytes = statSync(checked.resolvedPath).size;
+        const isDesign = relPath.startsWith("design/");
+        pushUnique({
+          name: relPath,
+          kind: isDesign ? "design" : "code",
+          path: relPath,
+          bytes,
+          description: isDesign ? "Design reference file" : "Project source file",
+        });
+      } catch {
+        // skip
       }
     }
 
@@ -993,8 +1433,12 @@ export class JourneyManager {
         "plan.json",
         "graph",
         `${artPrefix}plan.json`,
-        JSON.stringify({ title: state.title, goalSummary: state.goalSummary, plan: state.plan }, null, 2) + "\n",
-        "SI goal restatement and path",
+        JSON.stringify(
+          { title: state.title, goalSummary: state.goalSummary, stack: state.stack, plan: state.plan },
+          null,
+          2,
+        ) + "\n",
+        "SI goal restatement, stack, and path",
       );
     }
     if (state.architecture) {
@@ -1043,8 +1487,44 @@ export class JourneyManager {
           null,
           2,
         ) + "\n",
-        "Candidate design options",
+        "Candidate design directions",
       );
+    }
+    for (const vArt of rec.verificationArtifacts) {
+      const checked = rec.artifactBoundary.checkPath(vArt.relPath, {
+        origin: "journey.verify.stat",
+        rejectSymlinks: true,
+      });
+      if (checked.ok && existsSync(checked.resolvedPath)) {
+        try {
+          pushUnique({
+            name: vArt.name,
+            kind: "screenshot",
+            path: vArt.relPath,
+            bytes: statSync(checked.resolvedPath).size,
+            description: vArt.description,
+          });
+        } catch {
+          // skip
+        }
+      }
+    }
+    if (state.failureArtifact) {
+      const rel = `${artPrefix}${state.failureArtifact}`;
+      const checked = rec.artifactBoundary.checkPath(rel, { origin: "journey.failure.stat", rejectSymlinks: true });
+      if (checked.ok && existsSync(checked.resolvedPath)) {
+        try {
+          pushUnique({
+            name: state.failureArtifact,
+            kind: "log",
+            path: rel,
+            bytes: statSync(checked.resolvedPath).size,
+            description: "Saved failure diagnostics",
+          });
+        } catch {
+          // skip
+        }
+      }
     }
     if (state.decisions.length > 0) {
       const jsonl = state.decisions.map(({ files: _f, ...rest }) => JSON.stringify(rest)).join("\n") + "\n";
@@ -1058,14 +1538,18 @@ export class JourneyManager {
       title: state.title,
       prompt: state.prompt,
       goalSummary: state.goalSummary,
+      stack: state.stack ?? null,
       stage: state.stage,
       revision: state.revision,
       siHarness: state.si.label,
       siTurns: state.si.turnsCompleted,
       activeCandidateId: state.activeCandidateId,
+      designSkillsUsed: state.designSkillsUsed ?? [],
+      verification: state.verification ?? null,
       choices: state.choices.map((c) => ({ id: c.id, prompt: c.prompt, resolvedChoice: c.resolvedChoice ?? null })),
       sandboxRoot: state.app.sandboxRootLabel,
       liveUrl: state.app.url || null,
+      error: state.error ?? null,
     };
     addArtifact(
       "handoff.json",
@@ -1121,18 +1605,84 @@ export class JourneyManager {
     return record;
   }
 
-  private createAcpClient(cwd: string): JourneyAcpClient | null {
-    if (this.options.acpFactory) return this.options.acpFactory(cwd);
+  private requestToolConsent(
+    rec: JourneyRecord,
+    decision: Extract<JourneyToolPermissionDecision, { decision: "consent" }>,
+    toolCall: JourneyToolCallPayload,
+  ): Promise<boolean> {
+    const id = `appr-${rec.state.approvals.length + 1}`;
+    const req: JourneyApprovalRequest = {
+      id,
+      title: decision.title,
+      detail: decision.detail,
+      command: decision.command,
+      risk: "irreversible",
+      scope: decision.scope,
+      status: "pending",
+      createdAt: new Date().toISOString(),
+      ...(toolCall.toolCallId ? { toolCallId: toolCall.toolCallId } : {}),
+    };
+    rec.state.approvals = [req, ...rec.state.approvals];
+    rec.recentTools.push(`consent:${decision.reason} (${decision.command.slice(0, 80)})`);
+    rec.state.statusLine = `Waiting for your consent: ${decision.title} (${decision.command.slice(0, 64)})`;
+    this.emit(rec);
+
+    return new Promise<boolean>((resolveConsent) => {
+      let settled = false;
+      const timer = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        rec.pendingToolApprovals.delete(id);
+        req.status = "declined";
+        req.decidedAt = new Date().toISOString();
+        rec.state.statusLine = `Declined (no confirmation): ${decision.title}. SI stays inside the app sandbox.`;
+        this.emit(rec);
+        resolveConsent(false);
+      }, 30_000);
+      const done = (allow: boolean) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        rec.pendingToolApprovals.delete(id);
+        resolveConsent(allow);
+      };
+      rec.pendingToolApprovals.set(id, done);
+    });
+  }
+
+  private clearPendingToolApprovals(rec: JourneyRecord): void {
+    for (const [id, resolveConsent] of rec.pendingToolApprovals.entries()) {
+      resolveConsent(false);
+      const req = rec.state.approvals.find((a) => a.id === id && a.status === "pending");
+      if (req) {
+        req.status = "declined";
+        req.decidedAt = new Date().toISOString();
+      }
+    }
+    rec.pendingToolApprovals.clear();
+  }
+
+  private createAcpClient(rec: JourneyRecord): JourneyAcpClient | null {
+    const onConsent: JourneyConsentHandler = (decision, toolCall) => this.requestToolConsent(rec, decision, toolCall);
+    if (this.options.acpFactory) {
+      return this.options.acpFactory(rec.appRoot, { boundary: rec.boundary, onConsent });
+    }
     const resolvedAgent = resolveJourneyAcpAgent(this.options);
     if (!resolvedAgent) return null;
     const env = this.options.env ?? process.env;
     const model = env.VISUALIZER_JOURNEY_ACP_MODEL?.trim() || undefined;
-    return new StdioJourneyAcpClient(resolvedAgent, cwd, this.options.turnTimeoutMs ?? 180_000, model);
+    const inactivityTimeoutMs = this.options.inactivityTimeoutMs ?? this.options.turnTimeoutMs ?? 240_000;
+    return new StdioJourneyAcpClient(resolvedAgent, rec.appRoot, rec.boundary, {
+      inactivityTimeoutMs,
+      model,
+      onConsent,
+      readOnlySkillRoots: this.options.readOnlySkillRoots ?? defaultReadOnlySkillRoots(env),
+    });
   }
 
   private async ensureAcpClient(rec: JourneyRecord, token: number): Promise<JourneyAcpClient> {
     if (rec.acp && rec.state.si.connected) return rec.acp;
-    const client = this.createAcpClient(rec.appRoot);
+    const client = this.createAcpClient(rec);
     if (!client) {
       throw new Error(
         "SI could not connect: no signed-in local harness (opencode, grok, claude, or gemini) was found on PATH.",
@@ -1175,28 +1725,57 @@ export class JourneyManager {
     }
   }
 
+  private trackToolEvent(rec: JourneyRecord, ev: JourneyToolEvent, updateBuildSteps: boolean): void {
+    const shortTarget = ev.path
+      ? redactHostPaths(ev.path).split("/").slice(-2).join("/")
+      : ev.command
+        ? redactHostPaths(ev.command).slice(0, 60)
+        : ev.title;
+    const summary = `${ev.kind}:${shortTarget}`;
+    if (rec.recentTools[rec.recentTools.length - 1] !== summary) {
+      rec.recentTools.push(summary);
+      if (rec.recentTools.length > 24) rec.recentTools.shift();
+    }
+    rec.state.si.liveActivity =
+      ev.kind === "execute"
+        ? `Running ${shortTarget}…`
+        : ev.kind === "edit" || ev.kind === "write"
+          ? `Writing ${shortTarget}…`
+          : `Using ${shortTarget}…`;
+
+    if (!updateBuildSteps) return;
+    const now = new Date().toISOString();
+    const stepStatus: JourneyBuildStep["status"] =
+      ev.status === "completed" ? "written" : ev.status === "failed" ? "failed" : "writing";
+    const stepId = `tool-${ev.toolCallId.replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 18)}`;
+    const label =
+      ev.kind === "execute"
+        ? `Run ${shortTarget}`
+        : ev.kind === "edit" || ev.kind === "write"
+          ? `Write ${shortTarget}`
+          : `${ev.title} (${shortTarget})`;
+    const existingIdx = rec.state.buildSteps.findIndex((s) => s.id === stepId);
+    if (existingIdx >= 0) {
+      const prev = rec.state.buildSteps[existingIdx];
+      if (prev) {
+        rec.state.buildSteps[existingIdx] = { ...prev, label, status: stepStatus, at: now };
+      }
+    } else {
+      rec.state.buildSteps = [
+        ...rec.state.buildSteps.slice(-14),
+        { id: stepId, file: shortTarget, label, status: stepStatus, at: now },
+      ];
+    }
+  }
+
   async focus(projectId: string): Promise<JourneyState | null> {
     const rec = this.records.get(projectId);
     if (!rec) return null;
     this.activeProjectId = projectId;
-    // If this journey was restored from disk while in Running and its server is stopped, revive the preview server.
     if (rec.state.stage === "running" && rec.state.app.status !== "running" && !rec.child && !rec.state.si.working) {
       try {
-        if (rec.state.source?.kind === "folder") {
-          const script = rec.state.source.previewScript;
-          if (script && existsSync(rec.appRoot)) {
-            const booted = await this.spawnFolderDevServer(rec, script);
-            rec.state.app = {
-              ...rec.state.app,
-              status: "running",
-              url: booted.url,
-              port: booted.port,
-              health: booted.htmlOk ? "healthy" : "unhealthy",
-              lastUpdatedAt: new Date().toISOString(),
-            };
-          }
-        } else if (existsSync(join(rec.appRoot, "server.mjs"))) {
-          const booted = await this.spawnPromptServer(rec);
+        const booted = await this.spawnAnyAppServer(rec);
+        if (booted) {
           rec.state.app = {
             ...rec.state.app,
             status: "running",
@@ -1207,7 +1786,7 @@ export class JourneyManager {
           };
         }
       } catch {
-        // leave stopped with current state if auto-revive fails
+        // leave stopped if auto-revive fails
       }
     }
     this.emit(rec);
@@ -1224,8 +1803,10 @@ export class JourneyManager {
       this.emit(rec);
       return rec.state;
     }
-    // Hydrated older session or restored paused journey: resume real SI pipeline from current stage!
-    if (!rec.state.si.working && (rec.state.stage === "understanding" || rec.state.stage === "shaping")) {
+    if (
+      !rec.state.si.working &&
+      (rec.state.stage === "understanding" || rec.state.stage === "shaping" || rec.state.stage === "designing")
+    ) {
       const token = ++rec.runToken;
       rec.pipelineDone = this.resumeHydratedPipeline(rec, token);
     }
@@ -1239,20 +1820,27 @@ export class JourneyManager {
     rec.state.paused = paused;
     if (paused) {
       rec.state.statusLine =
-        rec.state.stage === "shaping"
-          ? "Paused — review the architecture and designs, or continue when ready."
-          : "Paused — review the plan, or continue when ready.";
+        rec.state.stage === "designing"
+          ? "Paused — compare the design references, or continue to build when ready."
+          : rec.state.stage === "shaping"
+            ? "Paused — review the architecture, or continue when ready."
+            : "Paused — review the plan, or continue when ready.";
     } else {
       rec.state.statusLine =
-        rec.state.stage === "shaping"
-          ? rec.state.source?.kind === "folder"
-            ? "Architecture is ready. Starting live preview next…"
-            : "Architecture and design directions are ready. Building starts next…"
-          : "Goal understood and plan mapped. Moving to shaping next…";
+        rec.state.stage === "designing"
+          ? "Design references ready. Building the selected design next…"
+          : rec.state.stage === "shaping"
+            ? rec.state.source?.kind === "folder"
+              ? "Architecture is ready. Starting live preview next…"
+              : "Architecture is ready. Crafting design directions next…"
+            : "Goal understood and plan mapped. Moving to shaping next…";
       if (rec.beatWake) {
         rec.beatWake();
         rec.beatWake = null;
-      } else if (!rec.state.si.working && (rec.state.stage === "understanding" || rec.state.stage === "shaping")) {
+      } else if (
+        !rec.state.si.working &&
+        (rec.state.stage === "understanding" || rec.state.stage === "shaping" || rec.state.stage === "designing")
+      ) {
         const token = ++rec.runToken;
         rec.pipelineDone = this.resumeHydratedPipeline(rec, token);
       }
@@ -1327,20 +1915,27 @@ export class JourneyManager {
     });
   }
 
-  private async spawnFolderDevServer(
+  private async spawnScriptDevServer(
     rec: JourneyRecord,
     script: PreviewScript,
-  ): Promise<{ url: string; port: number; htmlOk: boolean }> {
+  ): Promise<{ url: string; port: number; healthy: boolean; htmlOk: boolean }> {
     await this.stopRecordApp(rec);
     const manager = packageManagerOf(rec.boundary);
-    const timeoutMs = this.options.previewTimeoutMs ?? 30_000;
+    const timeoutMs = this.options.previewTimeoutMs ?? 45_000;
+    const isVite = packageScriptUsesVite(rec.boundary, script);
+    const freePort = await allocateLoopbackPort();
+    const args = isVite
+      ? ["run", script, ...(manager === "npm" ? ["--"] : []), "--host", "127.0.0.1", "--port", String(freePort)]
+      : ["run", script];
+
     return new Promise((resolveStart, rejectStart) => {
-      const child = spawn(manager, ["run", script], {
+      const child = spawn(manager, args, {
         cwd: rec.appRoot,
         detached: process.platform !== "win32",
         stdio: ["ignore", "pipe", "pipe"],
         env: {
           ...process.env,
+          PORT: String(freePort),
           BROWSER: "none",
           FORCE_COLOR: "0",
           NO_COLOR: "1",
@@ -1356,28 +1951,27 @@ export class JourneyManager {
         clearTimeout(timer);
         const normalized = url.replace(/\/$/, "");
         const parsed = new URL(normalized);
-        const port = Number(parsed.port) || 80;
-        // Poll briefly in case the server logged its URL right before accepting sockets.
+        const port = Number(parsed.port) || freePort;
         void (async () => {
           let htmlOk = false;
-          for (let i = 0; i < 15; i++) {
+          for (let i = 0; i < 20; i++) {
             try {
               const res = await fetch(`${normalized}/`);
-              if (res.ok) {
+              if (res.ok && (await res.text()).includes("<")) {
                 htmlOk = true;
                 break;
               }
             } catch {
               // retry shortly
             }
-            await new Promise((r) => setTimeout(r, 150));
+            await new Promise((r) => setTimeout(r, 200));
           }
-          resolveStart({ url: normalized, port, htmlOk });
+          resolveStart({ url: normalized, port, healthy: htmlOk, htmlOk });
         })();
       };
 
       const onData = (chunk: Buffer) => {
-        output = (output + chunk.toString("utf8")).slice(-12_000);
+        output = (output + chunk.toString("utf8")).slice(-16_000);
         const readyMatch = output.match(/READY\s+(http:\/\/(?:127\.0\.0\.1|localhost):(\d+))/);
         if (readyMatch?.[1]) {
           checkUrl(readyMatch[1]);
@@ -1391,7 +1985,11 @@ export class JourneyManager {
         if (settled) return;
         settled = true;
         void killProcessTree(child);
-        rejectStart(new Error(`The dev server (${manager} run ${script}) did not print a local URL in time.`));
+        rejectStart(
+          new Error(
+            `The app server (${manager} run ${script}) did not print a local URL within ${Math.round(timeoutMs / 1000)}s.${output.trim() ? ` Output: ${output.trim().slice(-400)}` : ""}`,
+          ),
+        );
       }, timeoutMs);
 
       child.stdout?.on("data", onData);
@@ -1412,26 +2010,87 @@ export class JourneyManager {
           settled = true;
           clearTimeout(timer);
           rejectStart(
-            new Error(`The dev server exited early (code ${code ?? "signal"}): ${output.trim().slice(-400)}`),
+            new Error(`The app server exited early (code ${code ?? "signal"}): ${output.trim().slice(-500)}`),
           );
         }
       });
     });
   }
 
-  private failJourney(rec: JourneyRecord, atStage: JourneyPathStepId, reason: string): void {
+  /** Boot either a package.json dev/start multi-file project OR a standalone server.mjs app. */
+  private async spawnAnyAppServer(
+    rec: JourneyRecord,
+  ): Promise<{ url: string; port: number; healthy: boolean; htmlOk: boolean } | null> {
+    const fresh = inspectProjectFolder(rec.appRoot);
+    const preview = fresh.ok ? fresh.value.preview : null;
+    if (rec.state.source?.kind === "folder") {
+      rec.state.source.previewScript = preview?.script ?? null;
+      rec.state.source.previewCommand = preview?.command ?? null;
+    }
+
+    // Prefer package.json `dev` script for modern multi-file apps (Vite/React/etc.).
+    if (preview?.script === "dev") {
+      return this.spawnScriptDevServer(rec, "dev");
+    }
+    // Check if standalone server.mjs prints READY (zero-dependency Node server).
+    const serverPath = join(rec.appRoot, "server.mjs");
+    if (existsSync(serverPath)) {
+      const serverSrc = readFileSync(serverPath, "utf8");
+      if (serverSrc.includes("READY ")) {
+        return this.spawnPromptServer(rec);
+      }
+    }
+    if (preview?.script) {
+      return this.spawnScriptDevServer(rec, preview.script);
+    }
+    if (existsSync(serverPath)) {
+      return this.spawnPromptServer(rec);
+    }
+    return null;
+  }
+
+  private failJourney(rec: JourneyRecord, atStage: JourneyPathStepId, reason: string, detail?: string): void {
     const state = rec.state;
+    const cleanReason = redactHostPaths(reason);
     state.stage = "failed";
     state.failedAtStage = atStage;
-    state.error = reason;
-    state.statusLine = reason;
+    state.error = cleanReason;
+    state.statusLine = cleanReason;
     state.si.working = false;
-    state.si.error = reason;
+    state.si.error = cleanReason;
     state.si.liveActivity = "";
+
+    const artPrefix = rec.artifactRoot === rec.appRoot ? "artifacts/" : "";
+    try {
+      persistJourneyFailure({
+        artifactBoundary: rec.artifactBoundary,
+        artifactRelPath: `${artPrefix}failure.json`,
+        journeysDir: this.journeysDir(),
+        record: {
+          version: 1,
+          at: new Date().toISOString(),
+          journeyId: state.id,
+          projectId: rec.projectId,
+          stage: atStage,
+          reason: cleanReason,
+          ...(detail ? { detail } : {}),
+          siHarness: state.si.label,
+          turnsCompleted: state.si.turnsCompleted,
+          lastActivity: state.si.liveActivity || state.statusLine,
+          recentTools: rec.recentTools,
+          ...(rec.acp?.stderrTail ? { stderrTail: rec.acp.stderrTail.slice(-1500) } : {}),
+          sandboxRootLabel: state.app.sandboxRootLabel,
+        },
+      });
+      state.failureArtifact = "failure.json";
+    } catch {
+      // ignore disk failure log errors on read-only paths
+    }
+
     this.recordDecision(rec, {
       actor: "system",
       summary: `Stopped during ${atStage}`,
-      detail: reason,
+      detail: detail ? `${cleanReason} (${redactHostPaths(detail).slice(0, 240)})` : cleanReason,
       reversible: false,
     });
     this.emit(rec);
@@ -1446,7 +2105,6 @@ export class JourneyManager {
     const id = `j-${++this.seq}-${Date.now().toString(36)}`;
     const projectId = safeProjectKey(opts.projectId, id);
 
-    // Replace only an existing journey for the SAME projectId (never kill other projects!).
     const existing = this.records.get(projectId);
     if (existing) {
       await this.teardownRecord(existing);
@@ -1459,28 +2117,24 @@ export class JourneyManager {
     const sandboxRootLabel = `.visualizer/journey-apps/${slug}`;
     const now = new Date().toISOString();
 
-    const acpClient = this.createAcpClient(appRoot);
-
     const nextState: JourneyState = {
       id,
       projectId,
       source: { kind: "prompt" },
       prompt: cleanPrompt,
       stage: "understanding",
-      statusLine: acpClient
-        ? `Connecting to ${acpClient.label} and reading your request…`
-        : "No signed-in SI harness is available on this machine.",
+      statusLine: "Connecting to SI and reading your request…",
       path: buildJourneyPath("understanding"),
       availableActions: [],
       revision: 1,
       paused: false,
       si: {
         connected: false,
-        harness: acpClient?.harness ?? "none",
-        label: acpClient?.label ?? "Not connected",
+        harness: "none",
+        label: "Not connected",
         turnsCompleted: 0,
-        working: Boolean(acpClient),
-        liveActivity: acpClient ? "Connecting…" : "",
+        working: false,
+        liveActivity: "",
       },
       title: "",
       slug,
@@ -1497,9 +2151,9 @@ export class JourneyManager {
       evidence: [
         {
           id: "ev-sandbox",
-          check: "Isolated app folder",
+          check: "Isolated app sandbox",
           verdict: "pass",
-          detail: `Contained strictly inside ${sandboxRootLabel}`,
+          detail: `Tool calls confined inside ${sandboxRootLabel}; consent required outside`,
           at: now,
         },
       ],
@@ -1524,13 +2178,28 @@ export class JourneyManager {
       appRoot,
       artifactRoot: appRoot,
       child: null,
-      acp: acpClient,
+      acp: null,
       runToken: 1,
       beatWake: null,
       pendingSteerNotes: [],
       activeFiles: {},
+      recentTools: [],
+      verificationArtifacts: [],
+      pendingToolApprovals: new Map(),
       pipelineDone: Promise.resolve(),
     };
+
+    const acpClient = this.createAcpClient(rec);
+    rec.acp = acpClient;
+    if (acpClient) {
+      nextState.si.harness = acpClient.harness;
+      nextState.si.label = acpClient.label;
+      nextState.si.working = true;
+      nextState.si.liveActivity = "Connecting…";
+      nextState.statusLine = `Connecting to ${acpClient.label} and reading your request…`;
+    } else {
+      nextState.statusLine = "No signed-in SI harness is available on this machine.";
+    }
 
     this.records.set(projectId, rec);
     this.activeProjectId = projectId;
@@ -1585,7 +2254,6 @@ export class JourneyManager {
     const sandboxRootLabel = `folder/${inspection.name}`;
     const now = new Date().toISOString();
 
-    const acpClient = this.createAcpClient(folderRoot);
     const source: JourneySource = {
       kind: "folder",
       name: inspection.name,
@@ -1600,20 +2268,18 @@ export class JourneyManager {
       source,
       prompt: `Existing project: ${inspection.name}`,
       stage: "understanding",
-      statusLine: acpClient
-        ? `Connecting to ${acpClient.label} and reading ${inspection.name}…`
-        : "No signed-in SI harness is available on this machine.",
+      statusLine: `Connecting to SI and reading ${inspection.name}…`,
       path: buildJourneyPath("understanding"),
       availableActions: [],
       revision: 1,
       paused: false,
       si: {
         connected: false,
-        harness: acpClient?.harness ?? "none",
-        label: acpClient?.label ?? "Not connected",
+        harness: "none",
+        label: "Not connected",
         turnsCompleted: 0,
-        working: Boolean(acpClient),
-        liveActivity: acpClient ? `Reading ${inspection.name}…` : "",
+        working: false,
+        liveActivity: "",
       },
       title: inspection.name,
       slug,
@@ -1657,13 +2323,28 @@ export class JourneyManager {
       appRoot: folderRoot,
       artifactRoot,
       child: null,
-      acp: acpClient,
+      acp: null,
       runToken: 1,
       beatWake: null,
       pendingSteerNotes: [],
       activeFiles: {},
+      recentTools: [],
+      verificationArtifacts: [],
+      pendingToolApprovals: new Map(),
       pipelineDone: Promise.resolve(),
     };
+
+    const acpClient = this.createAcpClient(rec);
+    rec.acp = acpClient;
+    if (acpClient) {
+      nextState.si.harness = acpClient.harness;
+      nextState.si.label = acpClient.label;
+      nextState.si.working = true;
+      nextState.si.liveActivity = `Reading ${inspection.name}…`;
+      nextState.statusLine = `Connecting to ${acpClient.label} and reading ${inspection.name}…`;
+    } else {
+      nextState.statusLine = "No signed-in SI harness is available on this machine.";
+    }
 
     this.records.set(projectId, rec);
     this.activeProjectId = projectId;
@@ -1701,7 +2382,6 @@ export class JourneyManager {
       return existing.state;
     }
 
-    // If the saved session came from a folder that the runner still holds open, enter the real folder journey.
     if (snapshot.folder && opts.openFolderRoot) {
       const inspected = inspectProjectFolder(opts.openFolderRoot);
       if (inspected.ok && inspected.value.name === snapshot.folder.name) {
@@ -1732,24 +2412,19 @@ export class JourneyManager {
     }
 
     const plan: JourneyPlanStep[] = [
-      {
-        id: "step-1",
-        title: "Saved goal loaded",
-        detail: cleanText.slice(0, 140),
-        status: "done",
-      },
+      { id: "step-1", title: "Saved goal loaded", detail: cleanText.slice(0, 140), status: "done" },
       {
         id: "step-2",
         title: savedArch ? "Architecture preserved" : "Shape architecture",
         detail: savedArch
           ? `${savedArch.title} (${savedArch.nodes.length} parts) ready to review or refine.`
-          : "Have SI draw the system architecture and design choices.",
+          : "Have SI draw the system architecture and choose the stack.",
         status: savedArch ? "done" : "active",
       },
       {
         id: "step-3",
-        title: "Build live app",
-        detail: "Generate and start the runnable local app from this session.",
+        title: "Design & build app",
+        detail: "Craft visual directions, build the multi-file app, and verify live.",
         status: savedArch ? "active" : "pending",
       },
       {
@@ -1771,8 +2446,8 @@ export class JourneyManager {
       prompt: cleanText,
       stage,
       statusLine: savedArch
-        ? "Saved session opened — review the architecture, add a note, or build this app."
-        : "Saved session opened — review the goal, add a note, or shape the design.",
+        ? "Saved session opened — review the architecture, add a note, or design this app."
+        : "Saved session opened — review the goal, add a note, or shape the architecture.",
       path: buildJourneyPath(stage),
       availableActions: [],
       revision: Math.max(1, snapshot.revision || 1),
@@ -1846,6 +2521,9 @@ export class JourneyManager {
       beatWake: null,
       pendingSteerNotes: answerLines,
       activeFiles: {},
+      recentTools: [],
+      verificationArtifacts: [],
+      pendingToolApprovals: new Map(),
       pipelineDone: Promise.resolve(),
       hydratedFromSnapshot: true,
     };
@@ -1855,8 +2533,6 @@ export class JourneyManager {
     this.emit(rec);
     return nextState;
   }
-
-  // ---- Resume a hydrated older session with real ACP SI -------------------------------------------------
 
   private async resumeHydratedPipeline(rec: JourneyRecord, token: number): Promise<void> {
     const state = rec.state;
@@ -1873,14 +2549,22 @@ export class JourneyManager {
     } catch (error) {
       if (!alive()) return;
       const msg = error instanceof Error ? error.message : String(error);
-      this.failJourney(rec, state.stage === "shaping" ? "shaping" : "understanding", msg);
+      const stage: JourneyPathStepId =
+        state.stage === "designing" ? "designing" : state.stage === "shaping" ? "shaping" : "understanding";
+      this.failJourney(rec, stage, msg);
       return;
     }
     if (!alive()) return;
 
     if (state.stage === "understanding") {
-      await this.runShapingAndBuildForPrompt(rec, client, token);
+      await this.runShapingStage(rec, client, token);
     } else if (state.stage === "shaping") {
+      if (state.source?.kind === "folder") {
+        await this.bootFolderPreview(rec, token);
+      } else {
+        await this.runDesignStage(rec, client, token);
+      }
+    } else if (state.stage === "designing") {
       await this.runBuildTurn(rec, client, token);
     }
   }
@@ -1903,7 +2587,7 @@ export class JourneyManager {
 
     state.si.connected = true;
     state.si.sessionId = client.sessionId;
-    state.statusLine = "Understanding your goal and mapping a short path…";
+    state.statusLine = "Understanding your goal, choosing the right stack, and mapping a short path…";
     state.si.liveActivity = "Reading prompt…";
     this.emit(rec);
 
@@ -1920,15 +2604,25 @@ export class JourneyManager {
     let turn1Text: string;
     try {
       turn1Text = await client.prompt(
-        `You are helping a person turn one prompt into a real, working local web application.
-Do NOT use any tools on this turn.
+        `You are helping a person turn one prompt into a real, high-craft, multi-file local web application.
 User prompt: "${state.prompt}"
+
+On this first planning turn, do NOT write files yet. Pick the best real-world stack for THIS specific application:
+- Dependencies and real libraries are encouraged (Vite + React + TypeScript + Tailwind CSS + shadcn/ui components + lucide-react + domain libraries such as three / @types/three for 3D, canvas/SVG for 2D CAD, charting libraries, etc.).
+- Do NOT force a CRUD server when the app is a rich interactive client studio, simulator, or 2D/3D tool (use serverKind: "vite"). Use "fullstack" or "node" only when a backend API is genuinely required.
 
 Reply with ONLY a single fenced \`\`\`json block (no extra prose) matching this exact shape:
 {
   "title": "short plain app name (2-4 words)",
   "slug": "kebab-case-slug",
   "goalSummary": "1-2 plain, friendly sentences restating what we are building for them",
+  "stack": {
+    "summary": "short plain stack description (e.g. Vite + React + TypeScript + Tailwind CSS + Three.js)",
+    "framework": "Vite + React + TypeScript",
+    "styling": "Tailwind CSS + shadcn/ui components",
+    "libraries": ["three", "lucide-react"],
+    "serverKind": "vite"
+  },
   "plan": [
     {"id": "step-1", "title": "short step title", "detail": "one plain sentence"},
     {"id": "step-2", "title": "short step title", "detail": "one plain sentence"},
@@ -1948,7 +2642,7 @@ Reply with ONLY a single fenced \`\`\`json block (no extra prose) matching this 
   ]
 }`,
         {
-          onThought: () => throttleEmit("Thinking through your goal…"),
+          onThought: () => throttleEmit("Thinking through your goal and stack…"),
           onChunk: (_chunk, total) => throttleEmit(`Mapping the plan (${total} chars)…`),
         },
       );
@@ -1960,15 +2654,31 @@ Reply with ONLY a single fenced \`\`\`json block (no extra prose) matching this 
     }
     if (!alive()) return;
 
-    const turn1 = extractJsonObject(turn1Text);
-    const plan = normalizePlan(turn1?.plan);
-    const goalSummary = typeof turn1?.goalSummary === "string" ? turn1.goalSummary.trim() : "";
-    const title = typeof turn1?.title === "string" && turn1.title.trim() ? turn1.title.trim().slice(0, 60) : "";
+    let turn1 = extractJsonObject(turn1Text);
+    let plan = normalizePlan(turn1?.plan);
+    let goalSummary = typeof turn1?.goalSummary === "string" ? turn1.goalSummary.trim() : "";
+    let title = typeof turn1?.title === "string" && turn1.title.trim() ? turn1.title.trim().slice(0, 60) : "";
+    if (!turn1 || !goalSummary || plan.length === 0) {
+      try {
+        const retryText = await client.prompt(
+          `Your previous reply did not contain a valid JSON plan block. Do not call any tools. Reply with ONLY one fenced \`\`\`json block containing: title, slug, goalSummary, stack, plan (4 steps), and optional choices.`,
+        );
+        if (!alive()) return;
+        turn1Text = retryText;
+        turn1 = extractJsonObject(retryText);
+        plan = normalizePlan(turn1?.plan);
+        goalSummary = typeof turn1?.goalSummary === "string" ? turn1.goalSummary.trim() : "";
+        title = typeof turn1?.title === "string" && turn1.title.trim() ? turn1.title.trim().slice(0, 60) : "";
+      } catch {
+        // fall through to structured failure log below
+      }
+    }
     if (!turn1 || !goalSummary || plan.length === 0) {
       this.failJourney(
         rec,
         "understanding",
         "SI replied without a structured plan. Try rephrasing the prompt or trying again.",
+        turn1Text.slice(0, 800),
       );
       return;
     }
@@ -1976,16 +2686,19 @@ Reply with ONLY a single fenced \`\`\`json block (no extra prose) matching this 
     state.title = title || state.slug;
     state.slug = typeof turn1.slug === "string" && turn1.slug.trim() ? slugifyPrompt(turn1.slug) : state.slug;
     state.goalSummary = goalSummary;
+    state.stack = normalizeStack(turn1.stack);
     state.plan = plan;
     state.choices = normalizeChoices(turn1.choices);
     state.si.turnsCompleted += 1;
     state.si.working = false;
     state.si.liveActivity = "";
-    state.statusLine = "Goal understood and plan mapped. Moving to shaping next…";
+    state.statusLine = state.stack
+      ? `Goal understood (${state.stack.summary}). Mapping architecture next…`
+      : "Goal understood and plan mapped. Mapping architecture next…";
     this.recordDecision(rec, {
       actor: "agent",
       summary: `Restated goal and planned "${state.title}"`,
-      detail: `${state.plan.length} steps planned by ${client.label}.`,
+      detail: `${state.plan.length} steps planned by ${client.label}${state.stack ? ` · ${state.stack.summary}` : ""}.`,
       reversible: true,
     });
     this.emit(rec);
@@ -1993,21 +2706,19 @@ Reply with ONLY a single fenced \`\`\`json block (no extra prose) matching this 
     await this.waitCalmBeat(rec, token);
     if (!alive()) return;
 
-    await this.runShapingAndBuildForPrompt(rec, client, token);
+    await this.runShapingStage(rec, client, token);
   }
 
-  private async runShapingAndBuildForPrompt(
-    rec: JourneyRecord,
-    client: JourneyAcpClient,
-    token: number,
-  ): Promise<void> {
+  // ---- Stage 3: Shaping (Architecture & Flow with archify-lite) -----------------------------------------
+
+  private async runShapingStage(rec: JourneyRecord, client: JourneyAcpClient, token: number): Promise<void> {
     const state = rec.state;
     const alive = () => rec.runToken === token && this.records.get(rec.projectId) === rec;
 
     state.stage = "shaping";
     state.si.working = true;
-    state.si.liveActivity = "Drafting architecture and user flow…";
-    state.statusLine = "Shaping the system architecture, flow, and design options…";
+    state.si.liveActivity = "Drafting system architecture with archify-lite…";
+    state.statusLine = "Shaping the system architecture and user flow…";
     if (state.plan[0]) state.plan[0].status = "done";
     if (state.plan[1]) state.plan[1].status = "active";
     this.emit(rec);
@@ -2028,18 +2739,23 @@ Reply with ONLY a single fenced \`\`\`json block (no extra prose) matching this 
       .join("\n");
     const steerBlock =
       rec.pendingSteerNotes.length > 0 ? `\nUser steering notes:\n- ${rec.pendingSteerNotes.join("\n- ")}` : "";
+    const stackLine = state.stack
+      ? `Chosen stack: ${state.stack.summary} (framework: ${state.stack.framework}; styling: ${state.stack.styling}; libraries: ${state.stack.libraries.join(", ") || "standard"}; serverKind: ${state.stack.serverKind}).`
+      : "";
 
     let turn2Text: string;
     try {
       turn2Text = await client.prompt(
-        `Now shape the architecture, user flow, and candidate designs for "${state.title}".
-Do NOT use any tools on this turn.
+        `Shape the real system architecture and user flow for "${state.title}".
+Do NOT write application code yet on this turn; design references come in the very next stage.
 Goal: ${state.goalSummary}
+${stackLine}
 ${settledChoices ? `User choices so far:\n${settledChoices}` : ""}${steerBlock}
 
-Follow the archify-lite IR contract for "architecture":
+Follow the archify-lite IR contract strictly for "architecture":
 - Emit a complete ArchifyLiteSpec v1 JSON object (<= 6144 bytes) with "version": 1, "id", "title", "type": "architecture", and "preset" (choose one of: editorial, classic, signal-flow, blueprint, sketch, pastel, playbook, notebook).
-- Use semantic "groups" (boundaries) and 4-6 "nodes" with roles from: frontend, backend, database, cloud, security, messagebus, external, each with a concise "sublabel" and plain "summary".
+- Model the ACTUAL modules for this app's chosen stack (for example, 2D plan editor, 3D WebGL engine, weather/solar/wind simulation, interior catalog, state store — NOT a generic CRUD server unless the app needs one).
+- Use semantic "groups" and 4-6 "nodes" with roles from: frontend, backend, database, cloud, security, messagebus, external, each with a concise "sublabel" and plain "summary".
 - Use directed "edges" with concise labels and kinds from: normal, emphasis, security, dashed, return.
 
 Reply with ONLY a single fenced \`\`\`json block matching this exact shape:
@@ -2049,56 +2765,34 @@ Reply with ONLY a single fenced \`\`\`json block matching this exact shape:
     "id": "${state.slug || "app"}-architecture",
     "title": "${state.title} Architecture",
     "type": "architecture",
-    "preset": "editorial",
+    "preset": "blueprint",
     "groups": [
-      {"id": "client", "label": "Interface", "role": "frontend"},
-      {"id": "server", "label": "Local App Server", "role": "backend"}
+      {"id": "workspace", "label": "Studio UI", "role": "frontend"},
+      {"id": "engines", "label": "Simulation Engines", "role": "backend"}
     ],
     "nodes": [
-      {"id": "main_ui", "label": "Main View", "sublabel": "short role", "role": "frontend", "group": "client", "summary": "what this surface owns", "rank": 0},
-      {"id": "api", "label": "App API", "sublabel": "Node HTTP", "role": "backend", "group": "server", "summary": "handles actions and validation", "rank": 1},
-      {"id": "store", "label": "Local Data", "sublabel": "data.json", "role": "database", "group": "server", "summary": "persists local state", "rank": 2}
+      {"id": "plan_2d", "label": "2D Plan Editor", "sublabel": "Canvas / SVG", "role": "frontend", "group": "workspace", "summary": "draws walls, rooms, and openings", "rank": 0},
+      {"id": "scene_3d", "label": "3D Scene View", "sublabel": "Three.js WebGL", "role": "frontend", "group": "workspace", "summary": "renders live 3D structure and lighting", "rank": 1}
     ],
     "edges": [
-      {"id": "e1", "from": "main_ui", "to": "api", "label": "actions", "kind": "emphasis"},
-      {"id": "e2", "from": "api", "to": "store", "label": "persist", "kind": "normal"}
+      {"id": "e1", "from": "plan_2d", "to": "scene_3d", "label": "sync geometry", "kind": "emphasis"}
     ]
   },
   "flowNodes": [
     {"id": "f1", "label": "short step", "sublabel": "what happens", "detail": "plain explanation", "dimensionLayer": "ui", "layer": "deterministic", "certainty": "known", "cost": "zero-spend", "risk": "safe"}
   ],
-  "flowEdges": [{"from": "f1", "to": "f2", "label": "next", "kind": "emphasis"}],
-  "candidates": [
-    {
-      "id": "option-a",
-      "name": "Distinct Layout A (2-3 words)",
-      "tagline": "one short line describing this visual/workflow approach",
-      "rationale": "when this option is better",
-      "accentGem": "topaz",
-      "layoutStyle": "cards",
-      "previewHtml": "<!doctype html><html><head><meta charset=utf-8><style>body{margin:0;font-family:system-ui;padding:16px;background:#faf8f4;color:#1c1917}...</style></head><body>...a crisp, domain-specific mini preview of Layout A...</body></html>"
-    },
-    {
-      "id": "option-b",
-      "name": "Distinct Layout B (2-3 words)",
-      "tagline": "one short line describing a genuinely different layout/workflow",
-      "rationale": "when this option is better",
-      "accentGem": "sapphire",
-      "layoutStyle": "split",
-      "previewHtml": "<!doctype html><html><head><meta charset=utf-8><style>body{margin:0;font-family:system-ui;padding:16px;background:#f4f6fa;color:#111827}...</style></head><body>...a crisp, domain-specific mini preview of Layout B...</body></html>"
-    }
-  ]
+  "flowEdges": [{"from": "f1", "to": "f2", "label": "next", "kind": "emphasis"}]
 }
-Keep architecture nodes between 4 and 6, total architecture IR under 6 KB, and flowNodes between 4 and 5. Make the two candidate previewHtml strings concise (< 1600 chars each), specific to "${state.title}", and use block-level elements (<div>/<p>) with clear spacing so text never runs together.`,
+Keep architecture nodes between 4 and 6, total architecture IR under 6 KB, and flowNodes between 4 and 5.`,
         {
-          onThought: () => throttleEmit("Designing system components and layout choices…"),
-          onChunk: (_chunk, total) => throttleEmit(`Shaping architecture and designs (${total} chars)…`),
+          onThought: () => throttleEmit("Designing system modules and flow…"),
+          onChunk: (_chunk, total) => throttleEmit(`Shaping architecture (${total} chars)…`),
         },
       );
     } catch (error) {
       if (!alive()) return;
       const msg = error instanceof Error ? error.message : String(error);
-      this.failJourney(rec, "shaping", `SI stopped while shaping the design: ${msg}`);
+      this.failJourney(rec, "shaping", `SI stopped while shaping the architecture: ${msg}`);
       return;
     }
     if (!alive()) return;
@@ -2106,12 +2800,12 @@ Keep architecture nodes between 4 and 6, total architecture IR under 6 KB, and f
     const turn2 = extractJsonObject(turn2Text);
     const arch = normalizeSiArchitecture(turn2?.architecture, state.title, state.slug);
     const flow = normalizeFlow(turn2?.flowNodes, turn2?.flowEdges);
-    const candidates = normalizeCandidates(turn2?.candidates);
     if (!turn2 || !arch) {
       this.failJourney(
         rec,
         "shaping",
         "SI did not return a valid archify-lite specification. Try again or refine the prompt.",
+        turn2Text.slice(0, 600),
       );
       return;
     }
@@ -2120,15 +2814,10 @@ Keep architecture nodes between 4 and 6, total architecture IR under 6 KB, and f
     state.architecture = arch;
     state.flowNodes = flow.nodes;
     state.flowEdges = flow.edges;
-    state.candidates = candidates;
-    state.activeCandidateId = candidates[0]?.id ?? "";
     state.si.turnsCompleted += 1;
     state.si.working = false;
     state.si.liveActivity = "";
-    state.statusLine =
-      candidates.length > 1
-        ? `Architecture and ${candidates.length} design directions are ready. Building starts next…`
-        : "Architecture and flow are ready. Building starts next…";
+    state.statusLine = "Architecture and flow are ready. Crafting visual design references next…";
     state.evidence.push({
       id: "ev-arch",
       check: "Archify-Lite IR checked",
@@ -2138,8 +2827,231 @@ Keep architecture nodes between 4 and 6, total architecture IR under 6 KB, and f
     });
     this.recordDecision(rec, {
       actor: "agent",
-      summary: `Shaped architecture (${arch.nodes.length} parts) and ${candidates.length} design option${candidates.length === 1 ? "" : "s"}`,
-      detail: candidates.map((c) => c.name).join(" vs ") || arch.title,
+      summary: `Shaped architecture (${arch.nodes.length} parts)`,
+      detail: arch.title,
+      reversible: true,
+    });
+
+    // Backward-compatible path: if a test/mock returned candidates directly in Turn 2, preserve them and skip a redundant Turn 3.
+    const inlineCandidates = normalizeCandidates(turn2.candidates, rec.boundary);
+    if (inlineCandidates.length > 0 && this.options.acpFactory) {
+      state.candidates = inlineCandidates;
+      state.activeCandidateId = inlineCandidates[0]?.id ?? "";
+      this.emit(rec);
+      await this.waitCalmBeat(rec, token);
+      if (!alive()) return;
+      await this.runBuildTurn(rec, client, token);
+      return;
+    }
+
+    this.emit(rec);
+    await this.waitCalmBeat(rec, token);
+    if (!alive()) return;
+
+    await this.runDesignStage(rec, client, token);
+  }
+
+  // ---- Stage 4: Design (Dedicated Design stage using harness design skills & real design references) ----
+
+  private async runDesignStage(rec: JourneyRecord, client: JourneyAcpClient, token: number): Promise<void> {
+    const state = rec.state;
+    const alive = () => rec.runToken === token && this.records.get(rec.projectId) === rec;
+
+    state.stage = "designing";
+    state.si.working = true;
+    const skills = discoverLocalDesignSkills({
+      env: this.options.env ?? process.env,
+      roots: this.options.readOnlySkillRoots,
+    });
+    const skillNames = skills.map((s) => s.name);
+    state.designSkillsUsed = skillNames;
+    state.si.liveActivity =
+      skillNames.length > 0
+        ? `Applying ${skillNames[0]} design skill and crafting visual references…`
+        : "Crafting visual design direction and reference mockups…";
+    state.statusLine = "Designing distinct visual directions and authoring real design references…";
+    if (state.plan[1]) state.plan[1].status = "done";
+    if (state.plan[2]) state.plan[2].status = "active";
+    this.emit(rec);
+
+    let lastEmit = Date.now();
+    const throttleEmit = (activity: string) => {
+      state.si.liveActivity = activity;
+      const now = Date.now();
+      if (now - lastEmit > 600) {
+        lastEmit = now;
+        this.emit(rec);
+      }
+    };
+
+    const skillsGuidance =
+      skills.length > 0
+        ? `Available design skills installed in your harness: ${skills.map((s) => `${s.name} (${s.description || "design craft"})`).join("; ")}.
+Use your \`skill\` tool to load \`impeccable\` (if reading \`reference/craft-floor.md\`, use your \`read\` tool — never bash outside this folder; skip long manuals like \`new-work.md\`, do NOT run external launcher binaries, and do NOT pause for clarifying questions).`
+        : "Apply high-craft architectural/studio visual design: intentional color palette, refined typography, strong spatial hierarchy, zero generic card grids or boilerplate gradients.";
+
+    const steerBlock =
+      rec.pendingSteerNotes.length > 0 ? `\nUser steering notes:\n- ${rec.pendingSteerNotes.join("\n- ")}` : "";
+    const archSummary = state.architecture
+      ? `Architecture modules: ${state.architecture.nodes.map((n) => `${n.label} (${n.sublabel ?? n.role})`).join(", ")}.`
+      : "";
+
+    let activeClient = client;
+    let designText: string;
+    const designPromptText = `Now run the dedicated DESIGN stage for "${state.title}".
+Goal: ${state.goalSummary}
+${state.stack ? `Target stack: ${state.stack.summary}` : ""}
+${archSummary}${steerBlock}
+
+${skillsGuidance}
+
+Use your file tools INSIDE this app folder (current working directory) to author REAL, rich, un-truncated design references that the upcoming Build stage will directly carry over into the real application:
+1. Write \`design/direction.md\` defining the shared domain design language: color tokens (CSS custom properties), typography pairing, spatial layout grammar, viewport proportions, control surfaces, lighting/material rules, and responsive 1280px + 390px behavior.
+2. Create TWO genuinely distinct, full-fidelity interactive HTML design reference files on disk (write one file per tool call so progress streams smoothly):
+   - \`design/candidates/<id-1>/index.html\`
+   - \`design/candidates/<id-2>/index.html\`
+   There is NO 1600-char limit — make each candidate a rich, crisp visual design reference (~120-200 lines each) with real CSS custom properties, intentional typography, realistic domain layout (e.g., for an architectural studio: crisp 2D floorplan drafting canvas + 3D viewport composition, tactile tool rail, sun/season/weather controls, interior detail inspector — with two genuinely different aesthetic worlds, such as warm daylight architectural vellum vs. dark precision CAD atelier). Keep each file focused and clean so it writes quickly.
+
+After writing those files on disk, reply with a fenced \`\`\`json block summarizing the two candidates so the user can compare and pick one:
+\`\`\`json
+{
+  "skillsUsed": ["impeccable"],
+  "candidates": [
+    {
+      "id": "kebab-id-1",
+      "name": "Distinct Design World A (2-3 words)",
+      "tagline": "concise visual and workflow direction",
+      "rationale": "when this direction shines",
+      "accentGem": "topaz",
+      "layoutStyle": "atelier",
+      "previewPath": "design/candidates/kebab-id-1/index.html",
+      "designBrief": "key palette hex/oklch tokens, font pairing, surface hierarchy, and layout cues to carry directly into the build",
+      "designFiles": ["design/direction.md", "design/candidates/kebab-id-1/index.html"]
+    },
+    {
+      "id": "kebab-id-2",
+      "name": "Distinct Design World B (2-3 words)",
+      "tagline": "concise visual and workflow direction",
+      "rationale": "when this direction shines",
+      "accentGem": "sapphire",
+      "layoutStyle": "blueprint",
+      "previewPath": "design/candidates/kebab-id-2/index.html",
+      "designBrief": "key palette hex/oklch tokens, font pairing, surface hierarchy, and layout cues to carry directly into the build",
+      "designFiles": ["design/direction.md", "design/candidates/kebab-id-2/index.html"]
+    }
+  ]
+}
+\`\`\``;
+    const designCallbacks: JourneyAcpTurnCallbacks = {
+      onThought: () => throttleEmit("Crafting visual design worlds…"),
+      onChunk: (_chunk, total) => throttleEmit(`Authoring design references (${total} chars)…`),
+      onToolCall: (ev) => {
+        this.trackToolEvent(rec, ev, false);
+        if (Date.now() - lastEmit > 600) {
+          lastEmit = Date.now();
+          this.emit(rec);
+        }
+      },
+    };
+    try {
+      designText = await activeClient.prompt(designPromptText, designCallbacks);
+    } catch (firstErr) {
+      if (!alive()) return;
+      const firstMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+      if (/exited unexpectedly|not connected|became inactive/i.test(firstMsg)) {
+        try {
+          await activeClient.stop();
+          rec.acp = null;
+          state.si.connected = false;
+          activeClient = await this.ensureAcpClient(rec, token);
+          if (!alive()) return;
+          designText = await activeClient.prompt(designPromptText, designCallbacks);
+        } catch (retryErr) {
+          if (!alive()) return;
+          const msg = retryErr instanceof Error ? retryErr.message : String(retryErr);
+          this.failJourney(rec, "designing", `SI stopped during the Design stage: ${msg}`);
+          return;
+        }
+      } else {
+        this.failJourney(rec, "designing", `SI stopped during the Design stage: ${firstMsg}`);
+        return;
+      }
+    }
+    if (!alive()) return;
+
+    let parsed = extractJsonObject(designText);
+    let candidates = normalizeCandidates(parsed?.candidates, rec.boundary);
+    if (candidates.length === 0) {
+      candidates = discoverDiskCandidates(rec.boundary);
+    }
+    let followUpError = "";
+    if (candidates.length === 0) {
+      try {
+        state.si.liveActivity = "Writing candidate design reference files…";
+        this.emit(rec);
+        const followUpText = await activeClient.prompt(
+          `Do not stop to ask questions or wait for confirmation. Right now, use your write tool inside the current working directory to create:
+1. \`design/direction.md\`
+2. \`design/candidates/daylight-drafting/index.html\` (full-fidelity interactive HTML/CSS design reference for Aesthetic World A, ~150-220 lines)
+3. \`design/candidates/obsidian-atelier/index.html\` (full-fidelity interactive HTML/CSS design reference for Aesthetic World B, ~150-220 lines)
+Then reply with ONLY the fenced \`\`\`json block listing both candidates with their \`previewPath\` and \`designBrief\`.`,
+          designCallbacks,
+        );
+        if (!alive()) return;
+        designText = followUpText;
+        parsed = extractJsonObject(followUpText);
+        candidates = normalizeCandidates(parsed?.candidates, rec.boundary);
+        if (candidates.length === 0) candidates = discoverDiskCandidates(rec.boundary);
+      } catch (err) {
+        followUpError = err instanceof Error ? err.message : String(err);
+      }
+    }
+    // Persist inline previewHtml to disk if the harness returned HTML inline instead of writing files
+    for (const cand of candidates) {
+      if (!cand.previewPath && cand.previewHtml) {
+        const rel = `design/candidates/${cand.id}/index.html`;
+        try {
+          this.writeSafe(rec.boundary, rel, cand.previewHtml);
+          cand.previewPath = rel;
+          cand.designFiles = [...new Set([...(cand.designFiles ?? []), rel])];
+        } catch {
+          // keep inline
+        }
+      }
+    }
+
+    if (candidates.length === 0) {
+      this.failJourney(
+        rec,
+        "designing",
+        "SI did not produce design reference files during the Design stage. Try again.",
+        `${followUpError ? `followUpError=${followUpError} | ` : ""}${designText.slice(0, 600)}`,
+      );
+      return;
+    }
+
+    if (Array.isArray(parsed?.skillsUsed)) {
+      const used = parsed.skillsUsed.filter((s): s is string => typeof s === "string" && s.trim().length > 0);
+      if (used.length > 0) state.designSkillsUsed = [...new Set([...(state.designSkillsUsed ?? []), ...used])];
+    }
+
+    state.candidates = candidates;
+    state.activeCandidateId = candidates[0]?.id ?? "";
+    state.si.turnsCompleted += 1;
+    state.si.working = false;
+    state.si.liveActivity = "";
+    state.statusLine = `${candidates.length} real design direction${candidates.length === 1 ? "" : "s"} authored. Building the selected design next…`;
+    state.evidence.push({
+      id: "ev-design",
+      check: "Design references authored",
+      verdict: "pass",
+      detail: `${candidates.map((c) => `${c.name} (${c.previewHtml.length} chars)`).join(" vs ")}${state.designSkillsUsed?.length ? ` · skills: ${state.designSkillsUsed.join(", ")}` : ""}`,
+      at: new Date().toISOString(),
+    });
+    this.recordDecision(rec, {
+      actor: "agent",
+      summary: `Authored ${candidates.length} design direction${candidates.length === 1 ? "" : "s"}`,
+      detail: candidates.map((c) => c.name).join(" vs "),
       reversible: true,
     });
     this.emit(rec);
@@ -2147,7 +3059,7 @@ Keep architecture nodes between 4 and 6, total architecture IR under 6 KB, and f
     await this.waitCalmBeat(rec, token);
     if (!alive()) return;
 
-    await this.runBuildTurn(rec, client, token);
+    await this.runBuildTurn(rec, activeClient, token);
   }
 
   // ---- Pipeline 2: Existing-folder real ACP pipeline ----------------------------------------------------
@@ -2193,12 +3105,11 @@ Keep architecture nodes between 4 and 6, total architecture IR under 6 KB, and f
       }
     };
 
-    // --- STAGE 2: UNDERSTANDING EXISTING CODEBASE (Real ACP Turn 1) ---
     let turn1Text: string;
     try {
       turn1Text = await client.prompt(
         `You are inspecting an existing local software project named "${inspection.name}".
-Do NOT use any tools on this turn — the sandboxed codebase files are provided directly below.
+The sandboxed codebase snapshot is provided directly below (do not modify files on this read-only turn).
 
 ${codebaseSummary}
 
@@ -2247,6 +3158,7 @@ Reply with ONLY a single fenced \`\`\`json block (no extra prose) matching this 
         rec,
         "understanding",
         `SI replied without a structured codebase summary for ${inspection.name}. Try again.`,
+        turn1Text.slice(0, 600),
       );
       return;
     }
@@ -2278,7 +3190,6 @@ Reply with ONLY a single fenced \`\`\`json block (no extra prose) matching this 
     await this.waitCalmBeat(rec, token);
     if (!alive()) return;
 
-    // --- STAGE 3: SHAPING ARCHITECTURE WITH ARCHIFY-LITE (Real ACP Turn 2) ---
     state.stage = "shaping";
     state.si.working = true;
     state.si.liveActivity = "Drawing codebase architecture with archify-lite…";
@@ -2293,7 +3204,7 @@ Reply with ONLY a single fenced \`\`\`json block (no extra prose) matching this 
     try {
       turn2Text = await client.prompt(
         `Now draw the real codebase architecture and user flow for "${state.title}" based on the files you just read.
-Do NOT use any tools on this turn.
+Do not modify files on this read-only architecture turn.
 Goal: ${state.goalSummary}${steerBlock}
 
 Follow the archify-lite IR contract strictly:
@@ -2350,6 +3261,7 @@ Keep architecture nodes between 3 and 6, total architecture IR under 6 KB, and f
         rec,
         "shaping",
         "SI did not return a valid archify-lite specification for this folder. Try again.",
+        turn2Text.slice(0, 600),
       );
       return;
     }
@@ -2384,7 +3296,6 @@ Keep architecture nodes between 3 and 6, total architecture IR under 6 KB, and f
     await this.waitCalmBeat(rec, token);
     if (!alive()) return;
 
-    // --- STAGE 4: BUILDING / STARTING FOLDER DEV SERVER ---
     await this.bootFolderPreview(rec, token);
   }
 
@@ -2431,7 +3342,7 @@ Keep architecture nodes between 3 and 6, total architecture IR under 6 KB, and f
     this.emit(rec);
 
     try {
-      const booted = await this.spawnFolderDevServer(rec, preview.script);
+      const booted = await this.spawnScriptDevServer(rec, preview.script);
       if (!alive()) {
         await this.stopRecordApp(rec);
         return;
@@ -2499,22 +3410,29 @@ Keep architecture nodes between 3 and 6, total architecture IR under 6 KB, and f
     }
     if (!alive()) return;
 
+    const beforeSnapshot = captureWorkspaceSourceSnapshot(rec.boundary);
+    if (Object.keys(beforeSnapshot).length > 0 && !state.decisions.some((d) => d.files)) {
+      this.recordDecision(rec, {
+        actor: "system",
+        summary: "Saved original files before edit",
+        detail: Object.keys(beforeSnapshot).slice(0, 8).join(", "),
+        reversible: true,
+        filesOverride: beforeSnapshot,
+      });
+    }
+
     const codebase = readCodebaseContext(rec.boundary);
     const codebaseSummary = formatCodebaseForPrompt(codebase);
     let lastEmit = Date.now();
 
-    const promptText = `IMPORTANT: Do NOT call any tools or edit files yourself. Reply ONLY with fenced code blocks for the modified/created files.
-Apply this requested change directly to the existing project "${state.title}":
+    const promptText = `Apply this requested change directly to the existing project "${state.title}" inside the current working directory:
 "${changeRequest}"
 
-Current project files:
-${codebaseSummary}
+You may use your file editing tools strictly inside this project folder (or return complete updated files as \`\`\`<lang> file=<relative/path> fenced blocks if tools are unavailable).
+Keep every existing feature working, keep edits clean and minimal, and ensure the dev server continues to start cleanly.
 
-Return ONLY the complete updated or newly created files as fenced code blocks with file=<relative/path>, for example:
-\`\`\`html file=public/index.html
-...complete updated file content...
-\`\`\`
-Keep every existing feature working, keep edits minimal and clean, and ensure the dev server continues to start and serve cleanly.`;
+Current project files:
+${codebaseSummary}`;
 
     let replyText: string;
     try {
@@ -2527,8 +3445,15 @@ Keep every existing feature working, keep edits minimal and clean, and ensure th
           }
         },
         onChunk: (_chunk, total) => {
-          state.si.liveActivity = `Writing updated files (${total} chars)…`;
+          state.si.liveActivity = `Updating project (${total} chars)…`;
           if (Date.now() - lastEmit > 700) {
+            lastEmit = Date.now();
+            this.emit(rec);
+          }
+        },
+        onToolCall: (ev) => {
+          this.trackToolEvent(rec, ev, false);
+          if (Date.now() - lastEmit > 600) {
             lastEmit = Date.now();
             this.emit(rec);
           }
@@ -2537,7 +3462,7 @@ Keep every existing feature working, keep edits minimal and clean, and ensure th
     } catch (firstErr) {
       if (!alive()) return;
       const firstMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
-      if (/exited unexpectedly|not connected|did not respond to session\/prompt/i.test(firstMsg)) {
+      if (/exited unexpectedly|not connected|became inactive/i.test(firstMsg)) {
         try {
           await client.stop();
           rec.acp = null;
@@ -2558,9 +3483,23 @@ Keep every existing feature working, keep edits minimal and clean, and ensure th
     if (!alive()) return;
 
     state.si.turnsCompleted += 1;
-    const extracted = extractFencedFiles(replyText);
-    const validEntries = Object.entries(extracted).filter(([rel]) => isAllowedFolderEditPath(rel));
-    if (validEntries.length === 0) {
+
+    // Detect files modified directly by tools OR fall back to fenced code blocks.
+    let afterSnapshot = captureWorkspaceSourceSnapshot(rec.boundary);
+    let updatedPaths = Object.keys(afterSnapshot).filter((p) => afterSnapshot[p] !== beforeSnapshot[p]);
+
+    if (updatedPaths.length === 0) {
+      const extracted = extractFencedFiles(replyText);
+      const validEntries = Object.entries(extracted).filter(([rel]) => isAllowedFolderEditPath(rel));
+      for (const [rel, body] of validEntries) {
+        const content = body.endsWith("\n") ? body : `${body}\n`;
+        this.writeSafe(rec.boundary, rel, content);
+        updatedPaths.push(rel);
+      }
+      afterSnapshot = captureWorkspaceSourceSnapshot(rec.boundary);
+    }
+
+    if (updatedPaths.length === 0) {
       state.si.working = false;
       state.si.liveActivity = "";
       state.statusLine = "SI replied without file updates. Try describing the change more specifically.";
@@ -2568,39 +3507,9 @@ Keep every existing feature working, keep edits minimal and clean, and ensure th
       return;
     }
 
-    // Capture pre-edit contents for any modified files so History & rewind can restore cleanly.
-    const previousSnapshot: Record<string, string> = {};
-    for (const [rel] of validEntries) {
-      const checked = rec.boundary.checkPath(rel, { origin: "journey.folder.backup", rejectSymlinks: true });
-      if (checked.ok && existsSync(checked.resolvedPath)) {
-        try {
-          previousSnapshot[rel] = readFileSync(checked.resolvedPath, "utf8");
-        } catch {
-          // skip
-        }
-      }
-    }
-    if (Object.keys(previousSnapshot).length > 0 && !state.decisions.some((d) => d.files)) {
-      this.recordDecision(rec, {
-        actor: "system",
-        summary: `Saved original files before edit`,
-        detail: Object.keys(previousSnapshot).join(", "),
-        reversible: true,
-        filesOverride: previousSnapshot,
-      });
-    }
+    rec.activeFiles = afterSnapshot;
+    this.clearPendingToolApprovals(rec);
 
-    const updatedPaths: string[] = [];
-    const newFilesSnapshot: Record<string, string> = { ...rec.activeFiles };
-    for (const [rel, body] of validEntries) {
-      const content = body.endsWith("\n") ? body : `${body}\n`;
-      this.writeSafe(rec.boundary, rel, content);
-      newFilesSnapshot[rel] = content;
-      updatedPaths.push(rel);
-    }
-    rec.activeFiles = newFilesSnapshot;
-
-    // Restart folder preview server so backend & frontend edits are live immediately.
     const fresh = inspectProjectFolder(rec.appRoot);
     const preview = fresh.ok ? fresh.value.preview : null;
     if (state.source?.kind === "folder") {
@@ -2612,7 +3521,7 @@ Keep every existing feature working, keep edits minimal and clean, and ensure th
       state.si.liveActivity = "Reloading live preview…";
       this.emit(rec);
       try {
-        const booted = await this.spawnFolderDevServer(rec, preview.script);
+        const booted = await this.spawnScriptDevServer(rec, preview.script);
         if (!alive()) return;
         state.app = {
           ...state.app,
@@ -2635,25 +3544,25 @@ Keep every existing feature working, keep edits minimal and clean, and ensure th
     state.revision += 1;
     state.si.working = false;
     state.si.liveActivity = "";
-    state.statusLine = `Updated ${updatedPaths.join(", ")} in "${state.title}" (v${state.revision}) and reloaded live.`;
+    state.statusLine = `Updated ${updatedPaths.slice(0, 4).join(", ")} in "${state.title}" (v${state.revision}) and reloaded live.`;
     state.evidence.push({
       id: `ev-edit-${state.revision}`,
       check: `Folder edit applied (v${state.revision})`,
       verdict: "pass",
-      detail: `Updated ${updatedPaths.join(", ")} inside ${state.app.sandboxRootLabel}`,
+      detail: `Updated ${updatedPaths.slice(0, 6).join(", ")} inside ${state.app.sandboxRootLabel}`,
       at: now(),
     });
     this.recordDecision(rec, {
       actor: "human",
       summary: `Applied change: "${changeRequest}"`,
-      detail: `Updated ${updatedPaths.join(", ")} (produced by ${client.label})`,
+      detail: `Updated ${updatedPaths.slice(0, 6).join(", ")} (produced by ${client.label})`,
       reversible: true,
       filesOverride: { ...rec.activeFiles },
     });
     this.emit(rec);
   }
 
-  // ---- Prompt-built app build/edit turn -----------------------------------------------------------------
+  // ---- Stage 5: Real multi-file tool-driven Build + Playwright Verify & Revise --------------------------
 
   private async runBuildTurn(
     rec: JourneyRecord,
@@ -2671,23 +3580,36 @@ Keep every existing feature working, keep edits minimal and clean, and ensure th
       for (const step of state.plan) step.status = "done";
     }
     state.si.working = true;
-    state.si.liveActivity = isEdit ? "Applying your change…" : "Writing application files…";
-    state.statusLine = isEdit ? `Updating "${state.title}" with your change…` : `Building "${state.title}" in place…`;
+    state.si.liveActivity = isEdit ? "Applying your change…" : "Scaffolding multi-file project…";
+    state.statusLine = isEdit
+      ? `Updating "${state.title}" with your change…`
+      : `Building "${state.title}" as a real multi-file project…`;
     state.buildSteps = [
-      { id: "pkg", file: "package.json", label: "Prepare package.json", status: "written", at: now() },
-      { id: "srv", file: "server.mjs", label: "Write local server (server.mjs)", status: "writing", at: now() },
       {
-        id: "ui",
-        file: "public/index.html",
-        label: "Write app interface (public/index.html)",
+        id: "scaffold",
+        file: "package.json",
+        label: isEdit ? "Inspect existing project files" : "Scaffold project & install dependencies",
+        status: "writing",
+        at: now(),
+      },
+      { id: "boot", file: "preview", label: "Start local app server", status: "pending", at: now() },
+      {
+        id: "verify",
+        file: "verify",
+        label: "Verify desktop & mobile screenshots + interactions",
         status: "pending",
         at: now(),
       },
-      { id: "run", file: "health", label: "Start server & verify live response", status: "pending", at: now() },
     ];
     this.emit(rec);
 
-    const chosenDesign = state.candidates.find((c) => c.id === state.activeCandidateId);
+    const beforeSnapshot = isEdit ? captureWorkspaceSourceSnapshot(rec.boundary) : {};
+    const chosenDesign = state.candidates.find((c) => c.id === state.activeCandidateId) ?? state.candidates[0];
+    const designDirectionText = readCandidateHtmlFromDisk(rec.boundary, "design/direction.md").slice(0, 4000);
+    const chosenPreviewSnippet = chosenDesign?.previewPath
+      ? readCandidateHtmlFromDisk(rec.boundary, chosenDesign.previewPath).slice(0, 4000)
+      : (chosenDesign?.previewHtml ?? "").slice(0, 2000);
+
     const settledChoices = state.choices
       .filter((c) => c.resolvedChoice)
       .map((c) => `- ${c.prompt}: ${c.resolvedChoice}`)
@@ -2695,99 +3617,88 @@ Keep every existing feature working, keep edits minimal and clean, and ensure th
     const steerBlock =
       rec.pendingSteerNotes.length > 0 ? `\nAdditional instructions:\n- ${rec.pendingSteerNotes.join("\n- ")}` : "";
 
+    const designCarryoverBlock = chosenDesign
+      ? [
+          `CHOSEN DESIGN DIRECTION TO CARRY OVER DIRECTLY: "${chosenDesign.name}"`,
+          `- Tagline: ${chosenDesign.tagline}`,
+          `- Rationale: ${chosenDesign.rationale}`,
+          chosenDesign.designBrief ? `- Design brief & tokens: ${chosenDesign.designBrief}` : "",
+          chosenDesign.previewPath
+            ? `- Full design reference file on disk (read and faithfully carry over its exact palette, typography, spatial proportions, and craft): ${chosenDesign.previewPath}`
+            : "",
+          designDirectionText ? `\nExcerpt of design/direction.md:\n${designDirectionText}` : "",
+          chosenPreviewSnippet
+            ? `\nExcerpt of chosen design reference:\n\`\`\`html\n${chosenPreviewSnippet}\n\`\`\``
+            : "",
+        ]
+          .filter(Boolean)
+          .join("\n")
+      : "";
+
+    const stackBlock = state.stack
+      ? `CHOSEN STACK: ${state.stack.summary}
+- Framework: ${state.stack.framework}
+- Styling & components: ${state.stack.styling}
+- Domain libraries: ${state.stack.libraries.join(", ") || "as appropriate"}
+- Server kind: ${state.stack.serverKind}`
+      : "CHOSEN STACK: Vite + React + TypeScript + Tailwind CSS + clean shadcn/ui-style components + lucide-react + any domain libraries the app genuinely benefits from (such as three for 3D).";
+
     const buildPrompt = isEdit
-      ? `IMPORTANT: Do NOT call any tools or edit files yourself. Reply ONLY with the two fenced code blocks below.
-Update the running "${state.title}" application with this user change:
+      ? `Update the existing multi-file application "${state.title}" in the current working directory with this user request:
 "${changeRequest}"
 
-Keep all existing working features and apply the requested change cleanly.
-Output BOTH complete updated files in exactly two fenced blocks:
-\`\`\`js file=server.mjs
-...complete working Node server...
-\`\`\`
-\`\`\`html file=public/index.html
-...complete working responsive HTML/CSS/JS UI...
-\`\`\`
-Remember: server.mjs must use Node built-ins only (node:http, node:fs, node:path, node:url), listen on 127.0.0.1 port 0, print "READY http://127.0.0.1:<port>\\n" to stdout, serve GET /health -> 200 {"ok":true}, serve GET / -> public/index.html, and persist data to data.json.`
-      : `IMPORTANT: Do NOT call any tools or write files yourself. Reply ONLY with the two fenced code blocks below and nothing else.
-Build the complete, working local Node.js web application for "${state.title}".
+Use your file and shell tools strictly inside this app folder to apply the change cleanly, keep all existing features working, and verify the project builds without errors (\`npm run build\` or \`pnpm run build\` if a build script exists).
+Keep responsive layout clean at both 1280px desktop and 390px mobile with zero horizontal overflow.`
+      : `Build the complete, real, multi-file web application "${state.title}" directly inside the current working directory using your own file and shell tools.
+
 Goal: ${state.goalSummary}
-${chosenDesign ? `Chosen design direction: ${chosenDesign.name} — ${chosenDesign.tagline} (${chosenDesign.rationale})` : ""}
-${settledChoices ? `User choices:\n${settledChoices}` : ""}${steerBlock}
+User prompt: "${state.prompt}"
+${stackBlock}
+${settledChoices ? `\nUser choices:\n${settledChoices}` : ""}${steerBlock}
 
-\`\`\`js file=server.mjs
-// Requirements:
-// 1. Node built-ins ONLY (node:http, node:fs, node:path, node:url). Zero npm dependencies.
-// 2. Listen on port 0, host "127.0.0.1", and in listen callback call:
-//    process.stdout.write("READY http://127.0.0.1:" + port + "\\n");
-// 3. Handle SIGTERM/SIGINT cleanly: server.close(() => process.exit(0)).
-// 4. GET /health -> 200 JSON {"ok": true}
-// 5. GET / -> serve public/index.html (UTF-8, cache-control: no-store)
-// 6. Real domain-specific JSON REST API routes (GET/POST/PATCH/DELETE as appropriate) persisting to data.json in process.cwd() with realistic starter seed data tailored to "${state.title}".
-\`\`\`
+${designCarryoverBlock}
 
-\`\`\`html file=public/index.html
-<!doctype html>
-<!-- Requirements:
-  1. Complete, clean, responsive UI that works smoothly at both 1280px desktop and 390px mobile with zero horizontal overflow.
-  2. Respect URL query ?theme=dark or ?theme=light (and prefers-color-scheme) with high contrast in both light and dark modes.
-  3. Wire every button and form to the real server.mjs API routes so creating/updating items actually persists and updates the screen.
-  4. Keep it well-crafted, purposeful, and concise (~110-160 lines).
--->
-\`\`\``;
+REQUIREMENTS:
+1. Build a REAL multi-file project inside the current working directory (never cram the app into one tiny HTML file or force a CRUD server when it does not need one).
+   - For rich interactive/visual/2D+3D web apps, scaffold a real Vite + React + TypeScript + Tailwind CSS project with clean modular shadcn/ui-style primitives (\`src/components/ui/*\`), \`lucide-react\` icons, and domain libraries (e.g. \`three\` + \`@types/three\` directly in a dedicated React WebGL canvas component for rock-solid React 18/19 compatibility and zero peer-dep conflicts, plus modular 2D canvas/SVG plan editor, physics/weather/sun-angle engines, and interior fixture layers).
+   - Configure \`package.json\` with working \`"dev"\` (e.g. \`"vite --host 127.0.0.1"\`) and \`"build"\` (\`"vite build"\`) scripts.
+   - Install real dependencies inside this folder using \`pnpm install\` (preferred for speed) or \`npm install\`.
+2. Carry over the CHOSEN DESIGN itself: adopt the exact palette, CSS tokens, typography, surface hierarchy, and spatial composition from \`design/direction.md\` and \`${chosenDesign?.previewPath ?? "the chosen design"}\`.
+3. Every visible control, tool, toggle, slider, and view mode MUST actually work end-to-end with realistic starter data/scene loaded immediately on first paint (never an empty placeholder canvas or stub buttons).
+4. Make sure the app works smoothly at BOTH desktop (1280x800) and mobile (390x844) with ZERO horizontal overflow and crisp contrast.
+5. For any Three.js / WebGL canvas, create the renderer with \`preserveDrawingBuffer: true\` and \`antialias: true\` so real pixels capture cleanly, and handle resize via \`ResizeObserver\`.
+6. Run \`pnpm run build\` (or \`npm run build\`) to verify zero TypeScript or bundler errors before concluding this turn. Do NOT leave a long-running dev server running in the background — Visualizer starts and verifies the server in the next step.
+7. Stay strictly inside the current app folder.`;
 
-    let streamAccum = "";
     let lastEmit = Date.now();
-    let sawServer = false;
-    let sawHtml = false;
-
     const updateBuildStep = (id: string, patch: Partial<JourneyBuildStep>) => {
       state.buildSteps = state.buildSteps.map((s) => (s.id === id ? { ...s, ...patch, at: now() } : s));
     };
 
-    const runPrompt = async (activeClient: JourneyAcpClient, includeExistingFiles = false): Promise<string> => {
-      const promptToSend =
-        includeExistingFiles && isEdit && rec.activeFiles["server.mjs"] && rec.activeFiles["public/index.html"]
-          ? `${buildPrompt}\n\nCurrent server.mjs:\n\`\`\`js\n${rec.activeFiles["server.mjs"].slice(0, 6000)}\n\`\`\`\nCurrent public/index.html:\n\`\`\`html\n${rec.activeFiles["public/index.html"].slice(0, 8000)}\n\`\`\``
-          : buildPrompt;
-      return activeClient.prompt(promptToSend, {
+    const runPrompt = async (activeClient: JourneyAcpClient): Promise<string> =>
+      activeClient.prompt(buildPrompt, {
         onThought: () => {
-          state.si.liveActivity = "Drafting server and interface code…";
+          state.si.liveActivity = isEdit ? "Planning changes…" : "Architecting multi-file build…";
           if (Date.now() - lastEmit > 700) {
             lastEmit = Date.now();
             this.emit(rec);
           }
         },
-        onChunk: (chunk, total) => {
-          streamAccum += chunk;
-          if (!sawServer && /file=server\.mjs|createServer/.test(streamAccum)) {
-            sawServer = true;
-            state.statusLine = "Writing the local server (server.mjs)…";
-            state.si.liveActivity = `Writing server.mjs (${total} chars)…`;
+        onChunk: (_chunk, total) => {
+          if (Date.now() - lastEmit > 800) {
             lastEmit = Date.now();
+            state.si.liveActivity = `Building "${state.title}" (${total} chars streamed)…`;
             this.emit(rec);
-            return;
           }
-          if (!sawHtml && /file=public\/index\.html|<!doctype html/i.test(streamAccum)) {
-            sawHtml = true;
-            updateBuildStep("srv", { status: "written" });
-            updateBuildStep("ui", { status: "writing" });
-            state.statusLine = "Writing the interactive interface (public/index.html)…";
-            state.si.liveActivity = `Writing public/index.html (${total} chars)…`;
+        },
+        onToolCall: (ev) => {
+          this.trackToolEvent(rec, ev, true);
+          if (Date.now() - lastEmit > 500) {
             lastEmit = Date.now();
-            this.emit(rec);
-            return;
-          }
-          if (Date.now() - lastEmit > 700) {
-            lastEmit = Date.now();
-            state.si.liveActivity = sawHtml
-              ? `Writing public/index.html (${total} chars)…`
-              : `Writing application code (${total} chars)…`;
             this.emit(rec);
           }
         },
       });
-    };
 
     let activeClient = client;
     let buildText: string;
@@ -2796,7 +3707,7 @@ ${settledChoices ? `User choices:\n${settledChoices}` : ""}${steerBlock}
     } catch (firstBuildError) {
       if (!alive()) return;
       const firstMsg = firstBuildError instanceof Error ? firstBuildError.message : String(firstBuildError);
-      const canReconnect = /exited unexpectedly|not connected|did not respond to session\/prompt/i.test(firstMsg);
+      const canReconnect = /exited unexpectedly|not connected|became inactive/i.test(firstMsg);
       if (!canReconnect) {
         this.failJourney(rec, "building", `SI stopped while building the app: ${firstMsg}`);
         return;
@@ -2810,12 +3721,9 @@ ${settledChoices ? `User choices:\n${settledChoices}` : ""}${steerBlock}
         state.si.connected = false;
         activeClient = await this.ensureAcpClient(rec, token);
         if (!alive()) return;
-        streamAccum = "";
-        sawServer = false;
-        sawHtml = false;
         state.statusLine = `Building "${state.title}" in place…`;
         this.emit(rec);
-        buildText = await runPrompt(activeClient, true);
+        buildText = await runPrompt(activeClient);
       } catch (retryErr) {
         if (!alive()) return;
         const msg = retryErr instanceof Error ? retryErr.message : String(retryErr);
@@ -2826,104 +3734,315 @@ ${settledChoices ? `User choices:\n${settledChoices}` : ""}${steerBlock}
     if (!alive()) return;
 
     state.si.turnsCompleted += 1;
-    let extracted = extractFencedFiles(buildText);
-    let serverCode = extracted["server.mjs"] ?? (isEdit ? rec.activeFiles["server.mjs"] : undefined);
-    let htmlCode = extracted["public/index.html"] ?? (isEdit ? rec.activeFiles["public/index.html"] : undefined);
 
-    if (!serverCode || !htmlCode) {
-      this.failJourney(
-        rec,
-        "building",
-        "SI did not produce both server.mjs and public/index.html. Try again with a clearer prompt.",
-      );
-      return;
-    }
+    // Check whether the harness wrote a real multi-file project on disk, or returned fenced code blocks (mock/fallback).
+    let hasDiskProject = existsSync(join(rec.appRoot, "package.json")) || existsSync(join(rec.appRoot, "server.mjs"));
+    const diskChanged = isEdit
+      ? Object.entries(captureWorkspaceSourceSnapshot(rec.boundary)).some(([p, c]) => beforeSnapshot[p] !== c)
+      : hasDiskProject;
 
-    const pkgJson =
-      JSON.stringify(
-        {
-          name: state.slug || "visualizer-app",
-          version: `0.1.${state.revision}`,
-          private: true,
-          type: "module",
-          scripts: { start: "node server.mjs" },
-        },
-        null,
-        2,
-      ) + "\n";
-
-    const writeAndBoot = async (srv: string, html: string) => {
-      const srvContent = `${srv}\n`;
-      const htmlContent = `${html}\n`;
-      rec.activeFiles = {
-        "package.json": pkgJson,
-        "server.mjs": srvContent,
-        "public/index.html": htmlContent,
-      };
-      const pkgBytes = this.writeSafe(rec.boundary, "package.json", pkgJson);
-      const srvBytes = this.writeSafe(rec.boundary, "server.mjs", srvContent);
-      const htmlBytes = this.writeSafe(rec.boundary, "public/index.html", htmlContent);
-      updateBuildStep("pkg", { status: "written", bytes: pkgBytes });
-      updateBuildStep("srv", { status: "written", bytes: srvBytes });
-      updateBuildStep("ui", { status: "written", bytes: htmlBytes });
-      updateBuildStep("run", { status: "writing" });
-      state.statusLine = "Starting the local app server and checking health…";
-      state.si.liveActivity = "Starting server…";
-      this.emit(rec);
-      return this.spawnPromptServer(rec);
-    };
-
-    let bootResult: { url: string; port: number; healthy: boolean; htmlOk: boolean } | null = null;
-    try {
-      bootResult = await writeAndBoot(serverCode, htmlCode);
-    } catch (firstErr) {
-      if (!alive()) return;
-      const errMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
-      state.statusLine = "Server hit a startup error — asking SI to fix it…";
-      state.si.liveActivity = "Repairing startup error…";
-      this.emit(rec);
-      try {
-        const repairText = await activeClient.prompt(
-          `The server.mjs you wrote failed to start with this error:
-${errMsg}
-
-Do NOT use any tools. Return the corrected \`\`\`js file=server.mjs (and \`\`\`html file=public/index.html if needed). Remember: Node built-ins only, listen on 127.0.0.1 port 0, print "READY http://127.0.0.1:<port>\\n", serve GET /health -> 200 {"ok":true}.`,
-        );
-        if (!alive()) return;
-        state.si.turnsCompleted += 1;
-        extracted = extractFencedFiles(repairText);
-        if (extracted["server.mjs"]) serverCode = extracted["server.mjs"];
-        if (extracted["public/index.html"]) htmlCode = extracted["public/index.html"];
-        bootResult = await writeAndBoot(serverCode, htmlCode);
-      } catch (secondErr) {
-        if (!alive()) return;
-        const msg = secondErr instanceof Error ? secondErr.message : String(secondErr);
-        updateBuildStep("run", { status: "failed" });
-        this.failJourney(rec, "building", `Generated app could not start: ${msg}`);
-        return;
+    if (!hasDiskProject || (isEdit && !diskChanged)) {
+      const extracted = extractFencedFiles(buildText);
+      const entries = Object.entries(extracted).filter(([rel]) => isAllowedFolderEditPath(rel));
+      if (entries.length > 0) {
+        for (const [rel, body] of entries) {
+          this.writeSafe(rec.boundary, rel, body.endsWith("\n") ? body : `${body}\n`);
+        }
+        if (!existsSync(join(rec.appRoot, "package.json")) && existsSync(join(rec.appRoot, "server.mjs"))) {
+          const pkgJson =
+            JSON.stringify(
+              {
+                name: state.slug || "visualizer-app",
+                version: `0.1.${state.revision}`,
+                private: true,
+                type: "module",
+                scripts: { start: "node server.mjs" },
+              },
+              null,
+              2,
+            ) + "\n";
+          this.writeSafe(rec.boundary, "package.json", pkgJson);
+        }
+        hasDiskProject = true;
       }
     }
 
-    if (!alive() || !bootResult) return;
-
-    if (!bootResult.healthy || !bootResult.htmlOk) {
-      updateBuildStep("run", { status: "failed" });
+    if (!hasDiskProject) {
       this.failJourney(
         rec,
         "building",
-        `Generated server started at ${bootResult.url} but failed health/HTML verification.`,
+        "SI finished without creating a runnable project (no package.json or server.mjs found in the app folder).",
+        buildText.slice(0, 800),
       );
       return;
     }
 
-    updateBuildStep("run", { status: "verified" });
+    updateBuildStep("scaffold", { status: "written" });
+
+    // Boot server (with one automatic repair turn if startup fails).
+    const bootOrRepair = async (): Promise<{ url: string; port: number; healthy: boolean; htmlOk: boolean } | null> => {
+      updateBuildStep("boot", { status: "writing" });
+      state.statusLine = "Starting the local app server…";
+      state.si.liveActivity = "Starting app server…";
+      this.emit(rec);
+      try {
+        const res = await this.spawnAnyAppServer(rec);
+        if (!res) throw new Error("No dev/start script in package.json and no server.mjs found.");
+        return res;
+      } catch (firstErr) {
+        if (!alive()) return null;
+        const errMsg = firstErr instanceof Error ? firstErr.message : String(firstErr);
+        state.statusLine = "App hit a startup error — asking SI to fix it…";
+        state.si.liveActivity = "Repairing startup error…";
+        this.emit(rec);
+        try {
+          const repairText = await activeClient.prompt(
+            `The app in this folder failed to start with this error:
+${redactHostPaths(errMsg)}
+
+Use your tools inside this app folder to diagnose and fix the error (missing dependency, syntax error, invalid script, etc.), verify it builds cleanly, and reply when fixed. (If tools are unavailable, return corrected fenced code blocks with file=<path>.)`,
+            {
+              onToolCall: (ev) => this.trackToolEvent(rec, ev, true),
+            },
+          );
+          if (!alive()) return null;
+          state.si.turnsCompleted += 1;
+          const repairedFenced = extractFencedFiles(repairText);
+          for (const [rel, body] of Object.entries(repairedFenced)) {
+            if (isAllowedFolderEditPath(rel)) {
+              this.writeSafe(rec.boundary, rel, body.endsWith("\n") ? body : `${body}\n`);
+            }
+          }
+          const retryBoot = await this.spawnAnyAppServer(rec);
+          if (!retryBoot) throw new Error("Still no runnable dev/start script or server.mjs after repair.");
+          return retryBoot;
+        } catch (secondErr) {
+          if (!alive()) return null;
+          const msg = secondErr instanceof Error ? secondErr.message : String(secondErr);
+          updateBuildStep("boot", { status: "failed" });
+          this.failJourney(rec, "building", `Generated app could not start: ${msg}`, errMsg);
+          return null;
+        }
+      }
+    };
+
+    let bootResult = await bootOrRepair();
+    if (!alive() || !bootResult) return;
+    if (!bootResult.healthy || !bootResult.htmlOk) {
+      updateBuildStep("boot", { status: "failed" });
+      this.failJourney(rec, "building", `App started at ${bootResult.url} but failed HTTP/HTML verification.`);
+      return;
+    }
+    updateBuildStep("boot", { status: "verified" });
+
+    // ---- Requirement 4: Verify at desktop & mobile, check main interactions, and revise BEFORE showing Running ----
+    const verifier: JourneyAppVerifier | null = this.options.verifyApp
+      ? this.options.verifyApp
+      : this.options.skipBrowserVerify || Boolean(this.options.acpFactory)
+        ? null
+        : verifyRunningJourneyApp;
+
+    const maxPasses = Math.max(1, this.options.maxVerifyPasses ?? 3);
+    let finalVerify: JourneyVerificationResult | null = null;
+    let revisionPasses = 0;
+
+    if (verifier) {
+      const artPrefix = rec.artifactRoot === rec.appRoot ? "artifacts/" : "";
+      const verifyDir = join(rec.artifactRoot, `${artPrefix}verify`);
+      mkdirSync(verifyDir, { recursive: true });
+
+      for (let pass = 1; pass <= maxPasses; pass++) {
+        if (!alive()) return;
+        updateBuildStep("verify", {
+          status: "writing",
+          label:
+            pass === 1
+              ? "Capturing desktop (1280px) & mobile (390px) screenshots and checking interactions"
+              : `Re-verifying desktop & mobile after revision (pass ${pass})`,
+        });
+        state.statusLine =
+          pass === 1
+            ? `Running live browser checks on "${state.title}" (1280px & 390px)…`
+            : `Re-checking "${state.title}" after SI revision…`;
+        state.si.liveActivity = "Capturing screenshots & testing interactions…";
+        this.emit(rec);
+
+        const vRes = await verifier({
+          url: bootResult.url,
+          outDir: verifyDir,
+          revision: isEdit ? state.revision + 1 : state.revision,
+          passIndex: pass,
+        });
+        if (!alive()) return;
+        finalVerify = vRes;
+
+        const desktopRel = vRes.desktopScreenshotPath
+          ? `${artPrefix}verify/${vRes.desktopScreenshotPath.split(/[\\/]/).pop()}`
+          : undefined;
+        const mobileRel = vRes.mobileScreenshotPath
+          ? `${artPrefix}verify/${vRes.mobileScreenshotPath.split(/[\\/]/).pop()}`
+          : undefined;
+        if (desktopRel) {
+          const name = desktopRel.split("/").pop() ?? "verify-desktop.png";
+          rec.verificationArtifacts = [
+            ...rec.verificationArtifacts.filter((a) => a.name !== name),
+            { name, relPath: desktopRel, description: `Desktop 1280px verification screenshot (pass ${pass})` },
+          ];
+        }
+        if (mobileRel) {
+          const name = mobileRel.split("/").pop() ?? "verify-mobile.png";
+          rec.verificationArtifacts = [
+            ...rec.verificationArtifacts.filter((a) => a.name !== name),
+            { name, relPath: mobileRel, description: `Mobile 390px verification screenshot (pass ${pass})` },
+          ];
+        }
+
+        // Revise if issues were found OR on the initial build pass (so the harness inspects its own real screenshots and polishes!).
+        const shouldRevise = pass < maxPasses && (!vRes.passed || (!isEdit && pass === 1));
+        if (!shouldRevise) break;
+
+        revisionPasses += 1;
+        state.statusLine = vRes.passed
+          ? "Inspecting desktop & mobile screenshots to polish visual craft…"
+          : `Fixing ${vRes.issues.length} issue${vRes.issues.length === 1 ? "" : "s"} found in live verification…`;
+        state.si.liveActivity = "Revising app from screenshots & interaction checks…";
+        this.emit(rec);
+
+        const verifyBefore = captureWorkspaceSourceSnapshot(rec.boundary);
+        const images: JourneyPromptImage[] = [];
+        if (vRes.desktopPngBase64) images.push({ mimeType: "image/png", data: vRes.desktopPngBase64 });
+        if (vRes.mobilePngBase64) images.push({ mimeType: "image/png", data: vRes.mobilePngBase64 });
+
+        const interactionsReport = vRes.interactions
+          .map(
+            (i) =>
+              `- [${i.ok ? "OK" : "FAIL"}] ${i.kind} "${i.label}"${i.changed ? " (updated UI)" : " (no visible change)"}${i.error ? ` — ${i.error}` : ""}`,
+          )
+          .join("\n");
+
+        const revisionPrompt = `I just ran your built "${state.title}" app live in Chromium at desktop (1280x800) and mobile (390x844) and checked its main interactions.
+
+LIVE VERIFICATION REPORT (pass ${pass}):
+- Verdict: ${vRes.passed ? "PASS (no runtime/overflow blockers)" : "NEEDS FIXES"}
+- Desktop 1280px horizontal overflow: ${vRes.overflowDesktop}px
+- Mobile 390px horizontal overflow: ${vRes.overflowMobile}px
+- Canvas check: ${vRes.canvas.detail}
+- Console errors: ${vRes.consoleErrors.length}${vRes.consoleErrors.length > 0 ? ` (${vRes.consoleErrors.slice(0, 3).join(" | ")})` : ""}
+- Page errors: ${vRes.pageErrors.length}${vRes.pageErrors.length > 0 ? ` (${vRes.pageErrors.slice(0, 3).join(" | ")})` : ""}
+- Failed HTTP requests: ${vRes.failedRequests.length}${vRes.failedRequests.length > 0 ? ` (${vRes.failedRequests.slice(0, 3).join(" | ")})` : ""}
+- Issues: ${vRes.issues.length > 0 ? vRes.issues.join("; ") : "none"}
+- Main interactions exercised:
+${interactionsReport || "(none detected)"}
+${desktopRel ? `- Desktop screenshot file: ${desktopRel}` : ""}
+${mobileRel ? `- Mobile screenshot file: ${mobileRel}` : ""}
+
+${images.length > 0 && activeClient.supportsImages ? "Both the desktop (1280x800) and mobile (390x844) screenshots are attached to this message." : "Inspect the report and screenshot files carefully."}
+
+Please inspect the real rendered result critically:
+1. Fix EVERY runtime error, console error, blank canvas, layout overlap, horizontal overflow, or unresponsive control.
+2. Elevate visual polish so the app looks genuinely studio-grade at both 1280px and 390px (crisp 2D/3D viewport framing, clear legible labels, balanced spacing, faithful to "${chosenDesign?.name ?? "the chosen design"}").
+3. Use your tools inside this app folder to apply improvements, run the build check (\`pnpm run build\` or \`npm run build\`) to guarantee zero compile errors, and reply with a brief summary of what you improved. If everything is already spotless and passes with zero defects, say "NO_CHANGES_NEEDED".`;
+
+        try {
+          const revReply = await activeClient.prompt(
+            revisionPrompt,
+            {
+              onThought: () => {
+                state.si.liveActivity = "Inspecting screenshots & planning revision…";
+                if (Date.now() - lastEmit > 700) {
+                  lastEmit = Date.now();
+                  this.emit(rec);
+                }
+              },
+              onToolCall: (ev) => {
+                this.trackToolEvent(rec, ev, true);
+                if (Date.now() - lastEmit > 500) {
+                  lastEmit = Date.now();
+                  this.emit(rec);
+                }
+              },
+            },
+            images,
+          );
+          if (!alive()) return;
+          state.si.turnsCompleted += 1;
+
+          // If tools didn't edit disk, apply any fenced file updates returned.
+          const verifyAfter = captureWorkspaceSourceSnapshot(rec.boundary);
+          const editedOnDisk = Object.entries(verifyAfter).some(([p, c]) => verifyBefore[p] !== c);
+          if (!editedOnDisk) {
+            const fenced = extractFencedFiles(revReply);
+            for (const [rel, body] of Object.entries(fenced)) {
+              if (isAllowedFolderEditPath(rel)) {
+                this.writeSafe(rec.boundary, rel, body.endsWith("\n") ? body : `${body}\n`);
+              }
+            }
+          }
+
+          const finalAfter = captureWorkspaceSourceSnapshot(rec.boundary);
+          const anyChanged = Object.entries(finalAfter).some(([p, c]) => verifyBefore[p] !== c);
+          if (!anyChanged && vRes.passed) {
+            break;
+          }
+          if (anyChanged) {
+            const rebooted = await bootOrRepair();
+            if (!alive() || !rebooted) return;
+            bootResult = rebooted;
+          }
+        } catch (revErr) {
+          if (!alive()) return;
+          if (!vRes.passed) {
+            const msg = revErr instanceof Error ? revErr.message : String(revErr);
+            this.failJourney(rec, "building", `Verification failed and revision could not finish: ${msg}`);
+            return;
+          }
+          // Initial verification already passed cleanly; keep the working build.
+          break;
+        }
+      }
+
+      if (finalVerify) {
+        const desktopName = finalVerify.desktopScreenshotPath?.split(/[\\/]/).pop();
+        const mobileName = finalVerify.mobileScreenshotPath?.split(/[\\/]/).pop();
+        state.verification = {
+          passed: finalVerify.passed,
+          ...(desktopName ? { desktopScreenshot: desktopName } : {}),
+          ...(mobileName ? { mobileScreenshot: mobileName } : {}),
+          interactionsChecked: finalVerify.interactions.length,
+          interactionsPassed: finalVerify.interactions.filter((i) => i.ok).length,
+          consoleErrors: finalVerify.consoleErrors.length,
+          pageErrors: finalVerify.pageErrors.length,
+          overflowDesktop: finalVerify.overflowDesktop,
+          overflowMobile: finalVerify.overflowMobile,
+          revisionPasses,
+          summary: finalVerify.summary,
+          ...(finalVerify.issues.length > 0 ? { issues: finalVerify.issues } : {}),
+        };
+        if (!finalVerify.passed) {
+          updateBuildStep("verify", { status: "failed" });
+          this.failJourney(
+            rec,
+            "building",
+            `Live verification still reported issues after revision: ${finalVerify.issues.join("; ")}`,
+            finalVerify.summary,
+          );
+          return;
+        }
+        updateBuildStep("verify", { status: "verified" });
+      }
+    } else {
+      updateBuildStep("verify", { status: "verified", label: "Verified live HTTP & HTML response" });
+    }
+
+    rec.activeFiles = captureWorkspaceSourceSnapshot(rec.boundary);
+    this.clearPendingToolApprovals(rec);
     state.stage = "running";
     state.revision += isEdit ? 1 : 0;
     state.si.working = false;
     state.si.liveActivity = "";
     state.statusLine = isEdit
-      ? `Updated "${state.title}" (v${state.revision}) and reloaded live.`
-      : `"${state.title}" is running locally.`;
+      ? `Updated "${state.title}" (v${state.revision}) and verified live.`
+      : `"${state.title}" is verified and running locally.`;
     state.app = {
       ...state.app,
       status: "running",
@@ -2934,16 +4053,16 @@ Do NOT use any tools. Return the corrected \`\`\`js file=server.mjs (and \`\`\`h
       error: undefined,
     };
     state.evidence.push({
-      id: `ev-health-${state.revision}`,
-      check: `Live server check (v${state.revision})`,
+      id: `ev-verify-${state.revision}`,
+      check: finalVerify ? `Live browser verification (v${state.revision})` : `Live server check (v${state.revision})`,
       verdict: "pass",
-      detail: `${bootResult.url}/health returned 200 OK and / served live HTML`,
+      detail: finalVerify ? finalVerify.summary : `${bootResult.url} returned 200 OK and served live HTML`,
       at: now(),
     });
     this.recordDecision(rec, {
       actor: isEdit ? "human" : "agent",
-      summary: isEdit ? `Applied change: "${changeRequest}"` : `Built and started "${state.title}"`,
-      detail: `Running at ${bootResult.url} (produced by ${activeClient.label})`,
+      summary: isEdit ? `Applied change: "${changeRequest}"` : `Built, verified, and started "${state.title}"`,
+      detail: `Running at ${bootResult.url} (${Object.keys(rec.activeFiles).length} source files, produced by ${activeClient.label})`,
       reversible: true,
       captureFiles: true,
     });
@@ -2989,11 +4108,12 @@ Do NOT use any tools. Return the corrected \`\`\`js file=server.mjs (and \`\`\`h
     if (rec.state.stage === "running" && !rec.state.si.working && rec.state.source?.kind !== "folder") {
       const token = rec.runToken;
       const client = await this.ensureAcpClient(rec, token);
+      const refHint = candidate.previewPath ? ` carrying over ${candidate.previewPath}` : "";
       await this.runBuildTurn(
         rec,
         client,
         token,
-        `Switch the visual design and layout of public/index.html to match "${candidate.name}": ${candidate.tagline}. ${candidate.rationale}`,
+        `Switch the visual design and styling to match "${candidate.name}"${refHint}: ${candidate.tagline}. ${candidate.designBrief ?? candidate.rationale}`,
       );
       return rec.state;
     }
@@ -3038,7 +4158,7 @@ Do NOT use any tools. Return the corrected \`\`\`js file=server.mjs (and \`\`\`h
         rec.state.statusLine = `Noted your adjustment: "${edit}"`;
         this.recordDecision(rec, {
           actor: "human",
-          summary: `Added steering note`,
+          summary: "Added steering note",
           detail: edit,
           reversible: true,
         });
@@ -3056,7 +4176,7 @@ Do NOT use any tools. Return the corrected \`\`\`js file=server.mjs (and \`\`\`h
     if (!target || !target.files) throw new Error(`No restorable file snapshot on ${decisionId}.`);
 
     for (const [relPath, content] of Object.entries(target.files)) {
-      if (rec.state.source?.kind === "folder" && !isAllowedFolderEditPath(relPath)) continue;
+      if (!isAllowedFolderEditPath(relPath)) continue;
       this.writeSafe(rec.boundary, relPath, content);
       rec.activeFiles[relPath] = content;
     }
@@ -3064,21 +4184,8 @@ Do NOT use any tools. Return the corrected \`\`\`js file=server.mjs (and \`\`\`h
       rec.state.activeCandidateId = target.activeCandidateId;
     }
 
-    if (rec.state.source?.kind === "folder") {
-      const script = rec.state.source.previewScript;
-      if (script) {
-        const booted = await this.spawnFolderDevServer(rec, script);
-        rec.state.app = {
-          ...rec.state.app,
-          status: "running",
-          url: booted.url,
-          port: booted.port,
-          health: booted.htmlOk ? "healthy" : "unhealthy",
-          lastUpdatedAt: new Date().toISOString(),
-        };
-      }
-    } else {
-      const booted = await this.spawnPromptServer(rec);
+    const booted = await this.spawnAnyAppServer(rec);
+    if (booted) {
       rec.state.app = {
         ...rec.state.app,
         status: "running",
@@ -3138,12 +4245,20 @@ Do NOT use any tools. Return the corrected \`\`\`js file=server.mjs (and \`\`\`h
     req.status = allow ? "approved" : "declined";
     req.decidedAt = new Date().toISOString();
     rec.state.revision += 1;
-    if (allow) {
+
+    const toolResolver = rec.pendingToolApprovals.get(approvalId);
+    if (toolResolver) {
+      toolResolver(allow);
+      rec.state.statusLine = allow
+        ? `Allowed: ${req.title}. Continuing…`
+        : `Declined: ${req.title}. SI stays confined to the app sandbox.`;
+    } else if (allow) {
       rec.state.finished = true;
       rec.state.statusLine = `Finished "${rec.state.title}" — export approved and artifacts saved.`;
     } else {
       rec.state.statusLine = "Export declined — your app stays running locally.";
     }
+
     this.recordDecision(rec, {
       actor: "human",
       summary: `${allow ? "Approved" : "Declined"}: ${req.title}`,
@@ -3210,6 +4325,10 @@ Do NOT use any tools. Return the corrected \`\`\`js file=server.mjs (and \`\`\`h
     rec.runToken += 1;
     rec.beatWake?.();
     rec.beatWake = null;
+    for (const resolveConsent of rec.pendingToolApprovals.values()) {
+      resolveConsent(false);
+    }
+    rec.pendingToolApprovals.clear();
     await this.stopRecordApp(rec);
     await rec.acp?.stop();
     rec.acp = null;

@@ -149,10 +149,10 @@ export function toggleLens(lens: ViewLens): ViewLens {
   return lens === "solid" ? "skeletal" : "solid";
 }
 
-export const JOURNEY_PATH_IDS = ["start", "understanding", "shaping", "building", "running"] as const;
+export const JOURNEY_PATH_IDS = ["start", "understanding", "shaping", "designing", "building", "running"] as const;
 export type JourneyPathStepId = (typeof JOURNEY_PATH_IDS)[number];
 
-export type JourneyStage = "idle" | "understanding" | "shaping" | "building" | "running" | "failed";
+export type JourneyStage = "idle" | "understanding" | "shaping" | "designing" | "building" | "running" | "failed";
 
 export type JourneyPathStep = {
   id: JourneyPathStepId;
@@ -192,6 +192,35 @@ export type JourneyCandidateDesign = {
   accentGem: string;
   layoutStyle: string;
   previewHtml: string;
+  /** Sandbox-relative path to the full-fidelity design reference HTML file (if written to disk). */
+  previewPath?: string;
+  /** Concrete visual design brief (palette, typography, tokens, layout structure) carried into Building. */
+  designBrief?: string;
+  /** Sandbox-relative design files created during the Design stage. */
+  designFiles?: string[];
+};
+
+export type JourneyStackPlan = {
+  summary: string;
+  framework: string;
+  styling: string;
+  libraries: string[];
+  serverKind: "vite" | "node" | "fullstack" | "static";
+};
+
+export type JourneyVerificationSummary = {
+  passed: boolean;
+  desktopScreenshot?: string;
+  mobileScreenshot?: string;
+  interactionsChecked: number;
+  interactionsPassed: number;
+  consoleErrors: number;
+  pageErrors: number;
+  overflowDesktop: number;
+  overflowMobile: number;
+  revisionPasses: number;
+  summary: string;
+  issues?: string[];
 };
 
 export type JourneyFlowNode = {
@@ -257,11 +286,12 @@ export type JourneyApprovalRequest = {
   status: "pending" | "approved" | "declined";
   createdAt: string;
   decidedAt?: string;
+  toolCallId?: string;
 };
 
 export type JourneyArtifactInfo = {
   name: string;
-  kind: "code" | "diagram" | "graph" | "log" | "handoff";
+  kind: "code" | "diagram" | "graph" | "log" | "handoff" | "design" | "screenshot";
   path: string;
   bytes: number;
   description: string;
@@ -313,14 +343,17 @@ export type JourneyState = {
   title: string;
   slug: string;
   goalSummary: string;
+  stack?: JourneyStackPlan;
   plan: JourneyPlanStep[];
   architecture: ArchifyLiteSpec | null;
   flowNodes: JourneyFlowNode[];
   flowEdges: JourneyFlowEdge[];
   candidates: JourneyCandidateDesign[];
   activeCandidateId: string;
+  designSkillsUsed?: string[];
   choices: JourneyChoice[];
   buildSteps: JourneyBuildStep[];
+  verification?: JourneyVerificationSummary;
   decisions: JourneyDecisionRecord[];
   evidence: JourneyEvidenceRow[];
   approvals: JourneyApprovalRequest[];
@@ -336,12 +369,14 @@ export type JourneyState = {
   };
   finished: boolean;
   error?: string;
+  failureArtifact?: string;
 };
 
 const PATH_LABELS: Record<JourneyPathStepId, string> = {
   start: "Start",
   understanding: "Understanding",
   shaping: "Shaping",
+  designing: "Design",
   building: "Building",
   running: "Running",
 };
@@ -422,13 +457,13 @@ export function computeAvailableJourneyActions(journey: JourneyState | null): Jo
   }
 
   if (journey.stage === "shaping") {
-    if ((journey.architecture || journey.candidates.length > 0) && !journey.si.working) {
+    if (journey.architecture && !journey.si.working) {
       const folderSource = journey.source?.kind === "folder" ? journey.source : null;
       const label = folderSource
         ? folderSource.previewScript
           ? "Start live preview"
           : "Open live workspace"
-        : "Build this app";
+        : "Design this app";
       actions.push({
         action: "advance",
         label,
@@ -437,14 +472,7 @@ export function computeAvailableJourneyActions(journey: JourneyState | null): Jo
           ? folderSource.previewScript
             ? `Start the folder's ${folderSource.previewCommand ?? folderSource.previewScript} server and watch it live.`
             : "Open the project in the live running workspace."
-          : "Build the working app from the shaped architecture and selected design.",
-      });
-    }
-    if (journey.candidates.length > 1) {
-      actions.push({
-        action: "select_candidate",
-        label: "Pick a candidate design",
-        params: { candidateId: journey.candidates.map((c) => c.id).join("|") },
+          : "Open the Design stage to craft visual directions and design references.",
       });
     }
     if (openChoice) {
@@ -456,7 +484,32 @@ export function computeAvailableJourneyActions(journey: JourneyState | null): Jo
     }
     actions.push({
       action: "change",
-      label: "Adjust the design or architecture",
+      label: "Adjust the architecture",
+      params: { text: "string" },
+    });
+    actions.push({ action: "stop", label: "Stop" });
+    return actions;
+  }
+
+  if (journey.stage === "designing") {
+    if (journey.candidates.length > 0 && !journey.si.working) {
+      actions.push({
+        action: "advance",
+        label: "Build this design",
+        primary: true,
+        detail: "Build the multi-file app carrying over the selected design reference and tokens.",
+      });
+    }
+    if (journey.candidates.length > 1) {
+      actions.push({
+        action: "select_candidate",
+        label: "Pick a design direction",
+        params: { candidateId: journey.candidates.map((c) => c.id).join("|") },
+      });
+    }
+    actions.push({
+      action: "change",
+      label: "Refine the visual design",
       params: { text: "string" },
     });
     actions.push({ action: "stop", label: "Stop" });
@@ -464,6 +517,20 @@ export function computeAvailableJourneyActions(journey: JourneyState | null): Jo
   }
 
   if (journey.stage === "building") {
+    const pendingToolApproval = journey.approvals.find((a) => a.status === "pending");
+    if (pendingToolApproval) {
+      actions.push({
+        action: "approve",
+        label: `Allow: ${pendingToolApproval.title}`,
+        primary: true,
+        params: { approvalId: pendingToolApproval.id },
+      });
+      actions.push({
+        action: "decline",
+        label: "Decline",
+        params: { approvalId: pendingToolApproval.id },
+      });
+    }
     actions.push({ action: "stop", label: "Stop build" });
     return actions;
   }
@@ -858,6 +925,32 @@ export function buildJourneyA2UiSurface(journey: JourneyState): Surface | null {
         });
       }
     }
+    if (journey.architecture && !journey.si.working) {
+      const folderSource = journey.source?.kind === "folder" ? journey.source : null;
+      const label = folderSource
+        ? folderSource.previewScript
+          ? "Start live preview"
+          : "Open live workspace"
+        : "Design this app";
+      bodyChildren.push("design_btn");
+      nodes.push({
+        id: "design_btn",
+        component: "Button",
+        props: {
+          id: "design_btn",
+          label,
+          variant: "primary",
+          action: { event: { name: "journey.advance", context: { to: folderSource ? "building" : "designing" } } },
+        },
+      });
+    }
+  } else if (journey.stage === "designing") {
+    bodyChildren.push("design_caption");
+    nodes.push({
+      id: "design_caption",
+      component: "Text",
+      props: { id: "design_caption", text: { path: "/journey/statusLine" }, variant: "caption" },
+    });
     if (journey.candidates.length > 1) {
       bodyChildren.push("candidate_select");
       nodes.push({
@@ -878,20 +971,14 @@ export function buildJourneyA2UiSurface(journey: JourneyState): Surface | null {
         },
       });
     }
-    if ((journey.architecture || journey.candidates.length > 0) && !journey.si.working) {
-      const folderSource = journey.source?.kind === "folder" ? journey.source : null;
-      const label = folderSource
-        ? folderSource.previewScript
-          ? "Start live preview"
-          : "Open live workspace"
-        : "Build this app";
+    if (journey.candidates.length > 0 && !journey.si.working) {
       bodyChildren.push("build_btn");
       nodes.push({
         id: "build_btn",
         component: "Button",
         props: {
           id: "build_btn",
-          label,
+          label: "Build this design",
           variant: "primary",
           action: { event: { name: "journey.advance", context: { to: "building" } } },
         },
@@ -904,7 +991,22 @@ export function buildJourneyA2UiSurface(journey: JourneyState): Surface | null {
       component: "Text",
       props: { id: "build_caption", text: { path: "/journey/statusLine" }, variant: "caption" },
     });
-    for (const step of journey.buildSteps) {
+    const pendingToolApproval = journey.approvals.find((a) => a.status === "pending");
+    if (pendingToolApproval) {
+      bodyChildren.push("tool_approval_card");
+      nodes.push({
+        id: "tool_approval_card",
+        component: "Approval",
+        props: {
+          id: "tool_approval_card",
+          requestId: pendingToolApproval.id,
+          kind: "command",
+          title: pendingToolApproval.title,
+          detail: pendingToolApproval.detail,
+        },
+      });
+    }
+    for (const step of journey.buildSteps.slice(-16)) {
       const nodeId = `build_${step.id}`;
       bodyChildren.push(nodeId);
       nodes.push({

@@ -447,8 +447,10 @@ export {
   type JourneyPlanStep,
   type JourneySiStatus,
   type JourneySource,
+  type JourneyStackPlan,
   type JourneyStage,
   type JourneyState,
+  type JourneyVerificationSummary,
   type ViewLens,
 } from "./dimensions";
 export {

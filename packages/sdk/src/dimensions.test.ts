@@ -165,7 +165,7 @@ function sampleJourney(stage: JourneyState["stage"]): JourneyState {
 
 describe("dimensions & five-stage journey kernel", () => {
   it("builds valid A2UI surfaces and at most one primary action for every stage", () => {
-    for (const stage of ["understanding", "shaping", "building", "running", "failed"] as const) {
+    for (const stage of ["understanding", "shaping", "designing", "building", "running", "failed"] as const) {
       const journey = sampleJourney(stage);
       const primaries = journey.availableActions.filter((a) => a.primary);
       expect(primaries.length).toBeLessThanOrEqual(1);
@@ -176,12 +176,13 @@ describe("dimensions & five-stage journey kernel", () => {
     }
   });
 
-  it("marks exactly one current step on the 5-stage path", () => {
-    const path = buildJourneyPath("shaping");
+  it("marks exactly one current step on the 6-stage path including Design", () => {
+    const path = buildJourneyPath("designing");
     expect(path.map((s) => `${s.id}:${s.status}`)).toEqual([
       "start:done",
       "understanding:done",
-      "shaping:current",
+      "shaping:done",
+      "designing:current",
       "building:upcoming",
       "running:upcoming",
     ]);
