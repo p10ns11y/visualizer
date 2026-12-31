@@ -1,6 +1,6 @@
 # Visualizer
 
-![Twelve axe heads in a line in deep space, one arrow of light through every eye](docs/assets/tagline-hero.jpg)
+![Odysseus on a starship-ship looses an arrow through twelve floating axe heads toward a black hole; an astronaut watches, Penelope weaves starlight with Argos at her feet.](docs/assets/tagline-hero.jpg)
 
 In interstellar vastness, with Odyssean grit, it finishes the task swiftly and with agility, like the arrow that strikes precisely through every axe's eye.
 
