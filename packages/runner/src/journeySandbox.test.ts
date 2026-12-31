@@ -1,9 +1,10 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vite-plus/test";
 import {
   defaultAllowedPaths,
+  defaultPlaywrightBrowserCacheRoots,
   discoverLocalDesignSkills,
   evaluateJourneyToolPermission,
   persistJourneyFailure,
@@ -400,5 +401,98 @@ describe("journeySandbox — tool confinement, design skills, and failure persis
         { readOnlySkillRoots: [] },
       ).decision,
     ).toBe("consent");
+  });
+
+  it("allows read and execute inside the Playwright browser cache while requiring consent for writes, traversal, or symlink escapes", () => {
+    const appDir = mkdtempSync(join(tmpdir(), "vis-sb-pw-app-"));
+    const fakeCacheRoot = mkdtempSync(join(tmpdir(), "vis-sb-pw-cache-"));
+    const outsideDir = mkdtempSync(join(tmpdir(), "vis-sb-pw-out-"));
+    dirs.push(appDir, fakeCacheRoot, outsideDir);
+
+    const browserBin = join(fakeCacheRoot, "chromium-1259", "chrome-linux64", "chrome");
+    mkdirSync(join(fakeCacheRoot, "chromium-1259", "chrome-linux64"), { recursive: true });
+    writeFileSync(browserBin, "#!/bin/sh\n", "utf8");
+    writeFileSync(join(outsideDir, "secret.txt"), "top-secret", "utf8");
+    symlinkSync(join(outsideDir, "secret.txt"), join(fakeCacheRoot, "escape-link"));
+
+    const homeCacheRoot = join(homedir(), ".cache", "ms-playwright");
+    expect(defaultPlaywrightBrowserCacheRoots({ HOME: "/home/alice" })).toContain("/home/alice/.cache/ms-playwright");
+
+    const boundary = createSandboxBoundary(appDir, { origin: "test.playwright-cache" });
+    const cacheOpts = { readOnlySkillRoots: [], playwrightCacheRoots: [homeCacheRoot, fakeCacheRoot] };
+
+    // Probing ~/.cache/ms-playwright and running Playwright with cached Chromium are allowed
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "execute",
+          title: "bash",
+          rawInput: {
+            command: "find ~/.cache/ms-playwright -maxdepth 4 -type f -executable 2>/dev/null",
+            workdir: appDir,
+          },
+        },
+        boundary,
+        cacheOpts,
+      ).decision,
+    ).toBe("allow");
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "execute",
+          title: "bash",
+          rawInput: {
+            command: `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=${browserBin} npx playwright test --project=chromium`,
+            workdir: appDir,
+          },
+        },
+        boundary,
+        cacheOpts,
+      ).decision,
+    ).toBe("allow");
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "execute",
+          title: "bash",
+          rawInput: {
+            command: "ls $HOME/.cache/ms-playwright",
+            workdir: appDir,
+          },
+        },
+        boundary,
+        cacheOpts,
+      ).decision,
+    ).toBe("allow");
+
+    expect(
+      evaluateJourneyToolPermission(
+        {
+          kind: "read",
+          title: "read",
+          rawInput: { filePath: "~/.cache/ms-playwright/chromium-1259/chrome-linux64/chrome" },
+        },
+        boundary,
+        cacheOpts,
+      ).decision,
+    ).toBe("allow");
+
+    // Writes, deletes, traversal, symlink escapes, and other home paths still require consent
+    const consentCases = [
+      { kind: "edit", title: "write", rawInput: { filePath: join(fakeCacheRoot, "bad.txt") } },
+      { kind: "read", title: "read", rawInput: { filePath: join(fakeCacheRoot, "escape-link") } },
+      { kind: "read", title: "read", rawInput: { filePath: "~/.cache/ms-playwright/../../.ssh/id_rsa" } },
+      { kind: "execute", title: "bash", rawInput: { command: "rm -rf ~/.cache/ms-playwright", workdir: appDir } },
+      { kind: "execute", title: "bash", rawInput: { command: "find ~/.cache/ms-playwright -delete", workdir: appDir } },
+      { kind: "execute", title: "bash", rawInput: { command: `echo bad > ${join(fakeCacheRoot, "bad.txt")}`, workdir: appDir } },
+      { kind: "execute", title: "bash", rawInput: { command: "ls ~/.cache/other-tool", workdir: appDir } },
+      { kind: "execute", title: "bash", rawInput: { command: "cat ~/.cache/ms-playwright/../../etc/passwd", workdir: appDir } },
+    ];
+
+    for (const tc of consentCases) {
+      expect(evaluateJourneyToolPermission(tc, boundary, cacheOpts).decision, JSON.stringify(tc)).toBe("consent");
+    }
   });
 });

@@ -40,6 +40,8 @@ export type JourneyPermissionPolicyOptions = {
   readOnlySkillRoots?: readonly string[];
   /** Operator-configured additional allowed directories (e.g. via VISUALIZER_ALLOWED_PATHS). */
   allowedPaths?: readonly string[];
+  /** Read/execute-only Playwright browser cache roots (e.g. ~/.cache/ms-playwright). */
+  playwrightCacheRoots?: readonly string[];
 };
 
 const READ_ONLY_KINDS = new Set(["read", "search", "think", "list", "glob", "grep"]);
@@ -111,7 +113,68 @@ function isSafeSystemBrowserPath(targetPath: string): boolean {
 function isBrowserPathWriteSegment(seg: string, browserPath: string): boolean {
   const escaped = browserPath.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   if (new RegExp(`>\\s*["']?${escaped}(?:["'\\s;&|]|$)`).test(seg)) return true;
-  if (new RegExp(`\\b(?:rm|mv|cp|truncate|tee|dd|install|ln)\\b[^\\n]*${escaped}`).test(seg)) return true;
+  if (new RegExp(`\\b(?:rm|mv|cp|touch|mkdir|rmdir|truncate|tee|dd|install|ln|chmod|chown)\\b[^\\n]*${escaped}`).test(seg))
+    return true;
+  if (new RegExp(`\\bfind\\b[^\\n]*${escaped}[^\\n]*\\s-(?:delete|exec|execdir|ok|okdir)\\b`).test(seg)) return true;
+  return false;
+}
+
+export function defaultPlaywrightBrowserCacheRoots(env: NodeJS.ProcessEnv = process.env): string[] {
+  const home = env.HOME || env.USERPROFILE || homedir();
+  const candidates = [
+    join(home, ".cache", "ms-playwright"),
+    join(home, "Library", "Caches", "ms-playwright"),
+    join(home, "AppData", "Local", "ms-playwright"),
+  ];
+  const xdgCache = env.XDG_CACHE_HOME?.trim();
+  if (
+    xdgCache &&
+    isAbsolute(xdgCache) &&
+    !xdgCache.split(/[\\/]/).includes("..") &&
+    parsePath(resolve(xdgCache)).root !== resolve(xdgCache) &&
+    !SENSITIVE_PATH_PATTERN.test(resolve(xdgCache))
+  ) {
+    candidates.push(join(resolve(xdgCache), "ms-playwright"));
+  }
+  return [...new Set(candidates.map((dir) => resolve(dir)))];
+}
+
+function expandHomeCandidatePath(targetPath: string, env: NodeJS.ProcessEnv = process.env): string | null {
+  if (!targetPath || targetPath.split(/[\\/]/).includes("..")) return null;
+  const home = env.HOME || env.USERPROFILE || homedir();
+  let expanded = targetPath;
+  if (targetPath === "~") {
+    expanded = home;
+  } else if (targetPath.startsWith("~/")) {
+    expanded = join(home, targetPath.slice(2));
+  } else if (targetPath.startsWith("$HOME/")) {
+    expanded = join(home, targetPath.slice(6));
+  } else if (targetPath.startsWith("${HOME}/")) {
+    expanded = join(home, targetPath.slice(8));
+  }
+  if (expanded.includes("$") || !isAbsolute(expanded)) return null;
+  if (SENSITIVE_PATH_PATTERN.test(expanded)) return null;
+  return resolve(expanded);
+}
+
+function isWithinPlaywrightBrowserCache(
+  targetPath: string,
+  cacheRoots: readonly string[],
+  env: NodeJS.ProcessEnv = process.env,
+): boolean {
+  if (cacheRoots.length === 0) return false;
+  const expanded = expandHomeCandidatePath(targetPath, env);
+  if (!expanded) return false;
+  for (const root of cacheRoots) {
+    try {
+      const cacheBoundary = createSandboxBoundary(root, { origin: "journey.playwright.cache" });
+      if (cacheBoundary.checkPath(expanded, { origin: "journey.playwright.cache" }).ok) {
+        return true;
+      }
+    } catch {
+      // skip invalid root
+    }
+  }
   return false;
 }
 
@@ -357,6 +420,7 @@ function inspectShellCommand(
   workdir: string | undefined,
   boundary: SandboxBoundary,
   allowedPaths: readonly string[] = [],
+  playwrightCacheRoots: readonly string[] = [],
 ): { ok: true } | { ok: false; scope: "outside" | "sandbox"; reason: string } {
   let currentDir = boundary.root;
   if (workdir) {
@@ -426,6 +490,9 @@ function inspectShellCommand(
         candidate.includes("$HOME") ||
         candidate.includes("${HOME}")
       ) {
+        if (isWithinPlaywrightBrowserCache(candidate, playwrightCacheRoots) && !isBrowserPathWriteSegment(seg, candidate)) {
+          continue;
+        }
         return {
           ok: false,
           scope: "outside",
@@ -453,6 +520,9 @@ function inspectShellCommand(
       if (HOST_ABS_PATH_PREFIX.test(candidate) || /^[A-Za-z]:[\\/]/.test(candidate)) {
         if (safeSystemPaths.has(candidate)) continue;
         if (isSafeSystemBrowserPath(candidate) && !isBrowserPathWriteSegment(seg, candidate)) continue;
+        if (isWithinPlaywrightBrowserCache(candidate, playwrightCacheRoots) && !isBrowserPathWriteSegment(seg, candidate)) {
+          continue;
+        }
         // Allow harmless absolute paths inside the app sandbox or operator pre-allowed paths.
         const checked = boundary.checkPath(candidate, { origin: "journey.acp.bash.arg", rejectSymlinks: true });
         if (!checked.ok && !isWithinAllowedPaths(candidate, allowedPaths)) {
@@ -486,6 +556,7 @@ export function evaluateJourneyToolPermission(
   const raw = toolCall.rawInput ?? {};
   const skillRoots = options.readOnlySkillRoots ?? defaultReadOnlySkillRoots();
   const allowedPaths = options.allowedPaths ?? defaultAllowedPaths();
+  const playwrightCacheRoots = options.playwrightCacheRoots ?? defaultPlaywrightBrowserCacheRoots();
 
   if (NON_FS_SAFE_TOOLS.has(titleLower) || kind === "think") {
     return { decision: "allow", reason: `Safe non-destructive tool (${title || kind})` };
@@ -507,7 +578,7 @@ export function evaluateJourneyToolPermission(
         command: title || "shell",
       };
     }
-    const inspected = inspectShellCommand(command, workdir, boundary, allowedPaths);
+    const inspected = inspectShellCommand(command, workdir, boundary, allowedPaths, playwrightCacheRoots);
     if (inspected.ok) {
       return { decision: "allow", reason: "Shell command confined to app sandbox" };
     }
@@ -580,6 +651,9 @@ export function evaluateJourneyToolPermission(
       continue;
     }
     if (isReadOnly && !isMutating && isSafeSystemBrowserPath(p)) {
+      continue;
+    }
+    if (isReadOnly && !isMutating && isWithinPlaywrightBrowserCache(p, playwrightCacheRoots)) {
       continue;
     }
     return {
