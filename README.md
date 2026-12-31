@@ -1,6 +1,6 @@
 # Visualizer
 
-![Twelve axe heads in a line in deep space, one arrow of light through every eye](docs/assets/tagline-hero.jpg)
+![Odysseus draws the bow from a bronze ship with an astronaut beside him; the arrow enters a black hole and threads the eyes of twelve bronze axes along a curved path that loops through the interior, then leaves as a golden trail to a treasure chest; Penelope weaves at a loom showing the cosmos, with Argos asleep and ghostly figures behind.](docs/assets/tagline-hero.jpg)
 
 In interstellar vastness, with Odyssean grit, it finishes the task swiftly and with agility, like the arrow that strikes precisely through every axe's eye.
 
