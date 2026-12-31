@@ -1,6 +1,6 @@
 # Visualizer
 
-![The work starts at a black hole's event horizon: an arrow of light passes through twelve aligned axe eyes into the black hole and returns with the finished work to Odysseus and an astronaut on a ring-ship, bypassing the Sirens, Cyclops, Scylla, Charybdis, Circe and the bag of winds; Penelope weaves starlight nearby.](docs/assets/tagline-hero.jpg)
+![Odysseus draws the bow on a bronze ship with an astronaut beside him; the arrow threads the eyes of the bronze axes through a black hole to a treasure chest, while Penelope works a loom glowing with a tesseract, Argos sleeps, and ghostly Sirens drift nearby.](docs/assets/tagline-hero.jpg)
 
 In interstellar vastness, with Odyssean grit, it finishes the task swiftly and with agility, like the arrow that strikes precisely through every axe's eye.
 
