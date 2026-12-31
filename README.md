@@ -1,5 +1,11 @@
 # Visualizer
 
+![Twelve axe heads in a line in deep space, one arrow of light through every eye](docs/assets/tagline-hero.jpg)
+
+In interstellar vastness, with Odyssean grit, it finishes the task swiftly and with agility, like the arrow that strikes precisely through every axe's eye.
+
+<sub>Odyssean grit. One arrow through every axe.</sub>
+
 The Visualizer is the layer before the build. A person, or an SI agent, sketches an idea on a canvas instead of writing walls of text — diagrams, freehand strokes, system design, and UI layouts — and hands off a deterministic spec that any coding agent can build from.
 
 ![Design canvas — Kiln & Co. landing.elyx on the Elyx 2x Retina screen (Light) with Semantic Passport and the Saved cue](docs/screenshots/design-elyx-light-1280.png)
