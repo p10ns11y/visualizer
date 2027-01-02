@@ -17,5 +17,6 @@ The agent skill is `.agents/skills/project-goals`.
 - Reach 60–80% of checkable capability with the weakest model and a bare harness, and 1.8–2.0× that quality and clarity with frontier SI. No test yet, see #297.
 - Keep every agent action in a tamper-evident log that `pnpm audit:verify` checks, and send nothing off the machine without consent. No test yet, see #297.
 - Be understood and loved at first sight: purpose clear in 5 s, first action within 10 s, unaided first task. No test yet, see #297.
+- Stay in use for months and become a favorite: day-30 retention at least 60%, 'very disappointed' at least 40%, usage counted locally with consent. No test yet, see #297.
 
 Live check: serve the ref with `pnpm review:ref <ref>`. Screenshot 1280x800 and 390x844, in light and dark. For agent behavior, run a real ACP session against a temporary project folder with an isolated `VISUALIZER_DATA_DIR`.
