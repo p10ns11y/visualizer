@@ -14,7 +14,7 @@ The agent skill is `.agents/skills/project-goals`.
 - Carry vowit provenance on commits, and never attest your own PR. Check: the `hold` job of `vowit` (advisory).
 - Keep repo skills short and in the pstack shape. Check: `pnpm check:skills`.
 - Keep private layout-prover packages out of public installs. Check: `pnpm check:oss-boundary`.
-- Reach 60–80% of checkable capability with the weakest model and a bare harness, and 1.8–2.0× that quality and clarity with frontier SI. No test yet, see #297.
+- A small model through Visualizer reaches 60–80% of a frontier model's default score in its own company's harness, and a frontier model through Visualizer reaches 1.8–2.0× that default. No test yet, see #297.
 - Keep every agent action in a tamper-evident log that `pnpm audit:verify` checks, and send nothing off the machine without consent. No test yet, see #297.
 - Be understood and loved at first sight: purpose clear in 5 s, first action within 10 s, unaided first task. No test yet, see #297.
 - Stay in use for months and become a favorite: day-30 retention at least 60%, 'very disappointed' at least 40%, usage counted locally with consent. No test yet, see #297.
