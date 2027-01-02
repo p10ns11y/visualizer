@@ -10,7 +10,9 @@ import {
   applyDecide,
   applyFlow,
   applyModel,
+  acceptPredicted,
   applyPick,
+  applyPredicted,
   applyRemoveSheet,
   applySetItems,
   applyUnpick,
@@ -78,17 +80,25 @@ describe("blind TDD apply operations", () => {
     assert.equal(same.decisions.length, 2);
     assert.equal(same.activeSheet, "app");
 
+    const website = applyPick(emptySnapshot(), "website", "human").state;
+    const switched = applyPick(website, "webApp", "human").state;
+    assert.equal(switched.answers.who?.choice, "public");
+    assert.equal(switched.predicted, undefined);
+
     const changed = applyPick(base, "saas", "human").state;
     assert.deepEqual(
       changed.decisions.map((d) => d.card),
-      ["other"],
+      ["other", "auth"],
     );
+    assert.equal(changed.decisions.find((d) => d.card === "auth")?.choice, "later");
     assert.deepEqual(Object.keys(changed.suggestions).sort(), ["other"]);
     assert.deepEqual(
       changed.items.map((i) => i.id),
       ["item-keep"],
     );
-    assert.deepEqual(changed.answers, base.answers);
+    assert.equal(changed.answers.who?.choice, "users");
+    assert.equal(changed.answers.hold?.choice, "records");
+    assert.equal(changed.answers.reach?.choice, "page");
     assert.deepEqual(changed.words, base.words);
 
     const withSeeded = {
@@ -101,7 +111,9 @@ describe("blind TDD apply operations", () => {
     };
     const cleared = applyPick(withSeeded, "website", "human").state;
     assert.equal(cleared.activeSheet, "system");
-    assert.deepEqual(cleared.answers, {});
+    assert.equal(cleared.answers.who?.choice, "public");
+    assert.equal(cleared.answers.hold?.choice, "nothing");
+    assert.equal(cleared.answers.reach?.choice, "page");
     assert.deepEqual(cleared.words, {});
     assert.deepEqual(cleared.suggestions, {});
     assert.deepEqual(
@@ -146,6 +158,16 @@ describe("blind TDD apply operations", () => {
     const unpickFromIdle = applyUnpick(applyPick(emptySnapshot(), "website", "human").state).state;
     assert.equal(unpickFromIdle.flow, "composing");
     assert.equal(unpickFromIdle.assist, "idle");
+
+    const picked = applyPick(emptySnapshot(), "webApp", "human").state;
+    const openAuth = {
+      ...picked,
+      decisions: picked.decisions.filter((decision) => decision.card !== "auth"),
+    };
+    const asking = applyAsk(openAuth, "auth").state;
+    assert.notEqual(asking.assist, "idle");
+    const unpickedAsking = applyUnpick(asking).state;
+    assert.equal(unpickedAsking.assist, "idle");
   });
 
   it("validates applyAnswer and clears only 'words' answers when applyWords becomes blank", () => {
@@ -201,6 +223,9 @@ describe("blind TDD apply operations", () => {
     const qSuggested = applyAnswer(typeConfirmed, "who", "team", "agent").state;
     const qConfirmed = applyConfirm(qSuggested, "who").state;
     assert.equal(qConfirmed.answers.who?.choice, "team");
+    assert.equal(qConfirmed.predicted?.includes("who"), false);
+    assert.equal(qConfirmed.predicted?.includes("hold"), true);
+    assert.equal(qConfirmed.predicted?.includes("reach"), true);
 
     const gapConfirmed = applyConfirm(suggested, "auth").state;
     assert.equal(gapConfirmed.decisions[0]?.choice, "email");
@@ -254,5 +279,44 @@ describe("blind TDD apply operations", () => {
       decisions: [],
     });
     assert.equal(doneRes.code, 0);
+  });
+
+  it("keeps predicted authorship until the person accepts or edits a choice", () => {
+    const picked = applyPick(emptySnapshot(), "webApp", "human").state;
+    assert.equal(picked.answers.who?.by, "predicted");
+    assert.equal(picked.decisions.find((decision) => decision.card === "auth")?.by, "predicted");
+    assert.ok(picked.predicted?.includes("who"));
+    assert.ok(picked.predicted?.includes("auth"));
+
+    const held = applyDecide(picked, "auth", "later", "predicted").state;
+    assert.equal(held.decisions.find((decision) => decision.card === "auth")?.by, "predicted");
+    assert.ok(held.predicted?.includes("auth"));
+
+    const accepted = acceptPredicted(held);
+    assert.equal(accepted.answers.who?.by, "human");
+    assert.equal(accepted.decisions.find((decision) => decision.card === "auth")?.by, "human");
+    assert.equal(accepted.predicted, undefined);
+
+    const mixed = {
+      ...held,
+      predicted: ["who"],
+      decisions: held.decisions.map((decision) =>
+        decision.card === "auth" ? { ...decision, by: "predicted" } : decision,
+      ),
+    };
+    const keptAuth = acceptPredicted(mixed);
+    assert.equal(keptAuth.answers.who?.by, "human");
+    assert.equal(keptAuth.decisions.find((decision) => decision.card === "auth")?.by, "predicted");
+
+    const edited = applyAnswer(picked, "who", "users", "human").state;
+    assert.equal(edited.answers.who?.by, "human");
+    assert.equal(edited.predicted?.includes("who"), false);
+
+    const decided = applyDecide(picked, "auth", "email", "human").state;
+    assert.equal(decided.decisions.find((decision) => decision.card === "auth")?.by, "human");
+    assert.equal(decided.predicted?.includes("auth"), false);
+
+    const again = applyPredicted(picked).state;
+    assert.equal(again.answers.who?.by, "predicted");
   });
 });

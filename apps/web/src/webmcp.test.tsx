@@ -65,6 +65,27 @@ describe("board tools for WebMCP", () => {
       "board_elyx_diagnostics",
       ...OP_NAMES.map((name) => `board_${name}`),
     ]);
+    const required = [
+      "board_answer",
+      "board_confirm",
+      "board_decide",
+      "board_diagram_render",
+      "board_edit",
+      "board_elyx_diagnostics",
+      "board_elyx_inspect",
+      "board_elyx_render",
+      "board_hand_off",
+      "board_handoff",
+      "board_items_delete",
+      "board_items_label",
+      "board_pick",
+      "board_prompt",
+      "board_reset",
+      "board_review",
+      "board_route_decision",
+      "board_sheet_add",
+    ];
+    expect(required.every((name) => names.includes(name))).toBe(true);
     const handOff = tool(boardTools(bridge(picked()).b), "board_hand_off");
     expect(handOff.annotations.consequentialHint).toBe(true);
     expect(tool(boardTools(bridge(picked()).b), "board_confirm").annotations.consequentialHint).toBe(true);
@@ -215,7 +236,10 @@ describe("board tools for WebMCP", () => {
     expect(applied).toEqual(["Note added to System: cache layer."]);
     expect(now().items.some((item) => item.sheet === "system" && item.text === "cache layer")).toBe(true);
     expect(await add.execute({ text: 4 })).toMatchObject({ ok: false });
-    expect(await add.execute({ sheet: "nowhere", text: "x" })).toEqual({ ok: false, error: "Unknown sheet: nowhere" });
+    expect(await add.execute({ sheet: "nowhere", text: "x" })).toMatchObject({
+      ok: false,
+      error: "Unknown sheet: nowhere",
+    });
   });
 
   it("records picks, answers, and decisions as agent suggestions until confirmed", async () => {
@@ -236,18 +260,25 @@ describe("board tools for WebMCP", () => {
 
   it("asks the person before an op that asks first, and changes nothing on a no", async () => {
     const no = bridge(picked(), false);
+    expect(await tool(boardTools(no.b), "board_confirm").execute({ card: "type" })).toEqual({
+      ok: false,
+      error: "The person said no.",
+    });
+    expect(no.asked).toHaveLength(1);
+
     await tool(boardTools(no.b), "board_review").execute({});
     const reviewing = no.now();
     expect(await tool(boardTools(no.b), "board_hand_off").execute({})).toEqual({
       ok: false,
       error: "The person said no.",
     });
-    expect(no.asked).toHaveLength(1);
+    expect(no.asked).toHaveLength(2);
     expect(no.now()).toBe(reviewing);
 
     const yes = bridge(picked(), true);
     await tool(boardTools(yes.b), "board_review").execute({});
     expect(await tool(boardTools(yes.b), "board_hand_off").execute({})).toMatchObject({ ok: true });
+    expect(yes.asked.length).toBeGreaterThan(0);
     expect(yes.now().flow).toBe("handedOff");
   });
 });
@@ -269,8 +300,8 @@ describe("WebMCP in the app", () => {
     Reflect.deleteProperty(navigator, "modelContext");
   });
 
-  it("registers the board tools, shows what the agent did, and asks in the page before a hand-off", async () => {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(picked()));
+  it("registers the board tools, shows what the agent did, and waits for the person to confirm hand-off", async () => {
+    sessionStorage.setItem(SESSION_KEY, JSON.stringify({ ...picked(), flow: "reviewing" }));
     const user = userEvent.setup();
     render(<App />);
     await waitFor(() => expect(registered.some((t) => t.name === "board_sheet_add")).toBe(true));
@@ -280,12 +311,12 @@ describe("WebMCP in the app", () => {
     expect(await screen.findByText("Browser agent: Note added to App: Totals at the top.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Undo" })).toBeTruthy();
 
-    await act(() => run("board_review"));
     let reply: Promise<unknown> = Promise.resolve();
     act(() => {
       reply = run("board_hand_off");
     });
     await waitFor(() => expect(screen.getByText(/A browser agent asks to:/)).toBeTruthy());
+    expect(storedSnapshot().flow).toBe("reviewing");
     await user.click(await screen.findByRole("button", { name: "Yes", hidden: true }));
     expect(await reply).toMatchObject({ ok: true });
     expect(storedSnapshot().flow).toBe("handedOff");
@@ -332,6 +363,7 @@ describe("WebMCP in the app", () => {
     expect(await askAndClick("board_confirm", { card: "type" }, "Yes")).toMatchObject({ ok: true });
     expect(storedSnapshot().type).toBe("webApp");
     expect(storedSnapshot().suggestions.type).toBeUndefined();
+    expect(storedSnapshot().answers.who?.choice).toBe("users");
 
     for (const [id, choice] of [
       ["who", "users"],
@@ -339,10 +371,8 @@ describe("WebMCP in the app", () => {
       ["reach", "page"],
     ] as const) {
       await act(() => run("board_answer", { id, choice }));
-      expect(storedSnapshot().answers[id]).toBeUndefined();
+      expect(storedSnapshot().answers[id]?.choice).toBe(choice);
       expect(storedSnapshot().suggestions[id]).toEqual({ choice, by: "agent" });
-      const beforeAnswer = (await run("board_handoff")) as { handoff: Handoff };
-      expect(beforeAnswer.handoff.answers[id]).toBeUndefined();
 
       expect(await askAndClick("board_confirm", { card: id }, "Yes")).toMatchObject({ ok: true });
       expect(storedSnapshot().answers[id]).toEqual({ choice, by: "human" });
@@ -350,14 +380,12 @@ describe("WebMCP in the app", () => {
     }
 
     await act(() => run("board_decide", { card: "auth", choice: "email" }));
-    expect(storedSnapshot().decisions).toEqual([]);
     expect(storedSnapshot().suggestions.auth).toEqual({ choice: "email", by: "agent" });
     const beforeAuth = (await run("board_handoff")) as { handoff: Handoff; open: string[] };
-    expect(beforeAuth.open).toContain("auth");
-    expect(beforeAuth.handoff.decisions).toBeUndefined();
+    expect(beforeAuth.open).toEqual([]);
 
     expect(await askAndClick("board_confirm", { card: "auth" }, "Yes")).toMatchObject({ ok: true });
-    expect(storedSnapshot().decisions).toEqual([{ card: "auth", choice: "email", by: "human", seq: 1 }]);
+    expect(storedSnapshot().decisions).toEqual([{ card: "auth", choice: "email", by: "human", seq: 2 }]);
     expect(storedSnapshot().suggestions.auth).toBeUndefined();
 
     await act(() => run("board_sheet_add", { sheet: "system", text: "Orders database", x: 10, y: 20 }));
@@ -371,7 +399,7 @@ describe("WebMCP in the app", () => {
     expect(done.open).toEqual([]);
     expect(done.handoff.template).toBe("webApp");
     expect(done.handoff.answers).toEqual({ what: "webApp", who: "users", hold: "records", reach: "page" });
-    expect(done.handoff.decisions).toEqual([{ card: "auth", choice: "email", by: "human", seq: 1 }]);
+    expect(done.handoff.decisions).toEqual([{ card: "auth", choice: "email", by: "human", seq: 2 }]);
     expect(done.handoff.sheets?.[0]?.items[0]).toMatchObject({
       sheet: "system",
       text: "Orders database",

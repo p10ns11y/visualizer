@@ -25,7 +25,7 @@ describe("BDD Surface 1 start screen (empty -> drafting -> pick)", () => {
     const resolved = resolveTemplateIdea(picked.text, "Tool is a web app someone uses.");
     const finalState = applyPrompt(picked, resolved).state;
 
-    assert.equal(startPhase(finalState), "picked");
+    assert.equal(startPhase(finalState), "refining");
     assert.equal(finalState.type, "webApp");
     assert.equal(finalState.text, idea);
   });
@@ -36,7 +36,7 @@ describe("BDD Surface 1 start screen (empty -> drafting -> pick)", () => {
     const resolved = resolveTemplateIdea(picked.text, templateIdea);
     const finalState = applyPrompt(picked, resolved).state;
 
-    assert.equal(startPhase(finalState), "picked");
+    assert.equal(startPhase(finalState), "refining");
     assert.equal(finalState.text, templateIdea);
   });
 

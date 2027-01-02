@@ -1,12 +1,13 @@
 import * as S from "@p10ns11y/sdk";
 import { FileTextIcon, MicIcon, Minimize2Icon, PanelRightIcon, PlusIcon, TerminalIcon, XIcon } from "lucide-react";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useStartScreenFlow } from "@/flows/useStartScreenFlow";
 import { DesignChoice, FigmaLinked } from "@/features/folder/DesignChoice";
 import { FolderBar, useFolderRescan } from "@/features/folder/FolderBar";
 import { FolderPreview } from "@/features/folder/FolderPreview";
 import { OpenFolderButton } from "@/features/folder/OpenFolder";
 import { DraftFrame } from "@/features/runner/DraftFrame";
+import { layoutHintMissing, StageSlot } from "@/features/stage/StageSlot";
 import { listDrafts, setCanvasDraftOwner, subscribeDrafts } from "@/lib/draftSurfaces";
 import { downloadText, useMedia } from "@/lib/media";
 import { onAgentReveal, revealAgent } from "@/lib/runner-link";
@@ -24,7 +25,8 @@ import * as C from "./catalog";
 import { ElyxCanvas } from "./ElyxCanvas";
 import { ProjectsSidebar } from "./ProjectsSidebar";
 import type { BoardState } from "./index";
-import { QuestionsSidebar } from "./QuestionsSidebar";
+
+const QuestionsSidebar = lazy(() => import("./QuestionsSidebar").then((mod) => ({ default: mod.QuestionsSidebar })));
 
 const pruneFiles = (s: S.Snapshot): S.Snapshot => {
   const used = new Set(s.items.flatMap((i) => (i.kind === "image" && i.file ? [i.file] : [])));
@@ -56,6 +58,19 @@ export function BoardView({
     }
   }, [board.designFace, board.previewPath]);
   useEffect(() => onAgentReveal(() => setMobileTab("agent")), []);
+  useEffect(() => {
+    if (shell.role !== "mobile" || !S.isStageId(state.flow)) return;
+    const table = layoutHintMissing()
+      ? { solver: "gecode", solverId: "", solverVersion: "", minizinc: "", rows: [] }
+      : undefined;
+    const allowed = new Set(S.STAGE_REQUIRED[state.flow]);
+    const slot = S.mountPlan(state.flow, window.innerWidth, table, window.innerHeight).dynamic.find((item) =>
+      allowed.has(item.id),
+    )?.id;
+    if (slot === "review" || slot === "handoff") {
+      setMobileTab((tab) => (tab === "preview" ? tab : "questions"));
+    }
+  }, [shell.role, state.flow]);
   const [[ink, paper], setCanvasPalette] = useState<[string, string]>(["", ""]);
   const askRemove = useMemo(() => UI.createConfirm(), []);
   const drafts = useSyncExternalStore(subscribeDrafts, listDrafts, listDrafts);
@@ -136,6 +151,29 @@ export function BoardView({
     revealAgent();
     board.setStatus("Handoff staged for the Local agent.");
   };
+  const questionsPanel = (onClose?: () => void) => (
+    <Suspense fallback={<div className="min-h-0 flex-1" data-slot="questions-fallback" />}>
+      <QuestionsSidebar
+        state={state}
+        commit={commit}
+        handoffExtras={handoffExtras}
+        onStartInAgent={startInAgent}
+        onClose={onClose}
+        onClear={() => {
+          board.leaveProject();
+          board.setUndo(state);
+          board.setStatus("Session cleared.");
+        }}
+        onCopy={(t) =>
+          void navigator.clipboard.writeText(t).then(
+            () => board.setStatus("Copied."),
+            () => board.setStatus("Copy did not finish."),
+          )
+        }
+        onDownload={downloadText}
+      />
+    </Suspense>
+  );
   const storageError = board.status.toLowerCase().includes("storage") || board.status.toLowerCase().includes("too big");
   const sheets = ["app", "system", ...state.freehand.map((s) => s.id)];
   const caption = C.captionFor(state.activeSheet, state.items);
@@ -146,7 +184,7 @@ export function BoardView({
   if (isMobileCompanion) {
     const hasMobilePreview = Boolean(folderPreviewUrl) || Boolean(activePreviewSource);
     return (
-      <>
+      <div className="shell-board">
         <div
           className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden"
           data-surface-profile="mobile-companion"
@@ -248,24 +286,7 @@ export function BoardView({
                 ) : null}
               </div>
             ) : mobileTab === "questions" ? (
-              <QuestionsSidebar
-                state={state}
-                commit={commit}
-                handoffExtras={handoffExtras}
-                onStartInAgent={startInAgent}
-                onClear={() => {
-                  board.leaveProject();
-                  board.setUndo(state);
-                  board.setStatus("Session cleared.");
-                }}
-                onCopy={(t) =>
-                  void navigator.clipboard.writeText(t).then(
-                    () => board.setStatus("Copied."),
-                    () => board.setStatus("Copy did not finish."),
-                  )
-                }
-                onDownload={downloadText}
-              />
+              questionsPanel()
             ) : (
               <section
                 aria-label="Board notes"
@@ -331,8 +352,9 @@ export function BoardView({
             )}
           </div>
         </div>
+        <StageSlot stage={state.flow} openDrawers={0} hidden />
         <BoardDock board={board} studio={false} onAdvance={startFlow.advanceIdea} />
-      </>
+      </div>
     );
   }
 
@@ -361,7 +383,7 @@ export function BoardView({
   };
 
   return (
-    <>
+    <div className={cn("shell-board", zen && "contents")}>
       <div
         className={cn(
           "relative flex min-h-0 flex-1 flex-col overflow-hidden",
@@ -768,29 +790,9 @@ export function BoardView({
                   : "workspace-overlay-drawer absolute top-3 bottom-14 left-3 max-md:inset-x-2 max-md:top-2 max-md:bottom-auto",
             )}
           >
-            {agentOpen ? (
-              shell.renderAgent({ full: agentFull, onFull: setAgentFull, onClose: board.closeInspector })
-            ) : (
-              <QuestionsSidebar
-                state={state}
-                commit={commit}
-                handoffExtras={handoffExtras}
-                onStartInAgent={startInAgent}
-                onClose={board.closeInspector}
-                onClear={() => {
-                  board.leaveProject();
-                  board.setUndo(state);
-                  board.setStatus("Session cleared.");
-                }}
-                onCopy={(t) =>
-                  void navigator.clipboard.writeText(t).then(
-                    () => board.setStatus("Copied."),
-                    () => board.setStatus("Copy did not finish."),
-                  )
-                }
-                onDownload={downloadText}
-              />
-            )}
+            {agentOpen
+              ? shell.renderAgent({ full: agentFull, onFull: setAgentFull, onClose: board.closeInspector })
+              : questionsPanel(board.closeInspector)}
           </div>
         ) : null}
         {zen ? (
@@ -851,7 +853,10 @@ export function BoardView({
           </>
         ) : null}
       </div>
+      <StageSlot stage={state.flow} openDrawers={(sidebarOpen ? 1 : 0) + (projectsOpen ? 1 : 0)} hidden={zen || full}>
+        {questionsPanel(board.closeInspector)}
+      </StageSlot>
       {!zen ? <BoardDock board={board} studio={false} onAdvance={startFlow.advanceIdea} /> : null}
-    </>
+    </div>
   );
 }

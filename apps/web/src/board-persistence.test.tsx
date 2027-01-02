@@ -115,7 +115,7 @@ describe("board persistence", () => {
     const disk = memoryDisk();
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole("button", { name: "Kiln & Co." }));
+    await user.click(await screen.findByRole("button", { name: "Kiln & Co." }));
     await waitFor(() => expect(storedProjects()).toHaveLength(1));
     await waitFor(() => expect(disk.projects).toHaveLength(1));
     const project = storedProjects()[0];
@@ -177,7 +177,7 @@ describe("board persistence", () => {
     disk.failProject = true;
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole("button", { name: "Kiln & Co." }));
+    await user.click(await screen.findByRole("button", { name: "Kiln & Co." }));
     await waitFor(() => expect(screen.getByText("Unsaved")).toBeTruthy());
     await waitFor(() => expect(disk.sessionPuts).toBeGreaterThan(0));
     expect(screen.getByText("Unsaved")).toBeTruthy();
@@ -190,7 +190,7 @@ describe("board persistence", () => {
     const kiln = WORKED_EXAMPLES.find((example) => example.key === "kiln");
     if (!kiln) throw new Error("Kiln example missing");
     render(<App />);
-    await user.click(screen.getByRole("button", { name: "Kiln & Co." }));
+    await user.click(await screen.findByRole("button", { name: "Kiln & Co." }));
     await waitFor(() => expect(storedProjects()).toHaveLength(1));
     await user.click(screen.getByRole("button", { name: "Back to the start" }));
     await user.click(screen.getByRole("button", { name: "Kiln & Co." }));
@@ -209,7 +209,7 @@ describe("board persistence", () => {
     setMinSavingMsForTests(250);
     const user = userEvent.setup();
     render(<App />);
-    await user.click(screen.getByRole("button", { name: "Kiln & Co." }));
+    await user.click(await screen.findByRole("button", { name: "Kiln & Co." }));
     await waitFor(() => expect(screen.getByText("Saved")).toBeTruthy());
     await user.type(await screen.findByRole("textbox", { name: "Tell the board" }), "note the glaze{Enter}");
     await waitFor(() => expect(screen.getByText(/Unsaved|Saving/)).toBeTruthy());

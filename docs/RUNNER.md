@@ -16,7 +16,7 @@ First `pnpm dev` or `visualizer start` creates the machine folder `~/.visualizer
 
 - **`visualizer start mcp`** speaks MCP on `stdin`/`stdout` (no port, no API key; browser and MCP sessions do not share state). The read-only `stage_layout` tool returns the committed `stage-layout.json` row for `{ stage, viewport }`. Pass `resolve: true` to re-solve in memory and return a diff. Extra input keys are rejected. The tool never writes files. WebMCP `board_stage_layout` refuses `resolve`.
 
-- **WebMCP (`document.modelContext`)**: In browsers supporting WebMCP, the board registers the same commands (`board_handoff`, `board_sheet_add`, `board_review`, `board_hand_off`, etc.). Hand off, reset, and delete always wait for human confirmation in the page.
+- **WebMCP (`document.modelContext`)**: In browsers supporting WebMCP, the board registers the same commands (`board_handoff`, `board_sheet_add`, `board_review`, `board_hand_off`, etc.). Predicted answers prefill the questions, and a person can override any of them. `board_hand_off`, `board_confirm`, reset, and delete wait for the person. A missing type is an explicit unknown.
 - **Machine-specific overrides:**
   ```bash
   VISUALIZER_MACHINE=laptop-1 pnpm dev

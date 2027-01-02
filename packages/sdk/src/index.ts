@@ -26,6 +26,8 @@ export {
   applyFlow,
   applyModel,
   applyPick,
+  applyPredicted,
+  acceptPredicted,
   applyPrompt,
   applySetItems,
   applySheet,
@@ -380,3 +382,23 @@ export {
   type StageLayoutRow,
   type StageLayoutTable,
 } from "./stageLayout";
+export {
+  COMPONENT_PRIORITY,
+  DYNAMIC_CAP,
+  STAGE_IDS,
+  STAGE_NEXT,
+  STAGE_REQUIRED,
+  TABLE_VIEWPORTS,
+  isStageId,
+  mountPlan,
+  prefetchQueue,
+  reserveBox,
+  viewportBucket,
+  visibleDynamic,
+  type MountPlan,
+  type MountedSlot,
+  type PrefetchItem,
+  type SlotBox,
+  type StageId,
+} from "./stageMount";
+export { predictedLabel, predictionsOf, unknownsOf, type Prediction } from "./predict";

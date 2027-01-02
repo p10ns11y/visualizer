@@ -228,7 +228,14 @@ for (const theme of THEMES) {
       await maybeShot(page, `questions-${theme}-${viewport.width}.png`);
 
       const startBtn = aside.getByRole("button", { name: "Start in agent" });
-      await startBtn.scrollIntoViewIfNeeded();
+      const questionsScroll = aside.locator("[data-slot='questions-scroll']");
+      await questionsScroll.evaluate((port) => {
+        const start = [...port.querySelectorAll("button")].find((button) =>
+          (button.textContent ?? "").includes("Start in agent"),
+        );
+        start?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      });
+      await expect(startBtn).toBeVisible();
       await startBtn.click();
 
       const panel = page.getByRole("region", { name: "Local agent" });

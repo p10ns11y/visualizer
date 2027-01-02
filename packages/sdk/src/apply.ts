@@ -4,6 +4,7 @@ import { gapById, isAppType, isQuestionId, questionChoice, type QuestionId } fro
 import { canonical, exportHandoff, skeletonHtml, type HandoffExtras } from "./handoff";
 import { commitBoard, sendBoard, type MachineEvent } from "./machine";
 import { openIds } from "./phase";
+import { predictionsOf } from "./predict";
 import { emptySnapshot, type Actor, type SheetItem, type Snapshot } from "./types";
 
 const TEXT_LIMIT = 4000;
@@ -98,11 +99,55 @@ export function applyPick(state: Snapshot, appType: string, by: Actor): ApplyRes
     answers: seeded ? {} : base.answers,
     words: seeded ? {} : base.words,
     activeSheet: base.activeSheet || "app",
+    predicted: changed || seeded ? undefined : base.predicted,
   };
   if (changed) delete next.exampleKey;
-  return {
-    state: kept(state, next),
-  };
+  return applyPredicted(kept(state, next));
+}
+
+function dropPredicted(state: Snapshot, card: string): string[] | undefined {
+  if (!state.predicted?.includes(card)) return state.predicted;
+  const next = state.predicted.filter((id) => id !== card);
+  return next.length ? next : undefined;
+}
+
+export function applyPredicted(state: Snapshot): ApplyResult {
+  const pending = predictionsOf(state);
+  let next = state;
+  for (const prediction of pending) {
+    if (next.suggestions[prediction.card]) continue;
+    if (prediction.card === "who" || prediction.card === "hold" || prediction.card === "reach") {
+      const answered = applyAnswer(next, prediction.card, prediction.choice, "predicted");
+      if (answered.error) return answered;
+      next = answered.state;
+    } else {
+      const decided = applyDecide(next, prediction.card, prediction.choice, "predicted");
+      if (decided.error) return decided;
+      next = decided.state;
+    }
+  }
+  const predicted = [
+    ...new Set([
+      ...(state.predicted ?? []),
+      ...pending.filter((item) => !state.suggestions[item.card]).map((item) => item.card),
+    ]),
+  ];
+  return { state: predicted.length ? { ...next, predicted } : next };
+}
+
+export function acceptPredicted(state: Snapshot): Snapshot {
+  if (!state.predicted?.length) return state;
+  const answers = { ...state.answers };
+  for (const id of state.predicted) {
+    const current = answers[id as keyof typeof answers];
+    if (current?.by === "predicted") answers[id as keyof typeof answers] = { ...current, by: "human" };
+  }
+  const decisions = state.decisions.map((decision) =>
+    state.predicted?.includes(decision.card) && decision.by === "predicted"
+      ? { ...decision, by: "human" as const }
+      : decision,
+  );
+  return kept(state, { ...state, answers, decisions, predicted: undefined });
 }
 
 export function applyUnpick(state: Snapshot): ApplyResult {
@@ -118,6 +163,7 @@ export function applyUnpick(state: Snapshot): ApplyResult {
     items: base.items.filter((item) => item.sheet !== "app" && !item.id.startsWith("ex-")),
     suggestions,
     activeSheet: "app",
+    predicted: undefined,
   };
   delete cleared.exampleKey;
   return {
@@ -148,6 +194,7 @@ export function applyAnswer(state: Snapshot, id: string, choice: string, by: Act
       ...state,
       suggestions,
       answers: { ...state.answers, [parsed.value.id]: { choice: parsed.value.choice, by } },
+      predicted: by === "predicted" ? state.predicted : dropPredicted(state, parsed.value.id),
     }),
   };
 }
@@ -182,6 +229,7 @@ export function applyDecide(state: Snapshot, card: string, choice: string, by: A
       seq,
       suggestions,
       decisions: [...decisions, { card, choice, by, seq }],
+      predicted: by === "predicted" ? state.predicted : dropPredicted(state, card),
     }),
   };
 }

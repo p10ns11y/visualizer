@@ -1,6 +1,8 @@
 % Stage layout model. Integer and boolean variables only.
 % Globals allowed later: cumulative, disjunctive. This model uses linear
 % integer constraints for fit and non-overlap so Pumpkin can run it.
+% Header and dock heights come from the generator chrome inputs, measured
+% from AppShell min-h-9 / touch min-h-11 and the board dock box.
 
 int: n;
 int: n_stages;

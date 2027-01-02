@@ -19,19 +19,20 @@ export const AppShell = (p: P) => {
       <div className="flex shrink-0 items-center justify-end gap-1">{p.headerEnd}</div>
     </header>
   );
+  const start = p.phase === "empty";
 
   return (
     <div
-      className="flex h-dvh flex-col gap-3 overflow-hidden bg-background p-3 text-foreground"
+      className={`shell-frame bg-background text-foreground ${start ? "shell-frame-start" : "shell-frame-board"}`}
       data-lcv-machine="board"
       data-lcv-ui-state={p.uiState}
       data-lcv-states="empty drafting picked refining reviewing handedOff"
       data-phase={p.phase}
       data-flow={p.flow}
     >
-      {p.phase === "empty" ? bar : null}
-      {p.children}
-      {p.phase !== "empty" ? bar : null}
+      {start ? bar : null}
+      <div className="shell-body flex min-h-0 min-w-0 flex-col overflow-hidden">{p.children}</div>
+      {start ? null : bar}
     </div>
   );
 };

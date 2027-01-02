@@ -1,5 +1,5 @@
 import { SESSION_KEY, type Snapshot } from "@p10ns11y/sdk";
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import fc from "fast-check";
 import { App } from "./App";
@@ -83,6 +83,23 @@ describe("start screen explicit type pick", () => {
     render(<App />);
     expect(await screen.findByRole("button", { name: "Back to the start" })).toBeTruthy();
     expect(screen.queryByRole("complementary", { name: "Questions" })).toBeNull();
+  });
+
+  it("prefills predicted answers that the person can override", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.type(
+      screen.getByRole("textbox", { name: "Describe the idea" }),
+      "a neighborhood bakery for weekend cakes{Enter}",
+    );
+    await user.click(screen.getByRole("radio", { name: "Website" }));
+    await waitFor(() => expect(screen.getByRole("complementary", { name: "Questions" })).toBeTruthy());
+    expect(screen.getByText(/Predicted answers are filled in/)).toBeTruthy();
+    expect(stored().answers.who?.choice).toBe("public");
+    const questions = within(screen.getByRole("complementary", { name: "Questions" }));
+    await user.click(questions.getByRole("radio", { name: "Users" }));
+    expect(stored().answers.who?.choice).toBe("users");
+    expect(stored().predicted?.includes("who")).toBe(false);
   });
 
   it("keeps the worked-example fast path without a type-pick bar", async () => {

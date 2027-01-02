@@ -22,20 +22,25 @@ declare global {
 }
 
 const EXPECTED_TOOLS = [
-  "board_handoff",
-  "board_stage_layout",
-  "board_route_decision",
-  "board_diagram_render",
-  "board_elyx_render",
-  "board_elyx_inspect",
-  "board_elyx_diagnostics",
-  "board_prompt",
-  "board_pick",
   "board_answer",
   "board_confirm",
-  "board_sheet_add",
-  "board_review",
+  "board_decide",
+  "board_diagram_render",
+  "board_edit",
+  "board_elyx_diagnostics",
+  "board_elyx_inspect",
+  "board_elyx_render",
   "board_hand_off",
+  "board_handoff",
+  "board_items_delete",
+  "board_items_label",
+  "board_pick",
+  "board_prompt",
+  "board_reset",
+  "board_review",
+  "board_route_decision",
+  "board_sheet_add",
+  "board_stage_layout",
 ];
 
 async function polyfillToolNames(page: Page): Promise<string[]> {

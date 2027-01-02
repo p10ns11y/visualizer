@@ -43,6 +43,7 @@ import { folderPreviewMachine } from "@/features/folder/folderPreviewMachine";
 import {
   forgetWorkspaceProject,
   loadWorkspace,
+  workspaceNetworkEnabled,
   projectNeedsDiskWrite,
   runSessionWrite,
   runStoreWrite,
@@ -131,6 +132,7 @@ export type BoardState = {
   folderLive: boolean;
   folderPreview: FolderPreviewView;
   storePhase: "loading" | "ready" | "saving" | "unsaved" | "offline";
+  storeHydrated?: boolean;
 };
 
 export type FolderPreviewView = {
@@ -186,7 +188,7 @@ export function useBoardSlice() {
   const elyxFilesRef = useRef(elyxStatus.files);
   elyxFilesRef.current = elyxStatus.files;
   const [diskReady, setDiskReady] = useState(false);
-  const [storeHydrated, setStoreHydrated] = useState(false);
+  const [storeHydrated, setStoreHydrated] = useState(() => Boolean(boot.state.type) || !workspaceNetworkEnabled());
   const [storePhase, setStorePhase] = useState<"loading" | "ready" | "saving" | "unsaved" | "offline">("loading");
   const diskEpoch = useRef(0);
   const forgotten = useRef(new Set<string>());
@@ -1009,6 +1011,7 @@ export function useBoardSlice() {
     folderLive,
     folderPreview,
     storePhase,
+    storeHydrated,
   };
 
   const feature: FeatureDef = {

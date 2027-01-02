@@ -566,8 +566,15 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, 
       data-connection={online ? conn.value : "idle"}
       data-gem={gem}
     >
-      <header className="cols-main-auto grid shrink-0 gap-x-2 gap-y-1 p-4 pb-3" data-slot="agent-head">
-        <h2 ref={heading} tabIndex={-1} className="type-display flex items-center gap-2 text-2xl outline-none">
+      <header
+        className={`cols-main-auto grid shrink-0 gap-x-2 gap-y-1 ${short ? "p-2 pb-1" : "p-4 pb-3"}`}
+        data-slot="agent-head"
+      >
+        <h2
+          ref={heading}
+          tabIndex={-1}
+          className={`type-display flex items-center gap-2 outline-none ${short ? "text-xl" : "text-2xl"}`}
+        >
           <span
             className={`size-2.5 shrink-0 rounded-full bg-gem ${conn.value === "starting" ? "anim-breathe" : ""}`}
             aria-hidden="true"
@@ -736,17 +743,17 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, 
             ) : null}
             {stage === "before" ? <p className="text-xs text-muted-foreground">{COMMAND_HELPER}</p> : null}
           </div>
-          <MoreCue peer="list" />
+          {short ? null : <MoreCue peer="list" />}
           {claudeCodeNote ? (
             <>
               {/* The list keeps one whole row (min-h-14, or min-h-13 under a staged card) and Connect stays pinned, so at short heights this
-                  note gives up height first and scrolls, masked to whole lines (INV-023). */}
+                  note keeps both whole lines and the list gives up height first. */}
               <div
                 ref={note}
                 role="region"
                 aria-label="Claude Code note"
                 tabIndex={0}
-                className="peer/note grid min-h-7 shrink content-start gap-0.5 overflow-x-hidden overflow-y-auto border-t border-border/60 px-4 py-1.5 text-xs text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+                className={`peer/note grid shrink-0 content-start gap-0.5 overflow-x-hidden overflow-y-auto border-t border-border/60 px-4 py-1.5 text-xs text-muted-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${short ? "min-h-[4.75rem]" : "min-h-7"}`}
                 data-slot="claude-code-note"
               >
                 <p>
@@ -756,11 +763,11 @@ export function RunnerPanel({ full = false, backLabel, onFull, onClose, images, 
                 <p>{CLAUDE_ADAPTER_LINE}</p>
               </div>
               {/* With a staged card on a short screen, the note's cue gives its 20 px to the harness row. */}
-              {showStaged && short ? null : <MoreCue peer="note" />}
+              {short ? null : <MoreCue peer="note" />}
             </>
           ) : null}
           <div
-            className="cols-main-auto grid shrink-0 items-center gap-3 border-t border-border/60 px-4 py-2"
+            className={`cols-main-auto grid shrink-0 items-center gap-3 border-t border-border/60 px-4 ${short ? "py-1" : "py-2"}`}
             data-slot="agent-connect-bar"
           >
             {command}

@@ -345,10 +345,14 @@ export function BoardDock({
       }}
     >
       {/* Below 390 px, while the harness works (Stop shows), the board chips give their row to the conversation. */}
-      {!studio && !voice.pending && !(compact && stoppable) ? (
+      {!studio && !(compact && stoppable) ? (
         <fieldset
-          className="flex min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 empty:hidden lg:flex-wrap lg:overflow-visible lg:pb-0"
+          className={cn(
+            "flex min-w-0 flex-nowrap gap-1.5 overflow-x-auto pb-0.5 empty:hidden lg:flex-wrap lg:overflow-visible lg:pb-0",
+            confirmOpen && "invisible pointer-events-none",
+          )}
           aria-label="Suggestions"
+          aria-hidden={confirmOpen || undefined}
         >
           {commands
             .filter(

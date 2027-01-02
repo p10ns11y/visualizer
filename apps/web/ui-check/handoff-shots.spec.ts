@@ -154,7 +154,13 @@ for (const theme of THEMES) {
       await wholeOrHidden(scroller, status, "status line");
       await noHorizontalOverflow(page);
       await page.screenshot({ path: path.join(OUT, `handoff-questions-${theme}-${viewport.width}.png`) });
-      await exportBtn.scrollIntoViewIfNeeded();
+      await scroller.evaluate((port) => {
+        const start = [...port.querySelectorAll("button")].find((button) =>
+          (button.textContent ?? "").includes("Start in agent"),
+        );
+        start?.scrollIntoView({ block: "nearest", inline: "nearest" });
+      });
+      await expect(exportBtn).toBeVisible();
       await wholeOrHidden(scroller, status, "status line");
       await wholeOrHidden(scroller, helper, "helper sentence");
       await expect(start).toBeVisible();

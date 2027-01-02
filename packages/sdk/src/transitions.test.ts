@@ -53,7 +53,6 @@ describe("board machine", () => {
     let state = applyPick(emptySnapshot(), "webApp", "human").state;
     state = applyAnswer(state, "who", "public", "human").state;
     state = applyAnswer(state, "hold", "records", "human").state;
-    state = applyAsk(state, "auth").state;
     state = applyFlow(state, "REVIEW").state;
     state = applyFlow(state, "HANDOFF").state;
     const cleared = applyUnpick(state).state;
@@ -61,14 +60,7 @@ describe("board machine", () => {
     expect(cleared.assist).toBe("idle");
     expect(cleared.type).toBeUndefined();
     expect(cleared.answers.who?.choice).toBe("public");
-    expect(cleared.log.map((line) => line.event)).toEqual([
-      "ASK_HELP",
-      "OPTIONS",
-      "REVIEW",
-      "HANDOFF",
-      "EDIT",
-      "DISMISS",
-    ]);
+    expect(cleared.log.map((line) => line.event)).toEqual(["REVIEW", "HANDOFF", "EDIT"]);
     expect(boardKeyOf(cleared).endsWith("|false")).toBe(true);
   });
 
@@ -185,7 +177,7 @@ describe("snapshot walks", () => {
     const switched = applyPick(state, "saas", "human").state;
     expect(switched.type).toBe("saas");
     expect(switched.text).toBe(state.text);
-    expect(switched.answers.who).toBeUndefined();
+    expect(switched.answers.who?.choice).toBe("team");
     expect(switched.words.who).toBeUndefined();
     expect(switched.items.some((item) => item.id.startsWith("ex-"))).toBe(false);
     expect(switched.items.some((item) => item.id === "note-1")).toBe(true);
@@ -198,7 +190,7 @@ describe("snapshot walks", () => {
     const retargeted = applyPick(plain, "saas", "human").state;
     expect(retargeted.answers.who?.choice).toBe("users");
     expect(retargeted.answers.hold?.choice).toBe("records");
-    expect(retargeted.decisions.some((decision) => decision.card === "auth")).toBe(false);
+    expect(retargeted.decisions.some((decision) => decision.card === "auth" && decision.choice === "later")).toBe(true);
     expect(retargeted.items.some((item) => item.sheet === "app")).toBe(false);
   });
 
