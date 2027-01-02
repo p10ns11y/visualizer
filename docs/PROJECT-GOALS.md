@@ -3,6 +3,7 @@
 Shared memory for the owner and Fleet Desk. Each line is one Visualizer goal and the check that proves it.
 Goal status lives in GitHub issues or Linear (KSP ids), not in this file.
 The agent skill is `.agents/skills/project-goals`.
+A short summary of the #297 goals is in [goals-summary.md](goals-summary.md).
 
 - Build a real app: the agent writes in the opened project folder, and Preview shows that folder's dev server. No automated test yet. Judged by the driver.
 - Finish the ACP handshake and stream a reply with Grok and Claude. No CI test; CI uses an ACP stub. Judged by the driver.
